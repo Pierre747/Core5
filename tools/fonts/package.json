@@ -1,0 +1,9 @@
+{
+  "name": "meshcore-font-generation",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build-time only LVGL bitmap font generator",
+  "dependencies": {
+    "lv_font_conv": "1.5.3"
+  }
+}

@@ -10,6 +10,12 @@ set(LVGL_PRO_PROJECT_DIR
 
 option(USE_FREERTOS "Enable FreeRTOS" OFF) # Turn this on to enable FreeRTOS
 
+set(MESHCORE_SIMULATOR_ZOOM "1.0" CACHE STRING "SDL window scale (logical resolution stays 1280x720)")
+set_property(CACHE MESHCORE_SIMULATOR_ZOOM PROPERTY STRINGS 1.0 0.75 0.5)
+if(NOT MESHCORE_SIMULATOR_ZOOM MATCHES "^(1\\.0|0\\.75|0\\.5)$")
+    message(FATAL_ERROR "MESHCORE_SIMULATOR_ZOOM must be 1.0, 0.75 or 0.5")
+endif()
+
 if(USE_FREERTOS)
     message(STATUS "FreeRTOS is enabled")
 
@@ -76,7 +82,7 @@ if(USE_FREERTOS)
     list(APPEND MAIN_SOURCES src/freertos_main.c src/freertos/freertos_posix_port.c ${FREERTOS_SOURCES})
     list(APPEND MAIN_LIBS freertos_config freertos_kernel)
 else()
-    list(APPEND MAIN_SOURCES src/main.c)
+    list(APPEND MAIN_SOURCES src/main.c src/simulator.c)
 endif()
 
 
@@ -146,8 +152,57 @@ if(LVGL_PRO_PROJECT_DIR)
 endif()
 
 add_executable(main ${MAIN_SOURCES})
+add_library(meshcore_ui STATIC
+    src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
+    src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
+    src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c)
+target_link_libraries(meshcore_ui PUBLIC lvgl)
+target_include_directories(meshcore_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(meshcore_ui PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+list(APPEND MAIN_LIBS meshcore_ui)
 target_compile_definitions(main PRIVATE LV_CONF_INCLUDE_SIMPLE)
+target_compile_definitions(main PRIVATE MESHCORE_SIMULATOR_ZOOM=${MESHCORE_SIMULATOR_ZOOM})
 target_link_libraries(main ${MAIN_LIBS})
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(main PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+include(CTest)
+if(BUILD_TESTING AND NOT USE_FREERTOS)
+    add_executable(test_meshcore_home tests/test_meshcore_home.c)
+    target_link_libraries(test_meshcore_home PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_home PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_home COMMAND test_meshcore_home)
+    set_tests_properties(meshcore_home PROPERTIES TIMEOUT 30)
+    add_executable(test_meshcore_navigation tests/test_meshcore_navigation.c)
+    target_link_libraries(test_meshcore_navigation PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_navigation PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_navigation COMMAND test_meshcore_navigation)
+    set_tests_properties(meshcore_navigation PROPERTIES TIMEOUT 30)
+    add_executable(test_meshcore_typography tests/test_meshcore_typography.c)
+    target_link_libraries(test_meshcore_typography PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_typography PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_typography COMMAND test_meshcore_typography)
+    set_tests_properties(meshcore_typography PROPERTIES TIMEOUT 30)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME utf8_nfc COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/check_utf8_nfc.py)
+    endif()
+    add_executable(test_simulator tests/test_simulator.c src/simulator.c src/hal/hal.c src/mouse_cursor_icon.c)
+    target_link_libraries(test_simulator PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_simulator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME simulator_sdl COMMAND test_simulator)
+    set_tests_properties(simulator_sdl PROPERTIES TIMEOUT 30
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_simulator PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_home PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_navigation PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_typography PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endif()
 
 # On Windows, GUI applications do not show a console by default,
 # which hides log output. This ensures a console is available for logging.

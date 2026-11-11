@@ -1,0 +1,3 @@
+# Preserve the upstream OFL notice byte for byte, including its trailing space.
+# All other files retain Git's normal whitespace checks.
+assets/fonts/rajdhani/OFL.txt whitespace=-blank-at-eol

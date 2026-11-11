@@ -30,6 +30,7 @@ extern "C" {
 /**
  * Initialize the Hardware Abstraction Layer (HAL) for the LVGL graphics
  * library
+ * Returns NULL on failure; caller must call lv_deinit() to release partial state.
  */
 lv_display_t * sdl_hal_init(int32_t w, int32_t h);
 

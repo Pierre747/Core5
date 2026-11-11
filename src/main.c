@@ -20,11 +20,11 @@
   #include <pthread.h>
 #endif
 #include "lvgl/lvgl.h"
-#include "lvgl/examples/lv_examples.h"
-#include "lvgl/demos/lv_demos.h"
 #include <SDL.h>
 
 #include "hal/hal.h"
+#include "simulator.h"
+#include "ui/meshcore_navigation.h"
 
 /*********************
  *      DEFINES
@@ -61,15 +61,17 @@ int main(int argc, char **argv)
   lv_init();
 
   /*Initialize the HAL (display, input devices, tick) for LVGL*/
-  sdl_hal_init(320, 480);
+  if(meshcore_simulator_create(MESHCORE_SIMULATOR_ZOOM) == NULL) {
+    fprintf(stderr, "Failed to initialize MeshCore T5 display\n");
+    lv_deinit();
+    return EXIT_FAILURE;
+  }
 
-  /* Run the default demo */
-  /* To try a different demo or example, replace this with one of: */
-  /* - lv_demo_benchmark(); */
-  /* - lv_demo_stress(); */
-  /* - lv_example_label_1(); */
-  /* - etc. */
-  lv_demo_widgets();
+  if(meshcore_navigation_create(lv_screen_active()) == NULL) {
+    fprintf(stderr, "Failed to initialize MeshCore T5 screen\n");
+    lv_deinit();
+    return EXIT_FAILURE;
+  }
 
   while(1) {
     /* Periodically call the lv_task handler.

@@ -1,0 +1,85 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "ui/meshcore_typography.h"
+#include "font_samples.h"
+
+#if LV_TXT_ENC != LV_TXT_ENC_UTF8
+#error "MeshCore T5 requires UTF-8"
+#endif
+
+#define CHECK(expr) do { if(!(expr)) { \
+    fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #expr); \
+    exit(EXIT_FAILURE); \
+} } while(0)
+
+/* Bounded decoder for known test literals; do not depend on LVGL private APIs. */
+static uint32_t next_codepoint(const char * text, size_t length, size_t * offset)
+{
+    CHECK(*offset < length);
+    unsigned char first = (unsigned char)text[(*offset)++];
+    if(first < 0x80) return first;
+    unsigned int remaining = first < 0xE0 ? 1 : 2;
+    CHECK(first >= 0xC2 && first < 0xF0);
+    uint32_t codepoint = first & (remaining == 1 ? 0x1F : 0x0F);
+    for(unsigned int i = 0; i < remaining; ++i) {
+        CHECK(*offset < length);
+        unsigned char byte = (unsigned char)text[(*offset)++];
+        CHECK((byte & 0xC0) == 0x80);
+        codepoint = (codepoint << 6) | (byte & 0x3F);
+    }
+    CHECK(codepoint >= (remaining == 1 ? 0x80U : 0x800U));
+    CHECK(codepoint < 0xD800 || codepoint > 0xDFFF);
+    return codepoint;
+}
+
+static void check_glyph(const lv_font_t * font, uint32_t codepoint)
+{
+    lv_font_glyph_dsc_t glyph;
+    if(!lv_font_get_glyph_dsc(font, &glyph, codepoint, 0) || glyph.is_placeholder ||
+       glyph.resolved_font != font) {
+        fprintf(stderr, "Missing glyph U+%04X\n", (unsigned int)codepoint);
+        exit(EXIT_FAILURE);
+    }
+    if(codepoint == 0x20 || codepoint == 0xA0) return;
+    CHECK(glyph.format == LV_FONT_GLYPH_FORMAT_A4);
+    CHECK(glyph.box_w > 0 && glyph.box_h > 0);
+    const uint8_t * bitmap = lv_font_get_glyph_static_bitmap(&glyph);
+    CHECK(bitmap != NULL);
+    size_t bytes = ((size_t)glyph.box_w * glyph.box_h + 1) / 2;
+    bool has_ink = false;
+    for(size_t i = 0; i < bytes; ++i) has_ink |= bitmap[i] != 0;
+    CHECK(has_ink);
+    lv_font_glyph_release_draw_data(&glyph);
+}
+
+int main(void)
+{
+    lv_init();
+    const lv_font_t * fonts[] = {
+        meshcore_typography_title(), meshcore_typography_section(),
+        meshcore_typography_body(), meshcore_typography_navigation(1280),
+        meshcore_typography_navigation(320),
+    };
+    CHECK(meshcore_typography_navigation(640) == meshcore_typography_navigation(1280));
+    CHECK(meshcore_typography_navigation(639) == meshcore_typography_navigation(320));
+    static const char french[] =
+        " §«°±·»ÀÁÂÄÆÇÈÉÊËÍÎÏÓÔÖÙÚÛÜàáâäæçèéêëíîïóôöùúûüÿŒœŸ–—‘’“”•…€−";
+    for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f) {
+        CHECK(fonts[f] != NULL && fonts[f]->static_bitmap && fonts[f]->fallback == NULL);
+        for(uint32_t codepoint = 0x20; codepoint <= 0x7E; ++codepoint) check_glyph(fonts[f], codepoint);
+        size_t offset = 0;
+        while(offset < strlen(french)) check_glyph(fonts[f], next_codepoint(french, strlen(french), &offset));
+        for(size_t sample = 0; sample < sizeof(font_samples) / sizeof(font_samples[0]); ++sample) {
+            offset = 0;
+            size_t length = strlen(font_samples[sample]);
+            while(offset < length) check_glyph(fonts[f], next_codepoint(font_samples[sample], length, &offset));
+            lv_point_t size;
+            lv_text_get_size(&size, font_samples[sample], fonts[f], 0, 0, 1280, LV_TEXT_FLAG_NONE);
+            CHECK(size.x > 0 && size.x < 1280 && size.y > 0 && size.y < 720);
+        }
+    }
+    lv_deinit();
+    puts("Typography: every subset glyph, no fallback/placeholder, bitmaps and French samples passed");
+    return EXIT_SUCCESS;
+}

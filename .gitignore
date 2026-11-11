@@ -1,12 +1,90 @@
-# Ignore build folder
-build/
-bin/
+# CMake output and native binaries
+/build*/
+/cmake-build-*/
+/bin/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+cmake_install.cmake
+CTestTestfile.cmake
+/Testing/
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.elf
+*.hex
+*.uf2
+*.pdb
 
-# Ignore all dot folders, with below exceptions
-.*/
+# Reinstallable dependencies and interpreter caches
+node_modules/
+__pycache__/
+*.py[cod]
+.cache/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
 
-# VSCode
-.vscode
+# Runtime, sanitizer and coverage output
+*.log
+*.profraw
+*.profdata
+*.gcda
+*.gcno
+/reports/
+/coverage/
+asan.*
+lsan.*
+ubsan.*
+/core
+/core.[0-9]*
 
-# MacOS file
+# Temporary files and locally assembled archives
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+*.zip
+*.tar
+*.tar.gz
+*.tar.xz
+*.tgz
+*.7z
 .DS_Store
+Thumbs.db
+
+# Local credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+.npmrc
+.netrc
+.git-credentials
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+.agents/
+.codex/
+.aws/
+.ssh/
+.gnupg/
+.config/
+CMakeUserPresets.json
+simulator.local.code-workspace
+
+# Keep portable VS Code launch/tasks/extensions; F5 lives in the tracked workspace.
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json

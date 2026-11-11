@@ -1,189 +1,157 @@
-# VSCode Simulator project for LVGL
+# MeshCore T5
 
-[LVGL](https://github.com/lvgl/lvgl) is written mainly for microcontrollers and embedded systems, however you can run the library **on your PC** as well without any embedded hardware. The code written on PC can be simply copied when your are using an embedded system.
+[Français](#français) · [English](#english)
 
-This project is pre-configured for VSCode and should work work on Windows, Linux and MacOs as well. FreeRTOS is also included and can be optionally enabled to better simulate embedded system's behavior. 
+## Français
 
-## Get started
+**MeshCore T5 est un prototype d’interface graphique autonome pour un futur
+terminal MeshCore sur M5Stack Tab5.** Le développement actuel porte sur un
+simulateur natif en C, avec LVGL et SDL2, validé sous CachyOS Linux.
 
-### Install SDL and the build tools
+Le matériel cible est le M5Stack Tab5 avec un module radio M5Stack Unit C6L
+compatible MeshCore. **Le projet n’est pas encore un firmware MeshCore
+fonctionnel sur Tab5 : aucune communication radio n’est implémentée.**
 
-- **Windows (vcpkg):** `vcpkg install sdl2`  (`vcpkg` can be installed from [https://github.com/microsoft/vcpkg](https://github.com/microsoft/vcpkg)) Also install either MinGW or another compiler and `cmake`.
-- **macOS (Homebrew):** `brew install sdl2 cmake make`  
-- **Linux:**  
-  - **Debian/Ubuntu:** `sudo apt install build-essential cmake libsdl2-dev`  
-  - **Arch:** `sudo pacman -S base-devel cmake sdl2`  
-  - **Fedora:** `sudo dnf install @development-tools cmake SDL2-devel`  
-- **Manual Installation of SDL:** Download from [SDL’s website](https://github.com/libsdl-org/SDL/releases) and place headers/libraries in your project.
-- **Verify Installation:** `sdl2-config --version`, `cmake --version`, `gcc --version`, `g++ --version` (should return the installed version).  
+### Disponible aujourd’hui
 
-### Get the PC project
+- Résolution logique paysage **1280 × 720** ; fenêtres aux zooms **1, 0,75 et 0,5**.
+- Cinq onglets fonctionnels : **Accueil, Messages, Contacts, Réseau, Réglages**.
+- Repères numérotés, sélection violette et pages de réservation.
+- Fond `#0B0B10`, violet `#A855F7`, esthétique minimaliste archéofuturiste.
+- **Oxanium SemiBold** pour les titres ; **Rajdhani Regular/Medium** pour les textes et menus.
+- Polices C statiques, sous-ensemble français **UTF-8 NFC**, 156 glyphes par ressource.
+- Architecture modulaire dans `src/ui/`, tests de navigation, de typographie et de rendu SDL.
+- Lancement et débogage **F5** dans VS Code ; validation visuelle réalisée pendant le développement.
 
-Clone the PC project and the related sub modules:
+Le projet est à un stade précoce. Les autres pages affichent des marqueurs,
+sans fonctions de messagerie, de contacts ou de réglages réels. Les prochaines
+étapes envisagées sont la conception détaillée des pages, l’intégration du
+matériel Tab5 et du transport radio, puis les fonctions MeshCore. Elles ne sont
+pas des fonctionnalités déjà livrées. Aucune capture d’écran n’est ajoutée à ce stade.
 
-```bash
-git clone --recursive https://github.com/lvgl/lv_port_pc_vscode
-```
+### Compiler et lancer le simulateur
 
-## Usage
+Prérequis : compilateurs C/C++, CMake, outil de construction natif et bibliothèque
+SDL2 avec ses en-têtes. Python 3 permet d’exécuter le cinquième test UTF-8/NFC.
+GDB et les extensions C/C++ / CMake Tools de VS Code sont nécessaires au débogage F5.
+Les sous-modules `lvgl/` et `FreeRTOS/` doivent être présents aux versions enregistrées
+par Git ; récupérer récursivement les sous-modules lors d’un futur clonage.
+Les polices générées sont fournies : npm et les polices du PC ne sont pas requis
+pour compiler ou lancer le simulateur.
 
-### Visual Studio Code
-
-1. Be sure you have installed [SDL and the build tools](#install-sdl-and-the-build-tools)
-2. Open the project by double clicking on `simulator.code-workspace` or opening it with `File/Open Workspace from File`
-3. Install the recommended plugins
-4. Click the Run and Debug page on the left, and select `Debug LVGL demo with gdb` from the drop-down on the top. Like this:
-![image](https://github.com/lvgl/lv_port_pc_vscode/assets/7599318/f527b235-5718-4949-b5f0-bd807b3a64ba)
-5. Click the Play button or hit F5 to start debugging.
-
-#### ArchLinux User
-
-VSCode does not officially provide an installation package under Arch, you need to use the AUR manager `paru` to install it.
-The command is as follows:
-
-```bash
-paru -S visual-studio-code-bin
-```
-
-#### macOS
-
-Apple's default clang does not support the `-fsanitize=leak` flag.
-
-to build using the latest version of clang from homebrew, do the following:
-
-1. `brew install llvm`
-
-2. cmd+shift+p and run `Cmake: select a kit`, then `[Scan for kits]`
-
-3. then cmd+shift+p and run `Cmake: select a kit`, select the version of clang you just installed from homebrew (it should say `Using compilers C=/opt/homebrew/opt/llvm/bin/clang ...`)
-
-4. reconfigure by running cmd+shift+p `Cmake: Configure`
-
-5. build using [step 4 above](#visual-studio-code)
-
-### FreeRTOS configuration
-To correctly configure the project, the RTOS (Real-Time Operating System) requires a significant amount of heap memory, especially when debugging an SDL (Simple DirectMedia Layer) window application. In this project, the heap memory has been experimentally set to **512 MB**.
-
-```c
-#define configTOTAL_HEAP_SIZE ( ( size_t ) ( 512 * 1024 * 1024 ) )  // 512 MB Heap
-```
-This configuration ensures that the SDL window is displayed in a timely manner. If this value is reduced, it may cause significant delays in the SDL window's appearance. If the allocated heap memory is too small, the window may fail to appear altogether.
-Therefore, it is crucial to allocate sufficient heap memory to ensure smooth execution and debugging experience.
-
-### Enable FreeRTOS 
-To enable the rtos part of this project select in lv_conf.h `#define LV_USE_OS   LV_OS_NONE` to `#define LV_USE_OS  LV_OS_FREERTOS`
-Additionaly you have to enable the compilation of all FreeRTOS Files by turning on the `option(USE_FREERTOS "Enable FreeRTOS" OFF)` in the CMakeLists.txt file or
-by enabling the same flag from the command line when bootstrapping `cmake`:
+Depuis la racine de ce dépôt :
 
 ```bash
-cmake -B build -DUSE_FREERTOS=ON
+cmake -S . -B build
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure
 ```
 
-### CMake
+Dans VS Code, ouvrir `simulator.code-workspace`, sélectionner
+**Debug LVGL demo with gdb**, puis appuyer sur **F5**. La tâche Build reconstruit
+`bin/main`. Le lancement direct est aussi possible avec `./bin/main` dans une
+session graphique.
 
-This project uses CMake under the hood which can be used without Visula Studio Code too. Just type these in a Terminal when you are in the project's root folder:
+Pour une fenêtre plus petite, puis relancer F5 :
 
 ```bash
-mkdir build
-cd build
-cmake ..
-make -j
+cmake -S . -B build -DMESHCORE_SIMULATOR_ZOOM=0.75
+cmake --build build -j 4
 ```
 
-## Run demos and examples
+Valeurs acceptées : `1.0` → 1280 × 720, `0.75` → 960 × 540,
+`0.5` → 640 × 360. La résolution **logique** reste 1280 × 720 dans tous les cas.
+Le support Windows/macOS hérité du port amont n’est pas validé pour cette version.
 
-By default, the widgets demo (`lv_demo_widgets()`) will run. If you want to run a different demo or example from the LVGL library,
-simply replace the demo function call in the code with another one—such as `lv_demo_benchmark()` or `lv_example_label_1()`.
+### Documentation, qualité et licences
 
-```c
-int main(int argc, char **argv)
-{
-  /* ... */
-  /* Run the default demo */
-  /* To try a different demo or example, replace this with one of: */
-  /* - lv_demo_benchmark(); */
-  /* - lv_demo_stress(); */
-  /* - lv_example_label_1(); */
-  /* - etc. */
-  lv_demo_widgets(); 
+- [Sources, licences et reproduction des polices](assets/fonts/README.md).
+- [Historique de développement et instructions du port amont](docs/DEVELOPMENT_HISTORY.md).
+- [Vérifications de publication et sanitizers](docs/PUBLICATION.md).
+- [Composants tiers et obligations de redistribution](THIRD_PARTY_NOTICES.md).
+- [Règles de contribution au projet](AGENTS.md).
 
-  while(1) {
-      /* ... */
-  }
-  return 0;
-}
-```
+Le code original MeshCore T5 est sous **licence MIT**, voir [LICENSE](LICENSE).
+Le copyright 2026 est attribué collectivement à « MeshCore T5 contributors » ;
+cette attribution ne désigne pas une organisation juridique.
+Le port de simulateur d’origine conserve sa [notice MIT](licence.txt).
+LVGL, FreeRTOS, SDL et les autres composants gardent leurs licences propres.
+Les TTF **et les ressources C dérivées** d’Oxanium et Rajdhani restent sous
+**SIL Open Font License 1.1**, et ne sont pas relicenciés sous MIT.
 
-## Optional library
+## English
 
-There are also FreeType and FFmpeg support. You can install these according to the followings:
+[Français](#français) · [English](#english)
 
-### Linux
+**MeshCore T5 is a graphical interface prototype for a future standalone
+MeshCore terminal on M5Stack Tab5.** Current development focuses on a native
+C simulator using LVGL and SDL2, validated on CachyOS Linux.
+
+The target hardware is the M5Stack Tab5 with a MeshCore-compatible M5Stack
+Unit C6L radio module. **This is not yet working MeshCore firmware for Tab5:
+no radio communication has been implemented.**
+
+### Available today
+
+- **1280 × 720** logical landscape resolution; window zoom factors **1, 0.75 and 0.5**.
+- Five working tabs: **Accueil, Messages, Contacts, Réseau, Réglages**.
+- Numbered markers, purple selection and placeholder pages.
+- `#0B0B10` background, `#A855F7` accent and a minimal archaeofuturist style.
+- **Oxanium SemiBold** headings; **Rajdhani Regular/Medium** text and menus.
+- Static C bitmap fonts with a French **UTF-8 NFC** subset, 156 glyphs per resource.
+- Modular `src/ui/` architecture, navigation, typography and SDL rendering tests.
+- VS Code **F5** launch/debug configuration; visual validation performed during development.
+
+This is an early prototype. Placeholder pages do not provide real messaging,
+contact management or settings. Planned work includes detailed page design,
+Tab5 hardware and radio transport integration, followed by MeshCore features.
+These are future goals, not delivered capabilities. Screenshots are deferred.
+
+### Build and run the simulator
+
+Requirements: C/C++ compilers, CMake, a native build tool and SDL2 development
+headers/library. Python 3 enables the fifth UTF-8/NFC test. GDB and the VS Code
+C/C++ / CMake Tools extensions are needed for F5 debugging.
+The `lvgl/` and `FreeRTOS/` submodules must be present at their recorded Git
+revisions; retrieve submodules recursively when cloning the future repository.
+Generated fonts are included: neither npm nor system fonts are needed to build
+or run the simulator.
+
+From the repository root:
 
 ```bash
-# FreeType support
-wget https://kumisystems.dl.sourceforge.net/project/freetype/freetype2/2.13.2/freetype-2.13.2.tar.xz
-tar -xf freetype-2.13.2.tar.xz
-cd freetype-2.13.2
-make
-make install
+cmake -S . -B build
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure
 ```
+
+Open `simulator.code-workspace` in VS Code, select **Debug LVGL demo with gdb**,
+then press **F5**. The Build task rebuilds `bin/main`. You can also run
+`./bin/main` directly from a graphical desktop session.
+
+For a smaller window, rebuild and restart F5:
 
 ```bash
-# FFmpeg support
-git clone https://git.ffmpeg.org/ffmpeg.git ffmpeg
-cd ffmpeg
-git checkout release/6.0
-./configure --disable-all --disable-autodetect --disable-podpages --disable-asm --enable-avcodec --enable-avformat --enable-decoders --enable-encoders --enable-demuxers --enable-parsers --enable-protocol='file' --enable-swscale --enable-zlib
-make
-sudo make install
-```
-### (RT)OS support
-Works with any OS like pthred, Windows, FreeRTOS, etc. It has build in support for FreeRTOS. 
-
-## Test
-This project is configured for [VSCode](https://code.visualstudio.com) and is tested on: 
-- Ubuntu Linux 
-- Windows WSL (Ubuntu Linux)
-
-It requires a working version of GCC, GDB and make in your path.
-
-To allow debugging inside VSCode you will also require a GDB [extension](https://marketplace.visualstudio.com/items?itemName=webfreak.debug) or other suitable debugger. All the requirements, build and debug settings have been pre-configured in the [.workspace](simulator.code-workspace) file.
-
-The project can use **SDL** but it can be easily relaced by any other built-in LVGL dirvers.
-
-## Integration with LVGL Pro
-
-This project supports integration with LVGL Pro projects for UI development.
-
-### Setup
-
-1. Configure CMake with your LVGL Pro project folder:
-
-```bash
-cmake -B build -DLVGL_PRO_PROJECT_DIR=<path-to-lvgl-pro-project>
+cmake -S . -B build -DMESHCORE_SIMULATOR_ZOOM=0.75
+cmake --build build -j 4
 ```
 
-Build your project:
+Accepted values: `1.0` → 1280 × 720, `0.75` → 960 × 540,
+`0.5` → 640 × 360. The **logical** resolution remains 1280 × 720.
+Inherited Windows/macOS support has not been validated for this version.
 
-```bash
-cmake --build build
-```
+### Documentation, quality and licensing
 
-### Usage in Code
+- [Font sources, licenses and regeneration](assets/fonts/README.md) (French).
+- [Development history and upstream port instructions](docs/DEVELOPMENT_HISTORY.md).
+- [Publication checks and sanitizers](docs/PUBLICATION.md) (French).
+- [Third-party components and redistribution obligations](THIRD_PARTY_NOTICES.md).
+- [Project contribution rules](AGENTS.md) (French).
 
-In your main.c, include the UI header from your LVGL Pro project and replace the default demo with your screen.
-
-```c
-#include "ui.h"
-
-int main(void) {
-
-    /*Initialization code for LVGL*/
-    
-    /* Initialize the LVGL Pro UI */
-    ui_init("<path-to-lvgl-pro-project>");
-    
-    /* ... rest of your application ...*/
-}
-```
+Original MeshCore T5 code is **MIT licensed**; see [LICENSE](LICENSE).
+Copyright 2026 is collectively attributed to “MeshCore T5 contributors”; this
+does not claim that a legal organization exists.
+The original simulator port retains its [MIT notice](licence.txt).
+LVGL, FreeRTOS, SDL and other third-party components retain their own licenses.
+Both the original Oxanium/Rajdhani **TTFs and generated C font resources** remain
+under the **SIL Open Font License 1.1** and are not relicensed under MIT.
