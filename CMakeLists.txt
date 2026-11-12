@@ -154,6 +154,7 @@ endif()
 add_executable(main ${MAIN_SOURCES})
 add_library(meshcore_ui STATIC
     src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
+    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_settings.c src/ui/meshcore_ui_common.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
     src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl)
@@ -181,6 +182,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_navigation PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_navigation COMMAND test_meshcore_navigation)
     set_tests_properties(meshcore_navigation PROPERTIES TIMEOUT 30)
+    add_executable(test_meshcore_radar tests/test_meshcore_radar.c)
+    target_link_libraries(test_meshcore_radar PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_radar PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_radar COMMAND test_meshcore_radar)
+    set_tests_properties(meshcore_radar PROPERTIES TIMEOUT 30)
     add_executable(test_meshcore_typography tests/test_meshcore_typography.c)
     target_link_libraries(test_meshcore_typography PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_typography PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -201,6 +207,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
         target_compile_options(test_meshcore_home PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_navigation PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_typography PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_radar PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 endif()
 

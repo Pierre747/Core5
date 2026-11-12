@@ -15,19 +15,27 @@ fonctionnel sur Tab5 : aucune communication radio n’est implémentée.**
 ### Disponible aujourd’hui
 
 - Résolution logique paysage **1280 × 720** ; fenêtres aux zooms **1, 0,75 et 0,5**.
-- Cinq onglets fonctionnels : **Accueil, Messages, Contacts, Réseau, Réglages**.
-- Repères numérotés, sélection violette et pages de réservation.
+- Cinq onglets fonctionnels : **Accueil, Messages, Contacts, Carte, Réglages**.
+- Tableau de bord avec **radar holographique violet animé**, cinq nœuds fictifs fixes et indication SIMULATION.
+- Détection simulée : points presque invisibles au repos, illumination au passage du rayon, onde circulaire puis extinction progressive.
+- Habillage terminal épuré : quatre indicateurs, dots et micro-séparateurs, sans encart technique lourd.
+- Balayage suspendu hors de l’Accueil, puis repris sans saut au retour ; aucune mesure radio réelle.
+- Page Carte avec grille discrète et emplacement pour une future cartographie hors ligne, sans tuiles ni données géographiques.
+- Section **Réseau dans Réglages**, avec fonctions radio/MeshCore/LoRa explicitement indisponibles.
+- Repères numérotés et sélection violette dans la navigation inférieure.
 - Fond `#0B0B10`, violet `#A855F7`, esthétique minimaliste archéofuturiste.
 - **Oxanium SemiBold** pour les titres ; **Rajdhani Regular/Medium** pour les textes et menus.
 - Polices C statiques, sous-ensemble français **UTF-8 NFC**, 156 glyphes par ressource.
 - Architecture modulaire dans `src/ui/`, tests de navigation, de typographie et de rendu SDL.
 - Lancement et débogage **F5** dans VS Code ; validation visuelle réalisée pendant le développement.
 
-Le projet est à un stade précoce. Les autres pages affichent des marqueurs,
-sans fonctions de messagerie, de contacts ou de réglages réels. Les prochaines
-étapes envisagées sont la conception détaillée des pages, l’intégration du
-matériel Tab5 et du transport radio, puis les fonctions MeshCore. Elles ne sont
-pas des fonctionnalités déjà livrées. Aucune capture d’écran n’est ajoutée à ce stade.
+Le projet est à un stade précoce. Le radar affiche exclusivement des positions
+de démonstration déterministes : aucune connexion réseau, LoRa, UART, USB ou BLE.
+Messages et Contacts restent provisoires. La carte, les réglages matériels et
+la radio ne sont pas opérationnels. Les prochaines étapes envisagées sont
+l’enrichissement des pages, la cartographie hors ligne, l’intégration du matériel
+Tab5 et du transport radio, puis les fonctions MeshCore. Aucune capture d’écran
+n’est ajoutée au dépôt avant validation visuelle.
 
 ### Compiler et lancer le simulateur
 
@@ -66,6 +74,7 @@ Le support Windows/macOS hérité du port amont n’est pas validé pour cette v
 ### Documentation, qualité et licences
 
 - [Sources, licences et reproduction des polices](assets/fonts/README.md).
+- [Architecture, cycle de vie et validation du tableau de bord/radar](docs/UI_ARCHITECTURE.md).
 - [Historique de développement et instructions du port amont](docs/DEVELOPMENT_HISTORY.md).
 - [Vérifications de publication et sanitizers](docs/PUBLICATION.md).
 - [Composants tiers et obligations de redistribution](THIRD_PARTY_NOTICES.md).
@@ -94,18 +103,26 @@ no radio communication has been implemented.**
 ### Available today
 
 - **1280 × 720** logical landscape resolution; window zoom factors **1, 0.75 and 0.5**.
-- Five working tabs: **Accueil, Messages, Contacts, Réseau, Réglages**.
-- Numbered markers, purple selection and placeholder pages.
+- Five working tabs: **Accueil, Messages, Contacts, Carte, Réglages**.
+- Dashboard with an **animated purple holographic radar**, five fixed fictional nodes and a SIMULATION indicator.
+- Simulated detection: almost invisible resting nodes, a bright echo on sweep passage, an expanding ring and gradual fading.
+- Minimal terminal styling: four status lines, dots and fine separators, without a boxed technical panel.
+- Sweep pauses outside Home and resumes without a time jump; it never represents real radio measurements.
+- Map page with a subtle grid and an offline-map placeholder, without tiles or geographical data.
+- **Network section inside Settings**, with radio/MeshCore/LoRa features clearly marked unavailable.
+- Numbered markers and purple selection in the bottom navigation bar.
 - `#0B0B10` background, `#A855F7` accent and a minimal archaeofuturist style.
 - **Oxanium SemiBold** headings; **Rajdhani Regular/Medium** text and menus.
 - Static C bitmap fonts with a French **UTF-8 NFC** subset, 156 glyphs per resource.
 - Modular `src/ui/` architecture, navigation, typography and SDL rendering tests.
 - VS Code **F5** launch/debug configuration; visual validation performed during development.
 
-This is an early prototype. Placeholder pages do not provide real messaging,
-contact management or settings. Planned work includes detailed page design,
-Tab5 hardware and radio transport integration, followed by MeshCore features.
-These are future goals, not delivered capabilities. Screenshots are deferred.
+This is an early prototype. Radar positions are deterministic demonstration data:
+there is no network, LoRa, UART, USB or BLE connection. Messages and Contacts
+remain placeholders. Mapping, hardware settings and radio communication are not
+operational. Planned work includes richer pages, offline mapping, Tab5 hardware
+and radio transport integration, followed by MeshCore features. Repository
+screenshots are deferred until visual validation.
 
 ### Build and run the simulator
 
@@ -143,6 +160,7 @@ Inherited Windows/macOS support has not been validated for this version.
 ### Documentation, quality and licensing
 
 - [Font sources, licenses and regeneration](assets/fonts/README.md) (French).
+- [Dashboard/radar architecture, lifetime and validation](docs/UI_ARCHITECTURE.md) (French).
 - [Development history and upstream port instructions](docs/DEVELOPMENT_HISTORY.md).
 - [Publication checks and sanitizers](docs/PUBLICATION.md) (French).
 - [Third-party components and redistribution obligations](THIRD_PARTY_NOTICES.md).

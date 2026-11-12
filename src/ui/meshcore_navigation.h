@@ -7,7 +7,7 @@ enum {
     MESHCORE_TAB_HOME,
     MESHCORE_TAB_MESSAGES,
     MESHCORE_TAB_CONTACTS,
-    MESHCORE_TAB_NETWORK,
+    MESHCORE_TAB_MAP,
     MESHCORE_TAB_SETTINGS,
     MESHCORE_TAB_COUNT
 };
@@ -15,9 +15,11 @@ enum {
 /* Create a native LVGL tabview on the LVGL thread after display initialization.
  * Parent must be live and non-NULL. Returns NULL on failure.
  * Parent owns the entire tree, including LVGL's navigation callbacks.
- * No application pointers are retained; delete the result or its parent.
+ * A borrowed home pointer is cleared on deletion; user_data is reserved.
  * Use lv_tabview_* with this object for programmatic navigation; indices must
  * be less than MESHCORE_TAB_COUNT. */
 lv_obj_t * meshcore_navigation_create(lv_obj_t * parent);
+bool meshcore_navigation_select(lv_obj_t * navigation, unsigned int index);
+lv_obj_t * meshcore_navigation_get_home(lv_obj_t * navigation);
 
 #endif
