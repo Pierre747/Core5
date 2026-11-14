@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeshCore T5 — Vector Dots / Motion Concept 01</title>
+<style>
+:root { color-scheme: dark; --ink:#07070e; --lilac:#c4a1ff; --violet:#9865ff; --blue:#6392ff; --muted:#918ba5; --line:#3d3255; --cold:#d6d0e7; }
+* {box-sizing:border-box} html,body {margin:0; min-height:100%; background:#06050a;color:#e8e3f5;font-family: "Rajdhani", "Bahnschrift", "Arial Narrow", "DejaVu Sans", sans-serif;}
+body { display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;}
+.container {width:min(1180px,100%);}
+.panel {position:relative; width:100%;aspect-ratio:16/9; overflow:hidden; background:#080811; border:1px solid #373044;border-radius:16px;box-shadow:0 28px 100px #000c, 0 0 55px #5b2dad18;isolation:isolate;}
+#dotfield,.ambient,.grid-lines,.vignette {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+#dotfield {z-index:0} .ambient {z-index:0; background:radial-gradient(ellipse at 70% 58%, #55229e22 0%,transparent 45%),radial-gradient(ellipse at 12% 94%,#152e8422 0%,transparent 53%);}
+.grid-lines {z-index:1; opacity:.24;background-image:linear-gradient(#77739918 1px,transparent 1px),linear-gradient(90deg,#77739918 1px,transparent 1px);background-size:60px 60px;mask-image:linear-gradient(90deg,transparent 0%,#000 20%,#000 85%,transparent 100%)}
+.vignette {z-index:1;box-shadow:inset 0 0 160px 50px #040409aa}
+.interface {z-index:2;position:relative;height:100%;display:flex;flex-direction:column;}
+.topbar {height:10%;min-height:55px;border-bottom:1px solid #55436b77;display:flex;align-items:center;justify-content:space-between;padding:0 3%;gap:12px;background:#08071165;}
+.brand {display:flex;align-items:center;gap:12px;white-space:nowrap}.brand-glyph {width:26px;height:26px;border:1px solid #ae72fd;transform:rotate(45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 0 20px #8933ff44}.brand-glyph span{width:9px;height:9px;border:1px solid #d4b7ff;border-radius:50%;background:#ad79ff;box-shadow:0 0 12px #a66aff}
+.brand-name{font-weight:800;letter-spacing:.22em;font-size:clamp(12px,1.55vw,20px);color:#eee5ff}.brand-tail{font:clamp(9px,.85vw,11px) "IBM Plex Mono",Consolas,monospace;color:#b4a7c8;letter-spacing:.16em;margin-top:2px}
+.top-meta{display:flex;align-items:center;gap:14px;font:clamp(9px,.9vw,11px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.08em;color:#9f94ba;white-space:nowrap}.top-meta b{color:#d9c4ff;font-weight:400}.tiny-ring{height:8px;width:8px;border:1px solid #c6a2ff;border-radius:50%;box-shadow:0 0 12px #8e54ee;}
+.base {display:flex;flex:1;min-height:0}.rail {width:8.5%;min-width:57px;display:flex;flex-direction:column;align-items:center;gap:clamp(7px,1.1vw,16px);padding:3% 0;border-right:1px solid #5a47717a;background:#08071255}.tab {color:#8f82a9;border:1px solid transparent;background:transparent;border-radius:9px;cursor:pointer;display:flex;justify-content:center;align-items:center;position:relative;width:clamp(34px,4.1vw,52px);height:clamp(34px,4.1vw,52px);transition:background .25s,color .25s,border-color .25s}.tab:hover{background:#9950ff1e;color:#dbc4ff}.tab[aria-selected="true"]{color:#d9b8ff;background:#a25aff18;border-color:#945fe080;box-shadow:inset 0 0 13px #8042dd11,0 0 18px #975dff16}.tab[aria-selected="true"]:before{content:"";position:absolute;left:-18%;width:2px;height:48%;background:#c99aff;box-shadow:0 0 10px #a97cff}.tab svg {width:48%;height:48%;stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}.rail .bottom {margin-top:auto;color:#70617b;font:clamp(9px,.85vw,11px) monospace;writing-mode:vertical-rl;letter-spacing:.14em}
+.workspace{flex:1;padding:3.2% 4% 2.7%;display:flex;flex-direction:column;min-width:0;min-height:0;}
+.eyebrow {display:flex;align-items:center;justify-content:space-between;gap:8px;font:clamp(9px,.92vw,12px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.18em;color:#a69aba; min-height:1.7em}.eyebrow .left{color:#bc9eff}.divider-line{height:1px;flex:1;background:linear-gradient(90deg,#c394ff65,transparent);margin:0 10px}
+.typed-wrap{min-height:clamp(17px,2.2vw,28px);display:flex;align-items:center;font:clamp(11px,1.15vw,15px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.19em;color:#bfc1dd;margin-top:1.1%;}.cursor{width:clamp(6px,.72vw,9px);height:1.15em;background:#c59bff;display:inline-block;vertical-align:middle;margin-left:4px;animation:caret 1.05s steps(1,end) infinite;box-shadow:0 0 9px #a96eff88}@keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+.headline {display:flex;align-items:end;justify-content:space-between;gap:10px;margin-top:1%;}.hero-title {margin:0;font-weight:600;line-height:1;letter-spacing:.095em;font-size:clamp(25px,4vw,52px);color:#f3efff;text-shadow:0 0 40px #9e53ff34;}.hero-title small{font-weight:300;color:#8d79ab}
+.signal {display:flex;align-items:center;gap:10px;white-space:nowrap;padding-bottom:2px;font:clamp(9px,.95vw,13px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.13em;color:#cbb8ea}.pulse-dot{position:relative;display:block;border-radius:50%;width:8px;height:8px;background:#c995ff;box-shadow:0 0 9px #ac6fff,0 0 20px #794bff}.pulse-dot::before,.pulse-dot::after{content:"";position:absolute;inset:-6px;border:1px solid #a66bff;border-radius:50%;animation:wave 2.8s ease-out infinite}.pulse-dot::after{animation-delay:1.4s}@keyframes wave{0%{transform:scale(.4);opacity:0}20%{opacity:.8}100%{transform:scale(2.7);opacity:0}}
+.description {color:#9d96b3;font:clamp(9px,.95vw,12px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.05em;margin-top:1.3%;line-height:1.5;max-width:80%;}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.1%;margin-top:3%;height:clamp(72px,17%,133px);}
+.metric{position:relative;min-width:0;overflow:hidden;background:linear-gradient(145deg,#1c142ab3,#0a0a13bf);border:1px solid #6650838f;padding:7% 8%;display:flex;flex-direction:column;justify-content:space-between;opacity:1;--delay:0s;box-shadow:inset 0 0 22px #1b11353b,0 0 20px #7a3ecb0b;clip-path:inset(0 0 0 0);}
+.metric:before{content:"";height:1px;width:75%;position:absolute;top:0;left:0;background:linear-gradient(90deg,#bb88ff,transparent);box-shadow:0 0 13px #ae81ff;}.metric .label{color:#998da9;font:clamp(8px,.88vw,11px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.12em;}.metric .num{font:600 clamp(18px,2.9vw,35px) "Rajdhani","Arial Narrow",sans-serif;color:#e9ddff;letter-spacing:.05em;line-height:1}.metric .num em{font-style:normal;font-size:.45em;color:#b2a6c8;margin-left:5px;font-weight:400}.metric .corner{position:absolute;top:8%;right:7%;color:#ad79ff8a;font:clamp(9px,1vw,12px) monospace}.metric .sweep{display:none;pointer-events:none;position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,#b870ff20 45%,#c49cff55 49.8%,#6b59ef18 50.5%,transparent 58%);transform:translateX(-130%);}
+.enter .metric {animation:reveal .65s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--delay)}.enter .metric .sweep{display:block;animation:sweep .67s ease-out both;animation-delay:var(--delay)}@keyframes reveal{0%{opacity:0;clip-path:inset(0 100% 0 0);filter:brightness(2)}100%{opacity:1;clip-path:inset(0 0 0 0);filter:brightness(1)}}@keyframes sweep{0%{transform:translateX(-130%);opacity:1}100%{transform:translateX(130%);opacity:0}}
+.bottom-grid {flex:1;min-height:0;margin-top:2.5%;display:grid;grid-template-columns:1.55fr 1fr;gap:2%;}.module {border:1px solid #4a3b617a;background:#08081070;min-width:0;min-height:0;position:relative;overflow:hidden}.module-header{position:absolute;top:0;left:0;right:0;padding:3.2% 3.5%;display:flex;justify-content:space-between;gap:8px;z-index:1;color:#b7a3cf;font:clamp(9px,.88vw,11px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.13em}.module-header span:last-child{color:#827497}.sensor {position:absolute;inset:0;width:100%;height:100%;overflow:hidden;}.sensor circle.ring{fill:none;stroke:#8d5adb;stroke-opacity:.35;stroke-width:1;stroke-dasharray:1 6}.sensor circle.outer {stroke-opacity:.18}.sensor .spoke{stroke:#9e69e3;stroke-opacity:.15;stroke-width:.7}.sensor .vector-dots circle{fill:#9868ff}.sensor .blip{fill:#ddc5ff;filter:drop-shadow(0 0 4px #bf8aff)}.sensor .scanner{transform-origin:50% 50%;animation:rotate 12s linear infinite}@keyframes rotate{to{transform:rotate(360deg)}}
+.stack{display:flex;flex-direction:column;gap:8%;position:absolute;top:27%;left:6%;right:6%;bottom:13%;margin:0;z-index:1;font:clamp(9px,.9vw,11px) "IBM Plex Mono",Consolas,monospace}.stack .rowdata{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #4e3b5d75;padding-bottom:5px;color:#b0a4bd}.stack .rowdata b{font-weight:400;color:#decaff}.stack .rowdata .up{color:#b68dff}
+.bottomline {position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;padding:1.2% 3%;border-top:1px solid #483a5a80;background:#07060b96;color:#786e8d;font:clamp(8px,.75vw,10px) "IBM Plex Mono",Consolas,monospace;letter-spacing:.07em}.bottomline span:last-child{color:#9d87b7}
+.controls{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-top:13px;font:12px "IBM Plex Mono",Consolas,monospace;color:#a197ae}.control-left{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.control-btn{border:1px solid #514269;background:#1b1426;color:#e0cdfc;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}.control-btn:hover{background:#38244e;border-color:#9671c7}.control-btn:focus-visible,.tab:focus-visible {outline:2px solid #decaff;outline-offset:3px}.note{line-height:1.5}.em{color:#c0a1fa}
+.enter .hero-title{animation:heroIn .5s ease both}.enter .description{animation:heroIn .65s ease .15s both}.enter .bottom-grid{animation:heroIn .7s ease .48s both}@keyframes heroIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.panel.paused *,.panel.paused *::before,.panel.paused *::after{animation-play-state:paused!important}
+@media (max-width:680px){body{padding:10px}.panel{border-radius:9px}.top-meta .hide-small{display:none}.topbar{min-height:0}.workspace{padding:3%}.hero-title{font-size:clamp(18px,4vw,28px)}.brand-name{font-size:11px}.brand-tail{font-size:8px}.brand-glyph{width:18px;height:18px}.top-meta{font-size:8px}.rail{min-width:37px}.tab{width:28px;height:28px}.cards{gap:1.5%}.metric{padding:5%}.metric .num{font-size:clamp(14px,2.9vw,21px)}.module-header{font-size:7px}.description{display:none}.cards{margin-top:2%}.bottom-grid{margin-top:2%}.controls{font-size:11px}}
+@media (prefers-reduced-motion: reduce){.panel *,.panel *:before,.panel *:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="panel" class="panel">
+    <canvas id="dotfield" aria-hidden="true"></canvas>
+    <div class="ambient"></div><div class="grid-lines"></div><div class="vignette"></div>
+    <div class="interface">
+      <header class="topbar">
+        <div class="brand"><div class="brand-glyph"><span></span></div><div><div class="brand-name">MESHCORE <span style="color:#ab84ee">/</span> TAB5</div><div class="brand-tail">VECTOR INTERFACE / MOTION 01</div></div></div>
+        <div class="top-meta"><span class="hide-small">UI CONCEPT <b>V3.0</b></span><span class="tiny-ring"></span><span>SIMULATION <b>ONLINE</b></span></div>
+      </header>
+      <div class="base">
+        <nav class="rail" aria-label="Pages de la maquette">
+          <button class="tab" data-page="overview" aria-selected="true" aria-label="Accueil" title="Accueil"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
+          <button class="tab" data-page="radar" aria-selected="false" aria-label="Radar" title="Radar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button>
+          <button class="tab" data-page="map" aria-selected="false" aria-label="Carte" title="Carte"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg></button>
+          <button class="tab" data-page="settings" aria-selected="false" aria-label="Réglages" title="Réglages"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="9" cy="6" r="2.5" fill="#080811"/><circle cx="15" cy="12" r="2.5" fill="#080811"/><circle cx="7" cy="18" r="2.5" fill="#080811"/></svg></button>
+          <div class="bottom">MC / UI-LAB</div>
+        </nav>
+        <main id="workspace" class="workspace" aria-live="polite">
+          <div class="eyebrow"><span class="left" id="sectionNo">01 / SYSTEM BOARD</span><span class="divider-line"></span><span>SECURE DATA LINK</span></div>
+          <div class="typed-wrap"><span id="typed" aria-label="Titre de section"></span><span class="cursor" aria-hidden="true"></span></div>
+          <div class="headline"><h1 class="hero-title" id="title">RADAR SYSTEM</h1><div class="signal"><span class="pulse-dot"></span><span id="scanLabel">SCAN ACTIVE</span></div></div>
+          <div class="description" id="description">LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA</div>
+          <div class="cards">
+            <div class="metric" style="--delay:.10s"><span class="label" id="label1">OPERATING FREQUENCY</span><span class="num" id="value1">869.618<em>MHz</em></span><span class="corner">01</span><span class="sweep"></span></div>
+            <div class="metric" style="--delay:.27s"><span class="label" id="label2">SPREADING FACTOR</span><span class="num" id="value2">SF8</span><span class="corner">02</span><span class="sweep"></span></div>
+            <div class="metric" style="--delay:.44s"><span class="label" id="label3">CODING RATE</span><span class="num" id="value3">4/8</span><span class="corner">03</span><span class="sweep"></span></div>
+          </div>
+          <div class="bottom-grid">
+            <section class="module" aria-label="Radar de démonstration"><div class="module-header"><span id="vizTitle">[ VECTOR FIELD / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>
+              <svg class="sensor" viewBox="0 0 520 210" role="img" aria-label="Simulation de radar et points vectoriels animés" preserveAspectRatio="xMidYMid slice">
+                <defs><radialGradient id="scanFade"><stop offset="0" stop-color="#9e6cff" stop-opacity=".33"/><stop offset="1" stop-color="#6d3fb9" stop-opacity="0"/></radialGradient><linearGradient id="beam" x1="0" x2="1"><stop stop-color="#7c4eff" stop-opacity="0"/><stop offset="1" stop-color="#b17bff" stop-opacity=".30"/></linearGradient></defs>
+                <g transform="translate(255 106) scale(.78)"><circle class="ring outer" r="125"/><circle class="ring" r="85"/><circle class="ring" r="48"/><path class="spoke" d="M-142 0H142M0 -142V142"/><circle r="3" fill="#c9a7ff"/><g class="scanner"><path d="M0 0 L0 -135 A135 135 0 0 1 135 0 Z" fill="url(#scanFade)"/><path d="M0 0V-134" stroke="#cda1ff" stroke-width="1.4" opacity=".8"/></g><g class="vector-dots" id="radarDots"></g><circle class="blip" cx="55" cy="-56" r="3"/><circle class="blip" cx="-64" cy="31" r="2"/></g>
+              </svg>
+            </section>
+            <section class="module" aria-label="État du réseau"><div class="module-header"><span>NODE TELEMETRY</span><span>DEMO</span></div><div class="stack"><div class="rowdata"><span>RADIO STATUS</span><b class="up">ACTIVE</b></div><div class="rowdata"><span>NETWORK MODE</span><b>LoRa / MESH</b></div><div class="rowdata"><span>SCAN PERIOD</span><b>12.0 SEC</b></div><div class="rowdata"><span>VISUAL OUTPUT</span><b>VECTOR DOTS</b></div></div></section>
+          </div>
+        </main>
+      </div>
+      <footer class="bottomline"><span>MESHCORE TAB5 // MOTION DESIGN STUDY</span><span>DEMO DATA • NO DEVICE CONNECTED</span></footer>
+    </div>
+  </div>
+  <div class="controls"><div class="control-left"><button class="control-btn" id="replay">↻ Rejouer l'ouverture</button><button class="control-btn" id="pause" aria-pressed="false">Ⅱ Pause animations</button><span class="note"><span class="em">Navigation :</span> icônes à gauche du mockup.</span></div><span class="note">Prototype animé • données fictives</span></div>
+</div>
+<script>
+(() => {
+'use strict';
+const pages = {
+ overview:{section:'01 / SYSTEM BOARD',breadcrumb:'NETWORK / OVERVIEW',title:'RADAR SYSTEM',desc:'LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA',status:'SCAN ACTIVE',viz:'[ VECTOR FIELD / LIVE VISUALIZATION ]',cards:[['OPERATING FREQUENCY','869.618<em>MHz</em>'],['SPREADING FACTOR','SF8'],['CODING RATE','4/8']]},
+ radar:{section:'02 / SIGNAL OPERATIONS',breadcrumb:'NETWORK / RADAR',title:'RADAR DISPLAY',desc:'SCANNING RADIO SPACE // SIGNAL DETECTION VISUALIZATION',status:'SCAN ACTIVE',viz:'[ RADAR / HOLOGRAPHIC SWEEP ]',cards:[['ROTATION PERIOD','12.0<em>SEC</em>'],['DETECTION STYLE','DOTS'],['RANGE LAYER','ACTIVE']]},
+ map:{section:'03 / TOPOLOGY SYSTEM',breadcrumb:'NETWORK / MAP',title:'VECTOR MAP',desc:'DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY',status:'MAP ONLINE',viz:'[ NETWORK / TOPOLOGY CONCEPT ]',cards:[['LINK TYPE','MESH'],['MAP LAYER','DOT FIELD'],['DISPLAY MODE','VECTOR']]},
+ settings:{section:'04 / DEVICE CONTROL',breadcrumb:'SYSTEM / SETTINGS',title:'CONTROL PANEL',desc:'INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES',status:'UI READY',viz:'[ SYSTEM / AMBIENT MOTION ]',cards:[['COLOR PROFILE','PURPLE'],['ANIMATION','AMBIENT'],['UI PROFILE','INDUSTRIAL']]}
+};
+const panel=document.getElementById('panel'),workspace=document.getElementById('workspace'),typed=document.getElementById('typed');
+let active='overview', typingTimer=null, paused=false, reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const el=id=>document.getElementById(id);
+function typeLine(str) { clearInterval(typingTimer);typed.textContent='';if(reduced){typed.textContent=str;return;}let i=0;typingTimer=setInterval(()=>{if(paused)return;typed.textContent=str.slice(0,++i);if(i>=str.length)clearInterval(typingTimer)},48); }
+function show(page){active=page; const d=pages[page]; el('sectionNo').textContent=d.section;el('title').textContent=d.title;el('description').textContent=d.desc;el('scanLabel').textContent=d.status;el('vizTitle').textContent=d.viz;d.cards.forEach(([lab,val],i)=>{el('label'+(i+1)).textContent=lab;el('value'+(i+1)).innerHTML=val;});document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.page===page)));workspace.classList.remove('enter');void workspace.offsetWidth;workspace.classList.add('enter');typeLine(d.breadcrumb)}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));
+el('replay').addEventListener('click',()=>show(active));
+el('pause').addEventListener('click',()=>{paused=!paused;panel.classList.toggle('paused',paused);el('pause').textContent=paused?'▶ Reprendre animations':'Ⅱ Pause animations';el('pause').setAttribute('aria-pressed',String(paused));});
+const g=el('radarDots');for(let k=0;k<270;k++){const a=k*2.39996,r=11+Math.sqrt(k/270)*120,x=r*Math.cos(a),y=r*Math.sin(a);if(Math.abs(y)>125)continue;const n=document.createElementNS('http://www.w3.org/2000/svg','circle');n.setAttribute('cx',x.toFixed(1));n.setAttribute('cy',y.toFixed(1));n.setAttribute('r',k%7===0?'1.2':'.7');n.setAttribute('opacity',(0.08+(k%13)/24).toFixed(2));g.appendChild(n)}
+const canvas=el('dotfield'),ctx=canvas.getContext('2d');let width=0,height=0,dpr=1,t=0,last=0,pulses=[];
+function resize(){const box=canvas.getBoundingClientRect();width=box.width;height=box.height;dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+window.addEventListener('resize',resize);resize();
+function ripple(x,y){pulses.push({x,y,start:t});if(pulses.length>8)pulses.shift()}
+panel.addEventListener('pointerdown',event=>{const rect=canvas.getBoundingClientRect();ripple(event.clientX-rect.left,event.clientY-rect.top)});
+function draw(time){requestAnimationFrame(draw);if(time-last<33)return;const dt=Math.min((time-last)/1000||0.033,.06);last=time;if(!paused&&!reduced)t+=dt;ctx.clearRect(0,0,width,height);
+ const gap=Math.max(14,width/67);const wavex=width*.68,wavey=height*.55;const cx=wavex,cy=wavey;
+ for(let y=gap/2;y<height;y+=gap){for(let x=gap/2;x<width;x+=gap){const dist=Math.hypot((x-cx)/width,(y-cy)/height),angle=x*.024+y*.021+t*.56;const wave=Math.sin(angle)*.5+Math.cos(x*.016-y*.031-t*.39)*.5;const env=Math.max(0,1-dist*1.8);const sh=1.4*Math.sin(angle)*env;const alpha=Math.max(.035,Math.min(.29,.055+.10*env+.09*env*wave));const rad=Math.max(.55,.7+.75*env+.25*wave*env);const blue=x/width>.6;ctx.fillStyle=blue?'rgba(131,104,244,'+alpha.toFixed(3)+')':'rgba(132,85,193,'+(alpha*.8).toFixed(3)+')';ctx.beginPath();ctx.arc(x+sh,y+sh*.7,rad,0,Math.PI*2);ctx.fill();}}
+ pulses=pulses.filter(p=>t-p.start<1.5);for(const p of pulses){const age=t-p.start;ctx.lineWidth=1.1;ctx.strokeStyle='rgba(183,129,255,'+(Math.max(0,1-age/1.5)*.7).toFixed(3)+')';ctx.beginPath();ctx.arc(p.x,p.y,10+age*125,0,Math.PI*2);ctx.stroke();}
+}
+requestAnimationFrame(draw);show('overview');
+})();
+</script>
+</body>
+</html>

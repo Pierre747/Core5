@@ -26,3 +26,16 @@ const lv_font_t * meshcore_typography_navigation(int32_t viewport_width)
 {
     return viewport_width < 640 ? &meshcore_menu_14 : &meshcore_menu_22;
 }
+
+LV_FONT_DECLARE(meshcore_hero_52)
+LV_FONT_DECLARE(meshcore_brand_20)
+LV_FONT_DECLARE(meshcore_mono_11)
+LV_FONT_DECLARE(meshcore_mono_15)
+LV_FONT_DECLARE(meshcore_mono_9)
+LV_FONT_DECLARE(meshcore_value_35)
+const lv_font_t * meshcore_typography_hero(bool compact) { return compact ? &meshcore_display_24 : &meshcore_hero_52; }
+const lv_font_t * meshcore_typography_brand(void) { return &meshcore_brand_20; }
+const lv_font_t * meshcore_typography_mono(void) { return &meshcore_mono_11; }
+const lv_font_t * meshcore_typography_terminal(void) { return &meshcore_mono_15; }
+const lv_font_t * meshcore_typography_micro(void) { return &meshcore_mono_9; }
+const lv_font_t * meshcore_typography_value(bool compact) { return compact ? &meshcore_display_24 : &meshcore_value_35; }

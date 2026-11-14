@@ -31,9 +31,13 @@ typedef struct {
 } meshcore_radar_echo_snapshot_t;
 
 /* LVGL thread only. Parent must be live. Starts paused; host controls visibility.
- * One checked state allocation + one owned timer. Delete via lv_obj_delete().
+ * One checked state allocation + one owned timer; Vector style optionally owns
+ * a 64 KiB decoration mask. Delete via lv_obj_delete().
  * Object user_data is reserved. Do not call any API with a deleted object. */
 lv_obj_t * meshcore_radar_create(lv_obj_t * parent);
+/* Presentation only: preserves the V2 detection and echo state machine. */
+void meshcore_radar_set_opacity(lv_obj_t * radar, lv_opa_t opacity);
+bool meshcore_radar_set_vector_style(lv_obj_t * radar, bool enabled);
 void meshcore_radar_set_active(lv_obj_t * radar, bool active);
 /* Validates and copies the array, retaining no caller pointer; count 0 clears it. */
 bool meshcore_radar_set_nodes(lv_obj_t * radar, const meshcore_radar_node_t * nodes, size_t count);

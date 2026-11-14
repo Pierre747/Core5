@@ -1,167 +1,208 @@
 #include "meshcore_navigation.h"
+#include "meshcore_chrome.h"
 #include "meshcore_home.h"
-#include "meshcore_typography.h"
 #include "meshcore_map.h"
+#include "meshcore_motion.h"
 #include "meshcore_settings.h"
+#include "meshcore_typography.h"
+#include "meshcore_ui_common.h"
+#include "meshcore_workspace.h"
 
-static const struct {
-    const char * button_text;
-    const char * marker;
-} tabs[MESHCORE_TAB_COUNT] = {
-    {"01\nAccueil", NULL},
-    {"02\nMessages", "02 / MESSAGES"},
-    {"03\nContacts", "03 / CONTACTS"},
-    {"04\nCarte", NULL},
-    {"05\nRéglages", NULL},
-};
-
-lv_obj_t * meshcore_navigation_get_home(lv_obj_t * navigation)
+typedef struct {
+    lv_obj_t *pages[MESHCORE_TAB_COUNT];
+} navigation_t;
+static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Réglages"};
+static void bubble_presses(lv_obj_t *object)
 {
-    return navigation == NULL ? NULL : lv_obj_get_user_data(navigation);
+    lv_obj_set_event_bubble(object, true);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(object); ++i)
+        bubble_presses(lv_obj_get_child(object, (int32_t)i));
 }
-
-static void sync_home(lv_obj_t * navigation)
+lv_obj_t *meshcore_navigation_get_home(lv_obj_t *navigation)
 {
-    lv_obj_t * home = meshcore_navigation_get_home(navigation);
-    if(home != NULL) meshcore_home_set_active(home,
-        lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME && lv_obj_is_visible(home));
+    navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
+    return s ? s->pages[0] : NULL;
 }
-
-static void home_deleted(lv_event_t * event)
+static void sync(lv_obj_t *navigation)
 {
-    lv_obj_t * navigation = lv_event_get_user_data(event);
-    if(meshcore_navigation_get_home(navigation) == lv_event_get_current_target(event)) {
-        lv_obj_set_user_data(navigation, NULL);
-    }
+    navigation_t *s = lv_obj_get_user_data(navigation);
+    if (!s)
+        return;
+    unsigned int active = lv_tabview_get_tab_active(navigation);
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
+        meshcore_workspace_set_active(s->pages[i],
+                                      i == active && s->pages[i] && lv_obj_is_visible(s->pages[i]));
 }
-
-static void navigation_event(lv_event_t * event)
+static void page_deleted(lv_event_t *e)
 {
-    lv_obj_t * navigation = lv_event_get_current_target(event);
-    lv_event_code_t code = lv_event_get_code(event);
-    if(code == LV_EVENT_DELETE) {
-        lv_obj_t * home = meshcore_navigation_get_home(navigation);
-        /* Clear before children disappear; content callbacks then become no-ops. */
-        lv_obj_set_user_data(navigation, NULL);
-        meshcore_home_set_active(home, false);
-    }
-    else if(code == LV_EVENT_VALUE_CHANGED || code == LV_EVENT_LAYOUT_CHANGED || code == LV_EVENT_SIZE_CHANGED) {
-        sync_home(navigation);
-    }
+    if(lv_event_get_target(e) != lv_event_get_current_target(e)) return;
+    lv_obj_t *nav = lv_event_get_user_data(e);
+    navigation_t *s = lv_obj_get_user_data(nav);
+    if (!s)
+        return;
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
+        if (s->pages[i] == lv_event_get_current_target(e))
+            s->pages[i] = NULL;
 }
-
-static void content_event(lv_event_t * event)
+static void nav_event(lv_event_t *e)
 {
-    lv_event_code_t code = lv_event_get_code(event);
-    if(code == LV_EVENT_SCROLL || code == LV_EVENT_SCROLL_BEGIN ||
-       code == LV_EVENT_SCROLL_END || code == LV_EVENT_LAYOUT_CHANGED) {
-        /* The parent navigation outlives its content and clears its home on DELETE. */
-        sync_home(lv_event_get_user_data(event));
-    }
+    lv_obj_t *nav = lv_event_get_current_target(e);
+    if (lv_event_get_target(e) != nav)
+        return;
+    navigation_t *s = lv_obj_get_user_data(nav);
+    if (!s)
+        return;
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_DELETE) {
+        lv_obj_set_user_data(nav, NULL);
+        for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
+            meshcore_workspace_set_active(s->pages[i], false);
+        lv_free(s);
+    } else if (code == LV_EVENT_VALUE_CHANGED || code == LV_EVENT_LAYOUT_CHANGED ||
+               code == LV_EVENT_SIZE_CHANGED)
+        sync(nav);
 }
-
-bool meshcore_navigation_select(lv_obj_t * navigation, unsigned int index)
+static void content_event(lv_event_t *e)
 {
-    if(navigation == NULL || index >= MESHCORE_TAB_COUNT) return false;
+    if (lv_event_get_target(e) != lv_event_get_current_target(e))
+        return;
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_SCROLL || code == LV_EVENT_SCROLL_BEGIN || code == LV_EVENT_SCROLL_END ||
+        code == LV_EVENT_LAYOUT_CHANGED)
+        sync(lv_event_get_user_data(e));
+}
+bool meshcore_navigation_select(lv_obj_t *navigation, unsigned int index)
+{
+    if (!navigation || index >= MESHCORE_TAB_COUNT)
+        return false;
     lv_tabview_set_active(navigation, index, LV_ANIM_OFF);
-    sync_home(navigation);
+    sync(navigation);
     return true;
 }
-
-/* Preserve the native widget's layout, sizing and event handling. */
-static void style_surface(lv_obj_t * object)
+static void surface(lv_obj_t *obj)
 {
-    lv_obj_set_style_bg_color(object, lv_color_hex(0x0B0B10), 0);
-    lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(object, 0, 0);
-    lv_obj_set_style_radius(object, 0, 0);
-    lv_obj_set_style_pad_all(object, 0, 0);
-    lv_obj_set_style_pad_gap(object, 0, 0);
-    lv_obj_set_style_shadow_width(object, 0, 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(obj, 0, 0);
+    lv_obj_set_style_radius(obj, 0, 0);
+    lv_obj_set_style_pad_all(obj, 0, 0);
+    lv_obj_set_style_pad_gap(obj, 0, 0);
+    lv_obj_set_style_shadow_width(obj, 0, 0);
 }
-
-lv_obj_t * meshcore_navigation_create(lv_obj_t * parent)
+lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
 {
-    if(parent == NULL) {
-        LV_LOG_ERROR("MeshCore navigation requires a live parent");
+    if (!parent) {
+        LV_LOG_ERROR("Navigation requires a live parent");
         return NULL;
     }
-    lv_obj_t * navigation = lv_tabview_create(parent);
-    if(navigation == NULL) {
-        LV_LOG_ERROR("Cannot allocate MeshCore navigation");
+    lv_obj_t *nav = lv_tabview_create(parent);
+    if (!nav)
+        return NULL;
+    navigation_t *s = lv_zalloc(sizeof(*s));
+    if (!s) {
+        lv_obj_delete(nav);
         return NULL;
     }
-    if(lv_obj_add_event_cb(navigation, navigation_event, LV_EVENT_ALL, NULL) == NULL) goto fail;
-    style_surface(navigation);
-    lv_obj_set_style_text_font(navigation, meshcore_typography_body(), 0);
-    lv_obj_set_size(navigation, lv_pct(100), lv_pct(100));
-    lv_obj_center(navigation);
-    lv_obj_set_scrollable(navigation, false);
-    lv_tabview_set_tab_bar_position(navigation, LV_DIR_BOTTOM);
-    /* Touch target height, independent of the logical display width. */
-    lv_tabview_set_tab_bar_size(navigation, LV_DPX(64));
-    lv_obj_t * bar = lv_tabview_get_tab_bar(navigation);
-    lv_obj_t * content = lv_tabview_get_content(navigation);
-    if(bar == NULL || content == NULL) goto fail;
-    if(lv_obj_add_event_cb(content, content_event, LV_EVENT_ALL, navigation) == NULL) goto fail;
-    style_surface(bar);
-    style_surface(content);
+    lv_obj_set_user_data(nav, s);
+    if (lv_obj_add_event_cb(nav, nav_event, LV_EVENT_ALL, NULL) == NULL) {
+        lv_obj_set_user_data(nav, NULL);
+        lv_free(s);
+        lv_obj_delete(nav);
+        return NULL;
+    }
+    surface(nav);
+    bool compact = meshcore_ui_compact(nav);
+    lv_obj_set_size(nav, lv_pct(100), lv_pct(100));
+    lv_obj_center(nav);
+    lv_obj_set_scrollable(nav, false);
+    lv_obj_set_style_pad_top(nav, compact ? 52 : 73, 0);
+    lv_tabview_set_tab_bar_position(nav, LV_DIR_LEFT);
+    lv_tabview_set_tab_bar_size(nav, compact ? 48 : 109);
+    if (!meshcore_motion_attach(nav) || !meshcore_chrome_attach(nav))
+        goto fail;
+    lv_obj_t *bar = lv_tabview_get_tab_bar(nav), *content = lv_tabview_get_content(nav);
+    if (!bar || !content)
+        goto fail;
+    surface(bar);
+    surface(content);
     lv_obj_set_scrollable(bar, false);
-
-    for(unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
-        lv_obj_t * page = lv_tabview_add_tab(navigation, tabs[i].button_text);
-        if(page == NULL) goto fail;
-        style_surface(page);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(0x080712), 0);
+    lv_obj_set_style_bg_opa(bar, 85, 0);
+    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_RIGHT, 0);
+    lv_obj_set_style_border_width(bar, 1, 0);
+    lv_obj_set_style_border_color(bar, lv_color_hex(0x32283E), 0);
+    lv_obj_set_style_pad_top(bar, compact ? 18 : 38, 0);
+    lv_obj_set_style_pad_row(bar, compact ? 12 : 14, 0);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    if (lv_obj_add_event_cb(content, content_event, LV_EVENT_ALL, nav) == NULL)
+        goto fail;
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
+        lv_obj_t *page = lv_tabview_add_tab(nav, names[i]);
+        if (!page)
+            goto fail;
+        surface(page);
         lv_obj_set_scrollable(page, false);
-        if(i == MESHCORE_TAB_HOME) {
-            lv_obj_t * home = meshcore_home_create(page);
-            if(home == NULL) goto fail;
-            lv_obj_set_user_data(navigation, home);
-            if(lv_obj_add_event_cb(home, home_deleted, LV_EVENT_DELETE, navigation) == NULL) goto fail;
+        lv_obj_t *workspace = i == 0 ? meshcore_home_create(page) : meshcore_workspace_create(page, i);
+        if (!workspace)
+            goto fail;
+        s->pages[i] = workspace;
+        if (lv_obj_add_event_cb(workspace, page_deleted, LV_EVENT_DELETE, nav) == NULL)
+            goto fail;
+        if (i != 0) {
+            lv_obj_t *body = meshcore_workspace_body(workspace);
+            if (i == MESHCORE_TAB_MAP) {
+                if (!meshcore_map_create(body))
+                    goto fail;
+            } else if (i == MESHCORE_TAB_SETTINGS) {
+                if (!meshcore_settings_create(body))
+                    goto fail;
+            } else {
+                lv_obj_t *label =
+                    meshcore_ui_label(body, "Espace réservé", meshcore_typography_section(), 0xB7A3CF);
+                if (!label)
+                    goto fail;
+                lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+                lv_obj_center(label);
+            }
         }
-        else if(i == MESHCORE_TAB_MAP) {
-            if(meshcore_map_create(page) == NULL) goto fail;
-        }
-        else if(i == MESHCORE_TAB_SETTINGS) {
-            if(meshcore_settings_create(page) == NULL) goto fail;
-        }
-        else {
-            lv_obj_t * marker = lv_label_create(page);
-            if(marker == NULL) goto fail;
-            lv_label_set_text_static(marker, tabs[i].marker);
-            lv_obj_set_style_text_font(marker, meshcore_typography_section(), 0);
-            lv_obj_set_style_text_color(marker, lv_color_hex(0xA855F7), 0);
-            lv_obj_set_style_text_align(marker, LV_TEXT_ALIGN_CENTER, 0);
-            lv_obj_align(marker, LV_ALIGN_CENTER, 0, -24);
-            lv_obj_t * body = lv_label_create(page);
-            if(body == NULL) goto fail;
-            lv_label_set_text_static(body, "Espace réservé");
-            lv_obj_set_style_text_font(body, meshcore_typography_body(), 0);
-            lv_obj_set_style_text_color(body, lv_color_hex(0xA855F7), 0);
-            lv_obj_align(body, LV_ALIGN_CENTER, 0, 24);
-        }
-
-        lv_obj_t * button = lv_tabview_get_tab_button(navigation, (int32_t)i);
-        if(button == NULL) goto fail;
-        style_surface(button);
-        lv_obj_set_style_pad_all(button, 2, 0);
-        lv_obj_set_style_text_font(button, meshcore_typography_navigation(
-            lv_display_get_horizontal_resolution(lv_obj_get_display(navigation))), 0);
-        lv_obj_set_style_text_color(button, lv_color_hex(0xAAA4B5), 0);
-        lv_obj_set_style_text_align(button, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_bg_color(button, lv_color_hex(0x241334), LV_STATE_CHECKED);
-        lv_obj_set_style_text_color(button, lv_color_hex(0xA855F7), LV_STATE_CHECKED);
-        lv_obj_set_style_border_side(button, LV_BORDER_SIDE_TOP, 0);
-        lv_obj_set_style_border_color(button, lv_color_hex(0xA855F7), LV_STATE_CHECKED);
-        lv_obj_set_style_border_width(button, 2, LV_STATE_CHECKED);
+        lv_obj_t *button = lv_tabview_get_tab_button(nav, (int32_t)i);
+        if (!button)
+            goto fail;
+        surface(button);
+        lv_obj_set_flex_grow(button, 0);
+        lv_obj_set_size(button, compact ? 34 : 52, compact ? 40 : 52);
+        lv_obj_set_style_radius(button, 9, 0);
+        lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, 0);
+        lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, LV_STATE_CHECKED);
+        lv_obj_set_style_bg_grad_dir(button, LV_GRAD_DIR_NONE, LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(button, lv_color_hex(0xA25AFF), LV_STATE_CHECKED);
+        lv_obj_set_style_bg_opa(button, 24, LV_STATE_CHECKED);
+        lv_obj_set_style_border_color(button, lv_color_hex(0x945FE0), LV_STATE_CHECKED);
+        lv_obj_set_style_border_opa(button, 230, LV_STATE_CHECKED);
+        lv_obj_set_style_border_width(button, 1, LV_STATE_CHECKED);
+        lv_obj_set_style_shadow_color(button, lv_color_hex(0x975DFF), LV_STATE_CHECKED);
+        lv_obj_set_style_shadow_width(button, 18, LV_STATE_CHECKED);
+        lv_obj_set_style_shadow_opa(button, 40, LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(button, lv_color_hex(0x9950FF), LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(button, 60, LV_STATE_PRESSED);
+        lv_obj_set_style_bg_color(button, lv_color_hex(0x9950FF), LV_STATE_HOVERED);
+        lv_obj_set_style_bg_opa(button, 30, LV_STATE_HOVERED);
+        lv_obj_set_style_outline_color(button, lv_color_hex(0xDECAFF), LV_STATE_FOCUS_KEY);
+        lv_obj_set_style_outline_width(button, 2, LV_STATE_FOCUS_KEY);
+        lv_obj_t *label = lv_obj_get_child(button, 0);
+        if (!label)
+            goto fail;
+        /* Preserve semantic names; the rail presents vector icons. */
+        lv_obj_set_hidden(label, true);
+        if (!meshcore_chrome_style_button(button, i))
+            goto fail;
     }
-    lv_tabview_set_active(navigation, MESHCORE_TAB_HOME, LV_ANIM_OFF);
-    lv_obj_update_layout(navigation);
-    sync_home(navigation);
-    return navigation;
-
+    lv_tabview_set_active(nav, 0, LV_ANIM_OFF);
+    lv_obj_update_layout(nav);
+    sync(nav);
+    bubble_presses(nav);
+    return nav;
 fail:
-    LV_LOG_ERROR("Cannot create MeshCore navigation content");
-    lv_obj_delete(navigation);
+    LV_LOG_ERROR("Cannot assemble Vector navigation");
+    lv_obj_delete(nav);
     return NULL;
 }

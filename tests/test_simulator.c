@@ -64,7 +64,8 @@ static void benchmark_radar(lv_display_t * display, lv_obj_t * navigation, float
     uint32_t before = framebuffer_hash(display);
     meshcore_radar_snapshot_t first, last;
     CHECK(meshcore_radar_snapshot(radar, &first) && first.running);
-    lv_obj_get_coords(radar, &radar_bounds);
+    /* V3 also animates the shared field, so invalidations span navigation. */
+    lv_obj_get_coords(navigation, &radar_bounds);
     invalidations = 0;
     measure_invalidations = true;
     double times[60];

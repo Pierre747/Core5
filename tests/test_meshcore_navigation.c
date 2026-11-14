@@ -3,6 +3,7 @@
 #include "ui/meshcore_home.h"
 #include "ui/meshcore_radar.h"
 #include "ui/meshcore_typography.h"
+#include "ui/meshcore_workspace.h"
 
 static uint32_t now;
 static uint32_t clock_now(void) { return now; }
@@ -10,7 +11,7 @@ static void advance(uint32_t elapsed) { now += elapsed; lv_timer_handler(); }
 
 static void check_navigation(int32_t width, int32_t height)
 {
-    static const char * const names[] = {"01\nAccueil", "02\nMessages", "03\nContacts", "04\nCarte", "05\nRéglages"};
+    static const char * const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Réglages"};
     static const unsigned int route[] = {1, 2, 3, 4, 4, 2, 0, 4, 0};
     lv_display_t * display = lv_display_create(width, height);
     CHECK(display != NULL);
@@ -23,8 +24,9 @@ static void check_navigation(int32_t width, int32_t height)
         CHECK(navigation != NULL);
         lv_obj_update_layout(navigation);
         CHECK(lv_tabview_get_tab_count(navigation) == 5);
+        CHECK(lv_tabview_get_tab_bar_position(navigation) == LV_DIR_LEFT);
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
-        CHECK(timer_count() == timers + 1);
+        CHECK(timer_count() == timers + 7);
         CHECK(!meshcore_navigation_select(navigation, MESHCORE_TAB_COUNT));
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
         lv_obj_t * content = lv_tabview_get_content(navigation);
@@ -37,8 +39,8 @@ static void check_navigation(int32_t width, int32_t height)
             CHECK(button != NULL);
             lv_obj_t * label = lv_obj_get_child(button, 0);
             CHECK(label != NULL && strcmp(lv_label_get_text(label), names[i]) == 0);
-            CHECK(lv_obj_get_style_text_font(label, 0) == meshcore_typography_navigation(width));
-            check_inside(button, bar); check_inside(label, button);
+            CHECK(lv_obj_is_hidden(label));
+            check_inside(button, bar);
         }
         lv_obj_t * home = meshcore_navigation_get_home(navigation);
         lv_obj_t * radar = meshcore_home_get_radar(home);
@@ -47,6 +49,20 @@ static void check_navigation(int32_t width, int32_t height)
         CHECK(meshcore_radar_snapshot(radar, &before) && before.running);
         advance(MESHCORE_RADAR_PERIOD_MS);
         CHECK(meshcore_radar_snapshot(radar, &after) && after.updates > before.updates);
+        advance(1200);
+        lv_obj_update_layout(navigation);
+        if(width==1280) {
+            lv_area_t module, card;
+            lv_obj_get_coords(meshcore_workspace_body(home),&module);
+            CHECK(abs(module.x1-161)<=1 && abs(module.y1-423)<=1);
+            CHECK(abs(lv_area_get_width(&module)-1067)<=1 && abs(lv_area_get_height(&module)-262)<=1);
+            lv_obj_get_coords(lv_obj_get_parent(find_text(home,"OPERATING FREQUENCY")),&card);
+            CHECK(abs(card.x1-161)<=1 && abs(card.y1-299)<=1);
+            CHECK(abs(lv_area_get_width(&card)-341)<=1 && abs(lv_area_get_height(&card)-97)<=1);
+            lv_area_t rail;lv_obj_get_coords(bar,&rail);
+            CHECK(rail.x1==0 && abs(rail.y1-73)<=1 && abs(lv_area_get_width(&rail)-109)<=1);
+        }
+
         for(size_t step = 0; step < sizeof(route) / sizeof(route[0]); ++step) {
             unsigned int selected = route[step];
             lv_obj_t * button = lv_tabview_get_tab_button(navigation, (int32_t)selected);
@@ -55,12 +71,17 @@ static void check_navigation(int32_t width, int32_t height)
             CHECK(lv_tabview_get_tab_active(navigation) == selected);
             CHECK(meshcore_radar_snapshot(radar, &before));
             CHECK(before.running == (selected == MESHCORE_TAB_HOME));
-            advance(MESHCORE_RADAR_PERIOD_MS * 3);
+            advance(1200);
+            lv_obj_update_layout(navigation);
             CHECK(meshcore_radar_snapshot(radar, &after));
             CHECK((after.updates > before.updates) == (selected == MESHCORE_TAB_HOME));
             for(unsigned int i = 0; i < 5; ++i) CHECK(lv_obj_has_state(lv_tabview_get_tab_button(navigation, (int32_t)i), LV_STATE_CHECKED) == (i == selected));
             lv_obj_t * page = lv_obj_get_child(content, (int32_t)selected);
-            check_inside(page, content); check_tree(page);
+            check_inside(page, content);
+            meshcore_workspace_snapshot_t ws;
+            CHECK(meshcore_workspace_snapshot(lv_obj_get_child(page,0),&ws));
+            CHECK(ws.elapsed_ms >= 1184 && ws.cards[2] == 1000);
+            check_tree(page);
             if(selected == MESHCORE_TAB_MAP) {
                 CHECK(find_text(page, "CARTE") != NULL);
                 CHECK(find_text(page, "Cartographie hors ligne\nÀ venir") != NULL);
@@ -80,17 +101,18 @@ static void check_navigation(int32_t width, int32_t height)
             CHECK(after.running == (i % MESHCORE_TAB_COUNT == MESHCORE_TAB_HOME));
         }
         /* Scroll-driven selection (the same content events as a swipe). */
-        lv_obj_scroll_to_x(content, width * MESHCORE_TAB_MAP, LV_ANIM_OFF);
+        lv_obj_scroll_to_y(content, lv_obj_get_height(content) * MESHCORE_TAB_MAP, LV_ANIM_OFF);
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_MAP);
         CHECK(meshcore_radar_snapshot(radar, &after) && !after.running);
-        lv_obj_scroll_to_x(content, 0, LV_ANIM_OFF);
+        lv_obj_scroll_to_y(content, 0, LV_ANIM_OFF);
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
         CHECK(meshcore_radar_snapshot(radar, &after) && after.running);
         lv_tabview_set_active(navigation, MESHCORE_TAB_MAP, LV_ANIM_ON);
         CHECK(meshcore_radar_snapshot(radar, &after) && !after.running);
         advance(2000);
         lv_tabview_set_active(navigation, MESHCORE_TAB_HOME, LV_ANIM_ON);
-        CHECK(meshcore_radar_snapshot(radar, &after) && !after.running);
+        CHECK(meshcore_radar_snapshot(radar, &after));
+        CHECK(after.running == lv_obj_is_visible(home));
         advance(2000);
         CHECK(meshcore_radar_snapshot(radar, &after) && after.running);
         if(cycle % 2 == 0) {
@@ -108,7 +130,12 @@ static void check_navigation(int32_t width, int32_t height)
     CHECK(navigation != NULL);
     /* Individual child deletion must clear borrowed pointers as well. */
     lv_obj_t * home = meshcore_navigation_get_home(navigation);
-    lv_obj_delete(meshcore_home_get_radar(home));
+    lv_obj_t * radar = meshcore_home_get_radar(home);
+    lv_obj_delete(lv_obj_get_child(radar,0));
+    meshcore_radar_snapshot_t intact;
+    CHECK(meshcore_radar_snapshot(radar,&intact) && intact.running);
+    CHECK(meshcore_navigation_get_home(navigation)==home);
+    lv_obj_delete(radar);
     CHECK(meshcore_home_get_radar(home) == NULL);
     CHECK(meshcore_navigation_select(navigation, MESHCORE_TAB_MAP));
     CHECK(meshcore_navigation_select(navigation, MESHCORE_TAB_HOME));

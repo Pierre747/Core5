@@ -11,4 +11,11 @@ const lv_font_t * meshcore_typography_body(void);
 /* Logical viewport width, independent of SDL zoom. Compact below 640 pixels. */
 const lv_font_t * meshcore_typography_navigation(int32_t viewport_width);
 
+const lv_font_t * meshcore_typography_hero(bool compact);
+const lv_font_t * meshcore_typography_brand(void);
+const lv_font_t * meshcore_typography_mono(void);
+const lv_font_t * meshcore_typography_terminal(void);
+const lv_font_t * meshcore_typography_micro(void);
+const lv_font_t * meshcore_typography_value(bool compact);
+
 #endif

@@ -124,3 +124,18 @@ n’est ajoutée au contenu public prévu. Cette liste n’est pas une déclarat
 chaque port matériel, exemple ou dépendance optionnelle est sous MIT. Préserver
 l’arborescence et ses en-têtes ; réexaminer les obligations à chaque ajout de
 dépendance, activation d’option ou préparation d’un paquet binaire.
+
+## Vector Dots V3 font additions
+
+- D-DIN Bold, Copyright (C) 2017 Datto Inc., SIL Open Font License 1.1.
+  Source: <https://github.com/amcchord/datto-d-din>, revision
+  `e199c8441e758d6e492cd01ef52c3c67ba4bae26`.
+  TTF, OFL, FONTLOG and source record: `assets/fonts/d-din/`.
+- Liberation Mono Regular and Liberation Sans Bold 2.1.5,
+  Copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc.,
+  SIL Open Font License 1.1. Source: <https://github.com/liberationfonts/liberation-fonts>.
+  TTF and complete license: `assets/fonts/liberation/`.
+  U+2212 in the generated D-DIN resources also comes from Liberation Sans Bold.
+
+Generated resources have distinct MeshCore names and retain their font copyrights.
+See `assets/fonts/README.md` for browser font inspection and substitution details.

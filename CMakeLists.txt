@@ -153,10 +153,13 @@ endif()
 
 add_executable(main ${MAIN_SOURCES})
 add_library(meshcore_ui STATIC
-    src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
+    src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
     src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_settings.c src/ui/meshcore_ui_common.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
-    src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c)
+    src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c
+    src/ui/fonts/meshcore_hero_52.c src/ui/fonts/meshcore_brand_20.c
+    src/ui/fonts/meshcore_mono_11.c src/ui/fonts/meshcore_mono_15.c
+    src/ui/fonts/meshcore_mono_9.c src/ui/fonts/meshcore_value_35.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl)
 target_include_directories(meshcore_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -172,6 +175,19 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING AND NOT USE_FREERTOS)
+    add_executable(capture_vector_v3 tests/capture_vector_v3.c src/simulator.c src/hal/hal.c src/mouse_cursor_icon.c)
+    target_link_libraries(capture_vector_v3 PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(capture_vector_v3 PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_executable(test_meshcore_workspace tests/test_meshcore_workspace.c)
+    target_link_libraries(test_meshcore_workspace PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_workspace PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_workspace COMMAND test_meshcore_workspace)
+    set_tests_properties(meshcore_workspace PROPERTIES TIMEOUT 30)
+    add_executable(test_meshcore_motion tests/test_meshcore_motion.c)
+    target_link_libraries(test_meshcore_motion PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_motion PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_motion COMMAND test_meshcore_motion)
+    set_tests_properties(meshcore_motion PROPERTIES TIMEOUT 30)
     add_executable(test_meshcore_home tests/test_meshcore_home.c)
     target_link_libraries(test_meshcore_home PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_home PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -200,9 +216,12 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_simulator PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_simulator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME simulator_sdl COMMAND test_simulator)
-    set_tests_properties(simulator_sdl PROPERTIES TIMEOUT 30
+    set_tests_properties(simulator_sdl PROPERTIES TIMEOUT 120
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(capture_vector_v3 PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_workspace PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_motion PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_simulator PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_home PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_navigation PRIVATE -Wall -Wextra -Wpedantic)

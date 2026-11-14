@@ -1,0 +1,5 @@
+Liberation Fonts 2.1.5
+Project: https://github.com/liberationfonts/liberation-fonts
+Unmodified TTF files from the local ttf-liberation package.
+SHA-256 checksums are pinned in tools/fonts/generate.py.
+Copyright and complete SIL Open Font License 1.1: OFL.txt

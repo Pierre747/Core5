@@ -1,0 +1,307 @@
+{
+  "metrics": [
+    {
+      "selector": "topbar",
+      "rect": {
+        "x": 1,
+        "y": 1,
+        "width": 1278,
+        "height": 71.796875,
+        "top": 1,
+        "right": 1279,
+        "bottom": 72.796875,
+        "left": 1
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "rail",
+      "rect": {
+        "x": 1,
+        "y": 72.796875,
+        "width": 108.625,
+        "height": 646.203125,
+        "top": 72.796875,
+        "right": 109.625,
+        "bottom": 719,
+        "left": 1
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "workspace enter",
+      "rect": {
+        "x": 109.625,
+        "y": 72.796875,
+        "width": 1169.375,
+        "height": 646.203125,
+        "top": 72.796875,
+        "right": 1279,
+        "bottom": 719,
+        "left": 109.625
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "eyebrow",
+      "rect": {
+        "x": 160.734375,
+        "y": 113.6875,
+        "width": 1067.15625,
+        "height": 20.015625,
+        "top": 113.6875,
+        "right": 1227.890625,
+        "bottom": 133.703125,
+        "left": 160.734375
+      },
+      "font": "11.776px \"IBM Plex Mono\", Consolas, monospace",
+      "letterSpacing": "2.11968px"
+    },
+    {
+      "selector": "typed-wrap",
+      "rect": {
+        "x": 160.734375,
+        "y": 145.4375,
+        "width": 1067.15625,
+        "height": 28,
+        "top": 145.4375,
+        "right": 1227.890625,
+        "bottom": 173.4375,
+        "left": 160.734375
+      },
+      "font": "14.72px \"IBM Plex Mono\", Consolas, monospace",
+      "letterSpacing": "2.7968px"
+    },
+    {
+      "selector": "headline",
+      "rect": {
+        "x": 160.734375,
+        "y": 184.09375,
+        "width": 1067.15625,
+        "height": 51.203125,
+        "top": 184.09375,
+        "right": 1227.890625,
+        "bottom": 235.296875,
+        "left": 160.734375
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "hero-title",
+      "rect": {
+        "x": 160.734375,
+        "y": 184.09375,
+        "width": 420.390625,
+        "height": 51.203125,
+        "top": 184.09375,
+        "right": 581.125,
+        "bottom": 235.296875,
+        "left": 160.734375
+      },
+      "font": "600 51.2px / 51.2px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "4.864px"
+    },
+    {
+      "selector": "signal",
+      "rect": {
+        "x": 1118.96875,
+        "y": 219.296875,
+        "width": 108.921875,
+        "height": 16,
+        "top": 219.296875,
+        "right": 1227.890625,
+        "bottom": 235.296875,
+        "left": 1118.96875
+      },
+      "font": "12.16px \"IBM Plex Mono\", Consolas, monospace",
+      "letterSpacing": "1.5808px"
+    },
+    {
+      "selector": "description",
+      "rect": {
+        "x": 160.734375,
+        "y": 249.15625,
+        "width": 853.71875,
+        "height": 18,
+        "top": 249.15625,
+        "right": 1014.453125,
+        "bottom": 267.15625,
+        "left": 160.734375
+      },
+      "font": "12px / 18px \"IBM Plex Mono\", Consolas, monospace",
+      "letterSpacing": "0.6px"
+    },
+    {
+      "selector": "cards",
+      "rect": {
+        "x": 160.734375,
+        "y": 299.15625,
+        "width": 1067.15625,
+        "height": 97.03125,
+        "top": 299.15625,
+        "right": 1227.890625,
+        "bottom": 396.1875,
+        "left": 160.734375
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "metric",
+      "rect": {
+        "x": 160.734375,
+        "y": 299.15625,
+        "width": 340.78125,
+        "height": 97.03125,
+        "top": 299.15625,
+        "right": 501.515625,
+        "bottom": 396.1875,
+        "left": 160.734375
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "metric",
+      "rect": {
+        "x": 523.921875,
+        "y": 299.15625,
+        "width": 340.78125,
+        "height": 97.03125,
+        "top": 299.15625,
+        "right": 864.703125,
+        "bottom": 396.1875,
+        "left": 523.921875
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "metric",
+      "rect": {
+        "x": 887.109375,
+        "y": 299.15625,
+        "width": 340.78125,
+        "height": 97.03125,
+        "top": 299.15625,
+        "right": 1227.890625,
+        "bottom": 396.1875,
+        "left": 887.109375
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "bottom-grid",
+      "rect": {
+        "x": 160.734375,
+        "y": 422.859375,
+        "width": 1067.15625,
+        "height": 261.640625,
+        "top": 422.859375,
+        "right": 1227.890625,
+        "bottom": 684.5,
+        "left": 160.734375
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "module",
+      "rect": {
+        "x": 160.734375,
+        "y": 422.859375,
+        "width": 635.6875,
+        "height": 261.640625,
+        "top": 422.859375,
+        "right": 796.421875,
+        "bottom": 684.5,
+        "left": 160.734375
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "module",
+      "rect": {
+        "x": 817.75,
+        "y": 422.859375,
+        "width": 410.140625,
+        "height": 261.640625,
+        "top": 422.859375,
+        "right": 1227.890625,
+        "bottom": 684.5,
+        "left": 817.75
+      },
+      "font": "16px Rajdhani, Bahnschrift, \"Arial Narrow\", \"DejaVu Sans\", sans-serif",
+      "letterSpacing": "normal"
+    },
+    {
+      "selector": "bottomline",
+      "rect": {
+        "x": 1,
+        "y": 676.34375,
+        "width": 1278,
+        "height": 42.65625,
+        "top": 676.34375,
+        "right": 1279,
+        "bottom": 719,
+        "left": 1
+      },
+      "font": "9.6px \"IBM Plex Mono\", Consolas, monospace",
+      "letterSpacing": "0.672px"
+    }
+  ],
+  "fonts": {
+    ".hero-title": [
+      {
+        "familyName": "Bahnschrift",
+        "postScriptName": "Bahnschrift",
+        "isCustomFont": false,
+        "glyphCount": 12
+      }
+    ],
+    ".brand-name": [
+      {
+        "familyName": "Bahnschrift",
+        "postScriptName": "Bahnschrift",
+        "isCustomFont": false,
+        "glyphCount": 15
+      }
+    ],
+    ".typed-wrap": [
+      {
+        "familyName": "Consolas",
+        "postScriptName": "Consolas",
+        "isCustomFont": false,
+        "glyphCount": 18
+      }
+    ],
+    ".metric .num": [
+      {
+        "familyName": "Arial",
+        "postScriptName": "ArialMT",
+        "isCustomFont": false,
+        "glyphCount": 3
+      },
+      {
+        "familyName": "Arial",
+        "postScriptName": "Arial-BoldMT",
+        "isCustomFont": false,
+        "glyphCount": 7
+      }
+    ],
+    ".metric .label": [
+      {
+        "familyName": "Consolas",
+        "postScriptName": "Consolas",
+        "isCustomFont": false,
+        "glyphCount": 19
+      }
+    ]
+  }
+}

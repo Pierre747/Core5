@@ -135,3 +135,46 @@ Le rendu automatisé ne remplace pas l’appréciation de la lisibilité sur le 
 Tab5, ni l’inspection visuelle des accents et du zoom 0,5 sur le bureau. Le firmware
 matériel n’est pas modifié. Les limites des vérifications mémoire et l’absence
 d’injection de panne d’allocation restent celles décrites dans le README principal.
+
+## Vector Dots V3 — polices réellement rendues et substitutions
+
+Le HTML validé ne contient ni `@font-face`, ni import de fonte. L'inspection
+Chromium via `CSS.getPlatformFontsForNode` a identifié, sur le poste de référence,
+**Bahnschrift** pour le titre et la marque, **Consolas** pour les libellés techniques,
+et **Arial / Arial Bold** pour les valeurs. Rajdhani et IBM Plex Mono, présents
+dans les listes CSS, ne sont donc pas les fontes effectivement utilisées ici.
+Ces résultats dépendent des polices installées sur le poste du navigateur.
+
+La V3 embarque des substitutions redistribuables, sans copier les fontes Microsoft :
+
+| Rôle V3 | Ressource | Source | Taille |
+| --- | --- | --- | --- |
+| Grand titre industriel | meshcore_hero_52 | D-DIN Bold | 52 px |
+| Marque et petits titres | meshcore_brand_20 | D-DIN Bold | 20 px |
+| Texte technique | meshcore_mono_11 | Liberation Mono Regular | 11 px |
+| Fil d'Ariane et unités | meshcore_mono_15 | Liberation Mono Regular | 15 px |
+| Pied de page et petits détails | meshcore_mono_9 | Liberation Mono Regular | 9 px |
+| Valeurs de télémétrie | meshcore_value_35 | Liberation Sans Bold | 35 px |
+
+D-DIN provient du [dépôt source Datto](https://github.com/amcchord/datto-d-din),
+commit `e199c8441e758d6e492cd01ef52c3c67ba4bae26`. Les TTF, `FONTLOG.txt`,
+la notice OFL et la provenance sont conservés dans `d-din/`.
+Copyright (C) 2017 Datto Inc. ; dessin Charles Nix / Monotype, distribué sous OFL 1.1.
+Le nom des ressources générées est distinct du nom réservé D-DIN.
+D-DIN ne contient pas U+2212 : le générateur inclut ce seul glyphe depuis Liberation
+Sans Bold, dans les deux ressources D-DIN, sans fallback au rendu.
+
+Liberation Mono Regular et Liberation Sans Bold **2.1.5** proviennent de la
+distribution locale du projet [Liberation Fonts](https://github.com/liberationfonts/liberation-fonts).
+Les fichiers inchangés et leur notice OFL 1.1 sont conservés dans `liberation/`.
+Copyright (c) 2010 Google Corporation ; Copyright (c) 2012 Red Hat, Inc.
+Tous les fichiers sources sont vérifiés par SHA-256 dans le générateur.
+
+Les six nouvelles ressources couvrent elles aussi les 156 glyphes du projet.
+Elles passent les contrôles de bitmaps et d'accents français. Les petites tailles
+utilisent les fontes de navigation existantes sur l'écran de compatibilité
+320 × 480. Les ressources historiques sont conservées.
+
+Le titre reprend la taille et le contraste du navigateur, mais D-DIN et Liberation
+ne sont pas des reproductions exactes de Bahnschrift et Consolas. Le crénage,
+la hauteur des capitales et l'anticrénelage LVGL/RGB565 peuvent différer.

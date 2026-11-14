@@ -60,6 +60,9 @@ int main(void)
         meshcore_typography_title(), meshcore_typography_section(),
         meshcore_typography_body(), meshcore_typography_navigation(1280),
         meshcore_typography_navigation(320),
+        meshcore_typography_hero(false),meshcore_typography_brand(),
+        meshcore_typography_mono(),meshcore_typography_terminal(),meshcore_typography_micro(),
+        meshcore_typography_value(false),
     };
     CHECK(meshcore_typography_navigation(640) == meshcore_typography_navigation(1280));
     CHECK(meshcore_typography_navigation(639) == meshcore_typography_navigation(320));

@@ -3,7 +3,7 @@
 void meshcore_ui_surface(lv_obj_t * object)
 {
     lv_obj_set_style_bg_color(object, lv_color_hex(0x0B0B10), 0);
-    lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(object, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(object, 0, 0);
     lv_obj_set_style_radius(object, 0, 0);
     lv_obj_set_style_pad_all(object, 0, 0);

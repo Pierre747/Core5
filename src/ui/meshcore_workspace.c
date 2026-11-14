@@ -1,0 +1,452 @@
+#include "meshcore_workspace.h"
+#include "meshcore_radar.h"
+#include "meshcore_typography.h"
+#include "meshcore_ui_common.h"
+#include <math.h>
+#include <string.h>
+
+typedef struct {
+    const char *section, *breadcrumb, *title, *description, *status;
+    const char *labels[3];
+    const char *values[3];
+} page_t;
+static const page_t pages[] = {{"01 / SYSTEM BOARD",
+                                "NETWORK / OVERVIEW",
+                                "RADAR SYSTEM",
+                                "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA",
+                                "SCAN ACTIVE",
+                                {"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE"},
+                                {"869.618", "SF8", "4/8"}},
+                               {"02 / MESSAGES",
+                                "NETWORK / MESSAGES",
+                                "MESSAGE CENTER",
+                                "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED",
+                                "UI READY",
+                                {"LINK TYPE", "RADIO STATUS", "DATA SOURCE"},
+                                {"MESH", "OFFLINE", "DEMO"}},
+                               {"03 / CONTACTS",
+                                "NETWORK / CONTACTS",
+                                "NODE DIRECTORY",
+                                "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED",
+                                "UI READY",
+                                {"NETWORK MODE", "RADIO STATUS", "DATA SOURCE"},
+                                {"MESH", "OFFLINE", "DEMO"}},
+                               {"04 / TOPOLOGY SYSTEM",
+                                "NETWORK / MAP",
+                                "VECTOR MAP",
+                                "DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY",
+                                "MAP OFFLINE",
+                                {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
+                                {"MESH", "OFFLINE", "VECTOR"}},
+                               {"05 / DEVICE CONTROL",
+                                "SYSTEM / SETTINGS",
+                                "CONTROL PANEL",
+                                "INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES",
+                                "UI READY",
+                                {"COLOR PROFILE", "ANIMATION", "UI PROFILE"},
+                                {"PURPLE", "AMBIENT", "INDUSTRIAL"}}};
+typedef struct {
+    lv_obj_t *root, *body, *radar, *title, *description, *typed, *cursor, *signal;
+    lv_obj_t *section, *secure, *divider, *status;
+    lv_obj_t *slots[3], *clips[3], *cards[3];
+    lv_timer_t *timer;
+    uint32_t epoch, elapsed;
+    unsigned int page;
+    uint16_t progress[3];
+    int32_t card_width;
+    char typed_text[32];
+    uint8_t typed_count;
+    bool active, compact;
+} workspace_t;
+static workspace_t *state(lv_obj_t *root) { return root == NULL ? NULL : lv_obj_get_user_data(root); }
+static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color,
+                       int32_t spacing)
+{
+    lv_obj_t *obj = meshcore_ui_label(parent, text, font, color);
+    if (obj != NULL) {
+        lv_obj_set_width(obj, LV_SIZE_CONTENT);
+        lv_obj_set_style_text_letter_space(obj, spacing, 0);
+    }
+    return obj;
+}
+static void box(lv_obj_t *obj, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    lv_obj_set_pos(obj, x, y);
+    lv_obj_set_size(obj, LV_MAX(1, w), LV_MAX(1, h));
+}
+static void layout(workspace_t *s)
+{
+    int32_t w = lv_obj_get_width(s->root), h = lv_obj_get_height(s->root);
+    int32_t pad = s->compact ? 12 : 52;
+    int32_t x = pad, y = s->compact ? 16 : 41, cw = w - 2 * pad;
+    if (cw < 30 || h < 100)
+        return;
+    lv_obj_set_pos(s->section, x, y);
+    lv_obj_set_pos(s->secure, w - pad - 140, y);
+    lv_obj_set_hidden(s->secure, s->compact);
+    box(s->divider, x + 165, y + 10, cw - 310, 1);
+    lv_obj_set_hidden(s->divider, s->compact);
+    lv_obj_set_pos(s->typed, x, y + (s->compact ? 22 : 34));
+    box(s->cursor, x, y + (s->compact ? 22 : 36), s->compact ? 6 : 9, s->compact ? 13 : 17);
+    lv_obj_set_pos(s->title, x, y + (s->compact ? 47 : 63));
+    lv_obj_set_pos(s->signal, w - pad - (s->compact ? 120 : 132), y + (s->compact ? 79 : 93));
+    lv_obj_set_pos(s->description, x, y + 136);
+    lv_obj_set_hidden(s->description, s->compact);
+    int32_t cards_y = s->compact ? y + 108 : y + 185;
+    int32_t card_h = s->compact ? 78 : 97;
+    int32_t gap = s->compact ? 5 : 22;
+    s->card_width = (cw - 2 * gap) / 3;
+    for (unsigned int i = 0; i < 3; ++i) {
+        box(s->slots[i], x + (s->card_width + gap) * (int32_t)i, cards_y, s->card_width, card_h);
+        box(s->cards[i], 0, 0, s->card_width, card_h);
+        box(s->clips[i], 0, 0, s->card_width, card_h);
+        lv_obj_t *lab = lv_obj_get_child(s->cards[i], 0), *val = lv_obj_get_child(s->cards[i], 1);
+        lv_obj_set_pos(lab, s->compact ? 5 : 27, s->compact ? 8 : 24);
+        lv_obj_set_width(lab, s->card_width - (s->compact ? 9 : 48));
+        lv_obj_set_pos(val, s->compact ? 5 : 27, s->compact ? 46 : 33);
+        lv_obj_t *corner = lv_obj_get_child(s->cards[i], 2);
+        lv_obj_set_pos(corner, s->card_width - 39, 10);
+        lv_obj_set_hidden(corner, s->compact);
+        if (i == 0 && lv_obj_get_child_count(s->cards[i]) > 3)
+            lv_obj_set_pos(lv_obj_get_child(s->cards[i], 3), s->compact ? 45 : 173, s->compact ? 57 : 55);
+    }
+    int32_t body_y = cards_y + card_h + (s->compact ? 14 : 27);
+    box(s->body, x, body_y, cw, h - body_y - (s->compact ? 30 : 35));
+}
+/* Solve CSS cubic-bezier for time x, including the reference's exact easing. */
+static uint16_t curve(uint32_t p, uint32_t duration, float x1, float y1, float x2, float y2)
+{
+    if (p == 0)
+        return 0;
+    if (p >= duration)
+        return 1000;
+    float x = (float)p / duration, lo = 0, hi = 1, u = 0;
+    for (unsigned int i = 0; i < 12; ++i) {
+        u = (lo + hi) * .5f;
+        float v = 1 - u;
+        float bx = 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u;
+        if (bx < x)
+            lo = u;
+        else
+            hi = u;
+    }
+    float v = 1 - u;
+    return (uint16_t)((3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u) * 1000);
+}
+static uint16_t reveal(uint32_t elapsed, uint32_t delay)
+{
+    return elapsed <= delay ? 0 : curve(elapsed - delay, 650, .2f, .75f, .25f, 1);
+}
+/* Apply the entrance opacity directly to each node, avoiding dozens of
+ * offscreen strips for the wide lower module in the software renderer. */
+static void opacity_tree(lv_obj_t *obj, lv_opa_t opacity)
+{
+    lv_obj_set_style_opa(obj, opacity, 0);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i)
+        opacity_tree(lv_obj_get_child(obj, (int32_t)i), opacity);
+}
+static void fade(lv_obj_t *obj, uint32_t t, uint32_t delay, uint32_t duration)
+{
+    uint32_t p = t <= delay ? 0 : LV_MIN(t - delay, duration);
+    uint32_t q = curve(p, duration, .25f, .1f, .25f, 1);
+    opacity_tree(obj, (lv_opa_t)(q * 255 / 1000));
+    lv_obj_set_style_translate_y(obj, (int32_t)(9 * (1000 - q) / 1000), 0);
+}
+static void update(workspace_t *s)
+{
+    const char *text = pages[s->page].breadcrumb;
+    uint8_t n = (uint8_t)LV_MIN(s->elapsed / 48, LV_MIN(strlen(text), sizeof(s->typed_text) - 1));
+    if (n != s->typed_count || s->elapsed == 0) {
+        memcpy(s->typed_text, text, n);
+        s->typed_text[n] = '\0';
+        s->typed_count = n;
+        lv_label_set_text_static(s->typed, s->typed_text);
+        lv_obj_update_layout(s->typed);
+    }
+    int32_t tx = lv_obj_get_x(s->typed) + lv_obj_get_width(s->typed) + 4;
+    lv_obj_set_x(s->cursor, tx);
+    lv_obj_set_style_bg_opa(s->cursor, s->elapsed % 1050 < 525 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    fade(s->title, s->elapsed, 0, 500);
+    fade(s->description, s->elapsed, 150, 650);
+    fade(s->body, s->elapsed, 480, 700);
+    meshcore_radar_set_opacity(s->radar, lv_obj_get_style_opa(s->body, 0));
+    for (unsigned int i = 0; i < 3; ++i) {
+        s->progress[i] = reveal(s->elapsed, 100 + 170 * i);
+        lv_obj_set_width(s->clips[i], LV_MAX(1, s->card_width * s->progress[i] / 1000));
+        opacity_tree(s->clips[i], (lv_opa_t)(s->progress[i] * 255 / 1000));
+        if (s->elapsed < 1200)
+            lv_obj_invalidate(s->cards[i]);
+    }
+    lv_obj_invalidate(s->signal);
+}
+static void timer(lv_timer_t *t)
+{
+    workspace_t *s = lv_timer_get_user_data(t);
+    if (!lv_obj_is_visible(s->root)) {
+        lv_timer_pause(t);
+        return;
+    }
+    s->elapsed = lv_tick_get() - s->epoch;
+    update(s);
+}
+static void draw_signal(lv_event_t *e)
+{
+    workspace_t *s = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (layer == NULL)
+        return;
+    lv_area_t a;
+    lv_obj_get_coords(s->signal, &a);
+    lv_point_t center = {a.x1 + 24, a.y1 + 24};
+    lv_draw_arc_dsc_t arc;
+    lv_draw_arc_dsc_init(&arc);
+    arc.center = center;
+    arc.start_angle = 0;
+    arc.end_angle = 360;
+    arc.width = 1;
+    arc.color = lv_color_hex(0xA66BFF);
+    for (unsigned int i = 0; i < 2; ++i) {
+        if (s->elapsed < 1400 * i)
+            continue;
+        uint32_t p = (s->elapsed - 1400 * i) % 2800;
+        uint32_t q = curve(p, 2800, 0, 0, .58f, 1);
+        arc.radius = (uint16_t)(4 + 23 * q / 1000);
+        arc.opa = (lv_opa_t)(p < 560 ? p * 204 / 560 : (2800 - p) * 204 / 2240);
+        lv_draw_arc(layer, &arc);
+    }
+    lv_draw_rect_dsc_t dot;
+    lv_draw_rect_dsc_init(&dot);
+    dot.radius = LV_RADIUS_CIRCLE;
+    dot.bg_color = lv_color_hex(0xC995FF);
+    dot.shadow_color = lv_color_hex(0xAC6FFF);
+    dot.shadow_width = 14;
+    dot.shadow_opa = 100;
+    lv_area_t b = {center.x - 4, center.y - 4, center.x + 3, center.y + 3};
+    lv_draw_rect(layer, &dot, &b);
+}
+static void draw_card(lv_event_t *e)
+{
+    workspace_t *s = lv_event_get_user_data(e);
+    lv_obj_t *card = lv_event_get_current_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (layer == NULL)
+        return;
+    unsigned int i = 0;
+    while (i < 3 && s->cards[i] != card)
+        ++i;
+    if (i == 3)
+        return;
+    lv_area_t a;
+    lv_obj_get_coords(card, &a);
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_color = lv_color_hex(0xBB88FF);
+    d.bg_opa = 190;
+    d.bg_grad.dir = LV_GRAD_DIR_HOR;
+    d.bg_grad.stops_count = 2;
+    d.bg_grad.stops[0].color = d.bg_color;
+    d.bg_grad.stops[0].opa = 190;
+    d.bg_grad.stops[1].color = d.bg_color;
+    d.bg_grad.stops[1].opa = 0;
+    d.bg_grad.stops[1].frac = 255;
+    lv_area_t line = {a.x1, a.y1, a.x1 + lv_area_get_width(&a) * 3 / 4, a.y1};
+    lv_draw_rect(layer, &d, &line);
+    uint32_t delay = 100 + 170 * i;
+    if (s->elapsed > delay && s->elapsed < delay + 670) {
+        uint32_t p = s->elapsed - delay;
+        uint32_t q = curve(p, 670, 0, 0, .58f, 1);
+        int32_t w = lv_area_get_width(&a),
+                x = a.x1 + w / 2 - w * 13 / 10 + (int32_t)(w * 26 / 10) * (int32_t)q / 1000;
+        d.bg_grad.dir = LV_GRAD_DIR_NONE;
+        d.bg_opa = (lv_opa_t)((1000 - q) * 85 / 1000);
+        d.bg_color = lv_color_hex(0xC49CFF);
+        lv_area_t beam = {x - 15, a.y1 + 1, x + 1, a.y2 - 1};
+        lv_draw_rect(layer, &d, &beam);
+        d.bg_opa = (lv_opa_t)((1000 - q) * 150 / 1000);
+        beam.x1 = x;
+        beam.x2 = x + 1;
+        lv_draw_rect(layer, &d, &beam);
+    }
+}
+static void root_event(lv_event_t *e)
+{
+    workspace_t *s = lv_event_get_user_data(e);
+    if (lv_event_get_target(e) != s->root)
+        return;
+    if (lv_event_get_code(e) == LV_EVENT_DELETE) {
+        lv_obj_set_user_data(s->root, NULL);
+        meshcore_radar_set_active(s->radar, false);
+        if (s->timer != NULL)
+            lv_timer_delete(s->timer);
+        lv_free(s);
+    } else if (lv_event_get_code(e) == LV_EVENT_SIZE_CHANGED && s->body != NULL) {
+        layout(s);
+        update(s);
+    }
+}
+static void radar_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != lv_event_get_current_target(e))
+        return;
+    workspace_t *s = state(lv_event_get_user_data(e));
+    if (s)
+        s->radar = NULL;
+}
+lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
+{
+    if (parent == NULL || page >= sizeof(pages) / sizeof(pages[0]))
+        return NULL;
+    lv_obj_t *root = meshcore_ui_panel(parent);
+    if (root == NULL)
+        return NULL;
+    workspace_t *s = lv_zalloc(sizeof(*s));
+    if (s == NULL) {
+        lv_obj_delete(root);
+        return NULL;
+    }
+    s->root = root;
+    s->page = page;
+    s->compact = meshcore_ui_compact(root);
+    lv_obj_set_user_data(root, s);
+    if (lv_obj_add_event_cb(root, root_event, LV_EVENT_ALL, s) == NULL) {
+        lv_obj_set_user_data(root, NULL);
+        lv_free(s);
+        lv_obj_delete(root);
+        return NULL;
+    }
+    lv_obj_set_size(root, lv_pct(100), lv_pct(100));
+    const lv_font_t *mono = meshcore_typography_mono();
+    s->section = label(root, pages[page].section, mono, 0xBC9EFF, s->compact ? 0 : 2);
+    s->secure = label(root, "SECURE DATA LINK", mono, 0xA69ABA, 2);
+    s->divider = meshcore_ui_panel(root);
+    s->typed =
+        label(root, "", s->compact ? mono : meshcore_typography_terminal(), 0xBFC1DD, s->compact ? 1 : 2);
+    s->cursor = meshcore_ui_panel(root);
+    s->title =
+        label(root, pages[page].title, meshcore_typography_hero(s->compact), 0xF3EFFF, s->compact ? 1 : 6);
+    s->description = label(root, pages[page].description, mono, 0x9D96B3, 0);
+    s->signal = meshcore_ui_panel(root);
+    if (!s->section || !s->secure || !s->divider || !s->typed || !s->cursor || !s->title || !s->description ||
+        !s->signal)
+        goto fail;
+    lv_obj_set_style_bg_color(s->divider, lv_color_hex(0x645077), 0);
+    lv_obj_set_style_bg_opa(s->divider, 110, 0);
+    lv_obj_set_style_bg_color(s->cursor, lv_color_hex(0xC59BFF), 0);
+    lv_obj_set_size(s->signal, s->compact ? 120 : 132, 48);
+    s->status = label(s->signal, pages[page].status, mono, 0xCBB8EA, s->compact ? 0 : 1);
+    if (s->status == NULL || lv_obj_add_event_cb(s->signal, draw_signal, LV_EVENT_DRAW_MAIN, s) == NULL)
+        goto fail;
+    lv_obj_set_pos(s->status, 38, 17);
+    static const char *const numbers[] = {"01", "02", "03"};
+    for (unsigned int i = 0; i < 3; ++i) {
+        s->slots[i] = meshcore_ui_panel(root);
+        if (!s->slots[i])
+            goto fail;
+        s->clips[i] = meshcore_ui_panel(s->slots[i]);
+        if (!s->clips[i])
+            goto fail;
+        s->cards[i] = meshcore_ui_panel(s->clips[i]);
+        if (!s->cards[i])
+            goto fail;
+        lv_obj_t *c = s->cards[i];
+        lv_obj_set_style_bg_color(c, lv_color_hex(0x191123), 0);
+        lv_obj_set_style_bg_opa(c, 175, 0);
+        lv_obj_set_style_bg_grad_color(c, lv_color_hex(0x0A0A13), 0);
+        lv_obj_set_style_bg_grad_dir(c, LV_GRAD_DIR_VER, 0);
+        lv_obj_set_style_bg_main_opa(c, 255, 0);
+        lv_obj_set_style_bg_grad_opa(c, 255, 0);
+        lv_obj_set_style_bg_main_stop(c, 0, 0);
+        lv_obj_set_style_bg_grad_stop(c, 255, 0);
+        lv_obj_set_style_border_width(c, 1, 0);
+        lv_obj_set_style_border_color(c, lv_color_hex(0x40334F), 0);
+        if (label(c, pages[page].labels[i], s->compact ? meshcore_typography_micro() : mono, 0x998DA9,
+                  s->compact ? 0 : 1) == NULL ||
+            label(c, pages[page].values[i],
+                  s->compact ? meshcore_typography_navigation(320) : meshcore_typography_value(false),
+                  0xE9DDFF, s->compact ? 0 : 2) == NULL ||
+            label(c, numbers[i], mono, 0x77539E, 0) == NULL)
+            goto fail;
+        if (page == 0 && i == 0 && label(c, "MHz", meshcore_typography_terminal(), 0xB2A6C8, 0) == NULL)
+            goto fail;
+        if (lv_obj_add_event_cb(c, draw_card, LV_EVENT_DRAW_POST, s) == NULL)
+            goto fail;
+    }
+    s->body = meshcore_ui_panel(root);
+    if (!s->body)
+        goto fail;
+    s->timer = lv_timer_create(timer, 16, s);
+    if (!s->timer)
+        goto fail;
+    lv_timer_pause(s->timer);
+    lv_obj_update_layout(root);
+    layout(s);
+    update(s);
+    return root;
+fail:
+    LV_LOG_ERROR("Cannot assemble Vector workspace");
+    lv_obj_delete(root);
+    return NULL;
+}
+lv_obj_t *meshcore_workspace_body(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    return s ? s->body : NULL;
+}
+lv_obj_t *meshcore_workspace_radar(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    return s ? s->radar : NULL;
+}
+void meshcore_workspace_set_radar(lv_obj_t *root, lv_obj_t *radar)
+{
+    workspace_t *s = state(root);
+    if (!s || !radar)
+        return;
+    if(s->radar==radar) return;
+    lv_obj_t * owner=lv_obj_get_parent(radar);
+    while(owner && owner!=root) owner=lv_obj_get_parent(owner);
+    if(owner!=root || s->radar!=NULL) {
+        LV_LOG_ERROR("Workspace radar must be its single owned descendant");
+        return;
+    }
+    if (lv_obj_add_event_cb(radar, radar_deleted, LV_EVENT_DELETE, root) == NULL) {
+        LV_LOG_ERROR("Cannot watch radar lifetime");
+        return;
+    }
+    s->radar = radar;
+}
+void meshcore_workspace_replay(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    if (!s)
+        return;
+    s->epoch = lv_tick_get();
+    s->elapsed = 0;
+    update(s);
+}
+void meshcore_workspace_set_active(lv_obj_t *root, bool active)
+{
+    workspace_t *s = state(root);
+    if (!s || !s->timer)
+        return;
+    if (active && !s->active) {
+        meshcore_workspace_replay(root);
+        lv_timer_reset(s->timer);
+        lv_timer_resume(s->timer);
+    } else if (!active)
+        lv_timer_pause(s->timer);
+    s->active = active;
+    meshcore_radar_set_active(s->radar, active);
+}
+bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *out)
+{
+    workspace_t *s = state(root);
+    if (!s || !out)
+        return false;
+    *out = (meshcore_workspace_snapshot_t){.elapsed_ms = s->elapsed,
+                                           .typed_characters = s->typed_count,
+                                           .running = s->active,
+                                           .cursor_visible = s->elapsed % 1050 < 525};
+    memcpy(out->cards, s->progress, sizeof(out->cards));
+    return true;
+}
