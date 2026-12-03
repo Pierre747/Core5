@@ -1,0 +1,362 @@
+#include "meshcore_model.h"
+#include <string.h>
+
+static const uint32_t bandwidths[] = {7800, 10400, 15600, 20800, 31250, 41700, 62500, 125000, 250000, 500000};
+
+/* Bounded length; returns size when no NUL is found within it. */
+static size_t bounded_length(const char *text, size_t size)
+{
+    size_t n = 0;
+    while (n < size && text[n] != '\0')
+        ++n;
+    return n;
+}
+
+/* Strict UTF-8: no overlong forms, surrogates, code points above U+10FFFF
+ * or C0/DEL control characters. Names arrive from the radio later on. */
+static bool utf8_valid(const unsigned char *s, size_t length)
+{
+    size_t i = 0;
+    while (i < length) {
+        unsigned char c = s[i];
+        if (c < 0x80) {
+            if (c < 0x20 || c == 0x7F)
+                return false;
+            ++i;
+            continue;
+        }
+        size_t extra;
+        uint32_t cp, min;
+        if (c >= 0xC2 && c <= 0xDF) {
+            extra = 1;
+            cp = c & 0x1FU;
+            min = 0x80;
+        } else if (c >= 0xE0 && c <= 0xEF) {
+            extra = 2;
+            cp = c & 0x0FU;
+            min = 0x800;
+        } else if (c >= 0xF0 && c <= 0xF4) {
+            extra = 3;
+            cp = c & 0x07U;
+            min = 0x10000;
+        } else
+            return false;
+        if (length - i <= extra)
+            return false;
+        for (size_t k = 1; k <= extra; ++k) {
+            if ((s[i + k] & 0xC0U) != 0x80U)
+                return false;
+            cp = (cp << 6) | (s[i + k] & 0x3FU);
+        }
+        if (cp < min || cp > 0x10FFFFUL || (cp >= 0xD800 && cp <= 0xDFFF))
+            return false;
+        i += extra + 1;
+    }
+    return true;
+}
+
+static bool text_valid(const char *text, size_t size)
+{
+    if (text == NULL)
+        return false;
+    size_t length = bounded_length(text, size);
+    return length < size && utf8_valid((const unsigned char *)text, length);
+}
+
+bool meshcore_model_name_valid(const char *name) { return text_valid(name, MESHCORE_MODEL_NAME_SIZE); }
+
+bool meshcore_model_radio_valid(const meshcore_radio_config_t *r)
+{
+    if (r == NULL)
+        return false;
+    /* SX126x tuning range; regional limits belong to the settings layer. */
+    if (r->frequency_hz < 150000000UL || r->frequency_hz > 960000000UL)
+        return false;
+    bool bandwidth = false;
+    for (size_t i = 0; i < sizeof(bandwidths) / sizeof(bandwidths[0]); ++i)
+        bandwidth = bandwidth || r->bandwidth_hz == bandwidths[i];
+    if (!bandwidth || r->spreading_factor < 5 || r->spreading_factor > 12 || r->coding_rate < 5 ||
+        r->coding_rate > 8)
+        return false;
+    if (r->has_tx_power && (r->tx_power_dbm < -9 || r->tx_power_dbm > 22))
+        return false;
+    return text_valid(r->preset, MESHCORE_MODEL_PRESET_SIZE);
+}
+
+static bool key_valid(const uint8_t *key)
+{
+    if (key == NULL)
+        return false;
+    for (size_t i = 0; i < MESHCORE_MODEL_KEY_PREFIX; ++i)
+        if (key[i] != 0)
+            return true;
+    return false;
+}
+
+static bool node_valid(const meshcore_node_t *n)
+{
+    if (n == NULL || !key_valid(n->key) || !meshcore_model_name_valid(n->name))
+        return false;
+    if ((unsigned int)n->type > (unsigned int)MESHCORE_NODE_SENSOR)
+        return false;
+    if (n->has_signal && (n->rssi_dbm < -200 || n->rssi_dbm > 30 || n->snr_tenth_db < -400 ||
+                          n->snr_tenth_db > 400))
+        return false;
+    if (n->has_location && (n->latitude_e6 < -90000000L || n->latitude_e6 > 90000000L ||
+                            n->longitude_e6 < -180000000L || n->longitude_e6 > 180000000L))
+        return false;
+    return !n->has_battery || n->battery_percent <= 100;
+}
+
+static bool writable(const meshcore_model_t *m) { return m != NULL && m->notify_depth == 0; }
+
+static void notify(meshcore_model_t *m)
+{
+    ++m->revision;
+    /* Iterate over a copy: a listener may unsubscribe itself. */
+    struct {
+        meshcore_model_listener_t callback;
+        void *user_data;
+    } copy[MESHCORE_MODEL_MAX_LISTENERS];
+    memcpy(copy, m->listeners, sizeof(copy));
+    ++m->notify_depth;
+    for (size_t i = 0; i < MESHCORE_MODEL_MAX_LISTENERS; ++i)
+        if (copy[i].callback != NULL)
+            copy[i].callback(m, copy[i].user_data);
+    --m->notify_depth;
+}
+
+static void record(meshcore_model_t *m, meshcore_event_type_t type, const uint8_t *key,
+                   meshcore_link_state_t link, uint32_t now_ms)
+{
+    meshcore_event_t *e = &m->events[m->event_next];
+    memset(e, 0, sizeof(*e));
+    e->time_ms = now_ms;
+    e->type = type;
+    e->link = link;
+    if (key != NULL)
+        memcpy(e->key, key, MESHCORE_MODEL_KEY_PREFIX);
+    m->event_next = (m->event_next + 1) % MESHCORE_MODEL_MAX_EVENTS;
+    if (m->event_count < MESHCORE_MODEL_MAX_EVENTS)
+        ++m->event_count;
+}
+
+void meshcore_model_init(meshcore_model_t *m)
+{
+    if (m == NULL)
+        return;
+    memset(m, 0, sizeof(*m));
+    m->link = MESHCORE_LINK_DISCONNECTED;
+}
+
+void meshcore_model_clear(meshcore_model_t *m)
+{
+    if (!writable(m))
+        return;
+    uint32_t revision = m->revision;
+    struct {
+        meshcore_model_listener_t callback;
+        void *user_data;
+    } keep[MESHCORE_MODEL_MAX_LISTENERS];
+    memcpy(keep, m->listeners, sizeof(keep));
+    meshcore_model_init(m);
+    memcpy(m->listeners, keep, sizeof(m->listeners));
+    m->revision = revision;
+    notify(m);
+}
+
+bool meshcore_model_subscribe(meshcore_model_t *m, meshcore_model_listener_t callback, void *user_data)
+{
+    if (m == NULL || callback == NULL)
+        return false;
+    size_t free_slot = MESHCORE_MODEL_MAX_LISTENERS;
+    for (size_t i = 0; i < MESHCORE_MODEL_MAX_LISTENERS; ++i) {
+        if (m->listeners[i].callback == callback && m->listeners[i].user_data == user_data)
+            return false;
+        if (m->listeners[i].callback == NULL && free_slot == MESHCORE_MODEL_MAX_LISTENERS)
+            free_slot = i;
+    }
+    if (free_slot == MESHCORE_MODEL_MAX_LISTENERS)
+        return false;
+    m->listeners[free_slot].callback = callback;
+    m->listeners[free_slot].user_data = user_data;
+    return true;
+}
+
+bool meshcore_model_unsubscribe(meshcore_model_t *m, meshcore_model_listener_t callback, void *user_data)
+{
+    if (m == NULL || callback == NULL)
+        return false;
+    for (size_t i = 0; i < MESHCORE_MODEL_MAX_LISTENERS; ++i)
+        if (m->listeners[i].callback == callback && m->listeners[i].user_data == user_data) {
+            m->listeners[i].callback = NULL;
+            m->listeners[i].user_data = NULL;
+            return true;
+        }
+    return false;
+}
+
+bool meshcore_model_set_simulated(meshcore_model_t *m, bool simulated)
+{
+    if (!writable(m))
+        return false;
+    if (m->simulated != simulated) {
+        m->simulated = simulated;
+        notify(m);
+    }
+    return true;
+}
+
+bool meshcore_model_set_self_name(meshcore_model_t *m, const char *name)
+{
+    if (!writable(m) || !meshcore_model_name_valid(name))
+        return false;
+    if (strcmp(m->self_name, name) != 0) {
+        strcpy(m->self_name, name); /* length checked by name_valid */
+        notify(m);
+    }
+    return true;
+}
+
+bool meshcore_model_set_radio(meshcore_model_t *m, const meshcore_radio_config_t *radio)
+{
+    if (!writable(m) || !meshcore_model_radio_valid(radio))
+        return false;
+    m->radio = *radio;
+    m->has_radio = true;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_clear_radio(meshcore_model_t *m)
+{
+    if (!writable(m))
+        return false;
+    if (m->has_radio) {
+        memset(&m->radio, 0, sizeof(m->radio));
+        m->has_radio = false;
+        notify(m);
+    }
+    return true;
+}
+
+bool meshcore_model_set_link(meshcore_model_t *m, meshcore_link_state_t link, uint32_t now_ms)
+{
+    if (!writable(m) || (unsigned int)link > (unsigned int)MESHCORE_LINK_ERROR)
+        return false;
+    if (m->link != link) {
+        m->link = link;
+        record(m, MESHCORE_EVENT_LINK, NULL, link, now_ms);
+        notify(m);
+    }
+    return true;
+}
+
+static size_t node_index(const meshcore_model_t *m, const uint8_t *key)
+{
+    for (size_t i = 0; i < m->node_count; ++i)
+        if (memcmp(m->nodes[i].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return i;
+    return MESHCORE_MODEL_MAX_NODES;
+}
+
+bool meshcore_model_heard_node(meshcore_model_t *m, const meshcore_node_t *node)
+{
+    if (!writable(m) || !node_valid(node))
+        return false;
+    size_t i = node_index(m, node->key);
+    if (i == MESHCORE_MODEL_MAX_NODES) {
+        if (m->node_count < MESHCORE_MODEL_MAX_NODES)
+            i = m->node_count++;
+        else {
+            i = 0; /* replace the node heard least recently */
+            for (size_t k = 1; k < m->node_count; ++k)
+                if (m->heard_order[k] < m->heard_order[i])
+                    i = k;
+        }
+    }
+    m->nodes[i] = *node;
+    m->heard_order[i] = ++m->heard_counter;
+    record(m, MESHCORE_EVENT_ADVERT, node->key, m->link, node->last_heard_ms);
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_push_event(meshcore_model_t *m, meshcore_event_type_t type, const uint8_t *key,
+                               uint32_t now_ms)
+{
+    if (!writable(m) || (type != MESHCORE_EVENT_MESSAGE_RECEIVED && type != MESHCORE_EVENT_MESSAGE_SENT &&
+                         type != MESHCORE_EVENT_MESSAGE_FAILED))
+        return false;
+    if (key != NULL && !key_valid(key))
+        return false;
+    record(m, type, key, m->link, now_ms);
+    notify(m);
+    return true;
+}
+
+uint32_t meshcore_model_revision(const meshcore_model_t *m) { return m ? m->revision : 0; }
+bool meshcore_model_is_simulated(const meshcore_model_t *m) { return m && m->simulated; }
+meshcore_link_state_t meshcore_model_link(const meshcore_model_t *m)
+{
+    return m ? m->link : MESHCORE_LINK_DISCONNECTED;
+}
+const char *meshcore_model_self_name(const meshcore_model_t *m) { return m ? m->self_name : ""; }
+const meshcore_radio_config_t *meshcore_model_radio(const meshcore_model_t *m)
+{
+    return m && m->has_radio ? &m->radio : NULL;
+}
+size_t meshcore_model_node_count(const meshcore_model_t *m) { return m ? m->node_count : 0; }
+const meshcore_node_t *meshcore_model_node(const meshcore_model_t *m, size_t index)
+{
+    return m && index < m->node_count ? &m->nodes[index] : NULL;
+}
+const meshcore_node_t *meshcore_model_find_node(const meshcore_model_t *m, const uint8_t *key)
+{
+    if (m == NULL || !key_valid(key))
+        return NULL;
+    size_t i = node_index(m, key);
+    return i < m->node_count ? &m->nodes[i] : NULL;
+}
+
+size_t meshcore_model_heard_within(const meshcore_model_t *m, uint32_t window_ms, uint32_t now_ms)
+{
+    size_t count = 0;
+    for (size_t i = 0; m != NULL && i < m->node_count; ++i)
+        if (now_ms - m->nodes[i].last_heard_ms <= window_ms)
+            ++count;
+    return count;
+}
+
+const meshcore_node_t *meshcore_model_last_signal(const meshcore_model_t *m)
+{
+    const meshcore_node_t *best = NULL;
+    uint32_t order = 0;
+    for (size_t i = 0; m != NULL && i < m->node_count; ++i)
+        if (m->nodes[i].has_signal && (best == NULL || m->heard_order[i] > order)) {
+            best = &m->nodes[i];
+            order = m->heard_order[i];
+        }
+    return best;
+}
+
+size_t meshcore_model_event_count(const meshcore_model_t *m) { return m ? m->event_count : 0; }
+
+bool meshcore_model_event(const meshcore_model_t *m, size_t index, meshcore_event_t *output)
+{
+    if (m == NULL || output == NULL || index >= m->event_count)
+        return false;
+    size_t slot = (m->event_next + MESHCORE_MODEL_MAX_EVENTS - 1 - index) % MESHCORE_MODEL_MAX_EVENTS;
+    *output = m->events[slot];
+    return true;
+}
+
+meshcore_freshness_t meshcore_model_freshness(const meshcore_node_t *node, uint32_t now_ms)
+{
+    if (node == NULL)
+        return MESHCORE_FRESHNESS_UNKNOWN;
+    uint32_t age = now_ms - node->last_heard_ms;
+    if (age < MESHCORE_MODEL_RECENT_MS)
+        return MESHCORE_FRESHNESS_RECENT;
+    return age < MESHCORE_MODEL_STALE_MS ? MESHCORE_FRESHNESS_IDLE : MESHCORE_FRESHNESS_STALE;
+}
