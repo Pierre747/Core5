@@ -50,7 +50,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     CHECK(lv_obj_get_style_opa(meshcore_workspace_body(w), 0) == 255);
     lv_obj_update_layout(w);
     quiet_count = 0;
-    watch(find_text(w, "RADAR SYSTEM"));
+    watch(find_text(w, "ACCUEIL"));
     watch(meshcore_workspace_body(w));
     watch(lv_obj_get_parent(find_text(w, "OPERATING FREQUENCY")));
     watch(lv_obj_get_parent(find_text(w, "SPREADING FACTOR")));
@@ -126,7 +126,7 @@ int main(void)
         advance(432);
         CHECK(meshcore_workspace_snapshot(w, &s) && s.cards[2] == 1000 && s.typed_characters == 18);
         CHECK(find_text(w, "NETWORK / OVERVIEW"));
-        lv_obj_t *title = find_text(w, "RADAR SYSTEM");
+        lv_obj_t *title = find_text(w, "ACCUEIL");
         CHECK(title && lv_obj_get_style_opa(title, 0) == 255);
         CHECK(lv_obj_get_style_opa(meshcore_workspace_body(w), 0) == 255);
         meshcore_workspace_set_active(w, false);

@@ -12,7 +12,6 @@ lv_obj_t * meshcore_settings_create(lv_obj_t * parent)
     lv_obj_set_style_pad_all(settings, compact ? 4 : 12, 0);
     lv_obj_set_style_pad_row(settings, compact ? 2 : 8, 0);
     lv_obj_set_flex_flow(settings, LV_FLEX_FLOW_COLUMN);
-    if(meshcore_ui_label(settings, "RÉGLAGES", meshcore_typography_brand(), 0xC4A1FF) == NULL) goto fail;
     lv_obj_t * network = meshcore_ui_panel(settings);
     if(network == NULL) goto fail;
     lv_obj_set_size(network, lv_pct(100), LV_SIZE_CONTENT);

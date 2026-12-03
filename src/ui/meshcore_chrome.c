@@ -68,9 +68,9 @@ static void chrome(lv_event_t *e)
     dot.shadow_opa = 80;
     b = (lv_area_t){cx - 4, cy - 4, cx + 4, cy + 4};
     lv_draw_rect(l, &dot, &b);
-    text(l, "MESHCORE / TAB5", a.x1 + (compact ? 42 : 78), a.y1 + (compact ? 8 : 17), w - 80,
+    text(l, "CORE5", a.x1 + (compact ? 42 : 78), a.y1 + (compact ? 8 : 17), w - 80,
          meshcore_typography_brand(), 0xEEE5FF, compact ? 1 : 5);
-    text(l, "VECTOR INTERFACE / MOTION 01", a.x1 + (compact ? 42 : 78), a.y1 + (compact ? 32 : 43), w - 60,
+    text(l, "MESHCORE • TAB5", a.x1 + (compact ? 42 : 78), a.y1 + (compact ? 32 : 43), w - 60,
          meshcore_typography_mono(), 0xB4A7C8, compact ? 0 : 1);
     if (!compact) {
         lv_draw_arc_dsc_t online;
@@ -104,10 +104,14 @@ static void icon(lv_event_t *e)
     unsigned int index = (unsigned int)(uintptr_t)lv_event_get_user_data(e);
     lv_area_t a;
     lv_obj_get_coords(obj, &a);
-    int32_t cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
+    /* With a visible name below, the icon sits in the upper part of the tile. */
+    lv_obj_t *name = lv_obj_get_child(obj, 0);
+    bool labelled = name != NULL && !lv_obj_is_hidden(name);
+    int32_t cx = (a.x1 + a.x2) / 2, cy = labelled ? a.y1 + 27 : (a.y1 + a.y2) / 2;
+    int32_t mid = (a.y1 + a.y2) / 2;
     uint32_t color = lv_obj_has_state(obj, LV_STATE_CHECKED) ? 0xD9B8FF : 0x8F82A9;
     if (lv_obj_has_state(obj, LV_STATE_CHECKED))
-        line(l, a.x1 - 8, cy - 12, a.x1 - 8, cy + 12, 0xC99AFF, 255);
+        line(l, a.x1 - (labelled ? 4 : 8), mid - 12, a.x1 - (labelled ? 4 : 8), mid + 12, 0xC99AFF, 255);
     if (index == 0) {
         for (int32_t j = 0; j < 4; ++j) {
             int32_t x = cx - 8 + (j % 2) * 10, y = cy - 8 + (j / 2) * 10;

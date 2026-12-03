@@ -37,7 +37,6 @@ lv_obj_t * meshcore_map_create(lv_obj_t * parent)
     lv_obj_set_style_pad_all(map, compact ? 6 : 12, 0);
     lv_obj_set_style_pad_row(map, compact ? 4 : 8, 0);
     lv_obj_set_flex_flow(map, LV_FLEX_FLOW_COLUMN);
-    if(meshcore_ui_label(map, "CARTE", meshcore_typography_brand(), 0xC4A1FF) == NULL) goto fail;
     if(meshcore_ui_label(map, "Espace cartographique • simulation", text, 0xACA4BA) == NULL) goto fail;
     lv_obj_t * canvas = meshcore_ui_panel(map);
     if(canvas == NULL) goto fail;

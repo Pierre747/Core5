@@ -23,7 +23,7 @@ static void check_layout(int32_t width, int32_t height)
         lv_obj_t *home = meshcore_home_create(parent);
         CHECK(home);
         CHECK(timer_count() == timers + 2);
-        lv_obj_t *title = find_text(home, "RADAR SYSTEM");
+        lv_obj_t *title = find_text(home, "ACCUEIL");
         CHECK(title);
         CHECK(lv_obj_get_style_text_font(title, 0) == meshcore_typography_hero(width < 640));
         CHECK(lv_color_eq(lv_obj_get_style_text_color(title, 0), lv_color_hex(0xF3EFFF)));

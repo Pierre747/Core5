@@ -11,7 +11,7 @@
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
 } navigation_t;
-static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Réglages"};
+static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
 {
     lv_obj_set_event_bubble(object, true);
@@ -169,7 +169,9 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
             goto fail;
         surface(button);
         lv_obj_set_flex_grow(button, 0);
-        lv_obj_set_size(button, compact ? 34 : 52, compact ? 40 : 52);
+        /* Labelled tiles on the landscape layout: icon above a readable name,
+         * one larger touch target. The compact layout keeps icons only. */
+        lv_obj_set_size(button, compact ? 34 : 98, compact ? 40 : 78);
         lv_obj_set_style_radius(button, 9, 0);
         lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, LV_STATE_CHECKED);
@@ -191,8 +193,12 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         lv_obj_t *label = lv_obj_get_child(button, 0);
         if (!label)
             goto fail;
-        /* Preserve semantic names; the rail presents vector icons. */
-        lv_obj_set_hidden(label, true);
+        /* The label inherits font and state colours from its button. */
+        lv_obj_set_style_text_font(button, meshcore_typography_navigation(1280), 0);
+        lv_obj_set_style_text_color(button, lv_color_hex(0x9C90B4), 0);
+        lv_obj_set_style_text_color(button, lv_color_hex(0xE2CCFF), LV_STATE_CHECKED);
+        lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, -7);
+        lv_obj_set_hidden(label, compact);
         if (!meshcore_chrome_style_button(button, i))
             goto fail;
     }

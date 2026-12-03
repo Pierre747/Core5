@@ -11,7 +11,7 @@ static void advance(uint32_t elapsed) { now += elapsed; lv_timer_handler(); }
 
 static void check_navigation(int32_t width, int32_t height)
 {
-    static const char * const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Réglages"};
+    static const char * const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
     static const unsigned int route[] = {1, 2, 3, 4, 4, 2, 0, 4, 0};
     lv_display_t * display = lv_display_create(width, height);
     CHECK(display != NULL);
@@ -39,8 +39,14 @@ static void check_navigation(int32_t width, int32_t height)
             CHECK(button != NULL);
             lv_obj_t * label = lv_obj_get_child(button, 0);
             CHECK(label != NULL && strcmp(lv_label_get_text(label), names[i]) == 0);
-            CHECK(lv_obj_is_hidden(label));
             check_inside(button, bar);
+            /* Landscape: visible names on large tiles; compact: icons only. */
+            CHECK(lv_obj_is_hidden(label) == (width < 640));
+            if(width >= 640) {
+                CHECK(lv_obj_get_width(button) >= 98 && lv_obj_get_height(button) >= 78);
+                check_inside(label, button);
+                CHECK(lv_obj_get_style_text_font(label, 0) == meshcore_typography_navigation(1280));
+            }
         }
         lv_obj_t * home = meshcore_navigation_get_home(navigation);
         lv_obj_t * radar = meshcore_home_get_radar(home);
