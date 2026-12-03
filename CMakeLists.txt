@@ -161,12 +161,13 @@ endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
     src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_settings.c src/ui/meshcore_ui_common.c
+    src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
     src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c
     src/ui/fonts/meshcore_hero_52.c src/ui/fonts/meshcore_brand_20.c
     src/ui/fonts/meshcore_mono_11.c src/ui/fonts/meshcore_mono_15.c
     src/ui/fonts/meshcore_mono_9.c src/ui/fonts/meshcore_value_35.c)
-target_link_libraries(meshcore_ui PUBLIC lvgl)
+target_link_libraries(meshcore_ui PUBLIC lvgl meshcore_app)
 target_include_directories(meshcore_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(meshcore_ui PRIVATE -Wall -Wextra -Wpedantic)
@@ -189,6 +190,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_model PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_model COMMAND test_meshcore_model)
     set_tests_properties(meshcore_model PROPERTIES TIMEOUT 30)
+    add_executable(test_meshcore_statusbar tests/test_meshcore_statusbar.c)
+    target_link_libraries(test_meshcore_statusbar PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_statusbar PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_statusbar COMMAND test_meshcore_statusbar)
+    set_tests_properties(meshcore_statusbar PROPERTIES TIMEOUT 30)
     add_executable(test_meshcore_workspace tests/test_meshcore_workspace.c)
     target_link_libraries(test_meshcore_workspace PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_workspace PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -232,6 +238,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(capture_vector_v3 PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_model PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_statusbar PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_workspace PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_motion PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_simulator PRIVATE -Wall -Wextra -Wpedantic)

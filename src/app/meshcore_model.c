@@ -83,6 +83,49 @@ bool meshcore_model_radio_valid(const meshcore_radio_config_t *r)
     return text_valid(r->preset, MESHCORE_MODEL_PRESET_SIZE);
 }
 
+bool meshcore_model_device_valid(const meshcore_device_status_t *d)
+{
+    if (d == NULL || (unsigned int)d->wifi > (unsigned int)MESHCORE_WIFI_CONNECTED)
+        return false;
+    if (d->has_clock && (d->hour > 23 || d->minute > 59))
+        return false;
+    if (d->has_wifi_rssi && (d->wifi != MESHCORE_WIFI_CONNECTED || d->wifi_rssi_dbm > 0 || d->wifi_rssi_dbm < -127))
+        return false;
+    return !d->has_battery || d->battery_percent <= 100;
+}
+
+/* Copy with every field that has no meaning cleared, so equality is exact. */
+static meshcore_device_status_t normalized(const meshcore_device_status_t *d)
+{
+    meshcore_device_status_t n;
+    memset(&n, 0, sizeof(n));
+    n.has_clock = d->has_clock;
+    if (d->has_clock) {
+        n.hour = d->hour;
+        n.minute = d->minute;
+    }
+    n.wifi = d->wifi;
+    n.has_wifi_rssi = d->has_wifi_rssi;
+    if (d->has_wifi_rssi)
+        n.wifi_rssi_dbm = d->wifi_rssi_dbm;
+    n.has_battery = d->has_battery;
+    if (d->has_battery) {
+        n.battery_percent = d->battery_percent;
+        n.charging = d->charging;
+    }
+    return n;
+}
+
+static bool same_device(const meshcore_device_status_t *a, const meshcore_device_status_t *b)
+{
+    if (a == NULL || b == NULL)
+        return a == b;
+    return a->has_clock == b->has_clock && a->hour == b->hour && a->minute == b->minute && a->wifi == b->wifi &&
+           a->has_wifi_rssi == b->has_wifi_rssi && a->wifi_rssi_dbm == b->wifi_rssi_dbm &&
+           a->has_battery == b->has_battery && a->battery_percent == b->battery_percent &&
+           a->charging == b->charging;
+}
+
 static bool key_valid(const uint8_t *key)
 {
     if (key == NULL)
@@ -240,6 +283,26 @@ bool meshcore_model_clear_radio(meshcore_model_t *m)
     return true;
 }
 
+bool meshcore_model_device_equal(const meshcore_device_status_t *a, const meshcore_device_status_t *b)
+{
+    if (a == NULL || b == NULL)
+        return a == b;
+    meshcore_device_status_t x = normalized(a), y = normalized(b);
+    return same_device(&x, &y);
+}
+
+bool meshcore_model_set_device(meshcore_model_t *m, const meshcore_device_status_t *device)
+{
+    if (!writable(m) || !meshcore_model_device_valid(device))
+        return false;
+    meshcore_device_status_t next = normalized(device);
+    if (!same_device(&m->device, &next)) {
+        m->device = next;
+        notify(m);
+    }
+    return true;
+}
+
 bool meshcore_model_set_link(meshcore_model_t *m, meshcore_link_state_t link, uint32_t now_ms)
 {
     if (!writable(m) || (unsigned int)link > (unsigned int)MESHCORE_LINK_ERROR)
@@ -302,6 +365,7 @@ meshcore_link_state_t meshcore_model_link(const meshcore_model_t *m)
     return m ? m->link : MESHCORE_LINK_DISCONNECTED;
 }
 const char *meshcore_model_self_name(const meshcore_model_t *m) { return m ? m->self_name : ""; }
+const meshcore_device_status_t *meshcore_model_device(const meshcore_model_t *m) { return m ? &m->device : NULL; }
 const meshcore_radio_config_t *meshcore_model_radio(const meshcore_model_t *m)
 {
     return m && m->has_radio ? &m->radio : NULL;

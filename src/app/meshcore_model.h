@@ -89,6 +89,27 @@ typedef struct {
     meshcore_link_state_t link;             /* for MESHCORE_EVENT_LINK */
 } meshcore_event_t;
 
+typedef enum {
+    MESHCORE_WIFI_UNKNOWN, /* no information from the device */
+    MESHCORE_WIFI_OFF,
+    MESHCORE_WIFI_DISCONNECTED,
+    MESHCORE_WIFI_CONNECTING,
+    MESHCORE_WIFI_CONNECTED
+} meshcore_wifi_state_t;
+
+/* State of the Tab5 itself, shown in the status bar. */
+typedef struct {
+    bool has_clock;
+    uint8_t hour;   /* 0..23, local time */
+    uint8_t minute; /* 0..59 */
+    meshcore_wifi_state_t wifi;
+    bool has_wifi_rssi; /* meaningful only when connected */
+    int8_t wifi_rssi_dbm; /* -127..0 */
+    bool has_battery;
+    uint8_t battery_percent; /* 0..100 */
+    bool charging;
+} meshcore_device_status_t;
+
 typedef struct meshcore_model meshcore_model_t;
 /* Called synchronously after each change, with the new revision. */
 typedef void (*meshcore_model_listener_t)(const meshcore_model_t *model, void *user_data);
@@ -101,6 +122,7 @@ struct meshcore_model {
     bool has_radio;
     meshcore_radio_config_t radio;
     char self_name[MESHCORE_MODEL_NAME_SIZE];
+    meshcore_device_status_t device;
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
     uint32_t heard_counter;
@@ -130,6 +152,8 @@ bool meshcore_model_set_simulated(meshcore_model_t *model, bool simulated);
 bool meshcore_model_set_self_name(meshcore_model_t *model, const char *name);
 bool meshcore_model_set_radio(meshcore_model_t *model, const meshcore_radio_config_t *radio);
 bool meshcore_model_clear_radio(meshcore_model_t *model);
+/* Notifies only when a displayed value actually changes. */
+bool meshcore_model_set_device(meshcore_model_t *model, const meshcore_device_status_t *device);
 /* Records a MESHCORE_EVENT_LINK when the state actually changes. */
 bool meshcore_model_set_link(meshcore_model_t *model, meshcore_link_state_t link, uint32_t now_ms);
 /* Inserts or updates a node by key and records an advert event. When full,
@@ -144,6 +168,8 @@ uint32_t meshcore_model_revision(const meshcore_model_t *model);
 bool meshcore_model_is_simulated(const meshcore_model_t *model);
 meshcore_link_state_t meshcore_model_link(const meshcore_model_t *model);
 const char *meshcore_model_self_name(const meshcore_model_t *model); /* "" if unknown */
+/* Never NULL for a valid model; everything unknown after init. */
+const meshcore_device_status_t *meshcore_model_device(const meshcore_model_t *model);
 const meshcore_radio_config_t *meshcore_model_radio(const meshcore_model_t *model); /* NULL if unknown */
 size_t meshcore_model_node_count(const meshcore_model_t *model);
 const meshcore_node_t *meshcore_model_node(const meshcore_model_t *model, size_t index);
@@ -158,5 +184,8 @@ bool meshcore_model_event(const meshcore_model_t *model, size_t index, meshcore_
 meshcore_freshness_t meshcore_model_freshness(const meshcore_node_t *node, uint32_t now_ms);
 /* Validation helpers, also used by providers before writing. */
 bool meshcore_model_radio_valid(const meshcore_radio_config_t *radio);
+bool meshcore_model_device_valid(const meshcore_device_status_t *device);
+/* Compares meaningful fields only; both must come from the model or be valid. */
+bool meshcore_model_device_equal(const meshcore_device_status_t *a, const meshcore_device_status_t *b);
 bool meshcore_model_name_valid(const char *name);
 #endif

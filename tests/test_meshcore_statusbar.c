@@ -1,0 +1,203 @@
+/* Status bar: text helpers, model binding, targeted redraws and lifetime. */
+#include "ui_test_helpers.h"
+#include "ui/meshcore_navigation.h"
+#include "ui/meshcore_statusbar.h"
+#include "ui/meshcore_sim_driver.h"
+#include "app/meshcore_sim.h"
+
+static uint32_t now;
+static uint32_t clock_now(void) { return now; }
+static meshcore_model_t model, other;
+static lv_area_t band;
+static unsigned int invalidations, outside;
+static void count_invalidation(lv_event_t *e)
+{
+    const lv_area_t *a = lv_event_get_param(e);
+    CHECK(a != NULL);
+    ++invalidations;
+    if (a->y1 < band.y1 || a->y2 > band.y2)
+        ++outside;
+}
+static void ignore(const meshcore_model_t *m, void *user_data)
+{
+    (void)m;
+    (void)user_data;
+}
+static meshcore_device_status_t device(uint8_t hour, uint8_t minute)
+{
+    meshcore_device_status_t d;
+    memset(&d, 0, sizeof(d));
+    d.has_clock = true;
+    d.hour = hour;
+    d.minute = minute;
+    d.wifi = MESHCORE_WIFI_CONNECTED;
+    d.has_wifi_rssi = true;
+    d.wifi_rssi_dbm = -58;
+    d.has_battery = true;
+    d.battery_percent = 78;
+    return d;
+}
+
+static void test_text(void)
+{
+    char clock[MESHCORE_STATUSBAR_CLOCK_SIZE], level[MESHCORE_STATUSBAR_BATTERY_SIZE];
+    meshcore_device_status_t d = device(9, 5);
+    meshcore_statusbar_clock_text(&d, clock);
+    CHECK(strcmp(clock, "09:05") == 0);
+    d.hour = 23;
+    d.minute = 59;
+    meshcore_statusbar_clock_text(&d, clock);
+    CHECK(strcmp(clock, "23:59") == 0);
+    d.has_clock = false;
+    meshcore_statusbar_clock_text(&d, clock);
+    CHECK(strcmp(clock, "--:--") == 0);
+    meshcore_statusbar_clock_text(NULL, clock);
+    CHECK(strcmp(clock, "--:--") == 0);
+
+    meshcore_statusbar_battery_text(&d, level);
+    CHECK(strcmp(level, "78 %") == 0);
+    d.battery_percent = 100;
+    meshcore_statusbar_battery_text(&d, level);
+    CHECK(strcmp(level, "100 %") == 0);
+    d.has_battery = false;
+    meshcore_statusbar_battery_text(&d, level);
+    CHECK(strcmp(level, "—") == 0);
+    meshcore_statusbar_battery_text(NULL, level);
+    CHECK(strcmp(level, "—") == 0);
+
+    d = device(0, 0);
+    CHECK(!meshcore_statusbar_battery_low(&d));
+    d.battery_percent = 15;
+    CHECK(meshcore_statusbar_battery_low(&d));
+    d.charging = true;
+    CHECK(!meshcore_statusbar_battery_low(&d) && !meshcore_statusbar_battery_low(NULL));
+
+    d = device(0, 0);
+    static const struct { int8_t rssi; unsigned int bars; } cases[] = {
+        {-30, 3}, {-60, 3}, {-61, 2}, {-70, 2}, {-71, 1}, {-100, 1}};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        d.wifi_rssi_dbm = cases[i].rssi;
+        CHECK(meshcore_statusbar_wifi_bars(&d) == cases[i].bars);
+    }
+    d.has_wifi_rssi = false;
+    CHECK(meshcore_statusbar_wifi_bars(&d) == 0);
+    d.wifi = MESHCORE_WIFI_DISCONNECTED;
+    CHECK(meshcore_statusbar_wifi_bars(&d) == 0 && meshcore_statusbar_wifi_bars(NULL) == 0);
+}
+
+static void test_binding(int32_t width, int32_t height)
+{
+    lv_display_t *display = lv_display_create(width, height);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    unsigned int timers = timer_count();
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav);
+    lv_obj_update_layout(nav);
+    lv_obj_get_coords(nav, &band);
+    band.y2 = band.y1 + (width < 640 ? 52 : 73) - 1;
+    meshcore_model_init(&model);
+    meshcore_model_init(&other);
+    meshcore_device_status_t d = device(14, 32);
+    CHECK(meshcore_model_set_device(&model, &d));
+
+    CHECK(!meshcore_navigation_bind_model(NULL, &model));
+    CHECK(meshcore_navigation_bind_model(nav, &model));
+    CHECK(meshcore_navigation_bind_model(nav, &model)); /* same model: no-op */
+    lv_display_add_event_cb(display, count_invalidation, LV_EVENT_INVALIDATE_AREA, NULL);
+
+    /* A shown value changes: only the top band is redrawn. */
+    invalidations = outside = 0;
+    d.minute = 33;
+    CHECK(meshcore_model_set_device(&model, &d));
+    CHECK(invalidations > 0 && outside == 0);
+    /* Radio data that the bar does not show: no redraw from the bar. */
+    invalidations = 0;
+    meshcore_node_t n;
+    memset(&n, 0, sizeof(n));
+    n.key[0] = 1;
+    CHECK(meshcore_model_heard_node(&model, &n));
+    CHECK(meshcore_model_set_link(&model, MESHCORE_LINK_CONNECTED, 1));
+    CHECK(invalidations == 0);
+
+    /* Rebinding moves the listener; the old model no longer redraws. */
+    CHECK(meshcore_navigation_bind_model(nav, &other));
+    invalidations = 0;
+    d.minute = 34;
+    CHECK(meshcore_model_set_device(&model, &d));
+    CHECK(invalidations == 0);
+    CHECK(meshcore_model_set_device(&other, &d) && invalidations > 0 && outside == 0);
+    CHECK(meshcore_navigation_bind_model(nav, NULL));
+    invalidations = 0;
+    d.minute = 35;
+    CHECK(meshcore_model_set_device(&other, &d) && invalidations == 0);
+
+    /* A full listener table is reported; the previous binding stays. */
+    static int owners[MESHCORE_MODEL_MAX_LISTENERS];
+    for (size_t i = 0; i < MESHCORE_MODEL_MAX_LISTENERS; ++i)
+        CHECK(meshcore_model_subscribe(&other, ignore, &owners[i]));
+    CHECK(meshcore_navigation_bind_model(nav, &model));
+    CHECK(!meshcore_navigation_bind_model(nav, &other));
+    invalidations = 0;
+    d.minute = 40;
+    CHECK(meshcore_model_set_device(&model, &d) && invalidations > 0);
+    for (size_t i = 0; i < MESHCORE_MODEL_MAX_LISTENERS; ++i)
+        CHECK(meshcore_model_unsubscribe(&other, ignore, &owners[i]));
+
+    /* Deleting the navigation unsubscribes: later writes are harmless. */
+    lv_display_remove_event_cb_with_user_data(display, count_invalidation, NULL);
+    lv_obj_delete(nav);
+    d.minute = 36;
+    CHECK(meshcore_model_set_device(&model, &d));
+    unsigned int free_slots = 0;
+    for (uintptr_t i = 0; i < MESHCORE_MODEL_MAX_LISTENERS; ++i)
+        free_slots += model.listeners[i].callback == NULL;
+    CHECK(free_slots == MESHCORE_MODEL_MAX_LISTENERS);
+    CHECK(timer_count() == timers);
+    lv_display_delete(display);
+}
+
+static void test_driver(void)
+{
+    static meshcore_sim_driver_t driver;
+    static meshcore_sim_t sim;
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    meshcore_model_init(&model);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 5));
+    CHECK(meshcore_sim_set_wall_clock(&sim, 8 * 60 + 59));
+    unsigned int timers = timer_count();
+    CHECK(!meshcore_sim_driver_start(NULL, &sim) && !meshcore_sim_driver_start(&driver, NULL));
+    CHECK(meshcore_sim_driver_start(&driver, &sim) && timer_count() == timers + 1);
+    CHECK(!meshcore_sim_driver_start(&driver, &sim)); /* already running */
+    for (unsigned int i = 0; i < 600; ++i) {
+        now += 100;
+        lv_timer_handler();
+    }
+    /* 60 s of LVGL time, applied in 250 ms periods. */
+    CHECK(meshcore_sim_clock(&sim) >= 59750 && meshcore_sim_clock(&sim) <= 60000);
+    CHECK(meshcore_model_device(&model)->hour == 9 && meshcore_model_device(&model)->minute == 0);
+    meshcore_sim_driver_stop(&driver);
+    meshcore_sim_driver_stop(&driver);
+    CHECK(timer_count() == timers);
+    uint32_t frozen = meshcore_sim_clock(&sim);
+    now += 5000;
+    lv_timer_handler();
+    CHECK(meshcore_sim_clock(&sim) == frozen);
+    lv_display_delete(display);
+}
+
+int main(void)
+{
+    lv_init();
+    lv_tick_set_cb(clock_now);
+    test_text();
+    test_binding(1280, 720);
+    test_binding(320, 480);
+    test_driver();
+    CHECK(lv_mem_test() == LV_RESULT_OK);
+    lv_deinit();
+    puts("Status bar: text, binding, targeted redraws, lifetime and simulation driver passed");
+    return EXIT_SUCCESS;
+}

@@ -1,6 +1,7 @@
 #include "simulator.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
+#include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
 static uint32_t now;
@@ -35,6 +36,13 @@ int main(int argc, char **argv)
     lv_tick_set_cb(clock_now);
     lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(d));
     CHECK(nav);
+    /* Fixed, reproducible status bar: simulated scenario A at 14:32. */
+    static meshcore_model_t model;
+    static meshcore_sim_t sim;
+    meshcore_model_init(&model);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 1));
+    CHECK(meshcore_sim_set_wall_clock(&sim, 14 * 60 + 32));
+    CHECK(meshcore_navigation_bind_model(nav, &model));
     /* Remove the simulator cursor from comparison captures. */
     for (lv_indev_t *input = lv_indev_get_next(NULL); input; input = lv_indev_get_next(input))
         if (lv_indev_get_type(input) == LV_INDEV_TYPE_POINTER) {

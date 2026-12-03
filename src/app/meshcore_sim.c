@@ -246,13 +246,44 @@ static void process(meshcore_sim_t *s)
     }
 }
 
+/* Device status derived from the simulated clock only: it never consumes
+ * the random generator, so radio events stay identical. */
+static void update_device(meshcore_sim_t *s)
+{
+    meshcore_device_status_t d;
+    memset(&d, 0, sizeof(d));
+    uint32_t minutes = s->clock_ms / MINUTE;
+    if (s->scenario != MESHCORE_SIM_INCOMPLETE) {
+        uint32_t now = (s->wall_minutes + minutes) % (24U * 60U);
+        d.has_clock = true;
+        d.hour = (uint8_t)(now / 60U);
+        d.minute = (uint8_t)(now % 60U);
+        d.wifi = MESHCORE_WIFI_CONNECTED;
+        int32_t base = s->scenario == MESHCORE_SIM_DEGRADED ? -74 : s->scenario == MESHCORE_SIM_BUSY ? -64 : -58;
+        d.has_wifi_rssi = true; /* drifts by a few dB every 30 s */
+        d.wifi_rssi_dbm = (int8_t)(base + (int32_t)(mix(s->seed ^ (s->clock_ms / 30000U)) % 7U) - 3);
+        d.has_battery = true;
+        if (s->scenario == MESHCORE_SIM_BUSY) {
+            d.charging = true; /* +1 % every 3 min up to full */
+            uint32_t level = 64U + minutes / 3U;
+            d.battery_percent = (uint8_t)(level > 100U ? 100U : level);
+        } else {
+            uint32_t start = s->scenario == MESHCORE_SIM_DEGRADED ? 18U : 78U;
+            uint32_t drained = minutes / 6U; /* -1 % every 6 min */
+            d.battery_percent = (uint8_t)(drained >= start ? 1U : start - drained);
+        }
+    }
+    meshcore_model_set_device(s->model, &d);
+}
+
 bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim_scenario_t scenario,
                         uint32_t seed)
 {
     if (s == NULL || model == NULL || (unsigned int)scenario >= MESHCORE_SIM_SCENARIO_COUNT ||
         model->notify_depth != 0)
         return false;
-    memset(s, 0, sizeof(*s));
+    memset(s, 0, sizeof(*s)); /* the caller's struct may be uninitialized */
+    s->wall_minutes = (uint16_t)(14U * 60U + 30U);
     s->model = model;
     s->scenario = scenario;
     s->seed = seed;
@@ -277,6 +308,7 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
     }
     s->next_identity = p->initial;
     meshcore_model_set_link(model, p->link, s->clock_ms);
+    update_device(s);
     s->next_advert_ms = s->clock_ms + interval(s, p->advert_min, p->advert_max);
     s->next_message_ms = s->clock_ms + interval(s, p->message_min, p->message_max);
     if (scenario == MESHCORE_SIM_DISCONNECTED)
@@ -286,11 +318,23 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
     return true;
 }
 
+bool meshcore_sim_set_wall_clock(meshcore_sim_t *s, uint16_t minutes_of_day)
+{
+    if (s == NULL || !s->started || minutes_of_day >= 24U * 60U || s->model->notify_depth != 0)
+        return false;
+    s->wall_minutes = minutes_of_day;
+    update_device(s);
+    return true;
+}
+
 bool meshcore_sim_reset(meshcore_sim_t *s)
 {
     if (s == NULL || !s->started)
         return false;
-    return meshcore_sim_start(s, s->model, s->scenario, s->seed);
+    uint16_t wall = s->wall_minutes;
+    if (!meshcore_sim_start(s, s->model, s->scenario, s->seed))
+        return false;
+    return meshcore_sim_set_wall_clock(s, wall);
 }
 
 void meshcore_sim_set_paused(meshcore_sim_t *s, bool paused)
@@ -328,6 +372,7 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
         s->clock_ms += step;
         elapsed -= step;
         process(s);
+        update_device(s);
     }
 }
 

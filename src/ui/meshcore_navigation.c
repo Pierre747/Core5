@@ -10,6 +10,7 @@
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
+    meshcore_chrome_t *chrome; /* owned by the navigation object */
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -71,6 +72,11 @@ static void content_event(lv_event_t *e)
         code == LV_EVENT_LAYOUT_CHANGED)
         sync(lv_event_get_user_data(e));
 }
+bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *model)
+{
+    navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
+    return s != NULL && meshcore_chrome_bind_model(s->chrome, model);
+}
 bool meshcore_navigation_select(lv_obj_t *navigation, unsigned int index)
 {
     if (!navigation || index >= MESHCORE_TAB_COUNT)
@@ -117,7 +123,10 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     lv_obj_set_style_pad_top(nav, compact ? 52 : 73, 0);
     lv_tabview_set_tab_bar_position(nav, LV_DIR_LEFT);
     lv_tabview_set_tab_bar_size(nav, compact ? 48 : 109);
-    if (!meshcore_motion_attach(nav) || !meshcore_chrome_attach(nav))
+    if (!meshcore_motion_attach(nav))
+        goto fail;
+    s->chrome = meshcore_chrome_attach(nav);
+    if (!s->chrome)
         goto fail;
     lv_obj_t *bar = lv_tabview_get_tab_bar(nav), *content = lv_tabview_get_content(nav);
     if (!bar || !content)

@@ -2,8 +2,8 @@
 
 Étape B1 de l'audit UX/UI de l'Accueil. Ce module fournit l'état applicatif
 que l'interface consommera, et un fournisseur de simulation reproductible.
-**L'interface n'est pas encore branchée dessus** : l'Accueil affiche toujours
-les valeurs de la V3. Aucune donnée radio réelle n'est lue.
+Seule la barre d'état est branchée sur le modèle pour l'instant : l'Accueil
+affiche encore les valeurs de la V3. Aucune donnée radio réelle n'est lue.
 
 ## Organisation
 
@@ -11,6 +11,8 @@ les valeurs de la V3. Aucune donnée radio réelle n'est lue.
 | --- | --- |
 | `src/app/meshcore_model.c/.h` | État applicatif : configuration radio, état de liaison, nœud local, nœuds entendus, journal d'événements, abonnements |
 | `src/app/meshcore_sim.c/.h` | Fournisseur de simulation : scénarios A à H, graine, pause, réinitialisation, injection |
+| `src/ui/meshcore_statusbar.c/.h` | Barre d'état : heure, Wi-Fi, batterie, lus dans le modèle |
+| `src/ui/meshcore_sim_driver.c/.h` | Avance la simulation depuis un minuteur LVGL |
 | `tests/test_meshcore_model.c` | Validation, bornes, événements, abonnements, scénarios et déterminisme |
 
 Les deux modules sont en C99 pur, sans LVGL ni allocation dynamique, compilés
@@ -39,6 +41,25 @@ partagés par le simulateur et le firmware.
   dans le modèle : ces écritures imbriquées sont refusées.
 - **Horloge fournie par l'appelant.** Les âges utilisent une soustraction non
   signée et supportent le retour à zéro de l'horloge.
+
+## État de l'appareil et barre d'état
+
+Le modèle porte aussi l'état du Tab5 lui-même : heure locale, Wi-Fi (état et
+RSSI, uniquement une fois connecté) et batterie (niveau, charge). La barre du
+haut l'affiche : **CORE5** à gauche, l'heure au centre, le Wi-Fi à trois arcs et
+la batterie avec son pourcentage à droite. Chaque valeur inconnue s'affiche
+comme telle (`--:--`, `—`, icônes grisées). Seule la bande supérieure est
+redessinée, et seulement quand une valeur affichée change.
+
+Paliers du Wi-Fi : 3 arcs à partir de −60 dBm, 2 à partir de −70 dBm, 1 en
+dessous. Batterie faible : 15 % ou moins, hors charge.
+
+Dans le simulateur de bureau, l'heure est celle de l'ordinateur ; le Wi-Fi et
+la batterie sont simulés (la batterie perd 1 % toutes les 6 minutes ; le
+scénario C est en charge ; le scénario D commence à 18 % ; le scénario G n'a
+ni heure, ni Wi-Fi, ni batterie). Le pied de page continue d'indiquer que les
+données sont fictives. Le pilote `src/ui/meshcore_sim_driver.c` fait avancer la
+simulation toutes les 250 ms depuis un minuteur LVGL.
 
 Seuils provisoires de fraîcheur : **récent** sous 30 minutes, **inactif**
 jusqu'à 24 heures, **périmé** au-delà. Ils sont à valider avec l'écran Contacts.

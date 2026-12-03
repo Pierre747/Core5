@@ -35,6 +35,7 @@ typedef struct {
     uint32_t seed, rng, clock_ms;
     uint32_t next_advert_ms, next_message_ms, next_transition_ms, failure_due_ms;
     uint16_t next_identity, burst;
+    uint16_t wall_minutes; /* local time of day at clock 0 */
     uint8_t phase;
     bool transition_pending, failure_pending, paused, started;
 } meshcore_sim_t;
@@ -43,6 +44,9 @@ typedef struct {
  * Returns false for invalid arguments; the model is then left unchanged. */
 bool meshcore_sim_start(meshcore_sim_t *sim, meshcore_model_t *model, meshcore_sim_scenario_t scenario,
                         uint32_t seed);
+/* Local time of day shown at simulated clock 0 (default 14:30), e.g. the
+ * host time in the desktop simulator. Kept by reset; 0..1439. */
+bool meshcore_sim_set_wall_clock(meshcore_sim_t *sim, uint16_t minutes_of_day);
 /* Restarts the same scenario with the same seed. */
 bool meshcore_sim_reset(meshcore_sim_t *sim);
 void meshcore_sim_set_paused(meshcore_sim_t *sim, bool paused);

@@ -2,6 +2,7 @@
 #define MESHCORE_NAVIGATION_H
 
 #include "lvgl/lvgl.h"
+#include "app/meshcore_model.h"
 
 enum {
     MESHCORE_TAB_HOME,
@@ -21,5 +22,9 @@ enum {
 lv_obj_t * meshcore_navigation_create(lv_obj_t * parent);
 bool meshcore_navigation_select(lv_obj_t * navigation, unsigned int index);
 lv_obj_t * meshcore_navigation_get_home(lv_obj_t * navigation);
+/* Shows the model's device status (clock, Wi-Fi, battery) in the top bar.
+ * The model is borrowed and must outlive the navigation, or be unbound with
+ * NULL first. Without a model, values are shown as unknown. */
+bool meshcore_navigation_bind_model(lv_obj_t * navigation, meshcore_model_t * model);
 
 #endif

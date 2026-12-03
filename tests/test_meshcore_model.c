@@ -46,6 +46,10 @@ static uint32_t model_hash(const meshcore_model_t *m)
     meshcore_link_state_t link = meshcore_model_link(m);
     h = fnv(h, &link, sizeof(link));
     h = fnv(h, meshcore_model_self_name(m), strlen(meshcore_model_self_name(m)));
+    const meshcore_device_status_t *d = meshcore_model_device(m);
+    uint8_t device[6] = {d->hour, d->minute, (uint8_t)d->wifi, (uint8_t)d->wifi_rssi_dbm, d->battery_percent,
+                         (uint8_t)(d->has_clock | d->has_wifi_rssi << 1 | d->has_battery << 2 | d->charging << 3)};
+    h = fnv(h, device, sizeof(device));
     for (size_t i = 0; i < meshcore_model_node_count(m); ++i) {
         const meshcore_node_t *n = meshcore_model_node(m, i);
         h = fnv(h, n->key, sizeof(n->key));
@@ -325,9 +329,15 @@ static void test_simulation(void)
     CHECK(meshcore_model_link(&model) == MESHCORE_LINK_CONNECTED);
     meshcore_sim_advance(&sim, 1);
     CHECK(meshcore_model_link(&model) == MESHCORE_LINK_DISCONNECTED);
-    uint32_t revision = meshcore_model_revision(&model);
+    /* Only the device clock still changes: no radio event after the loss. */
+    meshcore_event_t lost;
+    CHECK(meshcore_model_event(&model, 0, &lost) && lost.type == MESHCORE_EVENT_LINK && lost.time_ms == 10000);
+    size_t events = meshcore_model_event_count(&model);
     meshcore_sim_advance(&sim, 600000);
-    CHECK(meshcore_model_revision(&model) == revision && meshcore_model_node_count(&model) == 6);
+    meshcore_event_t latest;
+    CHECK(meshcore_model_event(&model, 0, &latest) && latest.time_ms == 10000);
+    CHECK(meshcore_model_event_count(&model) == events && meshcore_model_node_count(&model) == 6);
+    uint32_t revision;
 
     /* F: sent messages time out. */
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_TX_FAILURE, 7));
@@ -392,12 +402,88 @@ static void test_simulation(void)
     CHECK(calls > 0 && nested_refused);
 }
 
+static void test_device(void)
+{
+    meshcore_model_init(&model);
+    const meshcore_device_status_t *d = meshcore_model_device(&model);
+    CHECK(d && !d->has_clock && d->wifi == MESHCORE_WIFI_UNKNOWN && !d->has_battery);
+    meshcore_device_status_t s;
+    memset(&s, 0, sizeof(s));
+    s.has_clock = true;
+    s.hour = 23;
+    s.minute = 59;
+    s.wifi = MESHCORE_WIFI_CONNECTED;
+    s.has_wifi_rssi = true;
+    s.wifi_rssi_dbm = -61;
+    s.has_battery = true;
+    s.battery_percent = 100;
+    CHECK(meshcore_model_set_device(&model, &s) && meshcore_model_revision(&model) == 1);
+    CHECK(meshcore_model_set_device(&model, &s) && meshcore_model_revision(&model) == 1); /* unchanged */
+    meshcore_device_status_t bad = s;
+    bad.hour = 24;
+    CHECK(!meshcore_model_set_device(&model, &bad));
+    bad = s;
+    bad.minute = 60;
+    CHECK(!meshcore_model_set_device(&model, &bad));
+    bad = s;
+    bad.battery_percent = 101;
+    CHECK(!meshcore_model_set_device(&model, &bad));
+    bad = s;
+    bad.wifi_rssi_dbm = 3;
+    CHECK(!meshcore_model_set_device(&model, &bad));
+    bad = s;
+    bad.wifi = MESHCORE_WIFI_DISCONNECTED; /* no RSSI without a connection */
+    CHECK(!meshcore_model_set_device(&model, &bad));
+    bad = s;
+    bad.wifi = (meshcore_wifi_state_t)9;
+    CHECK(!meshcore_model_set_device(&model, &bad) && !meshcore_model_set_device(&model, NULL));
+    CHECK(meshcore_model_revision(&model) == 1 && meshcore_model_device(&model)->hour == 23);
+    /* Fields without meaning are ignored and cleared. */
+    meshcore_device_status_t hidden = s;
+    hidden.has_battery = false;
+    hidden.battery_percent = 42;
+    hidden.charging = true;
+    CHECK(meshcore_model_set_device(&model, &hidden) && meshcore_model_revision(&model) == 2);
+    CHECK(meshcore_model_device(&model)->battery_percent == 0 && !meshcore_model_device(&model)->charging);
+    hidden.battery_percent = 7;
+    CHECK(meshcore_model_set_device(&model, &hidden) && meshcore_model_revision(&model) == 2);
+
+    meshcore_sim_t sim;
+    CHECK(!meshcore_sim_set_wall_clock(NULL, 0));
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 3));
+    d = meshcore_model_device(&model);
+    CHECK(d->has_clock && d->hour == 14 && d->minute == 30 && d->wifi == MESHCORE_WIFI_CONNECTED);
+    CHECK(d->has_wifi_rssi && d->wifi_rssi_dbm <= -55 && d->wifi_rssi_dbm >= -61);
+    CHECK(d->has_battery && d->battery_percent == 78 && !d->charging);
+    CHECK(!meshcore_sim_set_wall_clock(&sim, 24 * 60) && meshcore_sim_set_wall_clock(&sim, 23 * 60 + 58));
+    CHECK(d->hour == 23 && d->minute == 58);
+    meshcore_sim_advance(&sim, 59999);
+    CHECK(d->minute == 58);
+    meshcore_sim_advance(&sim, 1);
+    CHECK(d->hour == 23 && d->minute == 59);
+    meshcore_sim_advance(&sim, 60000);
+    CHECK(d->hour == 0 && d->minute == 0); /* midnight wrap */
+    meshcore_sim_advance(&sim, 10 * 60000);
+    CHECK(d->battery_percent == 76); /* 12 min: -1 % every 6 min */
+    CHECK(meshcore_sim_reset(&sim) && d->hour == 23 && d->minute == 58 && d->battery_percent == 78);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_BUSY, 3));
+    CHECK(d->charging && d->battery_percent == 64);
+    meshcore_sim_advance(&sim, 3U * 60U * 60000U);
+    CHECK(d->battery_percent == 100 && d->charging);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_DEGRADED, 3) && d->battery_percent == 18);
+    meshcore_sim_advance(&sim, 6U * 60U * 60000U);
+    CHECK(d->battery_percent == 1);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_INCOMPLETE, 3));
+    CHECK(!d->has_clock && d->wifi == MESHCORE_WIFI_UNKNOWN && !d->has_battery && !d->has_wifi_rssi);
+}
+
 int main(void)
 {
     test_validation();
     test_nodes_and_events();
     test_listeners();
     test_simulation();
-    puts("Model: validation, bounds, events, listeners and scenarios A-H passed");
+    test_device();
+    puts("Model: validation, bounds, events, listeners, device status and scenarios A-H passed");
     return EXIT_SUCCESS;
 }

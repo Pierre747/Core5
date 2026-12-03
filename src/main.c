@@ -25,6 +25,8 @@
 #include "hal/hal.h"
 #include "simulator.h"
 #include "ui/meshcore_navigation.h"
+#include "ui/meshcore_sim_driver.h"
+#include <time.h>
 
 /*********************
  *      DEFINES
@@ -67,11 +69,30 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
-  if(meshcore_navigation_create(lv_screen_active()) == NULL) {
+  lv_obj_t * navigation = meshcore_navigation_create(lv_screen_active());
+  if(navigation == NULL) {
     fprintf(stderr, "Failed to initialize MeshCore T5 screen\n");
     lv_deinit();
     return EXIT_FAILURE;
   }
+
+  /* Simulated data until a real MeshCore link exists. The status bar shows
+   * the host's local time; Wi-Fi and battery are simulated. */
+  static meshcore_model_t model;
+  static meshcore_sim_t sim;
+  static meshcore_sim_driver_t driver;
+  meshcore_model_init(&model);
+  time_t now = time(NULL);
+  const struct tm * local = localtime(&now);
+  if(!meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 1) ||
+     (local != NULL && !meshcore_sim_set_wall_clock(&sim, (uint16_t)(local->tm_hour * 60 + local->tm_min))) ||
+     !meshcore_sim_driver_start(&driver, &sim) || !meshcore_navigation_bind_model(navigation, &model)) {
+    fprintf(stderr, "Failed to start the MeshCore simulation\n");
+    lv_deinit();
+    return EXIT_FAILURE;
+  }
+  /* Align minute changes with the host clock. */
+  if(local != NULL) meshcore_sim_advance(&sim, (uint32_t)local->tm_sec * 1000U);
 
   while(1) {
     /* Periodically call the lv_task handler.

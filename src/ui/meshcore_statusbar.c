@@ -1,0 +1,178 @@
+#include "meshcore_statusbar.h"
+#include "meshcore_typography.h"
+#include <stdio.h>
+
+#define LIT 0xD9B8FFU
+#define DIM 0x4A3D5EU
+#define TEXT 0xEEE5FFU
+#define SECONDARY 0xB4A7C8U
+#define LOW 0xFF7A8AU
+
+void meshcore_statusbar_clock_text(const meshcore_device_status_t *d, char out[MESHCORE_STATUSBAR_CLOCK_SIZE])
+{
+    if (d != NULL && d->has_clock && d->hour < 24 && d->minute < 60)
+        snprintf(out, MESHCORE_STATUSBAR_CLOCK_SIZE, "%02u:%02u", (unsigned int)d->hour, (unsigned int)d->minute);
+    else
+        snprintf(out, MESHCORE_STATUSBAR_CLOCK_SIZE, "--:--");
+}
+
+void meshcore_statusbar_battery_text(const meshcore_device_status_t *d, char out[MESHCORE_STATUSBAR_BATTERY_SIZE])
+{
+    if (d != NULL && d->has_battery && d->battery_percent <= 100)
+        snprintf(out, MESHCORE_STATUSBAR_BATTERY_SIZE, "%u %%", (unsigned int)d->battery_percent);
+    else
+        snprintf(out, MESHCORE_STATUSBAR_BATTERY_SIZE, "—");
+}
+
+unsigned int meshcore_statusbar_wifi_bars(const meshcore_device_status_t *d)
+{
+    if (d == NULL || d->wifi != MESHCORE_WIFI_CONNECTED || !d->has_wifi_rssi)
+        return 0;
+    return d->wifi_rssi_dbm >= -60 ? 3U : d->wifi_rssi_dbm >= -70 ? 2U : 1U;
+}
+
+bool meshcore_statusbar_battery_low(const meshcore_device_status_t *d)
+{
+    return d != NULL && d->has_battery && !d->charging && d->battery_percent <= 15;
+}
+
+static int32_t text_width(const char *text, const lv_font_t *font, int32_t spacing)
+{
+    lv_point_t size;
+    lv_text_get_size(&size, text, font, spacing, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return size.x;
+}
+
+static void text(lv_layer_t *layer, const char *value, int32_t x, int32_t cy, const lv_font_t *font,
+                 uint32_t color, int32_t spacing)
+{
+    lv_draw_label_dsc_t d;
+    lv_draw_label_dsc_init(&d);
+    d.font = font;
+    d.text = value;
+    d.color = lv_color_hex(color);
+    d.letter_space = spacing;
+    /* value is a stack buffer: let LVGL copy it. */
+    d.text_static = 0;
+    int32_t w = text_width(value, font, spacing);
+    int32_t top = cy - font->line_height / 2;
+    lv_area_t a = {x, top, x + w, top + font->line_height};
+    lv_draw_label(layer, &d, &a);
+}
+
+static void line(lv_layer_t *layer, int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t color, int32_t width)
+{
+    lv_draw_line_dsc_t d;
+    lv_draw_line_dsc_init(&d);
+    d.color = lv_color_hex(color);
+    d.width = width;
+    d.round_start = 1;
+    d.round_end = 1;
+    d.p1.x = x1;
+    d.p1.y = y1;
+    d.p2.x = x2;
+    d.p2.y = y2;
+    lv_draw_line(layer, &d);
+}
+
+static void rect(lv_layer_t *layer, const lv_area_t *a, uint32_t fill, lv_opa_t fill_opa, uint32_t border,
+                 int32_t border_width, int32_t radius)
+{
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_color = lv_color_hex(fill);
+    d.bg_opa = fill_opa;
+    d.border_color = lv_color_hex(border);
+    d.border_width = border_width;
+    d.border_opa = border_width > 0 ? LV_OPA_COVER : LV_OPA_TRANSP;
+    d.radius = radius;
+    lv_draw_rect(layer, &d, a);
+}
+
+/* Fan of three arcs over a dot, centre at the dot. */
+static void wifi(lv_layer_t *layer, int32_t cx, int32_t cy, const meshcore_device_status_t *d, int32_t scale)
+{
+    unsigned int bars = meshcore_statusbar_wifi_bars(d);
+    bool connected = d != NULL && d->wifi == MESHCORE_WIFI_CONNECTED;
+    lv_draw_arc_dsc_t arc;
+    lv_draw_arc_dsc_init(&arc);
+    arc.center = (lv_point_t){cx, cy};
+    arc.start_angle = 225;
+    arc.end_angle = 315;
+    arc.width = scale > 1 ? 3 : 2;
+    arc.rounded = 1;
+    for (unsigned int i = 1; i <= 3; ++i) {
+        arc.radius = (uint16_t)(i * (scale > 1 ? 7U : 4U));
+        arc.color = lv_color_hex(i <= bars ? LIT : DIM);
+        lv_draw_arc(layer, &arc);
+    }
+    int32_t r = scale > 1 ? 3 : 2;
+    lv_area_t dot = {cx - r, cy - r, cx + r, cy + r};
+    rect(layer, &dot, connected || (d != NULL && d->wifi == MESHCORE_WIFI_CONNECTING) ? LIT : DIM, LV_OPA_COVER,
+         0, 0, LV_RADIUS_CIRCLE);
+    if (d != NULL && (d->wifi == MESHCORE_WIFI_OFF || d->wifi == MESHCORE_WIFI_DISCONNECTED)) {
+        int32_t s = scale > 1 ? 12 : 7;
+        line(layer, cx - s, cy - 2 * s + 2, cx + s, cy + 2, SECONDARY, 2); /* crossed out */
+    }
+}
+
+static void battery(lv_layer_t *layer, int32_t x2, int32_t cy, const meshcore_device_status_t *d, int32_t scale)
+{
+    int32_t w = 15 * scale, h = 7 * scale;
+    bool known = d != NULL && d->has_battery && d->battery_percent <= 100;
+    uint32_t frame = known ? SECONDARY : DIM;
+    lv_area_t body = {x2 - w - 3, cy - h / 2, x2 - 4, cy + h / 2};
+    rect(layer, &body, 0, LV_OPA_TRANSP, frame, scale > 1 ? 2 : 1, 3);
+    lv_area_t nub = {x2 - 3, cy - h / 4, x2 - 1, cy + h / 4};
+    rect(layer, &nub, frame, LV_OPA_COVER, 0, 0, 1);
+    if (!known)
+        return;
+    int32_t pad = scale > 1 ? 4 : 3;
+    int32_t inner = lv_area_get_width(&body) - 2 * pad;
+    int32_t fill = inner * d->battery_percent / 100;
+    if (fill > 0) {
+        lv_area_t level = {body.x1 + pad, body.y1 + pad, body.x1 + pad + fill - 1, body.y2 - pad};
+        rect(layer, &level, meshcore_statusbar_battery_low(d) ? LOW : LIT, LV_OPA_COVER, 0, 0, 1);
+    }
+    if (d->charging) {
+        /* Small bolt across the body. */
+        int32_t mx = (body.x1 + body.x2) / 2;
+        line(layer, mx + 3, body.y1 - 2, mx - 2, cy, 0x080711U, 3);
+        line(layer, mx - 2, cy, mx + 2, cy, 0x080711U, 3);
+        line(layer, mx + 2, cy, mx - 3, body.y2 + 2, 0x080711U, 3);
+        line(layer, mx + 3, body.y1 - 2, mx - 2, cy, TEXT, 1);
+        line(layer, mx - 2, cy, mx + 2, cy, TEXT, 1);
+        line(layer, mx + 2, cy, mx - 3, body.y2 + 2, TEXT, 1);
+    }
+}
+
+void meshcore_statusbar_draw(lv_layer_t *layer, const lv_area_t *band, const meshcore_device_status_t *d,
+                             bool compact)
+{
+    if (layer == NULL || band == NULL)
+        return;
+    int32_t cy = (band->y1 + band->y2) / 2;
+    char clock[MESHCORE_STATUSBAR_CLOCK_SIZE];
+    meshcore_statusbar_clock_text(d, clock);
+    const lv_font_t *clock_font = meshcore_typography_brand();
+    int32_t spacing = compact ? 1 : 4;
+    int32_t width = text_width(clock, clock_font, spacing);
+    text(layer, clock, (band->x1 + band->x2 - width) / 2, cy, clock_font,
+         d != NULL && d->has_clock ? TEXT : SECONDARY, spacing);
+
+    int32_t scale = compact ? 1 : 2;
+    int32_t right = band->x2 - (compact ? 10 : 38);
+    battery(layer, right, cy, d, scale);
+    int32_t x = right - 15 * scale - 3; /* left edge of the battery body */
+    if (!compact) {
+        char level[MESHCORE_STATUSBAR_BATTERY_SIZE];
+        meshcore_statusbar_battery_text(d, level);
+        const lv_font_t *font = meshcore_typography_terminal();
+        int32_t w = text_width(level, font, 1);
+        x -= 10 + w;
+        text(layer, level, x, cy, font, meshcore_statusbar_battery_low(d) ? LOW : SECONDARY, 1);
+    }
+    /* The fan rises 3 arcs above its dot: centre it vertically. */
+    int32_t fan = compact ? 12 : 21;
+    wifi(layer, x - (compact ? 14 : 30), cy + fan / 2, d, scale);
+}

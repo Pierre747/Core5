@@ -1,4 +1,5 @@
 #include "meshcore_chrome.h"
+#include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <stdint.h>
@@ -29,11 +30,32 @@ static void text(lv_layer_t *layer, const char *value, int32_t x, int32_t y, int
     lv_area_t a = {x, y, x + w - 1, y + font->line_height + 1};
     lv_draw_label(layer, &d, &a);
 }
-static void chrome(lv_event_t *e)
+struct meshcore_chrome {
+    lv_obj_t *navigation;
+    meshcore_model_t *model; /* borrowed; may be NULL */
+    meshcore_device_status_t shown;
+};
+static int32_t top_height(lv_obj_t *nav) { return meshcore_ui_compact(nav) ? 52 : 73; }
+static void invalidate_status(meshcore_chrome_t *c)
 {
-    lv_obj_t *nav = lv_event_get_current_target(e);
-    if (lv_event_get_target(e) != nav)
+    lv_area_t band;
+    lv_obj_get_coords(c->navigation, &band);
+    band.y2 = band.y1 + top_height(c->navigation) - 1;
+    lv_obj_invalidate_area(c->navigation, &band);
+}
+/* Model listener: redraw the top band only when a shown value changed. */
+static void model_changed(const meshcore_model_t *model, void *user_data)
+{
+    meshcore_chrome_t *c = user_data;
+    const meshcore_device_status_t *device = meshcore_model_device(model);
+    if (meshcore_model_device_equal(device, &c->shown))
         return;
+    c->shown = *device;
+    invalidate_status(c);
+}
+static void draw_chrome(lv_event_t *e, meshcore_chrome_t *c)
+{
+    lv_obj_t *nav = c->navigation;
     lv_layer_t *l = lv_event_get_layer(e);
     if (!l)
         return;
@@ -41,7 +63,7 @@ static void chrome(lv_event_t *e)
     lv_obj_get_coords(nav, &a);
     int32_t w = lv_area_get_width(&a);
     bool compact = meshcore_ui_compact(nav);
-    int32_t top = compact ? 52 : 73, foot = compact ? 24 : 43;
+    int32_t top = top_height(nav), foot = compact ? 24 : 43;
     lv_draw_rect_dsc_t bg;
     lv_draw_rect_dsc_init(&bg);
     bg.bg_color = lv_color_hex(0x080711);
@@ -68,22 +90,13 @@ static void chrome(lv_event_t *e)
     dot.shadow_opa = 80;
     b = (lv_area_t){cx - 4, cy - 4, cx + 4, cy + 4};
     lv_draw_rect(l, &dot, &b);
-    text(l, "CORE5", a.x1 + (compact ? 42 : 78), a.y1 + (compact ? 8 : 17), w - 80,
+    text(l, "CORE5", a.x1 + (compact ? 42 : 78), a.y1 + (compact ? 14 : 17), w - 80,
          meshcore_typography_brand(), 0xEEE5FF, compact ? 1 : 5);
-    text(l, "MESHCORE • TAB5", a.x1 + (compact ? 42 : 78), a.y1 + (compact ? 32 : 43), w - 60,
-         meshcore_typography_mono(), 0xB4A7C8, compact ? 0 : 1);
+    lv_area_t band = {a.x1, a.y1, a.x2, a.y1 + top - 1};
+    meshcore_statusbar_draw(l, &band, c->model ? meshcore_model_device(c->model) : NULL, compact);
     if (!compact) {
-        lv_draw_arc_dsc_t online;
-        lv_draw_arc_dsc_init(&online);
-        online.center = (lv_point_t){a.x2 - 173, a.y1 + 35};
-        online.radius = 4;
-        online.width = 1;
-        online.start_angle = 0;
-        online.end_angle = 360;
-        online.color = lv_color_hex(0xC6A2FF);
-        lv_draw_arc(l, &online);
-        text(l, "UI CONCEPT V3.0     SIMULATION ONLINE", a.x2 - 300, a.y1 + 29, 290,
-             meshcore_typography_mono(), 0xB4A7C8, 0);
+        /* The compact bar keeps the centre free for the clock. */
+        text(l, "MESHCORE • TAB5", a.x1 + 78, a.y1 + 43, 200, meshcore_typography_mono(), 0xB4A7C8, 1);
         text(l, "MESHCORE TAB5 // MOTION DESIGN STUDY", a.x1 + 38, a.y2 - 25, 500,
              meshcore_typography_micro(), 0x786E8D, 1);
         text(l, "DEMO DATA • NO DEVICE CONNECTED", a.x2 - 260, a.y2 - 25, 250, meshcore_typography_micro(),
@@ -169,9 +182,49 @@ static void icon(lv_event_t *e)
         }
     }
 }
-bool meshcore_chrome_attach(lv_obj_t *navigation)
+static void chrome_event(lv_event_t *e)
 {
-    return navigation && lv_obj_add_event_cb(navigation, chrome, LV_EVENT_DRAW_POST, NULL) != NULL;
+    meshcore_chrome_t *c = lv_event_get_user_data(e);
+    if (lv_event_get_target(e) != c->navigation)
+        return;
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_DRAW_POST)
+        draw_chrome(e, c);
+    else if (code == LV_EVENT_DELETE) {
+        if (c->model)
+            meshcore_model_unsubscribe(c->model, model_changed, c);
+        lv_free(c);
+    }
+}
+meshcore_chrome_t *meshcore_chrome_attach(lv_obj_t *navigation)
+{
+    if (!navigation)
+        return NULL;
+    meshcore_chrome_t *c = lv_zalloc(sizeof(*c));
+    if (!c)
+        return NULL;
+    c->navigation = navigation;
+    if (lv_obj_add_event_cb(navigation, chrome_event, LV_EVENT_ALL, c) == NULL) {
+        lv_free(c);
+        return NULL;
+    }
+    return c;
+}
+bool meshcore_chrome_bind_model(meshcore_chrome_t *c, meshcore_model_t *model)
+{
+    if (!c)
+        return false;
+    if (model == c->model)
+        return true;
+    if (model && !meshcore_model_subscribe(model, model_changed, c))
+        return false;
+    if (c->model)
+        meshcore_model_unsubscribe(c->model, model_changed, c);
+    c->model = model;
+    if (model)
+        c->shown = *meshcore_model_device(model);
+    invalidate_status(c);
+    return true;
 }
 bool meshcore_chrome_style_button(lv_obj_t *b, unsigned int index)
 {
