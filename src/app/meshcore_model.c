@@ -113,6 +113,7 @@ static meshcore_device_status_t normalized(const meshcore_device_status_t *d)
         n.battery_percent = d->battery_percent;
         n.charging = d->charging;
     }
+    n.external_power = d->external_power || n.charging; /* charging implies a cable */
     return n;
 }
 
@@ -123,7 +124,7 @@ static bool same_device(const meshcore_device_status_t *a, const meshcore_device
     return a->has_clock == b->has_clock && a->hour == b->hour && a->minute == b->minute && a->wifi == b->wifi &&
            a->has_wifi_rssi == b->has_wifi_rssi && a->wifi_rssi_dbm == b->wifi_rssi_dbm &&
            a->has_battery == b->has_battery && a->battery_percent == b->battery_percent &&
-           a->charging == b->charging;
+           a->charging == b->charging && a->external_power == b->external_power;
 }
 
 static bool key_valid(const uint8_t *key)

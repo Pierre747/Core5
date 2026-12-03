@@ -264,9 +264,11 @@ static void update_device(meshcore_sim_t *s)
         d.wifi_rssi_dbm = (int8_t)(base + (int32_t)(mix(s->seed ^ (s->clock_ms / 30000U)) % 7U) - 3);
         d.has_battery = true;
         if (s->scenario == MESHCORE_SIM_BUSY) {
-            d.charging = true; /* +1 % every 3 min up to full */
+            /* Cable plugged: +1 % every 3 min, then full and still plugged. */
             uint32_t level = 64U + minutes / 3U;
             d.battery_percent = (uint8_t)(level > 100U ? 100U : level);
+            d.external_power = true;
+            d.charging = level < 100U;
         } else {
             uint32_t start = s->scenario == MESHCORE_SIM_DEGRADED ? 18U : 78U;
             uint32_t drained = minutes / 6U; /* -1 % every 6 min */

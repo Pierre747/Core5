@@ -48,7 +48,8 @@ static uint32_t model_hash(const meshcore_model_t *m)
     h = fnv(h, meshcore_model_self_name(m), strlen(meshcore_model_self_name(m)));
     const meshcore_device_status_t *d = meshcore_model_device(m);
     uint8_t device[6] = {d->hour, d->minute, (uint8_t)d->wifi, (uint8_t)d->wifi_rssi_dbm, d->battery_percent,
-                         (uint8_t)(d->has_clock | d->has_wifi_rssi << 1 | d->has_battery << 2 | d->charging << 3)};
+                         (uint8_t)(d->has_clock | d->has_wifi_rssi << 1 | d->has_battery << 2 | d->charging << 3 |
+                                   d->external_power << 4)};
     h = fnv(h, device, sizeof(device));
     for (size_t i = 0; i < meshcore_model_node_count(m); ++i) {
         const meshcore_node_t *n = meshcore_model_node(m, i);
@@ -447,6 +448,15 @@ static void test_device(void)
     CHECK(meshcore_model_device(&model)->battery_percent == 0 && !meshcore_model_device(&model)->charging);
     hidden.battery_percent = 7;
     CHECK(meshcore_model_set_device(&model, &hidden) && meshcore_model_revision(&model) == 2);
+    /* Cable detection is shown on its own, and charging implies it. */
+    meshcore_device_status_t plugged = s;
+    plugged.external_power = true;
+    CHECK(meshcore_model_set_device(&model, &plugged) && meshcore_model_revision(&model) == 3);
+    CHECK(meshcore_model_device(&model)->external_power && !meshcore_model_device(&model)->charging);
+    plugged.external_power = false;
+    plugged.charging = true;
+    CHECK(meshcore_model_set_device(&model, &plugged) && meshcore_model_device(&model)->external_power);
+    CHECK(meshcore_model_revision(&model) == 4);
 
     meshcore_sim_t sim;
     CHECK(!meshcore_sim_set_wall_clock(NULL, 0));
@@ -467,9 +477,9 @@ static void test_device(void)
     CHECK(d->battery_percent == 76); /* 12 min: -1 % every 6 min */
     CHECK(meshcore_sim_reset(&sim) && d->hour == 23 && d->minute == 58 && d->battery_percent == 78);
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_BUSY, 3));
-    CHECK(d->charging && d->battery_percent == 64);
+    CHECK(d->charging && d->external_power && d->battery_percent == 64);
     meshcore_sim_advance(&sim, 3U * 60U * 60000U);
-    CHECK(d->battery_percent == 100 && d->charging);
+    CHECK(d->battery_percent == 100 && !d->charging && d->external_power); /* full, still plugged */
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_DEGRADED, 3) && d->battery_percent == 18);
     meshcore_sim_advance(&sim, 6U * 60U * 60000U);
     CHECK(d->battery_percent == 1);

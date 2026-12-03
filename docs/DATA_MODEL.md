@@ -45,18 +45,19 @@ partagés par le simulateur et le firmware.
 ## État de l'appareil et barre d'état
 
 Le modèle porte aussi l'état du Tab5 lui-même : heure locale, Wi-Fi (état et
-RSSI, uniquement une fois connecté) et batterie (niveau, charge). La barre du
+RSSI, uniquement une fois connecté) et batterie (niveau, charge, câble détecté). La barre du
 haut l'affiche : **CORE5** à gauche, l'heure au centre, le Wi-Fi à trois arcs et
 la batterie avec son pourcentage à droite. Chaque valeur inconnue s'affiche
 comme telle (`--:--`, `—`, icônes grisées). Seule la bande supérieure est
 redessinée, et seulement quand une valeur affichée change.
 
 Paliers du Wi-Fi : 3 arcs à partir de −60 dBm, 2 à partir de −70 dBm, 1 en
-dessous. Batterie faible : 15 % ou moins, hors charge.
+dessous. Batterie faible : 15 % ou moins, hors charge. Un éclair s'affiche dans
+la batterie dès qu'un câble est détecté, qu'elle charge ou qu'elle soit pleine.
 
 Dans le simulateur de bureau, l'heure est celle de l'ordinateur ; le Wi-Fi et
 la batterie sont simulés (la batterie perd 1 % toutes les 6 minutes ; le
-scénario C est en charge ; le scénario D commence à 18 % ; le scénario G n'a
+scénario C est branché, en charge puis plein ; le scénario D commence à 18 % ; le scénario G n'a
 ni heure, ni Wi-Fi, ni batterie). Le pied de page continue d'indiquer que les
 données sont fictives. Le pilote `src/ui/meshcore_sim_driver.c` fait avancer la
 simulation toutes les 250 ms depuis un minuteur LVGL.

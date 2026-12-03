@@ -17,6 +17,8 @@ void meshcore_statusbar_battery_text(const meshcore_device_status_t *device,
 /* Lit arcs of the Wi-Fi icon: 0 when not connected or without RSSI, then
  * 1 below -70 dBm, 2 from -70 dBm, 3 from -60 dBm. */
 unsigned int meshcore_statusbar_wifi_bars(const meshcore_device_status_t *device);
+/* True when a charging cable is detected: a bolt is drawn in the battery. */
+bool meshcore_statusbar_cable(const meshcore_device_status_t *device);
 /* True when the battery is known, not charging and at 15 % or less. */
 bool meshcore_statusbar_battery_low(const meshcore_device_status_t *device);
 

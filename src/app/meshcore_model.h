@@ -108,6 +108,7 @@ typedef struct {
     bool has_battery;
     uint8_t battery_percent; /* 0..100 */
     bool charging;
+    bool external_power; /* charging cable detected, charging or not */
 } meshcore_device_status_t;
 
 typedef struct meshcore_model meshcore_model_t;

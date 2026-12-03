@@ -11,7 +11,7 @@
 typedef enum {
     MESHCORE_SIM_NORMAL,       /* A: several nodes, regular traffic */
     MESHCORE_SIM_EMPTY,        /* B: connected, nobody heard */
-    MESHCORE_SIM_BUSY,         /* C: node table full, heavy traffic */
+    MESHCORE_SIM_BUSY,         /* C: node table full, heavy traffic, on charge */
     MESHCORE_SIM_DEGRADED,     /* D: weak RSSI, variable SNR, failures */
     MESHCORE_SIM_DISCONNECTED, /* E: link lost after 10 s */
     MESHCORE_SIM_TX_FAILURE,   /* F: sent messages time out */

@@ -73,6 +73,13 @@ static void test_text(void)
     CHECK(!meshcore_statusbar_battery_low(&d) && !meshcore_statusbar_battery_low(NULL));
 
     d = device(0, 0);
+    CHECK(!meshcore_statusbar_cable(&d) && !meshcore_statusbar_cable(NULL));
+    d.external_power = true; /* plugged, full or not charging */
+    CHECK(meshcore_statusbar_cable(&d));
+    d.external_power = false;
+    d.charging = true;
+    CHECK(meshcore_statusbar_cable(&d));
+    d = device(0, 0);
     static const struct { int8_t rssi; unsigned int bars; } cases[] = {
         {-30, 3}, {-60, 3}, {-61, 2}, {-70, 2}, {-71, 1}, {-100, 1}};
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {

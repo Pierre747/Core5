@@ -116,33 +116,61 @@ static void wifi(lv_layer_t *layer, int32_t cx, int32_t cy, const meshcore_devic
     }
 }
 
+bool meshcore_statusbar_cable(const meshcore_device_status_t *d)
+{
+    return d != NULL && (d->external_power || (d->has_battery && d->charging));
+}
+
+static void triangle(lv_layer_t *layer, lv_point_t a, lv_point_t b, lv_point_t c, uint32_t color)
+{
+    lv_draw_triangle_dsc_t t;
+    lv_draw_triangle_dsc_init(&t);
+    t.p[0].x = a.x;
+    t.p[0].y = a.y;
+    t.p[1].x = b.x;
+    t.p[1].y = b.y;
+    t.p[2].x = c.x;
+    t.p[2].y = c.y;
+    t.color = lv_color_hex(color);
+    t.opa = LV_OPA_COVER;
+    lv_draw_triangle(layer, &t);
+}
+
+/* Filled lightning bolt centred on (cx, cy), h pixels tall, drawn as two
+ * overlapping triangles. grow > 0 draws a larger copy for the outline. */
+static void bolt(lv_layer_t *layer, int32_t cx, int32_t cy, int32_t h, int32_t grow, uint32_t color)
+{
+    int32_t u = h / 2, g = grow;
+    triangle(layer, (lv_point_t){cx + u * 2 / 5 + g, cy - u - g}, (lv_point_t){cx - u * 3 / 5 - g, cy + u / 6 + g},
+             (lv_point_t){cx + u / 6 + g, cy + u / 6 + g}, color);
+    triangle(layer, (lv_point_t){cx - u / 6 - g, cy - u / 6 - g}, (lv_point_t){cx + u * 3 / 5 + g, cy - u / 6 - g},
+             (lv_point_t){cx - u * 2 / 5 - g, cy + u + g}, color);
+}
+
 static void battery(lv_layer_t *layer, int32_t x2, int32_t cy, const meshcore_device_status_t *d, int32_t scale)
 {
-    int32_t w = 15 * scale, h = 7 * scale;
+    int32_t w = scale > 1 ? 40 : 18, h = scale > 1 ? 20 : 9;
     bool known = d != NULL && d->has_battery && d->battery_percent <= 100;
     uint32_t frame = known ? SECONDARY : DIM;
     lv_area_t body = {x2 - w - 3, cy - h / 2, x2 - 4, cy + h / 2};
     rect(layer, &body, 0, LV_OPA_TRANSP, frame, scale > 1 ? 2 : 1, 3);
     lv_area_t nub = {x2 - 3, cy - h / 4, x2 - 1, cy + h / 4};
     rect(layer, &nub, frame, LV_OPA_COVER, 0, 0, 1);
-    if (!known)
+    bool cable = meshcore_statusbar_cable(d);
+    if (!known && !cable)
         return;
-    int32_t pad = scale > 1 ? 4 : 3;
+    int32_t pad = scale > 1 ? 4 : 2;
     int32_t inner = lv_area_get_width(&body) - 2 * pad;
-    int32_t fill = inner * d->battery_percent / 100;
+    int32_t fill = known ? inner * d->battery_percent / 100 : 0;
     if (fill > 0) {
         lv_area_t level = {body.x1 + pad, body.y1 + pad, body.x1 + pad + fill - 1, body.y2 - pad};
         rect(layer, &level, meshcore_statusbar_battery_low(d) ? LOW : LIT, LV_OPA_COVER, 0, 0, 1);
     }
-    if (d->charging) {
-        /* Small bolt across the body. */
-        int32_t mx = (body.x1 + body.x2) / 2;
-        line(layer, mx + 3, body.y1 - 2, mx - 2, cy, 0x080711U, 3);
-        line(layer, mx - 2, cy, mx + 2, cy, 0x080711U, 3);
-        line(layer, mx + 2, cy, mx - 3, body.y2 + 2, 0x080711U, 3);
-        line(layer, mx + 3, body.y1 - 2, mx - 2, cy, TEXT, 1);
-        line(layer, mx - 2, cy, mx + 2, cy, TEXT, 1);
-        line(layer, mx + 2, cy, mx - 3, body.y2 + 2, TEXT, 1);
+    if (cable) {
+        /* Bolt inside the battery, as on a phone: dark outline, light core. */
+        int32_t bx = (body.x1 + body.x2) / 2, bh = h + (scale > 1 ? 4 : 2);
+        bolt(layer, bx, cy, bh, scale > 1 ? 2 : 1, 0x080711U);
+        bolt(layer, bx, cy, bh, 0, TEXT);
     }
 }
 
@@ -163,14 +191,15 @@ void meshcore_statusbar_draw(lv_layer_t *layer, const lv_area_t *band, const mes
     int32_t scale = compact ? 1 : 2;
     int32_t right = band->x2 - (compact ? 10 : 38);
     battery(layer, right, cy, d, scale);
-    int32_t x = right - 15 * scale - 3; /* left edge of the battery body */
+    int32_t x = right - (compact ? 18 : 40) - 3; /* left edge of the battery body */
     if (!compact) {
         char level[MESHCORE_STATUSBAR_BATTERY_SIZE];
         meshcore_statusbar_battery_text(d, level);
         const lv_font_t *font = meshcore_typography_terminal();
-        int32_t w = text_width(level, font, 1);
-        x -= 10 + w;
-        text(layer, level, x, cy, font, meshcore_statusbar_battery_low(d) ? LOW : SECONDARY, 1);
+        /* Fixed slot, right-aligned, so the Wi-Fi icon never moves. */
+        int32_t slot = text_width("100 %", font, 1), w = text_width(level, font, 1);
+        x -= 10 + slot;
+        text(layer, level, x + slot - w, cy, font, meshcore_statusbar_battery_low(d) ? LOW : SECONDARY, 1);
     }
     /* The fan rises 3 arcs above its dot: centre it vertically. */
     int32_t fan = compact ? 12 : 21;
