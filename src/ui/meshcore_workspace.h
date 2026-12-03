@@ -15,6 +15,7 @@ typedef struct {
     uint16_t cards[3]; /* 0..1000, actual clipping progress */
     uint8_t typed_characters;
     bool running;
+    bool settled; /* Entrance complete; only cursor and status signal animate. */
     bool cursor_visible;
 } meshcore_workspace_snapshot_t;
 bool meshcore_workspace_snapshot(lv_obj_t *workspace, meshcore_workspace_snapshot_t *output);

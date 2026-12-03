@@ -57,6 +57,8 @@ typedef struct {
     char typed_text[32];
     uint8_t typed_count;
     bool active, compact;
+    bool settled;   /* Entrance finished: only the cursor and signal still animate. */
+    bool cursor_on; /* Last applied cursor phase, to restyle only on change. */
 } workspace_t;
 static workspace_t *state(lv_obj_t *root) { return root == NULL ? NULL : lv_obj_get_user_data(root); }
 static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color,
@@ -152,8 +154,32 @@ static void fade(lv_obj_t *obj, uint32_t t, uint32_t delay, uint32_t duration)
     opacity_tree(obj, (lv_opa_t)(q * 255 / 1000));
     lv_obj_set_style_translate_y(obj, (int32_t)(9 * (1000 - q) / 1000), 0);
 }
+/* Longest entrance: lower module, 480 ms delay + 700 ms fade. Cards end at
+ * 440 + 650 ms and their sweep at 440 + 670 ms. */
+#define OPENING_MS 1180U
+static uint32_t opening_end(const workspace_t *s)
+{
+    size_t length = LV_MIN(strlen(pages[s->page].breadcrumb), sizeof(s->typed_text) - 1);
+    return LV_MAX(OPENING_MS, (uint32_t)length * 48U);
+}
+static void blink(workspace_t *s, bool force)
+{
+    bool on = s->elapsed % 1050 < 525;
+    if (force || on != s->cursor_on) {
+        s->cursor_on = on;
+        lv_obj_set_style_bg_opa(s->cursor, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    }
+}
 static void update(workspace_t *s)
 {
+    /* Restyling a whole subtree each tick invalidates it even when values do
+     * not change. Once the final state has been applied, keep only the
+     * perpetual effects and leave the rest of the page untouched. */
+    if (s->settled) {
+        blink(s, false);
+        lv_obj_invalidate(s->signal);
+        return;
+    }
     const char *text = pages[s->page].breadcrumb;
     uint8_t n = (uint8_t)LV_MIN(s->elapsed / 48, LV_MIN(strlen(text), sizeof(s->typed_text) - 1));
     if (n != s->typed_count || s->elapsed == 0) {
@@ -165,7 +191,7 @@ static void update(workspace_t *s)
     }
     int32_t tx = lv_obj_get_x(s->typed) + lv_obj_get_width(s->typed) + 4;
     lv_obj_set_x(s->cursor, tx);
-    lv_obj_set_style_bg_opa(s->cursor, s->elapsed % 1050 < 525 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    blink(s, true);
     fade(s->title, s->elapsed, 0, 500);
     fade(s->description, s->elapsed, 150, 650);
     fade(s->body, s->elapsed, 480, 700);
@@ -178,6 +204,8 @@ static void update(workspace_t *s)
             lv_obj_invalidate(s->cards[i]);
     }
     lv_obj_invalidate(s->signal);
+    /* This pass applied the final values; later ticks skip them. */
+    s->settled = s->elapsed >= opening_end(s);
 }
 static void timer(lv_timer_t *t)
 {
@@ -280,6 +308,8 @@ static void root_event(lv_event_t *e)
             lv_timer_delete(s->timer);
         lv_free(s);
     } else if (lv_event_get_code(e) == LV_EVENT_SIZE_CHANGED && s->body != NULL) {
+        /* layout() resets clip widths and the cursor position: reapply all. */
+        s->settled = false;
         layout(s);
         update(s);
     }
@@ -422,6 +452,7 @@ void meshcore_workspace_replay(lv_obj_t *root)
         return;
     s->epoch = lv_tick_get();
     s->elapsed = 0;
+    s->settled = false;
     update(s);
 }
 void meshcore_workspace_set_active(lv_obj_t *root, bool active)
@@ -446,6 +477,7 @@ bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *
     *out = (meshcore_workspace_snapshot_t){.elapsed_ms = s->elapsed,
                                            .typed_characters = s->typed_count,
                                            .running = s->active,
+                                           .settled = s->settled,
                                            .cursor_visible = s->elapsed % 1050 < 525};
     memcpy(out->cards, s->progress, sizeof(out->cards));
     return true;
