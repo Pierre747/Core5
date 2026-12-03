@@ -10,6 +10,82 @@ static void advance(uint32_t ms)
         lv_timer_handler();
     }
 }
+/* Areas that must stay untouched once the entrance has settled. */
+static lv_area_t quiet[5];
+static unsigned int quiet_count, invalidations;
+static bool measuring;
+static void check_invalidation(lv_event_t *e)
+{
+    if (!measuring)
+        return;
+    const lv_area_t *area = lv_event_get_param(e);
+    CHECK(area != NULL);
+    for (unsigned int i = 0; i < quiet_count; ++i)
+        if (area->x1 <= quiet[i].x2 && area->x2 >= quiet[i].x1 && area->y1 <= quiet[i].y2 &&
+            area->y2 >= quiet[i].y1) {
+            fprintf(stderr, "Settled invalidation (%d,%d)-(%d,%d) hits quiet area %u\n", (int)area->x1,
+                    (int)area->y1, (int)area->x2, (int)area->y2, i);
+            CHECK(false);
+        }
+    ++invalidations;
+}
+static void watch(lv_obj_t *object)
+{
+    CHECK(object != NULL && quiet_count < sizeof(quiet) / sizeof(quiet[0]));
+    lv_obj_get_coords(object, &quiet[quiet_count++]);
+}
+/* After the entrance, only the blinking cursor and the status signal may be
+ * redrawn: title, cards and lower module must not be restyled every tick. */
+static void check_settled(lv_display_t *display, lv_obj_t *parent)
+{
+    lv_obj_t *w = meshcore_workspace_create(parent, 0);
+    CHECK(w);
+    meshcore_workspace_set_active(w, true);
+    meshcore_workspace_snapshot_t s;
+    advance(1100);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.running && !s.settled);
+    advance(100);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.settled);
+    CHECK(s.cards[0] == 1000 && s.cards[1] == 1000 && s.cards[2] == 1000 && s.typed_characters == 18);
+    CHECK(lv_obj_get_style_opa(meshcore_workspace_body(w), 0) == 255);
+    lv_obj_update_layout(w);
+    quiet_count = 0;
+    watch(find_text(w, "RADAR SYSTEM"));
+    watch(meshcore_workspace_body(w));
+    watch(lv_obj_get_parent(find_text(w, "OPERATING FREQUENCY")));
+    watch(lv_obj_get_parent(find_text(w, "SPREADING FACTOR")));
+    watch(lv_obj_get_parent(find_text(w, "CODING RATE")));
+    lv_display_add_event_cb(display, check_invalidation, LV_EVENT_INVALIDATE_AREA, NULL);
+    invalidations = 0;
+    measuring = true;
+    advance(3000);
+    measuring = false;
+    /* The status signal keeps animating: it is still invalidated. */
+    CHECK(invalidations > 100);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.settled && s.running);
+    advance(525);
+    bool phase = s.cursor_visible;
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.cursor_visible != phase);
+
+    /* A resize re-lays out clips and cursor; the final state is reapplied. */
+    lv_obj_t *clip = lv_obj_get_parent(lv_obj_get_parent(find_text(w, "CODING RATE")));
+    lv_obj_set_width(w, 1000);
+    lv_obj_update_layout(w);
+    advance(16);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.settled && s.cards[2] == 1000);
+    lv_obj_t *card = lv_obj_get_parent(find_text(w, "CODING RATE"));
+    CHECK(lv_obj_get_width(clip) == lv_obj_get_width(card) && lv_obj_get_width(card) < 341);
+    CHECK(lv_obj_get_style_opa(clip, 0) == 255);
+
+    /* Leaving and returning replays the full entrance. */
+    meshcore_workspace_set_active(w, false);
+    meshcore_workspace_set_active(w, true);
+    CHECK(meshcore_workspace_snapshot(w, &s) && !s.settled && s.elapsed_ms == 0 && s.cards[0] == 0);
+    advance(1200);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.settled);
+    lv_display_remove_event_cb_with_user_data(display, check_invalidation, NULL);
+    lv_obj_delete(w);
+}
 int main(void)
 {
     lv_init();
@@ -71,6 +147,10 @@ int main(void)
         advance(2000);
         CHECK(lv_mem_test() == LV_RESULT_OK);
     }
+    now = UINT32_MAX - 1500; /* Settle across the tick wrap as well. */
+    check_settled(d, parent);
+    CHECK(timer_count() == timers);
+    CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_display_delete(d);
     lv_deinit();
     puts("Workspace: terminal, staggered reveals, restart, tick wrap and deletion passed");
