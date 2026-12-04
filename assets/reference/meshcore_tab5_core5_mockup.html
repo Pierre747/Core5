@@ -97,6 +97,49 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .stack .rowdata{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #302536;padding-bottom:.5cqw;color:#b0a4bd;gap:1cqw}.stack .rowdata b{font-weight:400;color:#decaff;white-space:nowrap}.stack .rowdata b.accent{color:#c99aff}
 .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;color:#9d96b3;font-size:1cqw;letter-spacing:.08em;text-align:center;padding:0 10%}
 .placeholder strong{font:600 1.9cqw "Rajdhani","Arial Narrow",sans-serif;color:#c4a1ff;letter-spacing:.12em}
+/* Messages: cards as filters, conversation list, conversation view */
+.metric.filter{cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.metric.filter:hover{border-color:#7a5ea3}
+.metric.filter.selected{border-color:#b58cf0;box-shadow:inset 0 0 0 1px #b58cf055,0 0 22px #9a5dff2e}
+.metric.filter.selected .label{color:#d9c4ff}
+.convlist{position:absolute;inset:0;overflow-y:auto;padding:.6cqw 0}
+.conv{display:grid;grid-template-columns:3.4cqw minmax(0,1fr) auto;align-items:center;gap:1.3cqw;padding:0 1.7cqw;height:5.4cqw;border-bottom:1px solid #251d33;cursor:pointer;transition:background .2s}
+.conv:hover{background:#9950ff14}.conv:active{background:#9950ff26}
+.avatar{width:3.4cqw;height:3.4cqw;border-radius:50%;border:1px solid #6f55a0;display:flex;align-items:center;justify-content:center;color:#d9c4ff;font:600 1.3cqw "Rajdhani","Arial Narrow",sans-serif;background:#1a1226}
+.avatar.channel{border-radius:9px}.avatar.room{border-radius:9px 9px 50% 50%}
+.conv .who{display:flex;flex-direction:column;gap:.25cqw;min-width:0}
+.conv .name{font:600 1.45cqw "Rajdhani","Arial Narrow",sans-serif;color:#efe6ff;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv .preview{font-size:.95cqw;color:#9d96b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv .meta{display:flex;flex-direction:column;align-items:flex-end;gap:.4cqw;font-size:.86cqw;color:#8f84a6}
+.badge{min-width:1.8cqw;height:1.8cqw;padding:0 .5cqw;border-radius:1cqw;background:#9a5dff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:.9cqw}
+.listnote{padding:1.2cqw 1.7cqw;font-size:.8cqw;color:#6f6585;letter-spacing:.06em}
+#chat{display:none;flex:1;min-height:0;flex-direction:column;border:1px solid #292336;background:#08081080;position:relative}
+.workspace.chatmode{padding-top:2.2cqw;padding-bottom:4.3cqw}.workspace.chatmode>:not(#chat){display:none}.workspace.chatmode #chat{display:flex}
+.chathead{display:flex;align-items:center;gap:1.3cqw;padding:1cqw 1.4cqw;border-bottom:1px solid #2f2540;background:#0c0a15cc}
+.back{display:flex;align-items:center;gap:.5cqw;border:1px solid #514269;background:#1b1426;color:#e0cdfc;border-radius:9px;height:3.6cqw;padding:0 1.3cqw;font:500 1.3cqw "Rajdhani","Arial Narrow",sans-serif;cursor:pointer}
+.back:hover{background:#38244e}
+.chathead .title{display:flex;flex-direction:column;gap:.2cqw;min-width:0;flex:1}
+.chathead .title b{font:600 1.75cqw "Rajdhani","Arial Narrow",sans-serif;color:#f3efff;letter-spacing:.05em;font-weight:600}
+.chathead .title span{font-size:.86cqw;color:#9d96b3;letter-spacing:.08em}
+.history{flex:1;min-height:0;overflow-y:auto;padding:1.4cqw 2cqw;display:flex;flex-direction:column;gap:1cqw}
+.day{align-self:center;font-size:.78cqw;color:#7d7394;letter-spacing:.12em;padding:.3cqw 1cqw;border:1px solid #2f2540;border-radius:1cqw}
+.msg{max-width:62%;display:flex;flex-direction:column;gap:.35cqw}
+.msg .from{font-size:.8cqw;color:#b49be0;letter-spacing:.06em}
+.msg .bubble{padding:.9cqw 1.2cqw;border-radius:12px 12px 12px 3px;background:#1a1326;border:1px solid #3a2d52;color:#ece4fb;font:500 1.32cqw/1.35 "Rajdhani","Arial Narrow",sans-serif}
+.msg .info{font-size:.76cqw;color:#7f7598;letter-spacing:.05em}
+.msg.out{align-self:flex-end;align-items:flex-end}.msg.out .bubble{background:#3b2368;border-color:#7b4fd0;border-radius:12px 12px 3px 12px}
+.msg.out .info.ok{color:#b9a0f0}.msg.out .info.fail{color:#ff9aa6}
+.composer{display:flex;gap:1cqw;padding:1cqw 1.4cqw;border-top:1px solid #2f2540;background:#0c0a15cc}
+.composer input{flex:1;min-width:0;height:3.8cqw;border-radius:10px;border:1px solid #514269;background:#120d1c;color:#f0e8ff;padding:0 1.2cqw;font:500 1.35cqw "Rajdhani","Arial Narrow",sans-serif;outline:none}
+.composer input:focus{border-color:#b58cf0;box-shadow:0 0 0 2px #9a5dff33}
+.composer .send{height:3.8cqw;padding:0 1.8cqw;border-radius:10px;border:1px solid #9a6be8;background:#5b31a8;color:#fff;font:600 1.3cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.08em;cursor:pointer}
+.composer .send:disabled{opacity:.4;cursor:default}
+.composer .count{align-self:center;font-size:.78cqw;color:#7f7598;min-width:3.4cqw;text-align:right}
+.keyboard{display:none;padding:.7cqw;gap:.55cqw;flex-direction:column;background:#0a0812;border-top:1px solid #2f2540}
+.keyboard.open{display:flex}
+.krow{display:flex;gap:.55cqw;justify-content:center}
+.key{flex:1;max-width:5.6cqw;height:3.6cqw;border-radius:8px;border:1px solid #3a2d52;background:#1a1326;color:#ece4fb;font:500 1.4cqw "Rajdhani","Arial Narrow",sans-serif;cursor:pointer;user-select:none}
+.key:active{background:#3b2368}.key.wide{max-width:9cqw;font-size:1.05cqw}.key.space{max-width:30cqw}.key.action{background:#2a1c40;color:#d9c4ff}
 .enter .hero-title{animation:heroIn .5s ease both}.enter .description{animation:heroIn .65s ease .15s both}.enter .bottom-grid{animation:heroIn .7s ease .48s both}@keyframes heroIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 .bottomline{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;padding:1.2cqw 3cqw;border-top:1px solid #483a5a80;background:#07060b96;color:#786e8d;font-size:.72cqw;letter-spacing:.07em}.bottomline span:last-child{color:#9d87b7}
 .panel.paused *,.panel.paused *::before,.panel.paused *::after{animation-play-state:paused!important}
@@ -145,6 +188,12 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="description" id="description"></div>
           <div class="cards" id="cards"></div>
           <div class="bottom-grid" id="lower"></div>
+          <section id="chat" aria-label="Conversation">
+            <div class="chathead"><button class="back" id="back">‹ Retour</button><div class="title"><b id="chatName"></b><span id="chatMeta"></span></div></div>
+            <div class="history" id="history"></div>
+            <form class="composer" id="composer" autocomplete="off"><input id="draft" maxlength="140" placeholder="Écrire un message…" aria-label="Message"><span class="count mono" id="count">0/140</span><button class="send" id="send" disabled>ENVOYER</button></form>
+            <div class="keyboard" id="keyboard" aria-label="Clavier"></div>
+          </section>
         </main>
       </div>
       <footer class="bottomline mono"><span>MESHCORE TAB5 // MOTION DESIGN STUDY</span><span>DEMO DATA • NO DEVICE CONNECTED</span></footer>
@@ -181,7 +230,7 @@ const pages = {
     cards:[['OPERATING FREQUENCY','869.618','MHz'],['SPREADING FACTOR','SF8'],['CODING RATE','4/8'],['BANDWIDTH','62.5','kHz']]},
   messages: {section:'02 / MESSAGES', breadcrumb:'NETWORK / MESSAGES', title:'MESSAGES',
     desc:'MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED',
-    cards:[['CHANNELS','2'],['DM','2','non lus'],['ROOMS','1']], centred:true, placeholder:'Messagerie MeshCore à concevoir'},
+    cards:null, centred:true, list:true},
   contacts: {section:'03 / CONTACTS', breadcrumb:'NETWORK / CONTACTS', title:'CONTACTS',
     desc:'MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED',
     cards:[['NETWORK MODE','MESH'],['RADIO STATUS','OFFLINE'],['DATA SOURCE','DEMO']], placeholder:'Annuaire des nœuds à concevoir'},
@@ -220,18 +269,117 @@ const radarSvg = () => `<svg class="sensor" viewBox="0 0 520 210" preserveAspect
  <g class="scanner"><g class="trail">${trail()}</g><path d="M0 0V-134" stroke="#cda1ff" stroke-width="1.4" opacity=".85"/>
  <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="12s" repeatCount="indefinite"/></g>
  <g class="vector-dots" id="radarDots"></g><circle class="blip" cx="55" cy="-56" r="3"/><circle class="blip" cx="-64" cy="31" r="2"/></g></svg>`;
+/* Fictional conversations. Channels broadcast without acknowledgement;
+ * direct messages get a delivery acknowledgement; rooms keep history. */
+const conversations = [
+  {id:'pub', type:'channels', name:'Public', avatar:'#', meta:'CANAL PUBLIC • CLÉ PARTAGÉE', unread:0, time:'14:05',
+   messages:[{day:'AUJOURD’HUI'},{from:'Relais Crête',text:'Test de portée depuis la crête, quelqu’un me reçoit ?',time:'13:52',info:'2 sauts'},
+             {out:true,text:'Reçu 5 sur 5 depuis la vallée.',time:'13:54',info:'diffusé'},{from:'Portable Bravo',text:'Ici aussi, signal faible mais lisible.',time:'14:05',info:'3 sauts'}]},
+  {id:'team', type:'channels', name:'Équipe secours', avatar:'#', meta:'CANAL PRIVÉ • CLÉ PARTAGÉE', unread:0, time:'hier',
+   messages:[{day:'HIER'},{from:'Base Atelier',text:'Exercice demain 9 h au point de rendez-vous habituel.',time:'18:40',info:'1 saut'},{out:true,text:'Bien noté, je serai là.',time:'18:44',info:'diffusé'}]},
+  {id:'alpha', type:'dm', name:'Portable Alpha', avatar:'PA', meta:'MESSAGE DIRECT • 1 SAUT • −92 dBm', unread:2, time:'14:28',
+   messages:[{day:'AUJOURD’HUI'},{out:true,text:'Tu es toujours sur le relais de la crête ?',time:'14:12',info:'reçu ✓',ok:true},
+             {from:'Portable Alpha',text:'Oui, j’y reste jusqu’à 16 h.',time:'14:26',info:'1 saut'},{from:'Portable Alpha',text:'Je te préviens quand je redescends.',time:'14:28',info:'1 saut'}]},
+  {id:'base', type:'dm', name:'Base Atelier', avatar:'BA', meta:'MESSAGE DIRECT • 2 SAUTS • −108 dBm', unread:0, time:'11:47',
+   messages:[{day:'AUJOURD’HUI'},{from:'Base Atelier',text:'Batterie du relais changée ce matin.',time:'11:40',info:'2 sauts'},{out:true,text:'Merci, je vérifie la télémétrie.',time:'11:47',info:'non reçu',fail:true}]},
+  {id:'salon', type:'rooms', name:'Salon Atelier', avatar:'SA', meta:'SALON • HISTORIQUE CONSERVÉ PAR LE SERVEUR', unread:0, time:'09:15',
+   messages:[{day:'AUJOURD’HUI'},{from:'Base Atelier',text:'Compte rendu de la sortie de dimanche en ligne.',time:'08:58',info:'via salon'},{from:'Portable Charlie',text:'Super, merci pour les photos du relais.',time:'09:15',info:'via salon'}]}
+];
+let filter = 'dm', openId = null;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function counts() {
+  return {channels: conversations.filter(c => c.type === 'channels').length,
+          dm: conversations.filter(c => c.type === 'dm').reduce((n, c) => n + c.unread, 0),
+          rooms: conversations.filter(c => c.type === 'rooms').length};
+}
+function messagesCards() {
+  const n = counts();
+  return [['CHANNELS', String(n.channels)], ['DM', String(n.dm), 'non lus'], ['ROOMS', String(n.rooms)]];
+}
+function renderList() {
+  const lower = el('lower');
+  const rows = conversations.filter(c => c.type === filter);
+  const labels = {channels:'Canaux : diffusion sans accusé de réception', dm:'Messages directs : accusé de réception à la livraison', rooms:'Salons : le serveur garde l’historique'};
+  lower.className = 'bottom-grid single';
+  lower.innerHTML = `<section class="module"><div class="convlist">` + rows.map(c => {
+    const last = c.messages[c.messages.length - 1];
+    const preview = (last.out ? 'Vous : ' : (c.type === 'dm' ? '' : last.from + ' : ')) + last.text;
+    return `<div class="conv" data-conv="${c.id}" role="button" tabindex="0"><div class="avatar ${c.type === 'channels' ? 'channel' : c.type === 'rooms' ? 'room' : ''}">${esc(c.avatar)}</div>` +
+      `<div class="who"><span class="name">${esc(c.name)}</span><span class="preview mono">${esc(preview)}</span></div>` +
+      `<div class="meta mono"><span>${esc(c.time)}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ''}</div></div>`;
+  }).join('') + `<div class="listnote mono">${labels[filter]} • données fictives</div></div></section>`;
+  lower.querySelectorAll('.conv').forEach(r => { r.addEventListener('click', () => openChat(r.dataset.conv)); r.addEventListener('keydown', e => { if (e.key === 'Enter') openChat(r.dataset.conv); }); });
+  document.querySelectorAll('#cards .metric').forEach((m, i) => m.classList.toggle('selected', ['channels', 'dm', 'rooms'][i] === filter));
+}
+function refreshCards() {
+  messagesCards().forEach(([, v], i) => { const num = document.querySelectorAll('#cards .metric .num')[i]; if (num) num.firstChild.textContent = v; });
+}
+function renderHistory(c) {
+  el('history').innerHTML = c.messages.map(m => m.day ? `<div class="day mono">${m.day}</div>` :
+    `<div class="msg${m.out ? ' out' : ''}">${m.out || c.type === 'dm' ? '' : `<span class="from mono">${esc(m.from)}</span>`}` +
+    `<div class="bubble">${esc(m.text)}</div><span class="info mono${m.ok ? ' ok' : ''}${m.fail ? ' fail' : ''}">${esc(m.time)} • ${esc(m.info)}</span></div>`).join('');
+  el('history').scrollTop = el('history').scrollHeight;
+}
+function openChat(id) {
+  const c = conversations.find(x => x.id === id); if (!c) return;
+  openId = id; c.unread = 0; refreshCards();
+  el('chatName').textContent = c.name; el('chatMeta').textContent = c.meta;
+  renderHistory(c);
+  workspace.classList.add('chatmode');
+  el('draft').value = ''; updateDraft();
+}
+function closeChat() { openId = null; workspace.classList.remove('chatmode'); closeKeyboard(); if (active === 'messages') renderList(); }
+function updateDraft() { const n = el('draft').value.length; el('count').textContent = n + '/140'; el('send').disabled = n === 0; }
+function sendDraft() {
+  const c = conversations.find(x => x.id === openId); const text = el('draft').value.trim(); if (!c || !text) return;
+  const d = new Date(), time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const m = {out:true, text, time, info:'envoi…'}; c.messages.push(m); c.time = time;
+  renderHistory(c); el('draft').value = ''; updateDraft();
+  /* Simulated outcome: direct messages get an acknowledgement, channels and rooms are just sent. */
+  setTimeout(() => { if (c.type === 'dm') { m.info = 'reçu ✓'; m.ok = true; } else m.info = c.type === 'rooms' ? 'envoyé au salon' : 'diffusé'; if (openId === c.id) renderHistory(c); }, 1400);
+}
+/* Touch keyboard, AZERTY */
+const rowsKb = [['a','z','e','r','t','y','u','i','o','p'],['q','s','d','f','g','h','j','k','l','m'],['⇧','w','x','c','v','b','n','é','’','⌫'],['?123',',','espace','.','↵']];
+let shift = false;
+function renderKeyboard() {
+  el('keyboard').innerHTML = rowsKb.map(r => `<div class="krow">` + r.map(k => {
+    const cls = k === 'espace' ? 'key space' : ['⇧','⌫','?123','↵'].includes(k) ? 'key wide action' : 'key';
+    const label = shift && k.length === 1 ? k.toUpperCase() : k;
+    return `<button type="button" class="${cls}" data-key="${k}">${label}</button>`;
+  }).join('') + `</div>`).join('');
+}
+function openKeyboard() { renderKeyboard(); el('keyboard').classList.add('open'); el('history').scrollTop = el('history').scrollHeight; }
+function closeKeyboard() { el('keyboard').classList.remove('open'); }
+el('keyboard').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-key]'); if (!b) return; e.preventDefault();
+  const k = b.dataset.key, input = el('draft');
+  if (k === '⌫') input.value = input.value.slice(0, -1);
+  else if (k === '⇧') { shift = !shift; renderKeyboard(); return; }
+  else if (k === '↵') { sendDraft(); return; }
+  else if (k === '?123') return;
+  else if (input.value.length < 140) { input.value += k === 'espace' ? ' ' : (shift ? k.toUpperCase() : k); if (shift) { shift = false; renderKeyboard(); } }
+  updateDraft();
+});
+el('draft').addEventListener('focus', openKeyboard);
+el('draft').addEventListener('input', updateDraft);
+el('composer').addEventListener('submit', e => { e.preventDefault(); sendDraft(); });
+el('back').addEventListener('click', closeChat);
+el('history').addEventListener('pointerdown', closeKeyboard);
+
 const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','il y a 7 min']];
 
 function show(page) {
   active = page;
+  if (openId) { openId = null; workspace.classList.remove('chatmode'); closeKeyboard(); }
   const d = pages[page];
+  const cardsData = d.list ? messagesCards() : d.cards;
   el('section').textContent = d.section;
   el('title').textContent = d.title;
   el('description').textContent = d.desc;
   const cards = el('cards');
-  cards.style.setProperty('--count', d.cards.length);
-  cards.innerHTML = d.cards.map(([label, value, unit], i) =>
-    `<div class="metric${d.centred ? ' centred' : ''}" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
+  cards.style.setProperty('--count', cardsData.length);
+  cards.innerHTML = cardsData.map(([label, value, unit], i) =>
+    `<div class="metric${d.centred ? ' centred' : ''}${d.list ? ' filter' : ''}" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
     `<span class="num">${value}${unit ? `<em>${unit}</em>` : ''}</span><span class="corner">0${i + 1}</span><span class="sweep"></span></div>`).join('');
   const lower = el('lower');
   if (page === 'home') {
@@ -242,6 +390,9 @@ function show(page) {
       network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><b class="${c || ''}">${v}</b></div>`).join('') + `</div></section>`;
     fillRadar();
     syncSweep();
+  } else if (d.list) {
+    renderList();
+    cards.querySelectorAll('.metric').forEach((m, i) => m.addEventListener('click', () => { filter = ['channels', 'dm', 'rooms'][i]; renderList(); }));
   } else {
     lower.className = 'bottom-grid single';
     lower.innerHTML = `<section class="module"><div class="placeholder"><strong>${d.title}</strong><span>${d.placeholder}</span></div></section>`;
