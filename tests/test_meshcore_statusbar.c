@@ -135,6 +135,9 @@ static void test_binding(int32_t width, int32_t height)
     CHECK(meshcore_model_set_link(&model, MESHCORE_LINK_CONNECTED, 1));
     CHECK(invalidations > 0 && in_band == 0);
     CHECK(find_text(home, "MODULE CONNECTÉ") != NULL);
+    /* Identity and network panel follow the model too. */
+    CHECK(meshcore_model_set_self_name(&model, "T5 Démo") && find_text(home, "T5 Démo • MESHCORE"));
+    CHECK(meshcore_model_set_time(&model, 120000) && find_text(home, "jamais"));
     meshcore_workspace_snapshot_t ws;
     CHECK(meshcore_workspace_snapshot(home, &ws) && ws.link == MESHCORE_LINK_CONNECTED && ws.announce < 1000);
     for (unsigned int page = 0; page < MESHCORE_TAB_COUNT; ++page) {

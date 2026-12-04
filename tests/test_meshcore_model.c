@@ -187,6 +187,15 @@ static void test_nodes_and_events(void)
     meshcore_node_t evicted = node(2, 0);
     CHECK(meshcore_model_find_node(&model, evicted.key) == NULL);
     CHECK(meshcore_model_last_signal(&model) == meshcore_model_find_node(&model, newcomer.key));
+    /* History recorded out of order: reception time wins, not insertion. */
+    meshcore_model_t history;
+    meshcore_model_init(&history);
+    meshcore_node_t recent = node(70, 50000), old_one = node(71, 1000);
+    CHECK(meshcore_model_heard_node(&history, &recent) && meshcore_model_heard_node(&history, &old_one));
+    CHECK(meshcore_model_last_signal(&history) == meshcore_model_find_node(&history, recent.key));
+    meshcore_node_t wrapped = node(72, 5000), before_wrap = node(73, UINT32_MAX - 5000U);
+    CHECK(meshcore_model_heard_node(&history, &wrapped) && meshcore_model_heard_node(&history, &before_wrap));
+    CHECK(meshcore_model_last_signal(&history) == meshcore_model_find_node(&history, recent.key));
 
     /* Ring buffer keeps the newest events, newest first. */
     CHECK(meshcore_model_event_count(&model) == MESHCORE_MODEL_MAX_EVENTS);
@@ -487,6 +496,57 @@ static void test_device(void)
     CHECK(!d->has_clock && d->wifi == MESHCORE_WIFI_UNKNOWN && !d->has_battery && !d->has_wifi_rssi);
 }
 
+static void test_activity(void)
+{
+    meshcore_model_init(&model);
+    uint32_t t = 1;
+    CHECK(!meshcore_model_now(&model, &t) && !meshcore_model_self_advert(&model, &t) && meshcore_model_unread(&model) == 0);
+    CHECK(meshcore_model_set_time(&model, 5000) && meshcore_model_revision(&model) == 1);
+    CHECK(meshcore_model_set_time(&model, 9999) && meshcore_model_revision(&model) == 1); /* same 10 s step */
+    CHECK(meshcore_model_now(&model, &t) && t == 9999);
+    CHECK(meshcore_model_set_time(&model, 10000) && meshcore_model_revision(&model) == 2);
+    CHECK(!meshcore_model_now(&model, NULL));
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX] = {1};
+    CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_RECEIVED, key, 10000));
+    CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_SENT, key, 10000));
+    CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_RECEIVED, NULL, 10000));
+    CHECK(meshcore_model_unread(&model) == 2);
+    uint32_t revision = meshcore_model_revision(&model);
+    CHECK(meshcore_model_mark_read(&model) && meshcore_model_unread(&model) == 0 && meshcore_model_revision(&model) == revision + 1);
+    CHECK(meshcore_model_mark_read(&model) && meshcore_model_revision(&model) == revision + 1);
+    CHECK(meshcore_model_set_self_advert(&model, 9000) && meshcore_model_self_advert(&model, &t) && t == 9000);
+    meshcore_node_t r = node(1, 9000), c = node(2, 9000), old = node(3, 1000);
+    r.type = MESHCORE_NODE_REPEATER;
+    old.type = MESHCORE_NODE_REPEATER;
+    CHECK(meshcore_model_heard_node(&model, &r) && meshcore_model_heard_node(&model, &c) && meshcore_model_heard_node(&model, &old));
+    CHECK(meshcore_model_heard_type_within(&model, MESHCORE_NODE_REPEATER, 5000, 10000) == 1);
+    CHECK(meshcore_model_heard_type_within(&model, MESHCORE_NODE_REPEATER, 9000, 10000) == 2);
+    CHECK(meshcore_model_heard_type_within(&model, MESHCORE_NODE_ROOM, 9000, 10000) == 0);
+    meshcore_model_clear(&model);
+    CHECK(!meshcore_model_now(&model, &t) && !meshcore_model_self_advert(&model, &t) && meshcore_model_unread(&model) == 0);
+
+    /* Simulation: clock in the model, two unread messages, own adverts. */
+    meshcore_sim_t sim;
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 4));
+    CHECK(meshcore_model_now(&model, &t) && t == 0 && meshcore_model_unread(&model) == 2);
+    CHECK(meshcore_model_self_advert(&model, &t) && 0U - t == 7U * 60000U);
+    meshcore_sim_advance(&sim, 8U * 60000U);
+    CHECK(meshcore_model_self_advert(&model, &t) && t == 8U * 60000U);
+    CHECK(meshcore_model_now(&model, &t) && t == 8U * 60000U);
+    meshcore_sim_advance(&sim, 15U * 60000U);
+    CHECK(meshcore_model_self_advert(&model, &t) && t == 23U * 60000U);
+    CHECK(meshcore_model_unread(&model) > 2); /* messages kept arriving */
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_INCOMPLETE, 4));
+    CHECK(!meshcore_model_self_advert(&model, &t) && meshcore_model_unread(&model) == 0);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_RECONNECT, 4));
+    CHECK(!meshcore_model_self_advert(&model, &t));
+    meshcore_sim_advance(&sim, 8000); /* connected at 8 s: announces itself */
+    CHECK(meshcore_model_self_advert(&model, &t) && t == 8000);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_DISCONNECTED, 4));
+    meshcore_sim_advance(&sim, 60U * 60000U); /* no own advert without a link */
+    CHECK(meshcore_model_self_advert(&model, &t) && 0U - t == 7U * 60000U);
+}
+
 int main(void)
 {
     test_validation();
@@ -494,6 +554,7 @@ int main(void)
     test_listeners();
     test_simulation();
     test_device();
+    test_activity();
     puts("Model: validation, bounds, events, listeners, device status and scenarios A-H passed");
     return EXIT_SUCCESS;
 }

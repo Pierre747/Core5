@@ -2,9 +2,9 @@
 
 Étape B1 de l'audit UX/UI de l'Accueil. Ce module fournit l'état applicatif
 que l'interface consommera, et un fournisseur de simulation reproductible.
-La barre d'état, l'indicateur du module et les cartes radio sont branchés sur
-le modèle ; le radar et le panneau NODE TELEMETRY affichent encore les valeurs
-de la V3. Aucune donnée radio réelle n'est lue.
+La barre d'état, l'indicateur du module, l'identité, les cartes radio et le
+panneau RÉSEAU sont branchés sur le modèle ; le radar affiche encore ses
+nœuds de démonstration. Aucune donnée radio réelle n'est lue.
 
 ## Organisation
 
@@ -71,6 +71,26 @@ fréquence (MHz, au kHz près), spreading factor, coding rate et bande passante
 invalide s'affiche « — ». L'écran Options écrira cette configuration ; en
 attendant, la simulation fournit le préréglage EU/UK Narrow
 (869.618 MHz, SF8, 4/8, 62.5 kHz).
+
+## Identité et panneau RÉSEAU
+
+En haut à droite de chaque page, « SECURE DATA LINK » laisse place au nom du
+nœud local suivi de « MESHCORE » (« MESHCORE » seul si le nom est inconnu).
+
+Le panneau en bas à droite de l'Accueil s'appelle « RÉSEAU » et affiche :
+
+| Ligne | Contenu |
+| --- | --- |
+| Nœuds entendus · 1 h | Nombre de nœuds entendus dans l'heure, dont les répéteurs |
+| Dernier signal | RSSI, SNR et âge du dernier paquet reçu, par heure de réception |
+| Messages non lus | Compteur des messages reçus, remis à zéro par l'écran Messages (à venir) |
+| Dernière annonce | Âge de la dernière annonce envoyée par ce nœud, ou « jamais » |
+
+Sans heure fournie par le fournisseur, chaque ligne affiche « — ». L'étiquette
+« SIMULATION » n'apparaît que lorsque les données sont simulées. Le modèle
+reçoit l'heure du fournisseur (notification toutes les 10 s), le compteur de
+messages non lus et la date de la dernière annonce locale ; la simulation
+annonce le nœud toutes les 15 minutes tant que la liaison est établie.
 
 ## Indicateur du module radio
 

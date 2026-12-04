@@ -124,6 +124,11 @@ struct meshcore_model {
     meshcore_radio_config_t radio;
     char self_name[MESHCORE_MODEL_NAME_SIZE];
     meshcore_device_status_t device;
+    uint32_t now_ms;          /* provider clock, for ages shown in the UI */
+    bool has_now;
+    uint32_t self_advert_ms;  /* last advert sent by this node */
+    bool has_self_advert;
+    uint16_t unread;          /* received messages not yet read */
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
     uint32_t heard_counter;
@@ -158,9 +163,17 @@ bool meshcore_model_set_device(meshcore_model_t *model, const meshcore_device_st
 /* Records a MESHCORE_EVENT_LINK when the state actually changes. */
 bool meshcore_model_set_link(meshcore_model_t *model, meshcore_link_state_t link, uint32_t now_ms);
 /* Inserts or updates a node by key and records an advert event. When full,
- * the node heard least recently is replaced. */
+ * the node with the oldest reception time is replaced. */
 bool meshcore_model_heard_node(meshcore_model_t *model, const meshcore_node_t *node);
-/* Records a message event about a known or unknown node (key may be NULL). */
+/* Provider clock. Stored on every call; listeners are notified only when it
+ * crosses a 10 s step, enough for ages shown in minutes. */
+bool meshcore_model_set_time(meshcore_model_t *model, uint32_t now_ms);
+/* This node announced itself at time_ms. */
+bool meshcore_model_set_self_advert(meshcore_model_t *model, uint32_t time_ms);
+/* Clears the unread counter (the Messages screen will call it). */
+bool meshcore_model_mark_read(meshcore_model_t *model);
+/* Records a message event about a known or unknown node (key may be NULL).
+ * MESHCORE_EVENT_MESSAGE_RECEIVED also counts one unread message. */
 bool meshcore_model_push_event(meshcore_model_t *model, meshcore_event_type_t type, const uint8_t *key,
                                uint32_t now_ms);
 
@@ -176,9 +189,17 @@ size_t meshcore_model_node_count(const meshcore_model_t *model);
 const meshcore_node_t *meshcore_model_node(const meshcore_model_t *model, size_t index);
 const meshcore_node_t *meshcore_model_find_node(const meshcore_model_t *model, const uint8_t *key);
 size_t meshcore_model_heard_within(const meshcore_model_t *model, uint32_t window_ms, uint32_t now_ms);
-/* Node heard most recently that carries signal data, or NULL. */
+/* Node heard most recently (by reception time) that carries signal data, or NULL. */
 const meshcore_node_t *meshcore_model_last_signal(const meshcore_model_t *model);
 size_t meshcore_model_event_count(const meshcore_model_t *model);
+/* False until the provider gave a time. */
+bool meshcore_model_now(const meshcore_model_t *model, uint32_t *now_ms);
+/* False if this node never announced itself. */
+bool meshcore_model_self_advert(const meshcore_model_t *model, uint32_t *time_ms);
+unsigned int meshcore_model_unread(const meshcore_model_t *model);
+/* Nodes heard within window_ms whose type is type. */
+size_t meshcore_model_heard_type_within(const meshcore_model_t *model, meshcore_node_type_t type, uint32_t window_ms,
+                                        uint32_t now_ms);
 /* index 0 is the newest event. */
 bool meshcore_model_event(const meshcore_model_t *model, size_t index, meshcore_event_t *output);
 

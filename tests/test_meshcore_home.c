@@ -29,7 +29,8 @@ static void check_layout(int32_t width, int32_t height)
         CHECK(lv_color_eq(lv_obj_get_style_text_color(title, 0), lv_color_hex(0xF3EFFF)));
         CHECK(find_text(home, "AUCUN MODULE") && find_text(home, "OPERATING FREQUENCY"));
         CHECK(find_text(home, "SPREADING FACTOR") && find_text(home, "CODING RATE") && find_text(home, "BANDWIDTH"));
-        CHECK(find_text(home, "NODE TELEMETRY") && find_text(home, "LoRa / MESH"));
+        CHECK(find_text(home, "RÉSEAU") && find_text(home, "NŒUDS ENTENDUS · 1 H") && find_text(home, "DERNIER SIGNAL"));
+        CHECK(find_text(home, "MESSAGES NON LUS") && find_text(home, "DERNIÈRE ANNONCE") && !find_text(home, "LoRa / MESH"));
         lv_obj_t *radar = meshcore_home_get_radar(home);
         CHECK(radar);
         meshcore_radar_snapshot_t r;
@@ -50,6 +51,93 @@ static void check_layout(int32_t width, int32_t height)
     lv_display_delete(d);
     advance(100);
 }
+static meshcore_node_t heard(uint8_t id, meshcore_node_type_t type, uint32_t when)
+{
+    meshcore_node_t n;
+    memset(&n, 0, sizeof(n));
+    n.key[0] = 0x20;
+    n.key[1] = id;
+    n.type = type;
+    n.last_heard_ms = when;
+    n.has_signal = true;
+    n.rssi_dbm = -92;
+    n.snr_tenth_db = 55;
+    return n;
+}
+/* Network panel texts and their update in the live panel. */
+static void check_network(void)
+{
+    char age[MESHCORE_HOME_TEXT_SIZE];
+    static const struct { uint32_t ms; const char *text; } ages[] = {
+        {0, "à l'instant"}, {59999, "à l'instant"}, {60000, "il y a 1 min"}, {59U * 60000U, "il y a 59 min"},
+        {3600000U, "il y a 1 h"}, {23U * 3600000U, "il y a 23 h"}, {49U * 3600000U, "il y a 2 j"}};
+    for (size_t i = 0; i < sizeof(ages) / sizeof(ages[0]); ++i) {
+        meshcore_home_format_age(ages[i].ms, age);
+        CHECK(strcmp(age, ages[i].text) == 0);
+    }
+    char t[4][MESHCORE_HOME_TEXT_SIZE];
+    meshcore_home_network_texts(NULL, t);
+    CHECK(strcmp(t[0], "—") == 0 && strcmp(t[3], "—") == 0);
+    static meshcore_model_t m;
+    meshcore_model_init(&m);
+    meshcore_home_network_texts(&m, t); /* no time yet */
+    CHECK(strcmp(t[0], "—") == 0 && strcmp(t[1], "—") == 0 && strcmp(t[2], "—") == 0);
+    uint32_t now = 10U * 3600000U;
+    CHECK(meshcore_model_set_time(&m, now));
+    meshcore_home_network_texts(&m, t);
+    CHECK(strcmp(t[0], "aucun") == 0 && strcmp(t[1], "—") == 0 && strcmp(t[2], "aucun") == 0 &&
+          strcmp(t[3], "jamais") == 0);
+    meshcore_node_t a = heard(1, MESHCORE_NODE_REPEATER, now - 120000U), b = heard(2, MESHCORE_NODE_CHAT, now - 600000U),
+                    c = heard(3, MESHCORE_NODE_REPEATER, now - 2U * 3600000U);
+    CHECK(meshcore_model_heard_node(&m, &c) && meshcore_model_heard_node(&m, &b) && meshcore_model_heard_node(&m, &a));
+    meshcore_home_network_texts(&m, t);
+    CHECK(strcmp(t[0], "2 dont 1 répéteur") == 0);
+    CHECK(strcmp(t[1], "-92 dBm · 5.5 dB · 2 min") == 0);
+    meshcore_node_t d = heard(4, MESHCORE_NODE_REPEATER, now - 30000U);
+    d.rssi_dbm = -121;
+    d.snr_tenth_db = -75;
+    CHECK(meshcore_model_heard_node(&m, &d));
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX] = {0x20, 1};
+    CHECK(meshcore_model_push_event(&m, MESHCORE_EVENT_MESSAGE_RECEIVED, key, now));
+    CHECK(meshcore_model_push_event(&m, MESHCORE_EVENT_MESSAGE_RECEIVED, key, now));
+    CHECK(meshcore_model_set_self_advert(&m, now - 7U * 60000U));
+    meshcore_home_network_texts(&m, t);
+    CHECK(strcmp(t[0], "3 dont 2 répéteurs") == 0);
+    CHECK(strcmp(t[1], "-121 dBm · -7.5 dB · < 1 min") == 0);
+    CHECK(strcmp(t[2], "2") == 0 && strcmp(t[3], "il y a 7 min") == 0);
+
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    lv_obj_t *home = meshcore_home_create(lv_display_get_screen_active(display));
+    CHECK(home && find_text(home, "SIMULATION") && lv_obj_is_hidden(find_text(home, "SIMULATION")));
+    meshcore_home_update(home, &m);
+    CHECK(find_text(home, "3 dont 2 répéteurs") && find_text(home, "il y a 7 min"));
+    lv_obj_t *unread = find_text(home, "2");
+    CHECK(unread && lv_color_eq(lv_obj_get_style_text_color(unread, 0), lv_color_hex(0xC99AFF)));
+    CHECK(meshcore_model_set_simulated(&m, true) && meshcore_model_mark_read(&m));
+    meshcore_home_update(home, &m);
+    CHECK(!lv_obj_is_hidden(find_text(home, "SIMULATION")));
+    lv_obj_update_layout(home);
+    /* Each row keeps its name and value inside (the inactive page's empty
+     * terminal line is zero-sized, so no whole-tree check here). */
+    static const char *const rows[] = {"NŒUDS ENTENDUS · 1 H", "DERNIER SIGNAL", "MESSAGES NON LUS", "DERNIÈRE ANNONCE"};
+    for (size_t i = 0; i < 4; ++i) {
+        lv_obj_t *row = lv_obj_get_parent(find_text(home, rows[i]));
+        check_inside(lv_obj_get_child(row, 0), row);
+        check_inside(lv_obj_get_child(row, 1), row);
+        lv_area_t name, value;
+        lv_obj_get_coords(lv_obj_get_child(row, 0), &name);
+        lv_obj_get_coords(lv_obj_get_child(row, 1), &value);
+        CHECK(name.x2 < value.x1); /* no overlap */
+    }
+    meshcore_home_update(home, NULL);
+    CHECK(lv_obj_is_hidden(find_text(home, "SIMULATION")) && !find_text(home, "il y a 7 min"));
+    meshcore_home_update(NULL, &m); /* harmless */
+    lv_obj_delete(home);
+    lv_display_delete(display);
+}
+
 int main(void)
 {
     lv_init();
@@ -58,6 +146,7 @@ int main(void)
     unsigned int timers = timer_count();
     check_layout(1280, 720);
     check_layout(320, 480);
+    check_network();
     CHECK(timer_count() == timers);
     lv_deinit();
     puts("Vector dashboard: composition, typography, responsive bounds and lifetime passed");

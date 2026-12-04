@@ -316,6 +316,14 @@ bool meshcore_model_set_link(meshcore_model_t *m, meshcore_link_state_t link, ui
     return true;
 }
 
+/* a heard after b: wrap-safe while the two are less than ~24 days apart;
+ * equal times fall back to the order in which they were recorded. */
+static bool heard_after(const meshcore_model_t *m, size_t a, size_t b)
+{
+    int32_t delta = (int32_t)(m->nodes[a].last_heard_ms - m->nodes[b].last_heard_ms);
+    return delta != 0 ? delta > 0 : m->heard_order[a] > m->heard_order[b];
+}
+
 static size_t node_index(const meshcore_model_t *m, const uint8_t *key)
 {
     for (size_t i = 0; i < m->node_count; ++i)
@@ -335,7 +343,7 @@ bool meshcore_model_heard_node(meshcore_model_t *m, const meshcore_node_t *node)
         else {
             i = 0; /* replace the node heard least recently */
             for (size_t k = 1; k < m->node_count; ++k)
-                if (m->heard_order[k] < m->heard_order[i])
+                if (heard_after(m, i, k))
                     i = k;
         }
     }
@@ -355,7 +363,42 @@ bool meshcore_model_push_event(meshcore_model_t *m, meshcore_event_type_t type, 
     if (key != NULL && !key_valid(key))
         return false;
     record(m, type, key, m->link, now_ms);
+    if (type == MESHCORE_EVENT_MESSAGE_RECEIVED && m->unread < UINT16_MAX)
+        ++m->unread;
     notify(m);
+    return true;
+}
+
+bool meshcore_model_set_time(meshcore_model_t *m, uint32_t now_ms)
+{
+    if (!writable(m))
+        return false;
+    bool step = !m->has_now || now_ms / 10000U != m->now_ms / 10000U;
+    m->now_ms = now_ms;
+    m->has_now = true;
+    if (step)
+        notify(m);
+    return true;
+}
+
+bool meshcore_model_set_self_advert(meshcore_model_t *m, uint32_t time_ms)
+{
+    if (!writable(m))
+        return false;
+    m->self_advert_ms = time_ms;
+    m->has_self_advert = true;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_mark_read(meshcore_model_t *m)
+{
+    if (!writable(m))
+        return false;
+    if (m->unread != 0) {
+        m->unread = 0;
+        notify(m);
+    }
     return true;
 }
 
@@ -395,17 +438,42 @@ size_t meshcore_model_heard_within(const meshcore_model_t *m, uint32_t window_ms
 
 const meshcore_node_t *meshcore_model_last_signal(const meshcore_model_t *m)
 {
-    const meshcore_node_t *best = NULL;
-    uint32_t order = 0;
+    size_t best = MESHCORE_MODEL_MAX_NODES;
     for (size_t i = 0; m != NULL && i < m->node_count; ++i)
-        if (m->nodes[i].has_signal && (best == NULL || m->heard_order[i] > order)) {
-            best = &m->nodes[i];
-            order = m->heard_order[i];
-        }
-    return best;
+        if (m->nodes[i].has_signal && (best == MESHCORE_MODEL_MAX_NODES || heard_after(m, i, best)))
+            best = i;
+    return best < MESHCORE_MODEL_MAX_NODES ? &m->nodes[best] : NULL;
 }
 
 size_t meshcore_model_event_count(const meshcore_model_t *m) { return m ? m->event_count : 0; }
+
+bool meshcore_model_now(const meshcore_model_t *m, uint32_t *now_ms)
+{
+    if (m == NULL || !m->has_now || now_ms == NULL)
+        return false;
+    *now_ms = m->now_ms;
+    return true;
+}
+
+bool meshcore_model_self_advert(const meshcore_model_t *m, uint32_t *time_ms)
+{
+    if (m == NULL || !m->has_self_advert || time_ms == NULL)
+        return false;
+    *time_ms = m->self_advert_ms;
+    return true;
+}
+
+unsigned int meshcore_model_unread(const meshcore_model_t *m) { return m ? m->unread : 0U; }
+
+size_t meshcore_model_heard_type_within(const meshcore_model_t *m, meshcore_node_type_t type, uint32_t window_ms,
+                                        uint32_t now_ms)
+{
+    size_t count = 0;
+    for (size_t i = 0; m != NULL && i < m->node_count; ++i)
+        if (m->nodes[i].type == type && now_ms - m->nodes[i].last_heard_ms <= window_ms)
+            ++count;
+    return count;
+}
 
 bool meshcore_model_event(const meshcore_model_t *m, size_t index, meshcore_event_t *output)
 {

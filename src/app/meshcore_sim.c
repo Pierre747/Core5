@@ -5,6 +5,7 @@
 #define MINUTE 60000UL
 #define HOUR (60UL * MINUTE)
 #define SIM_MIN(a, b) ((a) < (b) ? (a) : (b))
+#define SELF_ADVERT_MS (15UL * MINUTE) /* own advert period while connected */
 
 typedef struct {
     uint16_t initial, pool;          /* nodes loaded at start / identities available */
@@ -214,6 +215,9 @@ static void transition(meshcore_sim_t *s)
         return;
     case PHASE_CONNECTED:
         meshcore_model_set_link(s->model, MESHCORE_LINK_CONNECTED, s->clock_ms);
+        /* A node announces itself once its radio link is up. */
+        meshcore_model_set_self_advert(s->model, s->clock_ms);
+        s->next_self_advert_ms = s->clock_ms + SELF_ADVERT_MS;
         if (profile(s)->radio && meshcore_model_radio(s->model) == NULL)
             set_radio(s);
         s->burst = (uint16_t)meshcore_model_node_count(s->model);
@@ -238,6 +242,11 @@ static void process(meshcore_sim_t *s)
         if (connected(s))
             advert(s);
         s->next_advert_ms = s->clock_ms + (s->burst != 0 ? 500U : interval(s, p->advert_min, p->advert_max));
+    }
+    if (due(s->clock_ms, s->next_self_advert_ms)) {
+        if (connected(s))
+            meshcore_model_set_self_advert(s->model, s->clock_ms);
+        s->next_self_advert_ms = s->clock_ms + SELF_ADVERT_MS;
     }
     if (p->message_min != 0 && due(s->clock_ms, s->next_message_ms)) {
         if (connected(s))
@@ -296,6 +305,7 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
     const profile_t *p = profile(s);
 
     meshcore_model_clear(model);
+    meshcore_model_set_time(model, s->clock_ms);
     meshcore_model_set_simulated(model, true);
     meshcore_model_set_self_name(model, p->incomplete ? "" : "T5 Démo");
     if (p->radio && p->link == MESHCORE_LINK_CONNECTED)
@@ -309,6 +319,14 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
         hear(s, i, s->clock_ms - age);
     }
     s->next_identity = p->initial;
+    if (p->message_min != 0 && p->fail_percent < 100 && p->initial > 0) {
+        /* Two messages arrived before the start and are still unread. */
+        meshcore_model_push_event(model, MESHCORE_EVENT_MESSAGE_RECEIVED, random_key(s), s->clock_ms - (uint32_t)(5U * MINUTE));
+        meshcore_model_push_event(model, MESHCORE_EVENT_MESSAGE_RECEIVED, random_key(s), s->clock_ms - (uint32_t)(2U * MINUTE));
+    }
+    if (p->link == MESHCORE_LINK_CONNECTED && !p->incomplete)
+        meshcore_model_set_self_advert(model, s->clock_ms - (uint32_t)(7U * MINUTE));
+    s->next_self_advert_ms = s->clock_ms + 8U * MINUTE;
     meshcore_model_set_link(model, p->link, s->clock_ms);
     update_device(s);
     s->next_advert_ms = s->clock_ms + interval(s, p->advert_min, p->advert_max);
@@ -371,8 +389,10 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
             step = SIM_MIN(step, until(s->clock_ms, s->next_advert_ms));
         if (p->message_min != 0)
             step = SIM_MIN(step, until(s->clock_ms, s->next_message_ms));
+        step = SIM_MIN(step, until(s->clock_ms, s->next_self_advert_ms));
         s->clock_ms += step;
         elapsed -= step;
+        meshcore_model_set_time(s->model, s->clock_ms); /* before events, so ages never go negative */
         process(s);
         update_device(s);
     }

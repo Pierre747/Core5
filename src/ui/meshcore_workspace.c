@@ -56,6 +56,8 @@ typedef struct {
     meshcore_link_state_t link; /* radio module, shown by the signal */
     uint32_t link_since;        /* tick of the last link change */
     int32_t signal_width;       /* applied width, before LVGL refreshes coords */
+    int32_t identity_width;     /* width of the node name line, top right */
+    char identity[MESHCORE_MODEL_NAME_SIZE + 16];
     bool cursor_on; /* Last applied cursor phase, to restyle only on change. */
 } workspace_t;
 static workspace_t *state(lv_obj_t *root) { return root == NULL ? NULL : lv_obj_get_user_data(root); }
@@ -82,9 +84,10 @@ static void layout(workspace_t *s)
     if (cw < 30 || h < 100)
         return;
     lv_obj_set_pos(s->section, x, y);
-    lv_obj_set_pos(s->secure, w - pad - 140, y);
+    /* Node identity, right-aligned; the divider stops just before it. */
+    lv_obj_set_pos(s->secure, w - pad - s->identity_width, y);
     lv_obj_set_hidden(s->secure, s->compact);
-    box(s->divider, x + 165, y + 10, cw - 310, 1);
+    box(s->divider, x + 165, y + 10, LV_MAX(1, cw - 165 - s->identity_width - 16), 1);
     lv_obj_set_hidden(s->divider, s->compact);
     lv_obj_set_pos(s->typed, x, y + (s->compact ? 22 : 34));
     box(s->cursor, x, y + (s->compact ? 22 : 36), s->compact ? 6 : 9, s->compact ? 13 : 17);
@@ -445,7 +448,7 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
     lv_obj_set_size(root, lv_pct(100), lv_pct(100));
     const lv_font_t *mono = meshcore_typography_mono();
     s->section = label(root, pages[page].section, mono, 0xBC9EFF, s->compact ? 0 : 2);
-    s->secure = label(root, "SECURE DATA LINK", mono, 0xA69ABA, 2);
+    s->secure = label(root, "MESHCORE", mono, 0xA69ABA, 2);
     s->divider = meshcore_ui_panel(root);
     s->typed =
         label(root, "", s->compact ? mono : meshcore_typography_terminal(), 0xBFC1DD, s->compact ? 1 : 2);
@@ -513,6 +516,7 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
         goto fail;
     lv_timer_pause(s->timer);
     lv_obj_update_layout(root);
+    meshcore_workspace_set_identity(root, NULL);
     place_signal(s);
     layout(s);
     update(s);
@@ -615,6 +619,28 @@ void meshcore_workspace_set_radio(lv_obj_t *root, const meshcore_radio_config_t 
     }
     if (changed && lv_obj_get_width(s->root) > 0)
         layout(s); /* units follow the value width */
+}
+void meshcore_workspace_set_identity(lv_obj_t *root, const char *name)
+{
+    workspace_t *s = state(root);
+    if (!s)
+        return;
+    char text[sizeof(s->identity)];
+    if (name != NULL && name[0] != '\0' && meshcore_model_name_valid(name))
+        snprintf(text, sizeof(text), "%s • MESHCORE", name);
+    else
+        snprintf(text, sizeof(text), "MESHCORE");
+    if (s->identity_width > 0 && strcmp(text, s->identity) == 0)
+        return;
+    memcpy(s->identity, text, sizeof(text));
+    lv_label_set_text_static(s->secure, s->identity);
+    lv_point_t size;
+    lv_text_get_size(&size, s->identity, lv_obj_get_style_text_font(s->secure, 0),
+                     lv_obj_get_style_text_letter_space(s->secure, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    s->identity_width = size.x + 1;
+    lv_obj_set_width(s->secure, s->identity_width);
+    if (lv_obj_get_width(s->root) > 0 && s->body != NULL)
+        layout(s);
 }
 void meshcore_workspace_set_link(lv_obj_t *root, meshcore_link_state_t link)
 {

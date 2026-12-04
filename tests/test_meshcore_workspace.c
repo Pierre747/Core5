@@ -145,6 +145,33 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     lv_display_remove_event_cb_with_user_data(display, check_invalidation, NULL);
     lv_obj_delete(w);
 }
+/* Node identity replaces SECURE DATA LINK, right-aligned at the margin. */
+static void check_identity(lv_obj_t *parent)
+{
+    lv_obj_t *w = meshcore_workspace_create(parent, 2);
+    CHECK(w && find_text(w, "MESHCORE") && !find_text(w, "SECURE DATA LINK"));
+    meshcore_workspace_set_identity(w, "T5 Démo");
+    lv_obj_update_layout(w);
+    lv_obj_t *id = find_text(w, "T5 Démo • MESHCORE");
+    CHECK(id != NULL);
+    lv_area_t a, page, title;
+    lv_obj_get_coords(id, &a);
+    lv_obj_get_coords(w, &page);
+    CHECK(a.x2 <= page.x2 - 52 + 1 && a.x2 >= page.x2 - 52 - 2);
+    lv_obj_get_coords(find_text(w, "03 / CONTACTS"), &title);
+    CHECK(a.x1 > title.x2 && lv_obj_get_height(id) < 20); /* one line, no overlap */
+    meshcore_workspace_set_identity(w, "");
+    CHECK(find_text(w, "MESHCORE") == id);
+    meshcore_workspace_set_identity(w, "\xC3");
+    CHECK(strcmp(lv_label_get_text(id), "MESHCORE") == 0);
+    meshcore_workspace_set_identity(w, "Relais du Pont de Marmande 47");
+    lv_obj_update_layout(w);
+    lv_obj_get_coords(id, &a);
+    CHECK(a.x2 <= page.x2 - 52 + 1 && a.x1 > title.x2);
+    meshcore_workspace_set_identity(NULL, "x");
+    lv_obj_delete(w);
+}
+
 /* Home cards follow the radio configuration; other pages ignore it. */
 static void check_radio(lv_obj_t *parent)
 {
@@ -274,6 +301,7 @@ int main(void)
     now = UINT32_MAX - 1500; /* Settle across the tick wrap as well. */
     check_settled(d, parent);
     check_radio(parent);
+    check_identity(parent);
     CHECK(timer_count() == timers);
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_display_delete(d);

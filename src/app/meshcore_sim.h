@@ -33,7 +33,7 @@ typedef struct {
     meshcore_model_t *model;
     meshcore_sim_scenario_t scenario;
     uint32_t seed, rng, clock_ms;
-    uint32_t next_advert_ms, next_message_ms, next_transition_ms, failure_due_ms;
+    uint32_t next_advert_ms, next_message_ms, next_transition_ms, failure_due_ms, next_self_advert_ms;
     uint16_t next_identity, burst;
     uint16_t wall_minutes; /* local time of day at clock 0 */
     uint8_t phase;
