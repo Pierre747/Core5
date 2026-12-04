@@ -97,6 +97,17 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .stack .rowdata{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #302536;padding-bottom:.5cqw;color:#b0a4bd;gap:1cqw}.stack .rowdata b{font-weight:400;color:#decaff;white-space:nowrap}.stack .rowdata b.accent{color:#c99aff}
 .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;color:#9d96b3;font-size:1cqw;letter-spacing:.08em;text-align:center;padding:0 10%}
 .placeholder strong{font:600 1.9cqw "Rajdhani","Arial Narrow",sans-serif;color:#c4a1ff;letter-spacing:.12em}
+/* Scrollbars in the CORE5 style: thin violet thumb on a dark rail.
+ * The firmware will style LVGL's LV_PART_SCROLLBAR with the same values. */
+/* Standard properties only where ::-webkit-scrollbar is unsupported (Firefox):
+ * in recent Chrome they would disable the custom style below. */
+@supports not selector(::-webkit-scrollbar){.history,.convlist{scrollbar-width:thin;scrollbar-color:#9a6be8 #150f20}}
+.history::-webkit-scrollbar,.convlist::-webkit-scrollbar{width:.55cqw;min-width:5px}
+.history::-webkit-scrollbar-track,.convlist::-webkit-scrollbar-track{background:#150f20;border-left:1px solid #2a2038;margin:.6cqw 0}
+.history::-webkit-scrollbar-thumb,.convlist::-webkit-scrollbar-thumb{border-radius:6px;background:linear-gradient(180deg,#c99aff,#7b4fd0);box-shadow:0 0 8px #a66bff88,inset 0 0 0 1px #e2ccff44}
+.history::-webkit-scrollbar-thumb:hover,.convlist::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#e2ccff,#9a6be8)}
+.history::-webkit-scrollbar-thumb:active,.convlist::-webkit-scrollbar-thumb:active{background:#e2ccff;box-shadow:0 0 12px #c99aff}
+.history::-webkit-scrollbar-button,.convlist::-webkit-scrollbar-button{display:none;height:0}
 /* Messages: cards as filters, conversation list, conversation view */
 .metric.filter{cursor:pointer;transition:border-color .2s,box-shadow .2s}
 .metric.filter:hover{border-color:#7a5ea3}
