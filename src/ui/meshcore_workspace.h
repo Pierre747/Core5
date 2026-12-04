@@ -13,7 +13,8 @@ void meshcore_workspace_set_radar(lv_obj_t *workspace, lv_obj_t *radar);
 lv_obj_t *meshcore_workspace_radar(lv_obj_t *workspace);
 typedef struct {
     uint32_t elapsed_ms;
-    uint16_t cards[3]; /* 0..1000, actual clipping progress */
+    uint16_t cards[4]; /* 0..1000, actual clipping progress */
+    unsigned int card_count;
     uint8_t typed_characters;
     bool running;
     bool settled; /* Entrance complete; only cursor and status signal animate. */
@@ -25,5 +26,11 @@ typedef struct {
  * (spinner), "MODULE CONNECTÉ" (burst, then permanent waves) or
  * "ERREUR MODULE" (static). Starts with no module. */
 void meshcore_workspace_set_link(lv_obj_t *workspace, meshcore_link_state_t link);
+/* Home cards: frequency (MHz), spreading factor, coding rate and bandwidth
+ * (kHz) of the radio configuration; NULL shows "—". Other pages ignore it. */
+void meshcore_workspace_set_radio(lv_obj_t *workspace, const meshcore_radio_config_t *radio);
+/* Card texts, also used by tests: output holds at least 12 bytes. */
+void meshcore_workspace_format_frequency(uint32_t hz, char output[12]);
+void meshcore_workspace_format_bandwidth(uint32_t hz, char output[12]);
 bool meshcore_workspace_snapshot(lv_obj_t *workspace, meshcore_workspace_snapshot_t *output);
 #endif

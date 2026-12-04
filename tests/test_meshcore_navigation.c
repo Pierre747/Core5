@@ -55,7 +55,7 @@ static void check_navigation(int32_t width, int32_t height)
         CHECK(meshcore_radar_snapshot(radar, &before) && before.running);
         advance(MESHCORE_RADAR_PERIOD_MS);
         CHECK(meshcore_radar_snapshot(radar, &after) && after.updates > before.updates);
-        advance(1200);
+        advance(1300); /* entrance with four Home cards ends at 1280 ms */
         lv_obj_update_layout(navigation);
         if(width==1280) {
             lv_area_t module, card;
@@ -64,7 +64,7 @@ static void check_navigation(int32_t width, int32_t height)
             CHECK(abs(lv_area_get_width(&module)-1067)<=1 && abs(lv_area_get_height(&module)-262)<=1);
             lv_obj_get_coords(lv_obj_get_parent(find_text(home,"OPERATING FREQUENCY")),&card);
             CHECK(abs(card.x1-161)<=1 && abs(card.y1-299)<=1);
-            CHECK(abs(lv_area_get_width(&card)-341)<=1 && abs(lv_area_get_height(&card)-97)<=1);
+            CHECK(abs(lv_area_get_width(&card)-250)<=1 && abs(lv_area_get_height(&card)-97)<=1);
             lv_area_t rail;lv_obj_get_coords(bar,&rail);
             CHECK(rail.x1==0 && abs(rail.y1-73)<=1 && abs(lv_area_get_width(&rail)-109)<=1);
         }
@@ -77,7 +77,7 @@ static void check_navigation(int32_t width, int32_t height)
             CHECK(lv_tabview_get_tab_active(navigation) == selected);
             CHECK(meshcore_radar_snapshot(radar, &before));
             CHECK(before.running == (selected == MESHCORE_TAB_HOME));
-            advance(1200);
+            advance(1300);
             lv_obj_update_layout(navigation);
             CHECK(meshcore_radar_snapshot(radar, &after));
             CHECK((after.updates > before.updates) == (selected == MESHCORE_TAB_HOME));
@@ -86,7 +86,8 @@ static void check_navigation(int32_t width, int32_t height)
             check_inside(page, content);
             meshcore_workspace_snapshot_t ws;
             CHECK(meshcore_workspace_snapshot(lv_obj_get_child(page,0),&ws));
-            CHECK(ws.elapsed_ms >= 1184 && ws.cards[2] == 1000);
+            CHECK(ws.elapsed_ms >= 1284 && ws.card_count >= 3 && ws.cards[ws.card_count - 1] == 1000);
+            CHECK(ws.card_count == (selected == MESHCORE_TAB_HOME ? 4U : 3U));
             check_tree(page);
             if(selected == MESHCORE_TAB_MAP) {
                 CHECK(find_text(page, "CARTE") != NULL);

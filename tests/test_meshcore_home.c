@@ -28,14 +28,14 @@ static void check_layout(int32_t width, int32_t height)
         CHECK(lv_obj_get_style_text_font(title, 0) == meshcore_typography_hero(width < 640));
         CHECK(lv_color_eq(lv_obj_get_style_text_color(title, 0), lv_color_hex(0xF3EFFF)));
         CHECK(find_text(home, "AUCUN MODULE") && find_text(home, "OPERATING FREQUENCY"));
-        CHECK(find_text(home, "SPREADING FACTOR") && find_text(home, "CODING RATE"));
+        CHECK(find_text(home, "SPREADING FACTOR") && find_text(home, "CODING RATE") && find_text(home, "BANDWIDTH"));
         CHECK(find_text(home, "NODE TELEMETRY") && find_text(home, "LoRa / MESH"));
         lv_obj_t *radar = meshcore_home_get_radar(home);
         CHECK(radar);
         meshcore_radar_snapshot_t r;
         CHECK(meshcore_radar_snapshot(radar, &r) && r.node_count == 5 && !r.running);
         meshcore_home_set_active(home, true);
-        advance(1200);
+        advance(1300); /* four cards: the last sweep ends at 1280 ms */
         lv_obj_update_layout(home);
         CHECK(lv_obj_get_width(home) == width && lv_obj_get_height(home) == height);
         CHECK(lv_obj_get_width(radar) > 100 && lv_obj_get_height(radar) > 80);

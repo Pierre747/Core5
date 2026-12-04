@@ -42,8 +42,10 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
     if (!s)
         return;
     meshcore_chrome_refresh(s->chrome);
-    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
         meshcore_workspace_set_link(s->pages[i], meshcore_model_link(model));
+        meshcore_workspace_set_radio(s->pages[i], meshcore_model_radio(model));
+    }
 }
 static void page_deleted(lv_event_t *e)
 {
@@ -100,8 +102,10 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     s->model = model;
     meshcore_chrome_bind_model(s->chrome, model);
     meshcore_link_state_t link = model ? meshcore_model_link(model) : MESHCORE_LINK_DISCONNECTED;
-    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
         meshcore_workspace_set_link(s->pages[i], link);
+        meshcore_workspace_set_radio(s->pages[i], model ? meshcore_model_radio(model) : NULL);
+    }
     return true;
 }
 bool meshcore_navigation_select(lv_obj_t *navigation, unsigned int index)

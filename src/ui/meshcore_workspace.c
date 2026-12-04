@@ -3,51 +3,51 @@
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
+#define MAX_CARDS 4U
 typedef struct {
     const char *section, *breadcrumb, *title, *description;
-    const char *labels[3];
-    const char *values[3];
+    unsigned int count; /* cards on this page */
+    const char *labels[MAX_CARDS];
+    const char *values[MAX_CARDS]; /* initial text; radio cards follow the model */
+    const char *units[MAX_CARDS];
 } page_t;
-static const page_t pages[] = {{"01 / SYSTEM BOARD",
-                                "NETWORK / OVERVIEW",
-                                "ACCUEIL",
-                                "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA",
-                                {"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE"},
-                                {"869.618", "SF8", "4/8"}},
-                               {"02 / MESSAGES",
-                                "NETWORK / MESSAGES",
-                                "MESSAGES",
-                                "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED",
-                                {"LINK TYPE", "RADIO STATUS", "DATA SOURCE"},
-                                {"MESH", "OFFLINE", "DEMO"}},
-                               {"03 / CONTACTS",
-                                "NETWORK / CONTACTS",
-                                "CONTACTS",
-                                "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED",
-                                {"NETWORK MODE", "RADIO STATUS", "DATA SOURCE"},
-                                {"MESH", "OFFLINE", "DEMO"}},
-                               {"04 / TOPOLOGY SYSTEM",
-                                "NETWORK / MAP",
-                                "CARTE",
-                                "DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY",
-                                {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
-                                {"MESH", "OFFLINE", "VECTOR"}},
-                               {"05 / DEVICE CONTROL",
-                                "SYSTEM / SETTINGS",
-                                "OPTIONS",
-                                "INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES",
-                                {"COLOR PROFILE", "ANIMATION", "UI PROFILE"},
-                                {"PURPLE", "AMBIENT", "INDUSTRIAL"}}};
+/* The Home cards show the radio configuration from the model, which the
+ * Options screen will set; "—" until it is known. */
+static const page_t pages[] = {
+    {"01 / SYSTEM BOARD", "NETWORK / OVERVIEW", "ACCUEIL",
+     "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA", 4,
+     {"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE", "BANDWIDTH"},
+     {"—", "—", "—", "—"},
+     {"MHz", NULL, NULL, "kHz"}},
+    {"02 / MESSAGES", "NETWORK / MESSAGES", "MESSAGES", "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED", 3,
+     {"LINK TYPE", "RADIO STATUS", "DATA SOURCE"},
+     {"MESH", "OFFLINE", "DEMO"},
+     {NULL}},
+    {"03 / CONTACTS", "NETWORK / CONTACTS", "CONTACTS", "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED", 3,
+     {"NETWORK MODE", "RADIO STATUS", "DATA SOURCE"},
+     {"MESH", "OFFLINE", "DEMO"},
+     {NULL}},
+    {"04 / TOPOLOGY SYSTEM", "NETWORK / MAP", "CARTE", "DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY", 3,
+     {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
+     {"MESH", "OFFLINE", "VECTOR"},
+     {NULL}},
+    {"05 / DEVICE CONTROL", "SYSTEM / SETTINGS", "OPTIONS", "INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES", 3,
+     {"COLOR PROFILE", "ANIMATION", "UI PROFILE"},
+     {"PURPLE", "AMBIENT", "INDUSTRIAL"},
+     {NULL}}};
+#define RADIO_PAGE 0U
 typedef struct {
     lv_obj_t *root, *body, *radar, *title, *description, *typed, *cursor, *signal;
     lv_obj_t *section, *secure, *divider, *status;
-    lv_obj_t *slots[3], *clips[3], *cards[3];
+    lv_obj_t *slots[MAX_CARDS], *clips[MAX_CARDS], *cards[MAX_CARDS];
     lv_timer_t *timer;
     uint32_t epoch, elapsed;
     unsigned int page;
-    uint16_t progress[3];
+    uint16_t progress[MAX_CARDS];
+    unsigned int card_count;
     int32_t card_width;
     char typed_text[32];
     uint8_t typed_count;
@@ -95,8 +95,9 @@ static void layout(workspace_t *s)
     int32_t cards_y = s->compact ? y + 108 : y + 185;
     int32_t card_h = s->compact ? 78 : 97;
     int32_t gap = s->compact ? 5 : 22;
-    s->card_width = (cw - 2 * gap) / 3;
-    for (unsigned int i = 0; i < 3; ++i) {
+    int32_t n = (int32_t)s->card_count;
+    s->card_width = (cw - (n - 1) * gap) / n;
+    for (unsigned int i = 0; i < s->card_count; ++i) {
         box(s->slots[i], x + (s->card_width + gap) * (int32_t)i, cards_y, s->card_width, card_h);
         box(s->cards[i], 0, 0, s->card_width, card_h);
         box(s->clips[i], 0, 0, s->card_width, card_h);
@@ -107,8 +108,15 @@ static void layout(workspace_t *s)
         lv_obj_t *corner = lv_obj_get_child(s->cards[i], 2);
         lv_obj_set_pos(corner, s->card_width - 39, 10);
         lv_obj_set_hidden(corner, s->compact);
-        if (i == 0 && lv_obj_get_child_count(s->cards[i]) > 3)
-            lv_obj_set_pos(lv_obj_get_child(s->cards[i], 3), s->compact ? 45 : 173, s->compact ? 57 : 55);
+        if (lv_obj_get_child_count(s->cards[i]) > 3) {
+            /* Unit right after the value text; hidden on narrow compact cards. */
+            lv_obj_t *unit = lv_obj_get_child(s->cards[i], 3);
+            lv_point_t size;
+            lv_text_get_size(&size, lv_label_get_text(val), lv_obj_get_style_text_font(val, 0),
+                             lv_obj_get_style_text_letter_space(val, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            lv_obj_set_pos(unit, 27 + size.x + 8, 55);
+            lv_obj_set_hidden(unit, s->compact);
+        }
     }
     int32_t body_y = cards_y + card_h + (s->compact ? 14 : 27);
     box(s->body, x, body_y, cw, h - body_y - (s->compact ? 30 : 35));
@@ -158,7 +166,9 @@ static void fade(lv_obj_t *obj, uint32_t t, uint32_t delay, uint32_t duration)
 static uint32_t opening_end(const workspace_t *s)
 {
     size_t length = LV_MIN(strlen(pages[s->page].breadcrumb), sizeof(s->typed_text) - 1);
-    return LV_MAX(OPENING_MS, (uint32_t)length * 48U);
+    /* The last card sweep ends 100 + 170 * (n - 1) + 670 ms after opening. */
+    uint32_t cards = 100U + 170U * (s->card_count - 1U) + 670U;
+    return LV_MAX(LV_MAX(OPENING_MS, cards), (uint32_t)length * 48U);
 }
 static void blink(workspace_t *s, bool force)
 {
@@ -217,11 +227,11 @@ static void update(workspace_t *s)
     fade(s->description, s->elapsed, 150, 650);
     fade(s->body, s->elapsed, 480, 700);
     meshcore_radar_set_opacity(s->radar, lv_obj_get_style_opa(s->body, 0));
-    for (unsigned int i = 0; i < 3; ++i) {
+    for (unsigned int i = 0; i < s->card_count; ++i) {
         s->progress[i] = reveal(s->elapsed, 100 + 170 * i);
         lv_obj_set_width(s->clips[i], LV_MAX(1, s->card_width * s->progress[i] / 1000));
         opacity_tree(s->clips[i], (lv_opa_t)(s->progress[i] * 255 / 1000));
-        if (s->elapsed < 1200)
+        if (s->elapsed < 100U + 170U * i + 700U)
             lv_obj_invalidate(s->cards[i]);
     }
     lv_obj_invalidate(s->signal);
@@ -348,9 +358,9 @@ static void draw_card(lv_event_t *e)
     if (layer == NULL)
         return;
     unsigned int i = 0;
-    while (i < 3 && s->cards[i] != card)
+    while (i < s->card_count && s->cards[i] != card)
         ++i;
-    if (i == 3)
+    if (i == s->card_count)
         return;
     lv_area_t a;
     lv_obj_get_coords(card, &a);
@@ -459,8 +469,9 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
     lv_obj_set_pos(s->status, 38, 17);
     s->link = MESHCORE_LINK_DISCONNECTED;
     s->link_since = lv_tick_get();
-    static const char *const numbers[] = {"01", "02", "03"};
-    for (unsigned int i = 0; i < 3; ++i) {
+    static const char *const numbers[] = {"01", "02", "03", "04"};
+    s->card_count = LV_MIN(pages[page].count, MAX_CARDS);
+    for (unsigned int i = 0; i < s->card_count; ++i) {
         s->slots[i] = meshcore_ui_panel(root);
         if (!s->slots[i])
             goto fail;
@@ -488,7 +499,8 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
                   0xE9DDFF, s->compact ? 0 : 2) == NULL ||
             label(c, numbers[i], mono, 0x77539E, 0) == NULL)
             goto fail;
-        if (page == 0 && i == 0 && label(c, "MHz", meshcore_typography_terminal(), 0xB2A6C8, 0) == NULL)
+        if (pages[page].units[i] != NULL &&
+            label(c, pages[page].units[i], meshcore_typography_terminal(), 0xB2A6C8, 0) == NULL)
             goto fail;
         if (lv_obj_add_event_cb(c, draw_card, LV_EVENT_DRAW_POST, s) == NULL)
             goto fail;
@@ -562,6 +574,48 @@ void meshcore_workspace_set_active(lv_obj_t *root, bool active)
     s->active = active;
     meshcore_radar_set_active(s->radar, active);
 }
+/* "869.618": MHz with kHz resolution. */
+void meshcore_workspace_format_frequency(uint32_t hz, char out[12])
+{
+    uint32_t khz = (hz + 500U) / 1000U;
+    snprintf(out, 12, "%lu.%03lu", (unsigned long)(khz / 1000U), (unsigned long)(khz % 1000U));
+}
+/* "62.5", "125", "31.25", "7.8": kHz without trailing zeros. */
+void meshcore_workspace_format_bandwidth(uint32_t hz, char out[12])
+{
+    snprintf(out, 12, "%lu.%03lu", (unsigned long)(hz / 1000U), (unsigned long)(hz % 1000U));
+    size_t n = strlen(out);
+    while (n > 0 && out[n - 1] == '0')
+        out[--n] = '\0';
+    if (n > 0 && out[n - 1] == '.')
+        out[n - 1] = '\0';
+}
+void meshcore_workspace_set_radio(lv_obj_t *root, const meshcore_radio_config_t *radio)
+{
+    workspace_t *s = state(root);
+    if (!s || s->page != RADIO_PAGE)
+        return;
+    char text[MAX_CARDS][12];
+    if (radio != NULL && meshcore_model_radio_valid(radio)) {
+        meshcore_workspace_format_frequency(radio->frequency_hz, text[0]);
+        snprintf(text[1], sizeof(text[1]), "SF%u", (unsigned int)radio->spreading_factor);
+        snprintf(text[2], sizeof(text[2]), "4/%u", (unsigned int)radio->coding_rate);
+        meshcore_workspace_format_bandwidth(radio->bandwidth_hz, text[3]);
+    } else {
+        for (unsigned int i = 0; i < MAX_CARDS; ++i)
+            snprintf(text[i], sizeof(text[i]), "—");
+    }
+    bool changed = false;
+    for (unsigned int i = 0; i < s->card_count; ++i) {
+        lv_obj_t *value = lv_obj_get_child(s->cards[i], 1);
+        if (strcmp(lv_label_get_text(value), text[i]) != 0) {
+            lv_label_set_text(value, text[i]); /* copied by LVGL */
+            changed = true;
+        }
+    }
+    if (changed && lv_obj_get_width(s->root) > 0)
+        layout(s); /* units follow the value width */
+}
 void meshcore_workspace_set_link(lv_obj_t *root, meshcore_link_state_t link)
 {
     workspace_t *s = state(root);
@@ -588,5 +642,6 @@ bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *
                                                                         ANNOUNCE_MS),
                                            .cursor_visible = s->elapsed % 1050 < 525};
     memcpy(out->cards, s->progress, sizeof(out->cards));
+    out->card_count = s->card_count;
     return true;
 }

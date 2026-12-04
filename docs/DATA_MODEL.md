@@ -2,8 +2,9 @@
 
 Étape B1 de l'audit UX/UI de l'Accueil. Ce module fournit l'état applicatif
 que l'interface consommera, et un fournisseur de simulation reproductible.
-La barre d'état et l'indicateur du module sont branchés sur le modèle ; le
-reste de l'Accueil affiche encore les valeurs de la V3. Aucune donnée radio réelle n'est lue.
+La barre d'état, l'indicateur du module et les cartes radio sont branchés sur
+le modèle ; le radar et le panneau NODE TELEMETRY affichent encore les valeurs
+de la V3. Aucune donnée radio réelle n'est lue.
 
 ## Organisation
 
@@ -61,6 +62,15 @@ scénario C est branché, en charge puis plein ; le scénario D commence à 18 %
 ni heure, ni Wi-Fi, ni batterie). Le pied de page continue d'indiquer que les
 données sont fictives. Le pilote `src/ui/meshcore_sim_driver.c` fait avancer la
 simulation toutes les 250 ms depuis un minuteur LVGL.
+
+## Cartes radio de l'Accueil
+
+Les quatre cartes de l'Accueil affichent la configuration radio du modèle :
+fréquence (MHz, au kHz près), spreading factor, coding rate et bande passante
+(kHz, sans zéros inutiles : 62.5, 125, 31.25). Une configuration absente ou
+invalide s'affiche « — ». L'écran Options écrira cette configuration ; en
+attendant, la simulation fournit le préréglage EU/UK Narrow
+(869.618 MHz, SF8, 4/8, 62.5 kHz).
 
 ## Indicateur du module radio
 

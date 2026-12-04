@@ -11,7 +11,7 @@ static void advance(uint32_t ms)
     }
 }
 /* Areas that must stay untouched once the entrance has settled. */
-static lv_area_t quiet[6];
+static lv_area_t quiet[7];
 static unsigned int quiet_count, invalidations;
 static bool measuring;
 static void check_invalidation(lv_event_t *e)
@@ -42,11 +42,12 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     CHECK(w);
     meshcore_workspace_set_active(w, true);
     meshcore_workspace_snapshot_t s;
-    advance(1100);
-    CHECK(meshcore_workspace_snapshot(w, &s) && s.running && !s.settled);
-    advance(100);
+    advance(1270);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.running && !s.settled && s.card_count == 4);
+    advance(30); /* the fourth card sweep ends at 1280 ms */
     CHECK(meshcore_workspace_snapshot(w, &s) && s.settled);
-    CHECK(s.cards[0] == 1000 && s.cards[1] == 1000 && s.cards[2] == 1000 && s.typed_characters == 18);
+    CHECK(s.cards[0] == 1000 && s.cards[1] == 1000 && s.cards[2] == 1000 && s.cards[3] == 1000);
+    CHECK(s.typed_characters == 18);
     CHECK(lv_obj_get_style_opa(meshcore_workspace_body(w), 0) == 255);
     lv_obj_update_layout(w);
     quiet_count = 0;
@@ -55,6 +56,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     watch(lv_obj_get_parent(find_text(w, "OPERATING FREQUENCY")));
     watch(lv_obj_get_parent(find_text(w, "SPREADING FACTOR")));
     watch(lv_obj_get_parent(find_text(w, "CODING RATE")));
+    watch(lv_obj_get_parent(find_text(w, "BANDWIDTH")));
     /* No module: the indicator is static, only the cursor blinks. */
     lv_obj_t *status = find_text(w, "AUCUN MODULE");
     CHECK(status != NULL && s.link == MESHCORE_LINK_DISCONNECTED && s.announce == 1000);
@@ -119,6 +121,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     CHECK(invalidations < 10);
     --quiet_count;
     meshcore_workspace_set_link(w, MESHCORE_LINK_CONNECTED);
+    CHECK(meshcore_workspace_snapshot(w, &s));
     advance(525);
     bool phase = s.cursor_visible;
     CHECK(meshcore_workspace_snapshot(w, &s) && s.cursor_visible != phase);
@@ -137,11 +140,76 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     meshcore_workspace_set_active(w, false);
     meshcore_workspace_set_active(w, true);
     CHECK(meshcore_workspace_snapshot(w, &s) && !s.settled && s.elapsed_ms == 0 && s.cards[0] == 0);
-    advance(1200);
+    advance(1300);
     CHECK(meshcore_workspace_snapshot(w, &s) && s.settled);
     lv_display_remove_event_cb_with_user_data(display, check_invalidation, NULL);
     lv_obj_delete(w);
 }
+/* Home cards follow the radio configuration; other pages ignore it. */
+static void check_radio(lv_obj_t *parent)
+{
+    char text[12];
+    static const struct { uint32_t hz; const char *mhz; } freq[] = {
+        {869618000UL, "869.618"}, {868000000UL, "868.000"}, {433175000UL, "433.175"}, {915000499UL, "915.000"}};
+    for (size_t i = 0; i < sizeof(freq) / sizeof(freq[0]); ++i) {
+        meshcore_workspace_format_frequency(freq[i].hz, text);
+        CHECK(strcmp(text, freq[i].mhz) == 0);
+    }
+    static const struct { uint32_t hz; const char *khz; } bw[] = {
+        {62500, "62.5"}, {125000, "125"}, {250000, "250"}, {31250, "31.25"}, {7800, "7.8"}, {41700, "41.7"}};
+    for (size_t i = 0; i < sizeof(bw) / sizeof(bw[0]); ++i) {
+        meshcore_workspace_format_bandwidth(bw[i].hz, text);
+        CHECK(strcmp(text, bw[i].khz) == 0);
+    }
+
+    lv_obj_t *w = meshcore_workspace_create(parent, 0);
+    CHECK(w);
+    lv_obj_update_layout(w);
+    lv_obj_t *card = lv_obj_get_parent(find_text(w, "BANDWIDTH"));
+    lv_obj_t *value = lv_obj_get_child(card, 1), *unit = lv_obj_get_child(card, 3);
+    CHECK(strcmp(lv_label_get_text(value), "—") == 0 && strcmp(lv_label_get_text(unit), "kHz") == 0);
+    meshcore_radio_config_t radio = {869618000UL, 62500UL, 8, 8, 14, true, "EU/UK Narrow"};
+    meshcore_workspace_set_radio(w, &radio);
+    CHECK(find_text(w, "869.618") && find_text(w, "SF8") && find_text(w, "4/8") && find_text(w, "62.5"));
+    lv_obj_update_layout(w);
+    lv_area_t v, u;
+    lv_obj_get_coords(value, &v);
+    lv_obj_get_coords(unit, &u);
+    CHECK(u.x1 > v.x1 + 20); /* unit after the value */
+    radio.bandwidth_hz = 250000;
+    radio.spreading_factor = 11;
+    radio.coding_rate = 5;
+    radio.frequency_hz = 433175000UL;
+    meshcore_workspace_set_radio(w, &radio);
+    CHECK(find_text(w, "433.175") && find_text(w, "SF11") && find_text(w, "4/5") && find_text(w, "250"));
+    lv_obj_update_layout(w);
+    /* Values and units stay inside their cards (the empty terminal line of an
+     * inactive page is zero-sized, so no whole-tree check here). */
+    for (const char *const *name = (const char *const[]){"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE",
+                                                         "BANDWIDTH", NULL};
+         *name != NULL; ++name) {
+        lv_obj_t *c = lv_obj_get_parent(find_text(w, *name));
+        for (uint32_t k = 0; k < lv_obj_get_child_count(c); ++k)
+            check_inside(lv_obj_get_child(c, (int32_t)k), c);
+    }
+    radio.spreading_factor = 13; /* invalid configuration: shown as unknown */
+    meshcore_workspace_set_radio(w, &radio);
+    CHECK(strcmp(lv_label_get_text(value), "—") == 0);
+    meshcore_workspace_set_radio(w, NULL);
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(w, "OPERATING FREQUENCY")), 1)),
+                 "—") == 0);
+    lv_obj_delete(w);
+
+    lv_obj_t *other = meshcore_workspace_create(parent, 1);
+    CHECK(other);
+    radio.spreading_factor = 8;
+    meshcore_workspace_set_radio(other, &radio);
+    CHECK(find_text(other, "MESH") && !find_text(other, "SF8") && !find_text(other, "BANDWIDTH"));
+    meshcore_workspace_snapshot_t s;
+    CHECK(meshcore_workspace_snapshot(other, &s) && s.card_count == 3);
+    lv_obj_delete(other);
+}
+
 int main(void)
 {
     lv_init();
@@ -205,6 +273,7 @@ int main(void)
     }
     now = UINT32_MAX - 1500; /* Settle across the tick wrap as well. */
     check_settled(d, parent);
+    check_radio(parent);
     CHECK(timer_count() == timers);
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_display_delete(d);
