@@ -91,7 +91,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .module{border:1px solid #292336;background:#08081070;min-width:0;min-height:0;position:relative;overflow:hidden}
 .module-header{position:absolute;top:0;left:0;right:0;padding:1.6cqw 1.7cqw;display:flex;justify-content:space-between;gap:8px;z-index:1;color:#b7a3cf;font-size:.86cqw;letter-spacing:.13em}.module-header span:last-child{color:#827497}
 .sensor{position:absolute;inset:0;width:100%;height:100%}
-.sensor circle.ring{fill:none;stroke:#8d5adb;stroke-opacity:.35;stroke-width:1;stroke-dasharray:1 6}.sensor circle.outer{stroke-opacity:.18}.sensor .spoke{stroke:#9e69e3;stroke-opacity:.15;stroke-width:.7}.sensor .vector-dots circle{fill:#9868ff}.sensor .blip{fill:#ddc5ff;filter:drop-shadow(0 0 4px #bf8aff)}.sensor .scanner{transform-origin:50% 50%;animation:rotate 12s linear infinite}@keyframes rotate{to{transform:rotate(360deg)}}
+.sensor circle.ring{fill:none;stroke:#8d5adb;stroke-opacity:.35;stroke-width:1;stroke-dasharray:1 6}.sensor circle.outer{stroke-opacity:.18}.sensor .spoke{stroke:#9e69e3;stroke-opacity:.15;stroke-width:.7}.sensor .vector-dots circle{fill:#9868ff}.sensor .blip{fill:#ddc5ff;filter:drop-shadow(0 0 4px #bf8aff)}.sensor .trail path{fill:#a66bff}
 .stack{display:flex;flex-direction:column;justify-content:space-between;position:absolute;top:27%;left:6%;right:6%;height:42%;z-index:1;font-size:.86cqw}
 .stack .rowdata{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #302536;padding-bottom:.5cqw;color:#b0a4bd;gap:1cqw}.stack .rowdata b{font-weight:400;color:#decaff;white-space:nowrap}.stack .rowdata b.accent{color:#c99aff}
 .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;color:#9d96b3;font-size:1cqw;letter-spacing:.08em;text-align:center;padding:0 10%}
@@ -202,10 +202,22 @@ function typeLine(text) {
   typing = setInterval(() => { if (paused) return; typed.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(typing); }, 48);
 }
 
-const radarSvg = `<svg class="sensor" viewBox="0 0 520 210" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Radar de démonstration">
+/* Fading trail behind the sweep line (clockwise sweep, line pointing up):
+ * ten 6° slices, brightest next to the line. */
+function trail() {
+  const r = 135, out = [];
+  for (let k = 0; k < 10; k++) {
+    const a1 = (-90 - (k + 1) * 6) * Math.PI / 180, a2 = (-90 - k * 6) * Math.PI / 180;
+    const p = a => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+    out.push(`<path d="M0 0 L${p(a1)} A${r} ${r} 0 0 1 ${p(a2)} Z" opacity="${(0.32 * (1 - k / 10)).toFixed(3)}"/>`);
+  }
+  return out.join('');
+}
+const radarSvg = () => `<svg class="sensor" viewBox="0 0 520 210" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Radar de démonstration">
  <defs><radialGradient id="scanFade"><stop offset="0" stop-color="#9e6cff" stop-opacity=".33"/><stop offset="1" stop-color="#6d3fb9" stop-opacity="0"/></radialGradient></defs>
  <g transform="translate(255 112) scale(.78)"><circle class="ring outer" r="125"/><circle class="ring" r="85"/><circle class="ring" r="48"/><path class="spoke" d="M-142 0H142M0 -142V142"/><circle r="3" fill="#c9a7ff"/>
- <g class="scanner"><path d="M0 0 L0 -135 A135 135 0 0 1 135 0 Z" fill="url(#scanFade)"/><path d="M0 0V-134" stroke="#cda1ff" stroke-width="1.4" opacity=".8"/></g>
+ <g class="scanner"><g class="trail">${trail()}</g><path d="M0 0V-134" stroke="#cda1ff" stroke-width="1.4" opacity=".85"/>
+ <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="12s" repeatCount="indefinite"/></g>
  <g class="vector-dots" id="radarDots"></g><circle class="blip" cx="55" cy="-56" r="3"/><circle class="blip" cx="-64" cy="31" r="2"/></g></svg>`;
 const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','il y a 7 min']];
 
@@ -224,10 +236,11 @@ function show(page) {
   if (page === 'home') {
     lower.className = 'bottom-grid';
     lower.innerHTML =
-      `<section class="module"><div class="module-header"><span>[ VECTOR FIELD / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>${radarSvg}</section>` +
+      `<section class="module"><div class="module-header"><span>[ VECTOR FIELD / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>${radarSvg()}</section>` +
       `<section class="module"><div class="module-header"><span>RÉSEAU</span><span>SIMULATION</span></div><div class="stack">` +
       network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><b class="${c || ''}">${v}</b></div>`).join('') + `</div></section>`;
     fillRadar();
+    syncSweep();
   } else {
     lower.className = 'bottom-grid single';
     lower.innerHTML = `<section class="module"><div class="placeholder"><strong>${d.title}</strong><span>${d.placeholder}</span></div></section>`;
@@ -235,6 +248,10 @@ function show(page) {
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.page === page)));
   workspace.classList.remove('enter'); void workspace.offsetWidth; workspace.classList.add('enter');
   typeLine(d.breadcrumb);
+}
+/* SMIL animations ignore CSS animation-play-state: pause them explicitly. */
+function syncSweep() {
+  document.querySelectorAll('svg.sensor').forEach(s => (paused || reduced) ? s.pauseAnimations() : s.unpauseAnimations());
 }
 function fillRadar() {
   const g = el('radarDots'); if (!g) return;
@@ -298,7 +315,7 @@ document.querySelectorAll('[data-wifi]').forEach(b => b.addEventListener('click'
 document.querySelectorAll('[data-battery]').forEach(b => b.addEventListener('click', () => setBattery(b.dataset.battery)));
 el('replay').addEventListener('click', () => show(active));
 el('pause').addEventListener('click', () => {
-  paused = !paused; panel.classList.toggle('paused', paused);
+  paused = !paused; panel.classList.toggle('paused', paused); syncSweep();
   el('pause').textContent = paused ? '▶ Reprendre' : 'Ⅱ Pause'; el('pause').setAttribute('aria-pressed', String(paused));
 });
 
