@@ -32,6 +32,9 @@ void meshcore_workspace_set_identity(lv_obj_t *workspace, const char *name);
 /* Home cards: frequency (MHz), spreading factor, coding rate and bandwidth
  * (kHz) of the radio configuration; NULL shows "—". Other pages ignore it. */
 void meshcore_workspace_set_radio(lv_obj_t *workspace, const meshcore_radio_config_t *radio);
+/* Messages cards: channels, unread direct messages and known room servers;
+ * a negative value shows "—". Other pages ignore it. */
+void meshcore_workspace_set_messages(lv_obj_t *workspace, int channels, int unread, int rooms);
 /* Card texts, also used by tests: output holds at least 12 bytes. */
 void meshcore_workspace_format_frequency(uint32_t hz, char output[12]);
 void meshcore_workspace_format_bandwidth(uint32_t hz, char output[12]);

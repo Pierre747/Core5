@@ -522,13 +522,20 @@ static void test_activity(void)
     CHECK(meshcore_model_heard_type_within(&model, MESHCORE_NODE_REPEATER, 5000, 10000) == 1);
     CHECK(meshcore_model_heard_type_within(&model, MESHCORE_NODE_REPEATER, 9000, 10000) == 2);
     CHECK(meshcore_model_heard_type_within(&model, MESHCORE_NODE_ROOM, 9000, 10000) == 0);
+    unsigned int channels = 9;
+    CHECK(!meshcore_model_channel_count(&model, &channels) && channels == 9);
+    revision = meshcore_model_revision(&model);
+    CHECK(meshcore_model_set_channel_count(&model, 3) && meshcore_model_channel_count(&model, &channels) && channels == 3);
+    CHECK(meshcore_model_set_channel_count(&model, 3) && meshcore_model_revision(&model) == revision + 1);
     meshcore_model_clear(&model);
     CHECK(!meshcore_model_now(&model, &t) && !meshcore_model_self_advert(&model, &t) && meshcore_model_unread(&model) == 0);
+    CHECK(!meshcore_model_channel_count(&model, &channels));
 
     /* Simulation: clock in the model, two unread messages, own adverts. */
     meshcore_sim_t sim;
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 4));
     CHECK(meshcore_model_now(&model, &t) && t == 0 && meshcore_model_unread(&model) == 2);
+    CHECK(meshcore_model_channel_count(&model, &channels) && channels == 2);
     CHECK(meshcore_model_self_advert(&model, &t) && 0U - t == 7U * 60000U);
     meshcore_sim_advance(&sim, 8U * 60000U);
     CHECK(meshcore_model_self_advert(&model, &t) && t == 8U * 60000U);
@@ -538,6 +545,7 @@ static void test_activity(void)
     CHECK(meshcore_model_unread(&model) > 2); /* messages kept arriving */
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_INCOMPLETE, 4));
     CHECK(!meshcore_model_self_advert(&model, &t) && meshcore_model_unread(&model) == 0);
+    CHECK(!meshcore_model_channel_count(&model, &channels)); /* scenario G: unknown */
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_RECONNECT, 4));
     CHECK(!meshcore_model_self_advert(&model, &t));
     meshcore_sim_advance(&sim, 8000); /* connected at 8 s: announces itself */

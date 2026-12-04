@@ -23,9 +23,9 @@ static const page_t pages[] = {
      {"—", "—", "—", "—"},
      {"MHz", NULL, NULL, "kHz"}},
     {"02 / MESSAGES", "NETWORK / MESSAGES", "MESSAGES", "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED", 3,
-     {"LINK TYPE", "RADIO STATUS", "DATA SOURCE"},
-     {"MESH", "OFFLINE", "DEMO"},
-     {NULL}},
+     {"CHANNELS", "DM", "ROOM"},
+     {"—", "—", "—"},
+     {NULL, "non lus", NULL}},
     {"03 / CONTACTS", "NETWORK / CONTACTS", "CONTACTS", "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED", 3,
      {"NETWORK MODE", "RADIO STATUS", "DATA SOURCE"},
      {"MESH", "OFFLINE", "DEMO"},
@@ -39,6 +39,7 @@ static const page_t pages[] = {
      {"PURPLE", "AMBIENT", "INDUSTRIAL"},
      {NULL}}};
 #define RADIO_PAGE 0U
+#define MESSAGES_PAGE 1U
 typedef struct {
     lv_obj_t *root, *body, *radar, *title, *description, *typed, *cursor, *signal;
     lv_obj_t *section, *secure, *divider, *status;
@@ -118,7 +119,8 @@ static void layout(workspace_t *s)
             lv_text_get_size(&size, lv_label_get_text(val), lv_obj_get_style_text_font(val, 0),
                              lv_obj_get_style_text_letter_space(val, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             lv_obj_set_pos(unit, 27 + size.x + 8, 55);
-            lv_obj_set_hidden(unit, s->compact);
+            /* No unit after an unknown value, nor on narrow compact cards. */
+            lv_obj_set_hidden(unit, s->compact || strcmp(lv_label_get_text(val), "—") == 0);
         }
     }
     int32_t body_y = cards_y + card_h + (s->compact ? 14 : 27);
@@ -578,6 +580,20 @@ void meshcore_workspace_set_active(lv_obj_t *root, bool active)
     s->active = active;
     meshcore_radar_set_active(s->radar, active);
 }
+/* Shared by the radio and messages setters: update texts, re-place units. */
+static void set_card_texts(workspace_t *s, char text[][12])
+{
+    bool changed = false;
+    for (unsigned int i = 0; i < s->card_count; ++i) {
+        lv_obj_t *value = lv_obj_get_child(s->cards[i], 1);
+        if (strcmp(lv_label_get_text(value), text[i]) != 0) {
+            lv_label_set_text(value, text[i]); /* copied by LVGL */
+            changed = true;
+        }
+    }
+    if (changed && lv_obj_get_width(s->root) > 0)
+        layout(s); /* units follow the value width */
+}
 /* "869.618": MHz with kHz resolution. */
 void meshcore_workspace_format_frequency(uint32_t hz, char out[12])
 {
@@ -609,16 +625,22 @@ void meshcore_workspace_set_radio(lv_obj_t *root, const meshcore_radio_config_t 
         for (unsigned int i = 0; i < MAX_CARDS; ++i)
             snprintf(text[i], sizeof(text[i]), "—");
     }
-    bool changed = false;
-    for (unsigned int i = 0; i < s->card_count; ++i) {
-        lv_obj_t *value = lv_obj_get_child(s->cards[i], 1);
-        if (strcmp(lv_label_get_text(value), text[i]) != 0) {
-            lv_label_set_text(value, text[i]); /* copied by LVGL */
-            changed = true;
-        }
+    set_card_texts(s, text);
+}
+void meshcore_workspace_set_messages(lv_obj_t *root, int channels, int unread, int rooms)
+{
+    workspace_t *s = state(root);
+    if (!s || s->page != MESSAGES_PAGE)
+        return;
+    char text[MAX_CARDS][12];
+    const int values[3] = {channels, unread, rooms};
+    for (unsigned int i = 0; i < 3; ++i) {
+        if (values[i] < 0)
+            snprintf(text[i], sizeof(text[i]), "—");
+        else
+            snprintf(text[i], sizeof(text[i]), "%d", values[i] > 99999 ? 99999 : values[i]);
     }
-    if (changed && lv_obj_get_width(s->root) > 0)
-        layout(s); /* units follow the value width */
+    set_card_texts(s, text);
 }
 void meshcore_workspace_set_identity(lv_obj_t *root, const char *name)
 {

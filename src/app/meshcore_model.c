@@ -391,6 +391,18 @@ bool meshcore_model_set_self_advert(meshcore_model_t *m, uint32_t time_ms)
     return true;
 }
 
+bool meshcore_model_set_channel_count(meshcore_model_t *m, uint8_t channels)
+{
+    if (!writable(m))
+        return false;
+    if (!m->has_channels || m->channels != channels) {
+        m->channels = channels;
+        m->has_channels = true;
+        notify(m);
+    }
+    return true;
+}
+
 bool meshcore_model_mark_read(meshcore_model_t *m)
 {
     if (!writable(m))
@@ -464,6 +476,14 @@ bool meshcore_model_self_advert(const meshcore_model_t *m, uint32_t *time_ms)
 }
 
 unsigned int meshcore_model_unread(const meshcore_model_t *m) { return m ? m->unread : 0U; }
+
+bool meshcore_model_channel_count(const meshcore_model_t *m, unsigned int *channels)
+{
+    if (m == NULL || !m->has_channels || channels == NULL)
+        return false;
+    *channels = m->channels;
+    return true;
+}
 
 size_t meshcore_model_heard_type_within(const meshcore_model_t *m, meshcore_node_type_t type, uint32_t window_ms,
                                         uint32_t now_ms)

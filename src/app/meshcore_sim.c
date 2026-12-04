@@ -308,6 +308,8 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
     meshcore_model_set_time(model, s->clock_ms);
     meshcore_model_set_simulated(model, true);
     meshcore_model_set_self_name(model, p->incomplete ? "" : "T5 Démo");
+    if (!p->incomplete)
+        meshcore_model_set_channel_count(model, 2); /* public channel + one private */
     if (p->radio && p->link == MESHCORE_LINK_CONNECTED)
         set_radio(s);
     /* Initial roster heard in the past; clock 0 makes ages wrap, on purpose. */

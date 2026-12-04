@@ -192,6 +192,8 @@ static void check_radio(lv_obj_t *parent)
     lv_obj_t *w = meshcore_workspace_create(parent, 0);
     CHECK(w);
     lv_obj_update_layout(w);
+    meshcore_workspace_set_messages(w, 1, 2, 3); /* not the Messages page: ignored */
+    CHECK(!find_text(w, "CHANNELS"));
     lv_obj_t *card = lv_obj_get_parent(find_text(w, "BANDWIDTH"));
     lv_obj_t *value = lv_obj_get_child(card, 1), *unit = lv_obj_get_child(card, 3);
     CHECK(strcmp(lv_label_get_text(value), "—") == 0 && strcmp(lv_label_get_text(unit), "kHz") == 0);
@@ -231,7 +233,24 @@ static void check_radio(lv_obj_t *parent)
     CHECK(other);
     radio.spreading_factor = 8;
     meshcore_workspace_set_radio(other, &radio);
-    CHECK(find_text(other, "MESH") && !find_text(other, "SF8") && !find_text(other, "BANDWIDTH"));
+    CHECK(find_text(other, "CHANNELS") && find_text(other, "DM") && find_text(other, "ROOM"));
+    CHECK(!find_text(other, "SF8") && !find_text(other, "BANDWIDTH"));
+    /* Messages cards: counts, "non lus" after the DM count, hidden when unknown. */
+    lv_obj_update_layout(other);
+    lv_obj_t *dm = lv_obj_get_parent(find_text(other, "DM"));
+    lv_obj_t *dm_value = lv_obj_get_child(dm, 1), *dm_unit = lv_obj_get_child(dm, 3);
+    CHECK(strcmp(lv_label_get_text(dm_value), "—") == 0 && lv_obj_is_hidden(dm_unit));
+    meshcore_workspace_set_messages(other, 2, 5, 1);
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "CHANNELS")), 1)), "2") == 0);
+    CHECK(strcmp(lv_label_get_text(dm_value), "5") == 0 && strcmp(lv_label_get_text(dm_unit), "non lus") == 0);
+    CHECK(!lv_obj_is_hidden(dm_unit));
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "ROOM")), 1)), "1") == 0);
+    lv_obj_update_layout(other);
+    for (uint32_t k = 0; k < lv_obj_get_child_count(dm); ++k)
+        check_inside(lv_obj_get_child(dm, (int32_t)k), dm);
+    meshcore_workspace_set_messages(other, -1, 123456, -1);
+    CHECK(strcmp(lv_label_get_text(dm_value), "99999") == 0);
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "ROOM")), 1)), "—") == 0);
     meshcore_workspace_snapshot_t s;
     CHECK(meshcore_workspace_snapshot(other, &s) && s.card_count == 3);
     lv_obj_delete(other);

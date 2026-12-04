@@ -72,6 +72,17 @@ invalide s'affiche « — ». L'écran Options écrira cette configuration ; en
 attendant, la simulation fournit le préréglage EU/UK Narrow
 (869.618 MHz, SF8, 4/8, 62.5 kHz).
 
+## Encadrés de la page Messages
+
+| Encadré | Contenu |
+| --- | --- |
+| CHANNELS | Nombre de canaux configurés, canal public compris |
+| DM | Messages directs non lus (seuls les messages directs sont modélisés pour l'instant) |
+| ROOM | Nombre de salons (room servers) connus |
+
+Valeur inconnue : « — », sans unité. La simulation déclare deux canaux (sauf
+le scénario G).
+
 ## Identité et panneau RÉSEAU
 
 En haut à droite de chaque page, « SECURE DATA LINK » laisse place au nom du

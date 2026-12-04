@@ -129,6 +129,8 @@ struct meshcore_model {
     uint32_t self_advert_ms;  /* last advert sent by this node */
     bool has_self_advert;
     uint16_t unread;          /* received messages not yet read */
+    uint8_t channels;         /* configured channels, public one included */
+    bool has_channels;
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
     uint32_t heard_counter;
@@ -170,6 +172,8 @@ bool meshcore_model_heard_node(meshcore_model_t *model, const meshcore_node_t *n
 bool meshcore_model_set_time(meshcore_model_t *model, uint32_t now_ms);
 /* This node announced itself at time_ms. */
 bool meshcore_model_set_self_advert(meshcore_model_t *model, uint32_t time_ms);
+/* Number of configured channels, public channel included. */
+bool meshcore_model_set_channel_count(meshcore_model_t *model, uint8_t channels);
 /* Clears the unread counter (the Messages screen will call it). */
 bool meshcore_model_mark_read(meshcore_model_t *model);
 /* Records a message event about a known or unknown node (key may be NULL).
@@ -197,6 +201,8 @@ bool meshcore_model_now(const meshcore_model_t *model, uint32_t *now_ms);
 /* False if this node never announced itself. */
 bool meshcore_model_self_advert(const meshcore_model_t *model, uint32_t *time_ms);
 unsigned int meshcore_model_unread(const meshcore_model_t *model);
+/* False while the channel count is unknown. */
+bool meshcore_model_channel_count(const meshcore_model_t *model, unsigned int *channels);
 /* Nodes heard within window_ms whose type is type. */
 size_t meshcore_model_heard_type_within(const meshcore_model_t *model, meshcore_node_type_t type, uint32_t window_ms,
                                         uint32_t now_ms);

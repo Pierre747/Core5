@@ -138,6 +138,18 @@ static void test_binding(int32_t width, int32_t height)
     /* Identity and network panel follow the model too. */
     CHECK(meshcore_model_set_self_name(&model, "T5 Démo") && find_text(home, "T5 Démo • MESHCORE"));
     CHECK(meshcore_model_set_time(&model, 120000) && find_text(home, "jamais"));
+    /* Messages page: channels, unread DMs and room servers. */
+    lv_obj_t *messages = lv_obj_get_child(lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MESSAGES), 0);
+    meshcore_node_t room;
+    memset(&room, 0, sizeof(room));
+    room.key[0] = 2;
+    room.type = MESHCORE_NODE_ROOM;
+    CHECK(meshcore_model_set_channel_count(&model, 2) && meshcore_model_heard_node(&model, &room));
+    uint8_t sender[MESHCORE_MODEL_KEY_PREFIX] = {2};
+    CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_RECEIVED, sender, 120000));
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "CHANNELS")), 1)), "2") == 0);
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "DM")), 1)), "1") == 0);
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "ROOM")), 1)), "1") == 0);
     meshcore_workspace_snapshot_t ws;
     CHECK(meshcore_workspace_snapshot(home, &ws) && ws.link == MESHCORE_LINK_CONNECTED && ws.announce < 1000);
     for (unsigned int page = 0; page < MESHCORE_TAB_COUNT; ++page) {
