@@ -32,7 +32,7 @@ static void text(lv_layer_t *layer, const char *value, int32_t x, int32_t y, int
 }
 struct meshcore_chrome {
     lv_obj_t *navigation;
-    meshcore_model_t *model; /* borrowed; may be NULL */
+    const meshcore_model_t *model; /* borrowed; may be NULL */
     meshcore_device_status_t shown;
 };
 static int32_t top_height(lv_obj_t *nav) { return meshcore_ui_compact(nav) ? 52 : 73; }
@@ -43,11 +43,12 @@ static void invalidate_status(meshcore_chrome_t *c)
     band.y2 = band.y1 + top_height(c->navigation) - 1;
     lv_obj_invalidate_area(c->navigation, &band);
 }
-/* Model listener: redraw the top band only when a shown value changed. */
-static void model_changed(const meshcore_model_t *model, void *user_data)
+/* Redraw the top band only when a shown value changed. */
+void meshcore_chrome_refresh(meshcore_chrome_t *c)
 {
-    meshcore_chrome_t *c = user_data;
-    const meshcore_device_status_t *device = meshcore_model_device(model);
+    if (c == NULL || c->model == NULL)
+        return;
+    const meshcore_device_status_t *device = meshcore_model_device(c->model);
     if (meshcore_model_device_equal(device, &c->shown))
         return;
     c->shown = *device;
@@ -190,11 +191,8 @@ static void chrome_event(lv_event_t *e)
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_DRAW_POST)
         draw_chrome(e, c);
-    else if (code == LV_EVENT_DELETE) {
-        if (c->model)
-            meshcore_model_unsubscribe(c->model, model_changed, c);
+    else if (code == LV_EVENT_DELETE)
         lv_free(c);
-    }
 }
 meshcore_chrome_t *meshcore_chrome_attach(lv_obj_t *navigation)
 {
@@ -210,16 +208,12 @@ meshcore_chrome_t *meshcore_chrome_attach(lv_obj_t *navigation)
     }
     return c;
 }
-bool meshcore_chrome_bind_model(meshcore_chrome_t *c, meshcore_model_t *model)
+bool meshcore_chrome_bind_model(meshcore_chrome_t *c, const meshcore_model_t *model)
 {
     if (!c)
         return false;
     if (model == c->model)
         return true;
-    if (model && !meshcore_model_subscribe(model, model_changed, c))
-        return false;
-    if (c->model)
-        meshcore_model_unsubscribe(c->model, model_changed, c);
     c->model = model;
     if (model)
         c->shown = *meshcore_model_device(model);

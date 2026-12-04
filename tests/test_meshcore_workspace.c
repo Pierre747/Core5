@@ -11,7 +11,7 @@ static void advance(uint32_t ms)
     }
 }
 /* Areas that must stay untouched once the entrance has settled. */
-static lv_area_t quiet[5];
+static lv_area_t quiet[6];
 static unsigned int quiet_count, invalidations;
 static bool measuring;
 static void check_invalidation(lv_event_t *e)
@@ -55,14 +55,70 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     watch(lv_obj_get_parent(find_text(w, "OPERATING FREQUENCY")));
     watch(lv_obj_get_parent(find_text(w, "SPREADING FACTOR")));
     watch(lv_obj_get_parent(find_text(w, "CODING RATE")));
+    /* No module: the indicator is static, only the cursor blinks. */
+    lv_obj_t *status = find_text(w, "AUCUN MODULE");
+    CHECK(status != NULL && s.link == MESHCORE_LINK_DISCONNECTED && s.announce == 1000);
+    lv_obj_t *signal = lv_obj_get_parent(status);
+    watch(signal);
     lv_display_add_event_cb(display, check_invalidation, LV_EVENT_INVALIDATE_AREA, NULL);
     invalidations = 0;
     measuring = true;
     advance(3000);
     measuring = false;
-    /* The status signal keeps animating: it is still invalidated. */
+    CHECK(invalidations > 0 && invalidations < 20);
+
+    /* Connected: a burst, then permanent waves; still nothing else redrawn. */
+    --quiet_count; /* the signal may animate now */
+    meshcore_workspace_set_link(w, MESHCORE_LINK_CONNECTED);
+    CHECK(strcmp(lv_label_get_text(status), "MODULE CONNECTÉ") == 0);
+    lv_obj_update_layout(w);
+    check_inside(status, signal);
+    check_inside(signal, w);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.link == MESHCORE_LINK_CONNECTED && s.announce == 0);
+    advance(600);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.announce >= 450 && s.announce <= 550);
+    advance(600);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.announce == 1000);
+    meshcore_workspace_set_link(w, MESHCORE_LINK_CONNECTED); /* same state: no new burst */
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.announce == 1000);
+    invalidations = 0;
+    measuring = true;
+    advance(3000);
+    measuring = false;
     CHECK(invalidations > 100);
     CHECK(meshcore_workspace_snapshot(w, &s) && s.settled && s.running);
+
+    /* Connecting animates; an error is static; invalid states are ignored. */
+    meshcore_workspace_set_link(w, MESHCORE_LINK_CONNECTING);
+    CHECK(strcmp(lv_label_get_text(status), "CONNEXION EN COURS…") == 0);
+    lv_obj_update_layout(w);
+    check_inside(status, signal);
+    check_inside(signal, w);
+    /* One line, and the indicator keeps the page's right margin. */
+    CHECK(lv_obj_get_height(status) <= lv_font_get_line_height(lv_obj_get_style_text_font(status, 0)) + 2);
+    lv_area_t sig, page;
+    lv_obj_get_coords(signal, &sig);
+    lv_obj_get_coords(w, &page);
+    CHECK(sig.x2 <= page.x2 - 52 + 1);
+    invalidations = 0;
+    measuring = true;
+    advance(1000);
+    measuring = false;
+    CHECK(invalidations > 30);
+    meshcore_workspace_set_link(w, MESHCORE_LINK_ERROR);
+    CHECK(strcmp(lv_label_get_text(status), "ERREUR MODULE") == 0);
+    meshcore_workspace_set_link(w, (meshcore_link_state_t)9);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.link == MESHCORE_LINK_ERROR);
+    lv_obj_update_layout(w);
+    watch(signal);
+    advance(16); /* let the label change land outside the measurement */
+    invalidations = 0;
+    measuring = true;
+    advance(2000);
+    measuring = false;
+    CHECK(invalidations < 10);
+    --quiet_count;
+    meshcore_workspace_set_link(w, MESHCORE_LINK_CONNECTED);
     advance(525);
     bool phase = s.cursor_visible;
     CHECK(meshcore_workspace_snapshot(w, &s) && s.cursor_visible != phase);

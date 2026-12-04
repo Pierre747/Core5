@@ -27,7 +27,7 @@ static void check_layout(int32_t width, int32_t height)
         CHECK(title);
         CHECK(lv_obj_get_style_text_font(title, 0) == meshcore_typography_hero(width < 640));
         CHECK(lv_color_eq(lv_obj_get_style_text_color(title, 0), lv_color_hex(0xF3EFFF)));
-        CHECK(find_text(home, "SCAN ACTIVE") && find_text(home, "OPERATING FREQUENCY"));
+        CHECK(find_text(home, "AUCUN MODULE") && find_text(home, "OPERATING FREQUENCY"));
         CHECK(find_text(home, "SPREADING FACTOR") && find_text(home, "CODING RATE"));
         CHECK(find_text(home, "NODE TELEMETRY") && find_text(home, "LoRa / MESH"));
         lv_obj_t *radar = meshcore_home_get_radar(home);

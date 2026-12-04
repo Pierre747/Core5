@@ -1,6 +1,7 @@
 #ifndef MESHCORE_WORKSPACE_H
 #define MESHCORE_WORKSPACE_H
 #include "lvgl/lvgl.h"
+#include "app/meshcore_model.h"
 /* Parent-owned workspace; fixed-size animation state and one paused timer.
  * UI thread only. Object user_data is reserved. Delete the workspace or parent,
  * not its structural children. Body is a borrowed container for caller content. */
@@ -16,7 +17,13 @@ typedef struct {
     uint8_t typed_characters;
     bool running;
     bool settled; /* Entrance complete; only cursor and status signal animate. */
+    meshcore_link_state_t link; /* radio module state shown by the signal */
+    uint16_t announce;          /* 0..1000 connection burst, 1000 when over */
     bool cursor_visible;
 } meshcore_workspace_snapshot_t;
+/* Radio module indicator: "AUCUN MODULE" (static), "CONNEXION EN COURS…"
+ * (spinner), "MODULE CONNECTÉ" (burst, then permanent waves) or
+ * "ERREUR MODULE" (static). Starts with no module. */
+void meshcore_workspace_set_link(lv_obj_t *workspace, meshcore_link_state_t link);
 bool meshcore_workspace_snapshot(lv_obj_t *workspace, meshcore_workspace_snapshot_t *output);
 #endif

@@ -2,8 +2,8 @@
 
 Étape B1 de l'audit UX/UI de l'Accueil. Ce module fournit l'état applicatif
 que l'interface consommera, et un fournisseur de simulation reproductible.
-Seule la barre d'état est branchée sur le modèle pour l'instant : l'Accueil
-affiche encore les valeurs de la V3. Aucune donnée radio réelle n'est lue.
+La barre d'état et l'indicateur du module sont branchés sur le modèle ; le
+reste de l'Accueil affiche encore les valeurs de la V3. Aucune donnée radio réelle n'est lue.
 
 ## Organisation
 
@@ -61,6 +61,22 @@ scénario C est branché, en charge puis plein ; le scénario D commence à 18 %
 ni heure, ni Wi-Fi, ni batterie). Le pied de page continue d'indiquer que les
 données sont fictives. Le pilote `src/ui/meshcore_sim_driver.c` fait avancer la
 simulation toutes les 250 ms depuis un minuteur LVGL.
+
+## Indicateur du module radio
+
+Sur chaque page, l'ancien indicateur `SCAN ACTIVE` montre l'état de la liaison
+avec le module radio branché sur le Tab5 (M5Stack Unit C6L, SX1262 + ESP32-C6) :
+
+| État du modèle | Libellé | Animation |
+| --- | --- | --- |
+| Déconnecté | AUCUN MODULE | Aucune, point gris (rien n'est redessiné) |
+| Connexion | CONNEXION EN COURS… | Arc tournant (1 s par tour), point qui respire |
+| Connecté | MODULE CONNECTÉ | Annonce de 1,2 s (anneau qui s'élargit), puis les deux ondes permanentes de la V3 |
+| Erreur | ERREUR MODULE | Aucune, point rouge |
+
+L'annonce ne se rejoue pas en changeant de page : elle part du moment où la
+liaison s'établit. La navigation est seule abonnée au modèle et relaie l'état
+aux cinq pages et à la barre d'état.
 
 Seuils provisoires de fraîcheur : **récent** sous 30 minutes, **inactif**
 jusqu'à 24 heures, **périmé** au-delà. Ils sont à valider avec l'écran Contacts.

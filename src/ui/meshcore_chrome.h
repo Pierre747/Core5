@@ -7,9 +7,10 @@
 typedef struct meshcore_chrome meshcore_chrome_t;
 /* Owned by the navigation and freed with it; NULL on failure. */
 meshcore_chrome_t *meshcore_chrome_attach(lv_obj_t *navigation);
-/* Borrows model (NULL: show unknown values) and redraws the top bar when its
- * device status changes. The model must outlive the binding: bind NULL or
- * delete the navigation first. False if the model has no free listener. */
-bool meshcore_chrome_bind_model(meshcore_chrome_t *chrome, meshcore_model_t *model);
+/* Borrows model (NULL: show unknown values). The owner forwards model
+ * changes with meshcore_chrome_refresh(), which redraws the top bar only
+ * when its device status changed. */
+bool meshcore_chrome_bind_model(meshcore_chrome_t *chrome, const meshcore_model_t *model);
+void meshcore_chrome_refresh(meshcore_chrome_t *chrome);
 bool meshcore_chrome_style_button(lv_obj_t *button, unsigned int index);
 #endif

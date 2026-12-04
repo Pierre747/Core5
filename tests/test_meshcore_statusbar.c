@@ -3,13 +3,14 @@
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_statusbar.h"
 #include "ui/meshcore_sim_driver.h"
+#include "ui/meshcore_workspace.h"
 #include "app/meshcore_sim.h"
 
 static uint32_t now;
 static uint32_t clock_now(void) { return now; }
 static meshcore_model_t model, other;
 static lv_area_t band;
-static unsigned int invalidations, outside;
+static unsigned int invalidations, outside, in_band;
 static void count_invalidation(lv_event_t *e)
 {
     const lv_area_t *a = lv_event_get_param(e);
@@ -17,6 +18,8 @@ static void count_invalidation(lv_event_t *e)
     ++invalidations;
     if (a->y1 < band.y1 || a->y2 > band.y2)
         ++outside;
+    if (a->y1 <= band.y2)
+        ++in_band;
 }
 static void ignore(const meshcore_model_t *m, void *user_data)
 {
@@ -118,23 +121,37 @@ static void test_binding(int32_t width, int32_t height)
     d.minute = 33;
     CHECK(meshcore_model_set_device(&model, &d));
     CHECK(invalidations > 0 && outside == 0);
-    /* Radio data that the bar does not show: no redraw from the bar. */
+    /* Radio data that nothing shows yet: no redraw at all. */
     invalidations = 0;
     meshcore_node_t n;
     memset(&n, 0, sizeof(n));
     n.key[0] = 1;
     CHECK(meshcore_model_heard_node(&model, &n));
-    CHECK(meshcore_model_set_link(&model, MESHCORE_LINK_CONNECTED, 1));
     CHECK(invalidations == 0);
+    /* Module link: the page indicator changes, never the top band. */
+    lv_obj_t *home = meshcore_navigation_get_home(nav);
+    CHECK(find_text(home, "AUCUN MODULE") != NULL);
+    invalidations = in_band = 0;
+    CHECK(meshcore_model_set_link(&model, MESHCORE_LINK_CONNECTED, 1));
+    CHECK(invalidations > 0 && in_band == 0);
+    CHECK(find_text(home, "MODULE CONNECTÉ") != NULL);
+    meshcore_workspace_snapshot_t ws;
+    CHECK(meshcore_workspace_snapshot(home, &ws) && ws.link == MESHCORE_LINK_CONNECTED && ws.announce < 1000);
+    for (unsigned int page = 0; page < MESHCORE_TAB_COUNT; ++page) {
+        lv_obj_t *workspace = lv_obj_get_child(lv_obj_get_child(lv_tabview_get_content(nav), (int32_t)page), 0);
+        CHECK(meshcore_workspace_snapshot(workspace, &ws) && ws.link == MESHCORE_LINK_CONNECTED);
+    }
 
     /* Rebinding moves the listener; the old model no longer redraws. */
     CHECK(meshcore_navigation_bind_model(nav, &other));
-    invalidations = 0;
+    CHECK(find_text(home, "AUCUN MODULE") != NULL); /* other model: no module */
+    invalidations = outside = 0;
     d.minute = 34;
     CHECK(meshcore_model_set_device(&model, &d));
     CHECK(invalidations == 0);
     CHECK(meshcore_model_set_device(&other, &d) && invalidations > 0 && outside == 0);
     CHECK(meshcore_navigation_bind_model(nav, NULL));
+    CHECK(find_text(home, "AUCUN MODULE") != NULL); /* unbound: no module known */
     invalidations = 0;
     d.minute = 35;
     CHECK(meshcore_model_set_device(&other, &d) && invalidations == 0);

@@ -11,6 +11,7 @@
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
     meshcore_chrome_t *chrome; /* owned by the navigation object */
+    meshcore_model_t *model;   /* borrowed, single subscription */
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -34,6 +35,16 @@ static void sync(lv_obj_t *navigation)
         meshcore_workspace_set_active(s->pages[i],
                                       i == active && s->pages[i] && lv_obj_is_visible(s->pages[i]));
 }
+/* One listener for the whole navigation: status bar and page indicators. */
+static void model_changed(const meshcore_model_t *model, void *user_data)
+{
+    navigation_t *s = lv_obj_get_user_data(user_data);
+    if (!s)
+        return;
+    meshcore_chrome_refresh(s->chrome);
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
+        meshcore_workspace_set_link(s->pages[i], meshcore_model_link(model));
+}
 static void page_deleted(lv_event_t *e)
 {
     if(lv_event_get_target(e) != lv_event_get_current_target(e)) return;
@@ -55,6 +66,8 @@ static void nav_event(lv_event_t *e)
         return;
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_DELETE) {
+        if (s->model)
+            meshcore_model_unsubscribe(s->model, model_changed, nav);
         lv_obj_set_user_data(nav, NULL);
         for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
             meshcore_workspace_set_active(s->pages[i], false);
@@ -75,7 +88,21 @@ static void content_event(lv_event_t *e)
 bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *model)
 {
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
-    return s != NULL && meshcore_chrome_bind_model(s->chrome, model);
+    if (s == NULL)
+        return false;
+    if (model == s->model)
+        return true;
+    /* Subscribe first: on failure the previous binding stays untouched. */
+    if (model && !meshcore_model_subscribe(model, model_changed, navigation))
+        return false;
+    if (s->model)
+        meshcore_model_unsubscribe(s->model, model_changed, navigation);
+    s->model = model;
+    meshcore_chrome_bind_model(s->chrome, model);
+    meshcore_link_state_t link = model ? meshcore_model_link(model) : MESHCORE_LINK_DISCONNECTED;
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
+        meshcore_workspace_set_link(s->pages[i], link);
+    return true;
 }
 bool meshcore_navigation_select(lv_obj_t *navigation, unsigned int index)
 {

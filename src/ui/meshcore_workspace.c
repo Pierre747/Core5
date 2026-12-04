@@ -6,7 +6,7 @@
 #include <string.h>
 
 typedef struct {
-    const char *section, *breadcrumb, *title, *description, *status;
+    const char *section, *breadcrumb, *title, *description;
     const char *labels[3];
     const char *values[3];
 } page_t;
@@ -14,35 +14,30 @@ static const page_t pages[] = {{"01 / SYSTEM BOARD",
                                 "NETWORK / OVERVIEW",
                                 "ACCUEIL",
                                 "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA",
-                                "SCAN ACTIVE",
                                 {"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE"},
                                 {"869.618", "SF8", "4/8"}},
                                {"02 / MESSAGES",
                                 "NETWORK / MESSAGES",
                                 "MESSAGES",
                                 "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED",
-                                "UI READY",
                                 {"LINK TYPE", "RADIO STATUS", "DATA SOURCE"},
                                 {"MESH", "OFFLINE", "DEMO"}},
                                {"03 / CONTACTS",
                                 "NETWORK / CONTACTS",
                                 "CONTACTS",
                                 "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED",
-                                "UI READY",
                                 {"NETWORK MODE", "RADIO STATUS", "DATA SOURCE"},
                                 {"MESH", "OFFLINE", "DEMO"}},
                                {"04 / TOPOLOGY SYSTEM",
                                 "NETWORK / MAP",
                                 "CARTE",
                                 "DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY",
-                                "MAP OFFLINE",
                                 {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
                                 {"MESH", "OFFLINE", "VECTOR"}},
                                {"05 / DEVICE CONTROL",
                                 "SYSTEM / SETTINGS",
                                 "OPTIONS",
                                 "INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES",
-                                "UI READY",
                                 {"COLOR PROFILE", "ANIMATION", "UI PROFILE"},
                                 {"PURPLE", "AMBIENT", "INDUSTRIAL"}}};
 typedef struct {
@@ -58,6 +53,9 @@ typedef struct {
     uint8_t typed_count;
     bool active, compact;
     bool settled;   /* Entrance finished: only the cursor and signal still animate. */
+    meshcore_link_state_t link; /* radio module, shown by the signal */
+    uint32_t link_since;        /* tick of the last link change */
+    int32_t signal_width;       /* applied width, before LVGL refreshes coords */
     bool cursor_on; /* Last applied cursor phase, to restyle only on change. */
 } workspace_t;
 static workspace_t *state(lv_obj_t *root) { return root == NULL ? NULL : lv_obj_get_user_data(root); }
@@ -91,7 +89,7 @@ static void layout(workspace_t *s)
     lv_obj_set_pos(s->typed, x, y + (s->compact ? 22 : 34));
     box(s->cursor, x, y + (s->compact ? 22 : 36), s->compact ? 6 : 9, s->compact ? 13 : 17);
     lv_obj_set_pos(s->title, x, y + (s->compact ? 47 : 63));
-    lv_obj_set_pos(s->signal, w - pad - (s->compact ? 120 : 132), y + (s->compact ? 79 : 93));
+    lv_obj_set_pos(s->signal, w - pad - s->signal_width, y + (s->compact ? 79 : 93));
     lv_obj_set_pos(s->description, x, y + 136);
     lv_obj_set_hidden(s->description, s->compact);
     int32_t cards_y = s->compact ? y + 108 : y + 185;
@@ -170,6 +168,28 @@ static void blink(workspace_t *s, bool force)
         lv_obj_set_style_bg_opa(s->cursor, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
 }
+static bool signal_animated(const workspace_t *s)
+{
+    return s->link == MESHCORE_LINK_CONNECTED || s->link == MESHCORE_LINK_CONNECTING;
+}
+static void place_signal(workspace_t *s)
+{
+    static const char *const texts[] = {"AUCUN MODULE", "CONNEXION EN COURS…", "MODULE CONNECTÉ", "ERREUR MODULE"};
+    static const uint32_t colors[] = {0x9D96B3, 0xCBB8EA, 0xCBB8EA, 0xFF9AA6};
+    unsigned int i = (unsigned int)s->link < 4U ? (unsigned int)s->link : 0U;
+    lv_label_set_text_static(s->status, texts[i]);
+    lv_obj_set_style_text_color(s->status, lv_color_hex(colors[i]), 0);
+    /* Measure the text itself: a content-sized label is capped by its parent. */
+    lv_point_t size;
+    lv_text_get_size(&size, texts[i], lv_obj_get_style_text_font(s->status, 0),
+                     lv_obj_get_style_text_letter_space(s->status, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_obj_set_width(s->status, size.x + 1);
+    s->signal_width = 38 + size.x + 5;
+    lv_obj_set_width(s->signal, s->signal_width);
+    lv_obj_invalidate(s->signal);
+    if (lv_obj_get_width(s->root) > 0)
+        layout(s);
+}
 static void update(workspace_t *s)
 {
     /* Restyling a whole subtree each tick invalidates it even when values do
@@ -177,7 +197,8 @@ static void update(workspace_t *s)
      * perpetual effects and leave the rest of the page untouched. */
     if (s->settled) {
         blink(s, false);
-        lv_obj_invalidate(s->signal);
+        if (signal_animated(s))
+            lv_obj_invalidate(s->signal);
         return;
     }
     const char *text = pages[s->page].breadcrumb;
@@ -217,15 +238,41 @@ static void timer(lv_timer_t *t)
     s->elapsed = lv_tick_get() - s->epoch;
     update(s);
 }
+/* Module indicator timings. */
+#define ANNOUNCE_MS 1200U /* burst when the module becomes connected */
+#define WAVE_MS 2800U     /* permanent waves while connected */
+#define SPIN_MS 1000U     /* spinner while connecting */
+static void draw_dot(lv_layer_t *layer, lv_point_t c, int32_t r, uint32_t color, lv_opa_t opa, bool glow)
+{
+    lv_draw_rect_dsc_t dot;
+    lv_draw_rect_dsc_init(&dot);
+    dot.radius = LV_RADIUS_CIRCLE;
+    dot.bg_color = lv_color_hex(color);
+    dot.bg_opa = opa;
+    if (glow) {
+        dot.shadow_color = lv_color_hex(0xAC6FFF);
+        dot.shadow_width = 14;
+        dot.shadow_opa = (lv_opa_t)(100U * opa / 255U);
+    }
+    lv_area_t b = {c.x - r, c.y - r, c.x + r - 1, c.y + r - 1};
+    lv_draw_rect(layer, &dot, &b);
+}
 static void draw_signal(lv_event_t *e)
 {
     workspace_t *s = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
+        lv_event_set_ext_draw_size(e, 18); /* room for the connection burst */
+        return;
+    }
+    if (lv_event_get_code(e) != LV_EVENT_DRAW_MAIN)
+        return;
     lv_layer_t *layer = lv_event_get_layer(e);
     if (layer == NULL)
         return;
     lv_area_t a;
     lv_obj_get_coords(s->signal, &a);
     lv_point_t center = {a.x1 + 24, a.y1 + 24};
+    uint32_t t = lv_tick_get() - s->link_since;
     lv_draw_arc_dsc_t arc;
     lv_draw_arc_dsc_init(&arc);
     arc.center = center;
@@ -233,24 +280,65 @@ static void draw_signal(lv_event_t *e)
     arc.end_angle = 360;
     arc.width = 1;
     arc.color = lv_color_hex(0xA66BFF);
-    for (unsigned int i = 0; i < 2; ++i) {
-        if (s->elapsed < 1400 * i)
-            continue;
-        uint32_t p = (s->elapsed - 1400 * i) % 2800;
-        uint32_t q = curve(p, 2800, 0, 0, .58f, 1);
-        arc.radius = (uint16_t)(4 + 23 * q / 1000);
-        arc.opa = (lv_opa_t)(p < 560 ? p * 204 / 560 : (2800 - p) * 204 / 2240);
+    switch (s->link) {
+    case MESHCORE_LINK_CONNECTED:
+        if (t < ANNOUNCE_MS) {
+            /* Announcement: one bright ring sweeping outwards. */
+            uint32_t q = curve(t, ANNOUNCE_MS, .2f, .75f, .25f, 1);
+            arc.radius = (uint16_t)(5 + 37 * q / 1000);
+            arc.width = (int32_t)(3 - 2 * q / 1000);
+            arc.color = lv_color_hex(0xD9B8FF);
+            arc.opa = (lv_opa_t)(255U * (1000U - q) / 1000U);
+            lv_draw_arc(layer, &arc);
+            draw_dot(layer, center, 4 + (int32_t)(3 * (1000U - q) / 1000U), 0xE2CCFF, LV_OPA_COVER, true);
+            return;
+        }
+        /* Then the permanent waves of the V3 indicator. */
+        for (unsigned int i = 0; i < 2; ++i) {
+            uint32_t since = t - ANNOUNCE_MS;
+            if (since < 1400 * i)
+                continue;
+            uint32_t p = (since - 1400 * i) % WAVE_MS;
+            uint32_t q = curve(p, WAVE_MS, 0, 0, .58f, 1);
+            arc.radius = (uint16_t)(4 + 23 * q / 1000);
+            arc.opa = (lv_opa_t)(p < 560 ? p * 204 / 560 : (WAVE_MS - p) * 204 / 2240);
+            lv_draw_arc(layer, &arc);
+        }
+        draw_dot(layer, center, 4, 0xC995FF, LV_OPA_COVER, true);
+        return;
+    case MESHCORE_LINK_CONNECTING: {
+        /* Transition: faint ring, rotating quarter arc, breathing dot. */
+        arc.radius = 12;
+        arc.opa = 60;
         lv_draw_arc(layer, &arc);
+        int32_t start = (int32_t)(t % SPIN_MS * 360U / SPIN_MS);
+        arc.start_angle = start;
+        arc.end_angle = start + 100;
+        arc.width = 2;
+        arc.rounded = 1;
+        arc.opa = LV_OPA_COVER;
+        lv_draw_arc(layer, &arc);
+        uint32_t phase = t % 1000U;
+        lv_opa_t breath = (lv_opa_t)(110U + 145U * (phase < 500U ? phase : 1000U - phase) / 500U);
+        draw_dot(layer, center, 4, 0xC995FF, breath, false);
+        return;
     }
-    lv_draw_rect_dsc_t dot;
-    lv_draw_rect_dsc_init(&dot);
-    dot.radius = LV_RADIUS_CIRCLE;
-    dot.bg_color = lv_color_hex(0xC995FF);
-    dot.shadow_color = lv_color_hex(0xAC6FFF);
-    dot.shadow_width = 14;
-    dot.shadow_opa = 100;
-    lv_area_t b = {center.x - 4, center.y - 4, center.x + 3, center.y + 3};
-    lv_draw_rect(layer, &dot, &b);
+    case MESHCORE_LINK_ERROR:
+        arc.radius = 12;
+        arc.color = lv_color_hex(0xFF7A8A);
+        arc.opa = 120;
+        lv_draw_arc(layer, &arc);
+        draw_dot(layer, center, 4, 0xFF7A8A, LV_OPA_COVER, false);
+        return;
+    default:
+        /* No module: quiet, static. */
+        arc.radius = 12;
+        arc.color = lv_color_hex(0x5C5070);
+        arc.opa = 90;
+        lv_draw_arc(layer, &arc);
+        draw_dot(layer, center, 4, 0x5C5070, LV_OPA_COVER, false);
+        return;
+    }
 }
 static void draw_card(lv_event_t *e)
 {
@@ -362,11 +450,15 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
     lv_obj_set_style_bg_color(s->divider, lv_color_hex(0x645077), 0);
     lv_obj_set_style_bg_opa(s->divider, 110, 0);
     lv_obj_set_style_bg_color(s->cursor, lv_color_hex(0xC59BFF), 0);
-    lv_obj_set_size(s->signal, s->compact ? 120 : 132, 48);
-    s->status = label(s->signal, pages[page].status, mono, 0xCBB8EA, s->compact ? 0 : 1);
-    if (s->status == NULL || lv_obj_add_event_cb(s->signal, draw_signal, LV_EVENT_DRAW_MAIN, s) == NULL)
+    s->signal_width = s->compact ? 120 : 132;
+    lv_obj_set_size(s->signal, s->signal_width, 48);
+    s->status = label(s->signal, "", mono, 0xCBB8EA, s->compact ? 0 : 1);
+    if (s->status == NULL || lv_obj_add_event_cb(s->signal, draw_signal, LV_EVENT_ALL, s) == NULL)
         goto fail;
+    lv_obj_refresh_ext_draw_size(s->signal);
     lv_obj_set_pos(s->status, 38, 17);
+    s->link = MESHCORE_LINK_DISCONNECTED;
+    s->link_since = lv_tick_get();
     static const char *const numbers[] = {"01", "02", "03"};
     for (unsigned int i = 0; i < 3; ++i) {
         s->slots[i] = meshcore_ui_panel(root);
@@ -409,6 +501,7 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
         goto fail;
     lv_timer_pause(s->timer);
     lv_obj_update_layout(root);
+    place_signal(s);
     layout(s);
     update(s);
     return root;
@@ -469,6 +562,15 @@ void meshcore_workspace_set_active(lv_obj_t *root, bool active)
     s->active = active;
     meshcore_radar_set_active(s->radar, active);
 }
+void meshcore_workspace_set_link(lv_obj_t *root, meshcore_link_state_t link)
+{
+    workspace_t *s = state(root);
+    if (!s || (unsigned int)link > (unsigned int)MESHCORE_LINK_ERROR || link == s->link)
+        return;
+    s->link = link;
+    s->link_since = lv_tick_get(); /* restarts the burst or the spinner */
+    place_signal(s);
+}
 bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *out)
 {
     workspace_t *s = state(root);
@@ -478,6 +580,12 @@ bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *
                                            .typed_characters = s->typed_count,
                                            .running = s->active,
                                            .settled = s->settled,
+                                           .link = s->link,
+                                           .announce = s->link != MESHCORE_LINK_CONNECTED ||
+                                                               lv_tick_get() - s->link_since >= ANNOUNCE_MS
+                                                           ? 1000
+                                                           : (uint16_t)((lv_tick_get() - s->link_since) * 1000U /
+                                                                        ANNOUNCE_MS),
                                            .cursor_visible = s->elapsed % 1050 < 525};
     memcpy(out->cards, s->progress, sizeof(out->cards));
     return true;
