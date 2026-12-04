@@ -1,6 +1,7 @@
 /* Data model and deterministic simulation: plain C, no LVGL. */
 #include "app/meshcore_model.h"
 #include "app/meshcore_sim.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -250,12 +251,14 @@ static void run(meshcore_sim_t *sim, uint32_t ms, uint32_t step)
         meshcore_sim_advance(sim, step < ms - t ? step : ms - t);
 }
 
+/* Events of the run only: the history loaded at start is stamped before
+ * clock 0, i.e. a negative signed time with these short runs. */
 static size_t count_events(const meshcore_model_t *m, meshcore_event_type_t type)
 {
     size_t count = 0;
     meshcore_event_t e;
     for (size_t i = 0; meshcore_model_event(m, i, &e); ++i)
-        count += e.type == type;
+        count += e.type == type && (int32_t)e.time_ms >= 0;
     return count;
 }
 static void check_nodes_valid(const meshcore_model_t *m)
@@ -507,9 +510,13 @@ static void test_activity(void)
     CHECK(meshcore_model_set_time(&model, 10000) && meshcore_model_revision(&model) == 2);
     CHECK(!meshcore_model_now(&model, NULL));
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX] = {1};
+    /* Unread messages come from conversations; bare events do not count. */
     CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_RECEIVED, key, 10000));
-    CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_SENT, key, 10000));
-    CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_RECEIVED, NULL, 10000));
+    CHECK(meshcore_model_unread(&model) == 0);
+    size_t dm = 9;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Alpha", key, 0, &dm) && dm == 0);
+    CHECK(meshcore_model_receive_message(&model, dm, NULL, "un", 1, 10000));
+    CHECK(meshcore_model_receive_message(&model, dm, NULL, "deux", -1, 10000));
     CHECK(meshcore_model_unread(&model) == 2);
     uint32_t revision = meshcore_model_revision(&model);
     CHECK(meshcore_model_mark_read(&model) && meshcore_model_unread(&model) == 0 && meshcore_model_revision(&model) == revision + 1);
@@ -555,6 +562,247 @@ static void test_activity(void)
     CHECK(meshcore_model_self_advert(&model, &t) && 0U - t == 7U * 60000U);
 }
 
+/* A listener that tries to send: nested writes must be refused. */
+static bool nested_send_result = true;
+static void sending_listener(const meshcore_model_t *m, void *user_data)
+{
+    (void)m;
+    nested_send_result = meshcore_model_send_message(user_data, 0, "boucle", 0, NULL);
+}
+
+static void fill(char *text, size_t bytes, char c)
+{
+    memset(text, c, bytes);
+    text[bytes] = '\0';
+}
+
+static void test_messages(void)
+{
+    meshcore_model_init(&model);
+    uint8_t alpha[MESHCORE_MODEL_KEY_PREFIX] = {1, 2}, salon[MESHCORE_MODEL_KEY_PREFIX] = {3},
+            zero[MESHCORE_MODEL_KEY_PREFIX] = {0};
+    size_t pub = 9, dm = 9, room = 9, extra = 0;
+    /* Conversations: valid names, a contact key for DM and room, no duplicates. */
+    CHECK(!meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "", NULL, 0, NULL));
+    CHECK(!meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "\xC3", NULL, 0, NULL));
+    CHECK(!meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Alpha", NULL, 0, NULL));
+    CHECK(!meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Alpha", zero, 0, NULL));
+    CHECK(!meshcore_model_add_conversation(&model, (meshcore_conversation_type_t)7, "Alpha", alpha, 0, NULL));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &pub) && pub == 0);
+    CHECK(!meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Autre", NULL, 0, NULL));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Alpha", alpha, 0, &dm) && dm == 1);
+    CHECK(!meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_ROOM, "Même clé", alpha, 0, NULL));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_ROOM, "Salon", salon, 0, &room) && room == 2);
+    CHECK(meshcore_model_conversation_count(&model) == 3 && meshcore_model_conversation(&model, 3) == NULL);
+    CHECK(meshcore_model_conversation_count_of(&model, MESHCORE_CONVERSATION_ROOM) == 1);
+    for (uint8_t ch = 1; meshcore_model_conversation_count(&model) < MESHCORE_MODEL_MAX_CONVERSATIONS; ++ch)
+        CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Canal", NULL, ch, &extra));
+    CHECK(!meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Canal", NULL, 200, NULL));
+
+    /* Reception: strict UTF-8, at most 160 bytes, sender required outside DMs. */
+    char text[MESHCORE_MODEL_TEXT_SIZE + 8];
+    CHECK(!meshcore_model_receive_message(&model, pub, NULL, "sans auteur", 1, 1000));
+    CHECK(!meshcore_model_receive_message(&model, pub, "Bravo", "", 1, 1000));
+    CHECK(!meshcore_model_receive_message(&model, pub, "Bravo", "ligne\nsuivante", 1, 1000));
+    CHECK(!meshcore_model_receive_message(&model, pub, "Bravo", "\xE9t\xE9", 1, 1000)); /* Latin-1 */
+    CHECK(!meshcore_model_receive_message(&model, pub, "Bravo", "ok", 256, 1000));
+    CHECK(!meshcore_model_receive_message(&model, 99, "Bravo", "ok", 1, 1000));
+    fill(text, MESHCORE_MODEL_TEXT_MAX + 1U, 'x');
+    CHECK(!meshcore_model_receive_message(&model, dm, NULL, text, 1, 1000));
+    fill(text, MESHCORE_MODEL_TEXT_MAX, 'x');
+    CHECK(meshcore_model_receive_message(&model, dm, "ignoré", text, 0, 1000));
+    const meshcore_message_t *msg = meshcore_model_message(&model, dm, 0);
+    CHECK(msg && msg->status == MESHCORE_MESSAGE_RECEIVED && msg->sender[0] == '\0' && msg->has_hops && msg->hops == 0);
+    CHECK(strlen(msg->text) == MESHCORE_MODEL_TEXT_MAX);
+    CHECK(meshcore_model_receive_message(&model, pub, "Bravo", "Salut à tous", -1, 2000));
+    msg = meshcore_model_message(&model, pub, 0);
+    CHECK(msg && strcmp(msg->sender, "Bravo") == 0 && !msg->has_hops);
+    CHECK(meshcore_model_unread(&model) == 2 && meshcore_model_unread_of(&model, MESHCORE_CONVERSATION_DIRECT) == 1);
+    CHECK(meshcore_model_mark_conversation_read(&model, dm) && meshcore_model_unread(&model) == 1);
+    uint32_t revision = meshcore_model_revision(&model);
+    CHECK(meshcore_model_mark_conversation_read(&model, dm) && meshcore_model_revision(&model) == revision);
+    CHECK(!meshcore_model_mark_conversation_read(&model, 99));
+    CHECK(meshcore_model_conversation(&model, pub)->activity > meshcore_model_conversation(&model, dm)->activity);
+
+    /* Ring: the oldest message is dropped once the conversation is full. */
+    uint32_t first_id = meshcore_model_message(&model, room, 0) ? 0 : 1;
+    for (unsigned int i = 0; i < MESHCORE_MODEL_MAX_MESSAGES + 3U; ++i) {
+        snprintf(text, sizeof(text), "post %u", i);
+        CHECK(meshcore_model_receive_message(&model, room, "Charlie", text, 2, 3000 + i));
+        if (i == 0)
+            first_id = meshcore_model_message(&model, room, 0)->id;
+    }
+    CHECK(meshcore_model_conversation(&model, room)->count == MESHCORE_MODEL_MAX_MESSAGES);
+    CHECK(strcmp(meshcore_model_message(&model, room, 0)->text, "post 3") == 0);
+    CHECK(strcmp(meshcore_model_message(&model, room, MESHCORE_MODEL_MAX_MESSAGES - 1U)->text, "post 22") == 0);
+    CHECK(meshcore_model_message(&model, room, MESHCORE_MODEL_MAX_MESSAGES) == NULL);
+    CHECK(meshcore_model_find_message(&model, first_id, NULL) == NULL); /* dropped */
+
+    /* MeshCore limits, in bytes: 158 in a DM or room, 160 - "<name>: " in a channel. */
+    CHECK(meshcore_model_text_limit(&model, dm) == 158 && meshcore_model_text_limit(&model, room) == 158);
+    CHECK(meshcore_model_text_limit(&model, pub) == 158); /* no name yet: ": " only */
+    CHECK(meshcore_model_set_self_name(&model, "T5 Démo")); /* 8 bytes */
+    CHECK(meshcore_model_text_limit(&model, pub) == 150 && meshcore_model_text_limit(&model, 99) == 0);
+    fill(text, 159, 'a');
+    CHECK(!meshcore_model_send_message(&model, dm, text, 4000, NULL));
+    fill(text, 151, 'a');
+    CHECK(!meshcore_model_send_message(&model, pub, text, 4000, NULL));
+    fill(text, 150, 'a');
+    uint32_t sent_pub = 0, sent_dm = 0, id = 0;
+    CHECK(meshcore_model_send_message(&model, pub, text, 4000, &sent_pub));
+    /* 79 two-byte letters: 158 bytes, accepted; one more letter is too long. */
+    text[0] = '\0';
+    for (int i = 0; i < 79; ++i)
+        strcat(text, "é");
+    CHECK(meshcore_model_send_message(&model, dm, text, 4100, &sent_dm));
+    strcat(text, "é");
+    CHECK(!meshcore_model_send_message(&model, dm, text, 4100, NULL));
+    CHECK(!meshcore_model_send_message(&model, dm, "", 4100, NULL));
+    msg = meshcore_model_find_message(&model, sent_dm, &extra);
+    CHECK(msg && extra == dm && msg->status == MESHCORE_MESSAGE_PENDING && msg->queued && msg->attempts == 0);
+
+    /* The provider takes queued messages oldest first, then reports outcomes. */
+    CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_DELIVERED, 4200)); /* not taken */
+    CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_pub);
+    CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_dm);
+    CHECK(!meshcore_model_take_outgoing(&model, &id));
+    CHECK(!meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_DELIVERED, 4200)); /* no ack in channels */
+    CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_SENT, 4200));       /* DMs are acked */
+    CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_RECEIVED, 4200));
+    CHECK(meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_SENT, 4200));
+    CHECK(!meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_FAILED, 4200)); /* already resolved */
+    CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_FAILED, 4300));
+    meshcore_event_t e;
+    CHECK(meshcore_model_event(&model, 0, &e) && e.type == MESHCORE_EVENT_MESSAGE_FAILED && memcmp(e.key, alpha, 6) == 0);
+
+    /* Resend: only a failed outgoing message, which is queued again. */
+    CHECK(!meshcore_model_resend_message(&model, sent_pub, 5000));
+    CHECK(!meshcore_model_resend_message(&model, meshcore_model_message(&model, dm, 0)->id, 5000)); /* received */
+    CHECK(!meshcore_model_resend_message(&model, 0, 5000) && !meshcore_model_resend_message(&model, 999999, 5000));
+    CHECK(meshcore_model_resend_message(&model, sent_dm, 5000));
+    msg = meshcore_model_find_message(&model, sent_dm, NULL);
+    CHECK(msg->status == MESHCORE_MESSAGE_PENDING && msg->queued && msg->time_ms == 5000 && msg->attempts == 1);
+    CHECK(!meshcore_model_resend_message(&model, sent_dm, 5000)); /* already pending */
+    CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_dm && msg->attempts == 2);
+    CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_DELIVERED, 5100));
+    CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED);
+
+    /* Local time of a message, from the device clock and the provider clock. */
+    uint8_t hour = 0, minute = 0;
+    CHECK(!meshcore_model_message_clock(&model, msg, &hour, &minute)); /* no clock yet */
+    meshcore_device_status_t d;
+    memset(&d, 0, sizeof(d));
+    d.has_clock = true;
+    d.hour = 0;
+    d.minute = 10;
+    CHECK(meshcore_model_set_device(&model, &d) && meshcore_model_set_time(&model, 5000U + 20U * 60000U + 59000U));
+    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute) && hour == 23 && minute == 50);
+    CHECK(meshcore_model_set_time(&model, 1000)); /* message ahead of the clock: now */
+    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute) && hour == 0 && minute == 10);
+
+    /* Writes from a listener are refused. */
+    CHECK(meshcore_model_subscribe(&model, sending_listener, &model));
+    CHECK(meshcore_model_mark_read(&model) && !nested_send_result);
+    CHECK(meshcore_model_unsubscribe(&model, sending_listener, &model));
+    CHECK(meshcore_model_unread(&model) == 0);
+    meshcore_model_clear(&model);
+    CHECK(meshcore_model_conversation_count(&model) == 0 && meshcore_model_find_message(&model, sent_dm, NULL) == NULL);
+}
+
+static size_t find_conversation(const meshcore_model_t *m, const char *name)
+{
+    for (size_t i = 0; i < meshcore_model_conversation_count(m); ++i)
+        if (strcmp(meshcore_model_conversation(m, i)->name, name) == 0)
+            return i;
+    return SIZE_MAX;
+}
+
+static const meshcore_message_t *last_message(const meshcore_model_t *m, size_t conversation)
+{
+    const meshcore_conversation_t *c = meshcore_model_conversation(m, conversation);
+    return c && c->count ? meshcore_model_message(m, conversation, c->count - 1U) : NULL;
+}
+
+static void test_sim_messages(void)
+{
+    meshcore_sim_t sim;
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 5));
+    CHECK(meshcore_model_conversation_count(&model) == 5);
+    CHECK(meshcore_model_conversation_count_of(&model, MESHCORE_CONVERSATION_CHANNEL) == 2);
+    CHECK(meshcore_model_conversation_count_of(&model, MESHCORE_CONVERSATION_ROOM) == 1);
+    size_t alpha = find_conversation(&model, "Portable Alpha"), base = find_conversation(&model, "Base Atelier"),
+           pub = find_conversation(&model, "Public");
+    CHECK(alpha != SIZE_MAX && base != SIZE_MAX && pub != SIZE_MAX);
+    CHECK(meshcore_model_conversation(&model, alpha)->unread == 2 && meshcore_model_unread(&model) == 2);
+    CHECK(strcmp(last_message(&model, alpha)->text, "Je te préviens quand je redescends.") == 0);
+    CHECK(last_message(&model, base)->status == MESHCORE_MESSAGE_FAILED);
+    CHECK(meshcore_model_message(&model, pub, 1)->status == MESHCORE_MESSAGE_SENT);
+    CHECK(meshcore_model_find_node(&model, meshcore_model_conversation(&model, alpha)->key) != NULL);
+    /* History times follow the wall clock set after the start. */
+    CHECK(meshcore_sim_set_wall_clock(&sim, 9U * 60U));
+    uint8_t hour = 0, minute = 0;
+    CHECK(meshcore_model_message_clock(&model, last_message(&model, alpha), &hour, &minute) && hour == 8 && minute == 58);
+
+    /* A DM is delivered after the simulated acknowledgement delay. */
+    uint32_t id = 0;
+    CHECK(meshcore_model_send_message(&model, alpha, "Bien reçu.", meshcore_sim_clock(&sim), &id));
+    meshcore_sim_advance(&sim, 250);
+    const meshcore_message_t *msg = meshcore_model_find_message(&model, id, NULL);
+    CHECK(msg && msg->status == MESHCORE_MESSAGE_PENDING && !msg->queued && msg->attempts == 1);
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS);
+    CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED);
+    /* Lost acknowledgement: failed, then resent and delivered. */
+    meshcore_sim_set_ack_loss(&sim, true);
+    CHECK(meshcore_model_send_message(&model, alpha, "Tu me reçois ?", meshcore_sim_clock(&sim), &id));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    msg = meshcore_model_find_message(&model, id, NULL);
+    CHECK(msg->status == MESHCORE_MESSAGE_FAILED);
+    meshcore_sim_set_ack_loss(&sim, false);
+    CHECK(meshcore_model_resend_message(&model, id, meshcore_sim_clock(&sim)));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED && msg->attempts == 2);
+    /* Channels have no acknowledgement: sent, even with lost acks. */
+    meshcore_sim_set_ack_loss(&sim, true);
+    CHECK(meshcore_model_send_message(&model, pub, "Bonjour le canal", meshcore_sim_clock(&sim), &id));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_SENT);
+    /* The switch survives a reset. */
+    CHECK(meshcore_sim_reset(&sim) && sim.ack_loss);
+    meshcore_sim_set_ack_loss(&sim, false);
+
+    /* Incoming traffic carries real texts. */
+    unsigned int unread = meshcore_model_unread(&model);
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_MESSAGE) && meshcore_model_unread(&model) == unread + 1U);
+    /* Without a radio module, a send fails. */
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
+    CHECK(meshcore_model_send_message(&model, alpha, "Hors ligne", meshcore_sim_clock(&sim), &id));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
+    /* "Transmission en échec": every direct message stays unacknowledged. */
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_TX_FAILURE, 5));
+    alpha = find_conversation(&model, "Portable Alpha");
+    CHECK(alpha != SIZE_MAX && meshcore_model_unread(&model) == 0);
+    CHECK(meshcore_model_send_message(&model, alpha, "Essai", meshcore_sim_clock(&sim), &id));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
+    /* Empty network: channels only; incomplete data: no conversation. */
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_EMPTY, 5) && meshcore_model_conversation_count(&model) == 2);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_INCOMPLETE, 5) && meshcore_model_conversation_count(&model) == 0);
+    /* Determinism: same seed, same texts. */
+    char first[MESHCORE_MODEL_TEXT_SIZE];
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_BUSY, 11));
+    meshcore_sim_advance(&sim, 10U * 60000U);
+    CHECK(meshcore_model_event_count(&model) > 0);
+    size_t newest = 0;
+    for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i)
+        if (meshcore_model_conversation(&model, i)->activity > meshcore_model_conversation(&model, newest)->activity)
+            newest = i;
+    snprintf(first, sizeof(first), "%s", last_message(&model, newest)->text);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_BUSY, 11));
+    meshcore_sim_advance(&sim, 10U * 60000U);
+    CHECK(strcmp(last_message(&model, newest)->text, first) == 0);
+}
+
 int main(void)
 {
     test_validation();
@@ -563,6 +811,8 @@ int main(void)
     test_simulation();
     test_device();
     test_activity();
+    test_messages();
+    test_sim_messages();
     puts("Model: validation, bounds, events, listeners, device status and scenarios A-H passed");
     return EXIT_SUCCESS;
 }

@@ -145,8 +145,12 @@ static void test_binding(int32_t width, int32_t height)
     room.key[0] = 2;
     room.type = MESHCORE_NODE_ROOM;
     CHECK(meshcore_model_set_channel_count(&model, 2) && meshcore_model_heard_node(&model, &room));
-    uint8_t sender[MESHCORE_MODEL_KEY_PREFIX] = {2};
-    CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_RECEIVED, sender, 120000));
+    uint8_t sender[MESHCORE_MODEL_KEY_PREFIX] = {3}, server[MESHCORE_MODEL_KEY_PREFIX] = {2};
+    size_t dm = 0, salon = 0;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Alpha", sender, 0, &dm));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_ROOM, "Salon", server, 0, &salon));
+    CHECK(meshcore_model_receive_message(&model, dm, NULL, "Salut", 1, 120000));
+    CHECK(meshcore_model_receive_message(&model, salon, "Bravo", "Ne compte pas en DM", 1, 120000));
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "CHANNELS")), 1)), "2") == 0);
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "DM")), 1)), "1") == 0);
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "ROOMS")), 1)), "1") == 0);

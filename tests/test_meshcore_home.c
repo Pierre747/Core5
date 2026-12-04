@@ -98,8 +98,10 @@ static void check_network(void)
     d.snr_tenth_db = -75;
     CHECK(meshcore_model_heard_node(&m, &d));
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX] = {0x20, 1};
-    CHECK(meshcore_model_push_event(&m, MESHCORE_EVENT_MESSAGE_RECEIVED, key, now));
-    CHECK(meshcore_model_push_event(&m, MESHCORE_EVENT_MESSAGE_RECEIVED, key, now));
+    size_t dm = 0;
+    CHECK(meshcore_model_add_conversation(&m, MESHCORE_CONVERSATION_DIRECT, "Alpha", key, 0, &dm));
+    CHECK(meshcore_model_receive_message(&m, dm, NULL, "un", 1, now));
+    CHECK(meshcore_model_receive_message(&m, dm, NULL, "deux", 1, now));
     CHECK(meshcore_model_set_self_advert(&m, now - 7U * 60000U));
     meshcore_home_network_texts(&m, t);
     CHECK(strcmp(t[0], "3 dont 2 répéteurs") == 0);

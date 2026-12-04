@@ -20,6 +20,15 @@
 #define MESHCORE_MODEL_MAX_NODES 32U
 #define MESHCORE_MODEL_MAX_EVENTS 16U
 #define MESHCORE_MODEL_MAX_LISTENERS 4U
+/* Messages. MeshCore carries at most 160 bytes of text (MAX_TEXT_LEN,
+ * 10 AES blocks): a direct message above 158 bytes is refused after the
+ * third attempt, and a channel message holds "<sender>: <text>" in those
+ * 160 bytes, the excess being cut. Limits are bytes of UTF-8, not characters. */
+#define MESHCORE_MODEL_TEXT_MAX 160U
+#define MESHCORE_MODEL_TEXT_SIZE (MESHCORE_MODEL_TEXT_MAX + 1U)
+#define MESHCORE_MODEL_DIRECT_TEXT_MAX 158U
+#define MESHCORE_MODEL_MAX_CONVERSATIONS 10U
+#define MESHCORE_MODEL_MAX_MESSAGES 20U /* per conversation, oldest dropped */
 /* Provisional UI thresholds for "recently heard" and "stale". */
 #define MESHCORE_MODEL_RECENT_MS (30UL * 60UL * 1000UL)
 #define MESHCORE_MODEL_STALE_MS (24UL * 60UL * 60UL * 1000UL)
@@ -111,6 +120,43 @@ typedef struct {
     bool external_power; /* charging cable detected, charging or not */
 } meshcore_device_status_t;
 
+typedef enum {
+    MESHCORE_CONVERSATION_CHANNEL, /* group channel: broadcast, no acknowledgement */
+    MESHCORE_CONVERSATION_DIRECT,  /* direct message: acknowledged by the recipient */
+    MESHCORE_CONVERSATION_ROOM     /* room server: posts kept by the server */
+} meshcore_conversation_type_t;
+
+typedef enum {
+    MESHCORE_MESSAGE_RECEIVED,  /* incoming */
+    MESHCORE_MESSAGE_PENDING,   /* outgoing, waiting for the radio (and the ack of a DM) */
+    MESHCORE_MESSAGE_DELIVERED, /* direct message acknowledged by the recipient */
+    MESHCORE_MESSAGE_SENT,      /* channel or room post transmitted; no ack exists */
+    MESHCORE_MESSAGE_FAILED     /* no ack (or not transmitted): may be resent */
+} meshcore_message_status_t;
+
+typedef struct {
+    uint32_t id;      /* unique, never 0 */
+    meshcore_message_status_t status;
+    uint32_t time_ms; /* provider clock at reception or at the last send */
+    bool has_hops;    /* received: path length; 0 means heard directly */
+    uint8_t hops;
+    bool queued;      /* outgoing: not yet taken by the provider */
+    uint8_t attempts; /* outgoing: sends so far, resends included */
+    char sender[MESHCORE_MODEL_NAME_SIZE]; /* received in a channel or room */
+    char text[MESHCORE_MODEL_TEXT_SIZE];
+} meshcore_message_t;
+
+typedef struct {
+    meshcore_conversation_type_t type;
+    char name[MESHCORE_MODEL_NAME_SIZE];
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX]; /* contact of a DM or room; zeros for a channel */
+    uint8_t channel;  /* channel index on the radio, for a channel */
+    uint16_t unread;
+    uint32_t activity; /* order of the last message, larger is newer */
+    meshcore_message_t messages[MESHCORE_MODEL_MAX_MESSAGES]; /* ring, see first and count */
+    uint8_t first, count;
+} meshcore_conversation_t;
+
 typedef struct meshcore_model meshcore_model_t;
 /* Called synchronously after each change, with the new revision. */
 typedef void (*meshcore_model_listener_t)(const meshcore_model_t *model, void *user_data);
@@ -128,13 +174,16 @@ struct meshcore_model {
     bool has_now;
     uint32_t self_advert_ms;  /* last advert sent by this node */
     bool has_self_advert;
-    uint16_t unread;          /* received messages not yet read */
     uint8_t channels;         /* configured channels, public one included */
     bool has_channels;
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
     uint32_t heard_counter;
     size_t node_count;
+    meshcore_conversation_t conversations[MESHCORE_MODEL_MAX_CONVERSATIONS];
+    size_t conversation_count;
+    uint32_t message_counter;  /* last message id */
+    uint32_t activity_counter;
     meshcore_event_t events[MESHCORE_MODEL_MAX_EVENTS];
     size_t event_next, event_count;
     struct {
@@ -174,12 +223,40 @@ bool meshcore_model_set_time(meshcore_model_t *model, uint32_t now_ms);
 bool meshcore_model_set_self_advert(meshcore_model_t *model, uint32_t time_ms);
 /* Number of configured channels, public channel included. */
 bool meshcore_model_set_channel_count(meshcore_model_t *model, uint8_t channels);
-/* Clears the unread counter (the Messages screen will call it). */
+/* Marks every conversation as read. */
 bool meshcore_model_mark_read(meshcore_model_t *model);
 /* Records a message event about a known or unknown node (key may be NULL).
- * MESHCORE_EVENT_MESSAGE_RECEIVED also counts one unread message. */
+ * Event log only: messages themselves go through the functions below. */
 bool meshcore_model_push_event(meshcore_model_t *model, meshcore_event_type_t type, const uint8_t *key,
                                uint32_t now_ms);
+
+/* Conversations are never removed; their index is their identifier.
+ * key is required for a DM or room (unique per contact) and ignored for a
+ * channel, whose channel index must be unique. index may be NULL. */
+bool meshcore_model_add_conversation(meshcore_model_t *model, meshcore_conversation_type_t type, const char *name,
+                                     const uint8_t *key, uint8_t channel, size_t *index);
+/* Incoming message: sender is required in a channel or room (who wrote it),
+ * ignored in a DM. hops < 0 means unknown. Counts one unread message and
+ * records MESHCORE_EVENT_MESSAGE_RECEIVED. When full, the oldest message of
+ * the conversation is dropped. */
+bool meshcore_model_receive_message(meshcore_model_t *model, size_t conversation, const char *sender,
+                                    const char *text, int hops, uint32_t now_ms);
+/* Outgoing message typed by the user: validated against
+ * meshcore_model_text_limit(), stored as pending and queued for the provider. */
+bool meshcore_model_send_message(meshcore_model_t *model, size_t conversation, const char *text, uint32_t now_ms,
+                                 uint32_t *id);
+/* Provider side: takes the oldest queued message (clears its queued flag,
+ * counts one attempt; no notification). False when nothing is queued. */
+bool meshcore_model_take_outgoing(meshcore_model_t *model, uint32_t *id);
+/* Provider side: outcome of a pending message. DELIVERED is only valid in a
+ * DM; SENT only in a channel or room; FAILED anywhere. Records
+ * MESHCORE_EVENT_MESSAGE_SENT or _FAILED. */
+bool meshcore_model_message_result(meshcore_model_t *model, uint32_t id, meshcore_message_status_t status,
+                                   uint32_t now_ms);
+/* User side: a FAILED outgoing message becomes pending and queued again.
+ * MeshCore cannot edit or recall a message, so this is the only action. */
+bool meshcore_model_resend_message(meshcore_model_t *model, uint32_t id, uint32_t now_ms);
+bool meshcore_model_mark_conversation_read(meshcore_model_t *model, size_t conversation);
 
 /* Readers. Pointers stay valid until the next write. */
 uint32_t meshcore_model_revision(const meshcore_model_t *model);
@@ -200,7 +277,25 @@ size_t meshcore_model_event_count(const meshcore_model_t *model);
 bool meshcore_model_now(const meshcore_model_t *model, uint32_t *now_ms);
 /* False if this node never announced itself. */
 bool meshcore_model_self_advert(const meshcore_model_t *model, uint32_t *time_ms);
+/* Unread messages over all conversations. */
 unsigned int meshcore_model_unread(const meshcore_model_t *model);
+size_t meshcore_model_conversation_count(const meshcore_model_t *model);
+const meshcore_conversation_t *meshcore_model_conversation(const meshcore_model_t *model, size_t index);
+/* Conversations of one type, and their unread messages. */
+size_t meshcore_model_conversation_count_of(const meshcore_model_t *model, meshcore_conversation_type_t type);
+unsigned int meshcore_model_unread_of(const meshcore_model_t *model, meshcore_conversation_type_t type);
+/* index 0 is the oldest message kept. */
+const meshcore_message_t *meshcore_model_message(const meshcore_model_t *model, size_t conversation, size_t index);
+/* Finds a message by id; conversation may be NULL. */
+const meshcore_message_t *meshcore_model_find_message(const meshcore_model_t *model, uint32_t id,
+                                                      size_t *conversation);
+/* Local time of day of a message, from the device clock and the provider
+ * clock (meshcore_model_set_time); false while either is unknown. */
+bool meshcore_model_message_clock(const meshcore_model_t *model, const meshcore_message_t *message, uint8_t *hour,
+                                  uint8_t *minute);
+/* Bytes of text the user may send in this conversation: 158 in a DM or room,
+ * 160 minus "<own name>: " in a channel; 0 for an invalid conversation. */
+size_t meshcore_model_text_limit(const meshcore_model_t *model, size_t conversation);
 /* False while the channel count is unknown. */
 bool meshcore_model_channel_count(const meshcore_model_t *model, unsigned int *channels);
 /* Nodes heard within window_ms whose type is type. */
@@ -216,4 +311,6 @@ bool meshcore_model_device_valid(const meshcore_device_status_t *device);
 /* Compares meaningful fields only; both must come from the model or be valid. */
 bool meshcore_model_device_equal(const meshcore_device_status_t *a, const meshcore_device_status_t *b);
 bool meshcore_model_name_valid(const char *name);
+/* Message text: non-empty, at most MESHCORE_MODEL_TEXT_MAX bytes of strict UTF-8. */
+bool meshcore_model_text_valid(const char *text);
 #endif

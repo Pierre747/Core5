@@ -28,6 +28,9 @@ typedef enum {
     MESHCORE_SIM_INJECT_LINK_RESTORE
 } meshcore_sim_injection_t;
 
+#define MESHCORE_SIM_MAX_OUTGOING 8U
+#define MESHCORE_SIM_ACK_MS 1400U /* simulated time until a sent message is resolved */
+
 typedef struct {
     /* Fields are private: use the functions below. */
     meshcore_model_t *model;
@@ -38,15 +41,28 @@ typedef struct {
     uint16_t wall_minutes; /* local time of day at clock 0 */
     uint8_t phase;
     bool transition_pending, failure_pending, paused, started;
+    bool ack_loss; /* every direct message stays unacknowledged */
+    struct {
+        uint32_t id, due_ms;
+    } outgoing[MESHCORE_SIM_MAX_OUTGOING]; /* messages taken from the model */
+    uint8_t outgoing_count;
 } meshcore_sim_t;
 
-/* Clears the model (listeners kept) and loads the scenario at clock 0.
+/* Clears the model (listeners kept) and loads the scenario at clock 0, with
+ * fictional conversations: channels "Public" and "Équipe secours", direct
+ * messages with "Portable Alpha" (two unread) and "Base Atelier" (one
+ * message not received), room "Salon Atelier". Messages the user sends are
+ * taken from the model and resolved MESHCORE_SIM_ACK_MS later.
  * Returns false for invalid arguments; the model is then left unchanged. */
 bool meshcore_sim_start(meshcore_sim_t *sim, meshcore_model_t *model, meshcore_sim_scenario_t scenario,
                         uint32_t seed);
 /* Local time of day shown at simulated clock 0 (default 14:30), e.g. the
  * host time in the desktop simulator. Kept by reset; 0..1439. */
 bool meshcore_sim_set_wall_clock(meshcore_sim_t *sim, uint16_t minutes_of_day);
+/* Developer switch: direct messages sent by the user get no acknowledgement
+ * and end as failed (to try the resend). Kept by reset. Scenarios
+ * "Transmission en échec" and "Dégradation radio" lose acknowledgements too. */
+void meshcore_sim_set_ack_loss(meshcore_sim_t *sim, bool lost);
 /* Restarts the same scenario with the same seed. */
 bool meshcore_sim_reset(meshcore_sim_t *sim);
 void meshcore_sim_set_paused(meshcore_sim_t *sim, bool paused);

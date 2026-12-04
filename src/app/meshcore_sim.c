@@ -1,4 +1,5 @@
 #include "meshcore_sim.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -88,6 +89,18 @@ static bool due(uint32_t clock, uint32_t t) { return (int32_t)(clock - t) >= 0; 
 static uint32_t until(uint32_t clock, uint32_t t) { return due(clock, t) ? 0 : t - clock; }
 static const profile_t *profile(const meshcore_sim_t *s) { return &profiles[s->scenario]; }
 
+/* Key of an identity, from the seed only (no random draw). */
+static void identity_key(const meshcore_sim_t *s, uint16_t identity, uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    uint32_t h = mix(s->seed ^ (identity * 0x9E3779B9U));
+    key[0] = 0xC0; /* never all zero */
+    key[1] = (uint8_t)identity;
+    key[2] = (uint8_t)(identity >> 8);
+    key[3] = (uint8_t)h;
+    key[4] = (uint8_t)(h >> 8);
+    key[5] = (uint8_t)(h >> 16);
+}
+
 /* Stable attributes come from the seed and the identity only; the signal of
  * each reception comes from the running generator. */
 static void make_node(meshcore_sim_t *s, uint16_t identity, uint32_t heard_ms, meshcore_node_t *n)
@@ -95,12 +108,7 @@ static void make_node(meshcore_sim_t *s, uint16_t identity, uint32_t heard_ms, m
     const profile_t *p = profile(s);
     uint32_t h = mix(s->seed ^ (identity * 0x9E3779B9U));
     memset(n, 0, sizeof(*n));
-    n->key[0] = 0xC0; /* never all zero */
-    n->key[1] = (uint8_t)identity;
-    n->key[2] = (uint8_t)(identity >> 8);
-    n->key[3] = (uint8_t)h;
-    n->key[4] = (uint8_t)(h >> 8);
-    n->key[5] = (uint8_t)(h >> 16);
+    identity_key(s, identity, n->key);
     size_t base = identity % ROSTER_SIZE;
     n->type = roster[base].type;
     if (identity < ROSTER_SIZE)
@@ -179,6 +187,85 @@ static void advert(meshcore_sim_t *s)
     }
 }
 
+/* Fictional texts for incoming traffic, chosen without the generator. */
+static const char *const chatter[] = {
+    "Relais OK de mon côté.",           "Quelqu’un sur la fréquence ?",      "Je passe par le pont dans 10 min.",
+    "Batterie à 60 %, tout va bien.",   "Bien reçu, merci.",                 "Signal faible mais lisible.",
+    "Point de rendez-vous confirmé.",   "Test de portée, répondez si reçu.",
+};
+#define CHATTER_SIZE (sizeof(chatter) / sizeof(chatter[0]))
+
+/* Conversation with this contact, else the public channel; SIZE_MAX if none. */
+static size_t conversation_for(const meshcore_sim_t *s, const uint8_t *key)
+{
+    size_t count = meshcore_model_conversation_count(s->model), public_channel = SIZE_MAX;
+    for (size_t i = 0; i < count; ++i) {
+        const meshcore_conversation_t *c = meshcore_model_conversation(s->model, i);
+        if (c->type == MESHCORE_CONVERSATION_CHANNEL) {
+            if (c->channel == 0)
+                public_channel = i;
+        } else if (key != NULL && memcmp(c->key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return i;
+    }
+    return public_channel;
+}
+
+/* A message from the node with this key arrives in its conversation. */
+static void incoming(meshcore_sim_t *s, const uint8_t *key)
+{
+    size_t index = conversation_for(s, key);
+    const meshcore_node_t *node = meshcore_model_find_node(s->model, key);
+    uint32_t h = mix(s->seed ^ s->clock_ms ^ 0x5bd1e995U);
+    const char *sender = node != NULL && node->name[0] != '\0' ? node->name : "Nœud inconnu";
+    if (index == SIZE_MAX ||
+        !meshcore_model_receive_message(s->model, index, sender, chatter[h % CHATTER_SIZE], (int)((h >> 8) % 4U),
+                                        s->clock_ms))
+        meshcore_model_push_event(s->model, MESHCORE_EVENT_MESSAGE_RECEIVED, key, s->clock_ms);
+}
+
+/* Messages the user sent: taken from the model, resolved after a delay. */
+static void take_outgoing(meshcore_sim_t *s)
+{
+    uint32_t id;
+    while (s->outgoing_count < MESHCORE_SIM_MAX_OUTGOING && meshcore_model_take_outgoing(s->model, &id)) {
+        s->outgoing[s->outgoing_count].id = id;
+        s->outgoing[s->outgoing_count].due_ms = s->clock_ms + MESHCORE_SIM_ACK_MS;
+        ++s->outgoing_count;
+    }
+}
+
+static void resolve(meshcore_sim_t *s, uint32_t id)
+{
+    size_t index = 0;
+    if (meshcore_model_find_message(s->model, id, &index) == NULL)
+        return;
+    meshcore_message_status_t result;
+    if (!connected(s)) {
+        result = MESHCORE_MESSAGE_FAILED; /* no radio module: nothing left the device */
+    } else if (meshcore_model_conversation(s->model, index)->type == MESHCORE_CONVERSATION_DIRECT) {
+        uint8_t fail = profile(s)->fail_percent;
+        bool lost = s->ack_loss || fail >= 100U || (fail > 0U && mix(s->seed ^ id) % 100U < fail);
+        result = lost ? MESHCORE_MESSAGE_FAILED : MESHCORE_MESSAGE_DELIVERED;
+    } else {
+        result = MESHCORE_MESSAGE_SENT; /* channels and rooms have no acknowledgement */
+    }
+    meshcore_model_message_result(s->model, id, result, s->clock_ms);
+}
+
+static void process_outgoing(meshcore_sim_t *s)
+{
+    take_outgoing(s);
+    for (uint8_t i = 0; i < s->outgoing_count;) {
+        if (due(s->clock_ms, s->outgoing[i].due_ms)) {
+            uint32_t id = s->outgoing[i].id;
+            memmove(&s->outgoing[i], &s->outgoing[i + 1], (size_t)(s->outgoing_count - i - 1U) * sizeof(s->outgoing[0]));
+            --s->outgoing_count;
+            resolve(s, id);
+        } else
+            ++i;
+    }
+}
+
 static void message(meshcore_sim_t *s)
 {
     const uint8_t *key = random_key(s);
@@ -191,7 +278,7 @@ static void message(meshcore_sim_t *s)
             s->failure_due_ms = s->clock_ms + 10000U; /* no acknowledgement in time */
         }
     } else
-        meshcore_model_push_event(s->model, MESHCORE_EVENT_MESSAGE_RECEIVED, key, s->clock_ms);
+        incoming(s, key);
 }
 
 static void schedule(meshcore_sim_t *s, uint8_t phase, uint32_t delay)
@@ -232,6 +319,7 @@ static void transition(meshcore_sim_t *s)
 static void process(meshcore_sim_t *s)
 {
     const profile_t *p = profile(s);
+    process_outgoing(s);
     if (s->transition_pending && due(s->clock_ms, s->next_transition_ms))
         transition(s);
     if (s->failure_pending && due(s->clock_ms, s->failure_due_ms)) {
@@ -287,6 +375,55 @@ static void update_device(meshcore_sim_t *s)
     meshcore_model_set_device(s->model, &d);
 }
 
+/* Own message already resolved, for the history loaded at start. */
+static void seed_own(meshcore_sim_t *s, size_t conversation, const char *text, uint32_t age,
+                     meshcore_message_status_t result)
+{
+    uint32_t id;
+    if (meshcore_model_send_message(s->model, conversation, text, s->clock_ms - age, &id) &&
+        meshcore_model_take_outgoing(s->model, &id))
+        meshcore_model_message_result(s->model, id, result, s->clock_ms - age);
+}
+
+static void seed_received(meshcore_sim_t *s, size_t conversation, const char *sender, const char *text, int hops,
+                          uint32_t age)
+{
+    meshcore_model_receive_message(s->model, conversation, sender, text, hops, s->clock_ms - age);
+}
+
+/* Fictional history, already read; same texts as the reference mockup. */
+static void seed_conversations(meshcore_sim_t *s, bool contacts)
+{
+    meshcore_model_t *m = s->model;
+    size_t c;
+    if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &c)) {
+        seed_received(s, c, "Relais Crête", "Test de portée depuis la crête, quelqu’un me reçoit ?", 2, 38U * MINUTE);
+        seed_own(s, c, "Reçu 5 sur 5 depuis la vallée.", 36U * MINUTE, MESHCORE_MESSAGE_SENT);
+        seed_received(s, c, "Portable Bravo", "Ici aussi, signal faible mais lisible.", 3, 25U * MINUTE);
+    }
+    if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Équipe secours", NULL, 1, &c)) {
+        seed_received(s, c, "Base Atelier", "Exercice demain 9 h au point de rendez-vous habituel.", 1, 20U * HOUR);
+        seed_own(s, c, "Bien noté, je serai là.", 20U * HOUR - 4U * MINUTE, MESHCORE_MESSAGE_SENT);
+    }
+    if (contacts) {
+        uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+        identity_key(s, 1, key);
+        if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_DIRECT, "Portable Alpha", key, 0, &c))
+            seed_own(s, c, "Tu es toujours sur le relais de la crête ?", 18U * MINUTE, MESHCORE_MESSAGE_DELIVERED);
+        identity_key(s, 6, key);
+        if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_DIRECT, "Base Atelier", key, 0, &c)) {
+            seed_received(s, c, NULL, "Batterie du relais changée ce matin.", 2, 170U * MINUTE);
+            seed_own(s, c, "Merci, je vérifie la télémétrie.", 163U * MINUTE, MESHCORE_MESSAGE_FAILED);
+        }
+        identity_key(s, 2, key);
+        if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_ROOM, "Salon Atelier", key, 0, &c)) {
+            seed_received(s, c, "Base Atelier", "Compte rendu de la sortie de dimanche en ligne.", -1, 332U * MINUTE);
+            seed_received(s, c, "Portable Charlie", "Super, merci pour les photos du relais.", -1, 315U * MINUTE);
+        }
+    }
+    meshcore_model_mark_read(m);
+}
+
 bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim_scenario_t scenario,
                         uint32_t seed)
 {
@@ -321,10 +458,23 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
         hear(s, i, s->clock_ms - age);
     }
     s->next_identity = p->initial;
+    if (!p->incomplete)
+        seed_conversations(s, p->initial > 0);
     if (p->message_min != 0 && p->fail_percent < 100 && p->initial > 0) {
-        /* Two messages arrived before the start and are still unread. */
-        meshcore_model_push_event(model, MESHCORE_EVENT_MESSAGE_RECEIVED, random_key(s), s->clock_ms - (uint32_t)(5U * MINUTE));
-        meshcore_model_push_event(model, MESHCORE_EVENT_MESSAGE_RECEIVED, random_key(s), s->clock_ms - (uint32_t)(2U * MINUTE));
+        /* Two messages arrived before the start and are still unread. The two
+         * draws keep the generator sequence of the event-only versions. */
+        (void)random_key(s);
+        (void)random_key(s);
+        uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+        identity_key(s, 1, key);
+        size_t alpha = conversation_for(s, key);
+        const meshcore_conversation_t *c = meshcore_model_conversation(model, alpha);
+        if (c != NULL && c->type == MESHCORE_CONVERSATION_DIRECT) {
+            meshcore_model_receive_message(model, alpha, NULL, "Oui, j’y reste jusqu’à 16 h.", 1,
+                                           s->clock_ms - (uint32_t)(5U * MINUTE));
+            meshcore_model_receive_message(model, alpha, NULL, "Je te préviens quand je redescends.", 1,
+                                           s->clock_ms - (uint32_t)(2U * MINUTE));
+        }
     }
     if (p->link == MESHCORE_LINK_CONNECTED && !p->incomplete)
         meshcore_model_set_self_advert(model, s->clock_ms - (uint32_t)(7U * MINUTE));
@@ -354,9 +504,17 @@ bool meshcore_sim_reset(meshcore_sim_t *s)
     if (s == NULL || !s->started)
         return false;
     uint16_t wall = s->wall_minutes;
+    bool ack_loss = s->ack_loss;
     if (!meshcore_sim_start(s, s->model, s->scenario, s->seed))
         return false;
+    s->ack_loss = ack_loss;
     return meshcore_sim_set_wall_clock(s, wall);
+}
+
+void meshcore_sim_set_ack_loss(meshcore_sim_t *s, bool lost)
+{
+    if (s != NULL)
+        s->ack_loss = lost;
 }
 
 void meshcore_sim_set_paused(meshcore_sim_t *s, bool paused)
@@ -381,6 +539,8 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
         return;
     const profile_t *p = profile(s);
     while (elapsed > 0) {
+        /* Messages sent since the last call leave now, not after the step. */
+        take_outgoing(s);
         /* Step to the nearest pending event, so long steps keep the order. */
         uint32_t step = elapsed;
         if (s->transition_pending)
@@ -392,6 +552,8 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
         if (p->message_min != 0)
             step = SIM_MIN(step, until(s->clock_ms, s->next_message_ms));
         step = SIM_MIN(step, until(s->clock_ms, s->next_self_advert_ms));
+        for (uint8_t i = 0; i < s->outgoing_count; ++i)
+            step = SIM_MIN(step, until(s->clock_ms, s->outgoing[i].due_ms));
         s->clock_ms += step;
         elapsed -= step;
         meshcore_model_set_time(s->model, s->clock_ms); /* before events, so ages never go negative */
@@ -418,8 +580,10 @@ bool meshcore_sim_inject(meshcore_sim_t *s, meshcore_sim_injection_t injection)
         return true;
     }
     case MESHCORE_SIM_INJECT_MESSAGE:
-        return connected(s) && meshcore_model_push_event(s->model, MESHCORE_EVENT_MESSAGE_RECEIVED,
-                                                         random_key(s), s->clock_ms);
+        if (!connected(s))
+            return false;
+        incoming(s, random_key(s));
+        return true;
     case MESHCORE_SIM_INJECT_TX_FAILURE:
         return meshcore_model_push_event(s->model, MESHCORE_EVENT_MESSAGE_FAILED, random_key(s), s->clock_ms);
     case MESHCORE_SIM_INJECT_LINK_LOSS:

@@ -64,6 +64,10 @@ static bool text_valid(const char *text, size_t size)
 }
 
 bool meshcore_model_name_valid(const char *name) { return text_valid(name, MESHCORE_MODEL_NAME_SIZE); }
+bool meshcore_model_text_valid(const char *text)
+{
+    return text_valid(text, MESHCORE_MODEL_TEXT_SIZE) && text[0] != '\0';
+}
 
 bool meshcore_model_radio_valid(const meshcore_radio_config_t *r)
 {
@@ -363,8 +367,6 @@ bool meshcore_model_push_event(meshcore_model_t *m, meshcore_event_type_t type, 
     if (key != NULL && !key_valid(key))
         return false;
     record(m, type, key, m->link, now_ms);
-    if (type == MESHCORE_EVENT_MESSAGE_RECEIVED && m->unread < UINT16_MAX)
-        ++m->unread;
     notify(m);
     return true;
 }
@@ -407,11 +409,277 @@ bool meshcore_model_mark_read(meshcore_model_t *m)
 {
     if (!writable(m))
         return false;
-    if (m->unread != 0) {
-        m->unread = 0;
+    bool changed = false;
+    for (size_t i = 0; i < m->conversation_count; ++i)
+        if (m->conversations[i].unread != 0) {
+            m->conversations[i].unread = 0;
+            changed = true;
+        }
+    if (changed)
+        notify(m);
+    return true;
+}
+
+/* ---- Conversations and messages ---------------------------------------- */
+
+/* Ring position of the index-th oldest message. */
+static size_t ring(const meshcore_conversation_t *c, size_t index)
+{
+    return (c->first + index) % MESHCORE_MODEL_MAX_MESSAGES;
+}
+
+static meshcore_message_t *slot(meshcore_conversation_t *c, size_t index) { return &c->messages[ring(c, index)]; }
+
+static bool locate(const meshcore_model_t *m, uint32_t id, size_t *conversation, size_t *position)
+{
+    if (m == NULL || id == 0)
+        return false;
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        const meshcore_conversation_t *c = &m->conversations[i];
+        for (size_t k = 0; k < c->count; ++k)
+            if (c->messages[ring(c, k)].id == id) {
+                *conversation = i;
+                *position = ring(c, k);
+                return true;
+            }
+    }
+    return false;
+}
+
+static meshcore_message_t *find(meshcore_model_t *m, uint32_t id, size_t *conversation)
+{
+    size_t position = 0;
+    return locate(m, id, conversation, &position) ? &m->conversations[*conversation].messages[position] : NULL;
+}
+
+/* Appends a cleared message, dropping the oldest when full. */
+static meshcore_message_t *append(meshcore_model_t *m, meshcore_conversation_t *c, uint32_t now_ms)
+{
+    meshcore_message_t *msg;
+    if (c->count < MESHCORE_MODEL_MAX_MESSAGES) {
+        msg = slot(c, c->count);
+        ++c->count;
+    } else {
+        msg = slot(c, 0);
+        c->first = (uint8_t)((c->first + 1U) % MESHCORE_MODEL_MAX_MESSAGES);
+    }
+    memset(msg, 0, sizeof(*msg));
+    if (++m->message_counter == 0) /* ids are never 0 */
+        m->message_counter = 1;
+    msg->id = m->message_counter;
+    msg->time_ms = now_ms;
+    c->activity = ++m->activity_counter;
+    return msg;
+}
+
+bool meshcore_model_add_conversation(meshcore_model_t *m, meshcore_conversation_type_t type, const char *name,
+                                     const uint8_t *key, uint8_t channel, size_t *index)
+{
+    if (!writable(m) || m->conversation_count >= MESHCORE_MODEL_MAX_CONVERSATIONS ||
+        (type != MESHCORE_CONVERSATION_CHANNEL && type != MESHCORE_CONVERSATION_DIRECT &&
+         type != MESHCORE_CONVERSATION_ROOM) ||
+        !meshcore_model_name_valid(name) || name[0] == '\0')
+        return false;
+    bool channel_type = type == MESHCORE_CONVERSATION_CHANNEL;
+    if (!channel_type && (key == NULL || !key_valid(key)))
+        return false;
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        const meshcore_conversation_t *c = &m->conversations[i];
+        if (channel_type ? (c->type == type && c->channel == channel)
+                         : (c->type != MESHCORE_CONVERSATION_CHANNEL &&
+                            memcmp(c->key, key, MESHCORE_MODEL_KEY_PREFIX) == 0))
+            return false;
+    }
+    meshcore_conversation_t *c = &m->conversations[m->conversation_count];
+    memset(c, 0, sizeof(*c));
+    c->type = type;
+    memcpy(c->name, name, strlen(name) + 1U);
+    if (channel_type)
+        c->channel = channel;
+    else
+        memcpy(c->key, key, MESHCORE_MODEL_KEY_PREFIX);
+    if (index != NULL)
+        *index = m->conversation_count;
+    ++m->conversation_count;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_receive_message(meshcore_model_t *m, size_t conversation, const char *sender, const char *text,
+                                    int hops, uint32_t now_ms)
+{
+    if (!writable(m) || conversation >= m->conversation_count || !meshcore_model_text_valid(text) || hops > 255)
+        return false;
+    meshcore_conversation_t *c = &m->conversations[conversation];
+    bool direct = c->type == MESHCORE_CONVERSATION_DIRECT;
+    if (!direct && (!meshcore_model_name_valid(sender) || sender[0] == '\0'))
+        return false;
+    meshcore_message_t *msg = append(m, c, now_ms);
+    msg->status = MESHCORE_MESSAGE_RECEIVED;
+    if (hops >= 0) {
+        msg->has_hops = true;
+        msg->hops = (uint8_t)hops;
+    }
+    if (!direct)
+        memcpy(msg->sender, sender, strlen(sender) + 1U);
+    memcpy(msg->text, text, strlen(text) + 1U);
+    if (c->unread < UINT16_MAX)
+        ++c->unread;
+    record(m, MESHCORE_EVENT_MESSAGE_RECEIVED, direct ? c->key : NULL, m->link, now_ms);
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_message_clock(const meshcore_model_t *m, const meshcore_message_t *msg, uint8_t *hour,
+                                  uint8_t *minute)
+{
+    if (m == NULL || msg == NULL || hour == NULL || minute == NULL || !m->device.has_clock || !m->has_now)
+        return false;
+    /* Minutes elapsed since the message; a message stamped ahead of the
+     * provider clock counts as now. */
+    uint32_t age = m->now_ms - msg->time_ms;
+    uint32_t back = (int32_t)age < 0 ? 0U : age / 60000U;
+    uint32_t day = 24U * 60U, now = m->device.hour * 60U + m->device.minute;
+    uint32_t then = (now + day - back % day) % day;
+    *hour = (uint8_t)(then / 60U);
+    *minute = (uint8_t)(then % 60U);
+    return true;
+}
+
+size_t meshcore_model_text_limit(const meshcore_model_t *m, size_t conversation)
+{
+    if (m == NULL || conversation >= m->conversation_count)
+        return 0;
+    if (m->conversations[conversation].type != MESHCORE_CONVERSATION_CHANNEL)
+        return MESHCORE_MODEL_DIRECT_TEXT_MAX;
+    size_t prefix = strlen(m->self_name) + 2U; /* "<name>: " */
+    return MESHCORE_MODEL_TEXT_MAX - prefix;    /* names hold at most 32 bytes */
+}
+
+bool meshcore_model_send_message(meshcore_model_t *m, size_t conversation, const char *text, uint32_t now_ms,
+                                 uint32_t *id)
+{
+    if (!writable(m) || conversation >= m->conversation_count || !meshcore_model_text_valid(text) ||
+        strlen(text) > meshcore_model_text_limit(m, conversation))
+        return false;
+    meshcore_message_t *msg = append(m, &m->conversations[conversation], now_ms);
+    msg->status = MESHCORE_MESSAGE_PENDING;
+    msg->queued = true;
+    memcpy(msg->text, text, strlen(text) + 1U);
+    if (id != NULL)
+        *id = msg->id;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_outgoing(meshcore_model_t *m, uint32_t *id)
+{
+    if (!writable(m))
+        return false;
+    meshcore_message_t *oldest = NULL;
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        meshcore_conversation_t *c = &m->conversations[i];
+        for (size_t k = 0; k < c->count; ++k) {
+            meshcore_message_t *msg = slot(c, k);
+            /* Ids grow with time; the comparison is wrap-safe for live ids. */
+            if (msg->queued && (oldest == NULL || (int32_t)(msg->id - oldest->id) < 0))
+                oldest = msg;
+        }
+    }
+    if (oldest == NULL)
+        return false;
+    oldest->queued = false;
+    if (oldest->attempts < UINT8_MAX)
+        ++oldest->attempts;
+    if (id != NULL)
+        *id = oldest->id;
+    return true;
+}
+
+bool meshcore_model_message_result(meshcore_model_t *m, uint32_t id, meshcore_message_status_t status,
+                                   uint32_t now_ms)
+{
+    size_t index = 0;
+    meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
+    if (msg == NULL || msg->status != MESHCORE_MESSAGE_PENDING || msg->queued)
+        return false;
+    meshcore_conversation_t *c = &m->conversations[index];
+    bool direct = c->type == MESHCORE_CONVERSATION_DIRECT;
+    if (!((status == MESHCORE_MESSAGE_DELIVERED && direct) || (status == MESHCORE_MESSAGE_SENT && !direct) ||
+          status == MESHCORE_MESSAGE_FAILED))
+        return false;
+    msg->status = status;
+    record(m, status == MESHCORE_MESSAGE_FAILED ? MESHCORE_EVENT_MESSAGE_FAILED : MESHCORE_EVENT_MESSAGE_SENT,
+           direct ? c->key : NULL, m->link, now_ms);
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_resend_message(meshcore_model_t *m, uint32_t id, uint32_t now_ms)
+{
+    size_t index = 0;
+    meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
+    if (msg == NULL || msg->status != MESHCORE_MESSAGE_FAILED)
+        return false;
+    msg->status = MESHCORE_MESSAGE_PENDING;
+    msg->queued = true;
+    msg->time_ms = now_ms;
+    m->conversations[index].activity = ++m->activity_counter;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_mark_conversation_read(meshcore_model_t *m, size_t conversation)
+{
+    if (!writable(m) || conversation >= m->conversation_count)
+        return false;
+    if (m->conversations[conversation].unread != 0) {
+        m->conversations[conversation].unread = 0;
         notify(m);
     }
     return true;
+}
+
+size_t meshcore_model_conversation_count(const meshcore_model_t *m) { return m ? m->conversation_count : 0; }
+
+const meshcore_conversation_t *meshcore_model_conversation(const meshcore_model_t *m, size_t index)
+{
+    return m != NULL && index < m->conversation_count ? &m->conversations[index] : NULL;
+}
+
+size_t meshcore_model_conversation_count_of(const meshcore_model_t *m, meshcore_conversation_type_t type)
+{
+    size_t n = 0;
+    for (size_t i = 0; m != NULL && i < m->conversation_count; ++i)
+        n += m->conversations[i].type == type;
+    return n;
+}
+
+unsigned int meshcore_model_unread_of(const meshcore_model_t *m, meshcore_conversation_type_t type)
+{
+    unsigned int n = 0;
+    for (size_t i = 0; m != NULL && i < m->conversation_count; ++i)
+        if (m->conversations[i].type == type)
+            n += m->conversations[i].unread;
+    return n;
+}
+
+const meshcore_message_t *meshcore_model_message(const meshcore_model_t *m, size_t conversation, size_t index)
+{
+    if (m == NULL || conversation >= m->conversation_count)
+        return NULL;
+    const meshcore_conversation_t *c = &m->conversations[conversation];
+    return index < c->count ? &c->messages[ring(c, index)] : NULL;
+}
+
+const meshcore_message_t *meshcore_model_find_message(const meshcore_model_t *m, uint32_t id, size_t *conversation)
+{
+    size_t index = 0, position = 0;
+    if (!locate(m, id, &index, &position))
+        return NULL;
+    if (conversation != NULL)
+        *conversation = index;
+    return &m->conversations[index].messages[position];
 }
 
 uint32_t meshcore_model_revision(const meshcore_model_t *m) { return m ? m->revision : 0; }
@@ -475,7 +743,13 @@ bool meshcore_model_self_advert(const meshcore_model_t *m, uint32_t *time_ms)
     return true;
 }
 
-unsigned int meshcore_model_unread(const meshcore_model_t *m) { return m ? m->unread : 0U; }
+unsigned int meshcore_model_unread(const meshcore_model_t *m)
+{
+    unsigned int n = 0;
+    for (size_t i = 0; m != NULL && i < m->conversation_count; ++i)
+        n += m->conversations[i].unread;
+    return n;
+}
 
 bool meshcore_model_channel_count(const meshcore_model_t *m, unsigned int *channels)
 {

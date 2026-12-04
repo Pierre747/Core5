@@ -35,16 +35,16 @@ static void sync(lv_obj_t *navigation)
         meshcore_workspace_set_active(s->pages[i],
                                       i == active && s->pages[i] && lv_obj_is_visible(s->pages[i]));
 }
-/* Messages cards: channels, unread direct messages, known room servers.
- * Only direct messages are modelled so far, so every unread message is a DM. */
+/* Messages cards: configured channels, unread direct messages, rooms
+ * listed below the cards. */
 static void forward_messages(navigation_t *s, const meshcore_model_t *model)
 {
     unsigned int channels = 0;
     bool known = model != NULL && meshcore_model_channel_count(model, &channels);
-    meshcore_workspace_set_messages(s->pages[MESHCORE_TAB_MESSAGES], known ? (int)channels : -1,
-                                    model ? (int)meshcore_model_unread(model) : -1,
-                                    model ? (int)meshcore_model_heard_type_within(model, MESHCORE_NODE_ROOM,
-                                                                                  UINT32_MAX, 0) : -1);
+    meshcore_workspace_set_messages(
+        s->pages[MESHCORE_TAB_MESSAGES], known ? (int)channels : -1,
+        model ? (int)meshcore_model_unread_of(model, MESHCORE_CONVERSATION_DIRECT) : -1,
+        model ? (int)meshcore_model_conversation_count_of(model, MESHCORE_CONVERSATION_ROOM) : -1);
 }
 /* One listener for the whole navigation: status bar and page indicators. */
 static void model_changed(const meshcore_model_t *model, void *user_data)
