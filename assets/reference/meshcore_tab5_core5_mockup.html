@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE5 — MeshCore Tab5 / maquette</title>
+<style>
+:root { color-scheme: dark; }
+* {box-sizing:border-box} html,body {margin:0; min-height:100%; background:#06050a;color:#e8e3f5;font-family:"Rajdhani","Bahnschrift","Arial Narrow","DejaVu Sans",sans-serif;}
+body {display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;}
+.container {width:min(1180px,100%);}
+.mono {font-family:"IBM Plex Mono",Consolas,"DejaVu Sans Mono",monospace}
+.panel {position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#080811;border:1px solid #373044;border-radius:16px;box-shadow:0 28px 100px #000c,0 0 55px #5b2dad18;isolation:isolate;container-type:inline-size;}
+#dotfield,.ambient,.grid-lines,.vignette {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+#dotfield{z-index:0}.ambient{z-index:0;background:radial-gradient(ellipse at 70% 58%,#55229e22 0%,transparent 45%),radial-gradient(ellipse at 12% 94%,#152e8422 0%,transparent 53%);}
+.grid-lines{z-index:1;opacity:.24;background-image:linear-gradient(#77739918 1px,transparent 1px),linear-gradient(90deg,#77739918 1px,transparent 1px);background-size:60px 60px;mask-image:linear-gradient(90deg,transparent 0%,#000 20%,#000 85%,transparent 100%)}
+.vignette{z-index:1;box-shadow:inset 0 0 160px 50px #040409aa}
+.interface{z-index:2;position:relative;height:100%;display:flex;flex-direction:column;}
+
+/* Status bar: CORE5 left, clock centre, Wi-Fi and battery right */
+.topbar{height:10.1%;border-bottom:1px solid #55436b77;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 3%;background:#08071165;}
+.brand{display:flex;align-items:center;gap:1.1cqw;white-space:nowrap}
+.brand-glyph{width:2cqw;height:2cqw;border:1px solid #ae72fd;transform:rotate(45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 0 20px #8933ff44}.brand-glyph span{width:.7cqw;height:.7cqw;border:1px solid #d4b7ff;border-radius:50%;background:#ad79ff;box-shadow:0 0 12px #a66aff}
+.brand-name{font-weight:800;letter-spacing:.28em;font-size:1.56cqw;color:#eee5ff}
+.brand-tail{font-size:.86cqw;color:#b4a7c8;letter-spacing:.16em;margin-top:2px}
+.clock{font-weight:700;font-size:1.56cqw;letter-spacing:.2em;color:#eee5ff;font-variant-numeric:tabular-nums}
+.status{display:flex;justify-content:flex-end;align-items:center;gap:1.1cqw}
+.status svg{display:block}
+.wifi{width:3.3cqw;height:2.5cqw}.wifi path{fill:none;stroke-width:3;stroke-linecap:round}.wifi .lit{stroke:#d9b8ff}.wifi .dim{stroke:#4a3d5e}
+.level{font-size:1.17cqw;color:#b4a7c8;letter-spacing:.06em;min-width:4.2cqw;text-align:right}.level.low{color:#ff7a8a}
+.battery{width:3.4cqw;height:1.7cqw;overflow:visible}
+
+/* Rail with visible names */
+.base{display:flex;flex:1;min-height:0}
+.rail{width:8.5%;display:flex;flex-direction:column;align-items:center;gap:1.1cqw;padding:2.9cqw 0 4cqw;border-right:1px solid #5a47717a;background:#08071255}
+.tab{color:#9c90b4;border:1px solid transparent;background:transparent;border-radius:9px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:.25cqw;position:relative;width:7.65cqw;height:6.1cqw;padding-top:1cqw;font:500 1.72cqw "Rajdhani","Arial Narrow",sans-serif;transition:background .25s,color .25s,border-color .25s}
+.tab svg{width:1.6cqw;height:1.6cqw;stroke:#8f82a9;stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tab:hover{background:#9950ff1e;color:#dbc4ff}
+.tab[aria-selected="true"]{color:#e2ccff;background:#a25aff18;border-color:#945fe080;box-shadow:inset 0 0 13px #8042dd11,0 0 18px #975dff16}.tab[aria-selected="true"] svg{stroke:#d9b8ff}
+.tab[aria-selected="true"]:before{content:"";position:absolute;left:-5px;top:30%;width:2px;height:40%;background:#c99aff;box-shadow:0 0 10px #a97cff}
+.rail .bottom{margin-top:auto;color:#70617b;font-size:.7cqw;letter-spacing:.1em}
+
+/* Page */
+.workspace{flex:1;padding:3.2cqw 4cqw 2.7cqw;display:flex;flex-direction:column;min-width:0;min-height:0}
+.eyebrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.92cqw;letter-spacing:.18em;color:#a69aba;min-height:1.7em}.eyebrow .left{color:#bc9eff}
+.divider-line{height:1px;flex:1;background:linear-gradient(90deg,#c394ff65,transparent);margin:0 1.2cqw}
+.typed-wrap{min-height:2.2cqw;display:flex;align-items:center;font-size:1.17cqw;letter-spacing:.19em;color:#bfc1dd;margin-top:1.1%}
+.cursor{width:.7cqw;height:1.15em;background:#c59bff;display:inline-block;margin-left:4px;animation:caret 1.05s steps(1,end) infinite;box-shadow:0 0 9px #a96eff88}@keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+.headline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:1%}
+.hero-title{margin:0;font-weight:600;line-height:1;letter-spacing:.095em;font-size:4.06cqw;color:#f3efff;text-shadow:0 0 40px #9e53ff34}
+.description{color:#9d96b3;font-size:.86cqw;letter-spacing:.05em;margin-top:1.3%}
+
+/* Radio module indicator */
+.module-state{display:flex;align-items:center;gap:1.1cqw;white-space:nowrap;font-size:.86cqw;letter-spacing:.14em;color:#cbb8ea}
+.module-state.none,.module-state .txt.none{color:#9d96b3}.module-state.error{color:#ff9aa6}
+.mark{position:relative;width:3.75cqw;height:3.75cqw;flex:none}
+.mark>span{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+.mark .dot{width:.62cqw;height:.62cqw;background:#c995ff;box-shadow:0 0 9px #ac6fff,0 0 20px #794bff}
+.mark .ring{width:1.9cqw;height:1.9cqw;border:1px solid #a66bff;opacity:.25}
+.mark .spin,.mark .burst,.mark .wave{display:none}
+.none .dot{background:#5c5070;box-shadow:none}.none .ring{border-color:#5c5070;opacity:.35}
+.error .dot{background:#ff7a8a;box-shadow:none}.error .ring{border-color:#ff7a8a;opacity:.5}
+.connecting .dot{box-shadow:none;animation:breath 1s ease-in-out infinite}
+.connecting .spin{display:block;width:1.9cqw;height:1.9cqw;border:2px solid transparent;border-top-color:#a66bff;border-right-color:#a66bff;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes breath{0%,100%{opacity:.45}50%{opacity:1}}
+.connected .ring{display:none}
+.connected.announce .burst{display:block;width:.8cqw;height:.8cqw;border:3px solid #d9b8ff;animation:burst 1.2s cubic-bezier(.2,.75,.25,1) both}
+.connected.announce .dot{animation:pop 1.2s ease-out both;background:#e2ccff}
+@keyframes burst{0%{transform:translate(-50%,-50%) scale(1);opacity:1;border-width:3px}100%{transform:translate(-50%,-50%) scale(8);opacity:0;border-width:1px}}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(1.8)}100%{transform:translate(-50%,-50%) scale(1)}}
+.connected.waves .wave{display:block;width:.8cqw;height:.8cqw;border:1px solid #a66bff;animation:wave 2.8s ease-out infinite}
+.connected.waves .wave.b{animation-delay:1.4s}
+@keyframes wave{0%{transform:translate(-50%,-50%) scale(1);opacity:0}20%{opacity:.8}100%{transform:translate(-50%,-50%) scale(6.7);opacity:0}}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:repeat(var(--count,4),minmax(0,1fr));gap:1.72cqw;margin-top:3cqw;height:7.6cqw}
+.metric{position:relative;min-width:0;overflow:hidden;background:linear-gradient(180deg,#191123b3,#0a0a13);border:1px solid #40334f;padding:1.8cqw 2.1cqw;display:flex;flex-direction:column;gap:.15cqw;--delay:0s}
+.metric:before{content:"";height:1px;width:75%;position:absolute;top:0;left:0;background:linear-gradient(90deg,#bb88ff,transparent);box-shadow:0 0 13px #ae81ff}
+.metric .label{color:#998da9;font-size:.86cqw;letter-spacing:.12em}
+.metric .num{font:600 2.75cqw "Rajdhani","Arial Narrow",sans-serif;color:#e9ddff;letter-spacing:.05em;line-height:1}
+.metric .num em{font:400 1.17cqw "IBM Plex Mono",Consolas,monospace;font-style:normal;color:#b2a6c8;margin-left:.6cqw}
+.metric .corner{position:absolute;top:1cqw;right:1.8cqw;color:#77539e;font-size:.86cqw}
+.metric .sweep{display:none;pointer-events:none;position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,#b870ff20 45%,#c49cff55 49.8%,#6b59ef18 50.5%,transparent 58%);transform:translateX(-130%)}
+.enter .metric{animation:reveal .65s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--delay)}.enter .metric .sweep{display:block;animation:sweep .67s ease-out both;animation-delay:var(--delay)}
+@keyframes reveal{0%{opacity:0;clip-path:inset(0 100% 0 0);filter:brightness(2)}100%{opacity:1;clip-path:inset(0 0 0 0);filter:brightness(1)}}
+@keyframes sweep{0%{transform:translateX(-130%);opacity:1}100%{transform:translateX(130%);opacity:0}}
+
+/* Lower modules */
+.bottom-grid{flex:1;min-height:0;margin-top:2.1cqw;display:grid;grid-template-columns:1.55fr 1fr;gap:1.64cqw}
+.single{grid-template-columns:1fr}
+.module{border:1px solid #292336;background:#08081070;min-width:0;min-height:0;position:relative;overflow:hidden}
+.module-header{position:absolute;top:0;left:0;right:0;padding:1.6cqw 1.7cqw;display:flex;justify-content:space-between;gap:8px;z-index:1;color:#b7a3cf;font-size:.86cqw;letter-spacing:.13em}.module-header span:last-child{color:#827497}
+.sensor{position:absolute;inset:0;width:100%;height:100%}
+.sensor circle.ring{fill:none;stroke:#8d5adb;stroke-opacity:.35;stroke-width:1;stroke-dasharray:1 6}.sensor circle.outer{stroke-opacity:.18}.sensor .spoke{stroke:#9e69e3;stroke-opacity:.15;stroke-width:.7}.sensor .vector-dots circle{fill:#9868ff}.sensor .blip{fill:#ddc5ff;filter:drop-shadow(0 0 4px #bf8aff)}.sensor .scanner{transform-origin:50% 50%;animation:rotate 12s linear infinite}@keyframes rotate{to{transform:rotate(360deg)}}
+.stack{display:flex;flex-direction:column;justify-content:space-between;position:absolute;top:27%;left:6%;right:6%;height:42%;z-index:1;font-size:.86cqw}
+.stack .rowdata{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #302536;padding-bottom:.5cqw;color:#b0a4bd;gap:1cqw}.stack .rowdata b{font-weight:400;color:#decaff;white-space:nowrap}.stack .rowdata b.accent{color:#c99aff}
+.placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;color:#9d96b3;font-size:1cqw;letter-spacing:.08em;text-align:center;padding:0 10%}
+.placeholder strong{font:600 1.9cqw "Rajdhani","Arial Narrow",sans-serif;color:#c4a1ff;letter-spacing:.12em}
+.enter .hero-title{animation:heroIn .5s ease both}.enter .description{animation:heroIn .65s ease .15s both}.enter .bottom-grid{animation:heroIn .7s ease .48s both}@keyframes heroIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.bottomline{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;padding:1.2cqw 3cqw;border-top:1px solid #483a5a80;background:#07060b96;color:#786e8d;font-size:.72cqw;letter-spacing:.07em}.bottomline span:last-child{color:#9d87b7}
+.panel.paused *,.panel.paused *::before,.panel.paused *::after{animation-play-state:paused!important}
+
+/* Review controls, outside the device */
+.controls{display:flex;flex-direction:column;gap:10px;margin-top:14px;font:12px "IBM Plex Mono",Consolas,monospace;color:#a197ae}
+.control-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.control-row .name{min-width:118px;color:#c0a1fa}
+.control-btn{border:1px solid #514269;background:#1b1426;color:#e0cdfc;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+.control-btn:hover{background:#38244e;border-color:#9671c7}.control-btn[aria-pressed="true"]{background:#3a2554;border-color:#b58cf0}
+.control-btn:focus-visible,.tab:focus-visible{outline:2px solid #decaff;outline-offset:3px}
+.note{line-height:1.5}
+@media (prefers-reduced-motion: reduce){.panel *,.panel *:before,.panel *:after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="panel" class="panel">
+    <canvas id="dotfield" aria-hidden="true"></canvas>
+    <div class="ambient"></div><div class="grid-lines"></div><div class="vignette"></div>
+    <div class="interface">
+      <header class="topbar">
+        <div class="brand"><div class="brand-glyph"><span></span></div><div><div class="brand-name">CORE5</div><div class="brand-tail mono">MESHCORE • TAB5</div></div></div>
+        <div class="clock" id="clock" aria-label="Heure">--:--</div>
+        <div class="status">
+          <svg class="wifi" id="wifi" viewBox="0 0 44 32" role="img" aria-label="Wi-Fi"></svg>
+          <span class="level mono" id="level">78 %</span>
+          <svg class="battery" id="battery" viewBox="0 0 44 22" role="img" aria-label="Batterie"></svg>
+        </div>
+      </header>
+      <div class="base">
+        <nav class="rail" aria-label="Rubriques">
+          <button class="tab" data-page="home" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>Accueil</button>
+          <button class="tab" data-page="messages" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg>Messages</button>
+          <button class="tab" data-page="contacts" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg>Contacts</button>
+          <button class="tab" data-page="map" aria-selected="false"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg>Carte</button>
+          <button class="tab" data-page="options" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2.2" fill="#080811"/><circle cx="15" cy="12" r="2.2" fill="#080811"/><circle cx="8" cy="18" r="2.2" fill="#080811"/></svg>Options</button>
+          <div class="bottom mono">MC / UI-LAB</div>
+        </nav>
+        <main id="workspace" class="workspace mono" aria-live="polite">
+          <div class="eyebrow"><span class="left" id="section">01 / SYSTEM BOARD</span><span class="divider-line"></span><span id="identity">T5 Démo • MESHCORE</span></div>
+          <div class="typed-wrap"><span id="typed"></span><span class="cursor" aria-hidden="true"></span></div>
+          <div class="headline">
+            <h1 class="hero-title" id="title">ACCUEIL</h1>
+            <div class="module-state" id="module"><div class="mark"><span class="ring"></span><span class="spin"></span><span class="burst"></span><span class="wave"></span><span class="wave b"></span><span class="dot"></span></div><span id="moduleText">AUCUN MODULE</span></div>
+          </div>
+          <div class="description" id="description"></div>
+          <div class="cards" id="cards"></div>
+          <div class="bottom-grid" id="lower"></div>
+        </main>
+      </div>
+      <footer class="bottomline mono"><span>MESHCORE TAB5 // MOTION DESIGN STUDY</span><span>DEMO DATA • NO DEVICE CONNECTED</span></footer>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="control-row"><span class="name">Module C6L</span>
+      <button class="control-btn" data-module="none">Débranché</button>
+      <button class="control-btn" data-module="connecting">Brancher (connexion)</button>
+      <button class="control-btn" data-module="error">Erreur</button></div>
+    <div class="control-row"><span class="name">Batterie</span>
+      <button class="control-btn" data-battery="78,0,0">78 %</button>
+      <button class="control-btn" data-battery="64,1,1">Câble, en charge</button>
+      <button class="control-btn" data-battery="100,1,0">Câble, pleine</button>
+      <button class="control-btn" data-battery="12,0,0">Faible</button></div>
+    <div class="control-row"><span class="name">Wi-Fi</span>
+      <button class="control-btn" data-wifi="-58">Fort</button>
+      <button class="control-btn" data-wifi="-66">Moyen</button>
+      <button class="control-btn" data-wifi="-76">Faible</button>
+      <button class="control-btn" data-wifi="off">Déconnecté</button></div>
+    <div class="control-row"><span class="name">Animation</span>
+      <button class="control-btn" id="replay">↻ Rejouer l'ouverture</button>
+      <button class="control-btn" id="pause" aria-pressed="false">Ⅱ Pause</button>
+      <span class="note">Maquette CORE5 • données fictives • reflète la branche dev/core5</span></div>
+  </div>
+</div>
+<script>
+(() => {
+'use strict';
+const el = id => document.getElementById(id);
+const pages = {
+  home: {section:'01 / SYSTEM BOARD', breadcrumb:'NETWORK / OVERVIEW', title:'ACCUEIL',
+    desc:'LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA',
+    cards:[['OPERATING FREQUENCY','869.618','MHz'],['SPREADING FACTOR','SF8'],['CODING RATE','4/8'],['BANDWIDTH','62.5','kHz']]},
+  messages: {section:'02 / MESSAGES', breadcrumb:'NETWORK / MESSAGES', title:'MESSAGES',
+    desc:'MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED',
+    cards:[['LINK TYPE','MESH'],['RADIO STATUS','OFFLINE'],['DATA SOURCE','DEMO']], placeholder:'Messagerie MeshCore à concevoir'},
+  contacts: {section:'03 / CONTACTS', breadcrumb:'NETWORK / CONTACTS', title:'CONTACTS',
+    desc:'MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED',
+    cards:[['NETWORK MODE','MESH'],['RADIO STATUS','OFFLINE'],['DATA SOURCE','DEMO']], placeholder:'Annuaire des nœuds à concevoir'},
+  map: {section:'04 / TOPOLOGY SYSTEM', breadcrumb:'NETWORK / MAP', title:'CARTE',
+    desc:'DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY',
+    cards:[['LINK TYPE','MESH'],['MAP LAYER','OFFLINE'],['DISPLAY MODE','VECTOR']], placeholder:'Espace cartographique • simulation'},
+  options: {section:'05 / DEVICE CONTROL', breadcrumb:'SYSTEM / SETTINGS', title:'OPTIONS',
+    desc:'INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES',
+    cards:[['COLOR PROFILE','PURPLE'],['ANIMATION','AMBIENT'],['UI PROFILE','INDUSTRIAL']], placeholder:'Réseau • Radio • Interface • Appareil'}
+};
+const panel = el('panel'), workspace = el('workspace'), typed = el('typed');
+let active = 'home', typing = null, paused = false;
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function typeLine(text) {
+  clearInterval(typing); typed.textContent = '';
+  if (reduced) { typed.textContent = text; return; }
+  let i = 0;
+  typing = setInterval(() => { if (paused) return; typed.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(typing); }, 48);
+}
+
+const radarSvg = `<svg class="sensor" viewBox="0 0 520 210" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Radar de démonstration">
+ <defs><radialGradient id="scanFade"><stop offset="0" stop-color="#9e6cff" stop-opacity=".33"/><stop offset="1" stop-color="#6d3fb9" stop-opacity="0"/></radialGradient></defs>
+ <g transform="translate(255 112) scale(.78)"><circle class="ring outer" r="125"/><circle class="ring" r="85"/><circle class="ring" r="48"/><path class="spoke" d="M-142 0H142M0 -142V142"/><circle r="3" fill="#c9a7ff"/>
+ <g class="scanner"><path d="M0 0 L0 -135 A135 135 0 0 1 135 0 Z" fill="url(#scanFade)"/><path d="M0 0V-134" stroke="#cda1ff" stroke-width="1.4" opacity=".8"/></g>
+ <g class="vector-dots" id="radarDots"></g><circle class="blip" cx="55" cy="-56" r="3"/><circle class="blip" cx="-64" cy="31" r="2"/></g></svg>`;
+const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','il y a 7 min']];
+
+function show(page) {
+  active = page;
+  const d = pages[page];
+  el('section').textContent = d.section;
+  el('title').textContent = d.title;
+  el('description').textContent = d.desc;
+  const cards = el('cards');
+  cards.style.setProperty('--count', d.cards.length);
+  cards.innerHTML = d.cards.map(([label, value, unit], i) =>
+    `<div class="metric" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
+    `<span class="num">${value}${unit ? `<em>${unit}</em>` : ''}</span><span class="corner">0${i + 1}</span><span class="sweep"></span></div>`).join('');
+  const lower = el('lower');
+  if (page === 'home') {
+    lower.className = 'bottom-grid';
+    lower.innerHTML =
+      `<section class="module"><div class="module-header"><span>[ VECTOR FIELD / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>${radarSvg}</section>` +
+      `<section class="module"><div class="module-header"><span>RÉSEAU</span><span>SIMULATION</span></div><div class="stack">` +
+      network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><b class="${c || ''}">${v}</b></div>`).join('') + `</div></section>`;
+    fillRadar();
+  } else {
+    lower.className = 'bottom-grid single';
+    lower.innerHTML = `<section class="module"><div class="placeholder"><strong>${d.title}</strong><span>${d.placeholder}</span></div></section>`;
+  }
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.page === page)));
+  workspace.classList.remove('enter'); void workspace.offsetWidth; workspace.classList.add('enter');
+  typeLine(d.breadcrumb);
+}
+function fillRadar() {
+  const g = el('radarDots'); if (!g) return;
+  for (let k = 0; k < 270; k++) {
+    const a = k * 2.39996, r = 11 + Math.sqrt(k / 270) * 120, x = r * Math.cos(a), y = r * Math.sin(a);
+    if (Math.abs(y) > 125) continue;
+    const n = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    n.setAttribute('cx', x.toFixed(1)); n.setAttribute('cy', y.toFixed(1));
+    n.setAttribute('r', k % 7 === 0 ? '1.2' : '.7'); n.setAttribute('opacity', (0.08 + (k % 13) / 24).toFixed(2));
+    g.appendChild(n);
+  }
+}
+
+/* Radio module indicator: none -> connecting (spinner) -> connected (burst, then waves) | error */
+const moduleBox = el('module'), moduleText = el('moduleText');
+const labels = {none:'AUCUN MODULE', connecting:'CONNEXION EN COURS…', connected:'MODULE CONNECTÉ', error:'ERREUR MODULE'};
+let moduleTimer = null;
+function setModule(state) {
+  clearTimeout(moduleTimer);
+  moduleBox.className = 'module-state ' + state;
+  moduleText.textContent = labels[state];
+  document.querySelectorAll('[data-module]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.module === state)));
+  if (state === 'connecting') moduleTimer = setTimeout(() => setModule('connected'), 2400); /* association */
+  if (state === 'connected') {
+    moduleBox.classList.add('announce');
+    moduleTimer = setTimeout(() => { moduleBox.classList.remove('announce'); moduleBox.classList.add('waves'); }, 1200);
+  }
+}
+
+/* Wi-Fi: 3 arcs from -60 dBm, 2 from -70 dBm, 1 below; crossed out when disconnected */
+function arc(r) { const c = 0.7071 * r; return `M${22 - c} ${28 - c} A${r} ${r} 0 0 1 ${22 + c} ${28 - c}`; }
+function setWifi(rssi) {
+  const on = rssi !== 'off', v = Number(rssi);
+  const bars = !on ? 0 : v >= -60 ? 3 : v >= -70 ? 2 : 1;
+  el('wifi').innerHTML = [7, 14, 21].map((r, i) => `<path class="${i < bars ? 'lit' : 'dim'}" d="${arc(r)}"/>`).join('') +
+    `<circle cx="22" cy="28" r="3" fill="${on ? '#d9b8ff' : '#4a3d5e'}"/>` +
+    (on ? '' : '<path d="M10 6 L34 30" stroke="#b4a7c8" stroke-width="2.5" stroke-linecap="round"/>');
+  document.querySelectorAll('[data-wifi]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.wifi === String(rssi))));
+}
+
+/* Battery: level, red at 15 % or less unless charging, bolt inside when a cable is plugged */
+function setBattery(spec) {
+  const [pct, cable, charging] = spec.split(',').map(Number);
+  const low = pct <= 15 && !charging, fill = Math.max(0, Math.round(32 * pct / 100));
+  el('level').textContent = pct + ' %';
+  el('level').classList.toggle('low', low);
+  el('battery').innerHTML =
+    `<rect x="1" y="1" width="38" height="20" rx="3" fill="none" stroke="#b4a7c8" stroke-width="2"/>` +
+    `<rect x="40" y="7" width="3" height="8" rx="1" fill="#b4a7c8"/>` +
+    (fill ? `<rect x="4" y="4" width="${fill}" height="14" rx="1" fill="${low ? '#ff7a8a' : '#d9b8ff'}"/>` : '') +
+    (cable ? `<path d="M23 -1 L13 12 H19.5 L16 23 L27 9 H20.5 Z" fill="#eee5ff" stroke="#080711" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/>` : '');
+  document.querySelectorAll('[data-battery]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.battery === spec)));
+}
+
+function tick() { const d = new Date(); el('clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+setInterval(tick, 1000); tick();
+
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => show(b.dataset.page)));
+document.querySelectorAll('[data-module]').forEach(b => b.addEventListener('click', () => setModule(b.dataset.module)));
+document.querySelectorAll('[data-wifi]').forEach(b => b.addEventListener('click', () => setWifi(b.dataset.wifi)));
+document.querySelectorAll('[data-battery]').forEach(b => b.addEventListener('click', () => setBattery(b.dataset.battery)));
+el('replay').addEventListener('click', () => show(active));
+el('pause').addEventListener('click', () => {
+  paused = !paused; panel.classList.toggle('paused', paused);
+  el('pause').textContent = paused ? '▶ Reprendre' : 'Ⅱ Pause'; el('pause').setAttribute('aria-pressed', String(paused));
+});
+
+/* Shared Vector Dots field, unchanged from V3 */
+const canvas = el('dotfield'), ctx = canvas.getContext('2d');
+let width = 0, height = 0, t = 0, last = 0, pulses = [];
+function resize() { const box = canvas.getBoundingClientRect(); width = box.width; height = box.height; const dpr = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+window.addEventListener('resize', resize); resize();
+panel.addEventListener('pointerdown', e => { const r = canvas.getBoundingClientRect(); pulses.push({x: e.clientX - r.left, y: e.clientY - r.top, start: t}); if (pulses.length > 8) pulses.shift(); });
+function draw(time) {
+  requestAnimationFrame(draw); if (time - last < 33) return;
+  const dt = Math.min((time - last) / 1000 || 0.033, .06); last = time; if (!paused && !reduced) t += dt;
+  ctx.clearRect(0, 0, width, height);
+  const gap = Math.max(14, width / 67), cx = width * .68, cy = height * .55;
+  for (let y = gap / 2; y < height; y += gap) for (let x = gap / 2; x < width; x += gap) {
+    const dist = Math.hypot((x - cx) / width, (y - cy) / height), angle = x * .024 + y * .021 + t * .56;
+    const wave = Math.sin(angle) * .5 + Math.cos(x * .016 - y * .031 - t * .39) * .5, env = Math.max(0, 1 - dist * 1.8);
+    const sh = 1.4 * Math.sin(angle) * env, alpha = Math.max(.035, Math.min(.29, .055 + .10 * env + .09 * env * wave));
+    const rad = Math.max(.55, .7 + .75 * env + .25 * wave * env), blue = x / width > .6;
+    ctx.fillStyle = blue ? `rgba(131,104,244,${alpha.toFixed(3)})` : `rgba(132,85,193,${(alpha * .8).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x + sh, y + sh * .7, rad, 0, Math.PI * 2); ctx.fill();
+  }
+  pulses = pulses.filter(p => t - p.start < 1.5);
+  for (const p of pulses) { const age = t - p.start; ctx.lineWidth = 1.1; ctx.strokeStyle = `rgba(183,129,255,${(Math.max(0, 1 - age / 1.5) * .7).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, 10 + age * 125, 0, Math.PI * 2); ctx.stroke(); }
+}
+requestAnimationFrame(draw);
+
+setWifi('-58'); setBattery('78,0,0'); show('home');
+setTimeout(() => setModule('connecting'), 900); /* the module associates shortly after start-up */
+setModule('none');
+})();
+</script>
+</body>
+</html>
