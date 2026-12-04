@@ -7,6 +7,17 @@
  * not its structural children. Body is a borrowed container for caller content. */
 lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page);
 lv_obj_t *meshcore_workspace_body(lv_obj_t *workspace);
+/* Borrowed container covering the page below the top of the workspace,
+ * hidden until staged. Staged, it is shown and the header, cards and body
+ * are hidden (a conversation opened in full). */
+lv_obj_t *meshcore_workspace_stage(lv_obj_t *workspace);
+void meshcore_workspace_set_staged(lv_obj_t *workspace, bool staged);
+bool meshcore_workspace_is_staged(lv_obj_t *workspace);
+/* Card slot (index < card count), e.g. to make it clickable; NULL otherwise. */
+lv_obj_t *meshcore_workspace_card(lv_obj_t *workspace, unsigned int index);
+/* Highlights one card (-1 for none), as a selected filter. */
+void meshcore_workspace_set_card_selected(lv_obj_t *workspace, int index);
+int meshcore_workspace_card_selected(lv_obj_t *workspace);
 void meshcore_workspace_set_active(lv_obj_t *workspace, bool active);
 void meshcore_workspace_replay(lv_obj_t *workspace);
 void meshcore_workspace_set_radar(lv_obj_t *workspace, lv_obj_t *radar);

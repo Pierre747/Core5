@@ -2,6 +2,7 @@
 #include "meshcore_chrome.h"
 #include "meshcore_home.h"
 #include "meshcore_map.h"
+#include "meshcore_messages.h"
 #include "meshcore_motion.h"
 #include "meshcore_settings.h"
 #include "meshcore_typography.h"
@@ -12,6 +13,7 @@ typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
     meshcore_chrome_t *chrome; /* owned by the navigation object */
     meshcore_model_t *model;   /* borrowed, single subscription */
+    lv_obj_t *messages;        /* Messages screen handle, inside its workspace */
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -25,6 +27,11 @@ lv_obj_t *meshcore_navigation_get_home(lv_obj_t *navigation)
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
     return s ? s->pages[0] : NULL;
 }
+lv_obj_t *meshcore_navigation_get_messages(lv_obj_t *navigation)
+{
+    navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
+    return s ? s->messages : NULL;
+}
 static void sync(lv_obj_t *navigation)
 {
     navigation_t *s = lv_obj_get_user_data(navigation);
@@ -34,6 +41,9 @@ static void sync(lv_obj_t *navigation)
     for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
         meshcore_workspace_set_active(s->pages[i],
                                       i == active && s->pages[i] && lv_obj_is_visible(s->pages[i]));
+    /* Leaving Messages returns it to the conversation list. */
+    if (active != MESHCORE_TAB_MESSAGES)
+        meshcore_messages_close(s->messages);
 }
 /* Messages cards: configured channels, unread direct messages, rooms
  * listed below the cards. */
@@ -60,6 +70,7 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
     }
     meshcore_home_update(s->pages[MESHCORE_TAB_HOME], model);
     forward_messages(s, model);
+    meshcore_messages_update(s->messages);
 }
 static void page_deleted(lv_event_t *e)
 {
@@ -69,8 +80,11 @@ static void page_deleted(lv_event_t *e)
     if (!s)
         return;
     for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
-        if (s->pages[i] == lv_event_get_current_target(e))
+        if (s->pages[i] == lv_event_get_current_target(e)) {
             s->pages[i] = NULL;
+            if (i == MESHCORE_TAB_MESSAGES)
+                s->messages = NULL; /* deleted with its workspace */
+        }
 }
 static void nav_event(lv_event_t *e)
 {
@@ -123,6 +137,7 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     }
     meshcore_home_update(s->pages[MESHCORE_TAB_HOME], model);
     forward_messages(s, model);
+    meshcore_messages_bind_model(s->messages, model);
     return true;
 }
 bool meshcore_navigation_select(lv_obj_t *navigation, unsigned int index)
@@ -211,6 +226,10 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
                     goto fail;
             } else if (i == MESHCORE_TAB_SETTINGS) {
                 if (!meshcore_settings_create(body))
+                    goto fail;
+            } else if (i == MESHCORE_TAB_MESSAGES) {
+                s->messages = meshcore_messages_create(workspace);
+                if (!s->messages)
                     goto fail;
             } else {
                 lv_obj_t *label =

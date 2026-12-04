@@ -391,36 +391,35 @@ static void seed_received(meshcore_sim_t *s, size_t conversation, const char *se
     meshcore_model_receive_message(s->model, conversation, sender, text, hops, s->clock_ms - age);
 }
 
-/* Fictional history, already read; same texts as the reference mockup. */
+/* Fictional history, already read; same texts as the reference mockup.
+ * Conversations first, then messages oldest first, so that the order of
+ * activity matches the times. */
 static void seed_conversations(meshcore_sim_t *s, bool contacts)
 {
     meshcore_model_t *m = s->model;
-    size_t c;
-    if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &c)) {
-        seed_received(s, c, "Relais Crête", "Test de portée depuis la crête, quelqu’un me reçoit ?", 2, 38U * MINUTE);
-        seed_own(s, c, "Reçu 5 sur 5 depuis la vallée.", 36U * MINUTE, MESHCORE_MESSAGE_SENT);
-        seed_received(s, c, "Portable Bravo", "Ici aussi, signal faible mais lisible.", 3, 25U * MINUTE);
-    }
-    if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Équipe secours", NULL, 1, &c)) {
-        seed_received(s, c, "Base Atelier", "Exercice demain 9 h au point de rendez-vous habituel.", 1, 20U * HOUR);
-        seed_own(s, c, "Bien noté, je serai là.", 20U * HOUR - 4U * MINUTE, MESHCORE_MESSAGE_SENT);
-    }
+    size_t pub = SIZE_MAX, team = SIZE_MAX, alpha = SIZE_MAX, base = SIZE_MAX, salon = SIZE_MAX;
+    meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &pub);
+    meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Équipe secours", NULL, 1, &team);
     if (contacts) {
         uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
         identity_key(s, 1, key);
-        if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_DIRECT, "Portable Alpha", key, 0, &c))
-            seed_own(s, c, "Tu es toujours sur le relais de la crête ?", 18U * MINUTE, MESHCORE_MESSAGE_DELIVERED);
+        meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_DIRECT, "Portable Alpha", key, 0, &alpha);
         identity_key(s, 6, key);
-        if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_DIRECT, "Base Atelier", key, 0, &c)) {
-            seed_received(s, c, NULL, "Batterie du relais changée ce matin.", 2, 170U * MINUTE);
-            seed_own(s, c, "Merci, je vérifie la télémétrie.", 163U * MINUTE, MESHCORE_MESSAGE_FAILED);
-        }
+        meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_DIRECT, "Base Atelier", key, 0, &base);
         identity_key(s, 2, key);
-        if (meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_ROOM, "Salon Atelier", key, 0, &c)) {
-            seed_received(s, c, "Base Atelier", "Compte rendu de la sortie de dimanche en ligne.", -1, 332U * MINUTE);
-            seed_received(s, c, "Portable Charlie", "Super, merci pour les photos du relais.", -1, 315U * MINUTE);
-        }
+        meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_ROOM, "Salon Atelier", key, 0, &salon);
     }
+    /* Invalid indices (SIZE_MAX) are refused by the model. */
+    seed_received(s, team, "Base Atelier", "Exercice demain 9 h au point de rendez-vous habituel.", 1, 20U * HOUR);
+    seed_own(s, team, "Bien noté, je serai là.", 20U * HOUR - 4U * MINUTE, MESHCORE_MESSAGE_SENT);
+    seed_received(s, salon, "Base Atelier", "Compte rendu de la sortie de dimanche en ligne.", -1, 332U * MINUTE);
+    seed_received(s, salon, "Portable Charlie", "Super, merci pour les photos du relais.", -1, 315U * MINUTE);
+    seed_received(s, base, NULL, "Batterie du relais changée ce matin.", 2, 170U * MINUTE);
+    seed_own(s, base, "Merci, je vérifie la télémétrie.", 163U * MINUTE, MESHCORE_MESSAGE_FAILED);
+    seed_received(s, pub, "Relais Crête", "Test de portée depuis la crête, quelqu’un me reçoit ?", 2, 38U * MINUTE);
+    seed_own(s, pub, "Reçu 5 sur 5 depuis la vallée.", 36U * MINUTE, MESHCORE_MESSAGE_SENT);
+    seed_received(s, pub, "Portable Bravo", "Ici aussi, signal faible mais lisible.", 3, 25U * MINUTE);
+    seed_own(s, alpha, "Tu es toujours sur le relais de la crête ?", 18U * MINUTE, MESHCORE_MESSAGE_DELIVERED);
     meshcore_model_mark_read(m);
 }
 

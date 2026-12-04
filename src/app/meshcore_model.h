@@ -290,9 +290,10 @@ const meshcore_message_t *meshcore_model_message(const meshcore_model_t *model, 
 const meshcore_message_t *meshcore_model_find_message(const meshcore_model_t *model, uint32_t id,
                                                       size_t *conversation);
 /* Local time of day of a message, from the device clock and the provider
- * clock (meshcore_model_set_time); false while either is unknown. */
+ * clock (meshcore_model_set_time); false while either is unknown. days_ago
+ * (may be NULL) counts midnights since then: 0 today, 1 yesterday... */
 bool meshcore_model_message_clock(const meshcore_model_t *model, const meshcore_message_t *message, uint8_t *hour,
-                                  uint8_t *minute);
+                                  uint8_t *minute, uint32_t *days_ago);
 /* Bytes of text the user may send in this conversation: 158 in a DM or room,
  * 160 minus "<own name>: " in a channel; 0 for an invalid conversation. */
 size_t meshcore_model_text_limit(const meshcore_model_t *model, size_t conversation);

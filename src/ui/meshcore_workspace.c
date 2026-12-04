@@ -41,7 +41,7 @@ static const page_t pages[] = {
 #define RADIO_PAGE 0U
 #define MESSAGES_PAGE 1U
 typedef struct {
-    lv_obj_t *root, *body, *radar, *title, *description, *typed, *cursor, *signal;
+    lv_obj_t *root, *body, *stage, *radar, *title, *description, *typed, *cursor, *signal;
     lv_obj_t *section, *secure, *divider, *status;
     lv_obj_t *slots[MAX_CARDS], *clips[MAX_CARDS], *cards[MAX_CARDS];
     lv_timer_t *timer;
@@ -60,6 +60,8 @@ typedef struct {
     int32_t identity_width;     /* width of the node name line, top right */
     char identity[MESHCORE_MODEL_NAME_SIZE + 16];
     bool cursor_on; /* Last applied cursor phase, to restyle only on change. */
+    bool staged;    /* The stage covers the page; everything else is hidden. */
+    int selected;   /* highlighted card, -1 for none */
 } workspace_t;
 static workspace_t *state(lv_obj_t *root) { return root == NULL ? NULL : lv_obj_get_user_data(root); }
 static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color,
@@ -100,18 +102,34 @@ static void layout(workspace_t *s)
     int32_t x = pad, y = s->compact ? 16 : 41, cw = w - 2 * pad;
     if (cw < 30 || h < 100)
         return;
+    /* Staged: a full conversation covers the page, header and cards hide. */
+    bool staged = s->staged;
+    lv_obj_set_hidden(s->section, staged);
+    lv_obj_set_hidden(s->typed, staged);
+    lv_obj_set_hidden(s->cursor, staged);
+    lv_obj_set_hidden(s->title, staged);
+    lv_obj_set_hidden(s->signal, staged);
+    lv_obj_set_hidden(s->body, staged);
+    for (unsigned int i = 0; i < s->card_count; ++i)
+        lv_obj_set_hidden(s->slots[i], staged);
+    if (s->stage != NULL) {
+        int32_t stage_y = s->compact ? 8 : 24;
+        /* Clear of the navigation's bottom line. */
+        box(s->stage, x, stage_y, cw, h - stage_y - (s->compact ? 30 : 50));
+        lv_obj_set_hidden(s->stage, !staged);
+    }
     lv_obj_set_pos(s->section, x, y);
     /* Node identity, right-aligned; the divider stops just before it. */
     lv_obj_set_pos(s->secure, w - pad - s->identity_width, y);
-    lv_obj_set_hidden(s->secure, s->compact);
+    lv_obj_set_hidden(s->secure, s->compact || staged);
     box(s->divider, x + 165, y + 10, LV_MAX(1, cw - 165 - s->identity_width - 16), 1);
-    lv_obj_set_hidden(s->divider, s->compact);
+    lv_obj_set_hidden(s->divider, s->compact || staged);
     lv_obj_set_pos(s->typed, x, y + (s->compact ? 22 : 34));
     box(s->cursor, x, y + (s->compact ? 22 : 36), s->compact ? 6 : 9, s->compact ? 13 : 17);
     lv_obj_set_pos(s->title, x, y + (s->compact ? 47 : 63));
     lv_obj_set_pos(s->signal, w - pad - s->signal_width, y + (s->compact ? 79 : 93));
     lv_obj_set_pos(s->description, x, y + 136);
-    lv_obj_set_hidden(s->description, s->compact);
+    lv_obj_set_hidden(s->description, s->compact || staged);
     int32_t cards_y = s->compact ? y + 108 : y + 185;
     int32_t card_h = s->compact ? 78 : 97;
     int32_t gap = s->compact ? 5 : 22;
@@ -536,8 +554,10 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
             goto fail;
     }
     s->body = meshcore_ui_panel(root);
-    if (!s->body)
+    s->stage = meshcore_ui_panel(root);
+    if (!s->body || !s->stage)
         goto fail;
+    s->selected = -1;
     s->timer = lv_timer_create(timer, 16, s);
     if (!s->timer)
         goto fail;
@@ -557,6 +577,52 @@ lv_obj_t *meshcore_workspace_body(lv_obj_t *root)
 {
     workspace_t *s = state(root);
     return s ? s->body : NULL;
+}
+lv_obj_t *meshcore_workspace_stage(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    return s ? s->stage : NULL;
+}
+void meshcore_workspace_set_staged(lv_obj_t *root, bool staged)
+{
+    workspace_t *s = state(root);
+    if (!s || s->staged == staged)
+        return;
+    s->staged = staged;
+    layout(s);
+}
+bool meshcore_workspace_is_staged(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    return s != NULL && s->staged;
+}
+lv_obj_t *meshcore_workspace_card(lv_obj_t *root, unsigned int index)
+{
+    workspace_t *s = state(root);
+    return s && index < s->card_count ? s->slots[index] : NULL;
+}
+void meshcore_workspace_set_card_selected(lv_obj_t *root, int index)
+{
+    workspace_t *s = state(root);
+    if (!s || index == s->selected || index < -1 || index >= (int)s->card_count)
+        return;
+    /* Restyle only the two cards that change. */
+    int changed[2] = {s->selected, index};
+    s->selected = index;
+    for (unsigned int k = 0; k < 2; ++k) {
+        if (changed[k] < 0)
+            continue;
+        bool on = changed[k] == index;
+        lv_obj_t *card = s->cards[changed[k]];
+        lv_obj_set_style_border_color(card, lv_color_hex(on ? 0xB58CF0 : 0x40334F), 0);
+        lv_obj_set_style_border_width(card, on ? 2 : 1, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(card, 0), lv_color_hex(on ? 0xD9C4FF : 0x998DA9), 0);
+    }
+}
+int meshcore_workspace_card_selected(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    return s ? s->selected : -1;
 }
 lv_obj_t *meshcore_workspace_radar(lv_obj_t *root)
 {

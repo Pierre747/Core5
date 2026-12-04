@@ -72,17 +72,74 @@ invalide s'affiche « — ». L'écran Options écrira cette configuration ; en
 attendant, la simulation fournit le préréglage EU/UK Narrow
 (869.618 MHz, SF8, 4/8, 62.5 kHz).
 
-## Encadrés de la page Messages
+## Écran Messages
+
+### Encadrés et liste
 
 | Encadré | Contenu |
 | --- | --- |
 | CHANNELS | Nombre de canaux configurés, canal public compris |
-| DM | Messages directs non lus (seuls les messages directs sont modélisés pour l'instant) |
-| ROOMS | Nombre de salons (room servers) connus |
+| DM | Messages directs non lus |
+| ROOMS | Nombre de salons (room servers) listés |
 
 Le chiffre est centré dans l'encadré, et « non lus » est centré sur la hauteur
-des chiffres. Valeur inconnue : « — », sans unité. La simulation déclare deux canaux (sauf
-le scénario G).
+des chiffres. Valeur inconnue : « — », sans unité. Les encadrés servent aussi de
+filtres : un toucher affiche sous eux la liste des conversations de ce type (DM
+au départ), de la plus récente à la plus ancienne, avec l'aperçu du dernier
+message, son heure et une pastille de non-lus.
+
+### Conversation
+
+Toucher une conversation l'ouvre sur toute la page. La barre CORE5, le menu de
+gauche et la ligne du bas restent visibles. On y trouve le bouton Retour, le
+nom et l'état du lien, puis les bulles avec leur ligne d'état. La zone de saisie
+et le clavier AZERTY (majuscule unique, chiffres et accents) sont en bas.
+Quitter l'onglet referme la conversation. Un message qui arrive dans la
+conversation ouverte est marqué lu juste après, par une minuterie : un
+écouteur du modèle n'a pas le droit d'écrire.
+
+| État d'un message | Ligne affichée |
+| --- | --- |
+| Reçu | heure • direct / 1 saut / N sauts |
+| En attente | heure • envoi… |
+| Message direct acquitté | heure • reçu ✓ |
+| Canal ou salon transmis | heure • diffusé / envoyé au salon |
+| Sans accusé | heure • non reçu • appui long pour renvoyer |
+
+Au-delà d'une tentative, « • N essais » s'ajoute. L'heure vient de l'horloge de
+l'appareil : « hier 18:36 », « il y a 3 j », ou un âge si l'horloge est inconnue.
+
+### Compatibilité MeshCore
+
+- **Aucune modification ni suppression.** Un message parti par radio ne se
+  rappelle pas : la seule action proposée est **Renvoyer**, par appui long sur
+  un message à soi resté sans accusé.
+- **Limites en octets.** `MAX_TEXT_LEN` vaut 160 octets (10 blocs AES). Un
+  message direct ou de salon est limité à 158 octets, car au-delà de la
+  3e tentative MeshCore refuse plus de 158 octets. Un message de canal porte
+  « nom : texte » dans ces 160 octets et MeshCore coupe l'excédent : la limite
+  est donc de 160 − (nom + 2). Les lettres accentuées comptent 2 octets. Le
+  compteur affiche les octets utilisés, et une saisie qui dépasse est refusée.
+- **Accusés.** Seul un message direct est acquitté. Un canal ou un salon passe
+  à « diffusé » / « envoyé au salon » sans accusé possible.
+
+### Côté modèle
+
+Le modèle contient au plus 10 conversations de 20 messages chacune, le plus
+ancien étant écarté. Les textes sont en UTF-8 strict, sans caractère de
+contrôle : le futur lien radio devra remplacer un retour à la ligne avant
+d'écrire. L'interface met un message en file avec
+`meshcore_model_send_message`. Le fournisseur le prend avec
+`meshcore_model_take_outgoing`, puis rend son verdict avec
+`meshcore_model_message_result`. Les non-lus viennent des conversations ;
+`meshcore_model_push_event` ne fait que journaliser.
+
+La simulation charge les conversations de la maquette de référence : canaux
+« Public » et « Équipe secours », DM avec « Portable Alpha » (2 non lus) et
+« Base Atelier » (un message non reçu), salon « Salon Atelier ». Les envois sont
+résolus 1,4 s plus tard. Les accusés se perdent avec
+`meshcore_sim_set_ack_loss`, dans le scénario F (tous) et dans le scénario D
+(environ 30 %). Sans module connecté, un envoi échoue.
 
 ## Identité et panneau RÉSEAU
 
@@ -95,7 +152,7 @@ Le panneau en bas à droite de l'Accueil s'appelle « RÉSEAU » et affiche :
 | --- | --- |
 | Nœuds entendus · 1 h | Nombre de nœuds entendus dans l'heure, dont les répéteurs |
 | Dernier signal | RSSI, SNR et âge du dernier paquet reçu, par heure de réception |
-| Messages non lus | Compteur des messages reçus, remis à zéro par l'écran Messages (à venir) |
+| Messages non lus | Messages non lus de toutes les conversations |
 | Dernière annonce | Âge de la dernière annonce envoyée par ce nœud, ou « jamais » |
 
 Sans heure fournie par le fournisseur, chaque ligne affiche « — ». L'étiquette
@@ -151,9 +208,13 @@ de 6 octets dérivés de la graine, sans rapport avec de vraies clés MeshCore.
 
 ## Limites connues
 
-- Le contenu des messages n'est pas encore modélisé : seuls les événements le
-  sont. L'écran Messages demandera sa propre structure.
-- Les accusés de réception et les chemins de routage ne sont pas modélisés.
+- Les messages sont simulés : aucun lien radio réel ne les transmet encore.
+  Les chemins de routage ne sont pas modélisés (seul le nombre de sauts d'un
+  message reçu l'est).
+- 10 conversations de 20 messages : à redimensionner selon la mémoire réelle du
+  Tab5 (PSRAM) quand le lien radio existera.
+- Les glyphes hors du jeu de caractères des polices (émojis, autres alphabets)
+  ne s'affichent pas dans les bulles.
 - La limite de 32 nœuds convient à l'Accueil ; l'écran Contacts pourra demander
   davantage, à dimensionner selon la mémoire réelle du Tab5.
 - Le fournisseur réel (MeshCore sur le Tab5 ou firmware compagnon sur un module

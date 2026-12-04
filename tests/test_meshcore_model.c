@@ -689,16 +689,22 @@ static void test_messages(void)
 
     /* Local time of a message, from the device clock and the provider clock. */
     uint8_t hour = 0, minute = 0;
-    CHECK(!meshcore_model_message_clock(&model, msg, &hour, &minute)); /* no clock yet */
+    uint32_t days = 9;
+    CHECK(!meshcore_model_message_clock(&model, msg, &hour, &minute, &days)); /* no clock yet */
     meshcore_device_status_t d;
     memset(&d, 0, sizeof(d));
     d.has_clock = true;
     d.hour = 0;
     d.minute = 10;
     CHECK(meshcore_model_set_device(&model, &d) && meshcore_model_set_time(&model, 5000U + 20U * 60000U + 59000U));
-    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute) && hour == 23 && minute == 50);
+    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute, &days) && hour == 23 && minute == 50 && days == 1);
+    CHECK(meshcore_model_set_time(&model, 5000U + 10U * 60000U)); /* exactly midnight: today */
+    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute, &days) && hour == 0 && minute == 0 && days == 0);
+    CHECK(meshcore_model_set_time(&model, 5000U + (10U + 1440U + 30U) * 60000U)); /* two midnights back */
+    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute, NULL) && hour == 23 && minute == 30);
+    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute, &days) && days == 2);
     CHECK(meshcore_model_set_time(&model, 1000)); /* message ahead of the clock: now */
-    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute) && hour == 0 && minute == 10);
+    CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute, &days) && hour == 0 && minute == 10 && days == 0);
 
     /* Writes from a listener are refused. */
     CHECK(meshcore_model_subscribe(&model, sending_listener, &model));
@@ -741,7 +747,8 @@ static void test_sim_messages(void)
     /* History times follow the wall clock set after the start. */
     CHECK(meshcore_sim_set_wall_clock(&sim, 9U * 60U));
     uint8_t hour = 0, minute = 0;
-    CHECK(meshcore_model_message_clock(&model, last_message(&model, alpha), &hour, &minute) && hour == 8 && minute == 58);
+    CHECK(meshcore_model_message_clock(&model, last_message(&model, alpha), &hour, &minute, NULL) && hour == 8 &&
+          minute == 58);
 
     /* A DM is delivered after the simulated acknowledgement delay. */
     uint32_t id = 0;

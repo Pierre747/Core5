@@ -1,6 +1,7 @@
 #include "simulator.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
+#include "ui/meshcore_messages.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
@@ -26,6 +27,24 @@ static void save(lv_display_t *display, const char *directory, const char *name)
     CHECK(surface);
     CHECK(SDL_SaveBMP(surface, path) == 0);
     SDL_FreeSurface(surface);
+}
+static lv_obj_t *find_class(lv_obj_t *root, const lv_obj_class_t *cls)
+{
+    if (lv_obj_check_type(root, cls))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_class(lv_obj_get_child(root, (int32_t)i), cls);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+static size_t conversation_named(const meshcore_model_t *model, const char *name)
+{
+    for (size_t i = 0; i < meshcore_model_conversation_count(model); ++i)
+        if (strcmp(meshcore_model_conversation(model, i)->name, name) == 0)
+            return i;
+    return SIZE_MAX;
 }
 int main(int argc, char **argv)
 {
@@ -70,6 +89,34 @@ int main(int argc, char **argv)
         static const char *const pages[] = {"home", "messages", "contacts", "map", "settings"};
         save(d, argv[1], pages[i]);
     }
+    /* Messages: channels filter, an open conversation, the keyboard and the
+     * resend menu on a message that was not received. */
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    lv_obj_t *messages = meshcore_navigation_get_messages(nav);
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_CHANNEL);
+    advance(now + 1400);
+    save(d, argv[1], "messages-channels");
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_DIRECT);
+    CHECK(meshcore_messages_open(messages, conversation_named(&model, "Portable Alpha")));
+    advance(now + 300);
+    save(d, argv[1], "messages-chat");
+    /* The list sits in the workspace body; the conversation on its stage. */
+    lv_obj_t *stage = meshcore_workspace_stage(lv_obj_get_parent(lv_obj_get_parent(messages)));
+    lv_obj_t *input = find_class(stage, &lv_textarea_class);
+    CHECK(input);
+    lv_obj_send_event(input, LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(input, "Parfait, je t’attends au pont");
+    advance(now + 300);
+    save(d, argv[1], "messages-keyboard");
+    lv_textarea_set_text(input, "");
+    meshcore_messages_close(messages);
+    CHECK(meshcore_messages_open(messages, conversation_named(&model, "Base Atelier")));
+    advance(now + 300);
+    lv_obj_t *failed = find_text(stage, "Merci, je vérifie la télémétrie.");
+    CHECK(failed);
+    lv_obj_send_event(lv_obj_get_parent(failed), LV_EVENT_LONG_PRESSED, NULL);
+    advance(now + 300);
+    save(d, argv[1], "messages-resend");
     lv_obj_delete(nav);
     advance(now + 2000);
     lv_deinit();

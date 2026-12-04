@@ -39,3 +39,30 @@ const lv_font_t * meshcore_typography_mono(void) { return &meshcore_mono_11; }
 const lv_font_t * meshcore_typography_terminal(void) { return &meshcore_mono_15; }
 const lv_font_t * meshcore_typography_micro(void) { return &meshcore_mono_9; }
 const lv_font_t * meshcore_typography_value(bool compact) { return compact ? &meshcore_display_24 : &meshcore_value_35; }
+const lv_font_t * meshcore_typography_message(void) { return &meshcore_text_24; }
+
+/* Generated fonts are const: the fallback goes on a copy, made once on the
+ * UI thread. LVGL symbols come from its built-in Montserrat. */
+const lv_font_t * meshcore_typography_controls(void)
+{
+    static lv_font_t font;
+    static bool ready;
+    if(!ready) {
+        font = meshcore_menu_22;
+        font.fallback = &lv_font_montserrat_22;
+        ready = true;
+    }
+    return &font;
+}
+
+const lv_font_t * meshcore_typography_status(void)
+{
+    static lv_font_t font;
+    static bool ready;
+    if(!ready) {
+        font = meshcore_mono_11;
+        font.fallback = &lv_font_montserrat_12;
+        ready = true;
+    }
+    return &font;
+}

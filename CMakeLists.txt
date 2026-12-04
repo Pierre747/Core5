@@ -161,7 +161,7 @@ endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
     src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_settings.c src/ui/meshcore_ui_common.c
-    src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c
+    src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
     src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c
     src/ui/fonts/meshcore_hero_52.c src/ui/fonts/meshcore_brand_20.c
@@ -210,6 +210,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_home PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_home COMMAND test_meshcore_home)
     set_tests_properties(meshcore_home PROPERTIES TIMEOUT 30)
+    add_executable(test_meshcore_messages tests/test_meshcore_messages.c)
+    target_link_libraries(test_meshcore_messages PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_messages PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_messages COMMAND test_meshcore_messages)
+
     add_executable(test_meshcore_navigation tests/test_meshcore_navigation.c)
     target_link_libraries(test_meshcore_navigation PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_navigation PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -244,6 +249,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
         target_compile_options(test_simulator PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_home PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_navigation PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_meshcore_messages PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_typography PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_radar PRIVATE -Wall -Wextra -Wpedantic)
     endif()

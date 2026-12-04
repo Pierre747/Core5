@@ -531,7 +531,7 @@ bool meshcore_model_receive_message(meshcore_model_t *m, size_t conversation, co
 }
 
 bool meshcore_model_message_clock(const meshcore_model_t *m, const meshcore_message_t *msg, uint8_t *hour,
-                                  uint8_t *minute)
+                                  uint8_t *minute, uint32_t *days_ago)
 {
     if (m == NULL || msg == NULL || hour == NULL || minute == NULL || !m->device.has_clock || !m->has_now)
         return false;
@@ -543,6 +543,8 @@ bool meshcore_model_message_clock(const meshcore_model_t *m, const meshcore_mess
     uint32_t then = (now + day - back % day) % day;
     *hour = (uint8_t)(then / 60U);
     *minute = (uint8_t)(then % 60U);
+    if (days_ago != NULL)
+        *days_ago = back <= now ? 0U : 1U + (back - now - 1U) / day;
     return true;
 }
 

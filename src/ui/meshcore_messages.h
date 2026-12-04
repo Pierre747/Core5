@@ -1,0 +1,49 @@
+#ifndef MESHCORE_MESSAGES_H
+#define MESHCORE_MESSAGES_H
+/* Messages screen, inside a Messages workspace:
+ * - the CHANNELS / DM / ROOMS cards filter the conversation list shown in
+ *   the workspace body (DM selected at start);
+ * - a conversation opens on the workspace stage, over the whole page: the
+ *   top bar, the left menu and the bottom line of the navigation stay.
+ *
+ * MeshCore cannot edit or recall a message once sent, so the only action on
+ * a message is Renvoyer, offered by a long press on an own message that was
+ * not received (no acknowledgement).
+ *
+ * UI thread only. The model is borrowed: bind NULL before it goes away.
+ * meshcore_messages_update() only reads the model, so a model listener may
+ * call it; writes (send, resend, mark as read) happen on user actions, or on
+ * a deferred timer for a message arriving in the open conversation. */
+#include "lvgl/lvgl.h"
+#include "app/meshcore_model.h"
+
+/* Returns the handle (the list container, child of the workspace body), or
+ * NULL on failure. Everything is deleted with the workspace. */
+lv_obj_t *meshcore_messages_create(lv_obj_t *workspace);
+void meshcore_messages_bind_model(lv_obj_t *messages, meshcore_model_t *model);
+/* Redraws what changed in the model (list, open conversation). */
+void meshcore_messages_update(lv_obj_t *messages);
+void meshcore_messages_set_filter(lv_obj_t *messages, meshcore_conversation_type_t type);
+/* Opens a conversation (marks it as read) or returns to the list. */
+bool meshcore_messages_open(lv_obj_t *messages, size_t conversation);
+void meshcore_messages_close(lv_obj_t *messages);
+
+typedef struct {
+    bool open;                 /* a conversation covers the page */
+    size_t conversation;       /* meaningful when open */
+    meshcore_conversation_type_t filter;
+    size_t rows;               /* conversations listed */
+    size_t bubbles;            /* messages shown in the open conversation */
+    bool keyboard;             /* on-screen keyboard shown */
+    bool menu;                 /* Renvoyer menu shown */
+    uint32_t menu_message;     /* message the menu acts on */
+    size_t text_limit;         /* bytes allowed in the input box */
+} meshcore_messages_snapshot_t;
+bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t *output);
+
+/* Status line under a message, e.g. "14:12 • reçu ✓" (✓ is LV_SYMBOL_OK) or
+ * "11:47 • non reçu • appui long pour renvoyer". */
+#define MESHCORE_MESSAGES_STATUS_SIZE 160U
+void meshcore_messages_status_text(const meshcore_model_t *model, size_t conversation,
+                                   const meshcore_message_t *message, char output[MESHCORE_MESSAGES_STATUS_SIZE]);
+#endif

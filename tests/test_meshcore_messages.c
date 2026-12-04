@@ -1,0 +1,318 @@
+/* Messages screen: filters, conversation view, MeshCore byte limits,
+ * keyboard, send, acknowledgement, resend by long press, lifetime. */
+#include "ui_test_helpers.h"
+#include "ui/meshcore_messages.h"
+#include "ui/meshcore_navigation.h"
+#include "ui/meshcore_workspace.h"
+#include "app/meshcore_sim.h"
+#include <stdint.h>
+
+static uint32_t now;
+static uint32_t clock_now(void) { return now; }
+static meshcore_model_t model;
+static meshcore_sim_t sim;
+
+static void run(uint32_t elapsed)
+{
+    meshcore_sim_advance(&sim, elapsed);
+    now += elapsed;
+    lv_timer_handler();
+}
+
+static lv_obj_t *find_class(lv_obj_t *root, const lv_obj_class_t *cls)
+{
+    if (lv_obj_check_type(root, cls))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_class(lv_obj_get_child(root, (int32_t)i), cls);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+/* The clickable bubble carrying a message id (failed own messages only). */
+static lv_obj_t *find_bubble(lv_obj_t *root, uint32_t id)
+{
+    if (lv_obj_is_clickable(root) && (uint32_t)(uintptr_t)lv_obj_get_user_data(root) == id &&
+        lv_obj_get_child_count(root) == 1 && lv_obj_check_type(lv_obj_get_child(root, 0), &lv_label_class))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_bubble(lv_obj_get_child(root, (int32_t)i), id);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+static size_t conversation_named(const char *name)
+{
+    for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i)
+        if (strcmp(meshcore_model_conversation(&model, i)->name, name) == 0)
+            return i;
+    return SIZE_MAX;
+}
+
+static const meshcore_message_t *last_of(size_t conversation)
+{
+    const meshcore_conversation_t *c = meshcore_model_conversation(&model, conversation);
+    return meshcore_model_message(&model, conversation, c->count - 1U);
+}
+
+static const char *card_value(lv_obj_t *workspace, unsigned int index)
+{
+    lv_obj_t *slot = meshcore_workspace_card(workspace, index);
+    lv_obj_t *card = lv_obj_get_child(lv_obj_get_child(slot, 0), 0);
+    return lv_label_get_text(lv_obj_get_child(card, 1));
+}
+
+static void press_key(lv_obj_t *keyboard, const char *key)
+{
+    const char *const *map = lv_keyboard_get_map_array(keyboard);
+    uint32_t id = 0;
+    for (size_t i = 0; map[i][0] != '\0'; ++i) {
+        if (strcmp(map[i], "\n") == 0)
+            continue;
+        if (strcmp(map[i], key) == 0) {
+            lv_buttonmatrix_set_selected_button(keyboard, id);
+            lv_obj_send_event(keyboard, LV_EVENT_VALUE_CHANGED, NULL);
+            return;
+        }
+        ++id;
+    }
+    fprintf(stderr, "Key not found: %s\n", key);
+    CHECK(false);
+}
+
+static void test_status_texts(void)
+{
+    meshcore_model_init(&model);
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX] = {9};
+    size_t pub = 0, dm = 0, room = 0;
+    char out[MESHCORE_MESSAGES_STATUS_SIZE];
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &pub));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Alpha", key, 0, &dm));
+    key[0] = 10;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_ROOM, "Salon", key, 0, &room));
+    meshcore_device_status_t d;
+    memset(&d, 0, sizeof(d));
+    d.has_clock = true;
+    d.hour = 14;
+    d.minute = 30;
+    CHECK(meshcore_model_set_device(&model, &d) && meshcore_model_set_time(&model, 600000));
+    CHECK(meshcore_model_receive_message(&model, pub, "Bravo", "a", 0, 600000));
+    meshcore_messages_status_text(&model, pub, last_of(pub), out);
+    CHECK(strcmp(out, "14:30 • direct") == 0);
+    CHECK(meshcore_model_receive_message(&model, pub, "Bravo", "b", 1, 600000 - 120000));
+    meshcore_messages_status_text(&model, pub, last_of(pub), out);
+    CHECK(strcmp(out, "14:28 • 1 saut") == 0);
+    CHECK(meshcore_model_receive_message(&model, room, "Bravo", "c", 3, 600000));
+    meshcore_messages_status_text(&model, room, last_of(room), out);
+    CHECK(strcmp(out, "14:30 • 3 sauts") == 0);
+    CHECK(meshcore_model_receive_message(&model, room, "Bravo", "d", -1, 600000));
+    meshcore_messages_status_text(&model, room, last_of(room), out);
+    CHECK(strcmp(out, "14:30") == 0);
+    uint32_t id = 0;
+    CHECK(meshcore_model_send_message(&model, room, "e", 600000, &id));
+    meshcore_messages_status_text(&model, room, last_of(room), out);
+    CHECK(strcmp(out, "14:30 • envoi…") == 0);
+    CHECK(meshcore_model_take_outgoing(&model, &id) && meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1));
+    meshcore_messages_status_text(&model, room, last_of(room), out);
+    CHECK(strcmp(out, "14:30 • envoyé au salon") == 0);
+    CHECK(meshcore_model_send_message(&model, pub, "f", 600000, &id) && meshcore_model_take_outgoing(&model, &id));
+    CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1));
+    meshcore_messages_status_text(&model, pub, last_of(pub), out);
+    CHECK(strcmp(out, "14:30 • diffusé") == 0);
+    CHECK(meshcore_model_send_message(&model, dm, "g", 600000, &id) && meshcore_model_take_outgoing(&model, &id));
+    CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_FAILED, 1));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strcmp(out, "14:30 • non reçu • appui long pour renvoyer") == 0);
+    CHECK(meshcore_model_resend_message(&model, id, 600000) && meshcore_model_take_outgoing(&model, &id));
+    CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_DELIVERED, 1));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strcmp(out, "14:30 • reçu " LV_SYMBOL_OK " • 2 essais") == 0);
+    /* Without a device clock: an age. */
+    d.has_clock = false;
+    CHECK(meshcore_model_set_device(&model, &d) && meshcore_model_set_time(&model, 600000 + 5U * 60000U));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strncmp(out, "il y a 5 min", 12) == 0);
+}
+
+static void test_screen(int32_t width, int32_t height)
+{
+    lv_display_t *display = lv_display_create(width, height);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    unsigned int timers = timer_count();
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav);
+    lv_obj_t *messages = meshcore_navigation_get_messages(nav);
+    lv_obj_t *workspace = lv_obj_get_child(lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MESSAGES), 0);
+    CHECK(messages && workspace);
+    meshcore_messages_snapshot_t snap;
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.open && snap.rows == 0 &&
+          snap.filter == MESHCORE_CONVERSATION_DIRECT);
+    CHECK(find_text(messages, "Aucune conversation • Messages directs : accusé de réception à la livraison"));
+
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 5));
+    CHECK(meshcore_navigation_bind_model(nav, &model));
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    lv_obj_update_layout(nav);
+    run(10);
+    bool compact = width < 640;
+    /* DM filter at start: newest first, unread badge, two unread DMs. */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.rows == 2);
+    CHECK(strcmp(card_value(workspace, 1), "2") == 0 && strcmp(card_value(workspace, 0), "2") == 0 &&
+          strcmp(card_value(workspace, 2), "1") == 0);
+    CHECK(meshcore_workspace_card_selected(workspace) == 1);
+    lv_obj_t *first = lv_obj_get_child(messages, 0);
+    CHECK(find_text(first, "Portable Alpha") && find_text(first, "Je te préviens quand je redescends.") &&
+          find_text(first, "2"));
+    CHECK(find_text(lv_obj_get_child(messages, 1), "Vous : Merci, je vérifie la télémétrie."));
+    CHECK(find_text(messages, "Messages directs : accusé de réception à la livraison • données fictives"));
+    /* Cards are filters. */
+    lv_obj_send_event(meshcore_workspace_card(workspace, 0), LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.filter == MESHCORE_CONVERSATION_CHANNEL && snap.rows == 2);
+    CHECK(meshcore_workspace_card_selected(workspace) == 0 && find_text(messages, "Bravo : Ici aussi, signal faible mais lisible.") == NULL);
+    CHECK(find_text(messages, "Portable Bravo : Ici aussi, signal faible mais lisible."));
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_ROOM);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.rows == 1 && meshcore_workspace_card_selected(workspace) == 2);
+    /* A model change that the list does not show rebuilds nothing. */
+    lv_obj_t *row = lv_obj_get_child(messages, 0);
+    run(11000); /* clock step notification */
+    CHECK(lv_obj_get_child(messages, 0) == row);
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_DIRECT);
+
+    /* Opening a conversation covers the page and reads it. */
+    size_t alpha = conversation_named("Portable Alpha");
+    lv_obj_send_event(lv_obj_get_child(messages, 0), LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.open && snap.conversation == alpha && snap.bubbles == 3);
+    CHECK(meshcore_workspace_is_staged(workspace) && meshcore_model_unread(&model) == 0);
+    CHECK(strcmp(card_value(workspace, 1), "0") == 0);
+    lv_obj_t *stage = meshcore_workspace_stage(workspace);
+    lv_obj_update_layout(nav);
+    check_inside(stage, workspace);
+    CHECK(find_text(stage, "Portable Alpha") && find_text(stage, "Oui, j’y reste jusqu’à 16 h."));
+    CHECK(snap.text_limit == MESHCORE_MODEL_DIRECT_TEXT_MAX);
+
+    /* Input: MeshCore counts bytes; an insertion past the limit is refused. */
+    lv_obj_t *input = find_class(stage, &lv_textarea_class), *keyboard = find_class(stage, &lv_keyboard_class);
+    CHECK(input && keyboard && lv_obj_is_hidden(keyboard));
+    char text[200];
+    memset(text, 'a', 150);
+    text[150] = '\0';
+    lv_textarea_add_text(input, text);
+    lv_textarea_add_text(input, "bbbbbbbbbb");
+    CHECK(strlen(lv_textarea_get_text(input)) == 150);
+    lv_textarea_add_text(input, "cccccccc");
+    CHECK(strlen(lv_textarea_get_text(input)) == 158 && find_text(stage, "158/158"));
+    lv_textarea_add_text(input, "d");
+    CHECK(strlen(lv_textarea_get_text(input)) == 158);
+    lv_textarea_set_text(input, "");
+    for (int i = 0; i < 80; ++i)
+        lv_textarea_add_text(input, "é");
+    CHECK(strlen(lv_textarea_get_text(input)) == 158); /* 79 two-byte letters */
+    lv_textarea_set_text(input, "");
+    CHECK(find_text(stage, "0/158"));
+
+    /* Keyboard: one capital, letters, send. */
+    lv_obj_send_event(input, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.keyboard && !lv_obj_is_hidden(keyboard));
+    press_key(keyboard, LV_SYMBOL_UP);
+    press_key(keyboard, "O");
+    press_key(keyboard, "k");
+    press_key(keyboard, "espace");
+    press_key(keyboard, "?123");
+    press_key(keyboard, "à");
+    press_key(keyboard, "abc");
+    press_key(keyboard, "x");
+    press_key(keyboard, LV_SYMBOL_BACKSPACE);
+    CHECK(strcmp(lv_textarea_get_text(input), "Ok à") == 0);
+    press_key(keyboard, LV_SYMBOL_NEW_LINE);
+    CHECK(strcmp(lv_textarea_get_text(input), "") == 0);
+    const meshcore_message_t *sent = last_of(alpha);
+    uint32_t id = sent->id;
+    CHECK(strcmp(sent->text, "Ok à") == 0 && sent->status == MESHCORE_MESSAGE_PENDING);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.bubbles == 4);
+    run(MESHCORE_SIM_ACK_MS + 100U);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_DELIVERED);
+    /* The open conversation follows the model. */
+    char status[MESHCORE_MESSAGES_STATUS_SIZE];
+    meshcore_messages_status_text(&model, alpha, meshcore_model_find_message(&model, id, NULL), status);
+    CHECK(strstr(status, "reçu") && find_text(stage, status));
+    press_key(keyboard, LV_SYMBOL_DOWN);
+    CHECK(lv_obj_is_hidden(keyboard));
+
+    /* Lost acknowledgement, then resend from the long-press menu. */
+    meshcore_sim_set_ack_loss(&sim, true);
+    lv_textarea_set_text(input, "Tu me reçois ?");
+    lv_obj_t *send = lv_obj_get_parent(find_text(stage, "ENVOYER"));
+    CHECK(send && !lv_obj_has_state(send, LV_STATE_DISABLED));
+    lv_obj_send_event(send, LV_EVENT_CLICKED, NULL);
+    id = last_of(alpha)->id;
+    CHECK(lv_obj_has_state(send, LV_STATE_DISABLED)); /* input cleared */
+    run(MESHCORE_SIM_ACK_MS + 100U);
+    CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_FAILED);
+    lv_obj_t *bubble = find_bubble(stage, id);
+    CHECK(bubble != NULL);
+    lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_message == id);
+    lv_obj_t *resend = lv_obj_get_parent(find_text(stage, LV_SYMBOL_REFRESH "  Renvoyer"));
+    CHECK(resend && !lv_obj_is_hidden(lv_obj_get_parent(resend)));
+    lv_obj_update_layout(nav);
+    check_inside(lv_obj_get_parent(resend), stage);
+    /* Tap outside closes the menu; nothing is resent. */
+    lv_obj_t *scrim = lv_obj_get_child(lv_obj_get_parent(lv_obj_get_parent(resend)),
+                                       (int32_t)lv_obj_get_index(lv_obj_get_parent(resend)) - 1);
+    lv_obj_send_event(scrim, LV_EVENT_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.menu && last_of(alpha)->status == MESHCORE_MESSAGE_FAILED);
+    meshcore_sim_set_ack_loss(&sim, false);
+    lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(resend, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.menu);
+    CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_PENDING && last_of(alpha)->id == id);
+    run(MESHCORE_SIM_ACK_MS + 100U);
+    CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_DELIVERED && last_of(alpha)->attempts == 2);
+    CHECK(find_bubble(stage, id) == NULL); /* delivered: no more action */
+    meshcore_messages_status_text(&model, alpha, last_of(alpha), status);
+    CHECK(find_text(stage, status) && strstr(status, "2 essais"));
+
+    /* A message arriving in the open conversation is read, later. */
+    CHECK(meshcore_model_receive_message(&model, alpha, NULL, "Je redescends.", 1, meshcore_sim_clock(&sim)));
+    CHECK(meshcore_model_unread(&model) == 1 && find_text(stage, "Je redescends."));
+    run(5);
+    CHECK(meshcore_model_unread(&model) == 0);
+
+    /* Back, then leaving the tab, return to the list. */
+    lv_obj_send_event(lv_obj_get_parent(find_text(stage, LV_SYMBOL_LEFT "  Retour")), LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.open && snap.rows == 2 && !snap.keyboard);
+    CHECK(!meshcore_workspace_is_staged(workspace) && lv_obj_is_hidden(stage));
+    CHECK(find_text(lv_obj_get_child(messages, 0), "Je redescends."));
+    CHECK(meshcore_messages_open(messages, conversation_named("Public")));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.text_limit == 150); /* "T5 Démo: " */
+    CHECK(find_text(stage, "Relais Crête") && find_text(stage, "Test de portée depuis la crête, quelqu’un me reçoit ?"));
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.open && !meshcore_workspace_is_staged(workspace));
+    CHECK(!meshcore_messages_open(messages, 99));
+
+    /* Unbinding empties the list; the screen goes away with the navigation. */
+    CHECK(meshcore_navigation_bind_model(nav, NULL));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.rows == 0);
+    (void)compact;
+    lv_obj_delete(nav);
+    CHECK(timer_count() == timers);
+    lv_display_delete(display);
+}
+
+int main(void)
+{
+    lv_init();
+    lv_tick_set_cb(clock_now);
+    test_status_texts();
+    test_screen(1280, 720);
+    test_screen(320, 480);
+    CHECK(lv_mem_test() == LV_RESULT_OK);
+    lv_deinit();
+    puts("Messages: filters, conversation, byte limits, keyboard, send, resend and lifetime passed");
+    return EXIT_SUCCESS;
+}
