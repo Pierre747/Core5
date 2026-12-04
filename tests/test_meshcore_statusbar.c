@@ -149,7 +149,7 @@ static void test_binding(int32_t width, int32_t height)
     CHECK(meshcore_model_push_event(&model, MESHCORE_EVENT_MESSAGE_RECEIVED, sender, 120000));
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "CHANNELS")), 1)), "2") == 0);
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "DM")), 1)), "1") == 0);
-    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "ROOM")), 1)), "1") == 0);
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(messages, "ROOMS")), 1)), "1") == 0);
     meshcore_workspace_snapshot_t ws;
     CHECK(meshcore_workspace_snapshot(home, &ws) && ws.link == MESHCORE_LINK_CONNECTED && ws.announce < 1000);
     for (unsigned int page = 0; page < MESHCORE_TAB_COUNT; ++page) {

@@ -23,7 +23,7 @@ static const page_t pages[] = {
      {"—", "—", "—", "—"},
      {"MHz", NULL, NULL, "kHz"}},
     {"02 / MESSAGES", "NETWORK / MESSAGES", "MESSAGES", "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED", 3,
-     {"CHANNELS", "DM", "ROOM"},
+     {"CHANNELS", "DM", "ROOMS"},
      {"—", "—", "—"},
      {NULL, "non lus", NULL}},
     {"03 / CONTACTS", "NETWORK / CONTACTS", "CONTACTS", "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED", 3,
@@ -77,6 +77,22 @@ static void box(lv_obj_t *obj, int32_t x, int32_t y, int32_t w, int32_t h)
     lv_obj_set_pos(obj, x, y);
     lv_obj_set_size(obj, LV_MAX(1, w), LV_MAX(1, h));
 }
+static int32_t text_width(lv_obj_t *label)
+{
+    lv_point_t size;
+    lv_text_get_size(&size, lv_label_get_text(label), lv_obj_get_style_text_font(label, 0),
+                     lv_obj_get_style_text_letter_space(label, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return size.x;
+}
+/* Vertical middle of a glyph, measured from the top of its label's line. */
+static int32_t glyph_middle(const lv_font_t *font, uint32_t letter)
+{
+    lv_font_glyph_dsc_t g;
+    if (font == NULL || !lv_font_get_glyph_dsc(font, &g, letter, 0))
+        return font ? font->line_height / 2 : 0;
+    int32_t top = (font->line_height - font->base_line) - (int32_t)g.box_h - g.ofs_y;
+    return top + (int32_t)g.box_h / 2;
+}
 static void layout(workspace_t *s)
 {
     int32_t w = lv_obj_get_width(s->root), h = lv_obj_get_height(s->root);
@@ -112,15 +128,24 @@ static void layout(workspace_t *s)
         lv_obj_t *corner = lv_obj_get_child(s->cards[i], 2);
         lv_obj_set_pos(corner, s->card_width - 39, 10);
         lv_obj_set_hidden(corner, s->compact);
-        if (lv_obj_get_child_count(s->cards[i]) > 3) {
-            /* Unit right after the value text; hidden on narrow compact cards. */
-            lv_obj_t *unit = lv_obj_get_child(s->cards[i], 3);
-            lv_point_t size;
-            lv_text_get_size(&size, lv_label_get_text(val), lv_obj_get_style_text_font(val, 0),
-                             lv_obj_get_style_text_letter_space(val, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            lv_obj_set_pos(unit, 27 + size.x + 8, 55);
-            /* No unit after an unknown value, nor on narrow compact cards. */
-            lv_obj_set_hidden(unit, s->compact || strcmp(lv_label_get_text(val), "—") == 0);
+        lv_obj_t *unit = lv_obj_get_child_count(s->cards[i]) > 3 ? lv_obj_get_child(s->cards[i], 3) : NULL;
+        /* No unit after an unknown value, nor on narrow compact cards. */
+        bool unit_shown = unit != NULL && !s->compact && strcmp(lv_label_get_text(val), "—") != 0;
+        if (unit)
+            lv_obj_set_hidden(unit, !unit_shown);
+        int32_t value_w = text_width(val);
+        if (s->page == MESSAGES_PAGE && !s->compact) {
+            /* Counts: number (and unit) centred across the card, the unit
+             * centred on the height of the digits. */
+            int32_t group = value_w + (unit_shown ? 8 + text_width(unit) : 0);
+            int32_t vx = (s->card_width - group) / 2;
+            lv_obj_set_pos(val, vx, 33);
+            if (unit_shown)
+                lv_obj_set_pos(unit, vx + value_w + 8,
+                               33 + glyph_middle(lv_obj_get_style_text_font(val, 0), '0') -
+                                   glyph_middle(lv_obj_get_style_text_font(unit, 0), 'n'));
+        } else if (unit_shown) {
+            lv_obj_set_pos(unit, 27 + value_w + 8, 55); /* measurement unit, on the baseline */
         }
     }
     int32_t body_y = cards_y + card_h + (s->compact ? 14 : 27);

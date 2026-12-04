@@ -79,6 +79,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .metric .label{color:#998da9;font-size:.86cqw;letter-spacing:.12em}
 .metric .num{font:600 2.75cqw "Rajdhani","Arial Narrow",sans-serif;color:#e9ddff;letter-spacing:.05em;line-height:1}
 .metric .num em{font:400 1.17cqw "IBM Plex Mono",Consolas,monospace;font-style:normal;color:#b2a6c8;margin-left:.6cqw}
+.metric.centred .num{align-self:center;display:flex;align-items:center}.metric.centred .num em{line-height:1}
 .metric .corner{position:absolute;top:1cqw;right:1.8cqw;color:#77539e;font-size:.86cqw}
 .metric .sweep{display:none;pointer-events:none;position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,#b870ff20 45%,#c49cff55 49.8%,#6b59ef18 50.5%,transparent 58%);transform:translateX(-130%)}
 .enter .metric{animation:reveal .65s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--delay)}.enter .metric .sweep{display:block;animation:sweep .67s ease-out both;animation-delay:var(--delay)}
@@ -180,7 +181,7 @@ const pages = {
     cards:[['OPERATING FREQUENCY','869.618','MHz'],['SPREADING FACTOR','SF8'],['CODING RATE','4/8'],['BANDWIDTH','62.5','kHz']]},
   messages: {section:'02 / MESSAGES', breadcrumb:'NETWORK / MESSAGES', title:'MESSAGES',
     desc:'MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED',
-    cards:[['CHANNELS','2'],['DM','2','non lus'],['ROOM','1']], placeholder:'Messagerie MeshCore à concevoir'},
+    cards:[['CHANNELS','2'],['DM','2','non lus'],['ROOMS','1']], centred:true, placeholder:'Messagerie MeshCore à concevoir'},
   contacts: {section:'03 / CONTACTS', breadcrumb:'NETWORK / CONTACTS', title:'CONTACTS',
     desc:'MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED',
     cards:[['NETWORK MODE','MESH'],['RADIO STATUS','OFFLINE'],['DATA SOURCE','DEMO']], placeholder:'Annuaire des nœuds à concevoir'},
@@ -230,7 +231,7 @@ function show(page) {
   const cards = el('cards');
   cards.style.setProperty('--count', d.cards.length);
   cards.innerHTML = d.cards.map(([label, value, unit], i) =>
-    `<div class="metric" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
+    `<div class="metric${d.centred ? ' centred' : ''}" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
     `<span class="num">${value}${unit ? `<em>${unit}</em>` : ''}</span><span class="corner">0${i + 1}</span><span class="sweep"></span></div>`).join('');
   const lower = el('lower');
   if (page === 'home') {

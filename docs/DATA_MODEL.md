@@ -78,9 +78,10 @@ attendant, la simulation fournit le préréglage EU/UK Narrow
 | --- | --- |
 | CHANNELS | Nombre de canaux configurés, canal public compris |
 | DM | Messages directs non lus (seuls les messages directs sont modélisés pour l'instant) |
-| ROOM | Nombre de salons (room servers) connus |
+| ROOMS | Nombre de salons (room servers) connus |
 
-Valeur inconnue : « — », sans unité. La simulation déclare deux canaux (sauf
+Le chiffre est centré dans l'encadré, et « non lus » est centré sur la hauteur
+des chiffres. Valeur inconnue : « — », sans unité. La simulation déclare deux canaux (sauf
 le scénario G).
 
 ## Identité et panneau RÉSEAU
