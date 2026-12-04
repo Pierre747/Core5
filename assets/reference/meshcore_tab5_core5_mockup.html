@@ -140,6 +140,18 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .msg .info{font-size:.76cqw;color:#7f7598;letter-spacing:.05em}
 .msg.out{align-self:flex-end;align-items:flex-end}.msg.out .bubble{background:#3b2368;border-color:#7b4fd0;border-radius:12px 12px 3px 12px}
 .msg.out .info.ok{color:#b9a0f0}.msg.out .info.fail{color:#ff9aa6}
+/* Resend: long press (finger) or right click on an own direct message that was not received */
+.msg.out.failed .bubble{cursor:pointer;border-color:#ff9aa6aa;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .15s,box-shadow .15s}
+.msg.pressing .bubble{transform:scale(.97);box-shadow:0 0 0 2px #ff9aa666,0 0 18px #ff7a8a44}
+.msg.selected .bubble{box-shadow:0 0 0 2px #ff9aa6,0 0 22px #ff7a8a55}
+.msgmenu{position:absolute;z-index:6;display:none;flex-direction:column;min-width:17cqw;padding:.5cqw;border-radius:12px;border:1px solid #7b4fd0;background:#120c1ef5;box-shadow:0 10px 30px #000a,0 0 24px #9a5dff33}
+.msgmenu.open{display:flex;animation:menuIn .14s ease-out}
+@keyframes menuIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.msgmenu button{display:flex;align-items:center;gap:1cqw;height:3.8cqw;padding:0 1.2cqw;border:0;border-radius:8px;background:none;color:#ffc3cb;font:500 1.35cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.03em;text-align:left;cursor:pointer}
+.msgmenu button:hover,.msgmenu button:focus-visible{background:#9950ff26;outline:none}
+.msgmenu button:active{background:#9950ff40}
+.msgmenu svg{width:1.6cqw;height:1.6cqw;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.msgmenu .hint{font-size:.72cqw;color:#7f7598;padding:.4cqw 1.2cqw .3cqw;letter-spacing:.05em;max-width:19cqw;line-height:1.4;border-top:1px solid #2f2540;margin-top:.3cqw}
 .composer{display:flex;gap:1cqw;padding:1cqw 1.4cqw;border-top:1px solid #2f2540;background:#0c0a15cc}
 .composer input{flex:1;min-width:0;height:3.8cqw;border-radius:10px;border:1px solid #514269;background:#120d1c;color:#f0e8ff;padding:0 1.2cqw;font:500 1.35cqw "Rajdhani","Arial Narrow",sans-serif;outline:none}
 .composer input:focus{border-color:#b58cf0;box-shadow:0 0 0 2px #9a5dff33}
@@ -201,7 +213,9 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="bottom-grid" id="lower"></div>
           <section id="chat" aria-label="Conversation">
             <div class="chathead"><button class="back" id="back">‹ Retour</button><div class="title"><b id="chatName"></b><span id="chatMeta"></span></div></div>
-            <div class="history" id="history"></div>
+            <div class="history" id="history" aria-describedby="historyHint"></div>
+            <span id="historyHint" hidden>Appui long ou clic droit sur un message non reçu pour le renvoyer.</span>
+            <div class="msgmenu" id="msgmenu" role="menu" aria-label="Actions sur le message"></div>
             <form class="composer" id="composer" autocomplete="off"><input id="draft" maxlength="140" placeholder="Écrire un message…" aria-label="Message"><span class="count mono" id="count">0/140</span><button class="send" id="send" disabled>ENVOYER</button></form>
             <div class="keyboard" id="keyboard" aria-label="Clavier"></div>
           </section>
@@ -228,6 +242,10 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
     <div class="control-row"><span class="name">Animation</span>
       <button class="control-btn" id="replay">↻ Rejouer l'ouverture</button>
       <button class="control-btn" id="pause" aria-pressed="false">Ⅱ Pause</button>
+    </div>
+    <div class="control-row"><span class="name">Accusés DM</span>
+      <button class="control-btn" data-ack="ok" aria-pressed="true">Reçus</button>
+      <button class="control-btn" data-ack="lost" aria-pressed="false">Perdus (pour tester Renvoyer)</button>
       <span class="note">Maquette CORE5 • données fictives • reflète la branche dev/core5</span></div>
   </div>
 </div>
@@ -297,6 +315,12 @@ const conversations = [
    messages:[{day:'AUJOURD’HUI'},{from:'Base Atelier',text:'Compte rendu de la sortie de dimanche en ligne.',time:'08:58',info:'via salon'},{from:'Portable Charlie',text:'Super, merci pour les photos du relais.',time:'09:15',info:'via salon'}]}
 ];
 let filter = 'dm', openId = null;
+/* Every message gets a stable id so actions survive re-rendering. */
+let msgSeq = 0;
+conversations.forEach(c => c.messages.forEach(m => { if (!m.day) m.id = ++msgSeq; }));
+const now = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const lastMessage = c => { for (let i = c.messages.length - 1; i >= 0; i--) if (!c.messages[i].day) return c.messages[i]; return null; };
+let ackLost = false;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function counts() {
   return {channels: conversations.filter(c => c.type === 'channels').length,
@@ -313,8 +337,8 @@ function renderList() {
   const labels = {channels:'Canaux : diffusion sans accusé de réception', dm:'Messages directs : accusé de réception à la livraison', rooms:'Salons : le serveur garde l’historique'};
   lower.className = 'bottom-grid single';
   lower.innerHTML = `<section class="module"><div class="convlist">` + rows.map(c => {
-    const last = c.messages[c.messages.length - 1];
-    const preview = (last.out ? 'Vous : ' : (c.type === 'dm' ? '' : last.from + ' : ')) + last.text;
+    const last = lastMessage(c);
+    const preview = !last ? 'Aucun message' : (last.out ? 'Vous : ' : (c.type === 'dm' ? '' : last.from + ' : ')) + last.text;
     return `<div class="conv" data-conv="${c.id}" role="button" tabindex="0"><div class="avatar ${c.type === 'channels' ? 'channel' : c.type === 'rooms' ? 'room' : ''}">${esc(c.avatar)}</div>` +
       `<div class="who"><span class="name">${esc(c.name)}</span><span class="preview mono">${esc(preview)}</span></div>` +
       `<div class="meta mono"><span>${esc(c.time)}</span>${c.unread ? `<span class="badge">${c.unread}</span>` : ''}</div></div>`;
@@ -325,11 +349,15 @@ function renderList() {
 function refreshCards() {
   messagesCards().forEach(([, v], i) => { const num = document.querySelectorAll('#cards .metric .num')[i]; if (num) num.firstChild.textContent = v; });
 }
-function renderHistory(c) {
-  el('history').innerHTML = c.messages.map(m => m.day ? `<div class="day mono">${m.day}</div>` :
-    `<div class="msg${m.out ? ' out' : ''}">${m.out || c.type === 'dm' ? '' : `<span class="from mono">${esc(m.from)}</span>`}` +
-    `<div class="bubble">${esc(m.text)}</div><span class="info mono${m.ok ? ' ok' : ''}${m.fail ? ' fail' : ''}">${esc(m.time)} • ${esc(m.info)}</span></div>`).join('');
-  el('history').scrollTop = el('history').scrollHeight;
+function renderHistory(c, keepScroll) {
+  const h = el('history'), top = h.scrollTop;
+  /* A day separator is only shown when at least one message follows it. */
+  const shown = c.messages.filter((m, i) => !m.day || (c.messages[i + 1] && !c.messages[i + 1].day));
+  h.innerHTML = shown.map(m => m.day ? `<div class="day mono">${m.day}</div>` :
+    `<div class="msg${m.out ? ' out' : ''}${m.fail ? ' failed' : ''}" data-msg="${m.id}">${m.out || c.type === 'dm' ? '' : `<span class="from mono">${esc(m.from)}</span>`}` +
+    `<div class="bubble">${esc(m.text)}</div><span class="info mono${m.ok ? ' ok' : ''}${m.fail ? ' fail' : ''}">${esc(m.time)} • ${esc(m.info)}${m.fail ? ' • appui long pour renvoyer' : ''}</span></div>`).join('') ||
+    `<div class="day mono">AUCUN MESSAGE</div>`;
+  h.scrollTop = keepScroll ? top : h.scrollHeight;
 }
 function openChat(id) {
   const c = conversations.find(x => x.id === id); if (!c) return;
@@ -339,16 +367,91 @@ function openChat(id) {
   workspace.classList.add('chatmode');
   el('draft').value = ''; updateDraft();
 }
-function closeChat() { openId = null; workspace.classList.remove('chatmode'); closeKeyboard(); if (active === 'messages') renderList(); }
+function closeChat() { leaveChat(); if (active === 'messages') renderList(); }
+function leaveChat() { closeMenu(); openId = null; workspace.classList.remove('chatmode'); closeKeyboard(); }
 function updateDraft() { const n = el('draft').value.length; el('count').textContent = n + '/140'; el('send').disabled = n === 0; }
 function sendDraft() {
   const c = conversations.find(x => x.id === openId); const text = el('draft').value.trim(); if (!c || !text) return;
-  const d = new Date(), time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  const m = {out:true, text, time, info:'envoi…'}; c.messages.push(m); c.time = time;
-  renderHistory(c); el('draft').value = ''; updateDraft();
-  /* Simulated outcome: direct messages get an acknowledgement, channels and rooms are just sent. */
-  setTimeout(() => { if (c.type === 'dm') { m.info = 'reçu ✓'; m.ok = true; } else m.info = c.type === 'rooms' ? 'envoyé au salon' : 'diffusé'; if (openId === c.id) renderHistory(c); }, 1400);
+  const m = {id:++msgSeq, out:true, text, time:now()}; c.messages.push(m); c.time = m.time;
+  transmit(c, m, false); el('draft').value = ''; updateDraft();
 }
+/* Simulated radio outcome. Direct messages wait for an acknowledgement and can be lost;
+ * channels and rooms have no acknowledgement, so they are only "sent". */
+function transmit(c, m, keepScroll) {
+  m.info = 'envoi…'; m.pending = true; m.ok = false; m.fail = false;
+  renderHistory(c, keepScroll);
+  setTimeout(() => {
+    m.pending = false;
+    if (c.type === 'dm') { if (ackLost) { m.info = 'non reçu'; m.fail = true; } else { m.info = 'reçu ✓'; m.ok = true; } }
+    else m.info = c.type === 'rooms' ? 'envoyé au salon' : 'diffusé';
+    if (openId === c.id) renderHistory(c, true);
+  }, 1400);
+}
+
+/* ---- Resend --------------------------------------------------------------
+ * MeshCore cannot edit or recall a message once it has left the radio, so the
+ * only action offered is Renvoyer, on an own direct message that got no
+ * acknowledgement. Long press (500 ms, finger held still) or right click. */
+const RESEND_ICON = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>';
+const LONG_PRESS_MS = 500, MOVE_TOLERANCE = 10;
+let menuId = null, press = null;
+const chatEl = el('chat'), menuEl = el('msgmenu');
+const findMsg = (c, id) => c.messages.find(m => m.id === id);
+const resendable = m => m && m.out && m.fail && !m.pending;
+
+function openMenu(msgEl) {
+  const c = conversations.find(x => x.id === openId); if (!c) return;
+  const m = findMsg(c, Number(msgEl.dataset.msg)); if (!resendable(m)) return;
+  closeKeyboard(); closeMenu();
+  menuId = m.id; msgEl.classList.add('selected');
+  menuEl.innerHTML = `<button type="button" role="menuitem" data-act="resend">${RESEND_ICON}Renvoyer</button>` +
+    `<div class="hint mono">Aucun accusé de réception du destinataire.</div>`;
+  /* Place the menu next to the bubble, inside the conversation area. */
+  menuEl.classList.add('open'); menuEl.style.visibility = 'hidden';
+  /* Below the whole message (bubble and status line), or above it when there is no room. */
+  const box = chatEl.getBoundingClientRect(), b = msgEl.getBoundingClientRect();
+  const mw = menuEl.offsetWidth, mh = menuEl.offsetHeight, gap = 8;
+  let top = b.bottom - box.top + gap;
+  if (top + mh > box.height - gap) top = b.top - box.top - mh - gap;
+  top = Math.max(gap, Math.min(top, box.height - mh - gap));
+  const left = Math.max(gap, Math.min(b.right - box.left - mw, box.width - mw - gap));
+  menuEl.style.top = top + 'px'; menuEl.style.left = left + 'px'; menuEl.style.visibility = '';
+  menuEl.querySelector('button').focus({preventScroll:true});
+}
+function closeMenu() {
+  if (menuId === null) return;
+  menuEl.classList.remove('open'); menuId = null;
+  document.querySelectorAll('.msg.selected').forEach(x => x.classList.remove('selected'));
+}
+function cancelPress() { if (!press) return; clearTimeout(press.timer); press.el.classList.remove('pressing'); press = null; }
+
+const hist = el('history');
+hist.addEventListener('pointerdown', e => {
+  const msgEl = e.target.closest('.msg.out.failed'); if (!msgEl || !e.target.closest('.bubble') || e.button !== 0) return;
+  cancelPress(); msgEl.classList.add('pressing');
+  press = {x:e.clientX, y:e.clientY, el:msgEl, timer:setTimeout(() => {
+    const target = press.el; cancelPress(); openMenu(target);
+    if (navigator.vibrate) navigator.vibrate(15);
+  }, LONG_PRESS_MS)};
+});
+hist.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE_TOLERANCE) cancelPress(); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => hist.addEventListener(t, cancelPress));
+hist.addEventListener('scroll', () => { cancelPress(); closeMenu(); });
+hist.addEventListener('contextmenu', e => {
+  const msgEl = e.target.closest('.msg'); if (!msgEl) return;
+  e.preventDefault(); cancelPress(); openMenu(msgEl);
+});
+document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.contains(e.target) && !e.target.closest('.msg.selected')) closeMenu(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+menuEl.addEventListener('click', e => {
+  if (!e.target.closest('[data-act="resend"]')) return;
+  const c = conversations.find(x => x.id === openId), m = c && findMsg(c, menuId); closeMenu();
+  if (resendable(m)) { m.time = now(); transmit(c, m, true); }
+});
+document.querySelectorAll('[data-ack]').forEach(b => b.addEventListener('click', () => {
+  ackLost = b.dataset.ack === 'lost';
+  document.querySelectorAll('[data-ack]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
 /* Touch keyboard, AZERTY */
 const rowsKb = [['a','z','e','r','t','y','u','i','o','p'],['q','s','d','f','g','h','j','k','l','m'],['⇧','w','x','c','v','b','n','é','’','⌫'],['?123',',','espace','.','↵']];
 let shift = false;
@@ -375,13 +478,13 @@ el('draft').addEventListener('focus', openKeyboard);
 el('draft').addEventListener('input', updateDraft);
 el('composer').addEventListener('submit', e => { e.preventDefault(); sendDraft(); });
 el('back').addEventListener('click', closeChat);
-el('history').addEventListener('pointerdown', closeKeyboard);
+el('history').addEventListener('pointerdown', e => { if (!e.target.closest('.msg.out.failed')) closeKeyboard(); });
 
 const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','il y a 7 min']];
 
 function show(page) {
   active = page;
-  if (openId) { openId = null; workspace.classList.remove('chatmode'); closeKeyboard(); }
+  if (openId) leaveChat();
   const d = pages[page];
   const cardsData = d.list ? messagesCards() : d.cards;
   el('section').textContent = d.section;
