@@ -2,13 +2,15 @@
 #include "app/meshcore_channel.h"
 #include "app/meshcore_random.h"
 #include "meshcore_keyboard.h"
+#include "meshcore_scanner.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include <stdio.h>
 #include <string.h>
 
-#define CHOICES 4
+#define CHOICES 5 /* Public, #hashtag, join, create, then scan (shown first) */
+#define SCAN 4
 #define ERROR_COLOR 0xFF9AA6
 #define PROGRESS_COLOR 0xC9A8FF
 
@@ -18,6 +20,8 @@ typedef struct {
     meshcore_model_t *model; /* borrowed */
     meshcore_channel_sheet_done_t done;
     void *user_data;
+    meshcore_channel_sheet_scan_t scan;
+    void *scan_data;
     lv_timer_t *finish;      /* reports success outside the model listener */
     meshcore_channel_sheet_step_t step;
     uint8_t secret[MESHCORE_CHANNEL_SECRET_SIZE];
@@ -289,6 +293,19 @@ static void choice_clicked(lv_event_t *e)
         show_step(s, MESHCORE_CHANNEL_SHEET_JOIN_PRIVATE);
     else if (target == s->choice[3])
         show_step(s, MESHCORE_CHANNEL_SHEET_CREATE_PRIVATE);
+    else if (target == s->choice[SCAN] && s->scan != NULL) {
+        meshcore_channel_sheet_close(s->scrim);
+        s->scan(s->scan_data); /* the owner opens its camera viewfinder */
+    }
+}
+
+static void draw_camera(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    lv_area_t a;
+    lv_obj_get_coords(lv_event_get_current_target(e), &a);
+    meshcore_scanner_draw_camera(lv_event_get_layer(e), a.x1 + (s->compact ? 22 : 30), (a.y1 + a.y2) / 2,
+                                 s->compact ? 1 : 2, 0xD9C4FF, LV_OPA_COVER);
 }
 
 static void back_clicked(lv_event_t *e)
@@ -401,10 +418,11 @@ static lv_obj_t *caption(sheet_t *s, lv_obj_t *parent, const char *value)
 static bool build_choices(sheet_t *s)
 {
     static const char *const titles[CHOICES] = {"Public", "#hashtag", "Rejoindre un canal privé",
-                                                "Créer un canal privé"};
+                                                "Créer un canal privé", "Scanner un QR code"};
     static const char *const hints[CHOICES] = {"Le canal ouvert à tous", "Par son nom • lisible par qui le connaît",
                                                "Avec son nom et sa clé de 32 caractères",
-                                               "Clé générée ici, à partager par QR code"};
+                                               "Clé générée ici, à partager par QR code",
+                                               "Avec l’appareil photo de la Tab5"};
     bool c = s->compact;
     s->choices = box(s->panel, false);
     if (s->choices == NULL)
@@ -432,9 +450,18 @@ static bool build_choices(sheet_t *s)
         lv_obj_set_style_bg_color(row, lv_color_hex(0x2A1C44), LV_STATE_PRESSED);
         lv_obj_set_style_border_color(row, lv_color_hex(0x9A6BE8), LV_STATE_PRESSED);
         lv_obj_set_style_opa(row, 120, LV_STATE_DISABLED);
-        lv_obj_set_pos(t, c ? 10 : 18, c ? 4 : 8);
-        lv_obj_set_pos(s->choice_hint[i], c ? 10 : 18, c ? 28 : 37);
+        /* Scan: first, with a camera; hidden until the owner offers it. */
+        int32_t x = i == SCAN ? (c ? 44 : 64) : (c ? 10 : 18);
+        lv_obj_set_pos(t, x, c ? 4 : 8);
+        lv_obj_set_pos(s->choice_hint[i], x, c ? 28 : 37);
         lv_obj_align(arrow, LV_ALIGN_RIGHT_MID, c ? -10 : -18, 0);
+        if (i == SCAN) {
+            if (lv_obj_add_event_cb(row, draw_camera, LV_EVENT_DRAW_MAIN_END, s) == NULL)
+                return false;
+            lv_obj_move_to_index(row, 0);
+            lv_obj_set_style_border_color(row, lv_color_hex(0x6F55A0), 0);
+            lv_obj_set_hidden(row, true);
+        }
     }
     return true;
 }
@@ -555,6 +582,16 @@ fail:
     return NULL;
 }
 
+void meshcore_channel_sheet_set_scan(lv_obj_t *sheet, meshcore_channel_sheet_scan_t scan, void *user_data)
+{
+    sheet_t *s = state(sheet);
+    if (s == NULL)
+        return;
+    s->scan = scan;
+    s->scan_data = user_data;
+    lv_obj_set_hidden(s->choice[SCAN], scan == NULL);
+}
+
 void meshcore_channel_sheet_bind_model(lv_obj_t *sheet, meshcore_model_t *model)
 {
     sheet_t *s = state(sheet);
@@ -619,6 +656,7 @@ bool meshcore_channel_sheet_snapshot(lv_obj_t *sheet, meshcore_channel_sheet_sna
     out->waiting = s->waiting;
     out->keyboard = !lv_obj_is_hidden(s->keyboard);
     out->public_offered = !lv_obj_has_state(s->choice[0], LV_STATE_DISABLED);
+    out->scan_choice = lv_obj_is_hidden(s->choice[SCAN]) ? NULL : s->choice[SCAN];
     if (s->failed)
         snprintf(out->error, sizeof(out->error), "%s", lv_label_get_text(s->status));
     return true;

@@ -4,6 +4,7 @@
 #include "meshcore_home.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_share.h"
+#include "meshcore_scanner.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
@@ -26,7 +27,8 @@ typedef struct {
     /* Conversation menu over the list (long press on a row), in the body. */
     lv_obj_t *sheet_scrim, *sheet, *sheet_menu, *sheet_hint, *sheet_confirm, *confirm_text, *menu_row, *share_item;
     /* Header actions, channel sheet and sharing card (on the workspace). */
-    lv_obj_t *read_all, *add_channel, *channels, *share;
+    lv_obj_t *read_all, *add_channel, *channels, *share, *scanner;
+    lv_obj_t *chat_share; /* QR button in the head of a channel conversation */
     meshcore_model_t *model; /* borrowed */
     lv_timer_t *read_timer;  /* deferred "mark as read" (never from a listener) */
     meshcore_conversation_type_t filter;
@@ -471,6 +473,59 @@ static void share_channel(messages_t *s, size_t index)
         break;
     }
     meshcore_share_show(s->share, "PARTAGER LE CANAL", url, detail, hint);
+}
+
+static void close_menu(messages_t *s);
+static void show_keyboard(messages_t *s, bool shown);
+
+static void chat_share_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    if (s->open) {
+        close_menu(s);
+        show_keyboard(s, false);
+        share_channel(s, s->conversation);
+    }
+}
+
+/* Small QR pictogram: three finder squares and a few modules. */
+static void draw_qr_icon(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    lv_obj_t *b = lv_event_get_current_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(b, &a);
+    int32_t u = s->compact ? 2 : 3, size = 7 * u;
+    int32_t x0 = s->compact ? (a.x1 + a.x2) / 2 - size / 2 : a.x1 + 14, y0 = (a.y1 + a.y2) / 2 - size / 2;
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_opa = LV_OPA_TRANSP;
+    d.border_color = lv_color_hex(0xE0CDFC);
+    d.border_width = s->compact ? 1 : 2;
+    d.radius = 1;
+    static const int8_t finders[3][2] = {{0, 0}, {4, 0}, {0, 4}};
+    for (int i = 0; i < 3; ++i) {
+        lv_area_t f = {x0 + finders[i][0] * u, y0 + finders[i][1] * u, x0 + (finders[i][0] + 3) * u - 1,
+                       y0 + (finders[i][1] + 3) * u - 1};
+        lv_draw_rect(layer, &d, &f);
+    }
+    d.bg_color = lv_color_hex(0xE0CDFC);
+    d.bg_opa = LV_OPA_COVER;
+    d.border_width = 0;
+    static const int8_t modules[4][2] = {{4, 4}, {6, 5}, {5, 6}, {6, 4}};
+    for (int i = 0; i < 4; ++i) {
+        lv_area_t m = {x0 + modules[i][0] * u, y0 + modules[i][1] * u, x0 + (modules[i][0] + 1) * u - 1,
+                       y0 + (modules[i][1] + 1) * u - 1};
+        lv_draw_rect(layer, &d, &m);
+    }
+}
+
+static void open_scanner(void *user_data)
+{
+    messages_t *s = user_data;
+    meshcore_share_hide(s->share);
+    meshcore_scanner_open(s->scanner);
 }
 
 static void share_asked(lv_event_t *e)
@@ -923,6 +978,19 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_width(s->meta, lv_pct(100));
     lv_label_set_long_mode(s->name, LV_LABEL_LONG_MODE_DOTS);
     lv_label_set_long_mode(s->meta, LV_LABEL_LONG_MODE_DOTS);
+    /* Channel conversations: its QR code, one touch away (the pictogram
+     * alone in compact). */
+    s->chat_share = button(head, c ? "" : "PARTAGER", 0xE0CDFC, 0x1B1426, 0x6F55A0);
+    if (s->chat_share == NULL || lv_obj_add_event_cb(s->chat_share, chat_share_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(s->chat_share, draw_qr_icon, LV_EVENT_DRAW_MAIN_END, s) == NULL)
+        return false;
+    lv_obj_set_size(s->chat_share, c ? 38 : LV_SIZE_CONTENT, c ? 38 : 48);
+    if (!c) {
+        lv_obj_set_style_pad_left(s->chat_share, 14 + 21 + 10, 0);
+        lv_obj_set_style_pad_right(s->chat_share, 18, 0);
+        lv_obj_set_style_text_letter_space(lv_obj_get_child(s->chat_share, 0), 2, 0);
+    }
+    lv_obj_set_hidden(s->chat_share, true);
 
     s->history = box(s->chat, true);
     if (s->history == NULL || !meshcore_ui_scroller(s->history))
@@ -1171,11 +1239,13 @@ lv_obj_t *meshcore_messages_create(lv_obj_t *workspace)
     s->add_channel = header ? header_button(s, header, LV_SYMBOL_PLUS, "CANAL", true) : NULL;
     s->channels = meshcore_channel_sheet_create(workspace, s->compact, channel_added, s);
     s->share = meshcore_share_create(workspace, s->compact);
-    if (s->read_all == NULL || s->add_channel == NULL || s->channels == NULL || s->share == NULL ||
+    s->scanner = meshcore_scanner_create(workspace, s->compact);
+    if (s->read_all == NULL || s->add_channel == NULL || s->channels == NULL || s->share == NULL || s->scanner == NULL ||
         lv_obj_add_event_cb(s->read_all, read_all_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->add_channel, add_channel_clicked, LV_EVENT_CLICKED, s) == NULL)
         goto fail;
     lv_obj_set_hidden(s->read_all, true);
+    meshcore_channel_sheet_set_scan(s->channels, open_scanner, s);
     meshcore_workspace_header_changed(workspace);
     build_list(s, true);
     return s->list;
@@ -1195,11 +1265,11 @@ fail:
         lv_obj_delete(s->chat);
         s->chat = NULL;
     }
-    lv_obj_t *extra[] = {s->read_all, s->add_channel, s->channels, s->share};
+    lv_obj_t *extra[] = {s->read_all, s->add_channel, s->channels, s->share, s->scanner};
     for (size_t i = 0; i < sizeof(extra) / sizeof(extra[0]); ++i)
         if (extra[i] != NULL)
             lv_obj_delete(extra[i]);
-    s->read_all = s->add_channel = s->channels = s->share = NULL;
+    s->read_all = s->add_channel = s->channels = s->share = s->scanner = NULL;
     meshcore_workspace_header_changed(workspace);
     return NULL;
 }
@@ -1212,6 +1282,7 @@ void meshcore_messages_bind_model(lv_obj_t *messages, meshcore_model_t *model)
     meshcore_messages_close(messages);
     s->model = model;
     meshcore_channel_sheet_bind_model(s->channels, model);
+    meshcore_scanner_bind_model(s->scanner, model);
     update_header(s);
     build_list(s, true);
 }
@@ -1223,6 +1294,7 @@ void meshcore_messages_update(lv_obj_t *messages)
         return;
     update_header(s);
     meshcore_channel_sheet_update(s->channels);
+    meshcore_scanner_update(s->scanner);
     if (!s->open) {
         build_list(s, false);
         return;
@@ -1266,6 +1338,8 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
      * that marking as read triggers (the clicked row stays alive). */
     s->open = true;
     s->conversation = conversation;
+    const meshcore_conversation_t *opened = meshcore_model_conversation(s->model, conversation);
+    lv_obj_set_hidden(s->chat_share, !(opened->type == MESHCORE_CONVERSATION_CHANNEL && opened->has_secret));
     meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
     lv_textarea_set_text(s->input, "");
     s->limit = meshcore_model_text_limit(s->model, conversation);
@@ -1284,7 +1358,8 @@ void meshcore_messages_close(lv_obj_t *messages)
     if (s != NULL) {
         close_row_menu(s); /* closing also dismisses the list menu, */
         meshcore_channel_sheet_close(s->channels); /* the channel sheet */
-        meshcore_share_hide(s->share);             /* and the QR code */
+        meshcore_share_hide(s->share);             /* the QR code */
+        meshcore_scanner_close(s->scanner);        /* and the scanner */
     }
     if (s == NULL || !s->open)
         return;
@@ -1320,6 +1395,8 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->read_all = !lv_obj_is_hidden(s->read_all);
     out->share = meshcore_share_shown(s->share);
     snprintf(out->share_url, sizeof(out->share_url), "%s", meshcore_share_url(s->share));
+    out->chat_share = s->open && !lv_obj_is_hidden(s->chat_share) ? s->chat_share : NULL;
+    out->scanner = s->scanner;
     return true;
 }
 

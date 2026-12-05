@@ -205,6 +205,10 @@ int main(int argc, char **argv)
     }
     save(d, argv[1], "messages-channel-qr");
     meshcore_messages_close(messages);
+    CHECK(meshcore_messages_open(messages, conversation_named(&model, "Rando du dimanche")));
+    advance(now + 300);
+    save(d, argv[1], "messages-channel-chat"); /* PARTAGER in the head */
+    meshcore_messages_close(messages);
     /* Contacts: DISCOVER listening (sonar rings), its result, the advert
      * scope menu, ADVERTISE on air (waves); then the Home shortcut. */
     meshcore_messages_close(messages);

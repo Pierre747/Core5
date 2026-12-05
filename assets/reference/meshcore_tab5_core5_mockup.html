@@ -334,6 +334,12 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .optrow .chbtn{display:inline-flex;align-items:center;gap:.6cqw}
 .optrow .chbtn svg{width:1.3cqw;height:1.3cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .optnote{font-size:.82cqw;color:#81758e;line-height:1.5}
+/* Channel sheet: scan first, with a camera; channel head: PARTAGER (QR). */
+.chchoice.scan{grid-template-columns:auto 1fr auto;column-gap:1.2cqw;border-color:#6f55a0}
+.chchoice.scan svg{grid-row:1/3;width:2.4cqw;height:2.4cqw;fill:none;stroke:#d9c4ff;stroke-width:1.6;stroke-linejoin:round}
+.chchoice.scan b,.chchoice.scan span{grid-column:2}.chchoice.scan i{grid-column:3}
+.chatshare{display:inline-flex;align-items:center;gap:.7cqw;height:3.6cqw;padding:0 1.4cqw;border-radius:10px;border:1px solid #6f55a0;background:#1b1426;color:#e0cdfc;font:500 1.3cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.14em;cursor:pointer}
+.chatshare[hidden]{display:none}.chatshare:hover{background:#38244e}.chatshare svg{width:1.6cqw;height:1.6cqw;fill:none;stroke:currentColor;stroke-width:2}
 
 /* Review controls, outside the device */
 .controls{display:flex;flex-direction:column;gap:10px;margin-top:14px;font:12px "IBM Plex Mono",Consolas,monospace;color:#a197ae}
@@ -381,7 +387,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="cards" id="cards"></div>
           <div class="bottom-grid" id="lower"></div>
           <section id="chat" aria-label="Conversation">
-            <div class="chathead"><button class="back" id="back">‹ Retour</button><div class="title"><b id="chatName"></b><span id="chatMeta"></span></div></div>
+            <div class="chathead"><button class="back" id="back">‹ Retour</button><div class="title"><b id="chatName"></b><span id="chatMeta"></span></div><button type="button" class="chatshare" id="chatShare" hidden aria-label="Partager le canal par QR code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3"/></svg>PARTAGER</button></div>
             <div class="history" id="history" aria-describedby="historyHint"></div>
             <span id="historyHint" hidden>Appui long ou clic droit sur un message non reçu pour le renvoyer.</span>
             <div class="msgmenu" id="msgmenu" role="menu" aria-label="Actions sur le message"></div>
@@ -1894,6 +1900,7 @@ el('namekbd').addEventListener('pointerdown', e => {
   nameStatus();
 });
 el('qrClose').addEventListener('click', hideShare);
+el('chatShare').addEventListener('click', () => { const c = conversations.find(x => x.id === openId); if (c) { closeKeyboard(); shareChannel(c); } });
 /* ---- QR scanner (camera to come; same rules as meshcore_share_parse) ---- */
 const CAM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5 10 5h4l1.5 2.5"/><circle cx="12" cy="13.6" r="3.4"/></svg>';
 function parseLink(text) {
@@ -2149,6 +2156,7 @@ function openChat(id) {
   const c = conversations.find(x => x.id === id); if (!c) return;
   openId = id; c.unread = 0; refreshCards();
   el('chatName').textContent = c.name; el('chatMeta').textContent = c.meta;
+  el('chatShare').hidden = !(c.type === 'channels' && c.key);
   renderHistory(c);
   workspace.classList.add('chatmode');
   el('draft').value = ''; updateDraft();
@@ -2291,6 +2299,7 @@ function renderSheet() {
   if (sheet.step === 'choose') {
     const choice = (id, title, hint, off) => `<button type="button" class="chchoice" data-ch="${id}"${off ? ' disabled' : ''}><b>${title}</b><span class="mono">${hint}</span><i>›</i></button>`;
     p.innerHTML = head('AJOUTER UN CANAL') +
+      `<button type="button" class="chchoice scan" data-ch="scan"${sheet.waiting ? ' disabled' : ''}>${CAM_SVG}<b>Scanner un QR code</b><span class="mono">Avec l’appareil photo de la Tab5</span><i>›</i></button>` +
       choice('public', 'Public', pubThere ? 'Déjà dans ta liste' : 'Le canal ouvert à tous', pubThere || sheet.waiting) +
       choice('hashtag', '#hashtag', 'Par son nom • lisible par qui le connaît', sheet.waiting) +
       choice('join', 'Rejoindre un canal privé', 'Avec son nom et sa clé de 32 caractères', sheet.waiting) +
@@ -2394,6 +2403,7 @@ el('chpanel').addEventListener('click', e => {
   if (a === 'close') closeChannelSheet();
   else if (a === 'back') chShow('choose');
   else if (a === 'submit') chSubmit();
+  else if (a === 'scan') { closeChannelSheet(); openScanner(); }
   else if (a === 'public') { sheet.step = 'choose'; chRequest('Public', PUBLIC_KEY, 'public'); }
   else chShow(a);
 });

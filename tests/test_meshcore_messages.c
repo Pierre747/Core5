@@ -3,6 +3,7 @@
 #include "ui_test_helpers.h"
 #include "ui/meshcore_channel_sheet.h"
 #include "ui/meshcore_messages.h"
+#include "ui/meshcore_scanner.h"
 #include "app/meshcore_channel.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
@@ -46,6 +47,21 @@ static lv_obj_t *find_class(lv_obj_t *root, const lv_obj_class_t *cls)
         return root;
     for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
         lv_obj_t *found = find_class(lv_obj_get_child(root, (int32_t)i), cls);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+/* First object of that class outside hidden branches. */
+static lv_obj_t *find_visible_class(lv_obj_t *root, const lv_obj_class_t *cls)
+{
+    if (lv_obj_is_hidden(root))
+        return NULL;
+    if (lv_obj_check_type(root, cls))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_visible_class(lv_obj_get_child(root, (int32_t)i), cls);
         if (found)
             return found;
     }
@@ -528,12 +544,51 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.open && snap.share && strcmp(snap.share_url, url) == 0);
     CHECK(strncmp(url, "meshcore://channel/add?name=Rando+du+dimanche&secret=", 52) == 0);
     lv_obj_update_layout(nav);
-    lv_obj_t *qr = find_class(workspace, &lv_qrcode_class);
+    lv_obj_t *qr = find_visible_class(workspace, &lv_qrcode_class);
     CHECK(qr != NULL && lv_qrcode_is_render_valid(qr));
     check_inside(qr, workspace);
-    click(button_of(workspace, "FERMER"));
+    click(button_of(lv_obj_get_parent(qr), "FERMER") /* the card, not the hidden scanner */);
     CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.share);
     meshcore_messages_close(messages);
+
+    /* PARTAGER in the head of a channel conversation shows the same code. */
+    CHECK(meshcore_messages_open(messages, index));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.chat_share != NULL);
+    lv_obj_update_layout(nav);
+    check_inside(snap.chat_share, workspace);
+    click(snap.chat_share);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.share && strcmp(snap.share_url, url) == 0);
+    meshcore_messages_close(messages);
+    for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i)
+        if (meshcore_model_conversation(&model, i)->type == MESHCORE_CONVERSATION_DIRECT) {
+            CHECK(meshcore_messages_open(messages, i)); /* a DM: nothing to share */
+            CHECK(meshcore_messages_snapshot(messages, &snap) && snap.chat_share == NULL);
+            meshcore_messages_close(messages);
+            break;
+        }
+
+    /* "Scanner un QR code", first choice: the camera viewfinder joins a channel. */
+    click(add);
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.shown && cs.scan_choice != NULL);
+    lv_obj_update_layout(nav);
+    check_inside(cs.scan_choice, workspace);
+    click(cs.scan_choice);
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.shown);
+    meshcore_scanner_snapshot_t scan;
+    CHECK(meshcore_messages_snapshot(messages, &snap) && meshcore_scanner_snapshot(snap.scanner, &scan));
+    CHECK(scan.phase == MESHCORE_SCANNER_AIMING && meshcore_scanner_active() == snap.scanner);
+    uint8_t agen[MESHCORE_CHANNEL_SECRET_SIZE];
+    char agen_url[MESHCORE_SHARE_URL_SIZE];
+    CHECK(meshcore_channel_hashtag_secret("#agen", agen) && meshcore_channel_share_url("#agen", agen, agen_url, sizeof(agen_url)));
+    CHECK(meshcore_scanner_feed(snap.scanner, agen_url));
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.link.kind == MESHCORE_SHARE_CHANNEL);
+    click(scan.confirm);
+    run(MESHCORE_SIM_CHANNEL_MS + 20U);
+    run(10);
+    CHECK(conversation_named("#agen") != SIZE_MAX);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_DONE);
+    meshcore_messages_close(messages); /* leaving closes the scanner */
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_HIDDEN);
 
     /* Join a private channel: bad key, a key already used, a good one. */
     click(add);

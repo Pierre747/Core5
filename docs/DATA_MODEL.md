@@ -122,10 +122,11 @@ Contacts :
 
 - **TOUT LU** n'apparaît que s'il reste des messages non lus. Il les marque
   lus sur cet appareil : MeshCore n'a pas d'accusé de lecture.
-- **+ CANAL** ouvre « Ajouter un canal », avec quatre choix :
+- **+ CANAL** ouvre « Ajouter un canal », avec cinq choix :
 
 | Choix | Clé | Remarque |
 | --- | --- | --- |
+| Scanner un QR code (en tête, icône d'appareil photo) | celle du QR lu | ouvre le viseur de « Scanner un QR code » (voir Contacts) : un canal → REJOINDRE |
 | Public | clé connue de tous `8b3387e9c5cdea6ac9e5edbaa115cd72` | proposé seulement s'il manque |
 | #hashtag | 16 premiers octets de SHA-256(« #nom ») | nom en minuscules, chiffres et tirets ; lisible par qui connaît le nom |
 | Rejoindre un canal privé | 32 caractères hexadécimaux saisis | clavier hexadécimal pour la clé |
@@ -136,9 +137,11 @@ par le fournisseur, résultat). La radio la reçoit par `CMD_SET_CHANNEL`
 (index, nom sur 32 octets, clé sur 16), dans le premier emplacement libre
 (40 sur le C6L). Le formulaire refuse sur place une clé invalide, un canal
 déjà présent ou une liste pleine, et affiche l'échec de la radio. Une fois
-le canal ajouté, il s'ouvre. Un appui long sur un canal propose aussi
-« Partager le canal (QR) », au format
-`meshcore://channel/add?name=…&secret=<32 hex>`.
+le canal ajouté, il s'ouvre. Pour partager un canal, son QR code
+(`meshcore://channel/add?name=…&secret=<32 hex>`) est à un geste :
+**PARTAGER** (pictogramme QR, seul en 320 × 480) dans l'en-tête de sa
+conversation, ou l'appui long sur sa ligne, « Partager le canal (QR) ». Les
+DM et les rooms n'ont pas ce bouton.
 
 ### Supprimer l'historique
 
