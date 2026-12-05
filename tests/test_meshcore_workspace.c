@@ -12,7 +12,8 @@ static void advance(uint32_t ms)
 }
 /* Areas that must stay untouched once the entrance has settled. */
 static lv_area_t quiet[7];
-static unsigned int quiet_count, invalidations;
+static lv_area_t subtitle; /* glitches now and then: not counted */
+static unsigned int quiet_count, invalidations, subtitle_redraws;
 static bool measuring;
 static void check_invalidation(lv_event_t *e)
 {
@@ -20,6 +21,10 @@ static void check_invalidation(lv_event_t *e)
         return;
     const lv_area_t *area = lv_event_get_param(e);
     CHECK(area != NULL);
+    if (area->x1 >= subtitle.x1 && area->x2 <= subtitle.x2 && area->y1 >= subtitle.y1 && area->y2 <= subtitle.y2) {
+        ++subtitle_redraws;
+        return;
+    }
     for (unsigned int i = 0; i < quiet_count; ++i)
         if (area->x1 <= quiet[i].x2 && area->x2 >= quiet[i].x1 && area->y1 <= quiet[i].y2 &&
             area->y2 >= quiet[i].y1) {
@@ -36,6 +41,53 @@ static void watch(lv_obj_t *object)
 }
 /* After the entrance, only the blinking cursor and the status signal may be
  * redrawn: title, cards and lower module must not be restyled every tick. */
+/* Subtitle: deciphered left to right after the title, then glitches on one
+ * to three characters, always back to the real text. */
+static void check_subtitle(lv_obj_t *parent)
+{
+    static const char *const text = "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED";
+    lv_obj_t *w = meshcore_workspace_create(parent, 1);
+    CHECK(w);
+    meshcore_workspace_set_active(w, true);
+    meshcore_workspace_snapshot_t s;
+    advance(400); /* halfway through the decipher */
+    CHECK(meshcore_workspace_snapshot(w, &s) && strlen(s.description) == strlen(text) && strcmp(s.description, text) != 0);
+    size_t same = 0;
+    for (size_t i = 0; text[i] != '\0'; ++i) {
+        if (text[i] == ' ' || text[i] == '/')
+            CHECK(s.description[i] == text[i]); /* separators never move */
+        same += s.description[i] == text[i];
+    }
+    CHECK(strncmp(s.description, "MESH", 4) == 0); /* the start is already clear */
+    CHECK(same < strlen(text));
+    advance(400); /* 800 ms: fully deciphered */
+    CHECK(meshcore_workspace_snapshot(w, &s) && strcmp(s.description, text) == 0 && !s.glitching);
+    unsigned int glitches = 0, clean = 0;
+    bool was = false;
+    for (int k = 0; k < 600; ++k) { /* 6 s */
+        advance(10);
+        CHECK(meshcore_workspace_snapshot(w, &s) && strlen(s.description) == strlen(text));
+        if (s.glitching) {
+            size_t diff = 0;
+            for (size_t i = 0; text[i] != '\0'; ++i)
+                diff += s.description[i] != text[i];
+            CHECK(diff <= 3);
+            glitches += !was;
+        } else {
+            CHECK(strcmp(s.description, text) == 0);
+            ++clean;
+        }
+        was = s.glitching;
+    }
+    CHECK(glitches >= 3 && glitches <= 30 && clean > 450); /* glitches stay brief */
+    /* Paused off screen; replayed on return. */
+    meshcore_workspace_set_active(w, false);
+    meshcore_workspace_set_active(w, true);
+    advance(300);
+    CHECK(meshcore_workspace_snapshot(w, &s) && strcmp(s.description, text) != 0);
+    lv_obj_delete(w);
+}
+
 static void check_settled(lv_display_t *display, lv_obj_t *parent)
 {
     lv_obj_t *w = meshcore_workspace_create(parent, 0);
@@ -57,6 +109,14 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     watch(lv_obj_get_parent(find_text(w, "SPREADING FACTOR")));
     watch(lv_obj_get_parent(find_text(w, "CODING RATE")));
     watch(lv_obj_get_parent(find_text(w, "BANDWIDTH")));
+    lv_obj_t *line = find_text(w, "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA");
+    CHECK(line != NULL);
+    lv_obj_get_coords(line, &subtitle);
+    /* LVGL invalidates a label with a small margin for glyph overhang. */
+    subtitle.x1 -= 4;
+    subtitle.x2 += 4;
+    subtitle.y1 -= 4;
+    subtitle.y2 += 4;
     /* No module: the indicator is static, only the cursor blinks. */
     lv_obj_t *status = find_text(w, "AUCUN MODULE");
     CHECK(status != NULL && s.link == MESHCORE_LINK_DISCONNECTED && s.announce == 1000);
@@ -65,9 +125,11 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     lv_display_add_event_cb(display, check_invalidation, LV_EVENT_INVALIDATE_AREA, NULL);
     invalidations = 0;
     measuring = true;
+    subtitle_redraws = 0;
     advance(3000);
     measuring = false;
     CHECK(invalidations > 0 && invalidations < 20);
+    CHECK(subtitle_redraws >= 2 && subtitle_redraws < 40); /* a few glitches, not every frame */
 
     /* Connected: a burst, then permanent waves; still nothing else redrawn. */
     --quiet_count; /* the signal may animate now */
@@ -334,6 +396,7 @@ int main(void)
     }
     now = UINT32_MAX - 1500; /* Settle across the tick wrap as well. */
     check_settled(d, parent);
+    check_subtitle(parent);
     check_radio(parent);
     check_identity(parent);
     CHECK(timer_count() == timers);

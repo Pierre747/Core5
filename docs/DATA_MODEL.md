@@ -63,6 +63,16 @@ ni heure, ni Wi-Fi, ni batterie). Le pied de page continue d'indiquer que les
 données sont fictives. Le pilote `src/ui/meshcore_sim_driver.c` fait avancer la
 simulation toutes les 250 ms depuis un minuteur LVGL.
 
+## Sous-titre des pages
+
+La ligne sous le titre (Accueil, Messages, Contacts, Carte, Options, par
+exemple « LIVE NETWORK TELEMETRY // … ») se déchiffre à l'ouverture : les
+lettres et chiffres brouillés se fixent de gauche à droite en 0,6 s, juste
+après le titre ; espaces et « // » ne bougent pas. Ensuite, toutes les 0,25 à
+1,4 s, un à trois caractères (surtout un) se brouillent 60 à 150 ms puis
+reviennent. Seul ce libellé est redessiné, et seulement quand il change. La
+ligne est masquée en 320 × 480.
+
 ## Cartes radio de l'Accueil
 
 Les quatre cartes de l'Accueil affichent la configuration radio du modèle :

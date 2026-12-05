@@ -63,6 +63,11 @@ typedef struct {
     bool cursor_on; /* Last applied cursor phase, to restyle only on change. */
     bool staged;    /* The stage covers the page; everything else is hidden. */
     int selected;   /* highlighted card, -1 for none */
+    /* Subtitle: deciphered after the title, then glitches now and then. */
+    char subtitle[96];
+    uint32_t noise;          /* xorshift state, per page */
+    uint32_t glitch_next, glitch_until, scramble_frame;
+    bool glitching;
 } workspace_t;
 static workspace_t *state(lv_obj_t *root) { return root == NULL ? NULL : lv_obj_get_user_data(root); }
 static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color,
@@ -256,6 +261,8 @@ static void place_signal(workspace_t *s)
     if (lv_obj_get_width(s->root) > 0)
         layout(s);
 }
+static void decipher(workspace_t *s);
+static void glitch(workspace_t *s);
 static void update(workspace_t *s)
 {
     /* Restyling a whole subtree each tick invalidates it even when values do
@@ -263,10 +270,12 @@ static void update(workspace_t *s)
      * perpetual effects and leave the rest of the page untouched. */
     if (s->settled) {
         blink(s, false);
+        glitch(s);
         if (signal_animated(s))
             lv_obj_invalidate(s->signal);
         return;
     }
+    decipher(s);
     const char *text = pages[s->page].breadcrumb;
     uint8_t n = (uint8_t)LV_MIN(s->elapsed / 48, LV_MIN(strlen(text), sizeof(s->typed_text) - 1));
     if (n != s->typed_count || s->elapsed == 0) {
@@ -294,6 +303,82 @@ static void update(workspace_t *s)
     lv_obj_invalidate(s->signal);
     /* This pass applied the final values; later ticks skip them. */
     s->settled = s->elapsed >= opening_end(s);
+}
+/* ---- Subtitle: decipher, then glitch --------------------------------------
+ * Letters and digits resolve left to right within DECIPHER_MS, after a
+ * short delay, as if decrypted; spaces and punctuation stay. Afterwards one
+ * to three characters (mostly one) are scrambled for 60-150 ms, every
+ * 0.25-1.4 s. Only the subtitle label is redrawn, and only on a change. */
+#define DECIPHER_START_MS 150U
+#define DECIPHER_MS 600U
+#define SCRAMBLE_FRAME_MS 33U
+static const char noise_glyphs[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>$@";
+static uint32_t noise(workspace_t *s)
+{
+    uint32_t x = s->noise != 0 ? s->noise : 0x2545F491U;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    s->noise = x;
+    return x;
+}
+static bool scramblable(char c) { return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); }
+static char glyph(workspace_t *s) { return noise_glyphs[noise(s) % (sizeof(noise_glyphs) - 1U)]; }
+static void show_description(workspace_t *s)
+{
+    if (strcmp(lv_label_get_text(s->description), s->subtitle) != 0)
+        lv_label_set_text(s->description, s->subtitle);
+}
+static void decipher(workspace_t *s)
+{
+    const char *source = pages[s->page].description;
+    size_t n = LV_MIN(strlen(source), sizeof(s->subtitle) - 1U);
+    uint32_t t = s->elapsed <= DECIPHER_START_MS ? 0 : s->elapsed - DECIPHER_START_MS;
+    size_t done = t >= DECIPHER_MS ? n : n * t / DECIPHER_MS;
+    uint32_t frame = s->elapsed / SCRAMBLE_FRAME_MS;
+    if (done < n && frame == s->scramble_frame && s->elapsed != 0)
+        return; /* glyphs change at 30 images per second, no faster */
+    s->scramble_frame = frame;
+    for (size_t i = 0; i < n; ++i)
+        s->subtitle[i] = i < done || !scramblable(source[i]) ? source[i] : glyph(s);
+    s->subtitle[n] = '\0';
+    show_description(s);
+    if (done == n) {
+        s->glitching = false;
+        s->glitch_next = s->elapsed + 400U + noise(s) % 800U;
+    }
+}
+static void glitch(workspace_t *s)
+{
+    if (lv_obj_is_hidden(s->description))
+        return;
+    const char *source = pages[s->page].description;
+    size_t n = LV_MIN(strlen(source), sizeof(s->subtitle) - 1U);
+    if (s->glitching) {
+        if ((int32_t)(s->elapsed - s->glitch_until) < 0)
+            return;
+        memcpy(s->subtitle, source, n);
+        s->subtitle[n] = '\0';
+        s->glitching = false;
+        s->glitch_next = s->elapsed + 250U + noise(s) % 1150U;
+        show_description(s);
+    } else if ((int32_t)(s->elapsed - s->glitch_next) >= 0 && n > 0) {
+        uint32_t r = noise(s) % 10U;
+        unsigned int count = r < 6 ? 1U : r < 9 ? 2U : 3U;
+        memcpy(s->subtitle, source, n);
+        s->subtitle[n] = '\0';
+        for (unsigned int k = 0; k < count; ++k)
+            for (unsigned int tries = 0; tries < 8; ++tries) {
+                size_t i = noise(s) % n;
+                if (scramblable(source[i])) {
+                    s->subtitle[i] = glyph(s);
+                    break;
+                }
+            }
+        s->glitching = true;
+        s->glitch_until = s->elapsed + 60U + noise(s) % 90U;
+        show_description(s);
+    }
 }
 static void timer(lv_timer_t *t)
 {
@@ -669,6 +754,10 @@ void meshcore_workspace_replay(lv_obj_t *root)
     s->epoch = lv_tick_get();
     s->elapsed = 0;
     s->settled = false;
+    s->glitching = false;
+    s->noise = 0x9E3779B9U ^ (s->page * 0x85EBCA6BU) ^ s->epoch; /* never 0: odd constant */
+    if (s->noise == 0)
+        s->noise = 0x2545F491U;
     update(s);
 }
 void meshcore_workspace_set_active(lv_obj_t *root, bool active)
@@ -813,7 +902,9 @@ bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *
                                                            ? 1000
                                                            : (uint16_t)((lv_tick_get() - s->link_since) * 1000U /
                                                                         ANNOUNCE_MS),
-                                           .cursor_visible = s->elapsed % 1050 < 525};
+                                           .cursor_visible = s->elapsed % 1050 < 525,
+                                           .glitching = s->glitching};
+    snprintf(out->description, sizeof(out->description), "%s", lv_label_get_text(s->description));
     memcpy(out->cards, s->progress, sizeof(out->cards));
     out->card_count = s->card_count;
     return true;

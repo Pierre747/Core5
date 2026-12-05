@@ -38,6 +38,10 @@ typedef struct {
     meshcore_link_state_t link; /* radio module state shown by the signal */
     uint16_t announce;          /* 0..1000 connection burst, 1000 when over */
     bool cursor_visible;
+    /* Subtitle line: deciphered in DECIPHER_MS after the title, then a
+     * glitch now and then on one to three characters. */
+    char description[96]; /* text shown now */
+    bool glitching;       /* some characters are scrambled right now */
 } meshcore_workspace_snapshot_t;
 /* Radio module indicator: "AUCUN MODULE" (static), "CONNEXION EN COURS…"
  * (spinner), "MODULE CONNECTÉ" (burst, then permanent waves) or
