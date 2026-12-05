@@ -24,6 +24,7 @@
 
 #include "hal/hal.h"
 #include "simulator.h"
+#include "simulator_keys.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_sim_driver.h"
 #include <time.h>
@@ -63,7 +64,8 @@ int main(int argc, char **argv)
   lv_init();
 
   /*Initialize the HAL (display, input devices, tick) for LVGL*/
-  if(meshcore_simulator_create(MESHCORE_SIMULATOR_ZOOM) == NULL) {
+  lv_display_t * display = meshcore_simulator_create(MESHCORE_SIMULATOR_ZOOM);
+  if(display == NULL) {
     fprintf(stderr, "Failed to initialize MeshCore T5 display\n");
     lv_deinit();
     return EXIT_FAILURE;
@@ -93,11 +95,15 @@ int main(int argc, char **argv)
   }
   /* Align minute changes with the host clock. */
   if(local != NULL) meshcore_sim_advance(&sim, (uint32_t)local->tm_sec * 1000U);
+  /* F2: lost acknowledgements for direct messages, to try "Renvoyer". */
+  meshcore_simulator_keys_attach(&sim);
 
   while(1) {
     /* Periodically call the lv_task handler.
      * It could be done in a timer interrupt or an OS task too.*/
     uint32_t sleep_time_ms = lv_timer_handler();
+    const char * title = meshcore_simulator_keys_title();
+    if(title != NULL) lv_sdl_window_set_title(display, title);
     if(sleep_time_ms == LV_NO_TIMER_READY){
 	sleep_time_ms =  LV_DEF_REFR_PERIOD;
     }

@@ -603,16 +603,22 @@ bool meshcore_model_message_result(meshcore_model_t *m, uint32_t id, meshcore_me
 {
     size_t index = 0;
     meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
-    if (msg == NULL || msg->status != MESHCORE_MESSAGE_PENDING || msg->queued)
+    if (msg == NULL || msg->queued)
         return false;
     meshcore_conversation_t *c = &m->conversations[index];
     bool direct = c->type == MESHCORE_CONVERSATION_DIRECT;
-    if (!((status == MESHCORE_MESSAGE_DELIVERED && direct) || (status == MESHCORE_MESSAGE_SENT && !direct) ||
-          status == MESHCORE_MESSAGE_FAILED))
+    bool pending = msg->status == MESHCORE_MESSAGE_PENDING;
+    bool waiting_ack = direct && (pending || msg->status == MESHCORE_MESSAGE_SENT);
+    bool allowed = (status == MESHCORE_MESSAGE_SENT && pending) ||
+                   (status == MESHCORE_MESSAGE_DELIVERED && waiting_ack) ||
+                   (status == MESHCORE_MESSAGE_FAILED && (pending || waiting_ack));
+    if (!allowed)
         return false;
     msg->status = status;
-    record(m, status == MESHCORE_MESSAGE_FAILED ? MESHCORE_EVENT_MESSAGE_FAILED : MESHCORE_EVENT_MESSAGE_SENT,
-           direct ? c->key : NULL, m->link, now_ms);
+    /* A DM transmitted but not yet acknowledged is not an outcome yet. */
+    if (!(direct && status == MESHCORE_MESSAGE_SENT))
+        record(m, status == MESHCORE_MESSAGE_FAILED ? MESHCORE_EVENT_MESSAGE_FAILED : MESHCORE_EVENT_MESSAGE_SENT,
+               direct ? c->key : NULL, m->link, now_ms);
     notify(m);
     return true;
 }

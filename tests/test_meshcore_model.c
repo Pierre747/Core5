@@ -667,11 +667,18 @@ static void test_messages(void)
     CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_dm);
     CHECK(!meshcore_model_take_outgoing(&model, &id));
     CHECK(!meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_DELIVERED, 4200)); /* no ack in channels */
-    CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_SENT, 4200));       /* DMs are acked */
     CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_RECEIVED, 4200));
     CHECK(meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_SENT, 4200));
-    CHECK(!meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_FAILED, 4200)); /* already resolved */
+    CHECK(!meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_FAILED, 4200)); /* final: no ack */
+    CHECK(!meshcore_model_message_result(&model, sent_pub, MESHCORE_MESSAGE_SENT, 4200));
+    /* A DM is transmitted first (one tick, no event yet), then times out. */
+    size_t events = meshcore_model_event_count(&model);
+    CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_SENT, 4250));
+    CHECK(meshcore_model_find_message(&model, sent_dm, NULL)->status == MESHCORE_MESSAGE_SENT);
+    CHECK(meshcore_model_event_count(&model) == events);
+    CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_SENT, 4260)); /* once */
     CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_FAILED, 4300));
+    CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_DELIVERED, 4310)); /* too late */
     meshcore_event_t e;
     CHECK(meshcore_model_event(&model, 0, &e) && e.type == MESHCORE_EVENT_MESSAGE_FAILED && memcmp(e.key, alpha, 6) == 0);
 
@@ -756,8 +763,12 @@ static void test_sim_messages(void)
     meshcore_sim_advance(&sim, 250);
     const meshcore_message_t *msg = meshcore_model_find_message(&model, id, NULL);
     CHECK(msg && msg->status == MESHCORE_MESSAGE_PENDING && !msg->queued && msg->attempts == 1);
-    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS);
-    CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED);
+    meshcore_sim_advance(&sim, MESHCORE_SIM_TX_MS - 250U);
+    CHECK(msg->status == MESHCORE_MESSAGE_SENT); /* left the radio: one tick */
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS - MESHCORE_SIM_TX_MS - 1U);
+    CHECK(msg->status == MESHCORE_MESSAGE_SENT);
+    meshcore_sim_advance(&sim, 1);
+    CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED); /* acknowledged: two ticks */
     /* Lost acknowledgement: failed, then resent and delivered. */
     meshcore_sim_set_ack_loss(&sim, true);
     CHECK(meshcore_model_send_message(&model, alpha, "Tu me reçois ?", meshcore_sim_clock(&sim), &id));

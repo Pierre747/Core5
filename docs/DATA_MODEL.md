@@ -101,10 +101,15 @@ conversation ouverte est marqué lu juste après, par une minuterie : un
 | État d'un message | Ligne affichée |
 | --- | --- |
 | Reçu | heure • direct / 1 saut / N sauts |
-| En attente | heure • envoi… |
-| Message direct acquitté | heure • reçu ✓ |
-| Canal ou salon transmis | heure • diffusé / envoyé au salon |
+| En attente de la radio | heure • envoi… |
+| Message direct transmis, accusé attendu | heure • envoyé ✓ |
+| Message direct acquitté | heure • reçu ✓✓ |
+| Canal ou salon transmis (définitif) | heure • diffusé ✓ / envoyé au salon ✓ |
 | Sans accusé | heure • non reçu • appui long pour renvoyer |
+
+Les tics suivent les SMS : un tic quand le message a quitté la radio, deux tics
+quand le destinataire d'un message direct l'a acquitté. MeshCore n'a pas
+d'accusé de lecture : pas d'état « lu ».
 
 Au-delà d'une tentative, « • N essais » s'ajoute. L'heure vient de l'horloge de
 l'appareil : « hier 18:36 », « il y a 3 j », ou un âge si l'horloge est inconnue.
@@ -120,8 +125,9 @@ l'appareil : « hier 18:36 », « il y a 3 j », ou un âge si l'horloge est inc
   « nom : texte » dans ces 160 octets et MeshCore coupe l'excédent : la limite
   est donc de 160 − (nom + 2). Les lettres accentuées comptent 2 octets. Le
   compteur affiche les octets utilisés, et une saisie qui dépasse est refusée.
-- **Accusés.** Seul un message direct est acquitté. Un canal ou un salon passe
-  à « diffusé » / « envoyé au salon » sans accusé possible.
+- **Accusés.** Seul un message direct est acquitté (deux tics). Un canal ou un
+  salon s'arrête à un tic, « diffusé » / « envoyé au salon » : aucun accusé
+  n'existe. Il n'y a pas d'accusé de lecture.
 
 ### Côté modèle
 
@@ -131,15 +137,21 @@ contrôle : le futur lien radio devra remplacer un retour à la ligne avant
 d'écrire. L'interface met un message en file avec
 `meshcore_model_send_message`. Le fournisseur le prend avec
 `meshcore_model_take_outgoing`, puis rend son verdict avec
-`meshcore_model_message_result`. Les non-lus viennent des conversations ;
+`meshcore_model_message_result` : SENT à la transmission, puis, pour un message
+direct, DELIVERED (accusé) ou FAILED (délai dépassé). Les non-lus viennent des conversations ;
 `meshcore_model_push_event` ne fait que journaliser.
 
 La simulation charge les conversations de la maquette de référence : canaux
 « Public » et « Équipe secours », DM avec « Portable Alpha » (2 non lus) et
 « Base Atelier » (un message non reçu), salon « Salon Atelier ». Les envois sont
-résolus 1,4 s plus tard. Les accusés se perdent avec
-`meshcore_sim_set_ack_loss`, dans le scénario F (tous) et dans le scénario D
-(environ 30 %). Sans module connecté, un envoi échoue.
+transmis 0,4 s plus tard (un tic), et un message direct est acquitté ou
+abandonné à 1,4 s. Les accusés se perdent avec `meshcore_sim_set_ack_loss`,
+dans le scénario F (tous) et dans le scénario D (environ 30 %). Sans module
+connecté, un envoi échoue.
+
+**Raccourci du simulateur : F2** bascule la perte des accusés des messages
+directs pour essayer « Renvoyer ». Le titre de la fenêtre indique l'état en
+cours, et le terminal confirme chaque bascule. Le Tab5 n'a pas ce raccourci.
 
 ## Identité et panneau RÉSEAU
 

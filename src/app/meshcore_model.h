@@ -128,9 +128,10 @@ typedef enum {
 
 typedef enum {
     MESHCORE_MESSAGE_RECEIVED,  /* incoming */
-    MESHCORE_MESSAGE_PENDING,   /* outgoing, waiting for the radio (and the ack of a DM) */
-    MESHCORE_MESSAGE_DELIVERED, /* direct message acknowledged by the recipient */
-    MESHCORE_MESSAGE_SENT,      /* channel or room post transmitted; no ack exists */
+    MESHCORE_MESSAGE_PENDING,   /* outgoing, not yet transmitted by the radio */
+    MESHCORE_MESSAGE_DELIVERED, /* direct message acknowledged by the recipient (two ticks) */
+    MESHCORE_MESSAGE_SENT,      /* transmitted (one tick): final for a channel or room,
+                                   which have no ack; a DM still waits for its ack */
     MESHCORE_MESSAGE_FAILED     /* no ack (or not transmitted): may be resent */
 } meshcore_message_status_t;
 
@@ -248,9 +249,12 @@ bool meshcore_model_send_message(meshcore_model_t *model, size_t conversation, c
 /* Provider side: takes the oldest queued message (clears its queued flag,
  * counts one attempt; no notification). False when nothing is queued. */
 bool meshcore_model_take_outgoing(meshcore_model_t *model, uint32_t *id);
-/* Provider side: outcome of a pending message. DELIVERED is only valid in a
- * DM; SENT only in a channel or room; FAILED anywhere. Records
- * MESHCORE_EVENT_MESSAGE_SENT or _FAILED. */
+/* Provider side, after take_outgoing. Allowed steps:
+ *   PENDING -> SENT (transmitted) or FAILED, in any conversation;
+ *   PENDING or SENT -> DELIVERED or FAILED, in a DM only (ack or timeout).
+ * MeshCore has no read receipt, so nothing goes past DELIVERED. Records
+ * MESHCORE_EVENT_MESSAGE_SENT on the final success (SENT outside DMs,
+ * DELIVERED in a DM) or MESHCORE_EVENT_MESSAGE_FAILED. */
 bool meshcore_model_message_result(meshcore_model_t *model, uint32_t id, meshcore_message_status_t status,
                                    uint32_t now_ms);
 /* User side: a FAILED outgoing message becomes pending and queued again.

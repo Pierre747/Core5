@@ -19,6 +19,9 @@ static const meshcore_conversation_type_t card_types[3] = {
 #define KEY_SPACE "espace"
 #define KEY_DIGITS "?123"
 #define KEY_LETTERS "abc"
+/* Delivery ticks, as in text messaging: one when transmitted, two when a
+ * DM is acknowledged. MeshCore has no read receipt, so there is no "lu". */
+#define TICK LV_SYMBOL_OK
 
 typedef struct {
     lv_obj_t *workspace, *list;
@@ -192,12 +195,14 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
     case MESHCORE_MESSAGE_PENDING:
         snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • envoi…%s", when, tries);
         break;
-    case MESHCORE_MESSAGE_DELIVERED:
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • reçu " LV_SYMBOL_OK "%s", when, tries);
+    case MESHCORE_MESSAGE_DELIVERED: /* two ticks: the recipient acknowledged */
+        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • reçu " TICK TICK "%s", when, tries);
         break;
-    case MESHCORE_MESSAGE_SENT:
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • %s", when,
-                 c->type == MESHCORE_CONVERSATION_ROOM ? "envoyé au salon" : "diffusé");
+    case MESHCORE_MESSAGE_SENT: /* one tick: left the radio */
+        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • %s " TICK "%s", when,
+                 c->type == MESHCORE_CONVERSATION_DIRECT ? "envoyé"
+                 : c->type == MESHCORE_CONVERSATION_ROOM ? "envoyé au salon" : "diffusé",
+                 tries);
         break;
     case MESHCORE_MESSAGE_FAILED:
         snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • non reçu%s • appui long pour renvoyer", when, tries);
@@ -449,7 +454,10 @@ static bool add_message(messages_t *s, const meshcore_conversation_t *c, const m
     lv_obj_t *bubble = box(item, own && failed);
     lv_obj_t *body = bubble ? text(bubble, msg->text, meshcore_typography_message(), 0xECE4FB) : NULL;
     lv_obj_t *info = text(item, status, meshcore_typography_status(),
-                          failed ? 0xFF9AA6 : msg->status == MESHCORE_MESSAGE_DELIVERED ? 0xB9A0F0 : 0x7F7598);
+                          failed                                       ? 0xFF9AA6
+                          : msg->status == MESHCORE_MESSAGE_DELIVERED ? 0xC9A8FF
+                          : msg->status == MESHCORE_MESSAGE_SENT      ? 0x9D8FBF
+                                                                      : 0x7F7598);
     if (body == NULL || info == NULL)
         return false;
     lv_obj_set_size(bubble, LV_SIZE_CONTENT, LV_SIZE_CONTENT);

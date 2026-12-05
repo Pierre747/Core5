@@ -41,8 +41,9 @@ typedef struct {
 } meshcore_messages_snapshot_t;
 bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t *output);
 
-/* Status line under a message, e.g. "14:12 • reçu ✓" (✓ is LV_SYMBOL_OK) or
- * "11:47 • non reçu • appui long pour renvoyer". */
+/* Status line under a message: "14:12 • envoyé ✓", "14:12 • reçu ✓✓",
+ * "14:12 • diffusé ✓" or "11:47 • non reçu • appui long pour renvoyer"
+ * (✓ is LV_SYMBOL_OK). No read receipt exists in MeshCore. */
 #define MESHCORE_MESSAGES_STATUS_SIZE 160U
 void meshcore_messages_status_text(const meshcore_model_t *model, size_t conversation,
                                    const meshcore_message_t *message, char output[MESHCORE_MESSAGES_STATUS_SIZE]);

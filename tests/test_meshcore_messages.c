@@ -118,19 +118,22 @@ static void test_status_texts(void)
     CHECK(strcmp(out, "14:30 • envoi…") == 0);
     CHECK(meshcore_model_take_outgoing(&model, &id) && meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1));
     meshcore_messages_status_text(&model, room, last_of(room), out);
-    CHECK(strcmp(out, "14:30 • envoyé au salon") == 0);
+    CHECK(strcmp(out, "14:30 • envoyé au salon " LV_SYMBOL_OK) == 0);
     CHECK(meshcore_model_send_message(&model, pub, "f", 600000, &id) && meshcore_model_take_outgoing(&model, &id));
     CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1));
     meshcore_messages_status_text(&model, pub, last_of(pub), out);
-    CHECK(strcmp(out, "14:30 • diffusé") == 0);
+    CHECK(strcmp(out, "14:30 • diffusé " LV_SYMBOL_OK) == 0);
     CHECK(meshcore_model_send_message(&model, dm, "g", 600000, &id) && meshcore_model_take_outgoing(&model, &id));
+    CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strcmp(out, "14:30 • envoyé " LV_SYMBOL_OK) == 0); /* transmitted, ack awaited */
     CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_FAILED, 1));
     meshcore_messages_status_text(&model, dm, last_of(dm), out);
     CHECK(strcmp(out, "14:30 • non reçu • appui long pour renvoyer") == 0);
     CHECK(meshcore_model_resend_message(&model, id, 600000) && meshcore_model_take_outgoing(&model, &id));
     CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_DELIVERED, 1));
     meshcore_messages_status_text(&model, dm, last_of(dm), out);
-    CHECK(strcmp(out, "14:30 • reçu " LV_SYMBOL_OK " • 2 essais") == 0);
+    CHECK(strcmp(out, "14:30 • reçu " LV_SYMBOL_OK LV_SYMBOL_OK " • 2 essais") == 0);
     /* Without a device clock: an age. */
     d.has_clock = false;
     CHECK(meshcore_model_set_device(&model, &d) && meshcore_model_set_time(&model, 600000 + 5U * 60000U));
@@ -234,7 +237,12 @@ static void test_screen(int32_t width, int32_t height)
     uint32_t id = sent->id;
     CHECK(strcmp(sent->text, "Ok à") == 0 && sent->status == MESHCORE_MESSAGE_PENDING);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.bubbles == 4);
-    run(MESHCORE_SIM_ACK_MS + 100U);
+    run(MESHCORE_SIM_TX_MS + 50U);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_SENT);
+    CHECK(find_text(stage, "Ok à") && strstr(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(lv_obj_get_parent(
+                                                                    find_text(stage, "Ok à"))), 1)),
+                                             "envoyé " LV_SYMBOL_OK));
+    run(MESHCORE_SIM_ACK_MS - MESHCORE_SIM_TX_MS);
     CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_DELIVERED);
     /* The open conversation follows the model. */
     char status[MESHCORE_MESSAGES_STATUS_SIZE];

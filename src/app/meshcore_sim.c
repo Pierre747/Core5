@@ -229,38 +229,51 @@ static void take_outgoing(meshcore_sim_t *s)
     uint32_t id;
     while (s->outgoing_count < MESHCORE_SIM_MAX_OUTGOING && meshcore_model_take_outgoing(s->model, &id)) {
         s->outgoing[s->outgoing_count].id = id;
+        s->outgoing[s->outgoing_count].tx_ms = s->clock_ms + MESHCORE_SIM_TX_MS;
         s->outgoing[s->outgoing_count].due_ms = s->clock_ms + MESHCORE_SIM_ACK_MS;
+        s->outgoing[s->outgoing_count].transmitted = false;
         ++s->outgoing_count;
     }
 }
 
-static void resolve(meshcore_sim_t *s, uint32_t id)
+/* One step of a taken message; true when it is finished. Transmission:
+ * SENT (one tick), final outside DMs; without a radio module, FAILED. Then a
+ * DM gets its acknowledgement (DELIVERED, two ticks) or times out (FAILED). */
+static bool step_outgoing(meshcore_sim_t *s, uint8_t i)
 {
+    uint32_t id = s->outgoing[i].id;
     size_t index = 0;
     if (meshcore_model_find_message(s->model, id, &index) == NULL)
-        return;
-    meshcore_message_status_t result;
-    if (!connected(s)) {
-        result = MESHCORE_MESSAGE_FAILED; /* no radio module: nothing left the device */
-    } else if (meshcore_model_conversation(s->model, index)->type == MESHCORE_CONVERSATION_DIRECT) {
-        uint8_t fail = profile(s)->fail_percent;
-        bool lost = s->ack_loss || fail >= 100U || (fail > 0U && mix(s->seed ^ id) % 100U < fail);
-        result = lost ? MESHCORE_MESSAGE_FAILED : MESHCORE_MESSAGE_DELIVERED;
-    } else {
-        result = MESHCORE_MESSAGE_SENT; /* channels and rooms have no acknowledgement */
+        return true; /* dropped from its conversation meanwhile */
+    bool direct = meshcore_model_conversation(s->model, index)->type == MESHCORE_CONVERSATION_DIRECT;
+    if (!s->outgoing[i].transmitted) {
+        if (!due(s->clock_ms, s->outgoing[i].tx_ms))
+            return false;
+        if (!connected(s)) {
+            meshcore_model_message_result(s->model, id, MESHCORE_MESSAGE_FAILED, s->clock_ms);
+            return true;
+        }
+        meshcore_model_message_result(s->model, id, MESHCORE_MESSAGE_SENT, s->clock_ms);
+        s->outgoing[i].transmitted = true;
+        if (!direct)
+            return true; /* channels and rooms have no acknowledgement */
     }
-    meshcore_model_message_result(s->model, id, result, s->clock_ms);
+    if (!due(s->clock_ms, s->outgoing[i].due_ms))
+        return false;
+    uint8_t fail = profile(s)->fail_percent;
+    bool lost = s->ack_loss || fail >= 100U || (fail > 0U && mix(s->seed ^ id) % 100U < fail);
+    meshcore_model_message_result(s->model, id, lost ? MESHCORE_MESSAGE_FAILED : MESHCORE_MESSAGE_DELIVERED,
+                                  s->clock_ms);
+    return true;
 }
 
 static void process_outgoing(meshcore_sim_t *s)
 {
     take_outgoing(s);
     for (uint8_t i = 0; i < s->outgoing_count;) {
-        if (due(s->clock_ms, s->outgoing[i].due_ms)) {
-            uint32_t id = s->outgoing[i].id;
+        if (step_outgoing(s, i)) {
             memmove(&s->outgoing[i], &s->outgoing[i + 1], (size_t)(s->outgoing_count - i - 1U) * sizeof(s->outgoing[0]));
             --s->outgoing_count;
-            resolve(s, id);
         } else
             ++i;
     }
@@ -516,6 +529,8 @@ void meshcore_sim_set_ack_loss(meshcore_sim_t *s, bool lost)
         s->ack_loss = lost;
 }
 
+bool meshcore_sim_ack_loss(const meshcore_sim_t *s) { return s != NULL && s->ack_loss; }
+
 void meshcore_sim_set_paused(meshcore_sim_t *s, bool paused)
 {
     if (s != NULL)
@@ -552,7 +567,8 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
             step = SIM_MIN(step, until(s->clock_ms, s->next_message_ms));
         step = SIM_MIN(step, until(s->clock_ms, s->next_self_advert_ms));
         for (uint8_t i = 0; i < s->outgoing_count; ++i)
-            step = SIM_MIN(step, until(s->clock_ms, s->outgoing[i].due_ms));
+            step = SIM_MIN(step, until(s->clock_ms, s->outgoing[i].transmitted ? s->outgoing[i].due_ms
+                                                                                : s->outgoing[i].tx_ms));
         s->clock_ms += step;
         elapsed -= step;
         meshcore_model_set_time(s->model, s->clock_ms); /* before events, so ages never go negative */

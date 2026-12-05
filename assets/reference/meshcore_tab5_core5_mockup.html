@@ -139,7 +139,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .msg .bubble{padding:.9cqw 1.2cqw;border-radius:12px 12px 12px 3px;background:#1a1326;border:1px solid #3a2d52;color:#ece4fb;font:500 1.32cqw/1.35 "Rajdhani","Arial Narrow",sans-serif}
 .msg .info{font-size:.76cqw;color:#7f7598;letter-spacing:.05em}
 .msg.out{align-self:flex-end;align-items:flex-end}.msg.out .bubble{background:#3b2368;border-color:#7b4fd0;border-radius:12px 12px 3px 12px}
-.msg.out .info.ok{color:#b9a0f0}.msg.out .info.fail{color:#ff9aa6}
+.msg.out .info.ok{color:#c9a8ff}.msg.out .info.fail{color:#ff9aa6}
 /* Resend: long press (finger) or right click on an own direct message that was not received */
 .msg.out.failed .bubble{cursor:pointer;border-color:#ff9aa6aa;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .15s,box-shadow .15s}
 .msg.pressing .bubble{transform:scale(.97);box-shadow:0 0 0 2px #ff9aa666,0 0 18px #ff7a8a44}
@@ -303,11 +303,11 @@ const radarSvg = () => `<svg class="sensor" viewBox="0 0 520 210" preserveAspect
 const conversations = [
   {id:'pub', type:'channels', name:'Public', avatar:'#', meta:'CANAL PUBLIC • CLÉ PARTAGÉE', unread:0, time:'14:05',
    messages:[{day:'AUJOURD’HUI'},{from:'Relais Crête',text:'Test de portée depuis la crête, quelqu’un me reçoit ?',time:'13:52',info:'2 sauts'},
-             {out:true,text:'Reçu 5 sur 5 depuis la vallée.',time:'13:54',info:'diffusé'},{from:'Portable Bravo',text:'Ici aussi, signal faible mais lisible.',time:'14:05',info:'3 sauts'}]},
+             {out:true,text:'Reçu 5 sur 5 depuis la vallée.',time:'13:54',info:'diffusé ✓'},{from:'Portable Bravo',text:'Ici aussi, signal faible mais lisible.',time:'14:05',info:'3 sauts'}]},
   {id:'team', type:'channels', name:'Équipe secours', avatar:'#', meta:'CANAL PRIVÉ • CLÉ PARTAGÉE', unread:0, time:'hier',
-   messages:[{day:'HIER'},{from:'Base Atelier',text:'Exercice demain 9 h au point de rendez-vous habituel.',time:'18:40',info:'1 saut'},{out:true,text:'Bien noté, je serai là.',time:'18:44',info:'diffusé'}]},
+   messages:[{day:'HIER'},{from:'Base Atelier',text:'Exercice demain 9 h au point de rendez-vous habituel.',time:'18:40',info:'1 saut'},{out:true,text:'Bien noté, je serai là.',time:'18:44',info:'diffusé ✓'}]},
   {id:'alpha', type:'dm', name:'Portable Alpha', avatar:'PA', meta:'MESSAGE DIRECT • 1 SAUT • −92 dBm', unread:2, time:'14:28',
-   messages:[{day:'AUJOURD’HUI'},{out:true,text:'Tu es toujours sur le relais de la crête ?',time:'14:12',info:'reçu ✓',ok:true},
+   messages:[{day:'AUJOURD’HUI'},{out:true,text:'Tu es toujours sur le relais de la crête ?',time:'14:12',info:'reçu ✓✓',ok:true},
              {from:'Portable Alpha',text:'Oui, j’y reste jusqu’à 16 h.',time:'14:26',info:'1 saut'},{from:'Portable Alpha',text:'Je te préviens quand je redescends.',time:'14:28',info:'1 saut'}]},
   {id:'base', type:'dm', name:'Base Atelier', avatar:'BA', meta:'MESSAGE DIRECT • 2 SAUTS • −108 dBm', unread:0, time:'11:47',
    messages:[{day:'AUJOURD’HUI'},{from:'Base Atelier',text:'Batterie du relais changée ce matin.',time:'11:40',info:'2 sauts'},{out:true,text:'Merci, je vérifie la télémétrie.',time:'11:47',info:'non reçu',fail:true}]},
@@ -375,15 +375,22 @@ function sendDraft() {
   const m = {id:++msgSeq, out:true, text, time:now()}; c.messages.push(m); c.time = m.time;
   transmit(c, m, false); el('draft').value = ''; updateDraft();
 }
-/* Simulated radio outcome. Direct messages wait for an acknowledgement and can be lost;
- * channels and rooms have no acknowledgement, so they are only "sent". */
+/* Simulated radio outcome, with ticks as in text messaging: one tick when the
+ * message leaves the radio (0.4 s), two when a direct message is acknowledged
+ * (1.4 s). Channels and rooms have no acknowledgement: one tick is final.
+ * MeshCore has no read receipt, so there is no "lu". */
 function transmit(c, m, keepScroll) {
   m.info = 'envoi…'; m.pending = true; m.ok = false; m.fail = false;
   renderHistory(c, keepScroll);
   setTimeout(() => {
+    m.info = c.type === 'dm' ? 'envoyé ✓' : c.type === 'rooms' ? 'envoyé au salon ✓' : 'diffusé ✓';
+    if (c.type !== 'dm') m.pending = false;
+    if (openId === c.id) renderHistory(c, true);
+  }, 400);
+  if (c.type !== 'dm') return;
+  setTimeout(() => {
     m.pending = false;
-    if (c.type === 'dm') { if (ackLost) { m.info = 'non reçu'; m.fail = true; } else { m.info = 'reçu ✓'; m.ok = true; } }
-    else m.info = c.type === 'rooms' ? 'envoyé au salon' : 'diffusé';
+    if (ackLost) { m.info = 'non reçu'; m.fail = true; } else { m.info = 'reçu ✓✓'; m.ok = true; }
     if (openId === c.id) renderHistory(c, true);
   }, 1400);
 }
