@@ -1,5 +1,7 @@
 #include "ui_test_helpers.h"
 #include "ui/meshcore_radar.h"
+#include <stdio.h>
+#include <string.h>
 
 static uint32_t now;
 static uint32_t clock_now(void) { return now; }
@@ -99,6 +101,62 @@ static void check_detections(lv_obj_t * screen)
     advance(2000);
 }
 
+/* SITREP contacts: validation, appearances, spacing, lifetime. */
+static void check_contacts(lv_obj_t * screen)
+{
+    lv_obj_t * radar = meshcore_radar_create(screen);
+    CHECK(radar != NULL);
+    lv_obj_set_size(radar, 400, 300);
+    lv_obj_update_layout(radar);
+    meshcore_radar_contact_t pool[6];
+    memset(pool, 0, sizeof(pool));
+    static const char * const names[] = {"RELAIS CRÊTE", "PORTABLE ALPHA", "SALON ATELIER", "CAPTEUR RIVIÈRE",
+                                        "RELAIS MOULIN", "BASE ATELIER"};
+    for(int i = 0; i < 6; ++i) {
+        snprintf(pool[i].callsign, sizeof(pool[i].callsign), "RPT-%04d", 1000 + i);
+        snprintf(pool[i].name, sizeof(pool[i].name), "%s", names[i]);
+    }
+    meshcore_radar_contact_t bad = pool[0];
+    bad.name[0] = '\0';
+    CHECK(!meshcore_radar_set_contacts(radar, &bad, 1));
+    snprintf(bad.name, sizeof(bad.name), "\xC3");
+    CHECK(!meshcore_radar_set_contacts(radar, &bad, 1));
+    memset(bad.callsign, 'X', sizeof(bad.callsign)); /* no terminator */
+    snprintf(bad.name, sizeof(bad.name), "OK");
+    CHECK(!meshcore_radar_set_contacts(radar, &bad, 1));
+    CHECK(!meshcore_radar_set_contacts(radar, NULL, 1) && !meshcore_radar_set_contacts(radar, pool, MESHCORE_RADAR_MAX_CONTACTS + 1));
+    CHECK(meshcore_radar_set_contacts(radar, pool, 6));
+    meshcore_radar_snapshot_t s;
+    CHECK(meshcore_radar_snapshot(radar, &s) && s.contact_count == 6 && s.track_count == 0);
+    meshcore_radar_set_active(radar, true);
+    size_t most = 0;
+    bool flicker = false;
+    for(int k = 0; k < 600; ++k) { /* 24 s */
+        advance(MESHCORE_RADAR_PERIOD_MS);
+        CHECK(meshcore_radar_snapshot(radar, &s) && s.track_count <= 4);
+        most = LV_MAX(most, s.track_count);
+        meshcore_radar_track_snapshot_t t[MESHCORE_RADAR_MAX_TRACKS];
+        for(size_t i = 0; i < s.track_count; ++i) {
+            CHECK(meshcore_radar_track_snapshot(radar, i, &t[i]));
+            CHECK(t[i].contact < 6 && t[i].x * t[i].x + t[i].y * t[i].y <= 870 * 870 && t[i].life_ms <= 8500);
+            flicker = flicker || (t[i].age_ms < MESHCORE_RADAR_TRACK_APPEAR_MS && t[i].opacity < 255);
+            for(size_t j = 0; j < i; ++j) {
+                int32_t dx = t[i].x - t[j].x, dy = t[i].y - t[j].y;
+                CHECK(t[i].contact != t[j].contact && dx * dx + dy * dy > 330 * 330);
+                CHECK(LV_ABS(dy) > 300 || LV_ABS(dx) > 760); /* tags apart */
+            }
+        }
+        CHECK(!meshcore_radar_track_snapshot(radar, s.track_count, &t[0]));
+        if(k % 50 == 0) lv_refr_now(NULL); /* draws the tags too */
+    }
+    CHECK(most >= 2 && flicker);
+    CHECK(meshcore_radar_set_contacts(radar, NULL, 0) && meshcore_radar_snapshot(radar, &s));
+    CHECK(s.contact_count == 0 && s.track_count == 0);
+    advance(3000);
+    CHECK(meshcore_radar_snapshot(radar, &s) && s.track_count == 0);
+    lv_obj_delete(radar);
+}
+
 int main(void)
 {
     lv_init();
@@ -111,6 +169,7 @@ int main(void)
     lv_display_delete_refr_timer(display);
     lv_obj_t * screen = lv_display_get_screen_active(display);
     unsigned int baseline = timer_count();
+    check_contacts(screen);
     for(unsigned int cycle = 0; cycle < 100; ++cycle) {
         lv_obj_t * radar = meshcore_radar_create(screen);
         CHECK(radar != NULL);

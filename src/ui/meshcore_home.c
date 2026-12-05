@@ -14,6 +14,8 @@ typedef struct {
     lv_obj_t *advertise; /* shortcut on the last advert row */
     meshcore_model_t *model; /* borrowed, for the shortcut */
     meshcore_action_state_t shown; /* advert state applied to the shortcut */
+    meshcore_action_state_t discovery_shown;
+    lv_obj_t *radar;               /* SITREP: contacts shown after an advert or a discovery */
     bool compact;
 } panel_t;
 
@@ -114,6 +116,65 @@ void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE
     }
 }
 
+/* SITREP tag of a node: type and a track number from its key, then its
+ * name in capitals (or its key while unnamed), like a naval radar track. */
+void meshcore_home_radar_contact(const meshcore_node_t *n, meshcore_radar_contact_t *out)
+{
+    static const char *const kinds[] = {"NODE", "CLT", "RPT", "ROOM", "SNS"};
+    const char *kind = n->type >= MESHCORE_NODE_UNKNOWN && n->type <= MESHCORE_NODE_SENSOR ? kinds[n->type] : "NODE";
+    uint32_t h = 2166136261U; /* FNV-1a of the key: close keys, distant numbers */
+    for (size_t i = 0; i < MESHCORE_MODEL_KEY_PREFIX; ++i)
+        h = (h ^ n->key[i]) * 16777619U;
+    snprintf(out->callsign, sizeof(out->callsign), "%s-%04u", kind, (unsigned int)(h % 9000U + 1000U));
+    if (n->name[0] == '\0') {
+        snprintf(out->name, sizeof(out->name), "%02X%02X%02X", n->key[0], n->key[1], n->key[2]);
+        return;
+    }
+    size_t o = 0;
+    for (const unsigned char *p = (const unsigned char *)n->name; *p != '\0' && o + 3 < sizeof(out->name); ++p) {
+        unsigned char c = *p;
+        if (c >= 'a' && c <= 'z')
+            c = (unsigned char)(c - 'a' + 'A');
+        else if (c == 0xC3 && p[1] >= 0xA0 && p[1] <= 0xBE && p[1] != 0xB7) { /* à..þ: Latin-1 capitals */
+            out->name[o++] = (char)c;
+            out->name[o++] = (char)(p[1] - 0x20);
+            ++p;
+            continue;
+        } else if (c >= 0x80) { /* any other sequence: copied whole */
+            size_t len = (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 4;
+            if (o + len >= sizeof(out->name))
+                break;
+            for (size_t k = 0; k < len && p[k] != '\0'; ++k)
+                out->name[o++] = (char)p[k];
+            p += len - 1;
+            continue;
+        }
+        out->name[o++] = (char)c;
+    }
+    out->name[o] = '\0';
+}
+
+/* The nodes heard most recently, at most MESHCORE_RADAR_MAX_CONTACTS. */
+static void show_contacts(panel_t *p, const meshcore_model_t *m)
+{
+    meshcore_radar_contact_t contacts[MESHCORE_RADAR_MAX_CONTACTS];
+    bool taken[MESHCORE_MODEL_MAX_NODES] = {false};
+    size_t count = 0, nodes = meshcore_model_node_count(m);
+    while (count < MESHCORE_RADAR_MAX_CONTACTS) {
+        size_t best = nodes;
+        for (size_t i = 0; i < nodes; ++i)
+            if (!taken[i] && (best == nodes || (int32_t)(meshcore_model_node(m, i)->last_heard_ms -
+                                                         meshcore_model_node(m, best)->last_heard_ms) > 0))
+                best = i;
+        if (best == nodes)
+            break;
+        taken[best] = true;
+        meshcore_home_radar_contact(meshcore_model_node(m, best), &contacts[count++]);
+    }
+    if (count > 0 && !meshcore_radar_set_contacts(p->radar, contacts, count))
+        LV_LOG_WARN("SITREP contacts refused");
+}
+
 void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
 {
     panel_t *p = panel_of(home);
@@ -140,6 +201,14 @@ void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
     /* Advert shortcut: lit while the advert is on air, restyled on change. */
     meshcore_action_state_t state = meshcore_model_advert_state(model);
     bool busy = state == MESHCORE_ACTION_QUEUED || state == MESHCORE_ACTION_RUNNING;
+    /* SITREP: an advert sent or a discovery completed puts the nodes known
+     * on the radar, as contacts appearing one after another. */
+    meshcore_action_state_t found = meshcore_model_discovery_state(model);
+    bool was_busy = p->shown == MESHCORE_ACTION_QUEUED || p->shown == MESHCORE_ACTION_RUNNING;
+    bool was_finding = p->discovery_shown == MESHCORE_ACTION_QUEUED || p->discovery_shown == MESHCORE_ACTION_RUNNING;
+    if (model != NULL && ((was_busy && state == MESHCORE_ACTION_IDLE) || (was_finding && found == MESHCORE_ACTION_IDLE)))
+        show_contacts(p, model);
+    p->discovery_shown = found;
     if (state != p->shown) {
         p->shown = state;
         lv_obj_set_style_border_color(p->advertise, lv_color_hex(busy ? 0xE2CCFF : 0x9A6BE8), 0);
@@ -156,6 +225,8 @@ bool meshcore_home_bind_model(lv_obj_t *home, meshcore_model_t *model)
     panel_t *p = panel_of(home);
     if (!p)
         return false;
+    if (model != p->model)
+        meshcore_radar_set_contacts(p->radar, NULL, 0); /* another network: no old contacts */
     p->model = model;
     meshcore_home_update(home, model);
     return true;
@@ -200,7 +271,7 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
     lv_obj_set_size(radar, compact ? lv_pct(100) : 0, compact ? 0 : lv_pct(100));
     lv_obj_set_flex_grow(radar, compact ? 1 : 155);
     lv_obj_t *heading =
-        text(radar, compact ? "[ VECTOR FIELD ]" : "[ VECTOR FIELD / LIVE VISUALIZATION ]", 0xB7A3CF);
+        text(radar, compact ? "[ SITREP ]" : "[ SITREP / LIVE VISUALIZATION ]", 0xB7A3CF);
     lv_obj_t *period = text(radar, "REV / 12.0s", 0x827497);
     if (!heading || !period)
         goto fail;
@@ -287,6 +358,8 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
         lv_obj_center(label);
         panel->advertise = button;
         panel->shown = MESHCORE_ACTION_IDLE;
+        panel->discovery_shown = MESHCORE_ACTION_IDLE;
+        panel->radar = radar;
         panel->compact = compact;
         lv_obj_set_state(button, LV_STATE_DISABLED, true);
     }

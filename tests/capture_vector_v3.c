@@ -100,6 +100,18 @@ int main(int argc, char **argv)
             advance(now + 8);
         advance(now + 200);
     }
+    /* SITREP: after ANNONCER, the nodes appear on the radar as contacts. */
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_ZERO_HOP));
+    for (int k = 0; k < 20; ++k) {
+        meshcore_sim_advance(&sim, 200);
+        advance(now + 200);
+    }
+    save(d, argv[1], "home-sitrep");
+    for (int k = 0; k < 15; ++k) {
+        meshcore_sim_advance(&sim, 200);
+        advance(now + 200);
+    }
+    save(d, argv[1], "home-sitrep-later");
     for (unsigned int i = 1; i < 5; ++i) {
         CHECK(meshcore_navigation_select(nav, i));
         advance(now + 1400);

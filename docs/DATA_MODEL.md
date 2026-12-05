@@ -63,6 +63,19 @@ ni heure, ni Wi-Fi, ni batterie). Le pied de page continue d'indiquer que les
 données sont fictives. Le pilote `src/ui/meshcore_sim_driver.c` fait avancer la
 simulation toutes les 250 ms depuis un minuteur LVGL.
 
+## Radar SITREP de l'Accueil
+
+Le module radar s'appelle désormais « SITREP ». Après une annonce envoyée
+(ANNONCER, ADVERTISE) ou une découverte terminée, les nœuds entendus le plus
+récemment (12 au plus) deviennent des contacts radar, comme des pistes
+navales : un indicatif « RPT-4021 » (type CLT, RPT, ROOM, SNS, puis un numéro
+tiré de la clé), puis le nom en capitales (ou la clé tant qu'il est inconnu).
+Ils apparaissent l'un après l'autre, 2 à 4 à la fois, chacun 4,5 à 8,5 s, à
+une place tirée au hasard ; deux contacts ne se superposent pas, leurs
+étiquettes non plus. Chaque contact a un éclat d'acquisition, un cadre de
+cible, un trait de rappel et son étiquette, puis s'efface. C'est purement
+visuel : ni direction ni distance réelles ; la Carte les placera plus tard.
+
 ## Sous-titre des pages
 
 La ligne sous le titre (Accueil, Messages, Contacts, Carte, Options, par

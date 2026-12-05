@@ -1,5 +1,7 @@
 #include "meshcore_radar.h"
+#include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
+#include <string.h>
 #include <math.h>
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
 
@@ -22,6 +24,17 @@ typedef struct {
     lv_opa_t opacity;
     uint8_t * decor;
     lv_image_dsc_t decor_image;
+    /* SITREP contacts: the pool, the tracks shown, the next appearance. */
+    meshcore_radar_contact_t contacts[MESHCORE_RADAR_MAX_CONTACTS];
+    size_t contact_count;
+    struct {
+        size_t contact;
+        int16_t x, y;
+        uint32_t age_ms, life_ms;
+        bool used;
+    } tracks[MESHCORE_RADAR_MAX_TRACKS];
+    uint32_t spawn_in_ms;
+    uint32_t noise;
 } radar_state_t;
 
 static const meshcore_radar_node_t demo_nodes[] = {
@@ -70,6 +83,97 @@ static void advance_echoes(radar_state_t * state, uint32_t elapsed)
     }
 }
 
+/* ---- SITREP contacts ------------------------------------------------------- */
+
+static uint32_t noise(radar_state_t * s)
+{
+    uint32_t x = s->noise != 0 ? s->noise : 0x6D2B79F5U;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    s->noise = x;
+    return x;
+}
+static uint32_t between(radar_state_t * s, uint32_t low, uint32_t high) { return low + noise(s) % (high - low + 1U); }
+
+static size_t tracks_shown(const radar_state_t * s)
+{
+    size_t n = 0;
+    for(size_t i = 0; i < MESHCORE_RADAR_MAX_TRACKS; ++i) n += s->tracks[i].used;
+    return n;
+}
+
+/* A contact not on screen, at a free random place. */
+static void spawn(radar_state_t * s)
+{
+    size_t slot = MESHCORE_RADAR_MAX_TRACKS;
+    for(size_t i = 0; i < MESHCORE_RADAR_MAX_TRACKS && slot == MESHCORE_RADAR_MAX_TRACKS; ++i)
+        if(!s->tracks[i].used) slot = i;
+    if(slot == MESHCORE_RADAR_MAX_TRACKS || s->contact_count == 0) return;
+    size_t contact = s->contact_count;
+    for(int tries = 0; tries < 12 && contact == s->contact_count; ++tries) {
+        size_t c = noise(s) % s->contact_count;
+        bool shown = false;
+        for(size_t i = 0; i < MESHCORE_RADAR_MAX_TRACKS; ++i) shown = shown || (s->tracks[i].used && s->tracks[i].contact == c);
+        if(!shown) contact = c;
+    }
+    if(contact == s->contact_count) return; /* every contact is already shown */
+    for(int tries = 0; tries < 10; ++tries) {
+        int32_t angle = (int32_t)between(s, 0, 359), r = (int32_t)between(s, 300, 860);
+        int32_t x = lv_trigo_cos((int16_t)angle) * r / LV_TRIGO_SIN_MAX;
+        int32_t y = lv_trigo_sin((int16_t)angle) * r / LV_TRIGO_SIN_MAX;
+        /* Apart, and tags apart too: a tag is wide and short. */
+        bool clear = true;
+        for(size_t i = 0; i < MESHCORE_RADAR_MAX_TRACKS && clear; ++i) {
+            if(!s->tracks[i].used) continue;
+            int32_t dx = x - s->tracks[i].x, dy = y - s->tracks[i].y;
+            clear = dx * dx + dy * dy > 330 * 330 && (LV_ABS(dy) > 300 || LV_ABS(dx) > 760);
+        }
+        if(clear || tries == 9) {
+            if(!clear) return; /* crowded: try again later */
+            /* (spawn keeps at most 4 tags on a small radar) */
+            s->tracks[slot].contact = contact;
+            s->tracks[slot].x = (int16_t)x;
+            s->tracks[slot].y = (int16_t)y;
+            s->tracks[slot].age_ms = 0;
+            s->tracks[slot].life_ms = between(s, 4500, 8500);
+            s->tracks[slot].used = true;
+            return;
+        }
+    }
+}
+
+static void advance_tracks(radar_state_t * s, uint32_t elapsed)
+{
+    for(size_t i = 0; i < MESHCORE_RADAR_MAX_TRACKS; ++i) {
+        if(!s->tracks[i].used) continue;
+        s->tracks[i].age_ms += LV_MIN(elapsed, s->tracks[i].life_ms);
+        if(s->tracks[i].age_ms >= s->tracks[i].life_ms) s->tracks[i].used = false;
+    }
+    if(s->contact_count == 0) return;
+    if(s->spawn_in_ms > elapsed) {
+        s->spawn_in_ms -= elapsed;
+        return;
+    }
+    size_t target = LV_MIN(s->contact_count, (size_t)(2 + noise(s) % 3U)); /* 2 to 4 at a time */
+    if(tracks_shown(s) < target) spawn(s);
+    /* First contacts come quickly, then one every 0.7-2 s. */
+    s->spawn_in_ms = tracks_shown(s) < 2 ? 350U : between(s, 700, 2000);
+}
+
+static lv_opa_t track_opacity(uint32_t age, uint32_t life)
+{
+    if(age < MESHCORE_RADAR_TRACK_APPEAR_MS) return (age / 70U) % 2U ? 255 : 70; /* acquisition flicker */
+    if(age + MESHCORE_RADAR_TRACK_FADE_MS >= life)
+        return (lv_opa_t)(255U * (life - LV_MIN(age, life)) / MESHCORE_RADAR_TRACK_FADE_MS);
+    return 255;
+}
+
+static int32_t text_width(const char * text, const lv_font_t * font)
+{
+    int32_t glyphs = 0;
+    for(const unsigned char * p = (const unsigned char *)text; *p; ++p) glyphs += (*p & 0xC0) != 0x80;
+    return glyphs * lv_font_get_glyph_width(font, 'M', 0);
+}
+
 static lv_point_t polar(lv_point_t center, int32_t radius, int32_t angle)
 {
     angle = (angle % 360 + 360) % 360;
@@ -101,6 +205,89 @@ static void dot(lv_layer_t * layer, radar_state_t * state, lv_point_t point, int
     descriptor.radius = LV_RADIUS_CIRCLE;
     lv_area_t area = {point.x - radius, point.y - radius, point.x + radius, point.y + radius};
     lv_draw_rect(layer, &descriptor, &area);
+}
+
+/* Each contact: ping ring at acquisition, dot, target box corners, a
+ * leader line and its tag (callsign, then name), flipped to stay inside. */
+static void draw_tracks(radar_state_t * state, lv_layer_t * layer, const lv_area_t * area, lv_point_t center,
+                        int32_t radius)
+{
+    const lv_font_t * big = meshcore_typography_mono(), * small = meshcore_typography_micro();
+    int32_t big_h = lv_font_get_line_height(big), small_h = lv_font_get_line_height(small);
+    for(size_t i = 0; i < MESHCORE_RADAR_MAX_TRACKS; ++i) {
+        if(!state->tracks[i].used) continue;
+        const meshcore_radar_contact_t * c = &state->contacts[state->tracks[i].contact];
+        uint32_t age = state->tracks[i].age_ms;
+        lv_opa_t opa = (lv_opa_t)((uint32_t)track_opacity(age, state->tracks[i].life_ms) * state->opacity / 255U);
+        if(opa == 0) continue;
+        lv_point_t p = {center.x + state->tracks[i].x * radius / 1000, center.y + state->tracks[i].y * radius / 1000};
+        if(age < 900U) { /* ping */
+            lv_draw_arc_dsc_t ring;
+            lv_draw_arc_dsc_init(&ring);
+            ring.center = p; ring.start_angle = 0; ring.end_angle = 360; ring.width = 1;
+            ring.color = lv_color_hex(0xC99AFF);
+            ring.radius = (uint16_t)(4 + 16 * age / 900U);
+            ring.opa = (lv_opa_t)((uint32_t)opa * (900U - age) / 900U / 2U);
+            lv_draw_arc(layer, &ring);
+        }
+        lv_draw_rect_dsc_t d;
+        lv_draw_rect_dsc_init(&d);
+        d.radius = LV_RADIUS_CIRCLE;
+        d.bg_color = lv_color_hex(0xE2CCFF);
+        d.bg_opa = (lv_opa_t)(opa / 5U);
+        lv_area_t halo = {p.x - 7, p.y - 7, p.x + 7, p.y + 7};
+        lv_draw_rect(layer, &d, &halo);
+        d.bg_opa = opa;
+        lv_area_t core = {p.x - 3, p.y - 3, p.x + 3, p.y + 3};
+        lv_draw_rect(layer, &d, &core);
+        /* Target box: four corners. */
+        lv_draw_line_dsc_t l;
+        lv_draw_line_dsc_init(&l);
+        l.color = lv_color_hex(0xC99AFF);
+        l.opa = opa;
+        l.width = 1;
+        const int32_t b = 10, k = 4;
+        for(int sx = -1; sx <= 1; sx += 2)
+            for(int sy = -1; sy <= 1; sy += 2) {
+                l.p1.x = p.x + sx * b; l.p1.y = p.y + sy * b;
+                l.p2.x = p.x + sx * (b - k); l.p2.y = p.y + sy * b;
+                lv_draw_line(layer, &l);
+                l.p2.x = p.x + sx * b; l.p2.y = p.y + sy * (b - k);
+                lv_draw_line(layer, &l);
+            }
+        /* Tag: right and up, flipped near the edges of the module. */
+        int32_t w = LV_MAX(text_width(c->callsign, big), text_width(c->name, small));
+        int32_t h = big_h + small_h;
+        int32_t dir_x = p.x + 18 + 10 + w > area->x2 - 4 ? -1 : 1;
+        int32_t dir_y = p.y - 18 - h < area->y1 + 4 ? 1 : -1;
+        lv_point_t elbow = {p.x + dir_x * 18, p.y + dir_y * 18};
+        l.color = lv_color_hex(0x9A6BE8);
+        l.p1.x = p.x + dir_x * b; l.p1.y = p.y + dir_y * b;
+        l.p2.x = elbow.x; l.p2.y = elbow.y;
+        lv_draw_line(layer, &l);
+        l.p1.x = elbow.x; l.p1.y = elbow.y;
+        l.p2.x = elbow.x + dir_x * 8; l.p2.y = elbow.y;
+        lv_draw_line(layer, &l);
+        int32_t tx = dir_x > 0 ? elbow.x + 11 : elbow.x - 11 - w;
+        int32_t ty = elbow.y - big_h + (dir_y > 0 ? big_h / 2 : -small_h / 2 + 2);
+        tx = LV_CLAMP(area->x1 + 2, tx, area->x2 - 2 - w);
+        ty = LV_CLAMP(area->y1 + 2, ty, area->y2 - 2 - h);
+        lv_draw_label_dsc_t t;
+        lv_draw_label_dsc_init(&t);
+        t.font = big;
+        t.color = lv_color_hex(0xEFE6FF);
+        t.opa = opa;
+        t.text = c->callsign;
+        t.letter_space = 1;
+        lv_area_t a1 = {tx, ty, tx + w + 8, ty + big_h - 1};
+        lv_draw_label(layer, &t, &a1);
+        t.font = small;
+        t.color = lv_color_hex(0xB7A3CF);
+        t.letter_space = 0;
+        t.text = c->name;
+        lv_area_t a2 = {tx, ty + big_h, tx + w + 8, ty + h - 1};
+        lv_draw_label(layer, &t, &a2);
+    }
 }
 
 static void draw_radar(lv_obj_t * object, radar_state_t * state, lv_layer_t * layer)
@@ -181,6 +368,7 @@ static void draw_radar(lv_obj_t * object, radar_state_t * state, lv_layer_t * la
         dot(layer, state, point, echo.active ? 3 : 2, echo.brightness);
     }
     dot(layer, state, center, 2, 100);
+    draw_tracks(state, layer, &area, center, radius);
 }
 
 static void tick(lv_timer_t * timer)
@@ -195,6 +383,7 @@ static void tick(lv_timer_t * timer)
     uint32_t elapsed = now - state->last_tick;
     state->last_tick = now;
     advance_echoes(state, elapsed);
+    advance_tracks(state, elapsed);
     state->phase_ms = (state->phase_ms + elapsed % MESHCORE_RADAR_REVOLUTION_MS) %
                       MESHCORE_RADAR_REVOLUTION_MS;
     ++state->updates;
@@ -320,7 +509,61 @@ bool meshcore_radar_snapshot(lv_obj_t * object, meshcore_radar_snapshot_t * outp
     output->updates = state->updates;
     output->angle_tenths = (uint16_t)(state->phase_ms * 3600U / MESHCORE_RADAR_REVOLUTION_MS);
     output->running = !lv_timer_get_paused(state->timer);
+    output->contact_count = state->contact_count;
+    output->track_count = tracks_shown(state);
     return true;
+}
+
+static bool utf8_valid(const char * text)
+{
+    for(const unsigned char * p = (const unsigned char *)text; *p;) {
+        int extra = *p < 0x80 ? 0 : (*p & 0xE0) == 0xC0 ? 1 : (*p & 0xF0) == 0xE0 ? 2 : (*p & 0xF8) == 0xF0 ? 3 : -1;
+        if(extra < 0) return false;
+        ++p;
+        for(int k = 0; k < extra; ++k, ++p) if((*p & 0xC0) != 0x80) return false;
+    }
+    return true;
+}
+
+bool meshcore_radar_set_contacts(lv_obj_t * object, const meshcore_radar_contact_t * contacts, size_t count)
+{
+    if(object == NULL || count > MESHCORE_RADAR_MAX_CONTACTS || (count != 0 && contacts == NULL)) return false;
+    radar_state_t * state = lv_obj_get_user_data(object);
+    if(state == NULL) return false;
+    for(size_t i = 0; i < count; ++i) {
+        size_t a = strnlen(contacts[i].callsign, MESHCORE_RADAR_CALLSIGN_SIZE);
+        size_t b = strnlen(contacts[i].name, MESHCORE_RADAR_NAME_SIZE);
+        if(a == 0 || a == MESHCORE_RADAR_CALLSIGN_SIZE || b == 0 || b == MESHCORE_RADAR_NAME_SIZE ||
+           !utf8_valid(contacts[i].name) || !utf8_valid(contacts[i].callsign)) {
+            LV_LOG_WARN("Invalid radar contact");
+            return false;
+        }
+    }
+    if(count != 0) lv_memcpy(state->contacts, contacts, count * sizeof(*contacts));
+    state->contact_count = count;
+    lv_memzero(state->tracks, sizeof(state->tracks)); /* the old identities may be gone */
+    state->spawn_in_ms = 150U;
+    if(state->noise == 0) state->noise = 0x9E3779B9U ^ lv_tick_get();
+    lv_obj_invalidate(object);
+    return true;
+}
+
+bool meshcore_radar_track_snapshot(lv_obj_t * object, size_t index, meshcore_radar_track_snapshot_t * output)
+{
+    if(object == NULL || output == NULL) return false;
+    radar_state_t * state = lv_obj_get_user_data(object);
+    if(state == NULL) return false;
+    for(size_t i = 0, n = 0; i < MESHCORE_RADAR_MAX_TRACKS; ++i) {
+        if(!state->tracks[i].used || n++ != index) continue;
+        output->contact = state->tracks[i].contact;
+        output->x = state->tracks[i].x;
+        output->y = state->tracks[i].y;
+        output->age_ms = state->tracks[i].age_ms;
+        output->life_ms = state->tracks[i].life_ms;
+        output->opacity = track_opacity(state->tracks[i].age_ms, state->tracks[i].life_ms);
+        return true;
+    }
+    return false;
 }
 
 static void decor_dot(uint8_t * pixels,float x,float y,float radius,lv_opa_t opacity)

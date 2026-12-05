@@ -133,6 +133,44 @@ static void check_network(void)
         lv_obj_get_coords(lv_obj_get_child(row, 1), &value);
         CHECK(name.x2 < value.x1); /* no overlap */
     }
+    /* SITREP: the radar heading, then contacts after an advert sent. */
+    CHECK(find_text(home, "[ SITREP / LIVE VISUALIZATION ]") && !find_text(home, "[ VECTOR FIELD / LIVE VISUALIZATION ]"));
+    lv_obj_t *radar = meshcore_home_get_radar(home);
+    meshcore_radar_snapshot_t rs;
+    CHECK(meshcore_radar_snapshot(radar, &rs) && rs.contact_count == 0);
+    CHECK(meshcore_home_bind_model(home, &m));
+    CHECK(meshcore_model_request_advert(&m, MESHCORE_ADVERT_ZERO_HOP) && meshcore_model_take_advert(&m, NULL));
+    meshcore_home_update(home, &m);
+    CHECK(meshcore_radar_snapshot(radar, &rs) && rs.contact_count == 0); /* still on air */
+    CHECK(meshcore_model_advert_result(&m, true, now));
+    meshcore_home_update(home, &m);
+    CHECK(meshcore_radar_snapshot(radar, &rs) && rs.contact_count == 4); /* every node heard */
+    /* Tags: type and track number, then the name in capitals or the key. */
+    meshcore_node_t named = heard(5, MESHCORE_NODE_REPEATER, now);
+    named.key[0] = 0x12;
+    named.key[1] = 0x34;
+    snprintf(named.name, sizeof(named.name), "Relais Crête");
+    meshcore_radar_contact_t tag;
+    meshcore_home_radar_contact(&named, &tag);
+    CHECK(strncmp(tag.callsign, "RPT-", 4) == 0 && strlen(tag.callsign) == 8 && strcmp(tag.name, "RELAIS CRÊTE") == 0);
+    char number[5];
+    memcpy(number, tag.callsign + 4, 5);
+    named.type = MESHCORE_NODE_CHAT;
+    named.name[0] = '\0';
+    meshcore_home_radar_contact(&named, &tag);
+    CHECK(strncmp(tag.callsign, "CLT-", 4) == 0 && strncmp(tag.name, "1234", 4) == 0);
+    named.type = MESHCORE_NODE_ROOM;
+    snprintf(named.name, sizeof(named.name), "Équipe ñandú");
+    meshcore_home_radar_contact(&named, &tag);
+    CHECK(strncmp(tag.callsign, "ROOM-", 5) == 0 && strcmp(tag.callsign + 5, number) == 0); /* same key, same number */
+    CHECK(strcmp(tag.name, "ÉQUIPE ÑANDÚ") == 0);
+    /* A discovery completed refreshes them; another model clears them. */
+    CHECK(meshcore_model_request_discovery(&m) && meshcore_model_take_discovery(&m, now));
+    meshcore_home_update(home, &m);
+    CHECK(meshcore_model_heard_node(&m, &named) && meshcore_model_end_discovery(&m, true, now));
+    meshcore_home_update(home, &m);
+    CHECK(meshcore_radar_snapshot(radar, &rs) && rs.contact_count == 5);
+    CHECK(meshcore_home_bind_model(home, NULL) && meshcore_radar_snapshot(radar, &rs) && rs.contact_count == 0);
     meshcore_home_update(home, NULL);
     CHECK(lv_obj_is_hidden(find_text(home, "SIMULATION")) && !find_text(home, "7 min"));
     meshcore_home_update(NULL, &m); /* harmless */

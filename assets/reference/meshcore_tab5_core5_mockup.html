@@ -93,6 +93,13 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .module-header{position:absolute;top:0;left:0;right:0;padding:1.6cqw 1.7cqw;display:flex;justify-content:space-between;gap:8px;z-index:1;color:#b7a3cf;font-size:.86cqw;letter-spacing:.13em}.module-header span:last-child{color:#827497}
 .sensor{position:absolute;inset:0;width:100%;height:100%}
 .sensor circle.ring{fill:none;stroke:#8d5adb;stroke-opacity:.35;stroke-width:1;stroke-dasharray:1 6}.sensor circle.outer{stroke-opacity:.18}.sensor .spoke{stroke:#9e69e3;stroke-opacity:.15;stroke-width:.7}.sensor .vector-dots circle{fill:#9868ff}.sensor .blip{fill:#ddc5ff;filter:drop-shadow(0 0 4px #bf8aff)}.sensor .trail path{fill:#a66bff}
+/* SITREP contacts: dot, target box, leader line, two-line tag */
+.trk{animation:trkIn .35s steps(5) both}.trk.out{transition:opacity .6s linear;opacity:0}
+@keyframes trkIn{0%{opacity:1}20%{opacity:.25}40%{opacity:1}60%{opacity:.3}80%{opacity:1}100%{opacity:1}}
+.trk .halo{fill:#e2ccff;opacity:.2}.trk .core{fill:#e2ccff}
+.trk .ping{fill:none;stroke:#c99aff;stroke-width:1;animation:trkPing .9s ease-out both}@keyframes trkPing{from{r:4;opacity:.5}to{r:20;opacity:0}}
+.trk .box{fill:none;stroke:#c99aff;stroke-width:1}.trk .lead{fill:none;stroke:#9a6be8;stroke-width:1}
+.trk .cs{fill:#efe6ff;font:600 9px "IBM Plex Mono",Consolas,monospace;letter-spacing:.06em}.trk .nm{fill:#b7a3cf;font:7px "IBM Plex Mono",Consolas,monospace}
 .stack{display:flex;flex-direction:column;justify-content:space-between;position:absolute;top:27%;left:6%;right:6%;height:42%;z-index:1;font-size:.86cqw}
 .stack .rowdata{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #302536;padding-bottom:.5cqw;color:#b0a4bd;gap:1cqw}.stack .rowdata b{font-weight:400;color:#decaff;white-space:nowrap}.stack .rowdata b.accent{color:#c99aff}
 /* Contacts: DISCOVER / ADVERTISE action bar (animated), status, node list */
@@ -1692,7 +1699,7 @@ const radarSvg = () => `<svg class="sensor" viewBox="0 0 520 210" preserveAspect
  <g transform="translate(255 112) scale(.78)"><circle class="ring outer" r="125"/><circle class="ring" r="85"/><circle class="ring" r="48"/><path class="spoke" d="M-142 0H142M0 -142V142"/><circle r="3" fill="#c9a7ff"/>
  <g class="scanner"><g class="trail">${trail()}</g><path d="M0 0V-134" stroke="#cda1ff" stroke-width="1.4" opacity=".85"/>
  <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="12s" repeatCount="indefinite"/></g>
- <g class="vector-dots" id="radarDots"></g><circle class="blip" cx="55" cy="-56" r="3"/><circle class="blip" cx="-64" cy="31" r="2"/></g></svg>`;
+ <g class="vector-dots" id="radarDots"></g><circle class="blip" cx="55" cy="-56" r="3"/><circle class="blip" cx="-64" cy="31" r="2"/><g id="radarTracks"></g></g></svg>`;
 /* Fictional conversations. Channels broadcast without acknowledgement;
  * direct messages get a delivery acknowledgement; rooms keep history. */
 const conversations = [
@@ -2315,6 +2322,61 @@ function refreshContacts() {
   const homeButton = el('homeBeacon');
   if (homeButton) { homeButton.classList.toggle('running', advert.state === 'running'); homeButton.lastChild.textContent = advert.state === 'running' ? ' EN COURS…' : ' ANNONCER'; }
 }
+/* SITREP: after an advert sent or a discovery completed, the nodes heard
+ * become radar contacts, like naval tracks ("RPT-4021" / "RELAIS CRÊTE"):
+ * 2 to 4 at a time, each for 4.5-8.5 s at a random place, tags apart.
+ * Illustrative only, as in the firmware. */
+const sitrep = {pool:[], tracks:[], timer:0};
+const R_UNITS = 125; /* radar radius in SVG units */
+function trackNumber(n) { let h = 2166136261; for (const ch of (n.key || n.name)) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0; return h % 9000 + 1000; }
+function startSitrep() {
+  sitrep.pool = nodes.map(n => ({callsign:`${{chat:'CLT', repeater:'RPT', room:'ROOM', sensor:'SNS'}[n.type] || 'NODE'}-${trackNumber(n)}`,
+    name:(n.name || n.key).toUpperCase()})).slice(0, 12);
+  sitrep.tracks = []; clearTimeout(sitrep.timer); drawTracks(); sitrepLater(150);
+}
+function sitrepLater(delay) {
+  sitrep.timer = setTimeout(() => {
+    const t = performance.now();
+    sitrep.tracks = sitrep.tracks.filter(k => t - k.born < k.life);
+    if (!paused) {
+      const target = Math.min(sitrep.pool.length, between(2, 4));
+      if (sitrep.tracks.length < target) spawnTrack(t);
+    }
+    sitrepLater(sitrep.tracks.length < 2 ? 350 : between(700, 2000));
+  }, delay);
+}
+function spawnTrack(t) {
+  const free = sitrep.pool.map((_, i) => i).filter(i => !sitrep.tracks.some(k => k.contact === i));
+  if (!free.length) return;
+  for (let tries = 0; tries < 10; tries++) {
+    const a = Math.random() * Math.PI * 2, r = between(300, 860);
+    const x = Math.round(Math.cos(a) * r), y = Math.round(Math.sin(a) * r);
+    if (sitrep.tracks.every(k => { const dx = x - k.x, dy = y - k.y; return dx * dx + dy * dy > 330 * 330 && (Math.abs(dy) > 300 || Math.abs(dx) > 760); })) {
+      const k = {contact:free[between(0, free.length - 1)], x, y, born:t, life:between(4500, 8500)};
+      sitrep.tracks.push(k); addTrack(k); return;
+    }
+  }
+}
+function trackSvg(k) {
+  const c = sitrep.pool[k.contact], px = k.x * R_UNITS / 1000, py = k.y * R_UNITS / 1000, b = 8, q = 3;
+  const w = Math.max(c.callsign.length * 6.1, [...c.name].length * 4.4);
+  const dx = px + 26 + w > 300 ? -1 : 1, dy = py - 34 < -135 ? 1 : -1;
+  const ex = px + dx * 15, ey = py + dy * 15, tx = dx > 0 ? ex + 9 : ex - 9 - w, ty = ey + (dy > 0 ? 6 : -6);
+  const corners = [[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx, sy]) => `M${px + sx * b} ${py + sy * (b - q)}V${py + sy * b}H${px + sx * (b - q)}`).join('');
+  return `<circle class="ping" cx="${px}" cy="${py}" r="4"/><circle class="halo" cx="${px}" cy="${py}" r="6"/><circle class="core" cx="${px}" cy="${py}" r="2.6"/>` +
+    `<path class="box" d="${corners}"/><path class="lead" d="M${px + dx * b} ${py + dy * b}L${ex} ${ey}H${ex + dx * 7}"/>` +
+    `<text class="cs" x="${tx}" y="${ty - (dy > 0 ? -2 : 7)}">${esc(c.callsign)}</text><text class="nm" x="${tx}" y="${ty + (dy > 0 ? 9 : 2)}">${esc(c.name)}</text>`;
+}
+function addTrack(k) {
+  const g = el('radarTracks'); if (!g) return;
+  const age = performance.now() - k.born;
+  g.insertAdjacentHTML('beforeend', `<g class="trk" style="animation-delay:${-age}ms">${trackSvg(k)}</g>`);
+  const node = g.lastElementChild;
+  setTimeout(() => node.classList.add('out'), Math.max(0, k.life - 600 - age));
+  setTimeout(() => node.remove(), Math.max(0, k.life - age));
+}
+function drawTracks() { const g = el('radarTracks'); if (!g) return; g.innerHTML = ''; sitrep.tracks.forEach(addTrack); }
+
 /* Progress inside the buttons, as in the firmware: 90 % at the expected
  * duration (Discover 3 s, Advertise 1 s), then slowly to 100 % at 7 s at
  * most; the end of the action completes it in 0.25 s, a failure fades it
@@ -2373,7 +2435,7 @@ function startDiscovery() {
     discovery.replies.set(s, 7.0); refreshContacts();
     if (!s.name) discovery.timers.push(setTimeout(() => { s.name = 'Relais Moulin'; refreshContacts(); }, 3000 - 350 * (repliers.length + 1) + 4000));
   }, 350 * (repliers.length + 1)));
-  discovery.timers.push(setTimeout(() => { discovery.state = 'done'; endProgress('discover', true); refreshContacts(); flash(el('discover')); }, 3000));
+  discovery.timers.push(setTimeout(() => { discovery.state = 'done'; endProgress('discover', true); refreshContacts(); flash(el('discover')); startSitrep(); }, 3000));
   refreshContacts();
 }
 function startAdvert(scope) {
@@ -2383,7 +2445,7 @@ function startAdvert(scope) {
   const ok = moduleState === 'connected';
   setTimeout(() => {
     advert.state = ok ? 'idle' : 'failed'; if (ok) advert.scope = scope;
-    endProgress('beacon', ok); refreshContacts(); if (ok) flash(el('beacon'));
+    endProgress('beacon', ok); refreshContacts(); if (ok) { flash(el('beacon')); startSitrep(); }
   }, ok ? 600 : 300);
 }
 
@@ -2405,13 +2467,14 @@ function show(page) {
   if (page === 'home') {
     lower.className = 'bottom-grid';
     lower.innerHTML =
-      `<section class="module"><div class="module-header"><span>[ VECTOR FIELD / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>${radarSvg()}</section>` +
+      `<section class="module"><div class="module-header"><span>[ SITREP / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>${radarSvg()}</section>` +
       `<section class="module"><div class="module-header"><span>RÉSEAU</span><span>SIMULATION</span></div><div class="stack">` +
       network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><span><b class="${c || ''}">${c === 'beaconage' ? homeAdvertText() : v}</b>` +
         (c === 'beaconage' ? `<button type="button" class="hbeacon${advert.state === 'running' ? ' running' : ''}" id="homeBeacon" aria-label="Annoncer ce nœud (0 saut)">${SMALL_ANTENNA} ANNONCER</button>` : '') +
         `</span></div>`).join('') + `</div></section>`;
     el('homeBeacon').addEventListener('click', () => startAdvert('zero'));
     fillRadar();
+    drawTracks();
     syncSweep();
   } else if (page === 'contacts') {
     renderContacts();
