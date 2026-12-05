@@ -1,0 +1,774 @@
+#include "meshcore_contacts.h"
+#include "meshcore_home.h"
+#include "meshcore_typography.h"
+#include "meshcore_ui_common.h"
+#include "meshcore_workspace.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Animation timing. */
+#define FRAME_MS 33U        /* while an action runs or flashes */
+#define BREATH_MS 120U      /* idle breathing of the icons, small area only */
+#define RING_PERIOD_MS 1500U
+#define WAVE_PERIOD_MS 1100U
+#define FLASH_MS 900U
+#define BREATH_PERIOD_MS 2400U
+
+enum { DISCOVER, ADVERTISE, BUTTONS };
+
+typedef struct {
+    lv_obj_t *button;
+    meshcore_action_state_t shown;  /* state last applied to the style */
+    uint32_t flash_start;           /* lv_tick of the last success */
+    bool flashing;
+} action_button_t;
+
+typedef struct {
+    lv_obj_t *workspace, *frame, *list, *status[BUTTONS], *scrim, *menu;
+    action_button_t actions[BUTTONS];
+    meshcore_model_t *model; /* borrowed */
+    lv_timer_t *timer;       /* animations; paused when nothing moves */
+    uint32_t signature, last_breath;
+    size_t rows, in_range;
+    bool compact, menu_open;
+} contacts_t;
+
+static contacts_t *state(lv_obj_t *contacts) { return contacts ? lv_obj_get_user_data(contacts) : NULL; }
+
+/* ---- Texts ---------------------------------------------------------------- */
+
+static bool age_of(const meshcore_model_t *m, uint32_t then, char out[MESHCORE_HOME_TEXT_SIZE])
+{
+    uint32_t now = 0;
+    if (!meshcore_model_now(m, &now))
+        return false;
+    meshcore_home_format_age((int32_t)(now - then) < 0 ? 0U : now - then, out);
+    return true;
+}
+
+void meshcore_contacts_discovery_text(const meshcore_model_t *m, char out[MESHCORE_CONTACTS_TEXT_SIZE])
+{
+    size_t n = meshcore_model_discovered_count(m);
+    uint32_t started = 0;
+    char age[MESHCORE_HOME_TEXT_SIZE];
+    switch (meshcore_model_discovery_state(m)) {
+    case MESHCORE_ACTION_QUEUED:
+    case MESHCORE_ACTION_RUNNING:
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Découverte en cours… %u réponse%s", (unsigned int)n,
+                 n > 1 ? "s" : "");
+        return;
+    case MESHCORE_ACTION_FAILED:
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Découverte impossible : vérifie le module radio");
+        return;
+    case MESHCORE_ACTION_IDLE:
+        break;
+    }
+    if (!meshcore_model_discovery_done(m, &started))
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Discover : cherche les nœuds à portée directe");
+    else if (age_of(m, started, age))
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%u nœud%s à portée directe • %s", (unsigned int)n,
+                 n > 1 ? "s" : "", age);
+    else
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%u nœud%s à portée directe", (unsigned int)n, n > 1 ? "s" : "");
+}
+
+void meshcore_contacts_advert_text(const meshcore_model_t *m, char out[MESHCORE_CONTACTS_TEXT_SIZE])
+{
+    meshcore_advert_scope_t scope = MESHCORE_ADVERT_ZERO_HOP;
+    bool scoped = meshcore_model_self_advert_scope(m, &scope);
+    uint32_t when = 0;
+    char age[MESHCORE_HOME_TEXT_SIZE];
+    switch (meshcore_model_advert_state(m)) {
+    case MESHCORE_ACTION_QUEUED:
+    case MESHCORE_ACTION_RUNNING:
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Annonce en cours…");
+        return;
+    case MESHCORE_ACTION_FAILED:
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Annonce impossible : vérifie le module radio");
+        return;
+    case MESHCORE_ACTION_IDLE:
+        break;
+    }
+    if (!meshcore_model_self_advert(m, &when) || !age_of(m, when, age))
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Advertise : annonce ce nœud (appui long : flood)");
+    else if (scoped)
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Dernière annonce %s • %s", age,
+                 scope == MESHCORE_ADVERT_FLOOD ? "flood" : "0 saut");
+    else
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Dernière annonce %s", age);
+}
+
+/* ---- Small helpers -------------------------------------------------------- */
+
+static lv_obj_t *text(lv_obj_t *parent, const char *value, const lv_font_t *font, uint32_t color)
+{
+    lv_obj_t *label = lv_label_create(parent);
+    if (label == NULL)
+        return NULL;
+    lv_label_set_text(label, value);
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+    return label;
+}
+
+static lv_obj_t *box(lv_obj_t *parent, bool clickable)
+{
+    lv_obj_t *obj = lv_obj_create(parent);
+    if (obj == NULL)
+        return NULL;
+    meshcore_ui_surface(obj);
+    lv_obj_set_clickable(obj, clickable);
+    if (clickable)
+        lv_obj_set_scroll_on_focus(obj, false);
+    return obj;
+}
+
+static uint32_t hash(uint32_t h, const void *data, size_t size)
+{
+    const unsigned char *p = data;
+    for (size_t i = 0; i < size; ++i)
+        h = (h ^ p[i]) * 16777619U;
+    return h;
+}
+
+static bool busy(meshcore_action_state_t s) { return s == MESHCORE_ACTION_QUEUED || s == MESHCORE_ACTION_RUNNING; }
+
+static meshcore_action_state_t action_state(const contacts_t *s, int which)
+{
+    return which == DISCOVER ? meshcore_model_discovery_state(s->model) : meshcore_model_advert_state(s->model);
+}
+
+/* ---- Animated buttons ------------------------------------------------------ */
+
+/* Phase in [0, 256) of a looping animation. */
+static uint32_t phase(uint32_t period) { return (lv_tick_get() % period) * 256U / period; }
+
+static void ring(lv_layer_t *layer, int32_t cx, int32_t cy, int32_t r, int32_t width, uint32_t color, lv_opa_t opa,
+                 int32_t start, int32_t end)
+{
+    if (r <= 0 || opa == 0)
+        return;
+    lv_draw_arc_dsc_t d;
+    lv_draw_arc_dsc_init(&d);
+    d.center = (lv_point_t){cx, cy};
+    d.radius = (uint16_t)r;
+    d.start_angle = start;
+    d.end_angle = end;
+    d.width = width;
+    d.color = lv_color_hex(color);
+    d.opa = opa;
+    d.rounded = 1;
+    lv_draw_arc(layer, &d);
+}
+
+static void dot(lv_layer_t *layer, int32_t cx, int32_t cy, int32_t r, uint32_t color, lv_opa_t opa)
+{
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = LV_RADIUS_CIRCLE;
+    d.bg_color = lv_color_hex(color);
+    d.bg_opa = opa;
+    lv_area_t a = {cx - r, cy - r, cx + r, cy + r};
+    lv_draw_rect(layer, &d, &a);
+}
+
+/* Icon centre: left of the label, or the middle of an icon-only button
+ * (compact layout, where the labels do not fit). */
+static void icon_center(lv_obj_t *button, bool compact, int32_t *cx, int32_t *cy)
+{
+    lv_area_t a;
+    lv_obj_get_coords(button, &a);
+    *cx = compact ? (a.x1 + a.x2) / 2 : a.x1 + 28;
+    *cy = (a.y1 + a.y2) / 2;
+}
+
+/* Idle icons breathe slowly; running ones move: sonar rings for DISCOVER,
+ * broadcast waves for ADVERTISE; a success flashes the whole button. */
+static void draw_button(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    lv_obj_t *button = lv_event_get_current_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (layer == NULL || s == NULL)
+        return;
+    int which = button == s->actions[DISCOVER].button ? DISCOVER : ADVERTISE;
+    action_button_t *b = &s->actions[which];
+    bool running = busy(action_state(s, which));
+    int32_t cx, cy;
+    icon_center(button, s->compact, &cx, &cy);
+    int32_t scale = s->compact ? 2 : 3; /* ring spacing */
+    uint32_t breath = phase(BREATH_PERIOD_MS);
+    lv_opa_t glow = (lv_opa_t)(150 + (breath < 128 ? breath : 255 - breath) * 105 / 128);
+    if (which == DISCOVER) {
+        if (running) {
+            for (uint32_t k = 0; k < 3; ++k) {
+                uint32_t t = (phase(RING_PERIOD_MS) + k * 85U) % 256U;
+                ring(layer, cx, cy, 4 + (int32_t)t * (s->compact ? 14 : 22) / 256, 2, 0xC99AFF,
+                     (lv_opa_t)((255U - t) * 220U / 255U), 0, 360);
+            }
+        } else {
+            ring(layer, cx, cy, 3 * scale + 1, 1, 0x9A6BE8, (lv_opa_t)(glow / 2), 0, 360);
+            ring(layer, cx, cy, 5 * scale + 1, 1, 0x7B4FD0, (lv_opa_t)(glow / 3), 0, 360);
+        }
+        dot(layer, cx, cy, s->compact ? 2 : 3, 0xE2CCFF, running ? LV_OPA_COVER : glow);
+    } else {
+        /* Mast and its tip. */
+        lv_draw_line_dsc_t l;
+        lv_draw_line_dsc_init(&l);
+        l.color = lv_color_hex(0xD9C4FF);
+        l.width = 2;
+        l.round_start = l.round_end = 1;
+        l.p1.x = cx;
+        l.p1.y = cy;
+        l.p2.x = cx;
+        l.p2.y = cy + (s->compact ? 8 : 12);
+        lv_draw_line(layer, &l);
+        dot(layer, cx, cy - 1, s->compact ? 2 : 3, 0xE2CCFF, running ? LV_OPA_COVER : glow);
+        for (int32_t k = 0; k < 2; ++k) {
+            int32_t r;
+            lv_opa_t opa;
+            if (running) { /* waves leave the mast and fade */
+                uint32_t t = (phase(WAVE_PERIOD_MS) + (uint32_t)k * 128U) % 256U;
+                r = 5 + (int32_t)t * (s->compact ? 10 : 15) / 256;
+                opa = (lv_opa_t)((255U - t) * 230U / 255U);
+            } else {
+                r = (k + 2) * scale + 1;
+                opa = (lv_opa_t)(glow * (k ? 1 : 2) / 3);
+            }
+            ring(layer, cx, cy - 1, r, 2, 0xC99AFF, opa, 315, 45);
+            ring(layer, cx, cy - 1, r, 2, 0xC99AFF, opa, 135, 225);
+        }
+    }
+    if (b->flashing) {
+        uint32_t elapsed = lv_tick_elaps(b->flash_start);
+        if (elapsed < FLASH_MS) {
+            lv_area_t a;
+            lv_obj_get_coords(button, &a);
+            lv_draw_rect_dsc_t d;
+            lv_draw_rect_dsc_init(&d);
+            d.radius = 10;
+            d.bg_color = lv_color_hex(0xC99AFF);
+            d.bg_opa = (lv_opa_t)((FLASH_MS - elapsed) * 90U / FLASH_MS);
+            lv_draw_rect(layer, &d, &a);
+        }
+    }
+}
+
+/* Style of a button for its action state, applied only on change. */
+static void style_button(contacts_t *s, int which)
+{
+    action_button_t *b = &s->actions[which];
+    meshcore_action_state_t now = action_state(s, which);
+    if (now == b->shown)
+        return;
+    /* A running action that ends without failure flashes once. */
+    if (busy(b->shown) && now == MESHCORE_ACTION_IDLE) {
+        b->flashing = true;
+        b->flash_start = lv_tick_get();
+    }
+    b->shown = now;
+    bool on = busy(now), failed = now == MESHCORE_ACTION_FAILED;
+    lv_obj_set_style_border_color(b->button, lv_color_hex(failed ? 0xFF9AA6 : on ? 0xE2CCFF : 0x9A6BE8), 0);
+    lv_obj_set_style_bg_color(b->button, lv_color_hex(on ? 0x2C1A4C : 0x1B1230), 0);
+    lv_obj_set_style_shadow_width(b->button, on ? 18 : 0, 0);
+}
+
+static bool animating(const contacts_t *s)
+{
+    for (int i = 0; i < BUTTONS; ++i)
+        if (s->model != NULL && (busy(action_state(s, i)) || s->actions[i].flashing))
+            return true;
+    return false;
+}
+
+static void icon_area(const contacts_t *s, lv_obj_t *button, lv_area_t *a)
+{
+    int32_t cx, cy, r = s->compact ? 18 : 26;
+    icon_center(button, s->compact, &cx, &cy);
+    *a = (lv_area_t){cx - r, cy - r, cx + r, cy + r};
+}
+
+static void tick(lv_timer_t *t)
+{
+    contacts_t *s = lv_timer_get_user_data(t);
+    bool moving = false;
+    for (int i = 0; i < BUTTONS; ++i) {
+        action_button_t *b = &s->actions[i];
+        if (b->flashing && lv_tick_elaps(b->flash_start) >= FLASH_MS) {
+            b->flashing = false;
+            lv_obj_invalidate(b->button);
+        }
+        if (!lv_obj_is_visible(b->button))
+            continue;
+        if (s->model != NULL && (busy(action_state(s, i)) || b->flashing)) {
+            lv_obj_invalidate(b->button);
+            moving = true;
+        }
+    }
+    /* Idle breathing: a few frames per second, icon area only. */
+    if (!moving && lv_tick_elaps(s->last_breath) >= BREATH_MS) {
+        s->last_breath = lv_tick_get();
+        for (int i = 0; i < BUTTONS; ++i)
+            if (lv_obj_is_visible(s->actions[i].button)) {
+                lv_area_t a;
+                icon_area(s, s->actions[i].button, &a);
+                lv_obj_invalidate_area(s->actions[i].button, &a);
+            }
+    }
+    lv_timer_set_period(t, moving ? FRAME_MS : BREATH_MS);
+}
+
+/* ---- Node list --------------------------------------------------------------- */
+
+static const char *type_name(meshcore_node_type_t type)
+{
+    switch (type) {
+    case MESHCORE_NODE_CHAT: return "COMPAGNON";
+    case MESHCORE_NODE_REPEATER: return "RÉPÉTEUR";
+    case MESHCORE_NODE_ROOM: return "SALON";
+    case MESHCORE_NODE_SENSOR: return "CAPTEUR";
+    default: return "NŒUD";
+    }
+}
+
+static void badge_text(const meshcore_node_t *n, char out[8])
+{
+    if (n->type == MESHCORE_NODE_REPEATER)
+        snprintf(out, 8, "R");
+    else if (n->type == MESHCORE_NODE_ROOM)
+        snprintf(out, 8, "S");
+    else if (n->type == MESHCORE_NODE_SENSOR)
+        snprintf(out, 8, "CA");
+    else { /* first letter of the name, whole UTF-8 character */
+        size_t len = (unsigned char)n->name[0] < 0x80 ? 1 : ((unsigned char)n->name[0] & 0xE0) == 0xC0 ? 2 : 3;
+        if (n->name[0] == '\0' || strlen(n->name) < len)
+            len = 0;
+        memcpy(out, n->name, len);
+        out[len] = '\0';
+        if (len == 1 && out[0] >= 'a' && out[0] <= 'z')
+            out[0] = (char)(out[0] - 32);
+    }
+}
+
+static void snr_text(int snr, char *out, size_t size)
+{
+    snprintf(out, size, "%s%d.%d dB", snr < 0 ? "-" : "", (snr < 0 ? -snr : snr) / 10, (snr < 0 ? -snr : snr) % 10);
+}
+
+/* Replies to the last discovery first (best SNR first), then by last heard. */
+static bool before(const contacts_t *s, const meshcore_node_t *a, const meshcore_node_t *b)
+{
+    const meshcore_discovered_t *da = meshcore_model_find_discovered(s->model, a->key);
+    const meshcore_discovered_t *db = meshcore_model_find_discovered(s->model, b->key);
+    if ((da != NULL) != (db != NULL))
+        return da != NULL;
+    if (da != NULL)
+        return da->snr_tenth_db > db->snr_tenth_db;
+    return (int32_t)(a->last_heard_ms - b->last_heard_ms) > 0;
+}
+
+static bool add_row(contacts_t *s, const meshcore_node_t *n)
+{
+    const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, n->key);
+    int32_t height = s->compact ? 46 : 58, size = s->compact ? 30 : 38;
+    lv_obj_t *row = box(s->list, false);
+    if (row == NULL)
+        return false;
+    lv_obj_set_size(row, lv_pct(100), height);
+    lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(row, 1, 0);
+    lv_obj_set_style_border_color(row, lv_color_hex(0x251D33), 0);
+    lv_obj_t *badge = box(row, false);
+    char letters[8];
+    badge_text(n, letters);
+    lv_obj_t *mark = badge ? text(badge, letters, meshcore_typography_mono(), 0xD9C4FF) : NULL;
+    if (mark == NULL)
+        return false;
+    lv_obj_set_size(badge, size, size);
+    lv_obj_set_pos(badge, s->compact ? 6 : 20, (height - size) / 2);
+    lv_obj_set_style_radius(badge, n->type == MESHCORE_NODE_CHAT ? LV_RADIUS_CIRCLE : 8, 0);
+    lv_obj_set_style_border_width(badge, 1, 0);
+    lv_obj_set_style_border_color(badge, lv_color_hex(d ? 0xC99AFF : 0x6F55A0), 0);
+    lv_obj_set_style_bg_color(badge, lv_color_hex(0x1A1226), 0);
+    lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
+    lv_obj_center(mark);
+
+    char info[96], age[MESHCORE_HOME_TEXT_SIZE], signal[40] = "";
+    if (!age_of(s->model, n->last_heard_ms, age))
+        snprintf(age, sizeof(age), "—");
+    if (n->has_signal) {
+        char snr[16];
+        snr_text(n->snr_tenth_db, snr, sizeof(snr));
+        snprintf(signal, sizeof(signal), " • %d dBm · %s", (int)n->rssi_dbm, snr);
+    }
+    snprintf(info, sizeof(info), "%s%s • %s", type_name(n->type), signal, age);
+    int32_t x = s->compact ? 44 : 74;
+    lv_obj_t *name = text(row, n->name[0] ? n->name : "Nœud sans nom", meshcore_typography_navigation(s->compact ? 320 : 1280),
+                          0xEFE6FF);
+    lv_obj_t *line = text(row, info, meshcore_typography_mono(), 0x9D96B3);
+    if (name == NULL || line == NULL)
+        return false;
+    lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
+    lv_label_set_long_mode(line, LV_LABEL_LONG_MODE_DOTS);
+    /* One line each: dots need a fixed height, or the label wraps. */
+    lv_obj_set_size(name, lv_pct(s->compact ? 50 : 62), lv_font_get_line_height(lv_obj_get_style_text_font(name, 0)));
+    lv_obj_set_size(line, lv_pct(s->compact ? 50 : 62), lv_font_get_line_height(lv_obj_get_style_text_font(line, 0)));
+    lv_obj_set_pos(name, x, s->compact ? 3 : 6);
+    lv_obj_set_pos(line, x, s->compact ? 27 : 35);
+    if (d != NULL) {
+        lv_obj_t *tag = box(row, false);
+        lv_obj_t *word = tag ? text(tag, "À PORTÉE", meshcore_typography_mono(), 0xF3EFFF) : NULL;
+        char snr[16], value[24];
+        snr_text(d->snr_tenth_db, snr, sizeof(snr));
+        snprintf(value, sizeof(value), "SNR %s", snr);
+        lv_obj_t *quality = text(row, value, meshcore_typography_mono(), 0xC9A8FF);
+        if (word == NULL || quality == NULL)
+            return false;
+        lv_obj_set_size(tag, LV_SIZE_CONTENT, 22);
+        lv_obj_set_style_pad_hor(tag, 8, 0);
+        lv_obj_set_style_radius(tag, 11, 0);
+        lv_obj_set_style_bg_color(tag, lv_color_hex(0x5B31A8), 0);
+        lv_obj_set_style_bg_opa(tag, LV_OPA_COVER, 0);
+        lv_obj_center(word);
+        lv_obj_align(tag, LV_ALIGN_TOP_RIGHT, s->compact ? -6 : -22, s->compact ? 4 : 8);
+        lv_obj_align(quality, LV_ALIGN_BOTTOM_RIGHT, s->compact ? -6 : -22, s->compact ? -4 : -8);
+        ++s->in_range;
+    }
+    ++s->rows;
+    return true;
+}
+
+static void build_list(contacts_t *s, bool force)
+{
+    if (s->list == NULL)
+        return;
+    const meshcore_node_t *order[MESHCORE_MODEL_MAX_NODES];
+    size_t n = 0;
+    for (size_t i = 0; s->model != NULL && i < meshcore_model_node_count(s->model); ++i) {
+        const meshcore_node_t *node = meshcore_model_node(s->model, i);
+        size_t k = n++;
+        while (k > 0 && before(s, node, order[k - 1])) {
+            order[k] = order[k - 1];
+            --k;
+        }
+        order[k] = node;
+    }
+    /* Rebuild only when what is shown changes (ages to the minute). */
+    uint32_t h = 2166136261U, now = 0;
+    meshcore_model_now(s->model, &now);
+    bool simulated = meshcore_model_is_simulated(s->model);
+    h = hash(h, &simulated, sizeof(simulated));
+    h = hash(h, &n, sizeof(n));
+    for (size_t k = 0; k < n; ++k) {
+        const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, order[k]->key);
+        uint32_t minutes = (now - order[k]->last_heard_ms) / 60000U;
+        h = hash(h, order[k], sizeof(*order[k]));
+        h = hash(h, &minutes, sizeof(minutes));
+        if (d != NULL)
+            h = hash(h, d, sizeof(*d));
+    }
+    if (!force && h == s->signature)
+        return;
+    s->signature = h;
+    lv_obj_clean(s->list);
+    s->rows = s->in_range = 0;
+    for (size_t k = 0; k < n; ++k)
+        if (!add_row(s, order[k])) {
+            LV_LOG_ERROR("Cannot build the node list");
+            break;
+        }
+    char note[160];
+    snprintf(note, sizeof(note), "%sDiscover : requête 0 saut, seuls les nœuds à portée directe répondent%s",
+             n == 0 ? "Aucun nœud entendu • " : "", simulated ? " • données fictives" : "");
+    lv_obj_t *label = text(s->list, note, meshcore_typography_mono(), n == 0 ? 0x9D96B3 : 0x6F6585);
+    if (label != NULL) {
+        lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_width(label, lv_pct(100));
+        lv_obj_set_style_pad_all(label, s->compact ? 8 : 16, 0);
+    }
+}
+
+/* ---- Actions ---------------------------------------------------------------- */
+
+static void close_menu(contacts_t *s)
+{
+    if (!s->menu_open)
+        return;
+    s->menu_open = false;
+    lv_obj_set_hidden(s->menu, true);
+    lv_obj_set_hidden(s->scrim, true);
+}
+
+static void wake(contacts_t *s)
+{
+    lv_timer_set_period(s->timer, FRAME_MS);
+    lv_timer_resume(s->timer);
+    lv_timer_reset(s->timer);
+}
+
+static void advertise(contacts_t *s, meshcore_advert_scope_t scope)
+{
+    close_menu(s);
+    if (s->model != NULL && meshcore_model_request_advert(s->model, scope))
+        wake(s);
+}
+
+static void discover_clicked(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    close_menu(s);
+    if (s->model != NULL && meshcore_model_request_discovery(s->model))
+        wake(s);
+}
+
+static void advertise_clicked(lv_event_t *e) { advertise(lv_event_get_user_data(e), MESHCORE_ADVERT_ZERO_HOP); }
+static void zero_hop_clicked(lv_event_t *e) { advertise(lv_event_get_user_data(e), MESHCORE_ADVERT_ZERO_HOP); }
+static void flood_clicked(lv_event_t *e) { advertise(lv_event_get_user_data(e), MESHCORE_ADVERT_FLOOD); }
+static void scrim_pressed(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); }
+
+static void advertise_long_pressed(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    if (s->model == NULL || s->menu == NULL)
+        return;
+    s->menu_open = true;
+    lv_obj_set_hidden(s->scrim, false);
+    lv_obj_set_hidden(s->menu, false);
+    /* Under the button, inside the frame. */
+    lv_obj_update_layout(s->frame);
+    lv_area_t f, b;
+    lv_obj_get_coords(s->frame, &f);
+    lv_obj_get_coords(s->actions[ADVERTISE].button, &b);
+    int32_t w = lv_obj_get_width(s->menu), h = lv_obj_get_height(s->menu), gap = 6;
+    int32_t left = LV_MAX(gap, LV_MIN(b.x1 - f.x1, lv_area_get_width(&f) - w - gap));
+    int32_t top = LV_MAX(gap, LV_MIN(b.y2 - f.y1 + gap, lv_area_get_height(&f) - h - gap));
+    lv_obj_set_pos(s->menu, left, top);
+}
+
+/* ---- Construction ------------------------------------------------------------- */
+
+static lv_obj_t *action_button(contacts_t *s, lv_obj_t *parent, const char *label)
+{
+    lv_obj_t *b = box(parent, true);
+    lv_obj_t *l = b ? text(b, label, meshcore_typography_controls(), 0xF0E8FF) : NULL;
+    if (l == NULL)
+        return NULL;
+    /* Compact layout: the label does not fit, the icon alone stands for the
+     * action (sonar: discover; antenna and waves: advertise). */
+    lv_obj_set_size(b, s->compact ? 56 : 214, s->compact ? 40 : 48);
+    lv_obj_set_hidden(l, s->compact);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(0x9A6BE8), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x1B1230), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_shadow_color(b, lv_color_hex(0x9A5DFF), 0);
+    lv_obj_set_style_shadow_opa(b, 110, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x3B2368), LV_STATE_PRESSED);
+    lv_obj_set_style_text_letter_space(l, 2, 0);
+    lv_obj_set_align(l, LV_ALIGN_LEFT_MID);
+    lv_obj_set_x(l, 56);
+    if (lv_obj_add_event_cb(b, draw_button, LV_EVENT_DRAW_MAIN_END, s) == NULL)
+        return NULL;
+    return b;
+}
+
+static lv_obj_t *menu_option(contacts_t *s, const char *label, lv_event_cb_t cb)
+{
+    lv_obj_t *b = box(s->menu, true);
+    lv_obj_t *l = b ? text(b, label, meshcore_typography_controls(), 0xE0CDFC) : NULL;
+    if (l == NULL || lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, s) == NULL)
+        return NULL;
+    lv_obj_set_size(b, s->compact ? 220 : 300, s->compact ? 40 : 50);
+    lv_obj_set_style_radius(b, 8, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_align(l, LV_ALIGN_LEFT_MID);
+    lv_obj_set_x(l, 14);
+    return b;
+}
+
+static bool build_menu(contacts_t *s)
+{
+    s->scrim = box(s->frame, true);
+    s->menu = box(s->frame, false);
+    if (s->scrim == NULL || s->menu == NULL || lv_obj_add_event_cb(s->scrim, scrim_pressed, LV_EVENT_PRESSED, s) == NULL)
+        return false;
+    lv_obj_set_floating(s->scrim, true);
+    lv_obj_set_floating(s->menu, true);
+    lv_obj_set_size(s->scrim, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(s->scrim, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s->scrim, 90, 0);
+    lv_obj_set_size(s->menu, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s->menu, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s->menu, 4, 0);
+    lv_obj_set_style_pad_all(s->menu, 6, 0);
+    lv_obj_set_style_radius(s->menu, 12, 0);
+    lv_obj_set_style_border_width(s->menu, 1, 0);
+    lv_obj_set_style_border_color(s->menu, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_style_bg_color(s->menu, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(s->menu, 245, 0);
+    lv_obj_set_style_shadow_width(s->menu, 24, 0);
+    lv_obj_set_style_shadow_color(s->menu, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_shadow_opa(s->menu, 150, 0);
+    lv_obj_t *hint = NULL;
+    if (menu_option(s, LV_SYMBOL_WIFI "  À proximité • 0 saut", zero_hop_clicked) == NULL ||
+        menu_option(s, LV_SYMBOL_SHUFFLE "  Tout le réseau • flood", flood_clicked) == NULL ||
+        (hint = text(s->menu, "Le flood est relayé par les répéteurs et occupe davantage le canal.",
+                     meshcore_typography_mono(), 0x7F7598)) == NULL)
+        return false;
+    lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(hint, s->compact ? 220 : 300);
+    lv_obj_set_style_pad_all(hint, 6, 0);
+    lv_obj_set_hidden(s->scrim, true);
+    lv_obj_set_hidden(s->menu, true);
+    return true;
+}
+
+static void workspace_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != lv_event_get_current_target(e))
+        return;
+    contacts_t *s = lv_event_get_user_data(e);
+    /* Children listen to input and draw events only, never DELETE. */
+    if (s->frame != NULL)
+        lv_obj_set_user_data(s->frame, NULL);
+    lv_timer_delete(s->timer);
+    lv_free(s);
+}
+
+lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
+{
+    lv_obj_t *body = meshcore_workspace_body(workspace);
+    if (body == NULL)
+        return NULL;
+    contacts_t *s = lv_zalloc(sizeof(*s));
+    if (s == NULL)
+        return NULL;
+    s->workspace = workspace;
+    s->compact = meshcore_ui_compact(workspace);
+    s->timer = lv_timer_create(tick, BREATH_MS, s);
+    if (s->timer == NULL || lv_obj_add_event_cb(workspace, workspace_deleted, LV_EVENT_DELETE, s) == NULL) {
+        if (s->timer)
+            lv_timer_delete(s->timer);
+        lv_free(s);
+        return NULL;
+    }
+    bool c = s->compact;
+    s->frame = box(body, false);
+    if (s->frame == NULL)
+        goto fail;
+    lv_obj_set_user_data(s->frame, s);
+    lv_obj_set_size(s->frame, lv_pct(100), lv_pct(100));
+    lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_border_width(s->frame, 1, 0);
+    lv_obj_set_style_border_color(s->frame, lv_color_hex(0x2C2438), 0);
+    lv_obj_set_style_bg_color(s->frame, lv_color_hex(0x08080F), 0);
+    lv_obj_set_style_bg_opa(s->frame, 110, 0);
+
+    lv_obj_t *bar = box(s->frame, false);
+    if (bar == NULL)
+        goto fail;
+    lv_obj_set_size(bar, lv_pct(100), c ? 50 : 70);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(bar, c ? 6 : 18, 0);
+    lv_obj_set_style_pad_column(bar, c ? 8 : 14, 0);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(0x0C0A15), 0);
+    lv_obj_set_style_bg_opa(bar, 204, 0);
+    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(bar, 1, 0);
+    lv_obj_set_style_border_color(bar, lv_color_hex(0x2F2540), 0);
+    s->actions[DISCOVER].button = action_button(s, bar, "DISCOVER");
+    s->actions[ADVERTISE].button = action_button(s, bar, "ADVERTISE");
+    lv_obj_t *column = box(bar, false);
+    if (s->actions[DISCOVER].button == NULL || s->actions[ADVERTISE].button == NULL || column == NULL ||
+        lv_obj_add_event_cb(s->actions[DISCOVER].button, discover_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(s->actions[ADVERTISE].button, advertise_clicked, LV_EVENT_SHORT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(s->actions[ADVERTISE].button, advertise_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
+        goto fail;
+    lv_obj_set_flex_grow(column, 1);
+    lv_obj_set_height(column, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(column, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(column, 4, 0);
+    lv_obj_set_style_pad_left(column, 8, 0);
+    lv_obj_set_hidden(column, c); /* no room on the compact layout */
+    for (int i = 0; i < BUTTONS; ++i) {
+        s->status[i] = text(column, "", meshcore_typography_mono(), 0xB4A7C8);
+        if (s->status[i] == NULL)
+            goto fail;
+        lv_obj_set_width(s->status[i], lv_pct(100));
+        lv_label_set_long_mode(s->status[i], LV_LABEL_LONG_MODE_DOTS);
+        s->actions[i].shown = MESHCORE_ACTION_IDLE;
+    }
+
+    s->list = box(s->frame, false);
+    if (s->list == NULL || !meshcore_ui_scroller(s->list) || !build_menu(s))
+        goto fail;
+    lv_obj_set_width(s->list, lv_pct(100));
+    lv_obj_set_flex_grow(s->list, 1);
+    lv_obj_set_flex_flow(s->list, LV_FLEX_FLOW_COLUMN);
+    meshcore_contacts_update(s->frame);
+    return s->frame;
+fail:
+    LV_LOG_ERROR("Cannot assemble the Contacts screen");
+    if (s->frame != NULL) {
+        lv_obj_set_user_data(s->frame, NULL);
+        lv_obj_delete(s->frame);
+        s->frame = NULL;
+    }
+    return NULL;
+}
+
+void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model)
+{
+    contacts_t *s = state(contacts);
+    if (s == NULL)
+        return;
+    close_menu(s);
+    s->model = model;
+    for (int i = 0; i < BUTTONS; ++i)
+        s->actions[i].flashing = false;
+    build_list(s, true);
+    meshcore_contacts_update(contacts);
+}
+
+void meshcore_contacts_update(lv_obj_t *contacts)
+{
+    contacts_t *s = state(contacts);
+    if (s == NULL)
+        return;
+    char texts[BUTTONS][MESHCORE_CONTACTS_TEXT_SIZE];
+    meshcore_contacts_discovery_text(s->model, texts[DISCOVER]);
+    meshcore_contacts_advert_text(s->model, texts[ADVERTISE]);
+    for (int i = 0; i < BUTTONS; ++i) {
+        if (strcmp(lv_label_get_text(s->status[i]), texts[i]) != 0)
+            lv_label_set_text(s->status[i], texts[i]);
+        style_button(s, i);
+        lv_obj_set_state(s->actions[i].button, LV_STATE_DISABLED, s->model == NULL);
+    }
+    build_list(s, false);
+    if (animating(s))
+        wake(s);
+}
+
+void meshcore_contacts_dismiss(lv_obj_t *contacts)
+{
+    contacts_t *s = state(contacts);
+    if (s != NULL)
+        close_menu(s);
+}
+
+bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t *out)
+{
+    contacts_t *s = state(contacts);
+    if (s == NULL || out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    out->rows = s->rows;
+    out->in_range = s->in_range;
+    out->advert_menu = s->menu_open;
+    out->animating = animating(s);
+    return true;
+}

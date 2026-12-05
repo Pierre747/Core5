@@ -2,6 +2,7 @@
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
 #include "ui/meshcore_messages.h"
+#include "ui/meshcore_contacts.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
@@ -130,6 +131,37 @@ int main(int argc, char **argv)
     lv_obj_send_event(lv_obj_get_parent(failed), LV_EVENT_LONG_PRESSED, NULL);
     advance(now + 300);
     save(d, argv[1], "messages-resend");
+    /* Contacts: DISCOVER listening (sonar rings), its result, the advert
+     * scope menu, ADVERTISE on air (waves); then the Home shortcut. */
+    meshcore_messages_close(messages);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
+    lv_obj_t *contacts = meshcore_navigation_get_contacts(nav);
+    advance(now + 1400);
+    lv_obj_send_event(lv_obj_get_parent(find_text(contacts, "DISCOVER")), LV_EVENT_CLICKED, NULL);
+    for (int k = 0; k < 4; ++k) {
+        meshcore_sim_advance(&sim, 200);
+        advance(now + 200);
+    }
+    save(d, argv[1], "contacts-discover");
+    for (int k = 0; k < 20; ++k) {
+        meshcore_sim_advance(&sim, 200);
+        advance(now + 200);
+    }
+    save(d, argv[1], "contacts-discovered");
+    lv_obj_t *advertise = lv_obj_get_parent(find_text(contacts, "ADVERTISE"));
+    lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
+    advance(now + 300);
+    save(d, argv[1], "contacts-advert-menu");
+    lv_obj_send_event(lv_obj_get_parent(find_text(contacts, LV_SYMBOL_WIFI "  À proximité • 0 saut")), LV_EVENT_CLICKED,
+                      NULL);
+    meshcore_sim_advance(&sim, 100);
+    advance(now + 180);
+    save(d, argv[1], "contacts-advertise");
+    meshcore_sim_advance(&sim, 400);
+    advance(now + 1400);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    advance(now + 1400);
+    save(d, argv[1], "home-shortcut");
     lv_obj_delete(nav);
     advance(now + 2000);
     lv_deinit();

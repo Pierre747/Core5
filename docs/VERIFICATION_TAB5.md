@@ -38,6 +38,12 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       radio doit les remplacer avant de les donner au modèle.
 - [ ] « Supprimer l'historique » : effacement local uniquement, sans effet chez
       les autres ni sur le serveur d'un salon.
+- [ ] DISCOVER : quels types de nœuds répondent vraiment à la requête 0 saut
+      (répéteurs, salons, capteurs, compagnons ?), délai d'écoute adapté,
+      contenu réel des réponses (nom, SNR).
+- [ ] ADVERTISE et ANNONCER : annonce 0 saut reçue par les voisins directs,
+      flood relayé par les répéteurs ; « Dernière annonce » à jour.
+- [ ] Animations des boutons Discover / Advertise fluides, sans ralentir le reste.
 
 ## Mémoire
 

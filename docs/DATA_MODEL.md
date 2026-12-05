@@ -168,6 +168,43 @@ connecté, un envoi échoue.
 directs pour essayer « Renvoyer ». Le titre de la fenêtre indique l'état en
 cours, et le terminal confirme chaque bascule. Le Tab5 n'a pas ce raccourci.
 
+## Écran Contacts : Discover et Advertise
+
+Le haut de l'écran Contacts porte deux boutons animés, suivis de l'état des
+deux actions. En dessous, la liste des nœuds entendus : ceux qui ont répondu à
+la dernière découverte passent en tête, triés par SNR, avec le badge
+« À PORTÉE ».
+
+| Bouton | Action MeshCore | Animation |
+| --- | --- | --- |
+| DISCOVER | Requête de découverte 0 saut (paquet CONTROL) : seuls les nœuds à portée directe répondent | Anneaux de sonar pendant l'écoute, éclat à la fin |
+| ADVERTISE | Annonce de ce nœud (`CMD_SEND_SELF_ADVERT`) : toucher = 0 saut (valeur par défaut du protocole) ; appui long = choix « À proximité • 0 saut » ou « Tout le réseau • flood » | Ondes émises pendant l'annonce, éclat à la fin |
+
+Au repos, les icônes « respirent » lentement : quelques images par seconde, sur
+la zone de l'icône seulement. Un échec (module absent) colore le bouton en rose
+sans éclat, et l'état l'explique (« Découverte impossible : vérifie le module
+radio »). Dans la disposition 320 × 480, les libellés ne tiennent pas : les
+boutons n'affichent plus que leur icône, le sonar pour Discover et l'antenne à
+ondes pour Advertise.
+
+Une réponse de découverte est un paquet reçu à l'instant : un nœud déjà connu
+est marqué entendu avec ce SNR. Une annonce envoyée par l'appareil de lui-même
+(`meshcore_model_set_self_advert`) ne porte pas de portée connue. Le modèle
+expose les actions comme les messages : demande mise en file par
+l'interface, prise par le fournisseur, résultat
+(`meshcore_model_request_advert`, `meshcore_model_take_advert`,
+`meshcore_model_advert_result`, et les équivalents pour la découverte). La
+simulation met l'annonce à l'antenne au bout de 0,3 s. La découverte écoute
+pendant 3 s ; les répéteurs, salons et capteurs entendus y répondent un par un.
+
+### Raccourci de l'accueil
+
+La ligne « DERNIÈRE ANNONCE » du panneau RÉSEAU porte un bouton **ANNONCER**,
+qui envoie une annonce 0 saut. La valeur suit l'action : « en cours… »,
+« échec », puis l'âge court et la portée (« < 1 min · 0 saut », « 12 min ·
+flood »). En 320 × 480, le bouton ne garde que l'icône d'antenne et la valeur
+que l'âge.
+
 ## Identité et panneau RÉSEAU
 
 En haut à droite de chaque page, « SECURE DATA LINK » laisse place au nom du

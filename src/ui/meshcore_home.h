@@ -19,6 +19,10 @@ void meshcore_home_set_active(lv_obj_t * home, bool active);
  * repeaters), last signal received, unread messages and this node's last
  * advert. NULL or a model without time shows "—". */
 void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model);
+/* The last advert row has an ANNONCER shortcut: a zero-hop advert of this
+ * node (flood is offered by ADVERTISE in Contacts). It needs a writable
+ * model, borrowed until NULL is bound; disabled without one. */
+bool meshcore_home_bind_model(lv_obj_t *home, meshcore_model_t *model);
 /* Texts of the four rows, also used by tests. */
 void meshcore_home_network_texts(const meshcore_model_t *model, char output[4][MESHCORE_HOME_TEXT_SIZE]);
 /* "à l'instant", "il y a 7 min", "il y a 3 h", "il y a 2 j". */

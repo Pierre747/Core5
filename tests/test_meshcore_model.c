@@ -843,6 +843,107 @@ static void test_sim_messages(void)
     CHECK(strcmp(last_message(&model, newest)->text, first) == 0);
 }
 
+static void test_actions(void)
+{
+    meshcore_model_init(&model);
+    /* Advert: queued, taken, sent; refused while busy. */
+    meshcore_advert_scope_t scope = MESHCORE_ADVERT_FLOOD;
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE && !meshcore_model_self_advert_scope(&model, &scope));
+    CHECK(!meshcore_model_take_advert(&model, &scope) && !meshcore_model_advert_result(&model, true, 1));
+    CHECK(!meshcore_model_request_advert(&model, (meshcore_advert_scope_t)5));
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_ZERO_HOP));
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_QUEUED);
+    CHECK(!meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD)); /* busy */
+    CHECK(meshcore_model_take_advert(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_RUNNING && !meshcore_model_take_advert(&model, &scope));
+    CHECK(!meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD));
+    CHECK(meshcore_model_advert_result(&model, true, 5000));
+    uint32_t when = 0;
+    CHECK(meshcore_model_self_advert(&model, &when) && when == 5000);
+    CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    /* A failed flood keeps the previous advert. */
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD) && meshcore_model_take_advert(&model, &scope));
+    CHECK(scope == MESHCORE_ADVERT_FLOOD && meshcore_model_advert_result(&model, false, 6000));
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(meshcore_model_self_advert(&model, &when) && when == 5000);
+    CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
+    CHECK(meshcore_model_set_self_advert(&model, 5500)); /* the device on its own: scope unknown */
+    CHECK(!meshcore_model_self_advert_scope(&model, &scope) && meshcore_model_self_advert(&model, &when) && when == 5500);
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD)); /* allowed again after a failure */
+
+    /* Discovery: replies only while running, bounded, updated by key. */
+    uint8_t a[MESHCORE_MODEL_KEY_PREFIX] = {1}, b[MESHCORE_MODEL_KEY_PREFIX] = {2},
+            zero[MESHCORE_MODEL_KEY_PREFIX] = {0};
+    CHECK(!meshcore_model_discovery_reply(&model, a, "Relais", MESHCORE_NODE_REPEATER, 55, 1));
+    CHECK(!meshcore_model_discovery_done(&model, NULL));
+    CHECK(meshcore_model_request_discovery(&model) && !meshcore_model_request_discovery(&model));
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_QUEUED);
+    CHECK(!meshcore_model_discovery_reply(&model, a, "Relais", MESHCORE_NODE_REPEATER, 55, 1)); /* not taken */
+    CHECK(meshcore_model_take_discovery(&model, 7000) && meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING);
+    CHECK(meshcore_model_discovery_reply(&model, a, "Relais", MESHCORE_NODE_REPEATER, 55, 7400));
+    CHECK(meshcore_model_discovery_reply(&model, b, NULL, MESHCORE_NODE_ROOM, -32, 7700));
+    CHECK(!meshcore_model_discovery_reply(&model, zero, NULL, MESHCORE_NODE_ROOM, 0, 7700));
+    CHECK(!meshcore_model_discovery_reply(&model, b, "\xC3", MESHCORE_NODE_ROOM, 0, 7700));
+    CHECK(!meshcore_model_discovery_reply(&model, b, NULL, (meshcore_node_type_t)9, 0, 7700));
+    CHECK(!meshcore_model_discovery_reply(&model, b, NULL, MESHCORE_NODE_ROOM, 40000, 7700));
+    CHECK(meshcore_model_discovery_reply(&model, a, NULL, MESHCORE_NODE_REPEATER, 61, 7900)); /* again */
+    CHECK(meshcore_model_discovered_count(&model) == 2);
+    const meshcore_discovered_t *d = meshcore_model_find_discovered(&model, a);
+    CHECK(d && strcmp(d->name, "Relais") == 0 && d->snr_tenth_db == 61 && d->time_ms == 7900);
+    CHECK(meshcore_model_discovered(&model, 1)->name[0] == '\0' && meshcore_model_discovered(&model, 2) == NULL);
+    for (uint8_t i = 3; meshcore_model_discovered_count(&model) < MESHCORE_MODEL_MAX_DISCOVERED; ++i) {
+        uint8_t k[MESHCORE_MODEL_KEY_PREFIX] = {i, 9};
+        CHECK(meshcore_model_discovery_reply(&model, k, NULL, MESHCORE_NODE_SENSOR, 0, 8000));
+    }
+    uint8_t extra[MESHCORE_MODEL_KEY_PREFIX] = {0xEE};
+    CHECK(!meshcore_model_discovery_reply(&model, extra, NULL, MESHCORE_NODE_SENSOR, 0, 8000)); /* full */
+    CHECK(meshcore_model_end_discovery(&model, true, 10000) && !meshcore_model_end_discovery(&model, true, 10000));
+    uint32_t started = 0;
+    CHECK(meshcore_model_discovery_done(&model, &started) && started == 7000);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE);
+    /* A new discovery forgets the replies; a failed one is reported. */
+    CHECK(meshcore_model_request_discovery(&model) && meshcore_model_discovered_count(&model) == 0);
+    CHECK(meshcore_model_take_discovery(&model, 11000) && meshcore_model_end_discovery(&model, false, 11000));
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(meshcore_model_discovery_done(&model, &started) && started == 11000); /* the earlier one completed */
+
+    /* Simulation: an advert goes on air, a discovery collects replies. */
+    meshcore_sim_t sim;
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 5));
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE && meshcore_model_discovered_count(&model) == 0);
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD));
+    meshcore_sim_advance(&sim, 100);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_RUNNING);
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ADVERT_MS);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_model_self_advert(&model, &when) && when == meshcore_sim_clock(&sim) - 100U);
+    CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_FLOOD);
+    size_t expected = 0;
+    for (size_t i = 0; i < meshcore_model_node_count(&model); ++i) {
+        const meshcore_node_t *n = meshcore_model_node(&model, i);
+        expected += n->has_signal && (n->type == MESHCORE_NODE_REPEATER || n->type == MESHCORE_NODE_ROOM ||
+                                      n->type == MESHCORE_NODE_SENSOR);
+    }
+    CHECK(expected > 0);
+    CHECK(meshcore_model_request_discovery(&model));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_REPLY_MS + 10U);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING && meshcore_model_discovered_count(&model) == 1);
+    const meshcore_discovered_t *first = meshcore_model_discovered(&model, 0);
+    const meshcore_node_t *heard = meshcore_model_find_node(&model, first->key);
+    CHECK(heard != NULL && first->name[0] != '\0');
+    CHECK(heard->last_heard_ms == first->time_ms && heard->snr_tenth_db == first->snr_tenth_db); /* heard again */
+    meshcore_sim_advance(&sim, MESHCORE_SIM_DISCOVERY_MS);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_model_discovered_count(&model) == (expected < MESHCORE_MODEL_MAX_DISCOVERED ? expected : MESHCORE_MODEL_MAX_DISCOVERED));
+    /* Without a radio module, both fail. */
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_ZERO_HOP) && meshcore_model_request_discovery(&model));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_DISCOVERY_MS);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_FAILED);
+}
+
 int main(void)
 {
     test_validation();
@@ -853,6 +954,7 @@ int main(void)
     test_activity();
     test_messages();
     test_sim_messages();
+    test_actions();
     puts("Model: validation, bounds, events, listeners, device status and scenarios A-H passed");
     return EXIT_SUCCESS;
 }

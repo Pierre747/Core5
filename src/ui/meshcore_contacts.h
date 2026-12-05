@@ -1,0 +1,40 @@
+#ifndef MESHCORE_CONTACTS_H
+#define MESHCORE_CONTACTS_H
+/* Contacts screen, inside the Contacts workspace body:
+ * - an action bar with two animated buttons:
+ *     DISCOVER  zero-hop discovery request (MeshCore CONTROL packet): nodes in
+ *               direct radio range reply; sonar rings while listening;
+ *     ADVERTISE advert of this node: a tap sends it zero-hop (direct range,
+ *               the protocol default), a long press offers flood (relayed by
+ *               repeaters, more airtime); waves while on air;
+ *   both flash once on success;
+ * - the status of both actions;
+ * - the nodes heard, those that replied to the last discovery first.
+ *
+ * UI thread only. The model is borrowed: bind NULL before it goes away.
+ * meshcore_contacts_update() only reads the model (a model listener may call
+ * it); requests are written on user actions. */
+#include "lvgl/lvgl.h"
+#include "app/meshcore_model.h"
+
+/* Returns the handle (child of the workspace body) or NULL on failure.
+ * Everything is deleted with the workspace. */
+lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace);
+void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model);
+void meshcore_contacts_update(lv_obj_t *contacts);
+/* Closes the advert menu (e.g. when leaving the tab). */
+void meshcore_contacts_dismiss(lv_obj_t *contacts);
+
+typedef struct {
+    size_t rows;            /* nodes listed */
+    size_t in_range;        /* ... of which replied to the last discovery */
+    bool advert_menu;       /* zero-hop / flood menu shown */
+    bool animating;         /* a button animation is running */
+} meshcore_contacts_snapshot_t;
+bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t *output);
+
+/* Status lines under the buttons. */
+#define MESHCORE_CONTACTS_TEXT_SIZE 96U
+void meshcore_contacts_discovery_text(const meshcore_model_t *model, char output[MESHCORE_CONTACTS_TEXT_SIZE]);
+void meshcore_contacts_advert_text(const meshcore_model_t *model, char output[MESHCORE_CONTACTS_TEXT_SIZE]);
+#endif

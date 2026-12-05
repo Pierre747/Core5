@@ -106,7 +106,7 @@ static void check_network(void)
     meshcore_home_network_texts(&m, t);
     CHECK(strcmp(t[0], "3 dont 2 répéteurs") == 0);
     CHECK(strcmp(t[1], "-121 dBm · -7.5 dB · < 1 min") == 0);
-    CHECK(strcmp(t[2], "2") == 0 && strcmp(t[3], "il y a 7 min") == 0);
+    CHECK(strcmp(t[2], "2") == 0 && strcmp(t[3], "7 min") == 0);
 
     lv_display_t *display = lv_display_create(1280, 720);
     CHECK(display);
@@ -114,7 +114,7 @@ static void check_network(void)
     lv_obj_t *home = meshcore_home_create(lv_display_get_screen_active(display));
     CHECK(home && find_text(home, "SIMULATION") && lv_obj_is_hidden(find_text(home, "SIMULATION")));
     meshcore_home_update(home, &m);
-    CHECK(find_text(home, "3 dont 2 répéteurs") && find_text(home, "il y a 7 min"));
+    CHECK(find_text(home, "3 dont 2 répéteurs") && find_text(home, "7 min"));
     lv_obj_t *unread = find_text(home, "2");
     CHECK(unread && lv_color_eq(lv_obj_get_style_text_color(unread, 0), lv_color_hex(0xC99AFF)));
     CHECK(meshcore_model_set_simulated(&m, true) && meshcore_model_mark_read(&m));
@@ -134,7 +134,7 @@ static void check_network(void)
         CHECK(name.x2 < value.x1); /* no overlap */
     }
     meshcore_home_update(home, NULL);
-    CHECK(lv_obj_is_hidden(find_text(home, "SIMULATION")) && !find_text(home, "il y a 7 min"));
+    CHECK(lv_obj_is_hidden(find_text(home, "SIMULATION")) && !find_text(home, "7 min"));
     meshcore_home_update(NULL, &m); /* harmless */
     lv_obj_delete(home);
     lv_display_delete(display);

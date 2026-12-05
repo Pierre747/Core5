@@ -31,6 +31,9 @@ typedef enum {
 #define MESHCORE_SIM_MAX_OUTGOING 8U
 #define MESHCORE_SIM_TX_MS 400U   /* simulated time until a message leaves the radio */
 #define MESHCORE_SIM_ACK_MS 1400U /* until a DM is acknowledged or given up */
+#define MESHCORE_SIM_ADVERT_MS 300U     /* until an advert asked by the user is on air */
+#define MESHCORE_SIM_DISCOVERY_MS 3000U /* listening time of a discovery */
+#define MESHCORE_SIM_REPLY_MS 350U      /* between two simulated discovery replies */
 
 typedef struct {
     /* Fields are private: use the functions below. */
@@ -48,6 +51,10 @@ typedef struct {
         bool transmitted;
     } outgoing[MESHCORE_SIM_MAX_OUTGOING]; /* messages taken from the model */
     uint8_t outgoing_count;
+    /* Advert and discovery asked by the user. */
+    bool advert_pending, discovery_running;
+    uint32_t advert_due_ms, discovery_next_ms, discovery_end_ms;
+    uint8_t discovery_replies;
 } meshcore_sim_t;
 
 /* Clears the model (listeners kept) and loads the scenario at clock 0, with
@@ -62,6 +69,11 @@ bool meshcore_sim_start(meshcore_sim_t *sim, meshcore_model_t *model, meshcore_s
 /* Local time of day shown at simulated clock 0 (default 14:30), e.g. the
  * host time in the desktop simulator. Kept by reset; 0..1439. */
 bool meshcore_sim_set_wall_clock(meshcore_sim_t *sim, uint16_t minutes_of_day);
+/* Adverts asked by the user go on air MESHCORE_SIM_ADVERT_MS after they are
+ * taken (failed without a radio module). A discovery listens for
+ * MESHCORE_SIM_DISCOVERY_MS: repeaters, rooms and sensors heard with a signal
+ * reply one by one, every MESHCORE_SIM_REPLY_MS. */
+
 /* Developer switch: direct messages sent by the user get no acknowledgement
  * and end as failed (to try the resend). Kept by reset. Scenarios
  * "Transmission en échec" and "Dégradation radio" lose acknowledgements too. */

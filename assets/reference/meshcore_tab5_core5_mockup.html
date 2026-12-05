@@ -95,6 +95,45 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .sensor circle.ring{fill:none;stroke:#8d5adb;stroke-opacity:.35;stroke-width:1;stroke-dasharray:1 6}.sensor circle.outer{stroke-opacity:.18}.sensor .spoke{stroke:#9e69e3;stroke-opacity:.15;stroke-width:.7}.sensor .vector-dots circle{fill:#9868ff}.sensor .blip{fill:#ddc5ff;filter:drop-shadow(0 0 4px #bf8aff)}.sensor .trail path{fill:#a66bff}
 .stack{display:flex;flex-direction:column;justify-content:space-between;position:absolute;top:27%;left:6%;right:6%;height:42%;z-index:1;font-size:.86cqw}
 .stack .rowdata{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #302536;padding-bottom:.5cqw;color:#b0a4bd;gap:1cqw}.stack .rowdata b{font-weight:400;color:#decaff;white-space:nowrap}.stack .rowdata b.accent{color:#c99aff}
+/* Contacts: DISCOVER / ADVERTISE action bar (animated), status, node list */
+.contacts{display:flex;flex-direction:column}
+.cbar{display:flex;align-items:center;gap:1.1cqw;height:5.5cqw;padding:0 1.4cqw;flex:none;border-bottom:1px solid #2f2540;background:#0c0a15cc}
+.act{position:relative;display:flex;align-items:center;gap:1.1cqw;width:17.6cqw;height:3.75cqw;padding:0 1.2cqw;border:1px solid #9a6be8;border-radius:10px;background:#1b1230;color:#f0e8ff;font:500 1.65cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.1em;white-space:nowrap;cursor:pointer;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .2s,border-color .2s,box-shadow .2s}
+.act:hover{background:#24183d}.act:active{background:#3b2368}
+.act svg{width:2.6cqw;height:2.6cqw;flex:none;overflow:visible}
+.act .core{fill:#e2ccff;animation:breathe 2.4s ease-in-out infinite}
+.act .halo,.act .wave{fill:none;stroke:#c99aff;stroke-width:1.6;stroke-linecap:round}
+.act .halo{opacity:.35}.act .halo.far{opacity:.2}
+.act .mast{stroke:#d9c4ff;stroke-width:2;stroke-linecap:round}
+@keyframes breathe{0%,100%{opacity:.6}50%{opacity:1}}
+.act.running{border-color:#e2ccff;background:#2c1a4c;box-shadow:0 0 18px #9a5dff70}
+.act.running .core{animation:none;opacity:1}
+.act .ring{fill:none;stroke:#c99aff;stroke-width:1.8;opacity:0;transform-box:fill-box;transform-origin:center}
+.discover.running .halo{opacity:0}
+.discover.running .ring{animation:sonar 1.5s ease-out infinite}
+.discover.running .ring:nth-of-type(2){animation-delay:.5s}.discover.running .ring:nth-of-type(3){animation-delay:1s}
+@keyframes sonar{0%{transform:scale(.25);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+.act .wave{transform-box:view-box;transform-origin:12px 9px}
+.advertise.running .wave{animation:wave 1.1s ease-out infinite}
+.advertise.running .wave.w2{animation-delay:.55s}
+@keyframes wave{0%{transform:scale(.6);opacity:.95}100%{transform:scale(1.7);opacity:0}}
+.act.flash::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#c99aff;animation:flash .9s ease-out forwards;pointer-events:none}
+@keyframes flash{from{opacity:.36}to{opacity:0}}
+.act.failed{border-color:#ff9aa6}
+.cstatus{display:flex;flex-direction:column;gap:.35cqw;margin-left:.6cqw;min-width:0;font-size:.86cqw;color:#b4a7c8;letter-spacing:.04em}
+.cstatus span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nodelist{position:relative;flex:1;min-height:0;overflow-y:auto;padding:.2cqw 0}
+.node{display:grid;grid-template-columns:3cqw minmax(0,1fr) auto;align-items:center;gap:1.3cqw;height:4.55cqw;padding:0 1.7cqw;border-bottom:1px solid #251d33}
+.node .nb{display:grid;place-items:center;width:3cqw;height:3cqw;border:1px solid #6f55a0;border-radius:8px;background:#1a1226;color:#d9c4ff;font-size:.86cqw}
+.node .nb.chat{border-radius:50%}.node.near .nb{border-color:#c99aff}
+.node .who{display:flex;flex-direction:column;gap:.25cqw;min-width:0}
+.node .name{font:500 1.6cqw "Rajdhani","Arial Narrow",sans-serif;color:#efe6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .info{font-size:.86cqw;color:#9d96b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .near{display:flex;flex-direction:column;align-items:flex-end;gap:.35cqw;font-size:.82cqw;color:#c9a8ff}
+.node .near b{font-weight:400;padding:.2cqw .7cqw;border-radius:99px;background:#5b31a8;color:#f3efff;letter-spacing:.06em;animation:menuIn .25s ease-out}
+.rowdata .adv{display:inline-flex;align-items:center;gap:.4cqw;margin-left:.8cqw;padding:.15cqw .65cqw;border:1px solid #9a6be8;border-radius:6px;background:#1b1230;color:#e2ccff;font:inherit;font-size:.82cqw;letter-spacing:.06em;cursor:pointer}
+.rowdata .adv:hover{background:#2a1c44}.rowdata .adv.running{border-color:#e2ccff;background:#3b2368}
+.rowdata .adv svg{width:1cqw;height:1cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;color:#9d96b3;font-size:1cqw;letter-spacing:.08em;text-align:center;padding:0 10%}
 .placeholder strong{font:600 1.9cqw "Rajdhani","Arial Narrow",sans-serif;color:#c4a1ff;letter-spacing:.12em}
 /* Scrollbars in the CORE5 style: thin violet thumb on a dark rail.
@@ -545,9 +584,10 @@ hist.addEventListener('contextmenu', e => {
   e.preventDefault(); cancelPress(); openMenu(msgEl);
 });
 document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.contains(e.target) && !e.target.closest('.msg.selected')) closeMenu(); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); } });
 /* A touch anywhere outside the conversation menu closes it (the scrim only covers the list). */
 document.addEventListener('pointerdown', e => { if (convMenuId !== null && !e.target.closest('#convmenu')) closeConvMenu(); }, true);
+document.addEventListener('pointerdown', e => { if (el('advmenu')?.classList.contains('open') && !e.target.closest('#advmenu') && !e.target.closest('#advertise')) closeAdvMenu(); }, true);
 menuEl.addEventListener('click', e => {
   if (!e.target.closest('[data-act="resend"]')) return;
   const c = conversations.find(x => x.id === openId), m = c && findMsg(c, menuId); closeMenu();
@@ -585,7 +625,121 @@ el('composer').addEventListener('submit', e => { e.preventDefault(); sendDraft()
 el('back').addEventListener('click', closeChat);
 el('history').addEventListener('pointerdown', e => { if (!e.target.closest('.msg.out.failed')) closeKeyboard(); });
 
-const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','il y a 7 min']];
+const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','7 min','advert']];
+
+/* ---- Contacts: DISCOVER and ADVERTISE ------------------------------------
+ * DISCOVER sends a zero-hop discovery request (MeshCore CONTROL packet):
+ * nodes in direct range reply (here: repeaters, rooms, sensors). ADVERTISE
+ * sends this node's advert: tap = zero-hop (protocol default), long press or
+ * right click = choice with flood (relayed by repeaters, more airtime). */
+const nodes = [
+  {name:'Relais Crête', badge:'R', kind:'RÉPÉTEUR', rssi:-103, snr:8.5, age:'1 min', replies:true},
+  {name:'Portable Alpha', badge:'P', kind:'COMPAGNON', rssi:-94, snr:6.0, age:'2 min', chat:true},
+  {name:'Salon Atelier', badge:'S', kind:'SALON', rssi:-87, snr:5.2, age:'12 min', replies:true},
+  {name:'Portable Bravo', badge:'P', kind:'COMPAGNON', rssi:-112, snr:1.5, age:'25 min', chat:true},
+  {name:'Capteur Rivière', badge:'CA', kind:'CAPTEUR', rssi:-110, snr:2.5, age:'35 min', replies:true},
+  {name:'Base Atelier', badge:'B', kind:'COMPAGNON', rssi:-99, snr:4.0, age:'2 h', chat:true}];
+const discovery = {state:'idle', replies:new Map(), timers:[]};
+const advert = {state:'idle', scope:null, at:'7 min'};
+const SONAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="halo far" cx="12" cy="12" r="10"/><circle class="halo" cx="12" cy="12" r="6"/>' +
+  '<circle class="ring" cx="12" cy="12" r="6"/><circle class="ring" cx="12" cy="12" r="6"/><circle class="ring" cx="12" cy="12" r="6"/><circle class="core" cx="12" cy="12" r="2.6"/></svg>';
+const ANTENNA_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="wave" d="M7.8 4.8a6 6 0 0 0 0 8.4M16.2 4.8a6 6 0 0 1 0 8.4"/>' +
+  '<path class="wave w2" d="M7.8 4.8a6 6 0 0 0 0 8.4M16.2 4.8a6 6 0 0 1 0 8.4"/><line class="mast" x1="12" y1="9" x2="12" y2="21"/><circle class="core" cx="12" cy="9" r="2.4"/></svg>';
+const SMALL_ANTENNA = '<svg viewBox="0 0 24 24"><path d="M7 5a7 7 0 0 0 0 9M17 5a7 7 0 0 1 0 9"/><line x1="12" y1="9" x2="12" y2="21"/></svg>';
+let advPress = null, advSuppress = false;
+
+function discoveryText() {
+  const n = discovery.replies.size;
+  if (discovery.state === 'running') return `Découverte en cours… ${n} réponse${n > 1 ? 's' : ''}`;
+  if (discovery.state === 'done') return `${n} nœud${n > 1 ? 's' : ''} à portée directe • à l’instant`;
+  return 'Discover : cherche les nœuds à portée directe';
+}
+function advertText() {
+  if (advert.state === 'running') return 'Annonce en cours…';
+  if (advert.scope) return `Dernière annonce à l’instant • ${advert.scope === 'flood' ? 'flood' : '0 saut'}`;
+  return `Dernière annonce il y a ${advert.at}`;
+}
+function homeAdvertText() {
+  if (advert.state === 'running') return 'en cours…';
+  return advert.scope ? `< 1 min · ${advert.scope === 'flood' ? 'flood' : '0 saut'}` : advert.at;
+}
+function renderContacts() {
+  const lower = el('lower');
+  lower.className = 'bottom-grid single';
+  lower.innerHTML = `<section class="module contacts"><div class="cbar">` +
+    `<button type="button" class="act discover" id="discover" aria-label="Discover : chercher les nœuds à portée directe">${SONAR_SVG}<span>DISCOVER</span></button>` +
+    `<button type="button" class="act advertise" id="advertise" aria-label="Advertise : annoncer ce nœud (appui long : flood)">${ANTENNA_SVG}<span>ADVERTISE</span></button>` +
+    `<div class="cstatus mono"><span id="dstat"></span><span id="astat"></span></div></div>` +
+    `<div class="nodelist" id="nodelist"></div><div class="convscrim" id="advscrim"></div>` +
+    `<div class="msgmenu convmenu" id="advmenu" role="menu" aria-label="Portée de l’annonce">` +
+    `<button type="button" role="menuitem" data-scope="zero">${SMALL_ANTENNA}À proximité • 0 saut</button>` +
+    `<button type="button" role="menuitem" data-scope="flood"><svg viewBox="0 0 24 24"><path d="M4 7h4l8 10h4M4 17h4l2.5-3M14 10l2-3h4M17 4l3 3-3 3M17 14l3 3-3 3"/></svg>Tout le réseau • flood</button>` +
+    `<div class="hint mono">Le flood est relayé par les répéteurs et occupe davantage le canal.</div></div></section>`;
+  const discover = el('discover'), adv = el('advertise');
+  discover.addEventListener('click', startDiscovery);
+  adv.addEventListener('click', () => { if (advSuppress) { advSuppress = false; return; } startAdvert('zero'); });
+  adv.addEventListener('contextmenu', e => { e.preventDefault(); cancelAdvPress(); openAdvMenu(); });
+  adv.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    advSuppress = false; cancelAdvPress();
+    advPress = {x:e.clientX, y:e.clientY, timer:setTimeout(() => { advPress = null; advSuppress = true; openAdvMenu(); }, 500)};
+  });
+  adv.addEventListener('pointermove', e => { if (advPress && Math.hypot(e.clientX - advPress.x, e.clientY - advPress.y) > 10) cancelAdvPress(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => adv.addEventListener(t, cancelAdvPress));
+  el('advscrim').addEventListener('pointerdown', closeAdvMenu);
+  el('advmenu').addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) startAdvert(b.dataset.scope); });
+  refreshContacts();
+}
+function cancelAdvPress() { if (advPress) { clearTimeout(advPress.timer); advPress = null; } }
+function openAdvMenu() {
+  const menu = el('advmenu'); if (!menu) return;
+  const box = menu.parentElement.getBoundingClientRect(), b = el('advertise').getBoundingClientRect();
+  el('advscrim').classList.add('open'); menu.classList.add('open');
+  menu.style.left = (b.left - box.left) + 'px'; menu.style.top = (b.bottom - box.top + 6) + 'px';
+  menu.querySelector('button').focus({preventScroll:true});
+}
+function closeAdvMenu() { const m = el('advmenu'); if (m) { m.classList.remove('open'); el('advscrim').classList.remove('open'); } }
+function flash(button) { if (!button) return; button.classList.remove('flash'); void button.offsetWidth; button.classList.add('flash'); }
+function refreshContacts() {
+  if (el('dstat')) { el('dstat').textContent = discoveryText(); el('astat').textContent = advertText(); }
+  el('discover')?.classList.toggle('running', discovery.state === 'running');
+  el('advertise')?.classList.toggle('running', advert.state === 'running');
+  const list = el('nodelist');
+  if (list) {
+    const order = nodes.slice().sort((a, b) => {
+      const ra = discovery.replies.get(a.name), rb = discovery.replies.get(b.name);
+      if (!!ra !== !!rb) return ra ? -1 : 1;
+      return ra ? rb - ra : 0;
+    });
+    list.innerHTML = order.map(n => {
+      const snr = discovery.replies.get(n.name);
+      return `<div class="node${snr !== undefined ? ' near' : ''}"><span class="nb${n.chat ? ' chat' : ''}">${n.badge}</span>` +
+        `<div class="who"><span class="name">${esc(n.name)}</span><span class="info mono">${n.kind} • ${n.rssi} dBm · ${(snr ?? n.snr).toFixed(1)} dB • ${snr !== undefined ? 'à l’instant' : 'il y a ' + n.age}</span></div>` +
+        (snr !== undefined ? `<div class="near mono"><b>À PORTÉE</b><span>SNR ${snr.toFixed(1)} dB</span></div>` : '<span></span>') + `</div>`;
+    }).join('') + `<div class="listnote mono">Discover : requête 0 saut, seuls les nœuds à portée directe répondent • données fictives</div>`;
+  }
+  const home = document.querySelector('.rowdata b.advert');
+  if (home) home.textContent = homeAdvertText();
+  const homeButton = el('homeAdvert');
+  if (homeButton) { homeButton.classList.toggle('running', advert.state === 'running'); homeButton.lastChild.textContent = advert.state === 'running' ? ' EN COURS…' : ' ANNONCER'; }
+}
+function startDiscovery() {
+  closeAdvMenu();
+  if (discovery.state === 'running') return;
+  discovery.state = 'running'; discovery.replies = new Map();
+  discovery.timers.forEach(clearTimeout); discovery.timers = [];
+  nodes.filter(n => n.replies).forEach((n, i) => discovery.timers.push(setTimeout(() => {
+    discovery.replies.set(n.name, Math.round((n.snr + (i % 2 ? -0.4 : 0.6)) * 10) / 10); refreshContacts();
+  }, 350 * (i + 1))));
+  discovery.timers.push(setTimeout(() => { discovery.state = 'done'; refreshContacts(); flash(el('discover')); }, 3000));
+  refreshContacts();
+}
+function startAdvert(scope) {
+  closeAdvMenu();
+  if (advert.state === 'running') return;
+  advert.state = 'running'; refreshContacts();
+  setTimeout(() => { advert.state = 'idle'; advert.scope = scope; refreshContacts(); flash(el('advertise')); }, 600);
+}
 
 function show(page) {
   active = page;
@@ -606,9 +760,14 @@ function show(page) {
     lower.innerHTML =
       `<section class="module"><div class="module-header"><span>[ VECTOR FIELD / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>${radarSvg()}</section>` +
       `<section class="module"><div class="module-header"><span>RÉSEAU</span><span>SIMULATION</span></div><div class="stack">` +
-      network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><b class="${c || ''}">${v}</b></div>`).join('') + `</div></section>`;
+      network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><span><b class="${c || ''}">${c === 'advert' ? homeAdvertText() : v}</b>` +
+        (c === 'advert' ? `<button type="button" class="adv${advert.state === 'running' ? ' running' : ''}" id="homeAdvert" aria-label="Annoncer ce nœud (0 saut)">${SMALL_ANTENNA} ANNONCER</button>` : '') +
+        `</span></div>`).join('') + `</div></section>`;
+    el('homeAdvert').addEventListener('click', () => startAdvert('zero'));
     fillRadar();
     syncSweep();
+  } else if (page === 'contacts') {
+    renderContacts();
   } else if (d.list) {
     renderList();
     cards.querySelectorAll('.metric').forEach((m, i) => m.addEventListener('click', () => { filter = ['channels', 'dm', 'rooms'][i]; renderList(); }));

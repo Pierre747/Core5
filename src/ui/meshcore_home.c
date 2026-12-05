@@ -10,7 +10,11 @@
 /* Network panel: owned by its info panel object, freed with it. */
 typedef struct {
     lv_obj_t *values[ROWS];
-    lv_obj_t *tag; /* "SIMULATION" */
+    lv_obj_t *tag;       /* "SIMULATION" */
+    lv_obj_t *advertise; /* shortcut on the last advert row */
+    meshcore_model_t *model; /* borrowed, for the shortcut */
+    meshcore_action_state_t shown; /* advert state applied to the shortcut */
+    bool compact;
 } panel_t;
 
 lv_obj_t *meshcore_home_get_radar(lv_obj_t *home) { return meshcore_workspace_radar(home); }
@@ -82,10 +86,32 @@ void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE
     else
         snprintf(out[2], MESHCORE_HOME_TEXT_SIZE, "%u", unread);
     uint32_t advert;
-    if (meshcore_model_self_advert(m, &advert))
-        meshcore_home_format_age(now - advert, out[3]);
-    else
+    meshcore_advert_scope_t scope;
+    meshcore_action_state_t state = meshcore_model_advert_state(m);
+    if (state == MESHCORE_ACTION_QUEUED || state == MESHCORE_ACTION_RUNNING) {
+        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "en cours…");
+    } else if (state == MESHCORE_ACTION_FAILED) {
+        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "échec");
+    } else if (meshcore_model_self_advert(m, &advert)) {
+        /* Short age, as on the last signal row: room for the shortcut. */
+        char age[MESHCORE_HOME_TEXT_SIZE];
+        uint32_t minutes = (now - advert) / 60000U;
+        if (minutes == 0)
+            snprintf(age, sizeof(age), "< 1 min");
+        else if (minutes < 60U)
+            snprintf(age, sizeof(age), "%lu min", (unsigned long)minutes);
+        else if (minutes < 24U * 60U)
+            snprintf(age, sizeof(age), "%lu h", (unsigned long)(minutes / 60U));
+        else
+            snprintf(age, sizeof(age), "%lu j", (unsigned long)(minutes / (24U * 60U)));
+        if (meshcore_model_self_advert_scope(m, &scope))
+            snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "%.40s · %s", age,
+                     scope == MESHCORE_ADVERT_FLOOD ? "flood" : "0 saut");
+        else
+            snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "%s", age);
+    } else {
         snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "jamais");
+    }
 }
 
 void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
@@ -95,6 +121,11 @@ void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
         return;
     char texts[ROWS][MESHCORE_HOME_TEXT_SIZE];
     meshcore_home_network_texts(model, texts);
+    if (p->compact) { /* narrow row: the age only, without the advert scope */
+        char *scope = strstr(texts[ROWS - 1U], " · ");
+        if (scope != NULL)
+            *scope = '\0';
+    }
     for (unsigned int i = 0; i < ROWS; ++i)
         if (strcmp(lv_label_get_text(p->values[i]), texts[i]) != 0)
             lv_label_set_text(p->values[i], texts[i]); /* copied by LVGL */
@@ -106,6 +137,37 @@ void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
     bool hidden = !meshcore_model_is_simulated(model);
     if (lv_obj_is_hidden(p->tag) != hidden)
         lv_obj_set_hidden(p->tag, hidden);
+    /* Advert shortcut: lit while the advert is on air, restyled on change. */
+    meshcore_action_state_t state = meshcore_model_advert_state(model);
+    bool busy = state == MESHCORE_ACTION_QUEUED || state == MESHCORE_ACTION_RUNNING;
+    if (state != p->shown) {
+        p->shown = state;
+        lv_obj_set_style_border_color(p->advertise, lv_color_hex(busy ? 0xE2CCFF : 0x9A6BE8), 0);
+        lv_obj_set_style_bg_color(p->advertise, lv_color_hex(busy ? 0x3B2368 : 0x1B1230), 0);
+        lv_label_set_text(lv_obj_get_child(p->advertise, 0), p->compact ? LV_SYMBOL_WIFI
+                                                             : busy      ? LV_SYMBOL_WIFI " EN COURS…"
+                                                                         : LV_SYMBOL_WIFI " ANNONCER");
+    }
+    lv_obj_set_state(p->advertise, LV_STATE_DISABLED, model == NULL || p->model == NULL);
+}
+
+bool meshcore_home_bind_model(lv_obj_t *home, meshcore_model_t *model)
+{
+    panel_t *p = panel_of(home);
+    if (!p)
+        return false;
+    p->model = model;
+    meshcore_home_update(home, model);
+    return true;
+}
+
+/* Zero-hop: the protocol default, direct range only. Flood is offered by a
+ * long press on ADVERTISE in Contacts. */
+static void advertise_clicked(lv_event_t *e)
+{
+    panel_t *p = lv_event_get_user_data(e);
+    if (p->model != NULL && !meshcore_model_request_advert(p->model, MESHCORE_ADVERT_ZERO_HOP))
+        LV_LOG_INFO("Advert already queued or running");
 }
 static void module(lv_obj_t *obj)
 {
@@ -185,12 +247,48 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
         lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(row, 1, 0);
         lv_obj_set_style_border_color(row, lv_color_hex(0x302536), 0);
-        lv_obj_t *name = text(row, names[i], 0xB0A4BD), *val = text(row, "—", 0xDECAFF);
+        lv_obj_t *name = text(row, names[i], 0xB0A4BD);
+        /* The last advert row holds the value and the ANNONCER shortcut. */
+        lv_obj_t *holder = i == ROWS - 1U ? meshcore_ui_panel(row) : row;
+        lv_obj_t *val = holder ? text(holder, "—", 0xDECAFF) : NULL;
         if (!name || !val)
             goto fail;
         panel->values[i] = val;
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 0, 0);
-        lv_obj_align(val, LV_ALIGN_RIGHT_MID, 0, 0);
+        if (holder == row) {
+            lv_obj_align(val, LV_ALIGN_RIGHT_MID, 0, 0);
+            continue;
+        }
+        lv_obj_set_size(holder, LV_SIZE_CONTENT, lv_pct(100));
+        lv_obj_set_flex_flow(holder, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(holder, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(holder, compact ? 4 : 10, 0);
+        lv_obj_align(holder, LV_ALIGN_RIGHT_MID, 0, 0);
+        lv_obj_t *button = lv_obj_create(holder);
+        lv_obj_t *label = button ? lv_label_create(button) : NULL;
+        if (!label || !lv_obj_add_event_cb(button, advertise_clicked, LV_EVENT_CLICKED, panel))
+            goto fail;
+        meshcore_ui_surface(button);
+        lv_obj_set_clickable(button, true);
+        lv_obj_set_size(button, LV_SIZE_CONTENT, compact ? 14 : 22);
+        lv_obj_set_ext_click_area(button, compact ? 6 : 10); /* finger-sized target */
+        lv_obj_set_style_pad_hor(button, compact ? 4 : 9, 0);
+        lv_obj_set_style_radius(button, 6, 0);
+        lv_obj_set_style_border_width(button, 1, 0);
+        lv_obj_set_style_border_color(button, lv_color_hex(0x9A6BE8), 0);
+        lv_obj_set_style_bg_color(button, lv_color_hex(0x1B1230), 0);
+        lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(button, lv_color_hex(0x5B31A8), LV_STATE_PRESSED);
+        lv_obj_set_style_opa(button, 110, LV_STATE_DISABLED);
+        /* Compact layout: the antenna icon alone, the word does not fit. */
+        lv_label_set_text(label, compact ? LV_SYMBOL_WIFI : LV_SYMBOL_WIFI " ANNONCER");
+        lv_obj_set_style_text_font(label, meshcore_typography_status(), 0);
+        lv_obj_set_style_text_color(label, lv_color_hex(0xE2CCFF), 0);
+        lv_obj_center(label);
+        panel->advertise = button;
+        panel->shown = MESHCORE_ACTION_IDLE;
+        panel->compact = compact;
+        lv_obj_set_state(button, LV_STATE_DISABLED, true);
     }
     lv_obj_update_layout(home);
     return home;

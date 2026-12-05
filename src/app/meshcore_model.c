@@ -383,12 +383,120 @@ bool meshcore_model_set_time(meshcore_model_t *m, uint32_t now_ms)
     return true;
 }
 
+static bool busy(meshcore_action_state_t state)
+{
+    return state == MESHCORE_ACTION_QUEUED || state == MESHCORE_ACTION_RUNNING;
+}
+
+bool meshcore_model_request_advert(meshcore_model_t *m, meshcore_advert_scope_t scope)
+{
+    if (!writable(m) || busy(m->advert_state) || (scope != MESHCORE_ADVERT_ZERO_HOP && scope != MESHCORE_ADVERT_FLOOD))
+        return false;
+    m->advert_state = MESHCORE_ACTION_QUEUED;
+    m->advert_scope = scope;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_advert(meshcore_model_t *m, meshcore_advert_scope_t *scope)
+{
+    if (!writable(m) || m->advert_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->advert_state = MESHCORE_ACTION_RUNNING;
+    if (scope != NULL)
+        *scope = m->advert_scope;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_advert_result(meshcore_model_t *m, bool sent, uint32_t now_ms)
+{
+    if (!writable(m) || m->advert_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    m->advert_state = sent ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    if (sent) {
+        m->self_advert_ms = now_ms;
+        m->has_self_advert = true;
+        m->self_advert_scope = m->advert_scope;
+        m->has_self_advert_scope = true;
+    }
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_request_discovery(meshcore_model_t *m)
+{
+    if (!writable(m) || busy(m->discovery_state))
+        return false;
+    m->discovery_state = MESHCORE_ACTION_QUEUED;
+    memset(m->discovered, 0, sizeof(m->discovered));
+    m->discovered_count = 0;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_discovery(meshcore_model_t *m, uint32_t now_ms)
+{
+    if (!writable(m) || m->discovery_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->discovery_state = MESHCORE_ACTION_RUNNING;
+    m->discovery_started_ms = now_ms;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_discovery_reply(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                    const char *name, meshcore_node_type_t type, int snr_tenth_db, uint32_t now_ms)
+{
+    if (!writable(m) || m->discovery_state != MESHCORE_ACTION_RUNNING || key == NULL || !key_valid(key) ||
+        (name != NULL && !meshcore_model_name_valid(name)) || type < MESHCORE_NODE_UNKNOWN ||
+        type > MESHCORE_NODE_SENSOR || snr_tenth_db < INT16_MIN || snr_tenth_db > INT16_MAX)
+        return false;
+    meshcore_discovered_t *d = NULL;
+    for (size_t i = 0; i < m->discovered_count && d == NULL; ++i)
+        if (memcmp(m->discovered[i].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            d = &m->discovered[i];
+    if (d == NULL) {
+        if (m->discovered_count >= MESHCORE_MODEL_MAX_DISCOVERED)
+            return false;
+        d = &m->discovered[m->discovered_count++];
+        memcpy(d->key, key, MESHCORE_MODEL_KEY_PREFIX);
+    }
+    if (name != NULL && name[0] != '\0')
+        memcpy(d->name, name, strlen(name) + 1U);
+    d->type = type;
+    d->snr_tenth_db = (int16_t)snr_tenth_db;
+    d->time_ms = now_ms;
+    /* A reply is a packet received just now: a known node is heard again. */
+    size_t i = node_index(m, key);
+    if (i < m->node_count) {
+        m->nodes[i].last_heard_ms = now_ms;
+        m->nodes[i].snr_tenth_db = (int16_t)snr_tenth_db;
+        m->heard_order[i] = ++m->heard_counter;
+    }
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_end_discovery(meshcore_model_t *m, bool completed, uint32_t now_ms)
+{
+    (void)now_ms;
+    if (!writable(m) || m->discovery_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    m->discovery_state = completed ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    if (completed)
+        m->has_discovery = true;
+    notify(m);
+    return true;
+}
+
 bool meshcore_model_set_self_advert(meshcore_model_t *m, uint32_t time_ms)
 {
     if (!writable(m))
         return false;
     m->self_advert_ms = time_ms;
     m->has_self_advert = true;
+    m->has_self_advert_scope = false; /* sent by the device itself: scope unknown */
     notify(m);
     return true;
 }
@@ -756,6 +864,43 @@ bool meshcore_model_now(const meshcore_model_t *m, uint32_t *now_ms)
         return false;
     *now_ms = m->now_ms;
     return true;
+}
+
+bool meshcore_model_self_advert_scope(const meshcore_model_t *m, meshcore_advert_scope_t *scope)
+{
+    if (m == NULL || !m->has_self_advert_scope || scope == NULL)
+        return false;
+    *scope = m->self_advert_scope;
+    return true;
+}
+meshcore_action_state_t meshcore_model_advert_state(const meshcore_model_t *m)
+{
+    return m ? m->advert_state : MESHCORE_ACTION_IDLE;
+}
+meshcore_action_state_t meshcore_model_discovery_state(const meshcore_model_t *m)
+{
+    return m ? m->discovery_state : MESHCORE_ACTION_IDLE;
+}
+bool meshcore_model_discovery_done(const meshcore_model_t *m, uint32_t *started_ms)
+{
+    if (m == NULL || !m->has_discovery)
+        return false;
+    if (started_ms != NULL)
+        *started_ms = m->discovery_started_ms;
+    return true;
+}
+size_t meshcore_model_discovered_count(const meshcore_model_t *m) { return m ? m->discovered_count : 0; }
+const meshcore_discovered_t *meshcore_model_discovered(const meshcore_model_t *m, size_t index)
+{
+    return m != NULL && index < m->discovered_count ? &m->discovered[index] : NULL;
+}
+const meshcore_discovered_t *meshcore_model_find_discovered(const meshcore_model_t *m,
+                                                            const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    for (size_t i = 0; m != NULL && key != NULL && i < m->discovered_count; ++i)
+        if (memcmp(m->discovered[i].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return &m->discovered[i];
+    return NULL;
 }
 
 bool meshcore_model_self_advert(const meshcore_model_t *m, uint32_t *time_ms)

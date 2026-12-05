@@ -24,6 +24,8 @@ bool meshcore_navigation_select(lv_obj_t * navigation, unsigned int index);
 lv_obj_t * meshcore_navigation_get_home(lv_obj_t * navigation);
 /* Messages screen handle (see meshcore_messages.h), NULL once deleted. */
 lv_obj_t * meshcore_navigation_get_messages(lv_obj_t * navigation);
+/* Contacts screen handle (see meshcore_contacts.h), NULL once deleted. */
+lv_obj_t * meshcore_navigation_get_contacts(lv_obj_t * navigation);
 /* Shows the model's device status (clock, Wi-Fi, battery) in the top bar.
  * The model is borrowed and must outlive the navigation, or be unbound with
  * NULL first. Without a model, values are shown as unknown. */

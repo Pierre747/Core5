@@ -329,10 +329,73 @@ static void transition(meshcore_sim_t *s)
     s->phase = PHASE_IDLE;
 }
 
+/* ---- Advert and discovery asked by the user ----------------------------- */
+
+static void take_actions(meshcore_sim_t *s)
+{
+    meshcore_advert_scope_t scope;
+    if (!s->advert_pending && meshcore_model_take_advert(s->model, &scope)) {
+        s->advert_pending = true;
+        s->advert_due_ms = s->clock_ms + MESHCORE_SIM_ADVERT_MS;
+    }
+    if (!s->discovery_running && meshcore_model_take_discovery(s->model, s->clock_ms)) {
+        s->discovery_running = true;
+        s->discovery_replies = 0;
+        s->discovery_next_ms = s->clock_ms + MESHCORE_SIM_REPLY_MS;
+        s->discovery_end_ms = s->clock_ms + MESHCORE_SIM_DISCOVERY_MS;
+    }
+}
+
+/* index-th node able to reply (repeater, room or sensor heard with a signal). */
+static const meshcore_node_t *replier(const meshcore_sim_t *s, uint8_t index)
+{
+    uint8_t found = 0;
+    for (size_t i = 0; i < meshcore_model_node_count(s->model); ++i) {
+        const meshcore_node_t *n = meshcore_model_node(s->model, i);
+        if (n->has_signal && (n->type == MESHCORE_NODE_REPEATER || n->type == MESHCORE_NODE_ROOM ||
+                              n->type == MESHCORE_NODE_SENSOR) && found++ == index)
+            return n;
+    }
+    return NULL;
+}
+
+static void process_actions(meshcore_sim_t *s)
+{
+    take_actions(s);
+    if (s->advert_pending && due(s->clock_ms, s->advert_due_ms)) {
+        s->advert_pending = false;
+        meshcore_model_advert_result(s->model, connected(s), s->clock_ms);
+    }
+    if (!s->discovery_running)
+        return;
+    if (!connected(s)) { /* nothing can be sent or heard */
+        s->discovery_running = false;
+        meshcore_model_end_discovery(s->model, false, s->clock_ms);
+        return;
+    }
+    while (due(s->clock_ms, s->discovery_next_ms) && !due(s->clock_ms, s->discovery_end_ms)) {
+        const meshcore_node_t *n = replier(s, s->discovery_replies);
+        if (n == NULL) {
+            s->discovery_next_ms = s->discovery_end_ms; /* everyone answered */
+            break;
+        }
+        /* SNR as heard here, with a small deterministic spread. */
+        int spread = (int)(mix(s->seed ^ s->discovery_replies ^ s->clock_ms) % 21U) - 10;
+        meshcore_model_discovery_reply(s->model, n->key, n->name, n->type, n->snr_tenth_db + spread, s->clock_ms);
+        ++s->discovery_replies;
+        s->discovery_next_ms += MESHCORE_SIM_REPLY_MS;
+    }
+    if (due(s->clock_ms, s->discovery_end_ms)) {
+        s->discovery_running = false;
+        meshcore_model_end_discovery(s->model, true, s->clock_ms);
+    }
+}
+
 static void process(meshcore_sim_t *s)
 {
     const profile_t *p = profile(s);
     process_outgoing(s);
+    process_actions(s);
     if (s->transition_pending && due(s->clock_ms, s->next_transition_ms))
         transition(s);
     if (s->failure_pending && due(s->clock_ms, s->failure_due_ms)) {
@@ -555,6 +618,7 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
     while (elapsed > 0) {
         /* Messages sent since the last call leave now, not after the step. */
         take_outgoing(s);
+        take_actions(s);
         /* Step to the nearest pending event, so long steps keep the order. */
         uint32_t step = elapsed;
         if (s->transition_pending)
@@ -569,6 +633,12 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
         for (uint8_t i = 0; i < s->outgoing_count; ++i)
             step = SIM_MIN(step, until(s->clock_ms, s->outgoing[i].transmitted ? s->outgoing[i].due_ms
                                                                                 : s->outgoing[i].tx_ms));
+        if (s->advert_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->advert_due_ms));
+        if (s->discovery_running) {
+            step = SIM_MIN(step, until(s->clock_ms, s->discovery_next_ms));
+            step = SIM_MIN(step, until(s->clock_ms, s->discovery_end_ms));
+        }
         s->clock_ms += step;
         elapsed -= step;
         meshcore_model_set_time(s->model, s->clock_ms); /* before events, so ages never go negative */

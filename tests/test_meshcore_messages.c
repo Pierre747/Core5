@@ -19,6 +19,25 @@ static void run(uint32_t elapsed)
     lv_timer_handler();
 }
 
+/* Label showing text, whole or cut with dots (one-line rows): LVGL rewrites
+ * the end of a cut label as "...". */
+static lv_obj_t *find_shown(lv_obj_t *root, const char *text)
+{
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char *shown = lv_label_get_text(root);
+        size_t n = strlen(shown);
+        if (strcmp(shown, text) == 0 ||
+            (n > 3 && strcmp(shown + n - 3, "...") == 0 && strncmp(shown, text, n - 3) == 0))
+            return root;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_shown(lv_obj_get_child(root, (int32_t)i), text);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
 static lv_obj_t *find_class(lv_obj_t *root, const lv_obj_class_t *cls)
 {
     if (lv_obj_check_type(root, cls))
@@ -180,15 +199,15 @@ static void test_screen(int32_t width, int32_t height)
           strcmp(card_value(workspace, 2), "1") == 0);
     CHECK(meshcore_workspace_card_selected(workspace) == 1);
     lv_obj_t *first = lv_obj_get_child(messages, 0);
-    CHECK(find_text(first, "Portable Alpha") && find_text(first, "Je te préviens quand je redescends.") &&
+    CHECK(find_text(first, "Portable Alpha") && find_shown(first, "Je te préviens quand je redescends.") &&
           find_text(first, "2"));
-    CHECK(find_text(lv_obj_get_child(messages, 1), "Vous : Merci, je vérifie la télémétrie."));
+    CHECK(find_shown(lv_obj_get_child(messages, 1), "Vous : Merci, je vérifie la télémétrie."));
     CHECK(find_text(messages, "Messages directs : accusé de réception à la livraison • données fictives"));
     /* Cards are filters. */
     lv_obj_send_event(meshcore_workspace_card(workspace, 0), LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.filter == MESHCORE_CONVERSATION_CHANNEL && snap.rows == 2);
     CHECK(meshcore_workspace_card_selected(workspace) == 0 && find_text(messages, "Bravo : Ici aussi, signal faible mais lisible.") == NULL);
-    CHECK(find_text(messages, "Portable Bravo : Ici aussi, signal faible mais lisible."));
+    CHECK(find_shown(messages, "Portable Bravo : Ici aussi, signal faible mais lisible."));
     meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_ROOM);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.rows == 1 && meshcore_workspace_card_selected(workspace) == 2);
     /* A model change that the list does not show rebuilds nothing. */

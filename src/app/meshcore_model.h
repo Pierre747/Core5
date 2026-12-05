@@ -29,6 +29,7 @@
 #define MESHCORE_MODEL_DIRECT_TEXT_MAX 158U
 #define MESHCORE_MODEL_MAX_CONVERSATIONS 10U
 #define MESHCORE_MODEL_MAX_MESSAGES 20U /* per conversation, oldest dropped */
+#define MESHCORE_MODEL_MAX_DISCOVERED 16U /* replies kept from the last discovery */
 /* Provisional UI thresholds for "recently heard" and "stale". */
 #define MESHCORE_MODEL_RECENT_MS (30UL * 60UL * 1000UL)
 #define MESHCORE_MODEL_STALE_MS (24UL * 60UL * 60UL * 1000UL)
@@ -158,6 +159,28 @@ typedef struct {
     uint8_t first, count;
 } meshcore_conversation_t;
 
+/* Advert of this node (CMD_SEND_SELF_ADVERT): zero-hop reaches the nodes in
+ * direct radio range only; flood is relayed by repeaters across the mesh and
+ * costs more airtime. */
+typedef enum { MESHCORE_ADVERT_ZERO_HOP, MESHCORE_ADVERT_FLOOD } meshcore_advert_scope_t;
+
+/* Life of a user action (advert, discovery). */
+typedef enum {
+    MESHCORE_ACTION_IDLE,    /* nothing asked, or the last request succeeded */
+    MESHCORE_ACTION_QUEUED,  /* asked, not yet taken by the provider */
+    MESHCORE_ACTION_RUNNING, /* taken: on air, or listening for replies */
+    MESHCORE_ACTION_FAILED   /* the last request failed (e.g. no radio module) */
+} meshcore_action_state_t;
+
+/* Reply to a discovery (zero-hop CONTROL request): a node in direct range. */
+typedef struct {
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+    char name[MESHCORE_MODEL_NAME_SIZE]; /* may be empty */
+    meshcore_node_type_t type;
+    int16_t snr_tenth_db; /* as received by this node */
+    uint32_t time_ms;
+} meshcore_discovered_t;
+
 typedef struct meshcore_model meshcore_model_t;
 /* Called synchronously after each change, with the new revision. */
 typedef void (*meshcore_model_listener_t)(const meshcore_model_t *model, void *user_data);
@@ -175,6 +198,14 @@ struct meshcore_model {
     bool has_now;
     uint32_t self_advert_ms;  /* last advert sent by this node */
     bool has_self_advert;
+    meshcore_advert_scope_t self_advert_scope; /* of the last advert asked by the user */
+    bool has_self_advert_scope;
+    meshcore_action_state_t advert_state, discovery_state;
+    meshcore_advert_scope_t advert_scope;      /* of the queued or running advert */
+    uint32_t discovery_started_ms;
+    bool has_discovery;                        /* a discovery has completed */
+    meshcore_discovered_t discovered[MESHCORE_MODEL_MAX_DISCOVERED];
+    size_t discovered_count;
     uint8_t channels;         /* configured channels, public one included */
     bool has_channels;
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
@@ -222,6 +253,22 @@ bool meshcore_model_heard_node(meshcore_model_t *model, const meshcore_node_t *n
 bool meshcore_model_set_time(meshcore_model_t *model, uint32_t now_ms);
 /* This node announced itself at time_ms. */
 bool meshcore_model_set_self_advert(meshcore_model_t *model, uint32_t time_ms);
+
+/* User actions. Requests are refused while the same action is queued or
+ * running. The provider takes them, then reports the outcome. */
+bool meshcore_model_request_advert(meshcore_model_t *model, meshcore_advert_scope_t scope);
+bool meshcore_model_take_advert(meshcore_model_t *model, meshcore_advert_scope_t *scope);
+/* Sent: records it as the last own advert (time and scope). */
+bool meshcore_model_advert_result(meshcore_model_t *model, bool sent, uint32_t now_ms);
+/* Starts a new discovery: the previous replies are forgotten. */
+bool meshcore_model_request_discovery(meshcore_model_t *model);
+bool meshcore_model_take_discovery(meshcore_model_t *model, uint32_t now_ms);
+/* A reply while running; name may be NULL or empty. A node replying again
+ * updates its entry. Refused when the list is full. A node already known is
+ * marked heard now, with this SNR (its RSSI is kept). */
+bool meshcore_model_discovery_reply(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                    const char *name, meshcore_node_type_t type, int snr_tenth_db, uint32_t now_ms);
+bool meshcore_model_end_discovery(meshcore_model_t *model, bool completed, uint32_t now_ms);
 /* Number of configured channels, public channel included. */
 bool meshcore_model_set_channel_count(meshcore_model_t *model, uint8_t channels);
 /* Marks every conversation as read. */
@@ -286,6 +333,18 @@ size_t meshcore_model_event_count(const meshcore_model_t *model);
 bool meshcore_model_now(const meshcore_model_t *model, uint32_t *now_ms);
 /* False if this node never announced itself. */
 bool meshcore_model_self_advert(const meshcore_model_t *model, uint32_t *time_ms);
+/* Scope of the last advert, when the user asked for it; false if none was,
+ * or if the device has advertised on its own since (set_self_advert). */
+bool meshcore_model_self_advert_scope(const meshcore_model_t *model, meshcore_advert_scope_t *scope);
+meshcore_action_state_t meshcore_model_advert_state(const meshcore_model_t *model);
+meshcore_action_state_t meshcore_model_discovery_state(const meshcore_model_t *model);
+/* True once a discovery has completed; started_ms of the last one (may be NULL). */
+bool meshcore_model_discovery_done(const meshcore_model_t *model, uint32_t *started_ms);
+size_t meshcore_model_discovered_count(const meshcore_model_t *model);
+const meshcore_discovered_t *meshcore_model_discovered(const meshcore_model_t *model, size_t index);
+/* Reply of this node in the last (or running) discovery, NULL if none. */
+const meshcore_discovered_t *meshcore_model_find_discovered(const meshcore_model_t *model,
+                                                            const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
 /* Unread messages over all conversations. */
 unsigned int meshcore_model_unread(const meshcore_model_t *model);
 size_t meshcore_model_conversation_count(const meshcore_model_t *model);

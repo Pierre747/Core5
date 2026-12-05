@@ -1,0 +1,216 @@
+/* Contacts screen: DISCOVER and ADVERTISE (animated), node list, advert
+ * scope menu, Home ANNONCER shortcut, failure without radio, lifetime. */
+#include "ui_test_helpers.h"
+#include "ui/meshcore_contacts.h"
+#include "ui/meshcore_navigation.h"
+#include "ui/meshcore_home.h"
+#include "app/meshcore_sim.h"
+#include <stdint.h>
+
+static uint32_t now;
+static uint32_t clock_now(void) { return now; }
+static meshcore_model_t model;
+static meshcore_sim_t sim;
+
+static void run(uint32_t elapsed)
+{
+    /* Small steps so LVGL timers see the time pass. */
+    for (uint32_t done = 0; done < elapsed;) {
+        uint32_t step = elapsed - done < 50U ? elapsed - done : 50U;
+        meshcore_sim_advance(&sim, step);
+        now += step;
+        done += step;
+        lv_timer_handler();
+    }
+}
+
+static lv_obj_t *button_of(lv_obj_t *root, const char *label)
+{
+    lv_obj_t *l = find_text(root, label);
+    return l ? lv_obj_get_parent(l) : NULL;
+}
+
+static void test_texts(void)
+{
+    char out[MESHCORE_CONTACTS_TEXT_SIZE];
+    meshcore_model_init(&model);
+    meshcore_contacts_discovery_text(&model, out);
+    CHECK(strcmp(out, "Discover : cherche les nœuds à portée directe") == 0);
+    meshcore_contacts_advert_text(&model, out);
+    CHECK(strcmp(out, "Advertise : annonce ce nœud (appui long : flood)") == 0);
+    CHECK(meshcore_model_set_time(&model, 600000));
+    CHECK(meshcore_model_request_discovery(&model) && meshcore_model_take_discovery(&model, 600000));
+    uint8_t a[MESHCORE_MODEL_KEY_PREFIX] = {1};
+    CHECK(meshcore_model_discovery_reply(&model, a, "Relais", MESHCORE_NODE_REPEATER, 40, 600100));
+    meshcore_contacts_discovery_text(&model, out);
+    CHECK(strcmp(out, "Découverte en cours… 1 réponse") == 0);
+    CHECK(meshcore_model_end_discovery(&model, true, 603000) && meshcore_model_set_time(&model, 600000 + 120000));
+    meshcore_contacts_discovery_text(&model, out);
+    CHECK(strcmp(out, "1 nœud à portée directe • il y a 2 min") == 0);
+    CHECK(meshcore_model_request_discovery(&model) && meshcore_model_take_discovery(&model, 720000));
+    CHECK(meshcore_model_end_discovery(&model, false, 720000));
+    meshcore_contacts_discovery_text(&model, out);
+    CHECK(strcmp(out, "Découverte impossible : vérifie le module radio") == 0);
+    meshcore_advert_scope_t scope;
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD) && meshcore_model_take_advert(&model, &scope));
+    meshcore_contacts_advert_text(&model, out);
+    CHECK(strcmp(out, "Annonce en cours…") == 0);
+    CHECK(meshcore_model_advert_result(&model, true, 720000));
+    meshcore_contacts_advert_text(&model, out);
+    CHECK(strcmp(out, "Dernière annonce à l'instant • flood") == 0);
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_ZERO_HOP) && meshcore_model_take_advert(&model, &scope));
+    CHECK(meshcore_model_advert_result(&model, false, 730000));
+    meshcore_contacts_advert_text(&model, out);
+    CHECK(strcmp(out, "Annonce impossible : vérifie le module radio") == 0);
+    char rows[4][MESHCORE_HOME_TEXT_SIZE];
+    meshcore_home_network_texts(&model, rows);
+    CHECK(strcmp(rows[3], "échec") == 0);
+}
+
+static void test_screen(int32_t width, int32_t height)
+{
+    lv_display_t *display = lv_display_create(width, height);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    unsigned int timers = timer_count();
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    lv_obj_t *contacts = meshcore_navigation_get_contacts(nav);
+    CHECK(nav && contacts);
+    lv_obj_t *discover = button_of(contacts, "DISCOVER"), *advertise = button_of(contacts, "ADVERTISE");
+    CHECK(discover && advertise && lv_obj_has_state(discover, LV_STATE_DISABLED)); /* no model yet */
+    meshcore_contacts_snapshot_t snap;
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == 0 && !snap.animating);
+
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 5));
+    CHECK(meshcore_navigation_bind_model(nav, &model));
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
+    lv_obj_update_layout(nav);
+    run(20);
+    CHECK(!lv_obj_has_state(discover, LV_STATE_DISABLED) && !lv_obj_has_state(advertise, LV_STATE_DISABLED));
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == meshcore_model_node_count(&model) && snap.in_range == 0);
+    CHECK(find_text(contacts, "Discover : requête 0 saut, seuls les nœuds à portée directe répondent • données fictives"));
+    lv_obj_t *bar = lv_obj_get_parent(discover);
+    check_inside(discover, bar);
+    check_inside(advertise, bar);
+    /* Compact layout: icon-only buttons (the labels would not fit). */
+    CHECK(lv_obj_is_hidden(find_text(discover, "DISCOVER")) == (width < 640));
+    CHECK(lv_obj_is_hidden(find_text(advertise, "ADVERTISE")) == (width < 640));
+    check_inside(bar, contacts);
+
+    /* DISCOVER: sonar while listening, replies first in the list, a flash at the end. */
+    lv_obj_send_event(discover, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_QUEUED);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.animating);
+    run(MESHCORE_SIM_REPLY_MS + 100U);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == 1);
+    CHECK(find_text(lv_obj_get_child(lv_obj_get_child(contacts, 1), 0), "À PORTÉE")); /* first row */
+    if (width >= 640)
+        CHECK(find_text(contacts, "Découverte en cours… 1 réponse"));
+    run(MESHCORE_SIM_DISCOVERY_MS);
+    size_t replies = meshcore_model_discovered_count(&model);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE && replies > 1);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == replies && snap.animating); /* flashing */
+    char expected[MESHCORE_CONTACTS_TEXT_SIZE];
+    meshcore_contacts_discovery_text(&model, expected);
+    CHECK(strstr(expected, "nœuds à portée directe") && find_text(contacts, expected));
+    run(1000);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating);
+
+    /* ADVERTISE: a tap is zero-hop. */
+    lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_QUEUED);
+    run(MESHCORE_SIM_ADVERT_MS + 100U);
+    meshcore_advert_scope_t scope = MESHCORE_ADVERT_FLOOD;
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
+    CHECK(find_text(contacts, "Dernière annonce à l'instant • 0 saut"));
+    /* Long press: the scope menu; the release after it sends nothing. */
+    lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(advertise, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.advert_menu);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    lv_obj_t *flood = button_of(contacts, LV_SYMBOL_SHUFFLE "  Tout le réseau • flood");
+    lv_obj_t *zero = button_of(contacts, LV_SYMBOL_WIFI "  À proximité • 0 saut");
+    CHECK(flood && zero && find_text(contacts, "Le flood est relayé par les répéteurs et occupe davantage le canal."));
+    lv_obj_update_layout(nav);
+    check_inside(lv_obj_get_parent(flood), contacts);
+    lv_obj_t *scrim = lv_obj_get_child(contacts, (int32_t)lv_obj_get_index(lv_obj_get_parent(flood)) - 1);
+    lv_obj_send_event(scrim, LV_EVENT_PRESSED, NULL); /* tap outside */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.advert_menu);
+    lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(flood, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.advert_menu);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_QUEUED);
+    lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL); /* busy: ignored */
+    run(MESHCORE_SIM_ADVERT_MS + 100U);
+    CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_FLOOD);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(find_text(contacts, "Dernière annonce à l'instant • flood"));
+    /* Leaving the tab closes the menu. */
+    lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.advert_menu);
+
+    /* Home: ANNONCER on the last advert row, zero-hop. */
+    lv_obj_t *home = meshcore_navigation_get_home(nav);
+    /* Compact layout: the antenna icon alone. */
+    lv_obj_t *shortcut = button_of(home, width < 640 ? LV_SYMBOL_WIFI : LV_SYMBOL_WIFI " ANNONCER");
+    CHECK(shortcut && !lv_obj_has_state(shortcut, LV_STATE_DISABLED) && !lv_obj_is_hidden(shortcut));
+    lv_obj_update_layout(nav);
+    check_inside(shortcut, lv_obj_get_parent(lv_obj_get_parent(shortcut)));
+    lv_obj_send_event(shortcut, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_QUEUED);
+    CHECK(find_text(home, "en cours…") && (width < 640 || find_text(home, LV_SYMBOL_WIFI " EN COURS…")));
+    run(MESHCORE_SIM_ADVERT_MS + 100U);
+    CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
+    CHECK(find_text(home, width < 640 ? "< 1 min" : "< 1 min · 0 saut") &&
+          find_text(home, width < 640 ? LV_SYMBOL_WIFI : LV_SYMBOL_WIFI " ANNONCER"));
+    /* The longest value and the shortcut stay clear of the row name. */
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD));
+    run(MESHCORE_SIM_ADVERT_MS + 100U);
+    CHECK(find_text(home, width < 640 ? "< 1 min" : "< 1 min · flood"));
+    lv_obj_update_layout(nav);
+    lv_obj_t *advert_row = lv_obj_get_parent(find_text(home, "DERNIÈRE ANNONCE"));
+    lv_area_t name_area, holder_area;
+    lv_obj_get_coords(lv_obj_get_child(advert_row, 0), &name_area);
+    lv_obj_get_coords(lv_obj_get_child(advert_row, 1), &holder_area);
+    CHECK(name_area.x2 < holder_area.x1);
+    check_inside(lv_obj_get_child(advert_row, 1), advert_row);
+
+    /* Without a radio module both actions fail, and say so. */
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
+    lv_obj_send_event(discover, LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL);
+    run(MESHCORE_SIM_ADVERT_MS + 100U);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_FAILED);
+    if (width >= 640)
+        CHECK(find_text(contacts, "Découverte impossible : vérifie le module radio") &&
+              find_text(contacts, "Annonce impossible : vérifie le module radio"));
+    CHECK(lv_color_eq(lv_obj_get_style_border_color(discover, 0), lv_color_hex(0xFF9AA6)));
+    run(1000);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating); /* a failure does not flash */
+
+    /* Unbinding disables the buttons; everything goes with the navigation. */
+    CHECK(meshcore_navigation_bind_model(nav, NULL));
+    CHECK(lv_obj_has_state(discover, LV_STATE_DISABLED) && lv_obj_has_state(shortcut, LV_STATE_DISABLED));
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == 0);
+    lv_obj_delete(nav);
+    CHECK(timer_count() == timers);
+    lv_display_delete(display);
+}
+
+int main(void)
+{
+    lv_init();
+    lv_tick_set_cb(clock_now);
+    test_texts();
+    test_screen(1280, 720);
+    test_screen(320, 480);
+    CHECK(lv_mem_test() == LV_RESULT_OK);
+    lv_deinit();
+    puts("Contacts: DISCOVER, ADVERTISE, scope menu, Home shortcut, failures and lifetime passed");
+    return EXIT_SUCCESS;
+}
