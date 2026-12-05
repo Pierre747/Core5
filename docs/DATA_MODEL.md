@@ -404,6 +404,17 @@ le dit et offre **ANNONCER** (annonce 0 saut) jusqu'à ce qu'elle parte.
 Quitter l'onglet ferme la feuille. Le simulateur enregistre le nom en 250 ms.
 Le bloc **Réseau** reste un emplacement pour les réglages radio à venir.
 
+## Carte
+
+La page Carte est une page « toile de fond » (`meshcore_workspace_set_backdrop`) :
+le corps de la page passe derrière le titre, l'identité et l'état du module, et
+les trois encadrés disparaissent. La carte (`src/ui/meshcore_map.c`) y dessine
+les tuiles hors ligne de la microSD (`src/app/meshcore_tiles.c`), un
+quadrillage de latitude et longitude, le réticule, l'échelle et les
+coordonnées, puis fond ses bords dans la page. La projection et la position
+par défaut sont dans `src/app/meshcore_geo.c`. Détails, format des tuiles et
+préparation sur PC : `docs/MAPS.md`.
+
 ## Indicateur du module radio
 
 Sur chaque page, l'ancien indicateur `SCAN ACTIVE` montre l'état de la liaison

@@ -90,8 +90,8 @@ static void check_navigation(int32_t width, int32_t height)
             CHECK(ws.card_count == (selected == MESHCORE_TAB_HOME ? 4U : 3U));
             check_tree(page);
             if(selected == MESHCORE_TAB_MAP) {
-                CHECK(find_text(page, "CARTE") != NULL);
-                CHECK(find_text(page, "Cartographie hors ligne\nÀ venir") != NULL);
+                CHECK(find_text(page, "CARTE") != NULL); /* the title, over the map */
+                CHECK(find_text(page, "Carte hors ligne absente • tuiles à copier dans /core5/maps de la microSD") != NULL);
             }
             if(selected == MESHCORE_TAB_SETTINGS) {
                 CHECK(find_text(page, "Identité du nœud") != NULL && find_text(page, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER") != NULL);

@@ -51,6 +51,9 @@ void meshcore_workspace_set_link(lv_obj_t *workspace, meshcore_link_state_t link
 /* Top-right line: "<node name> • MESHCORE", or "MESHCORE" when the name is
  * unknown (NULL, empty or invalid). */
 void meshcore_workspace_set_identity(lv_obj_t *workspace, const char *name);
+/* Backdrop page (the map): the body fills the whole page behind the titles,
+ * the module state and the header, and the cards are hidden. */
+void meshcore_workspace_set_backdrop(lv_obj_t *workspace, bool backdrop);
 /* Home cards: frequency (MHz), spreading factor, coding rate and bandwidth
  * (kHz) of the radio configuration; NULL shows "—". Other pages ignore it. */
 void meshcore_workspace_set_radio(lv_obj_t *workspace, const meshcore_radio_config_t *radio);

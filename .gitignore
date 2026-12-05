@@ -88,3 +88,6 @@ simulator.local.code-workspace
 !.vscode/launch.json
 !.vscode/tasks.json
 !.vscode/extensions.json
+
+# Simulated microSD card (offline map tiles, logs...): never committed
+/sdcard/

@@ -248,7 +248,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         if (i != 0) {
             lv_obj_t *body = meshcore_workspace_body(workspace);
             if (i == MESHCORE_TAB_MAP) {
-                if (!meshcore_map_create(body))
+                if (!meshcore_map_create(workspace))
                     goto fail;
             } else if (i == MESHCORE_TAB_SETTINGS) {
                 s->settings = meshcore_settings_create(workspace);

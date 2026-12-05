@@ -57,6 +57,12 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       à 15–30 cm sous éclairage intérieur ; contact ajouté par
       `CMD_ADD_UPDATE_CONTACT` visible ensuite dans l'appli ; canal rejoint
       par `CMD_SET_CHANNEL`. Caméra éteinte quand le viseur est fermé.
+- [ ] Carte : microSD montée (FAT32/exFAT) sous `/sdcard`, tuiles lues dans
+      `/core5/maps` ; cache de 32 tuiles en PSRAM (`MESHCORE_TILES_ALLOC` vers
+      `heap_caps_malloc(..., MALLOC_CAP_SPIRAM)`) ; déplacement fluide sur une
+      zone déjà en cache, temps de chargement d'une vue complète mesuré
+      (au-delà de ~150 ms : chargement en tâche de fond) ; zoom au pincement
+      avec `LV_USE_GESTURE_RECOGNITION` (désactivé dans le simulateur).
 - [ ] Suppression : canal vidé par `CMD_SET_CHANNEL` (nom vide, clé nulle)
       et absent après redémarrage ; DM et room retirés par
       `CMD_REMOVE_CONTACT`, absents de `CMD_GET_CONTACTS` ensuite.

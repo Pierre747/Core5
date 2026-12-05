@@ -28,6 +28,7 @@
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_sim_driver.h"
 #include "ui/meshcore_scanner.h"
+#include "ui/meshcore_map.h"
 #include <time.h>
 
 /*********************
@@ -72,6 +73,14 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
+  /* The microSD card of the Tab5 is a folder here: MESHCORE_SD, else
+   * ./sdcard (run from the repository). Offline map tiles in core5/maps. */
+  {
+    const char * sd = getenv("MESHCORE_SD");
+    char maps[256];
+    snprintf(maps, sizeof(maps), "%s/core5/maps", sd != NULL && sd[0] != '\0' ? sd : "sdcard");
+    meshcore_map_set_storage(maps);
+  }
   lv_obj_t * navigation = meshcore_navigation_create(lv_screen_active());
   if(navigation == NULL) {
     fprintf(stderr, "Failed to initialize MeshCore T5 screen\n");
