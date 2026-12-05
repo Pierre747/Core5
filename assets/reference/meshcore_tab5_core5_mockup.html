@@ -98,7 +98,11 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 /* Contacts: DISCOVER / ADVERTISE action bar (animated), status, node list */
 .contacts{display:flex;flex-direction:column}
 /* Header actions (Contacts): DISCOVER / ADVERTISE between the title and the module state */
-.head-actions{display:none;align-items:center;gap:1cqw;margin-left:auto;margin-right:2.4cqw}
+.head-actions{display:none;flex:none;align-items:center;gap:1cqw;margin-left:auto;margin-right:2.4cqw}
+.head-actions .act{flex:none}
+/* Not enough room on the title line: the icons alone stand for the actions. */
+.head-actions.icons .act{width:auto;padding:0 1.1cqw}
+.head-actions.icons .act span{display:none}
 .head-actions.on{display:flex}
 .enter .head-actions.on{animation:heroIn .55s ease .1s both}
 .cbar{display:flex;align-items:center;gap:2.4cqw;height:3.2cqw;padding:0 1.7cqw;flex:none;border-bottom:1px solid #2f2540;background:#0c0a15cc}
@@ -147,13 +151,15 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
  * The firmware will style LVGL's LV_PART_SCROLLBAR with the same values. */
 /* Standard properties only where ::-webkit-scrollbar is unsupported (Firefox):
  * in recent Chrome they would disable the custom style below. */
-@supports not selector(::-webkit-scrollbar){.history,.convlist{scrollbar-width:thin;scrollbar-color:#9a6be8 #150f20}}
-.history::-webkit-scrollbar,.convlist::-webkit-scrollbar{width:.55cqw;min-width:5px}
-.history::-webkit-scrollbar-track,.convlist::-webkit-scrollbar-track{background:#150f20;border-left:1px solid #2a2038;margin:.6cqw 0}
-.history::-webkit-scrollbar-thumb,.convlist::-webkit-scrollbar-thumb{border-radius:6px;background:linear-gradient(180deg,#c99aff,#7b4fd0);box-shadow:0 0 8px #a66bff88,inset 0 0 0 1px #e2ccff44}
-.history::-webkit-scrollbar-thumb:hover,.convlist::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#e2ccff,#9a6be8)}
-.history::-webkit-scrollbar-thumb:active,.convlist::-webkit-scrollbar-thumb:active{background:#e2ccff;box-shadow:0 0 12px #c99aff}
-.history::-webkit-scrollbar-button,.convlist::-webkit-scrollbar-button{display:none;height:0}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#9a6be8 #150f20}}
+/* Every scrolling area, present and future, gets the CORE5 style (project rule). */
+::-webkit-scrollbar{width:.55cqw;min-width:5px;height:.55cqw;min-height:5px}
+::-webkit-scrollbar-track{background:#150f20;border-left:1px solid #2a2038;margin:.6cqw 0}
+::-webkit-scrollbar-thumb{border-radius:6px;background:linear-gradient(180deg,#c99aff,#7b4fd0);box-shadow:0 0 8px #a66bff88,inset 0 0 0 1px #e2ccff44}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#e2ccff,#9a6be8)}
+::-webkit-scrollbar-thumb:active{background:#e2ccff;box-shadow:0 0 12px #c99aff}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-corner{background:transparent}
 /* Messages: cards as filters, conversation list, conversation view */
 .metric.filter{cursor:pointer;transition:border-color .2s,box-shadow .2s}
 .metric.filter:hover{border-color:#7a5ea3}
@@ -687,6 +693,7 @@ function renderContacts() {
   head.innerHTML =
     `<button type="button" class="act discover" id="discover" aria-label="Discover : chercher les nœuds à portée directe">${SONAR_SVG}<span>DISCOVER</span></button>` +
     `<button type="button" class="act advertise" id="advertise" aria-label="Advertise : annoncer ce nœud (appui long : flood)">${ANTENNA_SVG}<span>ADVERTISE</span></button>`;
+  fitHeader();
   el('advscrim')?.remove(); el('advmenu')?.remove();
   workspace.insertAdjacentHTML('beforeend', `<div class="convscrim" id="advscrim"></div>` +
     `<div class="msgmenu convmenu" id="advmenu" role="menu" aria-label="Portée de l’annonce">` +
@@ -708,6 +715,15 @@ function renderContacts() {
   el('advmenu').addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) startAdvert(b.dataset.scope); });
   refreshContacts();
 }
+/* Icon-only buttons when the title line cannot hold both labels. */
+function fitHeader() {
+  const head = el('headActions'); if (!head || !head.classList.contains('on')) return;
+  head.classList.remove('icons');
+  const title = el('title').getBoundingClientRect(), state = el('module').getBoundingClientRect(), box = head.getBoundingClientRect();
+  if (box.left < title.right + 8 || box.right > state.left - 8) head.classList.add('icons');
+}
+window.addEventListener('resize', fitHeader);
+document.fonts?.ready.then(fitHeader);
 function cancelAdvPress() { if (advPress) { clearTimeout(advPress.timer); advPress = null; } }
 function openAdvMenu() {
   const menu = el('advmenu'); if (!menu) return;
