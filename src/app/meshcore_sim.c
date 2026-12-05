@@ -353,7 +353,8 @@ static void take_actions(meshcore_sim_t *s)
         s->advert_pending = true;
         s->advert_due_ms = s->clock_ms + MESHCORE_SIM_ADVERT_MS;
     }
-    if (!s->discovery_running && meshcore_model_take_discovery(s->model, s->clock_ms)) {
+    /* Also while one runs: asked again, it starts over. */
+    if (meshcore_model_take_discovery(s->model, s->clock_ms)) {
         s->discovery_running = true;
         s->discovery_replies = 0;
         s->stranger_replied = false;

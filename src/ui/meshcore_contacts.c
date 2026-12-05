@@ -16,14 +16,27 @@
 #define WAVE_PERIOD_MS 1100U
 #define FLASH_MS 900U
 #define BREATH_PERIOD_MS 2400U
+/* Progress inside the button: 90 % at the expected duration, then slowly
+ * to 100 % at PROGRESS_CAP_MS at most; the end of the action completes it
+ * in PROGRESS_FINISH_MS, a failure fades it out in pink. */
+#define DISCOVER_EXPECTED_MS 3000U /* listening window of a discovery */
+#define ADVERT_EXPECTED_MS 1000U
+#define PROGRESS_CAP_MS 7000U
+#define PROGRESS_FINISH_MS 250U
+#define PROGRESS_FADE_MS 600U
 
 enum { DISCOVER, ADVERTISE, BUTTONS };
 
+typedef enum { PROGRESS_OFF, PROGRESS_RUNNING, PROGRESS_FINISHING, PROGRESS_FAILING } progress_phase_t;
+
 typedef struct {
-    lv_obj_t *button;
+    lv_obj_t *button, *percent;
     meshcore_action_state_t shown;  /* state last applied to the style */
     uint32_t flash_start;           /* lv_tick of the last success */
     bool flashing;
+    progress_phase_t progress;
+    uint32_t progress_start;        /* lv_tick: action started, or its end */
+    uint16_t progress_from;         /* permille when it ended */
 } action_button_t;
 
 /* Card order on the Contacts page: CLIENTS, RÉPÉTEURS, ROOMS. */
@@ -192,8 +205,83 @@ static void icon_center(lv_obj_t *button, bool compact, int32_t *cx, int32_t *cy
     *cy = (a.y1 + a.y2) / 2;
 }
 
+/* Progress while running, in permille: 900 at the expected duration, then
+ * slowly up to 1000 at PROGRESS_CAP_MS. */
+static uint16_t running_permille(uint32_t elapsed, uint32_t expected)
+{
+    if (elapsed <= expected)
+        return (uint16_t)(900U * elapsed / expected);
+    if (elapsed >= PROGRESS_CAP_MS)
+        return 1000;
+    return (uint16_t)(900U + 100U * (elapsed - expected) / (PROGRESS_CAP_MS - expected));
+}
+
+/* Current progress of a button, in permille (0 when none). */
+static uint16_t progress_of(const action_button_t *b, int which)
+{
+    uint32_t elapsed = lv_tick_elaps(b->progress_start);
+    switch (b->progress) {
+    case PROGRESS_RUNNING:
+        return running_permille(elapsed, which == DISCOVER ? DISCOVER_EXPECTED_MS : ADVERT_EXPECTED_MS);
+    case PROGRESS_FINISHING:
+        return elapsed >= PROGRESS_FINISH_MS
+                   ? 1000
+                   : (uint16_t)(b->progress_from + (1000U - b->progress_from) * elapsed / PROGRESS_FINISH_MS);
+    case PROGRESS_FAILING:
+        return b->progress_from;
+    case PROGRESS_OFF:
+        break;
+    }
+    return 0;
+}
+
+/* Fill from the left, a bright bar along the bottom. */
+static void draw_progress(lv_layer_t *layer, lv_obj_t *button, const action_button_t *b, int which)
+{
+    uint16_t permille = progress_of(b, which);
+    if (b->progress == PROGRESS_OFF || permille == 0)
+        return;
+    lv_opa_t fade = LV_OPA_COVER;
+    if (b->progress == PROGRESS_FAILING) {
+        uint32_t elapsed = lv_tick_elaps(b->progress_start);
+        fade = elapsed >= PROGRESS_FADE_MS ? 0 : (lv_opa_t)(255U - 255U * elapsed / PROGRESS_FADE_MS);
+    }
+    if (fade == 0)
+        return;
+    bool failed = b->progress == PROGRESS_FAILING;
+    lv_area_t a;
+    lv_obj_get_coords(button, &a);
+    int32_t inner = lv_area_get_width(&a) - 2;
+    int32_t width = inner * permille / 1000;
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 9;
+    d.bg_color = lv_color_hex(failed ? 0xFF9AA6 : 0x9A6BE8);
+    d.bg_opa = (lv_opa_t)(46U * fade / 255U);
+    lv_area_t fill = {a.x1 + 1, a.y1 + 1, a.x1 + width, a.y2 - 1};
+    if (width >= 2)
+        lv_draw_rect(layer, &d, &fill);
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 2;
+    d.bg_color = lv_color_hex(failed ? 0xFF9AA6 : 0xE2CCFF);
+    d.bg_grad.dir = LV_GRAD_DIR_HOR;
+    d.bg_grad.stops_count = 2;
+    d.bg_grad.stops[0].color = lv_color_hex(failed ? 0xFF6F86 : 0x7B4FD0);
+    d.bg_grad.stops[0].opa = fade;
+    d.bg_grad.stops[0].frac = 0;
+    d.bg_grad.stops[1].color = lv_color_hex(failed ? 0xFF9AA6 : 0xE2CCFF);
+    d.bg_grad.stops[1].opa = fade;
+    d.bg_grad.stops[1].frac = 255;
+    d.bg_opa = fade;
+    int32_t inset = 8, bar = LV_MAX(0, (lv_area_get_width(&a) - 2 * inset) * permille / 1000);
+    lv_area_t line = {a.x1 + inset, a.y2 - 5, a.x1 + inset + bar - 1, a.y2 - 3};
+    if (bar >= 2)
+        lv_draw_rect(layer, &d, &line);
+}
+
 /* Idle icons breathe slowly; running ones move: sonar rings for DISCOVER,
- * broadcast waves for ADVERTISE; a success flashes the whole button. */
+ * broadcast waves for ADVERTISE; a progress fills the button, and a
+ * success flashes it. */
 static void draw_button(lv_event_t *e)
 {
     contacts_t *s = lv_event_get_user_data(e);
@@ -204,6 +292,7 @@ static void draw_button(lv_event_t *e)
     int which = button == s->actions[DISCOVER].button ? DISCOVER : ADVERTISE;
     action_button_t *b = &s->actions[which];
     bool running = busy(action_state(s, which));
+    draw_progress(layer, button, b, which); /* under the icon */
     int32_t cx, cy;
     icon_center(button, s->compact, &cx, &cy);
     int32_t scale = s->compact ? 2 : 3; /* ring spacing */
@@ -271,7 +360,16 @@ static void style_button(contacts_t *s, int which)
     meshcore_action_state_t now = action_state(s, which);
     if (now == b->shown)
         return;
-    /* A running action that ends without failure flashes once. */
+    /* A running action that ends without failure completes its progress
+     * and flashes once; a failure fades the progress out in pink. */
+    if (!busy(b->shown) && busy(now)) {
+        b->progress = PROGRESS_RUNNING;
+        b->progress_start = lv_tick_get();
+    } else if (busy(b->shown) && !busy(now)) {
+        b->progress_from = progress_of(b, which);
+        b->progress = now == MESHCORE_ACTION_IDLE ? PROGRESS_FINISHING : PROGRESS_FAILING;
+        b->progress_start = lv_tick_get();
+    }
     if (busy(b->shown) && now == MESHCORE_ACTION_IDLE) {
         b->flashing = true;
         b->flash_start = lv_tick_get();
@@ -286,9 +384,31 @@ static void style_button(contacts_t *s, int which)
 static bool animating(const contacts_t *s)
 {
     for (int i = 0; i < BUTTONS; ++i)
-        if (s->model != NULL && (busy(action_state(s, i)) || s->actions[i].flashing))
+        if (s->model != NULL &&
+            (busy(action_state(s, i)) || s->actions[i].flashing || s->actions[i].progress != PROGRESS_OFF))
             return true;
     return false;
+}
+
+/* Ends a finished progress; shows the percentage (wide layout). */
+static void step_progress(action_button_t *b, int which)
+{
+    uint32_t elapsed = lv_tick_elaps(b->progress_start);
+    if ((b->progress == PROGRESS_FINISHING && elapsed >= PROGRESS_FINISH_MS + 300U) ||
+        (b->progress == PROGRESS_FAILING && elapsed >= PROGRESS_FADE_MS)) {
+        b->progress = PROGRESS_OFF;
+        lv_obj_invalidate(b->button);
+    }
+    if (b->percent == NULL)
+        return;
+    bool shown = b->progress == PROGRESS_RUNNING || b->progress == PROGRESS_FINISHING;
+    lv_obj_set_hidden(b->percent, !shown);
+    if (shown) {
+        char value[8];
+        snprintf(value, sizeof(value), "%u%%", (unsigned int)(progress_of(b, which) / 10U));
+        if (strcmp(lv_label_get_text(b->percent), value) != 0)
+            lv_label_set_text(b->percent, value);
+    }
 }
 
 static void icon_area(const contacts_t *s, lv_obj_t *button, lv_area_t *a)
@@ -308,9 +428,10 @@ static void tick(lv_timer_t *t)
             b->flashing = false;
             lv_obj_invalidate(b->button);
         }
+        step_progress(b, i);
         if (!lv_obj_is_visible(b->button))
             continue;
-        if (s->model != NULL && (busy(action_state(s, i)) || b->flashing)) {
+        if (s->model != NULL && (busy(action_state(s, i)) || b->flashing || b->progress != PROGRESS_OFF)) {
             lv_obj_invalidate(b->button);
             moving = true;
         }
@@ -573,8 +694,15 @@ static void discover_clicked(lv_event_t *e)
 {
     contacts_t *s = lv_event_get_user_data(e);
     close_menu(s);
-    if (s->model != NULL && meshcore_model_request_discovery(s->model))
+    /* Always usable: on the move, a tap during a discovery starts it over. */
+    bool again = s->model != NULL && busy(meshcore_model_discovery_state(s->model));
+    if (s->model != NULL && meshcore_model_request_discovery(s->model)) {
+        if (again) {
+            s->actions[DISCOVER].progress = PROGRESS_RUNNING;
+            s->actions[DISCOVER].progress_start = lv_tick_get();
+        }
         wake(s);
+    }
 }
 
 static void advertise_clicked(lv_event_t *e) { advertise(lv_event_get_user_data(e), MESHCORE_ADVERT_ZERO_HOP); }
@@ -811,6 +939,15 @@ lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
     /* Action buttons in the header, next to the module state. */
     s->actions[DISCOVER].button = action_button(s, header, "DISCOVER");
     s->actions[ADVERTISE].button = action_button(s, header, "ADVERTISE");
+    for (int i = 0; i < BUTTONS && !s->compact; ++i) { /* percentage, right end */
+        lv_obj_t *b = s->actions[i].button;
+        s->actions[i].percent = b ? text(b, "0%", meshcore_typography_mono(), 0xE2CCFF) : NULL;
+        if (s->actions[i].percent == NULL)
+            break;
+        lv_obj_set_align(s->actions[i].percent, LV_ALIGN_RIGHT_MID);
+        lv_obj_set_x(s->actions[i].percent, -10);
+        lv_obj_set_hidden(s->actions[i].percent, true);
+    }
     if (s->actions[DISCOVER].button == NULL || s->actions[ADVERTISE].button == NULL ||
         lv_obj_add_event_cb(s->actions[DISCOVER].button, discover_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->actions[ADVERTISE].button, advertise_clicked, LV_EVENT_SHORT_CLICKED, s) == NULL ||
@@ -911,5 +1048,10 @@ bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t
     out->share = meshcore_share_shown(s->share);
     snprintf(out->share_url, sizeof(out->share_url), "%s", meshcore_share_url(s->share));
     out->qr_button = s->qr_button;
+    for (int i = 0; i < BUTTONS; ++i) {
+        out->progress[i] = s->actions[i].progress == PROGRESS_OFF ? 0 : progress_of(&s->actions[i], i);
+        out->progress_failed[i] = s->actions[i].progress == PROGRESS_FAILING;
+        out->percent[i] = s->actions[i].percent;
+    }
     return true;
 }

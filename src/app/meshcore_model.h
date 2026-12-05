@@ -296,7 +296,9 @@ bool meshcore_model_request_advert(meshcore_model_t *model, meshcore_advert_scop
 bool meshcore_model_take_advert(meshcore_model_t *model, meshcore_advert_scope_t *scope);
 /* Sent: records it as the last own advert (time and scope). */
 bool meshcore_model_advert_result(meshcore_model_t *model, bool sent, uint32_t now_ms);
-/* Starts a new discovery: the previous replies are forgotten. */
+/* Starts a new discovery: the previous replies are forgotten. Allowed while
+ * one runs (on the move, the user discovers again): it is queued anew and
+ * the provider restarts it; refused only while one is already queued. */
 bool meshcore_model_request_discovery(meshcore_model_t *model);
 bool meshcore_model_take_discovery(meshcore_model_t *model, uint32_t now_ms);
 /* A reply while running; name may be NULL or empty. A node replying again

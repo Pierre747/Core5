@@ -68,11 +68,12 @@ simulation toutes les 250 ms depuis un minuteur LVGL.
 La ligne sous le titre (Accueil, Messages, Contacts, Carte, Options, par
 exemple « LIVE NETWORK TELEMETRY // … ») se déchiffre à l'ouverture : les
 lettres et chiffres brouillés se fixent de gauche à droite en 0,6 s, juste
-après le titre ; espaces et « // » ne bougent pas. Ensuite, toutes les 0,9 à
-2,8 s, une courte rafale de 2 à 4 images (40 à 90 ms chacune) : la ligne est
-découpée en 2 à 5 bandes horizontales décalées de côté (6 px au plus), avec
-jusqu'à deux traits fins et parfois une copie fantôme pâle. Même police,
-même couleur ; le texte lui-même ne change pas. Seul ce libellé est
+après le titre ; espaces et « // » ne bougent pas. Ensuite, toutes les 0,6 à
+1,8 s, une rafale de 3 à 6 images (35 à 80 ms chacune) : la ligne est
+découpée en 3 à 7 bandes horizontales décalées de côté (10 px au plus, une
+bande parfois arrachée jusqu'à 18 px), avec jusqu'à trois traits fins et
+souvent une copie fantôme. Même police, même couleur, jamais d'autre
+teinte ; le texte lui-même ne change pas. Seul ce libellé est
 redessiné, et seulement quand l'image change. La ligne est masquée en
 320 × 480.
 
@@ -250,6 +251,16 @@ simulation met l'annonce à l'antenne au bout de 0,3 s. La découverte écoute
 pendant 3 s ; les répéteurs et capteurs entendus y répondent un par un, puis
 « Relais Moulin », un répéteur que personne n'avait entendu : il illustre
 l'ajout automatique ci-dessous.
+
+### Progression dans les boutons
+
+Pendant une action, DISCOVER et ADVERTISE se remplissent de gauche à droite,
+avec une barre lumineuse en bas et le pourcentage. La barre atteint 90 % à
+la durée attendue (3 s pour Discover, 1 s pour Advertise), puis monte
+lentement jusqu'à 100 % à 7 s au plus. Dès que l'action se termine, elle
+passe à 100 % en 0,25 s, puis le bouton flashe ; un échec la fait
+s'effacer en rose. DISCOVER reste toujours utilisable : en mouvement, un
+appui pendant une découverte la relance (réponses oubliées, barre à zéro).
 
 ### Ajout automatique des contacts
 

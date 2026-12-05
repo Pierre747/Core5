@@ -41,9 +41,11 @@ static const page_t pages[] = {
 #define RADIO_PAGE 0U
 #define MESSAGES_PAGE 1U
 #define CONTACTS_PAGE 2U
-#define GLITCH_SLICES 5
-#define GLITCH_DASHES 2
-#define GLITCH_REACH 24 /* px a shifted band, a dash or the ghost may go past the line */
+#define GLITCH_SLICES 7
+#define GLITCH_DASHES 3
+#define GLITCH_SHIFT 10 /* px, usual band shift */
+#define GLITCH_TEAR 18  /* px, a torn band, now and then */
+#define GLITCH_REACH 32 /* px a shifted band, a dash or the ghost may go past the line */
 typedef struct {
     lv_obj_t *root, *body, *stage, *header, *radar, *title, *description, *typed, *cursor, *signal;
     lv_obj_t *section, *secure, *divider, *status;
@@ -321,11 +323,12 @@ static void update(workspace_t *s)
 /* ---- Subtitle: decipher, then glitch --------------------------------------
  * Letters and digits resolve left to right within DECIPHER_MS, after a
  * short delay, as if decrypted; spaces and punctuation stay. Afterwards the
- * line glitches in short bursts of 2 to 4 images (40-90 ms each), every
- * 0.9-2.8 s: it is cut into 2 to 5 horizontal bands shifted sideways by up
- * to 6 px, with up to two thin dashes across it and, now and then, a faint
- * ghost copy. Same font and colour; between bursts the line is clean. Only
- * the subtitle label is redrawn, and only when the image changes. */
+ * line glitches in bursts of 3 to 6 images (35-80 ms each), every
+ * 0.6-1.8 s: it is cut into 3 to 7 horizontal bands shifted sideways by up
+ * to GLITCH_SHIFT px, one of them sometimes torn by up to GLITCH_TEAR px,
+ * with up to three thin dashes across it and often a ghost copy. Same font
+ * and colour; between bursts the line is clean. Only the subtitle label is
+ * redrawn, and only when the image changes. */
 #define DECIPHER_START_MS 150U
 #define DECIPHER_MS 600U
 #define SCRAMBLE_FRAME_MS 33U
@@ -366,33 +369,36 @@ static void decipher(workspace_t *s)
     show_description(s);
     if (done == n) {
         s->glitching = false;
-        s->glitch_next = s->elapsed + 500U + noise(s) % 900U;
+        s->glitch_next = s->elapsed + 400U + noise(s) % 700U;
     }
 }
 /* A new glitch image: bands, dashes, maybe a ghost. */
 static void glitch_image(workspace_t *s)
 {
     int32_t width = LV_MAX(lv_obj_get_content_width(s->description), 40);
-    s->slice_count = (uint8_t)span(s, 2, GLITCH_SLICES);
+    s->slice_count = (uint8_t)span(s, 3, GLITCH_SLICES);
     s->slice_cut[0] = 0;
     s->slice_cut[s->slice_count] = 100;
     for (uint8_t i = 1; i < s->slice_count; ++i) /* increasing cuts, every band visible */
-        s->slice_cut[i] = (uint8_t)span(s, s->slice_cut[i - 1] + 8, 100 - 8 * (s->slice_count - i));
+        s->slice_cut[i] = (uint8_t)span(s, s->slice_cut[i - 1] + 6, 100 - 6 * (s->slice_count - i));
     bool moved = false;
     for (uint8_t i = 0; i < s->slice_count; ++i) {
-        s->slice_dx[i] = noise(s) % 10U < 4U ? 0 : (int8_t)span(s, -6, 6);
-        moved = moved || s->slice_dx[i] != 0;
+        s->slice_dx[i] = noise(s) % 10U < 3U ? 0 : (int8_t)span(s, -GLITCH_SHIFT, GLITCH_SHIFT);
+        moved = moved || LV_ABS(s->slice_dx[i]) >= 4;
     }
     if (!moved)
-        s->slice_dx[span(s, 0, s->slice_count - 1)] = (int8_t)(noise(s) % 2U ? 4 : -4);
-    s->dash_count = (uint8_t)(noise(s) % 10U < 3U ? 0 : span(s, 1, GLITCH_DASHES));
+        s->slice_dx[span(s, 0, s->slice_count - 1)] = (int8_t)(noise(s) % 2U ? 7 : -7);
+    if (noise(s) % 3U == 0) /* a torn band */
+        s->slice_dx[span(s, 0, s->slice_count - 1)] =
+            (int8_t)(noise(s) % 2U ? span(s, 12, GLITCH_TEAR) : -span(s, 12, GLITCH_TEAR));
+    s->dash_count = (uint8_t)(noise(s) % 10U < 2U ? 0 : span(s, 1, GLITCH_DASHES));
     for (uint8_t i = 0; i < s->dash_count; ++i) {
-        s->dash_y[i] = (uint8_t)span(s, 30, 70);
-        s->dash_w[i] = (int16_t)span(s, 8, LV_MAX(10, width / 5));
+        s->dash_y[i] = (uint8_t)span(s, 20, 80);
+        s->dash_w[i] = (int16_t)span(s, 12, LV_MAX(14, width / 3));
         s->dash_x[i] = (int16_t)span(s, -GLITCH_REACH / 2, width + GLITCH_REACH - s->dash_w[i]);
     }
-    s->ghost_dx = noise(s) % 4U == 0 ? (int8_t)(noise(s) % 2U ? span(s, 8, 16) : -span(s, 8, 16)) : 0;
-    s->glitch_until = s->elapsed + 40U + noise(s) % 51U;
+    s->ghost_dx = noise(s) % 5U < 2U ? (int8_t)(noise(s) % 2U ? span(s, 10, 22) : -span(s, 10, 22)) : 0;
+    s->glitch_until = s->elapsed + 35U + noise(s) % 46U;
 }
 static void glitch(workspace_t *s)
 {
@@ -406,13 +412,13 @@ static void glitch(workspace_t *s)
             glitch_image(s);
         } else {
             s->glitching = false;
-            s->glitch_next = s->elapsed + 900U + noise(s) % 1900U;
+            s->glitch_next = s->elapsed + 600U + noise(s) % 1200U;
             lv_obj_set_style_text_opa(s->description, LV_OPA_COVER, 0);
         }
         lv_obj_invalidate(s->description);
     } else if ((int32_t)(s->elapsed - s->glitch_next) >= 0) {
         s->glitching = true;
-        s->glitch_frames = (uint8_t)span(s, 1, 3); /* 2 to 4 images */
+        s->glitch_frames = (uint8_t)span(s, 2, 5); /* 3 to 6 images */
         glitch_image(s);
         /* The label draws nothing itself: draw_subtitle paints the bands. */
         lv_obj_set_style_text_opa(s->description, LV_OPA_TRANSP, 0);
@@ -450,7 +456,7 @@ static void draw_subtitle(lv_event_t *e)
     if (s->ghost_dx != 0) { /* faint copy first, under the bands */
         lv_area_t a = coords;
         lv_area_move(&a, s->ghost_dx, 0);
-        text.opa = 70;
+        text.opa = 95;
         lv_draw_label(layer, &text, &a);
     }
     text.opa = LV_OPA_COVER;
@@ -471,7 +477,8 @@ static void draw_subtitle(lv_event_t *e)
     dash.bg_opa = LV_OPA_COVER;
     for (uint8_t i = 0; i < s->dash_count; ++i) {
         int32_t y = coords.y1 + height * s->dash_y[i] / 100;
-        lv_area_t a = {coords.x1 + s->dash_x[i], y, coords.x1 + s->dash_x[i] + s->dash_w[i] - 1, y};
+        int32_t thick = i == 0 ? 2 : 1;
+        lv_area_t a = {coords.x1 + s->dash_x[i], y, coords.x1 + s->dash_x[i] + s->dash_w[i] - 1, y + thick - 1};
         lv_draw_rect(layer, &dash, &a);
     }
 }

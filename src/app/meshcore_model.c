@@ -438,7 +438,7 @@ bool meshcore_model_advert_result(meshcore_model_t *m, bool sent, uint32_t now_m
 
 bool meshcore_model_request_discovery(meshcore_model_t *m)
 {
-    if (!writable(m) || busy(m->discovery_state))
+    if (!writable(m) || m->discovery_state == MESHCORE_ACTION_QUEUED)
         return false;
     m->discovery_state = MESHCORE_ACTION_QUEUED;
     memset(m->discovered, 0, sizeof(m->discovered));

@@ -70,8 +70,8 @@ static void check_subtitle(lv_obj_t *parent)
         /* The text never changes: the glitch is in the drawing. */
         CHECK(meshcore_workspace_snapshot(w, &s) && strcmp(s.description, text) == 0);
         if (s.glitching) {
-            CHECK(s.glitch_slices >= 2 && s.glitch_slices <= 5 && s.glitch_shift >= 1 && s.glitch_shift <= 6);
-            CHECK(s.glitch_dashes <= 2);
+            CHECK(s.glitch_slices >= 3 && s.glitch_slices <= 7 && s.glitch_shift >= 4 && s.glitch_shift <= 18);
+            CHECK(s.glitch_dashes <= 3);
             bursts += !was;
             images += !was || s.glitch_slices != last_slices;
             last_slices = s.glitch_slices;
@@ -81,7 +81,7 @@ static void check_subtitle(lv_obj_t *parent)
         }
         was = s.glitching;
     }
-    CHECK(bursts >= 2 && bursts <= 9 && images >= bursts && clean > 650); /* short bursts, a clean line between */
+    CHECK(bursts >= 3 && bursts <= 14 && images >= bursts && clean > 500); /* bursts, a clean line between */
     /* Paused off screen; replayed on return. */
     meshcore_workspace_set_active(w, false);
     meshcore_workspace_set_active(w, true);
@@ -116,7 +116,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     lv_obj_get_coords(line, &subtitle);
     /* LVGL invalidates a label with a small margin for glyph overhang. */
     subtitle.x1 -= 4;
-    subtitle.x2 += 4;
+    subtitle.x2 += 4; /* the label already includes GLITCH_REACH on both sides */
     subtitle.y1 -= 4;
     subtitle.y2 += 4;
     /* No module: the indicator is static, only the cursor blinks. */

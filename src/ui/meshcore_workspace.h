@@ -42,7 +42,7 @@ typedef struct {
      * bursts (bands shifted sideways, thin dashes, a ghost copy). */
     char description[96]; /* text shown now */
     bool glitching;       /* a burst is on */
-    uint8_t glitch_slices, glitch_dashes, glitch_shift; /* current image; shift: largest, px */
+    uint8_t glitch_slices, glitch_dashes, glitch_shift; /* current image; shift: largest, px (<= 18) */
 } meshcore_workspace_snapshot_t;
 /* Radio module indicator: "AUCUN MODULE" (static), "CONNEXION EN COURS…"
  * (spinner), "MODULE CONNECTÉ" (burst, then permanent waves) or

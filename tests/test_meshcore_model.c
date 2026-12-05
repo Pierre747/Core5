@@ -901,9 +901,14 @@ static void test_actions(void)
     }
     uint8_t extra[MESHCORE_MODEL_KEY_PREFIX] = {0xEE};
     CHECK(!meshcore_model_discovery_reply(&model, extra, NULL, MESHCORE_NODE_SENSOR, 0, 8000)); /* full */
+    /* Asked again while running (on the move): queued anew, replies forgotten. */
+    CHECK(meshcore_model_request_discovery(&model) && meshcore_model_discovered_count(&model) == 0);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_QUEUED && !meshcore_model_request_discovery(&model));
+    CHECK(!meshcore_model_end_discovery(&model, true, 8100)); /* the old run cannot end it */
+    CHECK(meshcore_model_take_discovery(&model, 8200) && meshcore_model_discovery_reply(&model, a, NULL, MESHCORE_NODE_REPEATER, 50, 8300));
     CHECK(meshcore_model_end_discovery(&model, true, 10000) && !meshcore_model_end_discovery(&model, true, 10000));
     uint32_t started = 0;
-    CHECK(meshcore_model_discovery_done(&model, &started) && started == 7000);
+    CHECK(meshcore_model_discovery_done(&model, &started) && started == 8200);
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE);
     /* A new discovery forgets the replies; a failed one is reported. */
     CHECK(meshcore_model_request_discovery(&model) && meshcore_model_discovered_count(&model) == 0);

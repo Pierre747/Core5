@@ -180,17 +180,40 @@ static void test_screen(int32_t width, int32_t height)
     run(MESHCORE_SIM_REPLY_MS + 100U);
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == 1);
+    /* Progress inside the button: 90 % at 3 s, here 450 ms in. */
+    CHECK(snap.progress[0] >= 120 && snap.progress[0] <= 150 && !snap.progress_failed[0] && snap.progress[1] == 0);
+    if (width >= 640) {
+        char shown[8];
+        snprintf(shown, sizeof(shown), "%u%%", (unsigned int)(snap.progress[0] / 10U));
+        CHECK(!lv_obj_is_hidden(snap.percent[0]) && strcmp(lv_label_get_text(snap.percent[0]), shown) == 0);
+        lv_obj_update_layout(nav);
+        check_tree(discover); /* the percentage stays clear of the word */
+        lv_label_set_text(snap.percent[1], "100%"); /* widest value, next to the longest word */
+        lv_obj_set_hidden(snap.percent[1], false);
+        lv_obj_update_layout(nav);
+        check_tree(advertise);
+        lv_obj_set_hidden(snap.percent[1], true);
+    } else {
+        CHECK(snap.percent[0] == NULL && snap.percent[1] == NULL); /* icons only: the bar alone */
+    }
     CHECK(find_text(lv_obj_get_child(lv_obj_get_child(contacts, 1), 0), "À PORTÉE")); /* first row */
     CHECK(find_shown(contacts, "Découverte en cours… 1 réponse"));
-    run(MESHCORE_SIM_DISCOVERY_MS);
+    /* Always usable: a tap during the discovery starts it over. */
+    lv_obj_send_event(discover, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_QUEUED && meshcore_model_discovered_count(&model) == 0);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[0] < 20); /* the bar too */
+    run(MESHCORE_SIM_DISCOVERY_MS + 300U); /* the new one ends, its bar completes */
     size_t replies = meshcore_model_discovered_count(&model);
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE && replies > 1);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == replies && snap.animating); /* flashing */
+    CHECK(snap.progress[0] == 1000); /* done: completed at once */
+    CHECK(width < 640 || strcmp(lv_label_get_text(snap.percent[0]), "100%") == 0);
     char expected[MESHCORE_CONTACTS_TEXT_SIZE];
     meshcore_contacts_discovery_text(&model, expected);
     CHECK(strstr(expected, "nœuds à portée directe") && find_shown(contacts, expected));
     run(1000);
-    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating && snap.progress[0] == 0);
+    CHECK(width < 640 || lv_obj_is_hidden(snap.percent[0]));
     /* Auto-add: the repeater nobody had heard joins the list, unnamed (a
      * reply carries no name), then its advert names it. */
     CHECK(snap.rows == meshcore_model_node_count(&model));
@@ -218,7 +241,12 @@ static void test_screen(int32_t width, int32_t height)
     /* ADVERTISE: a tap is zero-hop. */
     lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL);
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_QUEUED);
-    run(MESHCORE_SIM_ADVERT_MS + 100U);
+    run(150);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] > 100 && snap.progress[1] < 160); /* 1 s expected */
+    run(MESHCORE_SIM_ADVERT_MS + 100U - 150U);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] > 270 && snap.progress[1] < 1000); /* finishing */
+    run(200);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] == 1000);
     meshcore_advert_scope_t scope = MESHCORE_ADVERT_FLOOD;
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
     CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
@@ -292,8 +320,26 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(find_shown(contacts, "Découverte impossible : vérifie le module radio") &&
           find_shown(contacts, "Annonce impossible : vérifie le module radio"));
     CHECK(lv_color_eq(lv_obj_get_style_border_color(discover, 0), lv_color_hex(0xFF9AA6)));
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress_failed[0] && snap.progress_failed[1]);
+    CHECK(width < 640 || (lv_obj_is_hidden(snap.percent[0]) && lv_obj_is_hidden(snap.percent[1])));
     run(1000);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating); /* a failure does not flash */
+    CHECK(snap.progress[0] == 0 && snap.progress[1] == 0 && !snap.progress_failed[0]);
+
+    /* A long discovery: the bar is full at 7 s and waits for the end. */
+    static meshcore_model_t slow;
+    meshcore_model_init(&slow);
+    CHECK(meshcore_navigation_bind_model(nav, &slow));
+    lv_obj_send_event(discover, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_take_discovery(&slow, 0));
+    run(5000);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[0] > 900 && snap.progress[0] < 1000);
+    run(2500);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[0] == 1000 && snap.animating);
+    CHECK(meshcore_model_end_discovery(&slow, true, 7600));
+    run(600);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[0] == 0);
+    CHECK(meshcore_navigation_bind_model(nav, &model));
 
     /* Unbinding disables the buttons; everything goes with the navigation. */
     CHECK(meshcore_navigation_bind_model(nav, NULL));
