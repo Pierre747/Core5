@@ -24,9 +24,15 @@ typedef struct {
     bool flashing;
 } action_button_t;
 
+/* Card order on the Contacts page: CLIENTS, RÉPÉTEURS, ROOMS. */
+static const meshcore_node_type_t card_types[3] = {MESHCORE_NODE_CHAT, MESHCORE_NODE_REPEATER, MESHCORE_NODE_ROOM};
+
 typedef struct {
-    lv_obj_t *workspace, *frame, *list, *status[BUTTONS], *scrim, *menu;
+    /* Buttons in the workspace header; strip and list in the body; the
+     * advert menu and its scrim on the workspace itself (under the button). */
+    lv_obj_t *workspace, *frame, *list, *status[BUTTONS], *dots[BUTTONS], *scrim, *menu;
     action_button_t actions[BUTTONS];
+    int filter; /* index in card_types, -1 for every node */
     meshcore_model_t *model; /* borrowed */
     lv_timer_t *timer;       /* animations; paused when nothing moves */
     uint32_t signature, last_breath;
@@ -324,9 +330,10 @@ static void tick(lv_timer_t *t)
 static const char *type_name(meshcore_node_type_t type)
 {
     switch (type) {
-    case MESHCORE_NODE_CHAT: return "COMPAGNON";
+    /* Same words as the cards (CLIENTS, RÉPÉTEURS, ROOMS). */
+    case MESHCORE_NODE_CHAT: return "CLIENT";
     case MESHCORE_NODE_REPEATER: return "RÉPÉTEUR";
-    case MESHCORE_NODE_ROOM: return "SALON";
+    case MESHCORE_NODE_ROOM: return "ROOM";
     case MESHCORE_NODE_SENSOR: return "CAPTEUR";
     default: return "NŒUD";
     }
@@ -447,6 +454,8 @@ static void build_list(contacts_t *s, bool force)
     size_t n = 0;
     for (size_t i = 0; s->model != NULL && i < meshcore_model_node_count(s->model); ++i) {
         const meshcore_node_t *node = meshcore_model_node(s->model, i);
+        if (s->filter >= 0 && node->type != card_types[s->filter])
+            continue;
         size_t k = n++;
         while (k > 0 && before(s, node, order[k - 1])) {
             order[k] = order[k - 1];
@@ -459,6 +468,7 @@ static void build_list(contacts_t *s, bool force)
     meshcore_model_now(s->model, &now);
     bool simulated = meshcore_model_is_simulated(s->model);
     h = hash(h, &simulated, sizeof(simulated));
+    h = hash(h, &s->filter, sizeof(s->filter));
     h = hash(h, &n, sizeof(n));
     for (size_t k = 0; k < n; ++k) {
         const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, order[k]->key);
@@ -478,15 +488,45 @@ static void build_list(contacts_t *s, bool force)
             LV_LOG_ERROR("Cannot build the node list");
             break;
         }
-    char note[160];
-    snprintf(note, sizeof(note), "%sDiscover : requête 0 saut, seuls les nœuds à portée directe répondent%s",
-             n == 0 ? "Aucun nœud entendu • " : "", simulated ? " • données fictives" : "");
+    static const char *const kinds[3] = {"Clients : compagnons et applications • ",
+                                         "Répéteurs : relaient les paquets du réseau • ",
+                                         "Rooms : serveurs de salons • "};
+    char note[224];
+    snprintf(note, sizeof(note), "%s%sDiscover : requête 0 saut, seuls les nœuds à portée directe répondent%s",
+             n == 0 ? (s->filter >= 0 ? "Aucun nœud de ce type • " : "Aucun nœud entendu • ") : "",
+             s->filter >= 0 ? kinds[s->filter] : "", simulated ? " • données fictives" : "");
     lv_obj_t *label = text(s->list, note, meshcore_typography_mono(), n == 0 ? 0x9D96B3 : 0x6F6585);
     if (label != NULL) {
         lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_width(label, lv_pct(100));
         lv_obj_set_style_pad_all(label, s->compact ? 8 : 16, 0);
     }
+}
+
+/* Cards: number of known nodes of each type. */
+static void update_cards(contacts_t *s)
+{
+    int counts[3] = {-1, -1, -1};
+    if (s->model != NULL) {
+        counts[0] = counts[1] = counts[2] = 0;
+        for (size_t i = 0; i < meshcore_model_node_count(s->model); ++i)
+            for (int k = 0; k < 3; ++k)
+                counts[k] += meshcore_model_node(s->model, i)->type == card_types[k];
+    }
+    meshcore_workspace_set_contacts(s->workspace, counts[0], counts[1], counts[2]);
+}
+
+/* A card filters the list; touching the selected card shows every node. */
+static void card_clicked(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    lv_obj_t *card = lv_event_get_current_target(e);
+    for (int i = 0; i < 3; ++i)
+        if (meshcore_workspace_card(s->workspace, (unsigned int)i) == card) {
+            s->filter = s->filter == i ? -1 : i;
+            meshcore_workspace_set_card_selected(s->workspace, s->filter);
+            build_list(s, true);
+        }
 }
 
 /* ---- Actions ---------------------------------------------------------------- */
@@ -535,13 +575,13 @@ static void advertise_long_pressed(lv_event_t *e)
     s->menu_open = true;
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_set_hidden(s->menu, false);
-    /* Under the button, inside the frame. */
-    lv_obj_update_layout(s->frame);
+    /* Under the header button, right edges aligned, inside the workspace. */
+    lv_obj_update_layout(s->workspace);
     lv_area_t f, b;
-    lv_obj_get_coords(s->frame, &f);
+    lv_obj_get_coords(s->workspace, &f);
     lv_obj_get_coords(s->actions[ADVERTISE].button, &b);
     int32_t w = lv_obj_get_width(s->menu), h = lv_obj_get_height(s->menu), gap = 6;
-    int32_t left = LV_MAX(gap, LV_MIN(b.x1 - f.x1, lv_area_get_width(&f) - w - gap));
+    int32_t left = LV_MAX(gap, LV_MIN(b.x2 - f.x1 - w, lv_area_get_width(&f) - w - gap));
     int32_t top = LV_MAX(gap, LV_MIN(b.y2 - f.y1 + gap, lv_area_get_height(&f) - h - gap));
     lv_obj_set_pos(s->menu, left, top);
 }
@@ -556,7 +596,7 @@ static lv_obj_t *action_button(contacts_t *s, lv_obj_t *parent, const char *labe
         return NULL;
     /* Compact layout: the label does not fit, the icon alone stands for the
      * action (sonar: discover; antenna and waves: advertise). */
-    lv_obj_set_size(b, s->compact ? 56 : 214, s->compact ? 40 : 48);
+    lv_obj_set_size(b, s->compact ? 42 : 214, s->compact ? 36 : 48);
     lv_obj_set_hidden(l, s->compact);
     lv_obj_set_style_radius(b, 10, 0);
     lv_obj_set_style_border_width(b, 1, 0);
@@ -591,8 +631,8 @@ static lv_obj_t *menu_option(contacts_t *s, const char *label, lv_event_cb_t cb)
 
 static bool build_menu(contacts_t *s)
 {
-    s->scrim = box(s->frame, true);
-    s->menu = box(s->frame, false);
+    s->scrim = box(s->workspace, true);
+    s->menu = box(s->workspace, false);
     if (s->scrim == NULL || s->menu == NULL || lv_obj_add_event_cb(s->scrim, scrim_pressed, LV_EVENT_PRESSED, s) == NULL)
         return false;
     lv_obj_set_floating(s->scrim, true);
@@ -635,6 +675,7 @@ static void workspace_deleted(lv_event_t *e)
     if (s->frame != NULL)
         lv_obj_set_user_data(s->frame, NULL);
     lv_timer_delete(s->timer);
+    s->timer = NULL;
     lv_free(s);
 }
 
@@ -667,40 +708,59 @@ lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
     lv_obj_set_style_bg_color(s->frame, lv_color_hex(0x08080F), 0);
     lv_obj_set_style_bg_opa(s->frame, 110, 0);
 
-    lv_obj_t *bar = box(s->frame, false);
-    if (bar == NULL)
+    /* Status strip above the list: a dot per action, lit while it runs. */
+    lv_obj_t *strip = box(s->frame, false);
+    lv_obj_t *header = meshcore_workspace_header(workspace);
+    if (strip == NULL || header == NULL)
         goto fail;
-    lv_obj_set_size(bar, lv_pct(100), c ? 50 : 70);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_hor(bar, c ? 6 : 18, 0);
-    lv_obj_set_style_pad_column(bar, c ? 8 : 14, 0);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(0x0C0A15), 0);
-    lv_obj_set_style_bg_opa(bar, 204, 0);
-    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_width(bar, 1, 0);
-    lv_obj_set_style_border_color(bar, lv_color_hex(0x2F2540), 0);
-    s->actions[DISCOVER].button = action_button(s, bar, "DISCOVER");
-    s->actions[ADVERTISE].button = action_button(s, bar, "ADVERTISE");
-    lv_obj_t *column = box(bar, false);
-    if (s->actions[DISCOVER].button == NULL || s->actions[ADVERTISE].button == NULL || column == NULL ||
+    lv_obj_set_size(strip, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(strip, c ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_hor(strip, c ? 8 : 20, 0);
+    lv_obj_set_style_pad_ver(strip, c ? 5 : 11, 0);
+    lv_obj_set_style_pad_column(strip, 30, 0);
+    lv_obj_set_style_pad_row(strip, 3, 0);
+    lv_obj_set_style_bg_color(strip, lv_color_hex(0x0C0A15), 0);
+    lv_obj_set_style_bg_opa(strip, 204, 0);
+    lv_obj_set_style_border_side(strip, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(strip, 1, 0);
+    lv_obj_set_style_border_color(strip, lv_color_hex(0x2F2540), 0);
+    for (int i = 0; i < BUTTONS; ++i) {
+        lv_obj_t *item = box(strip, false);
+        s->dots[i] = item ? box(item, false) : NULL;
+        s->status[i] = item ? text(item, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xB4A7C8) : NULL;
+        if (s->status[i] == NULL || s->dots[i] == NULL)
+            goto fail;
+        lv_obj_set_size(item, c ? lv_pct(100) : LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(item, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(item, 8, 0);
+        lv_obj_set_size(s->dots[i], 6, 6);
+        lv_obj_set_style_radius(s->dots[i], LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(s->dots[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(s->dots[i], lv_color_hex(0x7B4FD0), 0);
+        lv_obj_set_style_shadow_color(s->dots[i], lv_color_hex(0xC99AFF), 0);
+        if (c) {
+            lv_obj_set_flex_grow(s->status[i], 1);
+            lv_label_set_long_mode(s->status[i], LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_height(s->status[i], lv_font_get_line_height(meshcore_typography_micro()));
+        }
+        s->actions[i].shown = MESHCORE_ACTION_IDLE;
+    }
+    /* Action buttons in the header, next to the module state. */
+    s->actions[DISCOVER].button = action_button(s, header, "DISCOVER");
+    s->actions[ADVERTISE].button = action_button(s, header, "ADVERTISE");
+    if (s->actions[DISCOVER].button == NULL || s->actions[ADVERTISE].button == NULL ||
         lv_obj_add_event_cb(s->actions[DISCOVER].button, discover_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->actions[ADVERTISE].button, advertise_clicked, LV_EVENT_SHORT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->actions[ADVERTISE].button, advertise_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
         goto fail;
-    lv_obj_set_flex_grow(column, 1);
-    lv_obj_set_height(column, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(column, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(column, 4, 0);
-    lv_obj_set_style_pad_left(column, 8, 0);
-    lv_obj_set_hidden(column, c); /* no room on the compact layout */
-    for (int i = 0; i < BUTTONS; ++i) {
-        s->status[i] = text(column, "", meshcore_typography_mono(), 0xB4A7C8);
-        if (s->status[i] == NULL)
+    meshcore_workspace_header_changed(workspace);
+    s->filter = -1;
+    for (unsigned int i = 0; i < 3; ++i) {
+        lv_obj_t *card = meshcore_workspace_card(workspace, i);
+        if (card == NULL || lv_obj_add_event_cb(card, card_clicked, LV_EVENT_CLICKED, s) == NULL)
             goto fail;
-        lv_obj_set_width(s->status[i], lv_pct(100));
-        lv_label_set_long_mode(s->status[i], LV_LABEL_LONG_MODE_DOTS);
-        s->actions[i].shown = MESHCORE_ACTION_IDLE;
+        lv_obj_set_clickable(card, true);
     }
 
     s->list = box(s->frame, false);
@@ -718,6 +778,11 @@ fail:
         lv_obj_delete(s->frame);
         s->frame = NULL;
     }
+    lv_obj_t *created[] = {s->actions[DISCOVER].button, s->actions[ADVERTISE].button, s->scrim, s->menu};
+    for (size_t i = 0; i < sizeof(created) / sizeof(created[0]); ++i)
+        if (created[i] != NULL)
+            lv_obj_delete(created[i]);
+    s->actions[DISCOVER].button = s->actions[ADVERTISE].button = s->scrim = s->menu = NULL;
     return NULL;
 }
 
@@ -745,9 +810,15 @@ void meshcore_contacts_update(lv_obj_t *contacts)
     for (int i = 0; i < BUTTONS; ++i) {
         if (strcmp(lv_label_get_text(s->status[i]), texts[i]) != 0)
             lv_label_set_text(s->status[i], texts[i]);
+        bool live = s->model != NULL && busy(action_state(s, i));
+        if (live != (lv_obj_get_style_shadow_width(s->dots[i], 0) > 0)) {
+            lv_obj_set_style_bg_color(s->dots[i], lv_color_hex(live ? 0xE2CCFF : 0x7B4FD0), 0);
+            lv_obj_set_style_shadow_width(s->dots[i], live ? 10 : 0, 0);
+        }
         style_button(s, i);
         lv_obj_set_state(s->actions[i].button, LV_STATE_DISABLED, s->model == NULL);
     }
+    update_cards(s);
     build_list(s, false);
     if (animating(s))
         wake(s);
@@ -770,5 +841,6 @@ bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t
     out->in_range = s->in_range;
     out->advert_menu = s->menu_open;
     out->animating = animating(s);
+    out->filter = s->filter < 0 ? MESHCORE_NODE_UNKNOWN : card_types[s->filter];
     return true;
 }

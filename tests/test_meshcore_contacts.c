@@ -4,6 +4,7 @@
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_home.h"
+#include "ui/meshcore_workspace.h"
 #include "app/meshcore_sim.h"
 #include <stdint.h>
 
@@ -22,6 +23,24 @@ static void run(uint32_t elapsed)
         done += step;
         lv_timer_handler();
     }
+}
+
+/* Label showing text, whole or cut with dots. */
+static lv_obj_t *find_shown(lv_obj_t *root, const char *text)
+{
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char *shown = lv_label_get_text(root);
+        size_t n = strlen(shown);
+        if (strcmp(shown, text) == 0 ||
+            (n > 3 && strcmp(shown + n - 3, "...") == 0 && strncmp(shown, text, n - 3) == 0))
+            return root;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_shown(lv_obj_get_child(root, (int32_t)i), text);
+        if (found)
+            return found;
+    }
+    return NULL;
 }
 
 static lv_obj_t *button_of(lv_obj_t *root, const char *label)
@@ -76,7 +95,8 @@ static void test_screen(int32_t width, int32_t height)
     lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
     lv_obj_t *contacts = meshcore_navigation_get_contacts(nav);
     CHECK(nav && contacts);
-    lv_obj_t *discover = button_of(contacts, "DISCOVER"), *advertise = button_of(contacts, "ADVERTISE");
+    lv_obj_t *workspace = lv_obj_get_parent(lv_obj_get_parent(contacts)); /* contacts: body: workspace */
+    lv_obj_t *discover = button_of(workspace, "DISCOVER"), *advertise = button_of(workspace, "ADVERTISE");
     CHECK(discover && advertise && lv_obj_has_state(discover, LV_STATE_DISABLED)); /* no model yet */
     meshcore_contacts_snapshot_t snap;
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == 0 && !snap.animating);
@@ -85,17 +105,60 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_navigation_bind_model(nav, &model));
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
     lv_obj_update_layout(nav);
-    run(20);
+    run(1300); /* past the entrance: the header slides 9 px while it fades in */
     CHECK(!lv_obj_has_state(discover, LV_STATE_DISABLED) && !lv_obj_has_state(advertise, LV_STATE_DISABLED));
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == meshcore_model_node_count(&model) && snap.in_range == 0);
-    CHECK(find_text(contacts, "Discover : requête 0 saut, seuls les nœuds à portée directe répondent • données fictives"));
+    CHECK(find_shown(contacts, "Discover : requête 0 saut, seuls les nœuds à portée directe répondent • données fictives"));
     lv_obj_t *bar = lv_obj_get_parent(discover);
     check_inside(discover, bar);
     check_inside(advertise, bar);
     /* Compact layout: icon-only buttons (the labels would not fit). */
     CHECK(lv_obj_is_hidden(find_text(discover, "DISCOVER")) == (width < 640));
     CHECK(lv_obj_is_hidden(find_text(advertise, "ADVERTISE")) == (width < 640));
-    check_inside(bar, contacts);
+    /* Buttons in the header: right of the title, left of the module state
+     * (compact: the state sits under the title, the buttons end the line). */
+    CHECK(bar == meshcore_workspace_header(workspace) && !lv_obj_is_hidden(bar));
+    check_inside(bar, workspace);
+    lv_area_t header_area, title_area, state_area;
+    lv_obj_get_coords(bar, &header_area);
+    lv_obj_get_coords(find_text(workspace, "CONTACTS"), &title_area);
+    lv_obj_get_coords(lv_obj_get_parent(find_text(workspace, "MODULE CONNECTÉ")), &state_area);
+    CHECK(title_area.x2 < header_area.x1);
+    if (width >= 640)
+        CHECK(header_area.x2 < state_area.x1 && header_area.y1 < state_area.y2 && state_area.y1 < header_area.y2);
+    else
+        CHECK(header_area.y2 <= state_area.y1 || header_area.x2 < state_area.x1);
+    /* The other pages keep an empty, hidden header. */
+    lv_obj_t *messages_page = lv_obj_get_child(lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MESSAGES), 0);
+    CHECK(lv_obj_is_hidden(meshcore_workspace_header(messages_page)));
+
+    /* Cards: node types, as filters. */
+    size_t types[3] = {0, 0, 0};
+    for (size_t i = 0; i < meshcore_model_node_count(&model); ++i) {
+        meshcore_node_type_t t = meshcore_model_node(&model, i)->type;
+        types[0] += t == MESHCORE_NODE_CHAT;
+        types[1] += t == MESHCORE_NODE_REPEATER;
+        types[2] += t == MESHCORE_NODE_ROOM;
+    }
+    CHECK(types[0] > 0 && types[1] > 0 && types[2] > 0);
+    static const char *const card_labels[] = {"CLIENTS", "RÉPÉTEURS", "ROOMS"};
+    for (unsigned int i = 0; i < 3; ++i) {
+        lv_obj_t *card = lv_obj_get_child(lv_obj_get_child(meshcore_workspace_card(workspace, i), 0), 0);
+        char count[8];
+        snprintf(count, sizeof(count), "%u", (unsigned int)types[i]);
+        CHECK(strcmp(lv_label_get_text(lv_obj_get_child(card, 0)), card_labels[i]) == 0);
+        CHECK(strcmp(lv_label_get_text(lv_obj_get_child(card, 1)), count) == 0);
+    }
+    lv_obj_send_event(meshcore_workspace_card(workspace, 1), LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.filter == MESHCORE_NODE_REPEATER && snap.rows == types[1]);
+    CHECK(meshcore_workspace_card_selected(workspace) == 1);
+    CHECK(find_shown(contacts, "Répéteurs : relaient les paquets du réseau • Discover : requête 0 saut, seuls les "
+                               "nœuds à portée directe répondent • données fictives"));
+    lv_obj_send_event(meshcore_workspace_card(workspace, 2), LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.filter == MESHCORE_NODE_ROOM && snap.rows == types[2]);
+    lv_obj_send_event(meshcore_workspace_card(workspace, 2), LV_EVENT_CLICKED, NULL); /* again: everyone */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.filter == MESHCORE_NODE_UNKNOWN &&
+          snap.rows == meshcore_model_node_count(&model) && meshcore_workspace_card_selected(workspace) == -1);
 
     /* DISCOVER: sonar while listening, replies first in the list, a flash at the end. */
     lv_obj_send_event(discover, LV_EVENT_CLICKED, NULL);
@@ -105,15 +168,14 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == 1);
     CHECK(find_text(lv_obj_get_child(lv_obj_get_child(contacts, 1), 0), "À PORTÉE")); /* first row */
-    if (width >= 640)
-        CHECK(find_text(contacts, "Découverte en cours… 1 réponse"));
+    CHECK(find_shown(contacts, "Découverte en cours… 1 réponse"));
     run(MESHCORE_SIM_DISCOVERY_MS);
     size_t replies = meshcore_model_discovered_count(&model);
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE && replies > 1);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == replies && snap.animating); /* flashing */
     char expected[MESHCORE_CONTACTS_TEXT_SIZE];
     meshcore_contacts_discovery_text(&model, expected);
-    CHECK(strstr(expected, "nœuds à portée directe") && find_text(contacts, expected));
+    CHECK(strstr(expected, "nœuds à portée directe") && find_shown(contacts, expected));
     run(1000);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating);
 
@@ -124,18 +186,23 @@ static void test_screen(int32_t width, int32_t height)
     meshcore_advert_scope_t scope = MESHCORE_ADVERT_FLOOD;
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
     CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
-    CHECK(find_text(contacts, "Dernière annonce à l'instant • 0 saut"));
+    CHECK(find_shown(contacts, "Dernière annonce à l'instant • 0 saut"));
     /* Long press: the scope menu; the release after it sends nothing. */
     lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
     lv_obj_send_event(advertise, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.advert_menu);
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
-    lv_obj_t *flood = button_of(contacts, LV_SYMBOL_SHUFFLE "  Tout le réseau • flood");
-    lv_obj_t *zero = button_of(contacts, LV_SYMBOL_WIFI "  À proximité • 0 saut");
-    CHECK(flood && zero && find_text(contacts, "Le flood est relayé par les répéteurs et occupe davantage le canal."));
+    lv_obj_t *flood = button_of(workspace, LV_SYMBOL_SHUFFLE "  Tout le réseau • flood");
+    lv_obj_t *zero = button_of(workspace, LV_SYMBOL_WIFI "  À proximité • 0 saut");
+    CHECK(flood && zero && find_text(workspace, "Le flood est relayé par les répéteurs et occupe davantage le canal."));
     lv_obj_update_layout(nav);
-    check_inside(lv_obj_get_parent(flood), contacts);
-    lv_obj_t *scrim = lv_obj_get_child(contacts, (int32_t)lv_obj_get_index(lv_obj_get_parent(flood)) - 1);
+    lv_obj_t *menu = lv_obj_get_parent(flood);
+    check_inside(menu, workspace);
+    lv_area_t menu_area, advertise_area;
+    lv_obj_get_coords(menu, &menu_area);
+    lv_obj_get_coords(advertise, &advertise_area);
+    CHECK(menu_area.y1 > advertise_area.y2); /* under the button */
+    lv_obj_t *scrim = lv_obj_get_child(workspace, (int32_t)lv_obj_get_index(menu) - 1);
     lv_obj_send_event(scrim, LV_EVENT_PRESSED, NULL); /* tap outside */
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.advert_menu);
     lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
@@ -146,7 +213,7 @@ static void test_screen(int32_t width, int32_t height)
     run(MESHCORE_SIM_ADVERT_MS + 100U);
     CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_FLOOD);
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
-    CHECK(find_text(contacts, "Dernière annonce à l'instant • flood"));
+    CHECK(find_shown(contacts, "Dernière annonce à l'instant • flood"));
     /* Leaving the tab closes the menu. */
     lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
@@ -186,9 +253,8 @@ static void test_screen(int32_t width, int32_t height)
     run(MESHCORE_SIM_ADVERT_MS + 100U);
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_FAILED);
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_FAILED);
-    if (width >= 640)
-        CHECK(find_text(contacts, "Découverte impossible : vérifie le module radio") &&
-              find_text(contacts, "Annonce impossible : vérifie le module radio"));
+    CHECK(find_shown(contacts, "Découverte impossible : vérifie le module radio") &&
+          find_shown(contacts, "Annonce impossible : vérifie le module radio"));
     CHECK(lv_color_eq(lv_obj_get_style_border_color(discover, 0), lv_color_hex(0xFF9AA6)));
     run(1000);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating); /* a failure does not flash */

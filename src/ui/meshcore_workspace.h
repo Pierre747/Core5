@@ -11,6 +11,12 @@ lv_obj_t *meshcore_workspace_body(lv_obj_t *workspace);
  * hidden until staged. Staged, it is shown and the header, cards and body
  * are hidden (a conversation opened in full). */
 lv_obj_t *meshcore_workspace_stage(lv_obj_t *workspace);
+/* Borrowed row container for header actions: right-aligned left of the
+ * module state on its line (on the compact layout, at the right end of the
+ * title line); empty by default, hidden when staged, fades in with the title. */
+lv_obj_t *meshcore_workspace_header(lv_obj_t *workspace);
+/* Call after adding or removing header children (shown only when not empty). */
+void meshcore_workspace_header_changed(lv_obj_t *workspace);
 void meshcore_workspace_set_staged(lv_obj_t *workspace, bool staged);
 bool meshcore_workspace_is_staged(lv_obj_t *workspace);
 /* Card slot (index < card count), e.g. to make it clickable; NULL otherwise. */
@@ -46,6 +52,9 @@ void meshcore_workspace_set_radio(lv_obj_t *workspace, const meshcore_radio_conf
 /* Messages cards: channels, unread direct messages and known room servers;
  * a negative value shows "—". Other pages ignore it. */
 void meshcore_workspace_set_messages(lv_obj_t *workspace, int channels, int unread, int rooms);
+/* Contacts cards: clients, repeaters and room servers known (-1: "—"),
+ * centred like the Messages counts. */
+void meshcore_workspace_set_contacts(lv_obj_t *workspace, int clients, int repeaters, int rooms);
 /* Card texts, also used by tests: output holds at least 12 bytes. */
 void meshcore_workspace_format_frequency(uint32_t hz, char output[12]);
 void meshcore_workspace_format_bandwidth(uint32_t hz, char output[12]);

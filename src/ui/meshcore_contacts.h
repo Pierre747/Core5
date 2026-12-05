@@ -1,15 +1,18 @@
 #ifndef MESHCORE_CONTACTS_H
 #define MESHCORE_CONTACTS_H
-/* Contacts screen, inside the Contacts workspace body:
- * - an action bar with two animated buttons:
+/* Contacts screen, inside the Contacts workspace:
+ * - in the header, between the title and the module state, two animated
+ *   buttons (icon only on the compact layout):
  *     DISCOVER  zero-hop discovery request (MeshCore CONTROL packet): nodes in
  *               direct radio range reply; sonar rings while listening;
  *     ADVERTISE advert of this node: a tap sends it zero-hop (direct range,
  *               the protocol default), a long press offers flood (relayed by
  *               repeaters, more airtime); waves while on air;
  *   both flash once on success;
- * - the status of both actions;
- * - the nodes heard, those that replied to the last discovery first.
+ * - the cards count CLIENTS, RÉPÉTEURS and ROOMS and filter the list (touch
+ *   the selected card again to see every node, sensors included);
+ * - in the body, a status strip for both actions, then the nodes heard,
+ *   those that replied to the last discovery first.
  *
  * UI thread only. The model is borrowed: bind NULL before it goes away.
  * meshcore_contacts_update() only reads the model (a model listener may call
@@ -30,6 +33,7 @@ typedef struct {
     size_t in_range;        /* ... of which replied to the last discovery */
     bool advert_menu;       /* zero-hop / flood menu shown */
     bool animating;         /* a button animation is running */
+    meshcore_node_type_t filter; /* MESHCORE_NODE_UNKNOWN: every node */
 } meshcore_contacts_snapshot_t;
 bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t *output);
 

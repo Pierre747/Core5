@@ -136,8 +136,9 @@ int main(int argc, char **argv)
     meshcore_messages_close(messages);
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
     lv_obj_t *contacts = meshcore_navigation_get_contacts(nav);
+    lv_obj_t *contacts_page = lv_obj_get_parent(lv_obj_get_parent(contacts)); /* buttons sit in its header */
     advance(now + 1400);
-    lv_obj_send_event(lv_obj_get_parent(find_text(contacts, "DISCOVER")), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_parent(find_text(contacts_page, "DISCOVER")), LV_EVENT_CLICKED, NULL);
     for (int k = 0; k < 4; ++k) {
         meshcore_sim_advance(&sim, 200);
         advance(now + 200);
@@ -148,11 +149,11 @@ int main(int argc, char **argv)
         advance(now + 200);
     }
     save(d, argv[1], "contacts-discovered");
-    lv_obj_t *advertise = lv_obj_get_parent(find_text(contacts, "ADVERTISE"));
+    lv_obj_t *advertise = lv_obj_get_parent(find_text(contacts_page, "ADVERTISE"));
     lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
     advance(now + 300);
     save(d, argv[1], "contacts-advert-menu");
-    lv_obj_send_event(lv_obj_get_parent(find_text(contacts, LV_SYMBOL_WIFI "  À proximité • 0 saut")), LV_EVENT_CLICKED,
+    lv_obj_send_event(lv_obj_get_parent(find_text(contacts_page, LV_SYMBOL_WIFI "  À proximité • 0 saut")), LV_EVENT_CLICKED,
                       NULL);
     meshcore_sim_advance(&sim, 100);
     advance(now + 180);

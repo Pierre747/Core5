@@ -27,8 +27,8 @@ static const page_t pages[] = {
      {"—", "—", "—"},
      {NULL, "non lus", NULL}},
     {"03 / CONTACTS", "NETWORK / CONTACTS", "CONTACTS", "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED", 3,
-     {"NETWORK MODE", "RADIO STATUS", "DATA SOURCE"},
-     {"MESH", "OFFLINE", "DEMO"},
+     {"CLIENTS", "RÉPÉTEURS", "ROOMS"},
+     {"—", "—", "—"},
      {NULL}},
     {"04 / TOPOLOGY SYSTEM", "NETWORK / MAP", "CARTE", "DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY", 3,
      {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
@@ -40,8 +40,9 @@ static const page_t pages[] = {
      {NULL}}};
 #define RADIO_PAGE 0U
 #define MESSAGES_PAGE 1U
+#define CONTACTS_PAGE 2U
 typedef struct {
-    lv_obj_t *root, *body, *stage, *radar, *title, *description, *typed, *cursor, *signal;
+    lv_obj_t *root, *body, *stage, *header, *radar, *title, *description, *typed, *cursor, *signal;
     lv_obj_t *section, *secure, *divider, *status;
     lv_obj_t *slots[MAX_CARDS], *clips[MAX_CARDS], *cards[MAX_CARDS];
     lv_timer_t *timer;
@@ -110,6 +111,7 @@ static void layout(workspace_t *s)
     lv_obj_set_hidden(s->title, staged);
     lv_obj_set_hidden(s->signal, staged);
     lv_obj_set_hidden(s->body, staged);
+    lv_obj_set_hidden(s->header, staged || lv_obj_get_child_count(s->header) == 0); /* empty: no zero-sized box */
     for (unsigned int i = 0; i < s->card_count; ++i)
         lv_obj_set_hidden(s->slots[i], staged);
     if (s->stage != NULL) {
@@ -128,6 +130,12 @@ static void layout(workspace_t *s)
     box(s->cursor, x, y + (s->compact ? 22 : 36), s->compact ? 6 : 9, s->compact ? 13 : 17);
     lv_obj_set_pos(s->title, x, y + (s->compact ? 47 : 63));
     lv_obj_set_pos(s->signal, w - pad - s->signal_width, y + (s->compact ? 79 : 93));
+    /* Header actions: left of the module state, on its line; on the compact
+     * layout (state under the title) at the right end of the title line. */
+    if (s->compact)
+        lv_obj_align(s->header, LV_ALIGN_TOP_RIGHT, -pad, y + 40); /* clear of the state below */
+    else
+        lv_obj_align(s->header, LV_ALIGN_TOP_RIGHT, -(pad + s->signal_width + 26), y + 93);
     lv_obj_set_pos(s->description, x, y + 136);
     lv_obj_set_hidden(s->description, s->compact || staged);
     int32_t cards_y = s->compact ? y + 108 : y + 185;
@@ -152,7 +160,7 @@ static void layout(workspace_t *s)
         if (unit)
             lv_obj_set_hidden(unit, !unit_shown);
         int32_t value_w = text_width(val);
-        if (s->page == MESSAGES_PAGE && !s->compact) {
+        if ((s->page == MESSAGES_PAGE || s->page == CONTACTS_PAGE) && !s->compact) {
             /* Counts: number (and unit) centred across the card, the unit
              * centred on the height of the digits. */
             int32_t group = value_w + (unit_shown ? 8 + text_width(unit) : 0);
@@ -272,6 +280,7 @@ static void update(workspace_t *s)
     lv_obj_set_x(s->cursor, tx);
     blink(s, true);
     fade(s->title, s->elapsed, 0, 500);
+    fade(s->header, s->elapsed, 100, 550);
     fade(s->description, s->elapsed, 150, 650);
     fade(s->body, s->elapsed, 480, 700);
     meshcore_radar_set_opacity(s->radar, lv_obj_get_style_opa(s->body, 0));
@@ -555,8 +564,13 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
     }
     s->body = meshcore_ui_panel(root);
     s->stage = meshcore_ui_panel(root);
-    if (!s->body || !s->stage)
+    s->header = meshcore_ui_panel(root);
+    if (!s->body || !s->stage || !s->header)
         goto fail;
+    lv_obj_set_size(s->header, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s->header, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(s->header, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(s->header, s->compact ? 6 : 14, 0);
     s->selected = -1;
     s->timer = lv_timer_create(timer, 16, s);
     if (!s->timer)
@@ -718,13 +732,10 @@ void meshcore_workspace_set_radio(lv_obj_t *root, const meshcore_radio_config_t 
     }
     set_card_texts(s, text);
 }
-void meshcore_workspace_set_messages(lv_obj_t *root, int channels, int unread, int rooms)
+static void set_counts(workspace_t *s, int a, int b, int c)
 {
-    workspace_t *s = state(root);
-    if (!s || s->page != MESSAGES_PAGE)
-        return;
     char text[MAX_CARDS][12];
-    const int values[3] = {channels, unread, rooms};
+    const int values[3] = {a, b, c};
     for (unsigned int i = 0; i < 3; ++i) {
         if (values[i] < 0)
             snprintf(text[i], sizeof(text[i]), "—");
@@ -732,6 +743,29 @@ void meshcore_workspace_set_messages(lv_obj_t *root, int channels, int unread, i
             snprintf(text[i], sizeof(text[i]), "%d", values[i] > 99999 ? 99999 : values[i]);
     }
     set_card_texts(s, text);
+}
+void meshcore_workspace_set_messages(lv_obj_t *root, int channels, int unread, int rooms)
+{
+    workspace_t *s = state(root);
+    if (s && s->page == MESSAGES_PAGE)
+        set_counts(s, channels, unread, rooms);
+}
+void meshcore_workspace_set_contacts(lv_obj_t *root, int clients, int repeaters, int rooms)
+{
+    workspace_t *s = state(root);
+    if (s && s->page == CONTACTS_PAGE)
+        set_counts(s, clients, repeaters, rooms);
+}
+lv_obj_t *meshcore_workspace_header(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    return s ? s->header : NULL;
+}
+void meshcore_workspace_header_changed(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    if (s && lv_obj_get_width(s->root) > 0)
+        layout(s);
 }
 void meshcore_workspace_set_identity(lv_obj_t *root, const char *name)
 {

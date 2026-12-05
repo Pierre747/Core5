@@ -170,10 +170,21 @@ cours, et le terminal confirme chaque bascule. Le Tab5 n'a pas ce raccourci.
 
 ## Écran Contacts : Discover et Advertise
 
-Le haut de l'écran Contacts porte deux boutons animés, suivis de l'état des
-deux actions. En dessous, la liste des nœuds entendus : ceux qui ont répondu à
-la dernière découverte passent en tête, triés par SNR, avec le badge
-« À PORTÉE ».
+Deux boutons animés sont placés dans l'en-tête, entre le titre CONTACTS et
+l'indicateur « MODULE CONNECTÉ ». Ils restent toujours visibles, près de l'état
+de la radio. Dans la disposition 320 × 480, ils terminent la ligne du titre et
+l'indicateur passe dessous.
+
+Les trois encadrés comptent les types de nœuds MeshCore connus : **CLIENTS**
+(compagnons), **RÉPÉTEURS** et **ROOMS**, avec le nombre centré comme dans
+Messages. Un toucher filtre la liste ; toucher de nouveau l'encadré choisi
+réaffiche tous les nœuds, capteurs compris.
+
+Dans le module, une bande d'état suit les deux actions ; un point s'allume
+pendant qu'une action tourne. En dessous vient la liste des nœuds entendus :
+ceux qui ont répondu à la dernière découverte passent en tête, triés par SNR,
+avec le badge « À PORTÉE ». Le menu de portée de l'annonce s'ouvre sous le
+bouton ADVERTISE.
 
 | Bouton | Action MeshCore | Animation |
 | --- | --- | --- |
