@@ -41,12 +41,11 @@ typedef struct {
     bool share;                  /* QR code card of this node shown */
     char share_url[256];
     lv_obj_t *qr_button;         /* MON QR, for tests */
-    /* Progress inside DISCOVER [0] and ADVERTISE [1], permille (0: none):
+    /* Sweep inside DISCOVER [0] and ADVERTISE [1], permille (0: none):
      * 90 % at the expected duration (3 s, 1 s), 100 % at 7 s at most,
      * completed as soon as the action ends; pink fade on failure. */
     uint16_t progress[2];
     bool progress_failed[2];
-    lv_obj_t *percent[2];        /* percentage label, NULL in compact */
 } meshcore_contacts_snapshot_t;
 bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t *output);
 

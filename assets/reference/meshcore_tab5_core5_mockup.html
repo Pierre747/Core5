@@ -136,16 +136,13 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .act.flash::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#c99aff;animation:flash .9s ease-out forwards;pointer-events:none}
 @keyframes flash{from{opacity:.36}to{opacity:0}}
 .act.failed{border-color:#ff9aa6}
-/* Progress inside DISCOVER / ADVERTISE: fill, bottom bar, percentage */
-.act .pfill{position:absolute;left:1px;top:1px;bottom:1px;width:calc((100% - 2px) * var(--p, 0));border-radius:9px;background:#9a6be82e;pointer-events:none;opacity:0}
-.act.progress .pfill{opacity:1}
-.act.progress::before{content:"";position:absolute;left:.65cqw;bottom:.3cqw;height:.2cqw;min-height:2px;width:calc((100% - 1.3cqw) * var(--p, 0));border-radius:2px;background:linear-gradient(90deg,#7b4fd0,#e2ccff);pointer-events:none}
-.act.pfail .pfill{background:#ff9aa62e}.act.pfail::before{background:linear-gradient(90deg,#ff6f86,#ff9aa6)}
-.act.pfail .pfill,.act.pfail::before{animation:pfade .6s ease-out forwards}@keyframes pfade{to{opacity:0}}
-/* Percentage in the top right corner, above the word's cap height. */
-.act .pct{position:absolute;right:.6cqw;top:.3cqw;font-style:normal;font-size:.72cqw;line-height:1;letter-spacing:0;color:#e2ccff;display:none;pointer-events:none}
-.act.progress:not(.pfail) .pct{display:block}
-.head-actions.icons .act .pct{display:none}
+/* Progress inside DISCOVER / ADVERTISE: a sweep, denser towards its bright
+ * leading edge; no figure (MeshCore reports no real progress). */
+.act .pfill{position:absolute;left:1px;top:1px;bottom:1px;width:calc((100% - 2px) * var(--p, 0));border-radius:9px;background:linear-gradient(90deg,#9a6be80a,#9a6be84f);pointer-events:none;opacity:0}
+.act .pfill::after{content:"";position:absolute;right:-1px;top:.35cqw;bottom:.35cqw;width:2px;border-radius:1px;background:#f2e6ff;box-shadow:0 0 8px 2px #c99aff8c}
+.act.progress .pfill{opacity:1}.act.full .pfill::after{display:none}
+.act.pfail .pfill{background:linear-gradient(90deg,#ff9aa60a,#ff9aa64f)}.act.pfail .pfill::after{background:#ffd2d8;box-shadow:0 0 8px 2px #ff9aa68c}
+.act.pfail .pfill{animation:pfade .6s ease-out forwards}@keyframes pfade{to{opacity:0}}
 .cstatus{display:flex;gap:2.4cqw;min-width:0;font-size:.86cqw;color:#b4a7c8;letter-spacing:.04em}
 .cstatus span::before{content:"";display:inline-block;width:.5cqw;height:.5cqw;margin-right:.6cqw;border-radius:50%;background:#7b4fd0;vertical-align:middle}
 .cstatus span.live::before{background:#e2ccff;box-shadow:0 0 8px #c99aff;animation:breathe 1s ease-in-out infinite}
@@ -2240,8 +2237,8 @@ function renderContacts() {
   const head = el('headActions');
   head.classList.add('on');
   head.innerHTML =
-    `<button type="button" class="act discover" id="discover" aria-label="Discover : chercher les nœuds à portée directe"><i class="pfill"></i>${SONAR_SVG}<span>DISCOVER</span><em class="pct mono"></em></button>` +
-    `<button type="button" class="act beacon" id="beacon" aria-label="Advertise : annoncer ce nœud (appui long : flood)"><i class="pfill"></i>${ANTENNA_SVG}<span>ADVERTISE</span><em class="pct mono"></em></button>`;
+    `<button type="button" class="act discover" id="discover" aria-label="Discover : chercher les nœuds à portée directe"><i class="pfill"></i>${SONAR_SVG}<span>DISCOVER</span></button>` +
+    `<button type="button" class="act beacon" id="beacon" aria-label="Advertise : annoncer ce nœud (appui long : flood)"><i class="pfill"></i>${ANTENNA_SVG}<span>ADVERTISE</span></button>`;
   fitHeader();
   el('beaconscrim')?.remove(); el('beaconmenu')?.remove();
   workspace.insertAdjacentHTML('beforeend', `<div class="convscrim" id="beaconscrim"></div>` +
@@ -2377,7 +2374,7 @@ function addTrack(k) {
 }
 function drawTracks() { const g = el('radarTracks'); if (!g) return; g.innerHTML = ''; sitrep.tracks.forEach(addTrack); }
 
-/* Progress inside the buttons, as in the firmware: 90 % at the expected
+/* Sweep inside the buttons, as in the firmware: 90 % at the expected
  * duration (Discover 3 s, Advertise 1 s), then slowly to 100 % at 7 s at
  * most; the end of the action completes it in 0.25 s, a failure fades it
  * out in pink. */
@@ -2404,13 +2401,12 @@ function tickProgress() {
   for (const id of ['discover', 'beacon']) {
     const p = progress[id], b = el(id);
     if (p && ((p.phase === 'finish' && now - p.end > 550) || (p.phase === 'fail' && now - p.end > 600))) progress[id] = null;
-    if (!progress[id]) { if (b) { b.classList.remove('progress', 'pfail'); b.style.removeProperty('--p'); } continue; }
+    if (!progress[id]) { if (b) { b.classList.remove('progress', 'pfail', 'full'); b.style.removeProperty('--p'); } continue; }
     moving = true;
     if (!b) continue;
     const v = progressValue(p, now);
     b.style.setProperty('--p', (v / 1000).toFixed(4));
-    b.classList.add('progress'); b.classList.toggle('pfail', p.phase === 'fail');
-    const pct = b.querySelector('.pct'); if (pct) pct.textContent = Math.floor(v / 10) + '%';
+    b.classList.add('progress'); b.classList.toggle('pfail', p.phase === 'fail'); b.classList.toggle('full', v >= 1000);
   }
   if (moving) progressFrame = requestAnimationFrame(tickProgress);
 }

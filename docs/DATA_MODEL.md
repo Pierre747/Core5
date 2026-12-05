@@ -268,9 +268,10 @@ l'ajout automatique ci-dessous.
 ### Progression dans les boutons
 
 Pendant une action, DISCOVER et ADVERTISE se remplissent de gauche à droite,
-avec une barre lumineuse en bas et le pourcentage. La barre atteint 90 % à
+d'un balayage plus dense vers son bord avant, un fin liseré lumineux. Aucun
+chiffre : MeshCore n'indique pas d'avancement réel. Le balayage atteint 90 % à
 la durée attendue (3 s pour Discover, 1 s pour Advertise), puis monte
-lentement jusqu'à 100 % à 7 s au plus. Dès que l'action se termine, elle
+lentement jusqu'à 100 % à 7 s au plus. Dès que l'action se termine, il
 passe à 100 % en 0,25 s, puis le bouton flashe ; un échec la fait
 s'effacer en rose. DISCOVER reste toujours utilisable : en mouvement, un
 appui pendant une découverte la relance (réponses oubliées, barre à zéro).

@@ -182,20 +182,7 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == 1);
     /* Progress inside the button: 90 % at 3 s, here 450 ms in. */
     CHECK(snap.progress[0] >= 120 && snap.progress[0] <= 150 && !snap.progress_failed[0] && snap.progress[1] == 0);
-    if (width >= 640) {
-        char shown[8];
-        snprintf(shown, sizeof(shown), "%u%%", (unsigned int)(snap.progress[0] / 10U));
-        CHECK(!lv_obj_is_hidden(snap.percent[0]) && strcmp(lv_label_get_text(snap.percent[0]), shown) == 0);
-        lv_obj_update_layout(nav);
-        check_tree(discover); /* the percentage stays clear of the word */
-        lv_label_set_text(snap.percent[1], "100%"); /* widest value, next to the longest word */
-        lv_obj_set_hidden(snap.percent[1], false);
-        lv_obj_update_layout(nav);
-        check_tree(advertise);
-        lv_obj_set_hidden(snap.percent[1], true);
-    } else {
-        CHECK(snap.percent[0] == NULL && snap.percent[1] == NULL); /* icons only: the bar alone */
-    }
+    CHECK(lv_obj_get_child_count(discover) == 1U); /* the word only (hidden in compact): no figure */
     CHECK(find_text(lv_obj_get_child(lv_obj_get_child(contacts, 1), 0), "À PORTÉE")); /* first row */
     CHECK(find_shown(contacts, "Découverte en cours… 1 réponse"));
     /* Always usable: a tap during the discovery starts it over. */
@@ -207,13 +194,11 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE && replies > 1);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.in_range == replies && snap.animating); /* flashing */
     CHECK(snap.progress[0] == 1000); /* done: completed at once */
-    CHECK(width < 640 || strcmp(lv_label_get_text(snap.percent[0]), "100%") == 0);
     char expected[MESHCORE_CONTACTS_TEXT_SIZE];
     meshcore_contacts_discovery_text(&model, expected);
     CHECK(strstr(expected, "nœuds à portée directe") && find_shown(contacts, expected));
     run(1000);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating && snap.progress[0] == 0);
-    CHECK(width < 640 || lv_obj_is_hidden(snap.percent[0]));
     /* Auto-add: the repeater nobody had heard joins the list, unnamed (a
      * reply carries no name), then its advert names it. */
     CHECK(snap.rows == meshcore_model_node_count(&model));
@@ -321,7 +306,6 @@ static void test_screen(int32_t width, int32_t height)
           find_shown(contacts, "Annonce impossible : vérifie le module radio"));
     CHECK(lv_color_eq(lv_obj_get_style_border_color(discover, 0), lv_color_hex(0xFF9AA6)));
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress_failed[0] && snap.progress_failed[1]);
-    CHECK(width < 640 || (lv_obj_is_hidden(snap.percent[0]) && lv_obj_is_hidden(snap.percent[1])));
     run(1000);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating); /* a failure does not flash */
     CHECK(snap.progress[0] == 0 && snap.progress[1] == 0 && !snap.progress_failed[0]);
