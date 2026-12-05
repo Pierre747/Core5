@@ -1018,6 +1018,44 @@ bool meshcore_model_contact_result(meshcore_model_t *m, bool added, uint32_t now
     return true;
 }
 
+bool meshcore_model_request_name(meshcore_model_t *m, const char *name)
+{
+    if (!writable(m) || busy(m->name_state) || !meshcore_model_name_valid(name) || name[0] == '\0' ||
+        strcmp(name, m->self_name) == 0)
+        return false;
+    memcpy(m->name_request, name, strlen(name) + 1U);
+    m->name_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_name(meshcore_model_t *m, char name[MESHCORE_MODEL_NAME_SIZE])
+{
+    if (!writable(m) || m->name_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->name_state = MESHCORE_ACTION_RUNNING;
+    if (name != NULL)
+        memcpy(name, m->name_request, MESHCORE_MODEL_NAME_SIZE);
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_name_result(meshcore_model_t *m, bool stored)
+{
+    if (!writable(m) || m->name_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    if (stored)
+        memcpy(m->self_name, m->name_request, sizeof(m->self_name));
+    m->name_state = stored ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_name_state(const meshcore_model_t *m)
+{
+    return m ? m->name_state : MESHCORE_ACTION_IDLE;
+}
+
 meshcore_action_state_t meshcore_model_contact_state(const meshcore_model_t *m)
 {
     return m ? m->contact_state : MESHCORE_ACTION_IDLE;

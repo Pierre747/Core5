@@ -324,6 +324,16 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .camrow button{flex:1;align-self:auto;padding:0 1cqw}
 .camrow button.primary{background:#3b2368;border-color:#c99aff}
 .camrow button:disabled{opacity:.45;cursor:default}
+/* Options: node identity (CMD_SET_ADVERT_NAME) and the radio placeholder. */
+.opts{position:absolute;inset:0;overflow:auto;padding:1.2cqw;display:flex;flex-direction:column;gap:1cqw}
+.optsec{border:1px solid #352344;padding:1cqw 1.2cqw;display:flex;flex-direction:column;gap:.5cqw}
+.optsec h3{margin:0;font:600 1.5cqw "Rajdhani","Arial Narrow",sans-serif;color:#c4a1ff}
+.optrow{display:flex;align-items:center;gap:1.2cqw}
+.optrow .cap{font-size:.75cqw;letter-spacing:.2em;color:#9d8cbd}
+.optrow .val{flex:1;min-width:0;font:500 1.6cqw "Rajdhani","Arial Narrow",sans-serif;color:#f0e8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.optrow .chbtn{display:inline-flex;align-items:center;gap:.6cqw}
+.optrow .chbtn svg{width:1.3cqw;height:1.3cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.optnote{font-size:.82cqw;color:#81758e;line-height:1.5}
 
 /* Review controls, outside the device */
 .controls{display:flex;flex-direction:column;gap:10px;margin-top:14px;font:12px "IBM Plex Mono",Consolas,monospace;color:#a197ae}
@@ -381,6 +391,9 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="overlay chsheet" id="chsheet" role="dialog" aria-label="Ajouter un canal"><div class="chpanel" id="chpanel"></div><div class="keyboard chkbd" id="chkbd" aria-label="Clavier"></div></div>
           <div class="overlay" id="qrcard" role="dialog" aria-label="Partage par QR code"><div class="scard"><div class="qr" id="qrImage"></div>
             <div class="sside"><b id="qrTitle"></b><span class="sdetail mono" id="qrDetail"></span><span class="shint mono" id="qrHint"></span><button type="button" id="qrClose">FERMER</button></div></div></div>
+          <div class="overlay chsheet" id="namesheet" role="dialog" aria-label="Nom du nœud"><div class="chpanel" id="namepanel"><div class="chhead"><b>NOM DU NŒUD</b></div>
+            <div class="chform"><input id="nodename" maxlength="31" inputmode="none" autocomplete="off" placeholder="T5 Marmande" aria-label="Nom du nœud"><div class="chstatus mono" id="namestatus"></div>
+            <div class="chbuttons"><button type="button" class="chbtn" id="nameClose">FERMER</button><button type="button" class="chbtn primary" id="nameSave">ENREGISTRER</button></div></div></div><div class="keyboard chkbd" id="namekbd" aria-label="Clavier"></div></div>
           <div class="overlay" id="camview" role="dialog" aria-label="Scanner un QR code"><div class="scard"><div class="finder" id="finder" title="Maquette : touche le viseur pour présenter un QR de démo"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="sweep"></i><div class="frozen" id="frozen"></div></div>
             <div class="sside"><b class="camtitle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5 10 5h4l1.5 2.5"/><circle cx="12" cy="13.6" r="3.4"/></svg><span id="camTitle">SCANNER UN QR CODE</span></b><span class="camkind mono" id="camKind"></span><span class="camname" id="camName"></span><span class="sdetail mono" id="camDetail"></span><span class="shint mono" id="camStatus"></span>
             <div class="camrow"><button type="button" id="camCancel">FERMER</button><button type="button" class="primary" id="camOk">AJOUTER</button></div></div></div></div>
@@ -1807,6 +1820,79 @@ function shareChannel(c) {
     private:'Qui scanne ce code lit le canal : montre-le seulement aux membres.'};
   showShare('PARTAGER LE CANAL', channelUrl(c), `${c.name}\nClé :\n${k.slice(0, 4).join(' ')}\n${k.slice(4).join(' ')}`, hints[channelKind(c)]);
 }
+/* ---- Options: name of this node (CMD_SET_ADVERT_NAME, as the firmware) ---- */
+const naming = {waiting:false, renamed:false, shift:false, digits:false};
+const NAME_HINT = 'Visible par les autres nœuds dans tes annonces. 31 octets au plus (un accent en compte deux).';
+function nameStatus(text, error) { el('namestatus').textContent = text || NAME_HINT; el('namestatus').classList.toggle('error', !!error); }
+function renderOptions() {
+  const lower = el('lower');
+  lower.className = 'bottom-grid single';
+  const off = moduleState !== 'connected';
+  const note = off ? 'Aucun module radio : nom indisponible.' : naming.renamed ? 'Nom enregistré : les autres le verront à ta prochaine annonce.'
+    : advert.state === 'running' ? 'Annonce en cours…' : 'Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME).';
+  lower.innerHTML = `<section class="module"><div class="opts"><div class="optsec"><h3>Identité du nœud</h3>` +
+    `<div class="optrow"><span class="cap mono">NOM</span><span class="val" id="optName">${esc(off ? '—' : SELF.name)}</span>` +
+    (naming.renamed ? `<button type="button" class="chbtn" id="optAdvert"${advert.state === 'running' ? ' disabled' : ''}>${SMALL_ANTENNA}ANNONCER</button>` : '') +
+    `<button type="button" class="chbtn primary" id="optEdit"${off ? ' disabled' : ''}>MODIFIER</button></div>` +
+    `<div class="optnote mono">${note}</div></div>` +
+    `<div class="optsec"><h3>Réseau</h3><div class="optnote mono">À venir : configuration MeshCore, paramètres LoRa, informations de connexion.</div></div></div></section>`;
+  el('optEdit').addEventListener('click', openNameSheet);
+  el('optAdvert')?.addEventListener('click', () => { naming.renamed = false; startAdvert('zero'); renderOptions(); });
+}
+function nameKeyboard(open) {
+  el('namesheet').classList.toggle('typing', open); el('namekbd').classList.toggle('open', open);
+  naming.shift = naming.digits = false; if (open) renderNameKeyboard();
+}
+function renderNameKeyboard() {
+  const rows = naming.digits ? CH_ROWS.digits : CH_ROWS.text;
+  el('namekbd').innerHTML = rows.map(r => `<div class="krow">` + r.map(k => {
+    const cls = k === 'espace' ? 'key space' : ['⇧','⌫','?123','abc','↵','⌄'].includes(k) ? 'key wide action' : 'key';
+    return `<button type="button" class="${cls}" data-key="${k}">${naming.shift && k.length === 1 ? k.toUpperCase() : k}</button>`;
+  }).join('') + `</div>`).join('');
+}
+function fitName(f) { while (new TextEncoder().encode(f.value).length > 31) f.value = f.value.slice(0, -1); }
+function openNameSheet() {
+  if (moduleState !== 'connected') return;
+  if (!naming.waiting) { el('nodename').value = SELF.name; nameStatus(); }
+  el('nameSave').disabled = naming.waiting; el('nodename').disabled = naming.waiting;
+  el('namesheet').classList.add('open');
+  if (!naming.waiting) nameKeyboard(true);
+}
+function closeNameSheet() { el('namesheet').classList.remove('open'); nameKeyboard(false); }
+function saveName() {
+  if (naming.waiting) return;
+  const name = el('nodename').value.trim();
+  if (moduleState !== 'connected') return nameStatus('Aucun module radio : impossible de renommer.', true);
+  if (!name) return nameStatus('Donne un nom au nœud (31 octets au plus).', true);
+  if (name === SELF.name) return nameStatus('C’est déjà le nom de ce nœud.', true);
+  naming.waiting = true; nameKeyboard(false); nameStatus('Envoi au module radio…');
+  el('nameSave').disabled = el('nodename').disabled = true;
+  setTimeout(() => {
+    naming.waiting = false; el('nameSave').disabled = el('nodename').disabled = false;
+    if (moduleState !== 'connected') return nameStatus('Échec : le module radio n’a pas enregistré le nom. Vérifie la connexion.', true);
+    SELF.name = name; naming.renamed = true;
+    el('identity').textContent = `${name} • MESHCORE`;
+    closeNameSheet();
+    if (active === 'options') renderOptions();
+  }, 250);
+}
+el('nodename').addEventListener('focus', () => { if (!naming.waiting) nameKeyboard(true); });
+el('nodename').addEventListener('input', () => { fitName(el('nodename')); nameStatus(); });
+el('nodename').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
+el('nameSave').addEventListener('click', saveName);
+el('nameClose').addEventListener('click', closeNameSheet);
+el('namesheet').addEventListener('click', e => { if (e.target === el('namesheet')) closeNameSheet(); });
+el('namekbd').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-key]'), f = el('nodename'); if (!b) return; e.preventDefault();
+  const k = b.dataset.key;
+  if (k === '⌫') f.value = f.value.slice(0, -1);
+  else if (k === '⇧') { naming.shift = !naming.shift; renderNameKeyboard(); return; }
+  else if (k === '?123' || k === 'abc') { naming.digits = k === '?123'; renderNameKeyboard(); return; }
+  else if (k === '⌄') { nameKeyboard(false); return; }
+  else if (k === '↵') { saveName(); return; }
+  else { f.value += k === 'espace' ? ' ' : (naming.shift ? k.toUpperCase() : k); fitName(f); if (naming.shift) { naming.shift = false; renderNameKeyboard(); } }
+  nameStatus();
+});
 el('qrClose').addEventListener('click', hideShare);
 /* ---- QR scanner (camera to come; same rules as meshcore_share_parse) ---- */
 const CAM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5 10 5h4l1.5 2.5"/><circle cx="12" cy="13.6" r="3.4"/></svg>';
@@ -2149,7 +2235,7 @@ hist.addEventListener('contextmenu', e => {
   e.preventDefault(); cancelPress(); openMenu(msgEl);
 });
 document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.contains(e.target) && !e.target.closest('.msg.selected')) closeMenu(); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeScanner(); closeChannelSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet(); } });
 /* A touch anywhere outside the conversation menu closes it (the scrim only covers the list). */
 document.addEventListener('pointerdown', e => { if (convMenuId !== null && !e.target.closest('#convmenu')) closeConvMenu(); }, true);
 document.addEventListener('pointerdown', e => { if (el('beaconmenu')?.classList.contains('open') && !e.target.closest('#beaconmenu') && !e.target.closest('#beacon')) closeAdvMenu(); }, true);
@@ -2594,7 +2680,7 @@ function show(page) {
   el('section').textContent = d.section;
   el('title').textContent = d.title;
   decipher(d.desc);
-  hideShare(); closeScanner(); closeChannelSheet();
+  hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet();
   const cards = el('cards');
   cards.style.setProperty('--count', cardsData.length);
   cards.innerHTML = cardsData.map(([label, value, unit], i) =>
@@ -2623,6 +2709,8 @@ function show(page) {
   } else if (d.list) {
     renderList();
     cards.querySelectorAll('.metric').forEach((m, i) => m.addEventListener('click', () => { filter = ['channels', 'dm', 'rooms'][i]; renderList(); }));
+  } else if (page === 'options') {
+    renderOptions();
   } else {
     lower.className = 'bottom-grid single';
     lower.innerHTML = `<section class="module"><div class="placeholder"><strong>${d.title}</strong><span>${d.placeholder}</span></div></section>`;

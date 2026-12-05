@@ -94,11 +94,9 @@ static void check_navigation(int32_t width, int32_t height)
                 CHECK(find_text(page, "Cartographie hors ligne\nÀ venir") != NULL);
             }
             if(selected == MESHCORE_TAB_SETTINGS) {
+                CHECK(find_text(page, "Identité du nœud") != NULL && find_text(page, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER") != NULL);
                 CHECK(find_text(page, "Réseau") != NULL);
-                CHECK(find_text(page, "Connexion au module radio") != NULL);
-                CHECK(find_text(page, "Configuration MeshCore") != NULL);
-                CHECK(find_text(page, "Paramètres LoRa") != NULL);
-                CHECK(find_text(page, "Informations de connexion") != NULL);
+                CHECK(find_text(page, "À venir : configuration MeshCore, paramètres LoRa, informations de connexion.") != NULL);
             }
         }
         /* Native programmatic API and very fast changes also pause synchronously. */

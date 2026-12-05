@@ -1,56 +1,459 @@
 #include "meshcore_settings.h"
-#include "meshcore_ui_common.h"
+#include "meshcore_keyboard.h"
 #include "meshcore_typography.h"
+#include "meshcore_ui_common.h"
+#include "meshcore_workspace.h"
+#include <stdio.h>
+#include <string.h>
 
-lv_obj_t * meshcore_settings_create(lv_obj_t * parent)
+typedef struct {
+    lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note;
+    lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
+    meshcore_model_t *model; /* borrowed */
+    bool compact, waiting, failed, renamed;
+} settings_t;
+
+static settings_t *state(lv_obj_t *settings) { return settings ? lv_obj_get_user_data(settings) : NULL; }
+
+static lv_obj_t *text(lv_obj_t *parent, const char *value, const lv_font_t *font, uint32_t color)
 {
-    lv_obj_t * settings = meshcore_ui_panel(parent);
-    if(settings == NULL) return NULL;
-    bool compact = meshcore_ui_compact(settings);
-    const lv_font_t * text = compact ? meshcore_typography_micro() : meshcore_typography_mono();
-    lv_obj_set_size(settings, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_pad_all(settings, compact ? 4 : 12, 0);
-    lv_obj_set_style_pad_row(settings, compact ? 2 : 8, 0);
-    lv_obj_set_flex_flow(settings, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t * network = meshcore_ui_panel(settings);
-    if(network == NULL) goto fail;
-    lv_obj_set_size(network, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_all(network, compact ? 4 : 10, 0);
-    lv_obj_set_style_pad_row(network, compact ? 1 : 4, 0);
-    lv_obj_set_style_border_width(network, 1, 0);
-    lv_obj_set_style_border_color(network, lv_color_hex(0x352344), 0);
-    lv_obj_set_flex_flow(network, LV_FLEX_FLOW_COLUMN);
-    if(meshcore_ui_label(network, "Réseau", meshcore_typography_brand(), 0xC4A1FF) == NULL) goto fail;
-    if(meshcore_ui_label(network, "Indisponible — aucun module connecté", text, 0x81758E) == NULL) goto fail;
-    static const char * const items[] = {
-        "Connexion au module radio", "Configuration MeshCore",
-        "Paramètres LoRa", "Informations de connexion"
-    };
-    for(unsigned int i = 0; i < sizeof(items) / sizeof(items[0]); ++i) {
-        lv_obj_t * row = meshcore_ui_panel(network);
-        if(row == NULL) goto fail;
-        lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
-        lv_obj_set_style_pad_ver(row, compact ? 1 : 3, 0);
-        lv_obj_set_style_border_width(row, 1, 0);
-        lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_color(row, lv_color_hex(0x241B30), 0);
-        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_t * name = meshcore_ui_label(row, items[i], text, 0xACA4BA);
-        lv_obj_t * status = meshcore_ui_label(row, "À venir", text, 0x81758E);
-        if(name == NULL || status == NULL) goto fail;
-        lv_obj_set_width(name, 0);
-        lv_obj_set_flex_grow(name, 1);
-        lv_obj_set_width(status, compact ? 50 : 90);
-        /* The section already marks every item unavailable; compact rows keep
-         * their full text width instead of repeating the same status. */
-        lv_obj_set_hidden(status, compact);
-        lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_t *label = lv_label_create(parent);
+    if (label == NULL)
+        return NULL;
+    lv_label_set_text(label, value);
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+    return label;
+}
+
+static lv_obj_t *box(lv_obj_t *parent, bool clickable)
+{
+    lv_obj_t *b = lv_obj_create(parent);
+    if (b == NULL)
+        return NULL;
+    meshcore_ui_surface(b);
+    lv_obj_set_clickable(b, clickable);
+    return b;
+}
+
+static lv_obj_t *button(settings_t *s, lv_obj_t *parent, const char *label, bool primary, lv_event_cb_t cb)
+{
+    bool c = s->compact;
+    lv_obj_t *b = box(parent, true);
+    lv_obj_t *l = b ? text(b, label, meshcore_typography_controls(), 0xF0E8FF) : NULL;
+    if (l == NULL || lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, s) == NULL)
+        return NULL;
+    lv_obj_set_size(b, LV_SIZE_CONTENT, c ? 34 : 44);
+    lv_obj_set_style_pad_hor(b, c ? 10 : 22, 0);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(primary ? 0xC99AFF : 0x7B5BB0), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(primary ? 0x3B2368 : 0x1B1230), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x55349A), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(b, 110, LV_STATE_DISABLED);
+    lv_obj_set_style_text_letter_space(l, c ? 1 : 2, 0);
+    lv_obj_center(l);
+    return b;
+}
+
+/* ---- Name sheet ------------------------------------------------------------------- */
+
+static void set_status(settings_t *s, const char *value, bool failed)
+{
+    s->failed = failed && value != NULL;
+    lv_label_set_text(s->status, value ? value
+                                       : "Visible par les autres nœuds dans tes annonces. 31 octets au plus "
+                                         "(un accent en compte deux).");
+    lv_obj_set_style_text_color(s->status, lv_color_hex(s->failed ? 0xFF8FB5 : 0x8A82A0), 0);
+}
+
+static void place(settings_t *s)
+{
+    bool typing = !lv_obj_is_hidden(s->keyboard);
+    if (typing) {
+        /* Over the body, clear of the navigation's bottom line. */
+        lv_obj_t *body = meshcore_workspace_body(s->workspace);
+        lv_obj_update_layout(s->scrim);
+        lv_area_t b, w;
+        lv_obj_get_coords(body, &b);
+        lv_obj_get_coords(s->scrim, &w);
+        lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
+        lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT); /* lv_keyboard starts bottom-aligned */
+        lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
     }
-    if(meshcore_ui_label(settings, "M5Stack Unit C6L • intégration future", text, 0x81758E) == NULL) goto fail;
-    return settings;
+    lv_obj_align(s->panel, typing ? LV_ALIGN_TOP_MID : LV_ALIGN_CENTER, 0, typing ? (s->compact ? 4 : 10) : 0);
+}
+
+static void show_keyboard(settings_t *s, bool shown)
+{
+    lv_obj_set_hidden(s->keyboard, !shown);
+    lv_keyboard_set_textarea(s->keyboard, shown ? s->field : NULL);
+    meshcore_keyboard_set_target(s->keyboard, shown ? s->field : NULL);
+    if (shown) {
+        meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
+        lv_obj_move_foreground(s->keyboard);
+    } else {
+        lv_obj_remove_state(s->field, LV_STATE_FOCUSED);
+    }
+    place(s);
+}
+
+static void close_sheet(settings_t *s)
+{
+    show_keyboard(s, false);
+    lv_obj_set_hidden(s->scrim, true);
+}
+
+static void refresh_sheet(settings_t *s)
+{
+    lv_obj_set_state(s->save, LV_STATE_DISABLED, s->waiting || s->model == NULL);
+    lv_obj_set_state(s->field, LV_STATE_DISABLED, s->waiting);
+}
+
+/* Name without its outer spaces, into out; false if empty. */
+static bool trimmed(const char *in, char out[MESHCORE_MODEL_NAME_SIZE])
+{
+    while (*in == ' ')
+        ++in;
+    size_t n = strlen(in);
+    while (n > 0 && in[n - 1] == ' ')
+        --n;
+    if (n == 0 || n >= MESHCORE_MODEL_NAME_SIZE)
+        return false;
+    memcpy(out, in, n);
+    out[n] = '\0';
+    return true;
+}
+
+static void save(settings_t *s)
+{
+    if (s->waiting)
+        return;
+    char name[MESHCORE_MODEL_NAME_SIZE];
+    const char *error = NULL;
+    if (s->model == NULL)
+        error = "Aucun module radio : impossible de renommer.";
+    else if (!trimmed(lv_textarea_get_text(s->field), name))
+        error = "Donne un nom au nœud (31 octets au plus).";
+    else if (strcmp(name, meshcore_model_self_name(s->model)) == 0)
+        error = "C’est déjà le nom de ce nœud.";
+    else if (!meshcore_model_name_valid(name))
+        error = "Nom invalide : caractères non pris en charge.";
+    else if (!meshcore_model_request_name(s->model, name))
+        error = "Un changement de nom est déjà en cours, réessaie dans un instant.";
+    if (error != NULL) {
+        set_status(s, error, true);
+        return;
+    }
+    s->waiting = true;
+    show_keyboard(s, false);
+    set_status(s, "Envoi au module radio…", false);
+    refresh_sheet(s);
+}
+
+static void edit_clicked(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    if (s->model == NULL)
+        return;
+    if (!s->waiting) {
+        lv_textarea_set_text(s->field, meshcore_model_self_name(s->model));
+        set_status(s, NULL, false);
+    }
+    refresh_sheet(s);
+    lv_obj_set_hidden(s->scrim, false);
+    lv_obj_move_foreground(s->scrim);
+    if (!s->waiting)
+        show_keyboard(s, true);
+    else
+        place(s);
+}
+
+static void save_clicked(lv_event_t *e) { save(lv_event_get_user_data(e)); }
+static void cancel_clicked(lv_event_t *e) { close_sheet(lv_event_get_user_data(e)); }
+
+static void scrim_clicked(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    if (lv_event_get_target(e) == s->scrim)
+        close_sheet(s);
+}
+
+static void advertise_clicked(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    if (s->model != NULL && meshcore_model_request_advert(s->model, MESHCORE_ADVERT_ZERO_HOP)) {
+        s->renamed = false;
+        meshcore_settings_update(s->frame);
+    }
+}
+
+static void field_event(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_CLICKED) {
+        if (!s->waiting)
+            show_keyboard(s, true);
+    } else if (code == LV_EVENT_INSERT) {
+        /* The radio keeps 31 bytes of name: refuse anything longer. */
+        const char *added = lv_event_get_param(e);
+        if (added != NULL && strlen(lv_textarea_get_text(s->field)) + strlen(added) > MESHCORE_MODEL_NAME_SIZE - 1U)
+            lv_textarea_set_insert_replace(s->field, "");
+    } else if (code == LV_EVENT_VALUE_CHANGED && s->failed) {
+        set_status(s, NULL, false); /* the user is fixing it */
+    }
+}
+
+static void keyboard_action(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user_data)
+{
+    (void)keyboard;
+    settings_t *s = user_data;
+    if (action == MESHCORE_KEYBOARD_HIDE)
+        show_keyboard(s, false);
+    else
+        save(s);
+}
+
+static bool build_sheet(settings_t *s)
+{
+    bool c = s->compact;
+    s->scrim = box(s->workspace, true);
+    s->panel = s->scrim ? box(s->scrim, false) : NULL;
+    if (s->panel == NULL || lv_obj_add_event_cb(s->scrim, scrim_clicked, LV_EVENT_CLICKED, s) == NULL)
+        return false;
+    lv_obj_set_floating(s->scrim, true);
+    lv_obj_set_scroll_on_focus(s->scrim, false);
+    lv_obj_set_size(s->scrim, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(s->scrim, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s->scrim, 190, 0);
+    lv_obj_set_size(s->panel, c ? lv_pct(94) : 620, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s->panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(s->panel, c ? 12 : 22, 0);
+    lv_obj_set_style_pad_row(s->panel, c ? 6 : 10, 0);
+    lv_obj_set_style_radius(s->panel, 16, 0);
+    lv_obj_set_style_border_width(s->panel, 1, 0);
+    lv_obj_set_style_border_color(s->panel, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_style_bg_color(s->panel, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(s->panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_shadow_width(s->panel, 40, 0);
+    lv_obj_set_style_shadow_color(s->panel, lv_color_hex(0x9A5DFF), 0);
+    lv_obj_set_style_shadow_opa(s->panel, 70, 0);
+    lv_obj_t *title = text(s->panel, "NOM DU NŒUD", meshcore_typography_controls(), 0xE2CCFF);
+    s->field = lv_textarea_create(s->panel);
+    s->status = text(s->panel, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x8A82A0);
+    lv_obj_t *row = box(s->panel, false);
+    if (title == NULL || s->field == NULL || s->status == NULL || row == NULL ||
+        lv_obj_add_event_cb(s->field, field_event, LV_EVENT_ALL, s) == NULL)
+        return false;
+    lv_obj_set_style_text_letter_space(title, 2, 0);
+    lv_textarea_set_one_line(s->field, true);
+    lv_textarea_set_placeholder_text(s->field, "T5 Marmande");
+    lv_obj_set_size(s->field, lv_pct(100), c ? 34 : 46);
+    lv_obj_set_scroll_on_focus(s->field, false);
+    lv_obj_set_style_text_font(s->field, meshcore_typography_navigation(c ? 320 : 1280), 0);
+    lv_obj_set_style_text_color(s->field, lv_color_hex(0xF0E8FF), 0);
+    lv_obj_set_style_text_color(s->field, lv_color_hex(0x7F7598), LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_set_style_bg_color(s->field, lv_color_hex(0x0E0A18), 0);
+    lv_obj_set_style_bg_opa(s->field, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(s->field, lv_color_hex(0x514269), 0);
+    lv_obj_set_style_border_color(s->field, lv_color_hex(0xB58CF0), LV_STATE_FOCUSED);
+    lv_obj_set_style_border_width(s->field, 1, 0);
+    lv_obj_set_style_radius(s->field, 10, 0);
+    lv_obj_set_style_pad_hor(s->field, c ? 6 : 14, 0);
+    lv_obj_set_style_pad_ver(s->field, c ? 5 : 10, 0);
+    lv_obj_set_style_border_color(s->field, lv_color_hex(0xC59BFF), LV_PART_CURSOR);
+    lv_label_set_long_mode(s->status, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->status, lv_pct(100));
+    lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 8, 0);
+    s->cancel = button(s, row, "FERMER", false, cancel_clicked);
+    s->save = s->cancel ? button(s, row, "ENREGISTRER", true, save_clicked) : NULL;
+    s->keyboard = s->save ? meshcore_keyboard_create(s->scrim, c, keyboard_action, s) : NULL;
+    if (s->keyboard == NULL)
+        return false;
+    set_status(s, NULL, false);
+    lv_obj_set_hidden(s->keyboard, true);
+    lv_obj_set_hidden(s->scrim, true);
+    return true;
+}
+
+/* ---- Page ----------------------------------------------------------------------------- */
+
+static lv_obj_t *section(lv_obj_t *parent, bool compact)
+{
+    lv_obj_t *p = meshcore_ui_panel(parent);
+    if (p == NULL)
+        return NULL;
+    lv_obj_set_size(p, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(p, compact ? 4 : 10, 0);
+    lv_obj_set_style_pad_row(p, compact ? 1 : 4, 0);
+    lv_obj_set_style_border_width(p, 1, 0);
+    lv_obj_set_style_border_color(p, lv_color_hex(0x352344), 0);
+    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
+    return p;
+}
+
+static bool build_identity(settings_t *s, const lv_font_t *small)
+{
+    bool c = s->compact;
+    lv_obj_t *identity = section(s->frame, c);
+    lv_obj_t *head = identity ? meshcore_ui_label(identity, "Identité du nœud", meshcore_typography_brand(), 0xC4A1FF)
+                              : NULL;
+    lv_obj_t *row = head ? box(identity, false) : NULL;
+    lv_obj_t *caption = row ? meshcore_ui_label(row, "NOM", small, 0x9D8CBD) : NULL;
+    s->name = caption ? text(row, "", meshcore_typography_navigation(c ? 320 : 1280), 0xF0E8FF) : NULL;
+    /* Compact: the pictograms alone (antenna: advertise; pencil: edit). */
+    s->advertise = s->name ? button(s, row, c ? LV_SYMBOL_WIFI : LV_SYMBOL_WIFI " ANNONCER", false, advertise_clicked)
+                           : NULL;
+    s->edit = s->advertise ? button(s, row, c ? LV_SYMBOL_EDIT : "MODIFIER", true, edit_clicked) : NULL;
+    s->note = s->edit ? meshcore_ui_label(identity, "", small, 0x81758E) : NULL;
+    if (s->note == NULL)
+        return false;
+    lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, c ? 6 : 14, 0);
+    lv_obj_set_style_pad_ver(row, c ? 2 : 4, 0);
+    lv_obj_set_style_text_letter_space(caption, 2, 0);
+    lv_obj_set_width(caption, LV_SIZE_CONTENT);
+    lv_obj_set_hidden(caption, c);
+    lv_obj_set_width(s->name, 0);
+    lv_obj_set_flex_grow(s->name, 1);
+    lv_label_set_long_mode(s->name, LV_LABEL_LONG_MODE_DOTS);
+    lv_label_set_long_mode(s->note, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->note, lv_pct(100));
+    return true;
+}
+
+static bool build_network(settings_t *s, const lv_font_t *small)
+{
+    lv_obj_t *network = section(s->frame, s->compact);
+    return network != NULL && meshcore_ui_label(network, "Réseau", meshcore_typography_brand(), 0xC4A1FF) != NULL &&
+           meshcore_ui_label(network,
+                             "À venir : configuration MeshCore, paramètres LoRa, informations de connexion.", small,
+                             0x81758E) != NULL;
+}
+
+static void workspace_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != lv_event_get_current_target(e))
+        return;
+    settings_t *s = lv_event_get_user_data(e);
+    if (s->frame != NULL)
+        lv_obj_set_user_data(s->frame, NULL);
+    lv_free(s);
+}
+
+lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
+{
+    lv_obj_t *body = meshcore_workspace_body(workspace);
+    settings_t *s = body ? lv_zalloc(sizeof(*s)) : NULL;
+    if (s == NULL)
+        return NULL;
+    if (lv_obj_add_event_cb(workspace, workspace_deleted, LV_EVENT_DELETE, s) == NULL) {
+        lv_free(s);
+        return NULL;
+    }
+    s->workspace = workspace;
+    s->compact = meshcore_ui_compact(workspace);
+    const lv_font_t *small = s->compact ? meshcore_typography_micro() : meshcore_typography_mono();
+    s->frame = meshcore_ui_panel(body);
+    if (s->frame == NULL)
+        goto fail;
+    lv_obj_set_user_data(s->frame, s);
+    lv_obj_set_size(s->frame, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_pad_all(s->frame, s->compact ? 4 : 12, 0);
+    lv_obj_set_style_pad_row(s->frame, s->compact ? 3 : 10, 0);
+    lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
+    if (!meshcore_ui_scroller(s->frame) || !build_identity(s, small) || !build_network(s, small) || !build_sheet(s))
+        goto fail;
+    meshcore_settings_update(s->frame);
+    return s->frame;
 fail:
-    LV_LOG_ERROR("Cannot assemble settings placeholder");
-    lv_obj_delete(settings);
-    return NULL;
+    LV_LOG_ERROR("Cannot assemble the Options screen");
+    if (s->scrim != NULL)
+        lv_obj_delete(s->scrim);
+    s->scrim = NULL;
+    if (s->frame != NULL) {
+        lv_obj_set_user_data(s->frame, NULL);
+        lv_obj_delete(s->frame);
+        s->frame = NULL;
+    }
+    return NULL; /* s is freed with the workspace */
+}
+
+void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model)
+{
+    settings_t *s = state(settings);
+    if (s == NULL)
+        return;
+    close_sheet(s);
+    s->model = model;
+    s->waiting = s->renamed = false;
+    meshcore_settings_update(settings);
+}
+
+void meshcore_settings_update(lv_obj_t *settings)
+{
+    settings_t *s = state(settings);
+    if (s == NULL)
+        return;
+    const char *name = s->model ? meshcore_model_self_name(s->model) : "";
+    if (strcmp(lv_label_get_text(s->name), name[0] ? name : "—") != 0)
+        lv_label_set_text(s->name, name[0] ? name : "—");
+    if (s->waiting && s->model != NULL) {
+        meshcore_action_state_t st = meshcore_model_name_state(s->model);
+        if (st == MESHCORE_ACTION_IDLE) {
+            s->waiting = false;
+            s->renamed = true;
+            close_sheet(s);
+        } else if (st == MESHCORE_ACTION_FAILED) {
+            s->waiting = false;
+            set_status(s, "Échec : le module radio n’a pas enregistré le nom. Vérifie la connexion.", true);
+        }
+    }
+    bool advert_busy = s->model != NULL && (meshcore_model_advert_state(s->model) == MESHCORE_ACTION_QUEUED ||
+                                            meshcore_model_advert_state(s->model) == MESHCORE_ACTION_RUNNING);
+    lv_obj_set_hidden(s->advertise, !s->renamed);
+    lv_obj_set_state(s->advertise, LV_STATE_DISABLED, advert_busy);
+    lv_obj_set_state(s->edit, LV_STATE_DISABLED, s->model == NULL);
+    const char *note = s->model == NULL ? "Aucun module radio : nom indisponible."
+                       : s->renamed     ? "Nom enregistré : les autres le verront à ta prochaine annonce."
+                       : advert_busy    ? "Annonce en cours…"
+                                        : "Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME).";
+    if (strcmp(lv_label_get_text(s->note), note) != 0)
+        lv_label_set_text(s->note, note);
+    refresh_sheet(s);
+}
+
+void meshcore_settings_dismiss(lv_obj_t *settings)
+{
+    settings_t *s = state(settings);
+    if (s != NULL)
+        close_sheet(s);
+}
+
+bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t *out)
+{
+    settings_t *s = state(settings);
+    if (s == NULL || out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->name, sizeof(out->name), "%s", s->model ? meshcore_model_self_name(s->model) : "");
+    out->editing = !lv_obj_is_hidden(s->scrim);
+    out->keyboard = !lv_obj_is_hidden(s->keyboard);
+    out->waiting = s->waiting;
+    out->renamed = s->renamed;
+    if (s->failed)
+        snprintf(out->error, sizeof(out->error), "%s", lv_label_get_text(s->status));
+    out->edit = s->edit;
+    out->field = s->field;
+    out->save = s->save;
+    out->cancel = s->cancel;
+    out->advertise = s->advertise;
+    return true;
 }

@@ -4,6 +4,7 @@
 #include "ui/meshcore_messages.h"
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
+#include "ui/meshcore_settings.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
@@ -118,6 +119,25 @@ int main(int argc, char **argv)
         advance(now + 1400);
         static const char *const pages[] = {"home", "messages", "contacts", "map", "settings"};
         save(d, argv[1], pages[i]);
+    }
+    /* Options: the node name sheet, then the row after a rename. */
+    {
+        meshcore_settings_snapshot_t ss;
+        lv_obj_t *settings = meshcore_navigation_get_settings(nav);
+        CHECK(meshcore_settings_snapshot(settings, &ss));
+        lv_obj_send_event(ss.edit, LV_EVENT_CLICKED, NULL);
+        lv_textarea_set_text(ss.field, "Poste Marmande");
+        advance(now + 300);
+        save(d, argv[1], "settings-name");
+        lv_obj_send_event(ss.save, LV_EVENT_CLICKED, NULL);
+        meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 50U);
+        advance(now + 400);
+        save(d, argv[1], "settings-renamed");
+        lv_obj_send_event(ss.advertise, LV_EVENT_CLICKED, NULL); /* back to the usual name below */
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ADVERT_MS + 50U);
+        CHECK(meshcore_model_request_name(&model, "T5 Démo"));
+        meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 50U);
+        advance(now + 300);
     }
     /* Messages: channels filter, an open conversation, the keyboard and the
      * resend menu on a message that was not received. */

@@ -16,6 +16,7 @@ typedef struct {
     meshcore_model_t *model;   /* borrowed, single subscription */
     lv_obj_t *messages;        /* Messages screen handle, inside its workspace */
     lv_obj_t *contacts;        /* Contacts screen handle, inside its workspace */
+    lv_obj_t *settings;        /* Options screen handle, inside its workspace */
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -28,6 +29,11 @@ lv_obj_t *meshcore_navigation_get_home(lv_obj_t *navigation)
 {
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
     return s ? s->pages[0] : NULL;
+}
+lv_obj_t *meshcore_navigation_get_settings(lv_obj_t *navigation)
+{
+    navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
+    return s ? s->settings : NULL;
 }
 lv_obj_t *meshcore_navigation_get_contacts(lv_obj_t *navigation)
 {
@@ -53,6 +59,8 @@ static void sync(lv_obj_t *navigation)
         meshcore_messages_close(s->messages);
     if (active != MESHCORE_TAB_CONTACTS)
         meshcore_contacts_dismiss(s->contacts);
+    if (active != MESHCORE_TAB_SETTINGS)
+        meshcore_settings_dismiss(s->settings);
 }
 /* Messages cards: configured channels, unread direct messages, rooms
  * listed below the cards. */
@@ -81,6 +89,7 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
     forward_messages(s, model);
     meshcore_messages_update(s->messages);
     meshcore_contacts_update(s->contacts);
+    meshcore_settings_update(s->settings);
 }
 static void page_deleted(lv_event_t *e)
 {
@@ -96,6 +105,8 @@ static void page_deleted(lv_event_t *e)
                 s->messages = NULL; /* deleted with its workspace */
             if (i == MESHCORE_TAB_CONTACTS)
                 s->contacts = NULL;
+            if (i == MESHCORE_TAB_SETTINGS)
+                s->settings = NULL;
         }
 }
 static void nav_event(lv_event_t *e)
@@ -151,6 +162,7 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     forward_messages(s, model);
     meshcore_messages_bind_model(s->messages, model);
     meshcore_contacts_bind_model(s->contacts, model);
+    meshcore_settings_bind_model(s->settings, model);
     meshcore_home_bind_model(s->pages[MESHCORE_TAB_HOME], model);
     return true;
 }
@@ -239,7 +251,8 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
                 if (!meshcore_map_create(body))
                     goto fail;
             } else if (i == MESHCORE_TAB_SETTINGS) {
-                if (!meshcore_settings_create(body))
+                s->settings = meshcore_settings_create(workspace);
+                if (!s->settings)
                     goto fail;
             } else if (i == MESHCORE_TAB_MESSAGES) {
                 s->messages = meshcore_messages_create(workspace);

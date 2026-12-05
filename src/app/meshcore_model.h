@@ -244,6 +244,8 @@ struct meshcore_model {
     uint8_t channel_secret[MESHCORE_MODEL_CHANNEL_SECRET];
     uint8_t channel_slot;
     meshcore_action_state_t contact_state; /* contact being added (scanned QR) */
+    meshcore_action_state_t name_state;    /* new name of this node, being set */
+    char name_request[MESHCORE_MODEL_NAME_SIZE];
     char contact_name[MESHCORE_MODEL_NAME_SIZE];
     uint8_t contact_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
     meshcore_node_type_t contact_type;
@@ -352,6 +354,14 @@ bool meshcore_model_take_contact(meshcore_model_t *model, char name[MESHCORE_MOD
                                  uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE], meshcore_node_type_t *type);
 bool meshcore_model_contact_result(meshcore_model_t *model, bool added, uint32_t now_ms);
 meshcore_action_state_t meshcore_model_contact_state(const meshcore_model_t *model);
+/* New name of this node, from Options: sent to the radio as
+ * CMD_SET_ADVERT_NAME, carried by the next adverts. Refused while one is
+ * queued or running, for an invalid or empty name, or the current name.
+ * On success the model's own name becomes it (status bar, MON QR...). */
+bool meshcore_model_request_name(meshcore_model_t *model, const char *name);
+bool meshcore_model_take_name(meshcore_model_t *model, char name[MESHCORE_MODEL_NAME_SIZE]);
+bool meshcore_model_name_result(meshcore_model_t *model, bool stored);
+meshcore_action_state_t meshcore_model_name_state(const meshcore_model_t *model);
 /* Key of a channel conversation the provider read from the radio. */
 bool meshcore_model_set_channel_secret(meshcore_model_t *model, size_t conversation,
                                        const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET]);

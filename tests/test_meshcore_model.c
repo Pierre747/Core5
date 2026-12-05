@@ -1201,6 +1201,23 @@ static void test_autoadd_and_channels(void)
     CHECK(meshcore_model_contact_result(&model, false, 7000) && meshcore_model_contact_state(&model) == MESHCORE_ACTION_FAILED);
     CHECK(!meshcore_model_contact_result(&model, true, 7000));
 
+    /* New name of this node (Options, CMD_SET_ADVERT_NAME). */
+    meshcore_model_init(&model);
+    CHECK(meshcore_model_set_self_name(&model, "T5 Démo"));
+    CHECK(!meshcore_model_request_name(&model, "") && !meshcore_model_request_name(&model, "T5 Démo"));
+    CHECK(!meshcore_model_request_name(&model, "Un nom beaucoup trop long pour la radio"));
+    CHECK(!meshcore_model_take_name(&model, NULL) && !meshcore_model_name_result(&model, true));
+    CHECK(meshcore_model_request_name(&model, "Poste Marmande") && meshcore_model_name_state(&model) == MESHCORE_ACTION_QUEUED);
+    CHECK(!meshcore_model_request_name(&model, "Autre"));
+    char nname[MESHCORE_MODEL_NAME_SIZE];
+    CHECK(meshcore_model_take_name(&model, nname) && strcmp(nname, "Poste Marmande") == 0);
+    CHECK(strcmp(meshcore_model_self_name(&model), "T5 Démo") == 0); /* not before the radio */
+    CHECK(meshcore_model_name_result(&model, true) && strcmp(meshcore_model_self_name(&model), "Poste Marmande") == 0);
+    CHECK(meshcore_model_name_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_model_request_name(&model, "Poste Agen") && meshcore_model_take_name(&model, NULL));
+    CHECK(meshcore_model_name_result(&model, false) && meshcore_model_name_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(strcmp(meshcore_model_self_name(&model), "Poste Marmande") == 0);
+
     /* Simulation: own key, channel keys, a channel added, the unknown
      * repeater found by Discover then named by its advert. */
     meshcore_sim_t sim;
@@ -1230,12 +1247,20 @@ static void test_autoadd_and_channels(void)
     memcpy(moulin_key, moulin->key, sizeof(moulin_key));
     meshcore_sim_advance(&sim, MESHCORE_SIM_STRANGER_ADVERT_MS);
     CHECK(strcmp(meshcore_model_find_node(&model, moulin_key)->name, "Relais Moulin") == 0);
+    /* A new node name, stored by the radio. */
+    CHECK(meshcore_model_request_name(&model, "Poste Marmande"));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 10U);
+    CHECK(meshcore_model_name_state(&model) == MESHCORE_ACTION_IDLE && strcmp(meshcore_model_self_name(&model), "Poste Marmande") == 0);
     /* Without the radio module, a channel fails. */
     CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
     memset(priv, 0x43, sizeof(priv));
     CHECK(meshcore_model_request_channel(&model, "Privé", priv));
     meshcore_sim_advance(&sim, MESHCORE_SIM_CHANNEL_MS + 10U);
     CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_FAILED && !meshcore_model_find_channel(&model, priv, NULL));
+    /* A new name without the radio module fails too. */
+    CHECK(meshcore_model_request_name(&model, "Poste Delta"));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 10U);
+    CHECK(meshcore_model_name_state(&model) == MESHCORE_ACTION_FAILED && strcmp(meshcore_model_self_name(&model), "Poste Delta") != 0);
     /* A scanned contact without the radio module fails too. */
     CHECK(meshcore_model_request_contact(&model, "Portable Delta", pk, MESHCORE_NODE_CHAT));
     meshcore_sim_advance(&sim, MESHCORE_SIM_CONTACT_MS + 10U);

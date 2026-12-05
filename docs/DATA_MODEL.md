@@ -361,6 +361,24 @@ reçoit l'heure du fournisseur (notification toutes les 10 s), le compteur de
 messages non lus et la date de la dernière annonce locale ; la simulation
 annonce le nœud toutes les 15 minutes tant que la liaison est établie.
 
+### Nom du nœud (Options)
+
+Options s'ouvre sur **Identité du nœud** : le nom actuel et **MODIFIER**
+(crayon seul en 320 × 480). La feuille « NOM DU NŒUD » propose le nom actuel
+au clavier CORE5 ; le champ refuse au-delà de 31 octets UTF-8, comme le module
+(`node_name` de MeshCore). **ENREGISTRER** retire les espaces autour, refuse un
+nom vide ou inchangé, puis file la demande dans le modèle
+(`meshcore_model_request_name`). Le fournisseur l'envoie en
+`CMD_SET_ADVERT_NAME` et répond par `meshcore_model_name_result` : le nom du
+modèle ne change qu'après la confirmation du module, et l'identité en haut à
+droite, MON QR et la feuille suivent. La feuille attend la radio, dit l'échec
+sur place (sans module), se ferme sur un succès.
+
+Les autres nœuds ne voient le nouveau nom qu'à la prochaine annonce : la ligne
+le dit et offre **ANNONCER** (annonce 0 saut) jusqu'à ce qu'elle parte.
+Quitter l'onglet ferme la feuille. Le simulateur enregistre le nom en 250 ms.
+Le bloc **Réseau** reste un emplacement pour les réglages radio à venir.
+
 ## Indicateur du module radio
 
 Sur chaque page, l'ancien indicateur `SCAN ACTIVE` montre l'état de la liaison
