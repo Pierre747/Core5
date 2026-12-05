@@ -35,6 +35,7 @@ typedef enum {
 #define MESHCORE_SIM_DISCOVERY_MS 3000U /* listening time of a discovery */
 #define MESHCORE_SIM_REPLY_MS 350U      /* between two simulated discovery replies */
 #define MESHCORE_SIM_CHANNEL_MS 400U    /* until a channel asked by the user is stored by the radio */
+#define MESHCORE_SIM_CONTACT_MS 300U    /* until a contact added by hand is stored by the radio */
 #define MESHCORE_SIM_STRANGER_ADVERT_MS 4000U /* after a discovery, the advert of the unknown repeater */
 
 typedef struct {
@@ -61,6 +62,8 @@ typedef struct {
     uint32_t stranger_advert_ms;
     bool channel_pending; /* channel taken from the model */
     uint32_t channel_due_ms;
+    bool contact_pending; /* scanned contact taken from the model */
+    uint32_t contact_due_ms;
 } meshcore_sim_t;
 
 /* Clears the model (listeners kept) and loads the scenario at clock 0, with
@@ -84,7 +87,8 @@ bool meshcore_sim_set_wall_clock(meshcore_sim_t *sim, uint16_t minutes_of_day);
  * its advert brings the name MESHCORE_SIM_STRANGER_ADVERT_MS after the end.
  * Nodes heard for the first time follow the auto-add setting of the model
  * (zero hop assumed). A channel asked by the user is stored
- * MESHCORE_SIM_CHANNEL_MS after it is taken, failed without a radio module.
+ * MESHCORE_SIM_CHANNEL_MS after it is taken, failed without a radio module;
+ * a contact added by hand (scanned QR) likewise after MESHCORE_SIM_CONTACT_MS.
  * This node has a fictional public key, and the channels their keys (the
  * public one, a private one for "Équipe secours"). */
 

@@ -1042,6 +1042,33 @@ static void test_channel_helpers(void)
     CHECK(meshcore_contact_share_url(wide, key, MESHCORE_NODE_SENSOR, url, sizeof(url)));
     CHECK(strlen(url) < MESHCORE_SHARE_URL_SIZE);
 
+    /* Scanned links: the reverse of the sharing links. */
+    meshcore_share_link_t link;
+    CHECK(meshcore_share_parse(url, &link) && link.kind == MESHCORE_SHARE_CONTACT && link.type == MESHCORE_NODE_SENSOR);
+    CHECK(memcmp(link.key, key, sizeof(key)) == 0 && strcmp(link.name, wide) == 0);
+    CHECK(meshcore_share_parse("meshcore://contact/add?name=Example+Contact&public_key=9cd8fcf22a47333b591d96a2b848b73f"
+                               "457b1bb1a3ea2453a885f9e5787765b1&type=1", &link));
+    CHECK(link.kind == MESHCORE_SHARE_CONTACT && strcmp(link.name, "Example Contact") == 0 && link.type == MESHCORE_NODE_CHAT);
+    CHECK(meshcore_share_parse("meshcore://contact/add?public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1"
+                               "&foo=bar&name=%C3%89quipe", &link)); /* any order, unknown ignored, type 1 by default */
+    CHECK(strcmp(link.name, "Équipe") == 0 && link.type == MESHCORE_NODE_CHAT);
+    CHECK(meshcore_share_parse("meshcore://channel/add?name=%23marmande&secret=8e5972a548c405fddc1d39da362c0fa7", &link));
+    CHECK(link.kind == MESHCORE_SHARE_CHANNEL && strcmp(link.name, "#marmande") == 0);
+    CHECK(meshcore_channel_kind(link.name, link.secret) == MESHCORE_CHANNEL_HASHTAG);
+    static const char *const refused[] = {
+        "https://example.com", "meshcore://contact/add?name=X", "meshcore://contact/add?public_key=00",
+        "meshcore://contact/add?name=X&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b",
+        "meshcore://contact/add?name=X&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1&type=7",
+        "meshcore://contact/add?name=%C3&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://contact/add?name=%4&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://contact/add?name=a%00b&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://channel/add?name=Public&secret=00000000000000000000000000000000",
+        "meshcore://channel/add?name=Un+nom+beaucoup+trop+long+pour+la+radio&secret=8b3387e9c5cdea6ac9e5edbaa115cd72",
+        "meshcore://channel/add?secret=8b3387e9c5cdea6ac9e5edbaa115cd72", NULL};
+    for (size_t i = 0; refused[i] != NULL; ++i)
+        CHECK(!meshcore_share_parse(refused[i], &link) && link.kind == MESHCORE_SHARE_NONE);
+    CHECK(!meshcore_share_parse(NULL, &link) && !meshcore_share_parse("meshcore://contact/add?", NULL));
+
     /* Random bytes: filled, and not twice the same. */
     uint8_t r1[16] = {0}, r2[16] = {0};
     CHECK(meshcore_random_fill(r1, sizeof(r1)) && meshcore_random_fill(r2, sizeof(r2)));
@@ -1147,6 +1174,33 @@ static void test_autoadd_and_channels(void)
     }
     CHECK(!meshcore_model_request_channel(&model, "Privé", priv));
 
+    /* A contact added by hand (scanned QR). */
+    meshcore_model_init(&model);
+    uint8_t pk[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+    for (size_t i = 0; i < sizeof(pk); ++i)
+        pk[i] = (uint8_t)(0x40 + i);
+    CHECK(!meshcore_model_request_contact(&model, "", pk, MESHCORE_NODE_CHAT));
+    CHECK(!meshcore_model_request_contact(&model, "Delta", pk, MESHCORE_NODE_UNKNOWN));
+    CHECK(!meshcore_model_request_contact(&model, "Delta", zero_key, MESHCORE_NODE_CHAT));
+    CHECK(meshcore_model_set_self_key(&model, pk) && !meshcore_model_request_contact(&model, "Moi", pk, MESHCORE_NODE_CHAT));
+    meshcore_model_init(&model);
+    CHECK(meshcore_model_request_contact(&model, "Portable Delta", pk, MESHCORE_NODE_CHAT));
+    CHECK(meshcore_model_contact_state(&model) == MESHCORE_ACTION_QUEUED && !meshcore_model_request_contact(&model, "X", pk, MESHCORE_NODE_CHAT));
+    char cname[MESHCORE_MODEL_NAME_SIZE];
+    uint8_t ckey[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+    meshcore_node_type_t ctype = MESHCORE_NODE_UNKNOWN;
+    CHECK(meshcore_model_take_contact(&model, cname, ckey, &ctype) && strcmp(cname, "Portable Delta") == 0);
+    CHECK(memcmp(ckey, pk, sizeof(pk)) == 0 && ctype == MESHCORE_NODE_CHAT && !meshcore_model_take_contact(&model, NULL, NULL, NULL));
+    CHECK(meshcore_model_contact_result(&model, true, 5000) && meshcore_model_contact_state(&model) == MESHCORE_ACTION_IDLE);
+    n = meshcore_model_find_node(&model, pk);
+    CHECK(n && strcmp(n->name, "Portable Delta") == 0 && !n->pending && n->last_heard_ms == 5000 && meshcore_model_node_count(&model) == 1);
+    CHECK(meshcore_model_request_contact(&model, "Delta bis", pk, MESHCORE_NODE_ROOM) && meshcore_model_take_contact(&model, NULL, NULL, NULL));
+    CHECK(meshcore_model_contact_result(&model, true, 6000) && meshcore_model_node_count(&model) == 1); /* updated */
+    CHECK(strcmp(meshcore_model_find_node(&model, pk)->name, "Delta bis") == 0);
+    CHECK(meshcore_model_request_contact(&model, "Echo", ckey, MESHCORE_NODE_CHAT) && meshcore_model_take_contact(&model, NULL, NULL, NULL));
+    CHECK(meshcore_model_contact_result(&model, false, 7000) && meshcore_model_contact_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(!meshcore_model_contact_result(&model, true, 7000));
+
     /* Simulation: own key, channel keys, a channel added, the unknown
      * repeater found by Discover then named by its advert. */
     meshcore_sim_t sim;
@@ -1182,6 +1236,10 @@ static void test_autoadd_and_channels(void)
     CHECK(meshcore_model_request_channel(&model, "Privé", priv));
     meshcore_sim_advance(&sim, MESHCORE_SIM_CHANNEL_MS + 10U);
     CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_FAILED && !meshcore_model_find_channel(&model, priv, NULL));
+    /* A scanned contact without the radio module fails too. */
+    CHECK(meshcore_model_request_contact(&model, "Portable Delta", pk, MESHCORE_NODE_CHAT));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_CONTACT_MS + 10U);
+    CHECK(meshcore_model_contact_state(&model) == MESHCORE_ACTION_FAILED);
     /* Manual auto-add, nothing selected: a new node stays pending. */
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 9));
     meshcore_autoadd_t none = {true, 0, 0};

@@ -177,6 +177,107 @@ bool meshcore_channel_share_url(const char *name, const uint8_t secret[MESHCORE_
     return ok;
 }
 
+/* Percent-decoding of one value, '+' as a space; false on a bad escape, a
+ * NUL byte or when it does not fit. */
+static bool unescape(const char *p, size_t length, char *out, size_t size)
+{
+    size_t o = 0;
+    for (size_t i = 0; i < length; ++i) {
+        int c = (unsigned char)p[i];
+        if (c == '+')
+            c = ' ';
+        else if (c == '%') {
+            if (i + 2 >= length) /* two hex digits must follow */
+                return false;
+            int hi = hex_value(p[i + 1]), lo = hex_value(p[i + 2]);
+            if (hi < 0 || lo < 0)
+                return false;
+            c = hi << 4 | lo;
+            i += 2;
+        }
+        if (c == 0 || o + 1 >= size)
+            return false;
+        out[o++] = (char)c;
+    }
+    out[o] = '\0';
+    return true;
+}
+
+static bool parse_hex(const char *p, size_t length, uint8_t *out, size_t bytes)
+{
+    if (length != 2 * bytes)
+        return false;
+    bool any = false;
+    for (size_t i = 0; i < bytes; ++i) {
+        int hi = hex_value(p[2 * i]), lo = hex_value(p[2 * i + 1]);
+        if (hi < 0 || lo < 0)
+            return false;
+        out[i] = (uint8_t)(hi << 4 | lo);
+        any = any || out[i] != 0;
+    }
+    return any;
+}
+
+bool meshcore_share_parse(const char *url, meshcore_share_link_t *out)
+{
+    if (out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    if (url == NULL)
+        return false;
+    static const char contact[] = "meshcore://contact/add?", channel[] = "meshcore://channel/add?";
+    meshcore_share_kind_t kind = MESHCORE_SHARE_NONE;
+    const char *p = url;
+    if (strncmp(url, contact, sizeof(contact) - 1) == 0) {
+        kind = MESHCORE_SHARE_CONTACT;
+        p += sizeof(contact) - 1;
+    } else if (strncmp(url, channel, sizeof(channel) - 1) == 0) {
+        kind = MESHCORE_SHARE_CHANNEL;
+        p += sizeof(channel) - 1;
+    } else
+        return false;
+    bool has_name = false, has_key = false, has_secret = false;
+    meshcore_share_link_t link;
+    memset(&link, 0, sizeof(link));
+    link.type = MESHCORE_NODE_CHAT;
+    while (*p != '\0') {
+        const char *end = strchr(p, '&');
+        size_t length = end ? (size_t)(end - p) : strlen(p);
+        const char *eq = memchr(p, '=', length);
+        if (eq != NULL) {
+            size_t klen = (size_t)(eq - p), vlen = length - klen - 1;
+            const char *v = eq + 1;
+            if (klen == 4 && strncmp(p, "name", 4) == 0) {
+                if (!unescape(v, vlen, link.name, sizeof(link.name)))
+                    return false;
+                has_name = true;
+            } else if (klen == 10 && strncmp(p, "public_key", 10) == 0) {
+                has_key = parse_hex(v, vlen, link.key, sizeof(link.key));
+                if (!has_key)
+                    return false;
+            } else if (klen == 6 && strncmp(p, "secret", 6) == 0) {
+                has_secret = parse_hex(v, vlen, link.secret, sizeof(link.secret));
+                if (!has_secret)
+                    return false;
+            } else if (klen == 4 && strncmp(p, "type", 4) == 0) {
+                if (vlen != 1 || v[0] < '1' || v[0] > '4')
+                    return false;
+                link.type = (meshcore_node_type_t)(v[0] - '0');
+            }
+        }
+        p += length;
+        if (*p == '&')
+            ++p;
+    }
+    if (!has_name || !meshcore_model_name_valid(link.name) || link.name[0] == '\0')
+        return false;
+    if (kind == MESHCORE_SHARE_CONTACT ? !has_key : (!has_secret || !meshcore_channel_name_valid(link.name)))
+        return false;
+    link.kind = kind;
+    *out = link;
+    return true;
+}
+
 bool meshcore_contact_share_url(const char *name, const uint8_t key[MESHCORE_PUBLIC_KEY_SIZE],
                                 meshcore_node_type_t type, char *out, size_t size)
 {

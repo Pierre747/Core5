@@ -3,6 +3,7 @@
 #include "ui/meshcore_workspace.h"
 #include "ui/meshcore_messages.h"
 #include "ui/meshcore_contacts.h"
+#include "ui/meshcore_scanner.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
@@ -218,6 +219,21 @@ int main(int argc, char **argv)
     lv_obj_send_event(cs.qr_button, LV_EVENT_CLICKED, NULL);
     advance(now + 300);
     save(d, argv[1], "contacts-my-qr");
+    meshcore_contacts_dismiss(contacts);
+    advance(now + 300);
+    lv_obj_send_event(cs.scan_button, LV_EVENT_CLICKED, NULL);
+    advance(now + 700);
+    save(d, argv[1], "contacts-scanner");
+    {
+        uint8_t key[MESHCORE_PUBLIC_KEY_SIZE];
+        char url[MESHCORE_SHARE_URL_SIZE];
+        for (size_t i = 0; i < sizeof(key); ++i)
+            key[i] = (uint8_t)(0x5A ^ (i * 37U));
+        CHECK(meshcore_contact_share_url("Portable Delta", key, MESHCORE_NODE_CHAT, url, sizeof(url)) &&
+              meshcore_scanner_feed(cs.scanner, url));
+    }
+    advance(now + 300);
+    save(d, argv[1], "contacts-scanner-found");
     meshcore_contacts_dismiss(contacts);
     meshcore_sim_advance(&sim, 400);
     advance(now + 1400);

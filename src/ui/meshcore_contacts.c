@@ -1,6 +1,7 @@
 #include "meshcore_contacts.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_home.h"
+#include "meshcore_scanner.h"
 #include "meshcore_share.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
@@ -49,6 +50,7 @@ typedef struct {
      * advert menu and its scrim on the workspace itself (under the button). */
     lv_obj_t *workspace, *frame, *list, *status[BUTTONS], *dots[BUTTONS], *scrim, *menu;
     lv_obj_t *qr_button, *share; /* "MON QR" in the strip, its card on the workspace */
+    lv_obj_t *scan_button, *scanner; /* "SCANNER" next to it, the viewfinder card */
     action_button_t actions[BUTTONS];
     int filter; /* index in card_types, -1 for every node */
     meshcore_model_t *model; /* borrowed */
@@ -753,6 +755,46 @@ static void qr_clicked(lv_event_t *e)
                         "Scanne ce code avec l’appli MeshCore (ou un autre CORE5) pour m’ajouter en contact.");
 }
 
+/* ---- Scanning a code ------------------------------------------------------------ */
+
+static void scan_clicked(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    close_menu(s);
+    meshcore_share_hide(s->share);
+    meshcore_scanner_open(s->scanner);
+}
+
+static void draw_scan_icon(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    lv_obj_t *b = lv_event_get_current_target(e);
+    lv_area_t a;
+    lv_obj_get_coords(b, &a);
+    bool off = lv_obj_has_state(b, LV_STATE_DISABLED);
+    int32_t cx = s->compact ? (a.x1 + a.x2) / 2 : a.x1 + 14 + 8;
+    meshcore_scanner_draw_camera(lv_event_get_layer(e), cx, (a.y1 + a.y2) / 2, 1, off ? 0x6F6385 : 0xD9C4FF,
+                                 LV_OPA_COVER);
+}
+
+static lv_obj_t *pill(lv_obj_t *parent, bool compact)
+{
+    lv_obj_t *b = box(parent, true);
+    if (b == NULL)
+        return NULL;
+    lv_obj_set_size(b, LV_SIZE_CONTENT, compact ? 26 : 30);
+    lv_obj_set_style_pad_hor(b, compact ? 8 : 14, 0);
+    lv_obj_set_style_radius(b, 15, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(0x6F55A0), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x170F24), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x3B2368), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(b, lv_color_hex(0xC99AFF), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(b, 90, LV_STATE_DISABLED);
+    return b;
+}
+
 /* ---- Construction ------------------------------------------------------------- */
 
 static lv_obj_t *action_button(contacts_t *s, lv_obj_t *parent, const char *label)
@@ -913,28 +955,37 @@ lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
         }
         s->actions[i].shown = MESHCORE_ACTION_IDLE;
         if (c)
-            lv_obj_set_width(item, lv_pct(74)); /* room for MON QR on the right */
+            lv_obj_set_width(item, lv_pct(62)); /* room for the two pills on the right */
     }
-    /* This node's QR code: discreet, at the right end of the strip. */
-    s->qr_button = box(strip, true);
+    /* Discreet, at the right end of the strip: SCANNER (camera, a code to
+     * add; the icon alone when compact), then this node's QR code. */
+    lv_obj_t *pills = box(strip, false);
+    s->scan_button = pills ? pill(pills, c) : NULL;
+    s->qr_button = s->scan_button ? pill(pills, c) : NULL;
     lv_obj_t *qr_word = s->qr_button ? text(s->qr_button, "MON QR", meshcore_typography_mono(), 0xD9C4FF) : NULL;
+    lv_obj_t *scan_word =
+        qr_word && !c ? text(s->scan_button, "SCANNER", meshcore_typography_mono(), 0xD9C4FF) : NULL;
     s->share = meshcore_share_create(workspace, c);
-    if (qr_word == NULL || s->share == NULL || lv_obj_add_event_cb(s->qr_button, qr_clicked, LV_EVENT_CLICKED, s) == NULL)
+    s->scanner = s->share ? meshcore_scanner_create(workspace, c) : NULL;
+    if (qr_word == NULL || (!c && scan_word == NULL) || s->scanner == NULL ||
+        lv_obj_add_event_cb(s->qr_button, qr_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(s->scan_button, scan_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(s->scan_button, draw_scan_icon, LV_EVENT_DRAW_MAIN_END, s) == NULL)
         goto fail;
-    lv_obj_set_floating(s->qr_button, true);
-    lv_obj_set_size(s->qr_button, LV_SIZE_CONTENT, c ? 26 : 30);
-    lv_obj_set_style_pad_hor(s->qr_button, c ? 8 : 14, 0);
-    lv_obj_set_style_radius(s->qr_button, 15, 0);
-    lv_obj_set_style_border_width(s->qr_button, 1, 0);
-    lv_obj_set_style_border_color(s->qr_button, lv_color_hex(0x6F55A0), 0);
-    lv_obj_set_style_bg_color(s->qr_button, lv_color_hex(0x170F24), 0);
-    lv_obj_set_style_bg_opa(s->qr_button, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(s->qr_button, lv_color_hex(0x3B2368), LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(s->qr_button, lv_color_hex(0xC99AFF), LV_STATE_PRESSED);
-    lv_obj_set_style_opa(s->qr_button, 90, LV_STATE_DISABLED);
+    lv_obj_set_floating(pills, true);
+    lv_obj_set_size(pills, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(pills, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(pills, c ? 6 : 10, 0);
+    lv_obj_align(pills, LV_ALIGN_RIGHT_MID, c ? -6 : -14, 0);
+    if (c)
+        lv_obj_set_width(s->scan_button, 34);
+    else {
+        lv_obj_set_style_pad_left(s->scan_button, 14 + 16 + 8, 0);
+        lv_obj_set_style_text_letter_space(scan_word, 2, 0);
+        lv_obj_center(scan_word);
+    }
     lv_obj_set_style_text_letter_space(qr_word, 2, 0);
     lv_obj_center(qr_word);
-    lv_obj_align(s->qr_button, LV_ALIGN_RIGHT_MID, c ? -6 : -14, 0);
     /* Action buttons in the header, next to the module state. */
     s->actions[DISCOVER].button = action_button(s, header, "DISCOVER");
     s->actions[ADVERTISE].button = action_button(s, header, "ADVERTISE");
@@ -967,11 +1018,12 @@ fail:
         lv_obj_delete(s->frame);
         s->frame = NULL;
     }
-    lv_obj_t *created[] = {s->actions[DISCOVER].button, s->actions[ADVERTISE].button, s->scrim, s->menu, s->share};
+    lv_obj_t *created[] = {s->actions[DISCOVER].button, s->actions[ADVERTISE].button, s->scrim, s->menu, s->share,
+                           s->scanner};
     for (size_t i = 0; i < sizeof(created) / sizeof(created[0]); ++i)
         if (created[i] != NULL)
             lv_obj_delete(created[i]);
-    s->actions[DISCOVER].button = s->actions[ADVERTISE].button = s->scrim = s->menu = s->share = NULL;
+    s->actions[DISCOVER].button = s->actions[ADVERTISE].button = s->scrim = s->menu = s->share = s->scanner = NULL;
     return NULL;
 }
 
@@ -982,6 +1034,7 @@ void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model)
         return;
     close_menu(s);
     s->model = model;
+    meshcore_scanner_bind_model(s->scanner, model);
     for (int i = 0; i < BUTTONS; ++i)
         s->actions[i].flashing = false;
     build_list(s, true);
@@ -1009,6 +1062,8 @@ void meshcore_contacts_update(lv_obj_t *contacts)
     }
     char url[MESHCORE_SHARE_URL_SIZE];
     lv_obj_set_state(s->qr_button, LV_STATE_DISABLED, s->model == NULL || !own_link(s, url));
+    lv_obj_set_state(s->scan_button, LV_STATE_DISABLED, s->model == NULL);
+    meshcore_scanner_update(s->scanner);
     update_cards(s);
     build_list(s, false);
     if (animating(s))
@@ -1021,6 +1076,7 @@ void meshcore_contacts_dismiss(lv_obj_t *contacts)
     if (s != NULL) {
         close_menu(s);
         meshcore_share_hide(s->share);
+        meshcore_scanner_close(s->scanner);
     }
 }
 
@@ -1038,6 +1094,8 @@ bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t
     out->share = meshcore_share_shown(s->share);
     snprintf(out->share_url, sizeof(out->share_url), "%s", meshcore_share_url(s->share));
     out->qr_button = s->qr_button;
+    out->scan_button = s->scan_button;
+    out->scanner = s->scanner;
     for (int i = 0; i < BUTTONS; ++i) {
         out->progress[i] = s->actions[i].progress == PROGRESS_OFF ? 0 : progress_of(&s->actions[i], i);
         out->progress_failed[i] = s->actions[i].progress == PROGRESS_FAILING;

@@ -48,4 +48,20 @@ bool meshcore_channel_share_url(const char *name, const uint8_t secret[MESHCORE_
                                 size_t size);
 bool meshcore_contact_share_url(const char *name, const uint8_t key[MESHCORE_PUBLIC_KEY_SIZE],
                                 meshcore_node_type_t type, char *output, size_t size);
+
+/* A scanned link (camera): the reverse of the two functions above. */
+typedef enum { MESHCORE_SHARE_NONE, MESHCORE_SHARE_CONTACT, MESHCORE_SHARE_CHANNEL } meshcore_share_kind_t;
+typedef struct {
+    meshcore_share_kind_t kind;
+    char name[MESHCORE_MODEL_NAME_SIZE];
+    uint8_t key[MESHCORE_PUBLIC_KEY_SIZE];         /* contact */
+    meshcore_node_type_t type;                     /* contact, 1 (companion) when absent */
+    uint8_t secret[MESHCORE_CHANNEL_SECRET_SIZE];  /* channel */
+} meshcore_share_link_t;
+/* meshcore://contact/add?name=..&public_key=<64 hex>[&type=1..4] or
+ * meshcore://channel/add?name=..&secret=<32 hex>, parameters in any order,
+ * unknown ones ignored, names percent-decoded ('+' is a space) and checked
+ * (valid UTF-8; 31 bytes at most for a channel). False, with kind NONE, for
+ * anything else. */
+bool meshcore_share_parse(const char *url, meshcore_share_link_t *output);
 #endif

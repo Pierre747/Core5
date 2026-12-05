@@ -51,6 +51,12 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       depuis un téléphone.
 - [ ] QR codes (contact et canal) lus par l'appli MeshCore à l'écran réel ;
       taille des modules suffisante.
+- [ ] Scanner : caméra SC2356 (MIPI-CSI) via `esp_video`, décodage QR
+      (esp-code-scanner ou quirc) hors du fil LVGL, texte passé à
+      `meshcore_scanner_feed()` dans le fil LVGL ; QR de l'appli MeshCore lus
+      à 15–30 cm sous éclairage intérieur ; contact ajouté par
+      `CMD_ADD_UPDATE_CONTACT` visible ensuite dans l'appli ; canal rejoint
+      par `CMD_SET_CHANNEL`. Caméra éteinte quand le viseur est fermé.
 - [ ] Générateur aléatoire de l'ESP32-P4 actif quand la clé d'un canal privé
       est tirée (`esp_fill_random`).
 - [ ] ADVERTISE et ANNONCER : annonce 0 saut reçue par les voisins directs,

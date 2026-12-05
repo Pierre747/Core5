@@ -960,6 +960,69 @@ bool meshcore_model_set_channel_secret(meshcore_model_t *m, size_t conversation,
     return true;
 }
 
+/* ---- Contacts added by hand ---------------------------------------------------- */
+
+bool meshcore_model_request_contact(meshcore_model_t *m, const char *name,
+                                    const uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE], meshcore_node_type_t type)
+{
+    bool any = false;
+    for (size_t i = 0; key != NULL && i < MESHCORE_MODEL_PUBLIC_KEY_SIZE; ++i)
+        any = any || key[i] != 0;
+    if (!writable(m) || busy(m->contact_state) || !meshcore_model_name_valid(name) || name[0] == '\0' || !any ||
+        type < MESHCORE_NODE_CHAT || type > MESHCORE_NODE_SENSOR ||
+        (m->has_self_key && memcmp(m->self_key, key, MESHCORE_MODEL_PUBLIC_KEY_SIZE) == 0))
+        return false;
+    memcpy(m->contact_name, name, strlen(name) + 1U);
+    memcpy(m->contact_key, key, MESHCORE_MODEL_PUBLIC_KEY_SIZE);
+    m->contact_type = type;
+    m->contact_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_contact(meshcore_model_t *m, char name[MESHCORE_MODEL_NAME_SIZE],
+                                 uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE], meshcore_node_type_t *type)
+{
+    if (!writable(m) || m->contact_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->contact_state = MESHCORE_ACTION_RUNNING;
+    if (name != NULL)
+        memcpy(name, m->contact_name, MESHCORE_MODEL_NAME_SIZE);
+    if (key != NULL)
+        memcpy(key, m->contact_key, MESHCORE_MODEL_PUBLIC_KEY_SIZE);
+    if (type != NULL)
+        *type = m->contact_type;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_contact_result(meshcore_model_t *m, bool added, uint32_t now_ms)
+{
+    if (!writable(m) || m->contact_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    if (added) {
+        size_t i = node_slot(m, m->contact_key); /* the list keeps the key prefix */
+        meshcore_node_t *n = &m->nodes[i];
+        bool known = memcmp(n->key, m->contact_key, MESHCORE_MODEL_KEY_PREFIX) == 0;
+        if (!known)
+            memset(n, 0, sizeof(*n));
+        memcpy(n->key, m->contact_key, MESHCORE_MODEL_KEY_PREFIX);
+        memcpy(n->name, m->contact_name, sizeof(n->name));
+        n->type = m->contact_type;
+        n->pending = false;
+        n->last_heard_ms = now_ms;
+        m->heard_order[i] = ++m->heard_counter;
+    }
+    m->contact_state = added ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_contact_state(const meshcore_model_t *m)
+{
+    return m ? m->contact_state : MESHCORE_ACTION_IDLE;
+}
+
 meshcore_action_state_t meshcore_model_channel_state(const meshcore_model_t *m)
 {
     return m ? m->channel_state : MESHCORE_ACTION_IDLE;

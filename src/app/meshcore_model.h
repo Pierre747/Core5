@@ -243,6 +243,10 @@ struct meshcore_model {
     char channel_name[MESHCORE_MODEL_NAME_SIZE];
     uint8_t channel_secret[MESHCORE_MODEL_CHANNEL_SECRET];
     uint8_t channel_slot;
+    meshcore_action_state_t contact_state; /* contact being added (scanned QR) */
+    char contact_name[MESHCORE_MODEL_NAME_SIZE];
+    uint8_t contact_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+    meshcore_node_type_t contact_type;
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
     uint32_t heard_counter;
@@ -336,6 +340,18 @@ bool meshcore_model_take_channel(meshcore_model_t *model, char name[MESHCORE_MOD
                                  uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET], uint8_t *slot);
 /* conversation (may be NULL) receives the new conversation on success. */
 bool meshcore_model_channel_result(meshcore_model_t *model, bool added, size_t *conversation);
+/* Contacts added by hand (a scanned QR code): the radio stores it with
+ * CMD_ADD_UPDATE_CONTACT (full public key, type, name, no path yet). Refused
+ * while one is queued or running, for an invalid or empty name, a type
+ * outside CHAT..SENSOR, an all-zero key or this node's own key. On success
+ * the node is in the list (a contact, not pending), named, marked heard at
+ * now_ms; an existing one with the same key is updated. */
+bool meshcore_model_request_contact(meshcore_model_t *model, const char *name,
+                                    const uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE], meshcore_node_type_t type);
+bool meshcore_model_take_contact(meshcore_model_t *model, char name[MESHCORE_MODEL_NAME_SIZE],
+                                 uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE], meshcore_node_type_t *type);
+bool meshcore_model_contact_result(meshcore_model_t *model, bool added, uint32_t now_ms);
+meshcore_action_state_t meshcore_model_contact_state(const meshcore_model_t *model);
 /* Key of a channel conversation the provider read from the radio. */
 bool meshcore_model_set_channel_secret(meshcore_model_t *model, size_t conversation,
                                        const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET]);

@@ -1,5 +1,7 @@
-/* Simulator developer keys: F2 toggles lost acknowledgements of DMs. */
+/* Simulator developer keys: F2 toggles lost acknowledgements of DMs, F3
+ * presents demo QR codes to the scanner. */
 #include "simulator_keys.h"
+#include "ui/meshcore_scanner.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,6 +59,36 @@ int main(void)
     meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
     CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
 
+    /* F3: a demo code, only while the scanner is shown, fed from the loop. */
+    char demo[MESHCORE_SHARE_URL_SIZE];
+    meshcore_share_link_t link;
+    CHECK(meshcore_simulator_keys_demo_code(0, demo, sizeof(demo)) && meshcore_share_parse(demo, &link));
+    CHECK(link.kind == MESHCORE_SHARE_CONTACT && strcmp(link.name, "Portable Delta") == 0);
+    CHECK(meshcore_simulator_keys_demo_code(1, demo, sizeof(demo)) && meshcore_share_parse(demo, &link));
+    CHECK(link.kind == MESHCORE_SHARE_CHANNEL && strcmp(link.name, "#marmande") == 0);
+    CHECK(!meshcore_simulator_keys_demo_code(2, demo, sizeof(demo)) && !meshcore_simulator_keys_demo_code(0, demo, 8));
+    lv_init();
+    lv_display_t *display = lv_display_create(1280, 720);
+    lv_obj_t *scanner = display ? meshcore_scanner_create(lv_display_get_screen_active(display), false) : NULL;
+    CHECK(scanner != NULL);
+    meshcore_scanner_bind_model(scanner, &model);
+    CHECK(!meshcore_simulator_keys_service()); /* nothing pending */
+    meshcore_scanner_open(scanner);
+    CHECK(meshcore_simulator_keys_handle(&f3) && meshcore_simulator_keys_service());
+    meshcore_scanner_snapshot_t scan;
+    CHECK(meshcore_scanner_snapshot(scanner, &scan) && scan.phase == MESHCORE_SCANNER_FOUND);
+    CHECK(scan.link.kind == MESHCORE_SHARE_CONTACT);
+    meshcore_scanner_close(scanner);
+    meshcore_scanner_open(scanner);
+    CHECK(meshcore_simulator_keys_handle(&f3) && meshcore_simulator_keys_service());
+    CHECK(meshcore_scanner_snapshot(scanner, &scan) && scan.link.kind == MESHCORE_SHARE_CHANNEL); /* in turn */
+    meshcore_scanner_close(scanner);
+    CHECK(!meshcore_simulator_keys_handle(&f3)); /* closed: not a key any more */
+    lv_obj_delete(scanner);
+    CHECK(meshcore_scanner_active() == NULL);
+    lv_display_delete(display);
+    lv_deinit();
+
     /* Through SDL: the watch sees pushed events. */
     CHECK(SDL_Init(SDL_INIT_EVENTS) == 0);
     CHECK(meshcore_simulator_keys_attach(&sim));
@@ -69,6 +101,6 @@ int main(void)
     CHECK(SDL_PushEvent(&f2) == 1);
     CHECK(!meshcore_sim_ack_loss(&sim)); /* no longer watched */
     SDL_Quit();
-    puts("Simulator keys: F2 toggles lost DM acknowledgements, title follows");
+    puts("Simulator keys: F2 toggles lost DM acknowledgements, F3 feeds demo QR codes, title follows");
     return EXIT_SUCCESS;
 }

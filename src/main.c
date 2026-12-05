@@ -27,6 +27,7 @@
 #include "simulator_keys.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_sim_driver.h"
+#include "ui/meshcore_scanner.h"
 #include <time.h>
 
 /*********************
@@ -95,13 +96,16 @@ int main(int argc, char **argv)
   }
   /* Align minute changes with the host clock. */
   if(local != NULL) meshcore_sim_advance(&sim, (uint32_t)local->tm_sec * 1000U);
-  /* F2: lost acknowledgements for direct messages, to try "Renvoyer". */
+  /* F2: lost acknowledgements for direct messages, to try "Renvoyer".
+   * F3: a demo QR code for the scanner, the simulator having no camera. */
   meshcore_simulator_keys_attach(&sim);
+  meshcore_scanner_set_source_note("Simulateur sans caméra : appuie sur F3 pour présenter un QR de démo.");
 
   while(1) {
     /* Periodically call the lv_task handler.
      * It could be done in a timer interrupt or an OS task too.*/
     uint32_t sleep_time_ms = lv_timer_handler();
+    meshcore_simulator_keys_service();
     const char * title = meshcore_simulator_keys_title();
     if(title != NULL) lv_sdl_window_set_title(display, title);
     if(sleep_time_ms == LV_NO_TIMER_READY){

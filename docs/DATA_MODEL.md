@@ -303,6 +303,36 @@ format officiel `meshcore://contact/add?name=…&public_key=<64 hex>&type=1`
 la clé publique complète de ce nœud (`meshcore_model_set_self_key`, lue dans
 SELF_INFO).
 
+### Scanner un QR code
+
+**SCANNER** (icône d'appareil photo, seule en 320 × 480), à gauche de MON QR,
+ouvre un viseur pour la caméra de la Tab5. Le scanner ne décode pas d'image :
+le futur pilote caméra lui passe le texte lu (`meshcore_scanner_feed`), et
+`meshcore_share_parse()` reconnaît les deux liens de l'appli MeshCore :
+
+- `meshcore://contact/add?name=…&public_key=<64 hex>&type=1..4` → fiche
+  CONTACT (type, nom, clé abrégée) et **AJOUTER**, ou **METTRE À JOUR** si le
+  nœud est déjà un contact. Le modèle file la demande
+  (`meshcore_model_request_contact`), le fournisseur l'envoie au module en
+  `CMD_ADD_UPDATE_CONTACT` (chemin inconnu : routage flood jusqu'au premier
+  échange) et répond par `meshcore_model_contact_result` ;
+- `meshcore://channel/add?name=…&secret=<32 hex>` → fiche CANAL (public,
+  #hashtag ou privé) et **REJOINDRE**, par la même voie que « Ajouter un
+  canal » (`meshcore_model_request_channel`).
+
+Le nom est décodé (`+`, `%C3%89`…), limité à 31 octets UTF-8 valides ; les
+paramètres inconnus sont ignorés, le type vaut 1 par défaut. Un code étranger,
+incomplet, notre propre code, un canal déjà présent ou une liste pleine sont
+dits sur place et le viseur continue de chercher. Le code lu reste figé dans
+le viseur, coins verts. Après confirmation, le scanner attend la radio, dit
+l'échec sur place ou se ferme seul 1,1 s après le succès. Quitter l'onglet le
+ferme ; une demande déjà partie suit son cours.
+
+Sans pilote caméra, le viseur l'indique. Le simulateur présente des codes de
+démo avec **F3** (un contact « Portable Delta », puis le canal #marmande) ; la
+maquette, en touchant le viseur (`window.core5Scanner.feed` pour un pont
+caméra).
+
 ### Raccourci de l'accueil
 
 La ligne « DERNIÈRE ANNONCE » du panneau RÉSEAU porte un bouton **ANNONCER**,

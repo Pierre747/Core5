@@ -2,6 +2,7 @@
  * scope menu, Home ANNONCER shortcut, failure without radio, lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_contacts.h"
+#include "ui/meshcore_scanner.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_home.h"
 #include "ui/meshcore_workspace.h"
@@ -26,9 +27,11 @@ static void run(uint32_t elapsed)
     }
 }
 
-/* Label showing text, whole or cut with dots. */
+/* First object of that class, hidden branches skipped. */
 static lv_obj_t *find_class(lv_obj_t *root, const lv_obj_class_t *cls)
 {
+    if (lv_obj_is_hidden(root))
+        return NULL;
     if (lv_obj_check_type(root, cls))
         return root;
     for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
@@ -39,6 +42,7 @@ static lv_obj_t *find_class(lv_obj_t *root, const lv_obj_class_t *cls)
     return NULL;
 }
 
+/* Label showing text, whole or cut with dots. */
 static lv_obj_t *find_shown(lv_obj_t *root, const char *text)
 {
     if (lv_obj_check_type(root, &lv_label_class)) {
@@ -222,6 +226,78 @@ static void test_screen(int32_t width, int32_t height)
     check_inside(lv_obj_get_parent(qr), workspace);
     meshcore_contacts_dismiss(contacts); /* leaving the tab hides it */
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.share);
+
+    /* SCANNER: the camera hands decoded texts to the viewfinder. */
+    meshcore_scanner_snapshot_t scan;
+    CHECK(snap.scan_button && snap.scanner && !lv_obj_has_state(snap.scan_button, LV_STATE_DISABLED));
+    check_inside(snap.scan_button, contacts);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_HIDDEN);
+    CHECK(!meshcore_scanner_feed(snap.scanner, url) && meshcore_scanner_active() == NULL); /* not shown */
+    lv_obj_send_event(snap.scan_button, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_scanner_active() == snap.scanner);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_AIMING);
+    CHECK(find_shown(snap.scanner, "Caméra non disponible : pilote Tab5 à venir."));
+    lv_obj_update_layout(nav);
+    check_tree(snap.scanner);
+    check_inside(lv_obj_get_child(snap.scanner, 0), workspace);
+    run(200); /* the scan line moves */
+    CHECK(!meshcore_scanner_feed(snap.scanner, "https://example.com"));
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_AIMING);
+    CHECK(strcmp(scan.error, "Ce QR code n’est pas un lien MeshCore.") == 0);
+    CHECK(!meshcore_scanner_feed(snap.scanner, url)); /* our own code */
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && strcmp(scan.error, "C’est ton propre QR code.") == 0);
+    /* A new contact: AJOUTER, the radio stores it, the card closes. */
+    uint8_t friend_key[MESHCORE_PUBLIC_KEY_SIZE];
+    for (size_t i = 0; i < sizeof(friend_key); ++i)
+        friend_key[i] = (uint8_t)(0xA0 + i);
+    char friend_url[MESHCORE_SHARE_URL_SIZE];
+    CHECK(meshcore_contact_share_url("Portable Delta", friend_key, MESHCORE_NODE_CHAT, friend_url, sizeof(friend_url)));
+    CHECK(meshcore_scanner_feed(snap.scanner, friend_url));
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_FOUND && !scan.known);
+    CHECK(scan.link.kind == MESHCORE_SHARE_CONTACT && strcmp(scan.link.name, "Portable Delta") == 0 && scan.error[0] == 0);
+    CHECK(find_shown(snap.scanner, "AJOUTER") && find_shown(snap.scanner, "CONTACT • CLIENT"));
+    CHECK(!meshcore_scanner_feed(snap.scanner, friend_url)); /* frozen on the code */
+    lv_obj_update_layout(nav);
+    check_tree(snap.scanner);
+    check_inside(scan.confirm, workspace);
+    lv_obj_send_event(scan.confirm, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_contact_state(&model) == MESHCORE_ACTION_QUEUED);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_SENDING);
+    run(MESHCORE_SIM_CONTACT_MS + 50U);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_DONE);
+    const meshcore_node_t *added = meshcore_model_find_node(&model, friend_key);
+    CHECK(added && !added->pending && find_shown(contacts, "Portable Delta"));
+    run(1200);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_HIDDEN);
+    CHECK(meshcore_scanner_active() == NULL);
+    /* The same code again: an update; ANNULER aims again. */
+    lv_obj_send_event(snap.scan_button, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_scanner_feed(snap.scanner, friend_url));
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.known && find_shown(snap.scanner, "METTRE À JOUR"));
+    lv_obj_send_event(scan.cancel, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_AIMING);
+    CHECK(scan.link.kind == MESHCORE_SHARE_NONE);
+    /* A #hashtag channel: REJOINDRE, then it is in Messages. */
+    uint8_t tag[MESHCORE_CHANNEL_SECRET_SIZE];
+    char tag_url[MESHCORE_SHARE_URL_SIZE];
+    CHECK(meshcore_channel_hashtag_secret("#marmande", tag));
+    CHECK(meshcore_channel_share_url("#marmande", tag, tag_url, sizeof(tag_url)));
+    CHECK(meshcore_scanner_feed(snap.scanner, tag_url) && find_shown(snap.scanner, "CANAL • #HASHTAG"));
+    CHECK(find_shown(snap.scanner, "REJOINDRE"));
+    meshcore_scanner_snapshot(snap.scanner, &scan);
+    lv_obj_send_event(scan.confirm, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_QUEUED);
+    run(MESHCORE_SIM_CHANNEL_MS + 50U);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_DONE);
+    CHECK(meshcore_model_find_channel(&model, tag, NULL));
+    run(1200);
+    lv_obj_send_event(snap.scan_button, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_scanner_feed(snap.scanner, tag_url)); /* shown, but already joined */
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && strcmp(scan.error, "Ce canal est déjà dans ta liste.") == 0);
+    lv_obj_send_event(scan.confirm, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_IDLE); /* nothing sent */
+    meshcore_contacts_dismiss(contacts);
+    CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_HIDDEN);
 
     /* ADVERTISE: a tap is zero-hop. */
     lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL);

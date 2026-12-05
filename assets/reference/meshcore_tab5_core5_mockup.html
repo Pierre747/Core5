@@ -299,6 +299,31 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .shint{font-size:.82cqw;color:#9d96b3;line-height:1.5}
 .sside button{align-self:flex-start;height:3.6cqw;padding:0 2.4cqw;border-radius:10px;border:1px solid #9a6be8;background:#1b1230;color:#f0e8ff;font:500 1.3cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.14em;cursor:pointer}
 .sside button:hover{background:#3b2368}
+/* QR scanner: viewfinder (camera to come), corner brackets, scan line. */
+.myqr+.myqr{margin-left:.7cqw}
+.myqr.scan{display:flex;align-items:center;gap:.6cqw}
+.myqr svg,.camtitle svg{width:1.3cqw;height:1.3cqw;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;flex:none}
+.finder{position:relative;width:18cqw;height:18cqw;flex:none;border-radius:12px;border:1px solid #2f2540;background:#07060c;overflow:hidden;cursor:pointer;--c:#c99aff}
+.finder.locked{--c:#7cf0c0;cursor:default}
+.finder i.k{position:absolute;width:3cqw;height:3cqw;border:3px solid var(--c)}
+.finder i.k:nth-child(1){left:.8cqw;top:.8cqw;border-right:0;border-bottom:0}
+.finder i.k:nth-child(2){right:.8cqw;top:.8cqw;border-left:0;border-bottom:0}
+.finder i.k:nth-child(3){left:.8cqw;bottom:.8cqw;border-right:0;border-top:0}
+.finder i.k:nth-child(4){right:.8cqw;bottom:.8cqw;border-left:0;border-top:0}
+.finder .sweep{position:absolute;left:1.1cqw;right:1.1cqw;top:1.4cqw;height:2px;background:#f0e4ff;box-shadow:0 0 10px #a46bff,0 -1.4cqw 1.6cqw #a46bff55;animation:sweep 1.8s ease-in-out infinite alternate}
+.finder.locked .sweep{display:none}
+@keyframes sweep{to{top:calc(100% - 1.4cqw)}}
+.finder .frozen{position:absolute;inset:2.2cqw;border-radius:6px;overflow:hidden;opacity:.8;display:none}
+.finder.locked .frozen{display:block}
+.finder .frozen svg{display:block;width:100%;height:100%}
+.camtitle{display:flex;align-items:center;gap:.7cqw}
+.camkind{font-size:.8cqw;letter-spacing:.16em;color:#7cf0c0}
+.camname{font:500 1.5cqw "Rajdhani","Arial Narrow",sans-serif;color:#f4eeff}
+.shint.bad{color:#ff8fb5}
+.camrow{display:flex;gap:.7cqw;width:100%}
+.camrow button{flex:1;align-self:auto;padding:0 1cqw}
+.camrow button.primary{background:#3b2368;border-color:#c99aff}
+.camrow button:disabled{opacity:.45;cursor:default}
 
 /* Review controls, outside the device */
 .controls{display:flex;flex-direction:column;gap:10px;margin-top:14px;font:12px "IBM Plex Mono",Consolas,monospace;color:#a197ae}
@@ -356,6 +381,9 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="overlay chsheet" id="chsheet" role="dialog" aria-label="Ajouter un canal"><div class="chpanel" id="chpanel"></div><div class="keyboard chkbd" id="chkbd" aria-label="Clavier"></div></div>
           <div class="overlay" id="qrcard" role="dialog" aria-label="Partage par QR code"><div class="scard"><div class="qr" id="qrImage"></div>
             <div class="sside"><b id="qrTitle"></b><span class="sdetail mono" id="qrDetail"></span><span class="shint mono" id="qrHint"></span><button type="button" id="qrClose">FERMER</button></div></div></div>
+          <div class="overlay" id="camview" role="dialog" aria-label="Scanner un QR code"><div class="scard"><div class="finder" id="finder" title="Maquette : touche le viseur pour présenter un QR de démo"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="sweep"></i><div class="frozen" id="frozen"></div></div>
+            <div class="sside"><b class="camtitle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5 10 5h4l1.5 2.5"/><circle cx="12" cy="13.6" r="3.4"/></svg><span id="camTitle">SCANNER UN QR CODE</span></b><span class="camkind mono" id="camKind"></span><span class="camname" id="camName"></span><span class="sdetail mono" id="camDetail"></span><span class="shint mono" id="camStatus"></span>
+            <div class="camrow"><button type="button" id="camCancel">FERMER</button><button type="button" class="primary" id="camOk">AJOUTER</button></div></div></div></div>
         </main>
       </div>
       <footer class="bottomline mono"><span>MESHCORE TAB5 // MOTION DESIGN STUDY</span><span>DEMO DATA • NO DEVICE CONNECTED</span></footer>
@@ -1780,6 +1808,117 @@ function shareChannel(c) {
   showShare('PARTAGER LE CANAL', channelUrl(c), `${c.name}\nClé :\n${k.slice(0, 4).join(' ')}\n${k.slice(4).join(' ')}`, hints[channelKind(c)]);
 }
 el('qrClose').addEventListener('click', hideShare);
+/* ---- QR scanner (camera to come; same rules as meshcore_share_parse) ---- */
+const CAM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5 10 5h4l1.5 2.5"/><circle cx="12" cy="13.6" r="3.4"/></svg>';
+function parseLink(text) {
+  const m = /^meshcore:\/\/(contact|channel)\/add\?(.*)$/.exec(text || '');
+  if (!m) return null;
+  const p = {};
+  for (const pair of m[2].split('&')) {
+    const i = pair.indexOf('='); if (i < 1) continue;
+    let v;
+    try { v = decodeURIComponent(pair.slice(i + 1).replace(/\+/g, ' ')); } catch { return null; }
+    p[pair.slice(0, i)] = v;
+  }
+  const name = p.name || '', bytes = new TextEncoder().encode(name).length;
+  if (!name || bytes > 31 || name.includes('\0')) return null;
+  if (m[1] === 'contact') {
+    const key = (p.public_key || '').toLowerCase(), type = p.type === undefined ? 1 : Number(p.type);
+    if (!/^[0-9a-f]{64}$/.test(key) || /^0+$/.test(key) || ![1, 2, 3, 4].includes(type)) return null;
+    return {kind:'contact', name, key, type};
+  }
+  const key = (p.secret || '').toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(key) || /^0+$/.test(key)) return null;
+  return {kind:'channel', name, key};
+}
+const NODE_TYPES = {1:['chat', 'CLIENT', 'P'], 2:['repeater', 'RÉPÉTEUR', 'R'], 3:['room', 'ROOM', 'S'], 4:['sensor', 'CAPTEUR', 'CA']};
+const DEMO_CODES = [
+  `meshcore://contact/add?name=Portable+Delta&public_key=${toHex(sha256(new TextEncoder().encode('Portable Delta')))}&type=1`,
+  `meshcore://channel/add?name=%23marmande&secret=${hashtagKey('#marmande')}`];
+const cam = {phase:'hidden', link:null, demo:0, bad:false};
+const shortKey = k => `${k.slice(0, 8)}…${k.slice(-8)}`;
+function camStatus(text, bad) {
+  cam.bad = !!bad && !!text;
+  el('camStatus').textContent = text || ''; el('camStatus').classList.toggle('bad', cam.bad); el('camStatus').hidden = !text;
+}
+function camKnown(l) { return l.kind === 'contact' && nodes.some(n => n.fullKey === l.key); }
+function renderScanner() {
+  const aiming = cam.phase === 'aiming', l = cam.link;
+  el('finder').classList.toggle('locked', !aiming);
+  el('camKind').hidden = el('camName').hidden = aiming;
+  el('camOk').hidden = aiming || cam.phase === 'done';
+  el('camOk').disabled = cam.phase === 'sending';
+  el('camCancel').textContent = cam.phase === 'found' || cam.phase === 'sending' ? 'ANNULER' : 'FERMER';
+  if (aiming) {
+    el('camTitle').textContent = 'SCANNER UN QR CODE';
+    el('camDetail').textContent = 'Vise le QR code d’un contact ou d’un canal MeshCore (appli MeshCore ou autre CORE5).';
+    if (!cam.bad) camStatus('Maquette sans caméra : touche le viseur pour présenter un QR de démo.');
+    return;
+  }
+  el('camTitle').textContent = cam.phase === 'done' ? 'AJOUTÉ' : 'QR CODE LU';
+  el('camName').textContent = l.name;
+  if (l.kind === 'contact') {
+    el('camKind').textContent = 'CONTACT • ' + NODE_TYPES[l.type][1];
+    el('camDetail').textContent = 'Clé ' + shortKey(l.key);
+    el('camOk').textContent = camKnown(l) ? 'METTRE À JOUR' : 'AJOUTER';
+  } else {
+    el('camKind').textContent = 'CANAL • ' + {public:'PUBLIC', hashtag:'#HASHTAG', private:'PRIVÉ'}[channelKind(l)];
+    el('camDetail').textContent = 'Secret ' + shortKey(l.key);
+    el('camOk').textContent = 'REJOINDRE';
+  }
+}
+function camAim() { cam.phase = 'aiming'; cam.link = null; camStatus(null); renderScanner(); }
+function openScanner() { hideShare(); clearTimeout(cam.closer); el('camview').classList.add('open'); camAim(); el('camCancel').focus({preventScroll:true}); }
+function closeScanner() { el('camview').classList.remove('open'); cam.phase = 'hidden'; clearTimeout(cam.closer); }
+/* A request already sent goes on in the radio, as in the firmware. */
+/* What the camera driver will call with the decoded text. */
+function feedScanner(text) {
+  if (cam.phase !== 'aiming') return false;
+  const l = parseLink(text);
+  if (!l) { camStatus(String(text).startsWith('meshcore://') ? 'QR code MeshCore illisible ou incomplet.' : 'Ce QR code n’est pas un lien MeshCore.', true); return false; }
+  if (l.kind === 'contact' && l.key === SELF.key) { camStatus('C’est ton propre QR code.', true); return false; }
+  cam.link = l; cam.phase = 'found';
+  el('frozen').innerHTML = qrSvg(text);
+  const joined = l.kind === 'channel' && conversations.some(c => c.key === l.key);
+  camStatus(joined ? 'Ce canal est déjà dans ta liste.' : camKnown(l) ? 'Déjà dans tes contacts : nom et type seront mis à jour.' : null, joined);
+  renderScanner(); return true;
+}
+function camConfirm() {
+  const l = cam.link; if (cam.phase !== 'found' || !l) return;
+  if (moduleState !== 'connected') return camStatus('Aucun module radio : impossible d’ajouter.', true);
+  if (l.kind === 'channel') {
+    if (conversations.some(c => c.key === l.key)) return camStatus('Ce canal est déjà dans ta liste.', true);
+    if (conversations.length >= MAX_CONVERSATIONS) return camStatus('Liste pleine : 10 conversations au maximum.', true);
+  }
+  cam.phase = 'sending'; camStatus('Envoi au module radio…'); renderScanner();
+  setTimeout(() => {
+    const shown = cam.phase === 'sending' && cam.link === l;
+    if (moduleState !== 'connected') { if (!shown) return; cam.phase = 'found'; camStatus('Échec : le module radio n’a pas répondu. Vérifie la connexion puis réessaie.', true); renderScanner(); return; }
+    if (l.kind === 'channel') {
+      const kind = channelKind(l);
+      conversations.unshift({id:'ch' + (++msgSeq), type:'channels', name:l.name, avatar:'#', key:l.key, unread:0, time:'', messages:[],
+        meta: kind === 'public' ? 'CANAL PUBLIC • CLÉ PARTAGÉE' : kind === 'hashtag' ? 'CANAL #HASHTAG • CLÉ TIRÉE DU NOM' : 'CANAL PRIVÉ • CLÉ PARTAGÉE'});
+    } else {
+      const [type, kind, badge] = NODE_TYPES[l.type];
+      let n = nodes.find(x => x.fullKey === l.key);
+      if (!n) { n = {rssi:-100, snr:5.0, fullKey:l.key, key:l.key.slice(0, 6).toUpperCase()}; nodes.unshift(n); }
+      Object.assign(n, {name:l.name, type, kind, badge, chat:type === 'chat', age:'à l’instant'});
+    }
+    refreshContacts();
+    if (active === 'messages') { renderList(); refreshCards(); }
+    if (!shown) return;
+    cam.phase = 'done';
+    camStatus(l.kind === 'channel' ? 'Canal rejoint : il est dans Messages.' : 'Contact enregistré dans le module radio.');
+    renderScanner();
+    cam.closer = setTimeout(closeScanner, 1100);
+  }, l.kind === 'channel' ? 400 : 300);
+}
+/* Hook for a camera bridge (and the page's tests): decoded text in, as feedScanner. */
+window.core5Scanner = {feed: text => feedScanner(text), ownCode: () => contactUrl()};
+el('finder').addEventListener('click', () => { if (feedScanner(DEMO_CODES[cam.demo])) cam.demo = (cam.demo + 1) % DEMO_CODES.length; });
+el('camOk').addEventListener('click', camConfirm);
+el('camCancel').addEventListener('click', () => { if (cam.phase === 'found') camAim(); else closeScanner(); });
+el('camview').addEventListener('click', e => { if (e.target === el('camview')) closeScanner(); });
 el('qrcard').addEventListener('click', e => { if (e.target === el('qrcard')) hideShare(); });
 function counts() {
   return {channels: conversations.filter(c => c.type === 'channels').length,
@@ -2010,7 +2149,7 @@ hist.addEventListener('contextmenu', e => {
   e.preventDefault(); cancelPress(); openMenu(msgEl);
 });
 document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.contains(e.target) && !e.target.closest('.msg.selected')) closeMenu(); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeChannelSheet(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeScanner(); closeChannelSheet(); } });
 /* A touch anywhere outside the conversation menu closes it (the scrim only covers the list). */
 document.addEventListener('pointerdown', e => { if (convMenuId !== null && !e.target.closest('#convmenu')) closeConvMenu(); }, true);
 document.addEventListener('pointerdown', e => { if (el('beaconmenu')?.classList.contains('open') && !e.target.closest('#beaconmenu') && !e.target.closest('#beacon')) closeAdvMenu(); }, true);
@@ -2231,6 +2370,7 @@ function renderContacts() {
   const lower = el('lower');
   lower.className = 'bottom-grid single';
   lower.innerHTML = `<section class="module contacts"><div class="cbar"><div class="cstatus mono"><span id="dstat"></span><span id="astat"></span></div>` +
+    `<button type="button" class="myqr scan mono" id="camopen" aria-label="Scanner le QR code d’un contact ou d’un canal">${CAM_SVG}SCANNER</button>` +
     `<button type="button" class="myqr mono" id="myqr" aria-label="Partager mon contact par QR code">MON QR</button></div>` +
     `<div class="nodelist" id="nodelist"></div></section>`;
   /* Header: always visible, next to the radio module state. */
@@ -2249,6 +2389,7 @@ function renderContacts() {
   const discover = el('discover'), adv = el('beacon');
   el('myqr').addEventListener('click', () => showShare('MON CONTACT', contactUrl(), `${SELF.name}\nClé ${SELF.key.slice(0, 8)}…${SELF.key.slice(-8)}`,
     'Scanne ce code avec l’appli MeshCore (ou un autre CORE5) pour m’ajouter en contact.'));
+  el('camopen').addEventListener('click', openScanner);
   discover.addEventListener('click', startDiscovery);
   adv.addEventListener('click', () => { if (advSuppress) { advSuppress = false; return; } startAdvert('zero'); });
   adv.addEventListener('contextmenu', e => { e.preventDefault(); cancelAdvPress(); openAdvMenu(); });
@@ -2453,7 +2594,7 @@ function show(page) {
   el('section').textContent = d.section;
   el('title').textContent = d.title;
   decipher(d.desc);
-  hideShare(); closeChannelSheet();
+  hideShare(); closeScanner(); closeChannelSheet();
   const cards = el('cards');
   cards.style.setProperty('--count', cardsData.length);
   cards.innerHTML = cardsData.map(([label, value, unit], i) =>

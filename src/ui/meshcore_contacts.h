@@ -12,9 +12,11 @@
  * - the cards count CLIENTS, RÉPÉTEURS and ROOMS and filter the list (touch
  *   the selected card again to see every node, sensors included);
  * - DISCOVER is always usable: a tap during a discovery starts it over;
- * - in the body, a status strip for both actions, with MON QR at its right
- *   end (QR code of this node, meshcore://contact/add, read by the MeshCore
- *   app), then the nodes heard, those that replied to the last discovery
+ * - in the body, a status strip for both actions, with two pills at its
+ *   right end: SCANNER (camera icon: reads the QR code of a contact or a
+ *   channel and adds it, see meshcore_scanner.h) and MON QR (QR code of this
+ *   node, meshcore://contact/add, read by the MeshCore app); then the nodes
+ *   heard, those that replied to the last discovery
  *   first. A node found by Discover is shown by type and key until its
  *   advert names it; a node auto-add left out reads NON AJOUTÉ.
  *
@@ -41,6 +43,8 @@ typedef struct {
     bool share;                  /* QR code card of this node shown */
     char share_url[256];
     lv_obj_t *qr_button;         /* MON QR, for tests */
+    lv_obj_t *scan_button;       /* SCANNER (camera icon), for tests */
+    lv_obj_t *scanner;           /* its card, see meshcore_scanner.h */
     /* Sweep inside DISCOVER [0] and ADVERTISE [1], permille (0: none):
      * 90 % at the expected duration (3 s, 1 s), 100 % at 7 s at most,
      * completed as soon as the action ends; pink fade on failure. */
