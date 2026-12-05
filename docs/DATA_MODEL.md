@@ -68,10 +68,13 @@ simulation toutes les 250 ms depuis un minuteur LVGL.
 La ligne sous le titre (Accueil, Messages, Contacts, Carte, Options, par
 exemple « LIVE NETWORK TELEMETRY // … ») se déchiffre à l'ouverture : les
 lettres et chiffres brouillés se fixent de gauche à droite en 0,6 s, juste
-après le titre ; espaces et « // » ne bougent pas. Ensuite, toutes les 0,25 à
-1,4 s, un à trois caractères (surtout un) se brouillent 60 à 150 ms puis
-reviennent. Seul ce libellé est redessiné, et seulement quand il change. La
-ligne est masquée en 320 × 480.
+après le titre ; espaces et « // » ne bougent pas. Ensuite, toutes les 0,9 à
+2,8 s, une courte rafale de 2 à 4 images (40 à 90 ms chacune) : la ligne est
+découpée en 2 à 5 bandes horizontales décalées de côté (6 px au plus), avec
+jusqu'à deux traits fins et parfois une copie fantôme pâle. Même police,
+même couleur ; le texte lui-même ne change pas. Seul ce libellé est
+redessiné, et seulement quand l'image change. La ligne est masquée en
+320 × 480.
 
 ## Cartes radio de l'Accueil
 

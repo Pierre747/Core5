@@ -41,6 +41,9 @@ static const page_t pages[] = {
 #define RADIO_PAGE 0U
 #define MESSAGES_PAGE 1U
 #define CONTACTS_PAGE 2U
+#define GLITCH_SLICES 5
+#define GLITCH_DASHES 2
+#define GLITCH_REACH 24 /* px a shifted band, a dash or the ghost may go past the line */
 typedef struct {
     lv_obj_t *root, *body, *stage, *header, *radar, *title, *description, *typed, *cursor, *signal;
     lv_obj_t *section, *secure, *divider, *status;
@@ -68,6 +71,16 @@ typedef struct {
     uint32_t noise;          /* xorshift state, per page */
     uint32_t glitch_next, glitch_until, scramble_frame;
     bool glitching;
+    /* Current glitch image: horizontal bands shifted sideways, thin dashes
+     * across the line, sometimes a faint ghost copy. */
+    uint8_t glitch_frames;   /* images left in this burst */
+    uint8_t slice_count;
+    uint8_t slice_cut[GLITCH_SLICES + 1]; /* band limits, % of the height */
+    int8_t slice_dx[GLITCH_SLICES];       /* sideways shift, px */
+    uint8_t dash_count;
+    uint8_t dash_y[GLITCH_DASHES];        /* % of the height */
+    int16_t dash_x[GLITCH_DASHES], dash_w[GLITCH_DASHES];
+    int8_t ghost_dx;                      /* 0: no ghost */
 } workspace_t;
 static workspace_t *state(lv_obj_t *root) { return root == NULL ? NULL : lv_obj_get_user_data(root); }
 static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color,
@@ -141,7 +154,8 @@ static void layout(workspace_t *s)
         lv_obj_align(s->header, LV_ALIGN_TOP_RIGHT, -pad, y + 40); /* clear of the state below */
     else
         lv_obj_align(s->header, LV_ALIGN_TOP_RIGHT, -(pad + s->signal_width + 26), y + 93);
-    lv_obj_set_pos(s->description, x, y + 136);
+    /* Side padding: room for the glitch to go past the text, not above it. */
+    lv_obj_set_pos(s->description, x - GLITCH_REACH, y + 136);
     lv_obj_set_hidden(s->description, s->compact || staged);
     int32_t cards_y = s->compact ? y + 108 : y + 185;
     int32_t card_h = s->compact ? 78 : 97;
@@ -306,9 +320,12 @@ static void update(workspace_t *s)
 }
 /* ---- Subtitle: decipher, then glitch --------------------------------------
  * Letters and digits resolve left to right within DECIPHER_MS, after a
- * short delay, as if decrypted; spaces and punctuation stay. Afterwards one
- * to three characters (mostly one) are scrambled for 60-150 ms, every
- * 0.25-1.4 s. Only the subtitle label is redrawn, and only on a change. */
+ * short delay, as if decrypted; spaces and punctuation stay. Afterwards the
+ * line glitches in short bursts of 2 to 4 images (40-90 ms each), every
+ * 0.9-2.8 s: it is cut into 2 to 5 horizontal bands shifted sideways by up
+ * to 6 px, with up to two thin dashes across it and, now and then, a faint
+ * ghost copy. Same font and colour; between bursts the line is clean. Only
+ * the subtitle label is redrawn, and only when the image changes. */
 #define DECIPHER_START_MS 150U
 #define DECIPHER_MS 600U
 #define SCRAMBLE_FRAME_MS 33U
@@ -324,6 +341,10 @@ static uint32_t noise(workspace_t *s)
 }
 static bool scramblable(char c) { return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); }
 static char glyph(workspace_t *s) { return noise_glyphs[noise(s) % (sizeof(noise_glyphs) - 1U)]; }
+static int32_t span(workspace_t *s, int32_t low, int32_t high) /* in [low, high] */
+{
+    return low + (int32_t)(noise(s) % (uint32_t)(high - low + 1));
+}
 static void show_description(workspace_t *s)
 {
     if (strcmp(lv_label_get_text(s->description), s->subtitle) != 0)
@@ -345,39 +366,113 @@ static void decipher(workspace_t *s)
     show_description(s);
     if (done == n) {
         s->glitching = false;
-        s->glitch_next = s->elapsed + 400U + noise(s) % 800U;
+        s->glitch_next = s->elapsed + 500U + noise(s) % 900U;
     }
+}
+/* A new glitch image: bands, dashes, maybe a ghost. */
+static void glitch_image(workspace_t *s)
+{
+    int32_t width = LV_MAX(lv_obj_get_content_width(s->description), 40);
+    s->slice_count = (uint8_t)span(s, 2, GLITCH_SLICES);
+    s->slice_cut[0] = 0;
+    s->slice_cut[s->slice_count] = 100;
+    for (uint8_t i = 1; i < s->slice_count; ++i) /* increasing cuts, every band visible */
+        s->slice_cut[i] = (uint8_t)span(s, s->slice_cut[i - 1] + 8, 100 - 8 * (s->slice_count - i));
+    bool moved = false;
+    for (uint8_t i = 0; i < s->slice_count; ++i) {
+        s->slice_dx[i] = noise(s) % 10U < 4U ? 0 : (int8_t)span(s, -6, 6);
+        moved = moved || s->slice_dx[i] != 0;
+    }
+    if (!moved)
+        s->slice_dx[span(s, 0, s->slice_count - 1)] = (int8_t)(noise(s) % 2U ? 4 : -4);
+    s->dash_count = (uint8_t)(noise(s) % 10U < 3U ? 0 : span(s, 1, GLITCH_DASHES));
+    for (uint8_t i = 0; i < s->dash_count; ++i) {
+        s->dash_y[i] = (uint8_t)span(s, 30, 70);
+        s->dash_w[i] = (int16_t)span(s, 8, LV_MAX(10, width / 5));
+        s->dash_x[i] = (int16_t)span(s, -GLITCH_REACH / 2, width + GLITCH_REACH - s->dash_w[i]);
+    }
+    s->ghost_dx = noise(s) % 4U == 0 ? (int8_t)(noise(s) % 2U ? span(s, 8, 16) : -span(s, 8, 16)) : 0;
+    s->glitch_until = s->elapsed + 40U + noise(s) % 51U;
 }
 static void glitch(workspace_t *s)
 {
     if (lv_obj_is_hidden(s->description))
         return;
-    const char *source = pages[s->page].description;
-    size_t n = LV_MIN(strlen(source), sizeof(s->subtitle) - 1U);
     if (s->glitching) {
         if ((int32_t)(s->elapsed - s->glitch_until) < 0)
             return;
-        memcpy(s->subtitle, source, n);
-        s->subtitle[n] = '\0';
-        s->glitching = false;
-        s->glitch_next = s->elapsed + 250U + noise(s) % 1150U;
-        show_description(s);
-    } else if ((int32_t)(s->elapsed - s->glitch_next) >= 0 && n > 0) {
-        uint32_t r = noise(s) % 10U;
-        unsigned int count = r < 6 ? 1U : r < 9 ? 2U : 3U;
-        memcpy(s->subtitle, source, n);
-        s->subtitle[n] = '\0';
-        for (unsigned int k = 0; k < count; ++k)
-            for (unsigned int tries = 0; tries < 8; ++tries) {
-                size_t i = noise(s) % n;
-                if (scramblable(source[i])) {
-                    s->subtitle[i] = glyph(s);
-                    break;
-                }
-            }
+        if (s->glitch_frames > 0) {
+            --s->glitch_frames;
+            glitch_image(s);
+        } else {
+            s->glitching = false;
+            s->glitch_next = s->elapsed + 900U + noise(s) % 1900U;
+            lv_obj_set_style_text_opa(s->description, LV_OPA_COVER, 0);
+        }
+        lv_obj_invalidate(s->description);
+    } else if ((int32_t)(s->elapsed - s->glitch_next) >= 0) {
         s->glitching = true;
-        s->glitch_until = s->elapsed + 60U + noise(s) % 90U;
-        show_description(s);
+        s->glitch_frames = (uint8_t)span(s, 1, 3); /* 2 to 4 images */
+        glitch_image(s);
+        /* The label draws nothing itself: draw_subtitle paints the bands. */
+        lv_obj_set_style_text_opa(s->description, LV_OPA_TRANSP, 0);
+        lv_obj_invalidate(s->description);
+    }
+}
+/* lv_area_intersect() is private in this LVGL. */
+static bool intersect(lv_area_t *out, const lv_area_t *a, const lv_area_t *b)
+{
+    out->x1 = LV_MAX(a->x1, b->x1);
+    out->y1 = LV_MAX(a->y1, b->y1);
+    out->x2 = LV_MIN(a->x2, b->x2);
+    out->y2 = LV_MIN(a->y2, b->y2);
+    return out->x1 <= out->x2 && out->y1 <= out->y2;
+}
+static void draw_subtitle(lv_event_t *e)
+{
+    workspace_t *s = lv_event_get_user_data(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code != LV_EVENT_DRAW_MAIN_END || !s->glitching)
+        return;
+    lv_obj_t *obj = lv_event_get_current_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t coords, saved = layer->_clip_area;
+    lv_obj_get_content_coords(obj, &coords); /* the text, inside the side padding */
+    /* By hand: with text_opa at 0, lv_obj_init_draw_label_dsc() stops early. */
+    lv_draw_label_dsc_t text;
+    lv_draw_label_dsc_init(&text);
+    text.color = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
+    text.font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+    text.letter_space = lv_obj_get_style_text_letter_space(obj, LV_PART_MAIN);
+    text.line_space = lv_obj_get_style_text_line_space(obj, LV_PART_MAIN);
+    text.text = lv_label_get_text(obj);
+    int32_t height = lv_area_get_height(&coords);
+    if (s->ghost_dx != 0) { /* faint copy first, under the bands */
+        lv_area_t a = coords;
+        lv_area_move(&a, s->ghost_dx, 0);
+        text.opa = 70;
+        lv_draw_label(layer, &text, &a);
+    }
+    text.opa = LV_OPA_COVER;
+    for (uint8_t i = 0; i < s->slice_count; ++i) {
+        lv_area_t band = {coords.x1 - GLITCH_REACH, coords.y1 + height * s->slice_cut[i] / 100,
+                          coords.x2 + GLITCH_REACH, coords.y1 + height * s->slice_cut[i + 1] / 100 - 1};
+        lv_area_t clip, a = coords;
+        if (band.y2 < band.y1 || !intersect(&clip, &saved, &band))
+            continue;
+        layer->_clip_area = clip;
+        lv_area_move(&a, s->slice_dx[i], 0);
+        lv_draw_label(layer, &text, &a);
+    }
+    layer->_clip_area = saved;
+    lv_draw_rect_dsc_t dash;
+    lv_draw_rect_dsc_init(&dash);
+    dash.bg_color = text.color;
+    dash.bg_opa = LV_OPA_COVER;
+    for (uint8_t i = 0; i < s->dash_count; ++i) {
+        int32_t y = coords.y1 + height * s->dash_y[i] / 100;
+        lv_area_t a = {coords.x1 + s->dash_x[i], y, coords.x1 + s->dash_x[i] + s->dash_w[i] - 1, y};
+        lv_draw_rect(layer, &dash, &a);
     }
 }
 static void timer(lv_timer_t *t)
@@ -597,8 +692,9 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
     s->description = label(root, pages[page].description, mono, 0x9D96B3, 0);
     s->signal = meshcore_ui_panel(root);
     if (!s->section || !s->secure || !s->divider || !s->typed || !s->cursor || !s->title || !s->description ||
-        !s->signal)
+        !s->signal || lv_obj_add_event_cb(s->description, draw_subtitle, LV_EVENT_ALL, s) == NULL)
         goto fail;
+    lv_obj_set_style_pad_hor(s->description, GLITCH_REACH, 0);
     lv_obj_set_style_bg_color(s->divider, lv_color_hex(0x645077), 0);
     lv_obj_set_style_bg_opa(s->divider, 110, 0);
     lv_obj_set_style_bg_color(s->cursor, lv_color_hex(0xC59BFF), 0);
@@ -903,7 +999,11 @@ bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *
                                                            : (uint16_t)((lv_tick_get() - s->link_since) * 1000U /
                                                                         ANNOUNCE_MS),
                                            .cursor_visible = s->elapsed % 1050 < 525,
-                                           .glitching = s->glitching};
+                                           .glitching = s->glitching,
+                                           .glitch_slices = s->glitching ? s->slice_count : 0,
+                                           .glitch_dashes = s->glitching ? s->dash_count : 0};
+    for (uint8_t i = 0; s->glitching && i < s->slice_count; ++i)
+        out->glitch_shift = (uint8_t)LV_MAX(out->glitch_shift, LV_ABS(s->slice_dx[i]));
     snprintf(out->description, sizeof(out->description), "%s", lv_label_get_text(s->description));
     memcpy(out->cards, s->progress, sizeof(out->cards));
     out->card_count = s->card_count;

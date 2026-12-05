@@ -84,6 +84,22 @@ int main(int argc, char **argv)
         advance(times[i]);
         save(d, argv[1], names[i]);
     }
+    /* Subtitle glitch: three images taken during bursts. */
+    lv_obj_t *home = lv_obj_get_child(lv_obj_get_child(lv_tabview_get_content(nav), 0), 0);
+    meshcore_workspace_snapshot_t ws;
+    for (unsigned int k = 0; k < 3; ++k) {
+        char name[32];
+        uint32_t limit = now + 6000;
+        do
+            advance(now + 8);
+        while (now < limit && meshcore_workspace_snapshot(home, &ws) && !ws.glitching);
+        CHECK(ws.glitching);
+        snprintf(name, sizeof(name), "subtitle-glitch-%u", k + 1);
+        save(d, argv[1], name);
+        while (meshcore_workspace_snapshot(home, &ws) && ws.glitching)
+            advance(now + 8);
+        advance(now + 200);
+    }
     for (unsigned int i = 1; i < 5; ++i) {
         CHECK(meshcore_navigation_select(nav, i));
         advance(now + 1400);

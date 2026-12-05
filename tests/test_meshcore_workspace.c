@@ -62,24 +62,26 @@ static void check_subtitle(lv_obj_t *parent)
     CHECK(same < strlen(text));
     advance(400); /* 800 ms: fully deciphered */
     CHECK(meshcore_workspace_snapshot(w, &s) && strcmp(s.description, text) == 0 && !s.glitching);
-    unsigned int glitches = 0, clean = 0;
+    unsigned int bursts = 0, images = 0, clean = 0;
     bool was = false;
-    for (int k = 0; k < 600; ++k) { /* 6 s */
+    uint8_t last_slices = 0;
+    for (int k = 0; k < 800; ++k) { /* 8 s */
         advance(10);
-        CHECK(meshcore_workspace_snapshot(w, &s) && strlen(s.description) == strlen(text));
+        /* The text never changes: the glitch is in the drawing. */
+        CHECK(meshcore_workspace_snapshot(w, &s) && strcmp(s.description, text) == 0);
         if (s.glitching) {
-            size_t diff = 0;
-            for (size_t i = 0; text[i] != '\0'; ++i)
-                diff += s.description[i] != text[i];
-            CHECK(diff <= 3);
-            glitches += !was;
+            CHECK(s.glitch_slices >= 2 && s.glitch_slices <= 5 && s.glitch_shift >= 1 && s.glitch_shift <= 6);
+            CHECK(s.glitch_dashes <= 2);
+            bursts += !was;
+            images += !was || s.glitch_slices != last_slices;
+            last_slices = s.glitch_slices;
         } else {
-            CHECK(strcmp(s.description, text) == 0);
+            CHECK(s.glitch_slices == 0 && s.glitch_dashes == 0);
             ++clean;
         }
         was = s.glitching;
     }
-    CHECK(glitches >= 3 && glitches <= 30 && clean > 450); /* glitches stay brief */
+    CHECK(bursts >= 2 && bursts <= 9 && images >= bursts && clean > 650); /* short bursts, a clean line between */
     /* Paused off screen; replayed on return. */
     meshcore_workspace_set_active(w, false);
     meshcore_workspace_set_active(w, true);

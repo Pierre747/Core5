@@ -236,7 +236,12 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .panel.paused *,.panel.paused *::before,.panel.paused *::after{animation-play-state:paused!important}
 
 /* Subtitle: deciphered on opening, then a glitch now and then */
-.description.glitch{color:#c9a8ff;text-shadow:0 0 6px #a66bff88}
+.description{position:relative;white-space:nowrap}
+/* Glitch image: the line cut into bands shifted sideways, thin dashes, a ghost */
+.description.sliced{color:transparent}
+.description .gl{position:absolute;left:0;top:0;color:#9d96b3;pointer-events:none;white-space:nowrap}
+.description .gl.ghost{opacity:.28}
+.description .dash{position:absolute;height:1px;background:#9d96b3;pointer-events:none}
 /* Messages header: TOUT LU (only while something is unread) and + CANAL */
 .act.small{width:auto;padding:0 1.6cqw;gap:.8cqw}
 .act.small svg{width:1.7cqw;height:1.7cqw;fill:none;stroke:#d9c4ff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -2369,35 +2374,60 @@ function show(page) {
   typeLine(d.breadcrumb);
 }
 /* Subtitle: letters and digits resolve left to right in 0.6 s after the
- * title, then one to three characters (mostly one) glitch for 60-150 ms
- * every 0.25-1.4 s. Same timings as the firmware. */
+ * title. Then short glitch bursts of 2 to 4 images (40-90 ms) every
+ * 0.9-2.8 s: the line cut into 2 to 5 bands shifted sideways (up to 6 px at
+ * 1280 wide), up to two thin dashes, sometimes a faint ghost copy. Same font
+ * and colour; clean between bursts. Same timings as the firmware. */
 const NOISE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>$@';
 const scramble = {timer:null, glitch:null, restore:null};
 const noiseChar = () => NOISE[Math.floor(Math.random() * NOISE.length)];
 const scramblable = c => /[A-Z0-9]/.test(c);
+const between = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 function decipher(text) {
   clearInterval(scramble.timer); clearTimeout(scramble.glitch); clearTimeout(scramble.restore);
-  const line = el('description'); line.classList.remove('glitch');
+  const line = el('description'); line.classList.remove('sliced');
   if (reduced) { line.textContent = text; return; }
   let elapsed = -150;
   const step = () => {
     if (!paused) elapsed += 33;
     const done = elapsed <= 0 ? 0 : Math.min(text.length, Math.floor(text.length * elapsed / 600));
     line.textContent = Array.from(text, (c, i) => i < done || !scramblable(c) ? c : noiseChar()).join('');
-    if (done >= text.length) { clearInterval(scramble.timer); glitchLater(text); }
+    if (done >= text.length) { clearInterval(scramble.timer); glitchLater(text, 500 + Math.random() * 900); }
   };
   step(); scramble.timer = setInterval(step, 33);
 }
-function glitchLater(text) {
+function glitchImage(line, text) {
+  const px = line.getBoundingClientRect().width / Math.max(1, line.offsetWidth) || 1;
+  const unit = line.closest('.panel').getBoundingClientRect().width / 1280 / px; /* 1 firmware px, in CSS px of the line */
+  const textWidth = (() => { const r = document.createRange(); r.selectNodeContents(line.firstChild || line); return r.getBoundingClientRect().width / px; })();
+  const n = between(2, 5), cuts = [0];
+  for (let i = 1; i < n; i++) cuts.push(between(cuts[i - 1] + 8, 100 - 8 * (n - i)));
+  cuts.push(100);
+  const dx = cuts.slice(1).map(() => Math.random() < .4 ? 0 : between(-6, 6));
+  if (dx.every(v => v === 0)) dx[between(0, n - 1)] = Math.random() < .5 ? 4 : -4;
+  let html = '';
+  if (Math.random() < .25) html += `<span class="gl ghost" style="transform:translateX(${(Math.random() < .5 ? -1 : 1) * between(8, 16) * unit}px)">${esc(text)}</span>`;
+  for (let i = 0; i < n; i++)
+    html += `<span class="gl" style="clip-path:inset(${cuts[i]}% -${30 * unit}px ${100 - cuts[i + 1]}% -${30 * unit}px);transform:translateX(${dx[i] * unit}px)">${esc(text)}</span>`;
+  const dashes = Math.random() < .3 ? 0 : between(1, 2);
+  for (let i = 0; i < dashes; i++) {
+    const w = between(8, Math.max(10, Math.round(textWidth / unit / 5)));
+    const x = between(-12, Math.round(textWidth / unit) + 24 - w);
+    html += `<span class="dash" style="left:${x * unit}px;width:${w * unit}px;top:${between(30, 70)}%"></span>`;
+  }
+  line.textContent = text; line.insertAdjacentHTML('beforeend', html); line.classList.add('sliced');
+}
+function glitchLater(text, delay) {
   scramble.glitch = setTimeout(() => {
     const line = el('description');
-    if (paused) { glitchLater(text); return; }
-    const chars = Array.from(text), r = Math.random() * 10, count = r < 6 ? 1 : r < 9 ? 2 : 3;
-    for (let k = 0; k < count; k++)
-      for (let tries = 0; tries < 8; tries++) { const i = Math.floor(Math.random() * chars.length); if (scramblable(text[i])) { chars[i] = noiseChar(); break; } }
-    line.textContent = chars.join(''); line.classList.add('glitch');
-    scramble.restore = setTimeout(() => { line.textContent = text; line.classList.remove('glitch'); glitchLater(text); }, 60 + Math.random() * 90);
-  }, 250 + Math.random() * 1150);
+    if (paused || document.hidden) { glitchLater(text, 400); return; }
+    let images = between(2, 4);
+    const next = () => {
+      if (images-- > 0) { glitchImage(line, text); scramble.restore = setTimeout(next, between(40, 90)); return; }
+      line.textContent = text; line.classList.remove('sliced'); glitchLater(text, 900 + Math.random() * 1900);
+    };
+    next();
+  }, delay);
 }
 /* SMIL animations ignore CSS animation-play-state: pause them explicitly. */
 function syncSweep() {
