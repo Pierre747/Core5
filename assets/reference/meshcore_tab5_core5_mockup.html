@@ -122,8 +122,8 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .discover.running .ring:nth-of-type(2){animation-delay:.5s}.discover.running .ring:nth-of-type(3){animation-delay:1s}
 @keyframes sonar{0%{transform:scale(.25);opacity:.9}100%{transform:scale(1.9);opacity:0}}
 .act .wave{transform-box:view-box;transform-origin:12px 9px}
-.advertise.running .wave{animation:advwave 1.1s ease-out infinite}
-.advertise.running .wave.w2{animation-delay:.55s}
+.beacon.running .wave{animation:advwave 1.1s ease-out infinite}
+.beacon.running .wave.w2{animation-delay:.55s}
 /* Own names: the module indicator already uses "wave" (with its centring translate). */
 @keyframes advwave{0%{transform:scale(.6);opacity:.95}100%{transform:scale(1.7);opacity:0}}
 .act.flash::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#c99aff;animation:flash .9s ease-out forwards;pointer-events:none}
@@ -142,9 +142,9 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .node .info{font-size:.86cqw;color:#9d96b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node .near{display:flex;flex-direction:column;align-items:flex-end;gap:.35cqw;font-size:.82cqw;color:#c9a8ff}
 .node .near b{font-weight:400;padding:.2cqw .7cqw;border-radius:99px;background:#5b31a8;color:#f3efff;letter-spacing:.06em;animation:menuIn .25s ease-out}
-.rowdata .adv{display:inline-flex;align-items:center;gap:.4cqw;margin-left:.8cqw;padding:.15cqw .65cqw;border:1px solid #9a6be8;border-radius:6px;background:#1b1230;color:#e2ccff;font:inherit;font-size:.82cqw;letter-spacing:.06em;cursor:pointer}
-.rowdata .adv:hover{background:#2a1c44}.rowdata .adv.running{border-color:#e2ccff;background:#3b2368}
-.rowdata .adv svg{width:1cqw;height:1cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.rowdata .hbeacon{display:inline-flex;align-items:center;gap:.4cqw;margin-left:.8cqw;padding:.15cqw .65cqw;border:1px solid #9a6be8;border-radius:6px;background:#1b1230;color:#e2ccff;font:inherit;font-size:.82cqw;letter-spacing:.06em;cursor:pointer}
+.rowdata .hbeacon:hover{background:#2a1c44}.rowdata .hbeacon.running{border-color:#e2ccff;background:#3b2368}
+.rowdata .hbeacon svg{width:1cqw;height:1cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;color:#9d96b3;font-size:1cqw;letter-spacing:.08em;text-align:center;padding:0 10%}
 .placeholder strong{font:600 1.9cqw "Rajdhani","Arial Narrow",sans-serif;color:#c4a1ff;letter-spacing:.12em}
 /* Scrollbars in the CORE5 style: thin violet thumb on a dark rail.
@@ -601,7 +601,7 @@ document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.c
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); } });
 /* A touch anywhere outside the conversation menu closes it (the scrim only covers the list). */
 document.addEventListener('pointerdown', e => { if (convMenuId !== null && !e.target.closest('#convmenu')) closeConvMenu(); }, true);
-document.addEventListener('pointerdown', e => { if (el('advmenu')?.classList.contains('open') && !e.target.closest('#advmenu') && !e.target.closest('#advertise')) closeAdvMenu(); }, true);
+document.addEventListener('pointerdown', e => { if (el('beaconmenu')?.classList.contains('open') && !e.target.closest('#beaconmenu') && !e.target.closest('#beacon')) closeAdvMenu(); }, true);
 menuEl.addEventListener('click', e => {
   if (!e.target.closest('[data-act="resend"]')) return;
   const c = conversations.find(x => x.id === openId), m = c && findMsg(c, menuId); closeMenu();
@@ -639,7 +639,7 @@ el('composer').addEventListener('submit', e => { e.preventDefault(); sendDraft()
 el('back').addEventListener('click', closeChat);
 el('history').addEventListener('pointerdown', e => { if (!e.target.closest('.msg.out.failed')) closeKeyboard(); });
 
-const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','7 min','advert']];
+const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','7 min','beaconage']];
 
 /* ---- Contacts: DISCOVER and ADVERTISE ------------------------------------
  * DISCOVER sends a zero-hop discovery request (MeshCore CONTROL packet):
@@ -692,15 +692,15 @@ function renderContacts() {
   head.classList.add('on');
   head.innerHTML =
     `<button type="button" class="act discover" id="discover" aria-label="Discover : chercher les nœuds à portée directe">${SONAR_SVG}<span>DISCOVER</span></button>` +
-    `<button type="button" class="act advertise" id="advertise" aria-label="Advertise : annoncer ce nœud (appui long : flood)">${ANTENNA_SVG}<span>ADVERTISE</span></button>`;
+    `<button type="button" class="act beacon" id="beacon" aria-label="Advertise : annoncer ce nœud (appui long : flood)">${ANTENNA_SVG}<span>ADVERTISE</span></button>`;
   fitHeader();
-  el('advscrim')?.remove(); el('advmenu')?.remove();
-  workspace.insertAdjacentHTML('beforeend', `<div class="convscrim" id="advscrim"></div>` +
-    `<div class="msgmenu convmenu" id="advmenu" role="menu" aria-label="Portée de l’annonce">` +
+  el('beaconscrim')?.remove(); el('beaconmenu')?.remove();
+  workspace.insertAdjacentHTML('beforeend', `<div class="convscrim" id="beaconscrim"></div>` +
+    `<div class="msgmenu convmenu" id="beaconmenu" role="menu" aria-label="Portée de l’annonce">` +
     `<button type="button" role="menuitem" data-scope="zero">${SMALL_ANTENNA}À proximité • 0 saut</button>` +
     `<button type="button" role="menuitem" data-scope="flood"><svg viewBox="0 0 24 24"><path d="M4 7h4l8 10h4M4 17h4l2.5-3M14 10l2-3h4M17 4l3 3-3 3M17 14l3 3-3 3"/></svg>Tout le réseau • flood</button>` +
     `<div class="hint mono">Le flood est relayé par les répéteurs et occupe davantage le canal.</div></div>`);
-  const discover = el('discover'), adv = el('advertise');
+  const discover = el('discover'), adv = el('beacon');
   discover.addEventListener('click', startDiscovery);
   adv.addEventListener('click', () => { if (advSuppress) { advSuppress = false; return; } startAdvert('zero'); });
   adv.addEventListener('contextmenu', e => { e.preventDefault(); cancelAdvPress(); openAdvMenu(); });
@@ -711,8 +711,8 @@ function renderContacts() {
   });
   adv.addEventListener('pointermove', e => { if (advPress && Math.hypot(e.clientX - advPress.x, e.clientY - advPress.y) > 10) cancelAdvPress(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => adv.addEventListener(t, cancelAdvPress));
-  el('advscrim').addEventListener('pointerdown', closeAdvMenu);
-  el('advmenu').addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) startAdvert(b.dataset.scope); });
+  el('beaconscrim').addEventListener('pointerdown', closeAdvMenu);
+  el('beaconmenu').addEventListener('click', e => { const b = e.target.closest('[data-scope]'); if (b) startAdvert(b.dataset.scope); });
   refreshContacts();
 }
 /* Icon-only buttons when the title line cannot hold both labels. */
@@ -726,15 +726,15 @@ window.addEventListener('resize', fitHeader);
 document.fonts?.ready.then(fitHeader);
 function cancelAdvPress() { if (advPress) { clearTimeout(advPress.timer); advPress = null; } }
 function openAdvMenu() {
-  const menu = el('advmenu'); if (!menu) return;
-  const box = menu.parentElement.getBoundingClientRect(), b = el('advertise').getBoundingClientRect();
-  el('advscrim').classList.add('open'); menu.classList.add('open');
+  const menu = el('beaconmenu'); if (!menu) return;
+  const box = menu.parentElement.getBoundingClientRect(), b = el('beacon').getBoundingClientRect();
+  el('beaconscrim').classList.add('open'); menu.classList.add('open');
   /* Under the button, right edges aligned, kept inside the workspace. */
   const left = Math.min(b.right - box.left - menu.offsetWidth, box.width - menu.offsetWidth - 8);
   menu.style.left = Math.max(8, left) + 'px'; menu.style.top = (b.bottom - box.top + 6) + 'px';
   menu.querySelector('button').focus({preventScroll:true});
 }
-function closeAdvMenu() { const m = el('advmenu'); if (m) { m.classList.remove('open'); el('advscrim').classList.remove('open'); } }
+function closeAdvMenu() { const m = el('beaconmenu'); if (m) { m.classList.remove('open'); el('beaconscrim').classList.remove('open'); } }
 function flash(button) { if (!button) return; button.classList.remove('flash'); void button.offsetWidth; button.classList.add('flash'); }
 function refreshContacts() {
   if (el('dstat')) {
@@ -743,7 +743,7 @@ function refreshContacts() {
   }
   if (active === 'contacts') document.querySelectorAll('#cards .metric').forEach((m, i) => m.classList.toggle('selected', ['chat', 'repeater', 'room'][i] === nodeFilter));
   el('discover')?.classList.toggle('running', discovery.state === 'running');
-  el('advertise')?.classList.toggle('running', advert.state === 'running');
+  el('beacon')?.classList.toggle('running', advert.state === 'running');
   const list = el('nodelist');
   if (list) {
     const order = nodes.filter(n => !nodeFilter || n.type === nodeFilter).sort((a, b) => {
@@ -758,9 +758,9 @@ function refreshContacts() {
         (snr !== undefined ? `<div class="near mono"><b>À PORTÉE</b><span>SNR ${snr.toFixed(1)} dB</span></div>` : '<span></span>') + `</div>`;
     }).join('') + `<div class="listnote mono">${nodeFilter ? {chat:'Clients : compagnons et applications', repeater:'Répéteurs : relaient les paquets du réseau', room:'Rooms : serveurs de salons'}[nodeFilter] + ' • ' : ''}Discover : requête 0 saut, seuls les nœuds à portée directe répondent • données fictives</div>`;
   }
-  const home = document.querySelector('.rowdata b.advert');
+  const home = document.querySelector('.rowdata b.beaconage');
   if (home) home.textContent = homeAdvertText();
-  const homeButton = el('homeAdvert');
+  const homeButton = el('homeBeacon');
   if (homeButton) { homeButton.classList.toggle('running', advert.state === 'running'); homeButton.lastChild.textContent = advert.state === 'running' ? ' EN COURS…' : ' ANNONCER'; }
 }
 function startDiscovery() {
@@ -778,7 +778,7 @@ function startAdvert(scope) {
   closeAdvMenu();
   if (advert.state === 'running') return;
   advert.state = 'running'; refreshContacts();
-  setTimeout(() => { advert.state = 'idle'; advert.scope = scope; refreshContacts(); flash(el('advertise')); }, 600);
+  setTimeout(() => { advert.state = 'idle'; advert.scope = scope; refreshContacts(); flash(el('beacon')); }, 600);
 }
 
 function show(page) {
@@ -800,10 +800,10 @@ function show(page) {
     lower.innerHTML =
       `<section class="module"><div class="module-header"><span>[ VECTOR FIELD / LIVE VISUALIZATION ]</span><span>REV / 12.0s</span></div>${radarSvg()}</section>` +
       `<section class="module"><div class="module-header"><span>RÉSEAU</span><span>SIMULATION</span></div><div class="stack">` +
-      network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><span><b class="${c || ''}">${c === 'advert' ? homeAdvertText() : v}</b>` +
-        (c === 'advert' ? `<button type="button" class="adv${advert.state === 'running' ? ' running' : ''}" id="homeAdvert" aria-label="Annoncer ce nœud (0 saut)">${SMALL_ANTENNA} ANNONCER</button>` : '') +
+      network.map(([k, v, c]) => `<div class="rowdata"><span>${k}</span><span><b class="${c || ''}">${c === 'beaconage' ? homeAdvertText() : v}</b>` +
+        (c === 'beaconage' ? `<button type="button" class="hbeacon${advert.state === 'running' ? ' running' : ''}" id="homeBeacon" aria-label="Annoncer ce nœud (0 saut)">${SMALL_ANTENNA} ANNONCER</button>` : '') +
         `</span></div>`).join('') + `</div></section>`;
-    el('homeAdvert').addEventListener('click', () => startAdvert('zero'));
+    el('homeBeacon').addEventListener('click', () => startAdvert('zero'));
     fillRadar();
     syncSweep();
   } else if (page === 'contacts') {
