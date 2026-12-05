@@ -10,6 +10,7 @@ Communiquer en français et tutoyer l’interlocuteur avec chaleur et simplicit�
 - Le simulateur utilise C99, CMake, SDL2 et LVGL 10.0.0-dev (version à vérifier dans `lvgl/include/lvgl/lv_version.h`). Utiliser les API de la version réellement présente.
 - Placer les modules graphiques dans `src/ui/`, séparés en `.c` et `.h`, et les tests du projet dans `tests/`.
 - Centraliser les choix de polices dans `src/ui/meshcore_typography.c`. Conserver les textes en UTF-8 NFC et les glyphes français. Régénérer `src/ui/fonts/` avec `tools/fonts/generate.py` plutôt que modifier ces ressources à la main ; conserver les TTF, licences et instructions dans `assets/fonts/`.
+- Toute zone défilante reçoit la barre de défilement CORE5 (dégradé violet, rail sombre), sans exception : appeler `meshcore_ui_scroller()` dans le firmware ; dans la maquette HTML, les règles `::-webkit-scrollbar` globales s'en chargent, ne pas les surcharger.
 - Créer directement les fichiers au bon emplacement et adapter CMake lorsque nécessaire.
 - Préserver les configurations de compilation et de débogage fonctionnelles : `build/`, `bin/main`, `simulator.code-workspace` et F5. La résolution logique native est 1280 × 720 paysage ; le zoom CMake `MESHCORE_SIMULATOR_ZOOM` change uniquement la taille de fenêtre. Conserver les tests de compatibilité UI à 320 × 480.
 - Réaliser des changements progressifs et faciles à vérifier, sans dépendances superflues.
