@@ -30,6 +30,8 @@
 #define MESHCORE_MODEL_MAX_CONVERSATIONS 10U
 #define MESHCORE_MODEL_MAX_MESSAGES 20U /* per conversation, oldest dropped */
 #define MESHCORE_MODEL_MAX_DISCOVERED 16U /* replies kept from the last discovery */
+#define MESHCORE_MODEL_PUBLIC_KEY_SIZE 32U /* full Ed25519 public key of this node */
+#define MESHCORE_MODEL_CHANNEL_SECRET 16U  /* AES-128 key of a group channel */
 /* Provisional UI thresholds for "recently heard" and "stale". */
 #define MESHCORE_MODEL_RECENT_MS (30UL * 60UL * 1000UL)
 #define MESHCORE_MODEL_STALE_MS (24UL * 60UL * 60UL * 1000UL)
@@ -82,6 +84,9 @@ typedef struct {
     bool has_location;
     uint8_t battery_percent;
     bool has_battery;
+    /* Heard but not in the radio's contacts (auto-add refused it: manual
+     * mode, type not selected, too many hops or contacts full). */
+    bool pending;
 } meshcore_node_t;
 
 typedef enum {
@@ -153,6 +158,8 @@ typedef struct {
     char name[MESHCORE_MODEL_NAME_SIZE];
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX]; /* contact of a DM or room; zeros for a channel */
     uint8_t channel;  /* channel index on the radio, for a channel */
+    bool has_secret;  /* channel key known (needed to share the channel) */
+    uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET];
     uint16_t unread;
     uint32_t activity; /* order of the last message, larger is newer */
     meshcore_message_t messages[MESHCORE_MODEL_MAX_MESSAGES]; /* ring, see first and count */
@@ -181,6 +188,26 @@ typedef struct {
     uint32_t time_ms;
 } meshcore_discovered_t;
 
+/* Automatic addition of the nodes heard to the radio's contacts, as the
+ * companion firmware does it (NodePrefs): manual_add_contacts set by
+ * CMD_SET_OTHER_PARAMS, autoadd_config and autoadd_max_hops by
+ * CMD_SET_AUTOADD_CONFIG (58). Not manual: every type is added; manual:
+ * only the types whose bit is set. max_hops 0: no limit, N: up to N-1 hops.
+ * The radio adds a node when it hears its advert; CORE5 also adds, the same
+ * way, a node that replied to Discover (CMD_ADD_UPDATE_CONTACT), named
+ * when its first advert arrives. */
+#define MESHCORE_AUTOADD_OVERWRITE_OLDEST 0x01U /* full: replace the oldest non-favourite */
+#define MESHCORE_AUTOADD_CHAT 0x02U
+#define MESHCORE_AUTOADD_REPEATER 0x04U
+#define MESHCORE_AUTOADD_ROOM 0x08U
+#define MESHCORE_AUTOADD_SENSOR 0x10U
+#define MESHCORE_AUTOADD_ALL_TYPES (MESHCORE_AUTOADD_CHAT | MESHCORE_AUTOADD_REPEATER | MESHCORE_AUTOADD_ROOM | MESHCORE_AUTOADD_SENSOR)
+typedef struct {
+    bool manual;
+    uint8_t config;   /* MESHCORE_AUTOADD_* bits */
+    uint8_t max_hops; /* 0..64 */
+} meshcore_autoadd_t;
+
 typedef struct meshcore_model meshcore_model_t;
 /* Called synchronously after each change, with the new revision. */
 typedef void (*meshcore_model_listener_t)(const meshcore_model_t *model, void *user_data);
@@ -208,6 +235,14 @@ struct meshcore_model {
     size_t discovered_count;
     uint8_t channels;         /* configured channels, public one included */
     bool has_channels;
+    meshcore_autoadd_t autoadd;
+    bool autoadd_queued;      /* to be applied by the provider */
+    uint8_t self_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+    bool has_self_key;
+    meshcore_action_state_t channel_state; /* channel being added */
+    char channel_name[MESHCORE_MODEL_NAME_SIZE];
+    uint8_t channel_secret[MESHCORE_MODEL_CHANNEL_SECRET];
+    uint8_t channel_slot;
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
     uint32_t heard_counter;
@@ -225,7 +260,8 @@ struct meshcore_model {
     unsigned int notify_depth;
 };
 
-/* Empty model: disconnected, no radio configuration, no nodes, not simulated. */
+/* Empty model: disconnected, no radio configuration, no nodes, not
+ * simulated; auto-add of every node type, queued for the provider. */
 void meshcore_model_init(meshcore_model_t *model);
 /* Clears data but keeps listeners; notifies once. */
 void meshcore_model_clear(meshcore_model_t *model);
@@ -265,12 +301,42 @@ bool meshcore_model_request_discovery(meshcore_model_t *model);
 bool meshcore_model_take_discovery(meshcore_model_t *model, uint32_t now_ms);
 /* A reply while running; name may be NULL or empty. A node replying again
  * updates its entry. Refused when the list is full. A node already known is
- * marked heard now, with this SNR (its RSSI is kept). */
+ * marked heard now, with this SNR (its RSSI is kept). An unknown one joins
+ * the nodes, without a name until its advert arrives: as a contact when
+ * auto-add allows its type (zero hop), as pending otherwise.
+ * Only repeaters and sensors answer a discovery (simple_repeater and
+ * simple_sensor firmwares); companions and room servers do not. */
 bool meshcore_model_discovery_reply(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
                                     const char *name, meshcore_node_type_t type, int snr_tenth_db, uint32_t now_ms);
 bool meshcore_model_end_discovery(meshcore_model_t *model, bool completed, uint32_t now_ms);
 /* Number of configured channels, public channel included. */
 bool meshcore_model_set_channel_count(meshcore_model_t *model, uint8_t channels);
+/* Full public key of this node (SELF_INFO), for the contact QR code. */
+bool meshcore_model_set_self_key(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE]);
+
+/* Auto-add setting (Options): stored and queued for the provider, which
+ * sends it to the radio. config keeps known bits only; max_hops <= 64. */
+bool meshcore_model_set_autoadd(meshcore_model_t *model, const meshcore_autoadd_t *autoadd);
+/* Provider side: false when nothing is queued. */
+bool meshcore_model_take_autoadd(meshcore_model_t *model, meshcore_autoadd_t *autoadd);
+/* What the radio does with a new node of this type heard over hops hops
+ * (shouldAutoAddContactType + hop limit of the companion firmware). */
+bool meshcore_model_autoadd_allows(const meshcore_model_t *model, meshcore_node_type_t type, unsigned int hops);
+
+/* Channels. A request adds a channel to the radio (CMD_SET_CHANNEL) in the
+ * lowest slot no channel conversation uses. Refused while one is queued or
+ * running, for an invalid name (meshcore_channel_name_valid), an all-zero
+ * secret, a secret already used by a channel, or when no conversation is
+ * free. On success the channel conversation is added, with its secret. */
+bool meshcore_model_request_channel(meshcore_model_t *model, const char *name,
+                                    const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET]);
+bool meshcore_model_take_channel(meshcore_model_t *model, char name[MESHCORE_MODEL_NAME_SIZE],
+                                 uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET], uint8_t *slot);
+/* conversation (may be NULL) receives the new conversation on success. */
+bool meshcore_model_channel_result(meshcore_model_t *model, bool added, size_t *conversation);
+/* Key of a channel conversation the provider read from the radio. */
+bool meshcore_model_set_channel_secret(meshcore_model_t *model, size_t conversation,
+                                       const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET]);
 /* Marks every conversation as read. */
 bool meshcore_model_mark_read(meshcore_model_t *model);
 /* Records a message event about a known or unknown node (key may be NULL).
@@ -345,6 +411,12 @@ const meshcore_discovered_t *meshcore_model_discovered(const meshcore_model_t *m
 /* Reply of this node in the last (or running) discovery, NULL if none. */
 const meshcore_discovered_t *meshcore_model_find_discovered(const meshcore_model_t *model,
                                                             const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+const meshcore_autoadd_t *meshcore_model_autoadd(const meshcore_model_t *model); /* never NULL for a valid model */
+const uint8_t *meshcore_model_self_key(const meshcore_model_t *model); /* NULL if unknown */
+meshcore_action_state_t meshcore_model_channel_state(const meshcore_model_t *model);
+/* Channel conversation using this secret, or false; index may be NULL. */
+bool meshcore_model_find_channel(const meshcore_model_t *model, const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET],
+                                 size_t *index);
 /* Unread messages over all conversations. */
 unsigned int meshcore_model_unread(const meshcore_model_t *model);
 size_t meshcore_model_conversation_count(const meshcore_model_t *model);

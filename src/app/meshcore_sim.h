@@ -34,6 +34,8 @@ typedef enum {
 #define MESHCORE_SIM_ADVERT_MS 300U     /* until an advert asked by the user is on air */
 #define MESHCORE_SIM_DISCOVERY_MS 3000U /* listening time of a discovery */
 #define MESHCORE_SIM_REPLY_MS 350U      /* between two simulated discovery replies */
+#define MESHCORE_SIM_CHANNEL_MS 400U    /* until a channel asked by the user is stored by the radio */
+#define MESHCORE_SIM_STRANGER_ADVERT_MS 4000U /* after a discovery, the advert of the unknown repeater */
 
 typedef struct {
     /* Fields are private: use the functions below. */
@@ -55,6 +57,10 @@ typedef struct {
     bool advert_pending, discovery_running;
     uint32_t advert_due_ms, discovery_next_ms, discovery_end_ms;
     uint8_t discovery_replies;
+    bool stranger_replied, stranger_advert; /* unknown repeater answering Discover */
+    uint32_t stranger_advert_ms;
+    bool channel_pending; /* channel taken from the model */
+    uint32_t channel_due_ms;
 } meshcore_sim_t;
 
 /* Clears the model (listeners kept) and loads the scenario at clock 0, with
@@ -71,8 +77,16 @@ bool meshcore_sim_start(meshcore_sim_t *sim, meshcore_model_t *model, meshcore_s
 bool meshcore_sim_set_wall_clock(meshcore_sim_t *sim, uint16_t minutes_of_day);
 /* Adverts asked by the user go on air MESHCORE_SIM_ADVERT_MS after they are
  * taken (failed without a radio module). A discovery listens for
- * MESHCORE_SIM_DISCOVERY_MS: repeaters, rooms and sensors heard with a signal
- * reply one by one, every MESHCORE_SIM_REPLY_MS. */
+ * MESHCORE_SIM_DISCOVERY_MS: repeaters and sensors heard with a signal reply
+ * one by one, every MESHCORE_SIM_REPLY_MS (companions and room servers do
+ * not answer a discovery in MeshCore), then "Relais Moulin", a repeater
+ * never heard before: the model adds it as auto-add allows, unnamed, and
+ * its advert brings the name MESHCORE_SIM_STRANGER_ADVERT_MS after the end.
+ * Nodes heard for the first time follow the auto-add setting of the model
+ * (zero hop assumed). A channel asked by the user is stored
+ * MESHCORE_SIM_CHANNEL_MS after it is taken, failed without a radio module.
+ * This node has a fictional public key, and the channels their keys (the
+ * public one, a private one for "Équipe secours"). */
 
 /* Developer switch: direct messages sent by the user get no acknowledgement
  * and end as failed (to try the resend). Kept by reset. Scenarios

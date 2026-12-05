@@ -1,5 +1,8 @@
 /* Data model and deterministic simulation: plain C, no LVGL. */
+#include "app/meshcore_channel.h"
 #include "app/meshcore_model.h"
+#include "app/meshcore_random.h"
+#include "app/meshcore_sha256.h"
 #include "app/meshcore_sim.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -922,10 +925,11 @@ static void test_actions(void)
     size_t expected = 0;
     for (size_t i = 0; i < meshcore_model_node_count(&model); ++i) {
         const meshcore_node_t *n = meshcore_model_node(&model, i);
-        expected += n->has_signal && (n->type == MESHCORE_NODE_REPEATER || n->type == MESHCORE_NODE_ROOM ||
-                                      n->type == MESHCORE_NODE_SENSOR);
+        /* Repeaters and sensors answer; companions and rooms do not. */
+        expected += n->has_signal && (n->type == MESHCORE_NODE_REPEATER || n->type == MESHCORE_NODE_SENSOR);
     }
     CHECK(expected > 0);
+    expected += 1; /* "Relais Moulin", heard by nobody before */
     CHECK(meshcore_model_request_discovery(&model));
     meshcore_sim_advance(&sim, MESHCORE_SIM_REPLY_MS + 10U);
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING && meshcore_model_discovered_count(&model) == 1);
@@ -944,6 +948,249 @@ static void test_actions(void)
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_FAILED);
 }
 
+static void hex_is(const uint8_t *bytes, size_t count, const char *hex)
+{
+    char text[129];
+    for (size_t i = 0; i < count; ++i)
+        snprintf(text + 2 * i, 3, "%02x", bytes[i]);
+    CHECK(strcmp(text, hex) == 0);
+}
+
+static void test_channel_helpers(void)
+{
+    /* SHA-256: FIPS 180-4 vectors, padding over one and two blocks. */
+    uint8_t digest[MESHCORE_SHA256_SIZE];
+    meshcore_sha256(NULL, 0, digest);
+    hex_is(digest, 32, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    meshcore_sha256("abc", 3, digest);
+    hex_is(digest, 32, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const char *two = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    meshcore_sha256(two, strlen(two), digest);
+    hex_is(digest, 32, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    char thousand[1000];
+    memset(thousand, 'a', sizeof(thousand));
+    meshcore_sha256(thousand, sizeof(thousand), digest);
+    hex_is(digest, 32, "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+
+    /* Channel keys: public, hashtags (sha256("#name"), first 16 bytes). */
+    uint8_t secret[MESHCORE_CHANNEL_SECRET_SIZE], other[MESHCORE_CHANNEL_SECRET_SIZE];
+    meshcore_channel_public_secret(secret);
+    hex_is(secret, 16, "8b3387e9c5cdea6ac9e5edbaa115cd72");
+    CHECK(meshcore_channel_kind("Public", secret) == MESHCORE_CHANNEL_PUBLIC);
+    char name[MESHCORE_MODEL_NAME_SIZE];
+    CHECK(meshcore_channel_hashtag_name(" #Marmande ", name) && strcmp(name, "#marmande") == 0);
+    CHECK(meshcore_channel_hashtag_name("test-47", name) && strcmp(name, "#test-47") == 0);
+    CHECK(!meshcore_channel_hashtag_name("#", name) && !meshcore_channel_hashtag_name("", name));
+    CHECK(!meshcore_channel_hashtag_name("#deux mots", name) && !meshcore_channel_hashtag_name("#été", name));
+    CHECK(!meshcore_channel_hashtag_name("#abcdefghijklmnopqrstuvwxyz01234", name)); /* 32 bytes with '#' */
+    CHECK(meshcore_channel_hashtag_name("#abcdefghijklmnopqrstuvwxyz0123", name) && strlen(name) == 31);
+    CHECK(meshcore_channel_hashtag_secret("#marmande", secret));
+    hex_is(secret, 16, "8e5972a548c405fddc1d39da362c0fa7");
+    CHECK(meshcore_channel_hashtag_secret("#test", secret));
+    hex_is(secret, 16, "9cd8fcf22a47333b591d96a2b848b73f");
+    CHECK(!meshcore_channel_hashtag_secret("#Test", other) && !meshcore_channel_hashtag_secret("test", other));
+    CHECK(meshcore_channel_kind("#test", secret) == MESHCORE_CHANNEL_HASHTAG);
+    CHECK(meshcore_channel_kind("#autre", secret) == MESHCORE_CHANNEL_PRIVATE);
+    CHECK(meshcore_channel_kind("Équipe", secret) == MESHCORE_CHANNEL_PRIVATE);
+
+    /* Hexadecimal keys. */
+    CHECK(meshcore_channel_parse_secret("8B3387E9 C5CDEA6A:C9E5EDBA A115CD72", other));
+    meshcore_channel_public_secret(secret);
+    CHECK(memcmp(other, secret, 16) == 0);
+    CHECK(!meshcore_channel_parse_secret("8b3387e9c5cdea6ac9e5edbaa115cd7", other));   /* 31 digits */
+    CHECK(!meshcore_channel_parse_secret("8b3387e9c5cdea6ac9e5edbaa115cd722", other)); /* 33 digits */
+    CHECK(!meshcore_channel_parse_secret("8b3387e9c5cdea6ac9e5edbaa115cd7g", other));
+    CHECK(!meshcore_channel_parse_secret("00000000000000000000000000000000", other));
+    CHECK(!meshcore_channel_parse_secret(NULL, other));
+    char hex[MESHCORE_CHANNEL_SECRET_HEX_SIZE];
+    meshcore_channel_format_secret(secret, hex);
+    CHECK(strcmp(hex, "8b3387e9c5cdea6ac9e5edbaa115cd72") == 0);
+    CHECK(meshcore_channel_name_valid("Équipe secours") && !meshcore_channel_name_valid(""));
+    CHECK(!meshcore_channel_name_valid("Un nom beaucoup trop long pour la radio"));
+
+    /* Sharing links, as in docs/qr_codes.md of MeshCore. */
+    char url[MESHCORE_SHARE_URL_SIZE];
+    CHECK(meshcore_channel_share_url("Public", secret, url, sizeof(url)));
+    CHECK(strcmp(url, "meshcore://channel/add?name=Public&secret=8b3387e9c5cdea6ac9e5edbaa115cd72") == 0);
+    CHECK(meshcore_channel_share_url("Équipe secours", secret, url, sizeof(url)));
+    CHECK(strcmp(url, "meshcore://channel/add?name=%C3%89quipe+secours&secret=8b3387e9c5cdea6ac9e5edbaa115cd72") == 0);
+    CHECK(!meshcore_channel_share_url("Public", secret, url, 40) && url[0] == '\0'); /* too small */
+    memset(other, 0, sizeof(other));
+    CHECK(!meshcore_channel_share_url("Public", other, url, sizeof(url)));
+    uint8_t key[MESHCORE_PUBLIC_KEY_SIZE];
+    static const char example[] = "9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1";
+    for (size_t i = 0; i < sizeof(key); ++i) {
+        unsigned int byte = 0;
+        CHECK(sscanf(example + 2 * i, "%2x", &byte) == 1);
+        key[i] = (uint8_t)byte;
+    }
+    CHECK(meshcore_contact_share_url("Example Contact", key, MESHCORE_NODE_CHAT, url, sizeof(url)));
+    CHECK(strcmp(url, "meshcore://contact/add?name=Example+Contact&public_key=9cd8fcf22a47333b591d96a2b848b73f"
+                      "457b1bb1a3ea2453a885f9e5787765b1&type=1") == 0);
+    CHECK(!meshcore_contact_share_url("", key, MESHCORE_NODE_CHAT, url, sizeof(url)));
+    CHECK(!meshcore_contact_share_url("X", key, MESHCORE_NODE_UNKNOWN, url, sizeof(url)));
+    /* Longest name, every byte escaped: still fits. */
+    char wide[MESHCORE_MODEL_NAME_SIZE];
+    memset(wide, 0, sizeof(wide));
+    for (size_t i = 0; i + 2 < sizeof(wide); i += 2)
+        memcpy(wide + i, "\xC3\xA9", 2); /* é */
+    CHECK(meshcore_contact_share_url(wide, key, MESHCORE_NODE_SENSOR, url, sizeof(url)));
+    CHECK(strlen(url) < MESHCORE_SHARE_URL_SIZE);
+
+    /* Random bytes: filled, and not twice the same. */
+    uint8_t r1[16] = {0}, r2[16] = {0};
+    CHECK(meshcore_random_fill(r1, sizeof(r1)) && meshcore_random_fill(r2, sizeof(r2)));
+    CHECK(memcmp(r1, r2, sizeof(r1)) != 0);
+    CHECK(meshcore_random_fill(NULL, 0) && !meshcore_random_fill(NULL, 4));
+}
+
+static void test_autoadd_and_channels(void)
+{
+    meshcore_model_init(&model);
+    /* Default: every type added, queued once for the provider. */
+    const meshcore_autoadd_t *a = meshcore_model_autoadd(&model);
+    CHECK(a && !a->manual && a->config == MESHCORE_AUTOADD_ALL_TYPES && a->max_hops == 0);
+    for (int t = MESHCORE_NODE_UNKNOWN; t <= MESHCORE_NODE_SENSOR; ++t)
+        CHECK(meshcore_model_autoadd_allows(&model, (meshcore_node_type_t)t, 7));
+    meshcore_autoadd_t taken;
+    CHECK(meshcore_model_take_autoadd(&model, &taken) && !taken.manual && !meshcore_model_take_autoadd(&model, &taken));
+    /* Manual: only the selected types; hop limit applies in both modes. */
+    meshcore_autoadd_t manual = {true, MESHCORE_AUTOADD_REPEATER | MESHCORE_AUTOADD_ROOM, 2};
+    CHECK(meshcore_model_set_autoadd(&model, &manual) && meshcore_model_take_autoadd(&model, &taken));
+    CHECK(taken.manual && taken.config == manual.config && taken.max_hops == 2);
+    CHECK(meshcore_model_autoadd_allows(&model, MESHCORE_NODE_REPEATER, 1));
+    CHECK(!meshcore_model_autoadd_allows(&model, MESHCORE_NODE_REPEATER, 2));
+    CHECK(!meshcore_model_autoadd_allows(&model, MESHCORE_NODE_CHAT, 0));
+    CHECK(!meshcore_model_autoadd_allows(&model, MESHCORE_NODE_UNKNOWN, 0));
+    meshcore_autoadd_t bad = {false, 0x40, 0};
+    CHECK(!meshcore_model_set_autoadd(&model, &bad));
+    bad.config = 0;
+    bad.max_hops = 65;
+    CHECK(!meshcore_model_set_autoadd(&model, &bad) && !meshcore_model_set_autoadd(&model, NULL));
+
+    /* Discovery: an unknown node joins the nodes, unnamed; pending when
+     * auto-add refuses its type. */
+    uint8_t rep[MESHCORE_MODEL_KEY_PREFIX] = {0x31, 1}, chat[MESHCORE_MODEL_KEY_PREFIX] = {0x32, 2};
+    CHECK(meshcore_model_request_discovery(&model) && meshcore_model_take_discovery(&model, 100));
+    CHECK(meshcore_model_discovery_reply(&model, rep, NULL, MESHCORE_NODE_REPEATER, 70, 200));
+    CHECK(meshcore_model_discovery_reply(&model, chat, NULL, MESHCORE_NODE_CHAT, 20, 300));
+    const meshcore_node_t *n = meshcore_model_find_node(&model, rep);
+    CHECK(n && n->name[0] == '\0' && !n->pending && n->type == MESHCORE_NODE_REPEATER && n->last_heard_ms == 200);
+    CHECK(n->snr_tenth_db == 70 && !n->has_signal);
+    n = meshcore_model_find_node(&model, chat);
+    CHECK(n && n->pending);
+    CHECK(meshcore_model_node_count(&model) == 2);
+    /* Its advert brings the name. */
+    meshcore_node_t named;
+    memset(&named, 0, sizeof(named));
+    memcpy(named.key, rep, sizeof(rep));
+    snprintf(named.name, sizeof(named.name), "Relais Moulin");
+    named.type = MESHCORE_NODE_REPEATER;
+    named.last_heard_ms = 900;
+    CHECK(meshcore_model_heard_node(&model, &named));
+    CHECK(strcmp(meshcore_model_find_node(&model, rep)->name, "Relais Moulin") == 0 && meshcore_model_node_count(&model) == 2);
+    CHECK(meshcore_model_end_discovery(&model, true, 3100));
+
+    /* This node's public key. */
+    uint8_t zero_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE] = {0}, self_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+    CHECK(meshcore_model_self_key(&model) == NULL && !meshcore_model_set_self_key(&model, zero_key));
+    memset(self_key, 0xA5, sizeof(self_key));
+    uint32_t revision = meshcore_model_revision(&model);
+    CHECK(meshcore_model_set_self_key(&model, self_key) && meshcore_model_revision(&model) == revision + 1U);
+    CHECK(meshcore_model_set_self_key(&model, self_key) && meshcore_model_revision(&model) == revision + 1U);
+    CHECK(memcmp(meshcore_model_self_key(&model), self_key, sizeof(self_key)) == 0);
+
+    /* Channels: lowest free slot, secret kept, duplicates refused. */
+    uint8_t pub[16], tag[16], zero16[16] = {0};
+    meshcore_channel_public_secret(pub);
+    CHECK(meshcore_model_set_channel_count(&model, 1));
+    size_t index = SIZE_MAX;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &index));
+    CHECK(meshcore_model_set_channel_secret(&model, index, pub));
+    CHECK(meshcore_model_find_channel(&model, pub, &index) && index == 0);
+    CHECK(!meshcore_model_request_channel(&model, "Public bis", pub)); /* already there */
+    CHECK(!meshcore_model_request_channel(&model, "Vide", zero16));
+    CHECK(!meshcore_model_request_channel(&model, "", pub));
+    CHECK(meshcore_channel_hashtag_secret("#marmande", tag));
+    CHECK(meshcore_model_request_channel(&model, "#marmande", tag));
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_QUEUED);
+    CHECK(!meshcore_model_request_channel(&model, "#autre", pub)); /* busy */
+    char got[MESHCORE_MODEL_NAME_SIZE];
+    uint8_t got_secret[16], slot = 0xFF;
+    CHECK(meshcore_model_take_channel(&model, got, got_secret, &slot) && !meshcore_model_take_channel(&model, NULL, NULL, NULL));
+    CHECK(strcmp(got, "#marmande") == 0 && memcmp(got_secret, tag, 16) == 0 && slot == 1);
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_RUNNING);
+    size_t added = SIZE_MAX;
+    CHECK(meshcore_model_channel_result(&model, true, &added) && added == 1);
+    const meshcore_conversation_t *c = meshcore_model_conversation(&model, added);
+    CHECK(c->type == MESHCORE_CONVERSATION_CHANNEL && c->channel == 1 && c->has_secret && memcmp(c->secret, tag, 16) == 0);
+    CHECK(strcmp(c->name, "#marmande") == 0 && meshcore_model_channel_state(&model) == MESHCORE_ACTION_IDLE);
+    unsigned int channels = 0;
+    CHECK(meshcore_model_channel_count(&model, &channels) && channels == 2);
+    CHECK(!meshcore_model_channel_result(&model, true, NULL)); /* nothing running */
+    /* A failure leaves no conversation. */
+    uint8_t priv[16];
+    memset(priv, 0x42, sizeof(priv));
+    CHECK(meshcore_model_request_channel(&model, "Privé", priv) && meshcore_model_take_channel(&model, NULL, NULL, &slot));
+    CHECK(slot == 2 && meshcore_model_channel_result(&model, false, &added));
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_FAILED && meshcore_model_conversation_count(&model) == 2);
+    CHECK(!meshcore_model_set_channel_secret(&model, 1, pub)); /* used by Public */
+    /* Conversations full: refused. */
+    for (uint8_t k = 0; meshcore_model_conversation_count(&model) < MESHCORE_MODEL_MAX_CONVERSATIONS; ++k) {
+        uint8_t key[MESHCORE_MODEL_KEY_PREFIX] = {0x70, k};
+        CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Contact", key, 0, NULL));
+    }
+    CHECK(!meshcore_model_request_channel(&model, "Privé", priv));
+
+    /* Simulation: own key, channel keys, a channel added, the unknown
+     * repeater found by Discover then named by its advert. */
+    meshcore_sim_t sim;
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 9));
+    CHECK(meshcore_model_self_key(&model) != NULL);
+    meshcore_channel_public_secret(pub);
+    CHECK(meshcore_model_find_channel(&model, pub, &index) && strcmp(meshcore_model_conversation(&model, index)->name, "Public") == 0);
+    CHECK(meshcore_model_conversation(&model, 1)->has_secret);
+    CHECK(meshcore_model_request_channel(&model, "#marmande", tag));
+    meshcore_sim_advance(&sim, 10);
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_RUNNING);
+    meshcore_sim_advance(&sim, MESHCORE_SIM_CHANNEL_MS);
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_IDLE && meshcore_model_find_channel(&model, tag, &index));
+    CHECK(meshcore_model_conversation(&model, index)->channel == 2);
+    size_t before = meshcore_model_node_count(&model);
+    CHECK(meshcore_model_request_discovery(&model));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_DISCOVERY_MS + 100U);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_model_node_count(&model) == before + 1U);
+    const meshcore_node_t *moulin = NULL;
+    for (size_t i = 0; i < meshcore_model_node_count(&model); ++i)
+        if (meshcore_model_node(&model, i)->name[0] == '\0')
+            moulin = meshcore_model_node(&model, i);
+    CHECK(moulin && moulin->type == MESHCORE_NODE_REPEATER && !moulin->pending);
+    CHECK(meshcore_model_find_discovered(&model, moulin->key) != NULL);
+    uint8_t moulin_key[MESHCORE_MODEL_KEY_PREFIX];
+    memcpy(moulin_key, moulin->key, sizeof(moulin_key));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_STRANGER_ADVERT_MS);
+    CHECK(strcmp(meshcore_model_find_node(&model, moulin_key)->name, "Relais Moulin") == 0);
+    /* Without the radio module, a channel fails. */
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
+    memset(priv, 0x43, sizeof(priv));
+    CHECK(meshcore_model_request_channel(&model, "Privé", priv));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_CHANNEL_MS + 10U);
+    CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_FAILED && !meshcore_model_find_channel(&model, priv, NULL));
+    /* Manual auto-add, nothing selected: a new node stays pending. */
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 9));
+    meshcore_autoadd_t none = {true, 0, 0};
+    CHECK(meshcore_model_set_autoadd(&model, &none));
+    meshcore_sim_advance(&sim, 10);
+    CHECK(!meshcore_model_take_autoadd(&model, NULL)); /* taken by the provider */
+    CHECK(meshcore_model_request_discovery(&model));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_DISCOVERY_MS + MESHCORE_SIM_STRANGER_ADVERT_MS + 100U);
+    for (size_t i = 0; i < meshcore_model_node_count(&model); ++i)
+        if (strcmp(meshcore_model_node(&model, i)->name, "Relais Moulin") == 0)
+            moulin = meshcore_model_node(&model, i);
+    CHECK(moulin && moulin->pending);
+}
+
 int main(void)
 {
     test_validation();
@@ -955,6 +1202,8 @@ int main(void)
     test_messages();
     test_sim_messages();
     test_actions();
+    test_channel_helpers();
+    test_autoadd_and_channels();
     puts("Model: validation, bounds, events, listeners, device status and scenarios A-H passed");
     return EXIT_SUCCESS;
 }

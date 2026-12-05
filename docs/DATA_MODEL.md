@@ -88,6 +88,31 @@ filtres : un toucher affiche sous eux la liste des conversations de ce type (DM
 au départ), de la plus récente à la plus ancienne, avec l'aperçu du dernier
 message, son heure et une pastille de non-lus.
 
+### Tout lu et canaux
+
+L'en-tête de Messages porte deux boutons, comme DISCOVER/ADVERTISE dans
+Contacts :
+
+- **TOUT LU** n'apparaît que s'il reste des messages non lus. Il les marque
+  lus sur cet appareil : MeshCore n'a pas d'accusé de lecture.
+- **+ CANAL** ouvre « Ajouter un canal », avec quatre choix :
+
+| Choix | Clé | Remarque |
+| --- | --- | --- |
+| Public | clé connue de tous `8b3387e9c5cdea6ac9e5edbaa115cd72` | proposé seulement s'il manque |
+| #hashtag | 16 premiers octets de SHA-256(« #nom ») | nom en minuscules, chiffres et tirets ; lisible par qui connaît le nom |
+| Rejoindre un canal privé | 32 caractères hexadécimaux saisis | clavier hexadécimal pour la clé |
+| Créer un canal privé | 16 octets aléatoires (`meshcore_random_fill`) | le QR code s'affiche tout de suite pour inviter les membres |
+
+La demande suit le schéma habituel (`meshcore_model_request_channel`, prise
+par le fournisseur, résultat). La radio la reçoit par `CMD_SET_CHANNEL`
+(index, nom sur 32 octets, clé sur 16), dans le premier emplacement libre
+(40 sur le C6L). Le formulaire refuse sur place une clé invalide, un canal
+déjà présent ou une liste pleine, et affiche l'échec de la radio. Une fois
+le canal ajouté, il s'ouvre. Un appui long sur un canal propose aussi
+« Partager le canal (QR) », au format
+`meshcore://channel/add?name=…&secret=<32 hex>`.
+
 ### Supprimer l'historique
 
 Un appui long sur une conversation de la liste (canal, DM ou salon) propose
@@ -199,14 +224,46 @@ boutons n'affichent plus que leur icône, le sonar pour Discover et l'antenne à
 ondes pour Advertise.
 
 Une réponse de découverte est un paquet reçu à l'instant : un nœud déjà connu
-est marqué entendu avec ce SNR. Une annonce envoyée par l'appareil de lui-même
+est marqué entendu avec ce SNR. Dans MeshCore, seuls les répéteurs
+(`simple_repeater`) et les capteurs (`simple_sensor`) répondent ; les
+compagnons et les serveurs de salon ne répondent pas. Une réponse porte le
+type, le SNR et la clé publique, jamais le nom. Une annonce envoyée par l'appareil de lui-même
 (`meshcore_model_set_self_advert`) ne porte pas de portée connue. Le modèle
 expose les actions comme les messages : demande mise en file par
 l'interface, prise par le fournisseur, résultat
 (`meshcore_model_request_advert`, `meshcore_model_take_advert`,
 `meshcore_model_advert_result`, et les équivalents pour la découverte). La
 simulation met l'annonce à l'antenne au bout de 0,3 s. La découverte écoute
-pendant 3 s ; les répéteurs, salons et capteurs entendus y répondent un par un.
+pendant 3 s ; les répéteurs et capteurs entendus y répondent un par un, puis
+« Relais Moulin », un répéteur que personne n'avait entendu : il illustre
+l'ajout automatique ci-dessous.
+
+### Ajout automatique des contacts
+
+Par défaut, CORE5 ajoute **tous** les nœuds trouvés, quel que soit leur type
+(clients, répéteurs, rooms, capteurs). C'est aussi le réglage d'usine du
+firmware compagnon : `manual_add_contacts = 0`. Le modèle garde ce réglage au
+format MeshCore (`meshcore_autoadd_t` : `manual`, bits `autoadd_config`
+0x02 client, 0x04 répéteur, 0x08 room, 0x10 capteur, 0x01 remplacer le plus
+ancien quand la liste est pleine, `autoadd_max_hops`). Il le met en file pour
+le fournisseur, qui l'envoie à la radio à la connexion (`CMD_SET_OTHER_PARAMS`
+puis `CMD_SET_AUTOADD_CONFIG`, code 58). L'écran Options pourra le modifier
+(`meshcore_model_set_autoadd`).
+
+- Annonce entendue : la radio ajoute le nœud selon ce réglage ; sinon il
+  reste « NON AJOUTÉ » dans la liste (`pending`).
+- Réponse à Discover d'un nœud inconnu : CORE5 l'ajoute de la même façon
+  (`CMD_ADD_UPDATE_CONTACT` côté radio). Il n'a pas encore de nom : la liste
+  l'affiche par son type et sa clé (« Répéteur C0F07F • nom à la prochaine
+  annonce ») jusqu'à son annonce.
+
+### Partager mon contact
+
+**MON QR**, au bout de la bande d'état, affiche le QR code de ce nœud au
+format officiel `meshcore://contact/add?name=…&public_key=<64 hex>&type=1`
+(docs/qr_codes.md de MeshCore), lisible par l'appli MeshCore. Le modèle garde
+la clé publique complète de ce nœud (`meshcore_model_set_self_key`, lue dans
+SELF_INFO).
 
 ### Raccourci de l'accueil
 

@@ -1,4 +1,5 @@
 #include "meshcore_sim.h"
+#include "meshcore_channel.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -7,6 +8,7 @@
 #define HOUR (60UL * MINUTE)
 #define SIM_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SELF_ADVERT_MS (15UL * MINUTE) /* own advert period while connected */
+#define STRANGER 0x7FF0U /* identity of the repeater only Discover finds */
 
 typedef struct {
     uint16_t initial, pool;          /* nodes loaded at start / identities available */
@@ -111,7 +113,10 @@ static void make_node(meshcore_sim_t *s, uint16_t identity, uint32_t heard_ms, m
     identity_key(s, identity, n->key);
     size_t base = identity % ROSTER_SIZE;
     n->type = roster[base].type;
-    if (identity < ROSTER_SIZE)
+    if (identity == STRANGER) {
+        n->type = MESHCORE_NODE_REPEATER;
+        snprintf(n->name, sizeof(n->name), "Relais Moulin");
+    } else if (identity < ROSTER_SIZE)
         snprintf(n->name, sizeof(n->name), "%s", roster[base].name);
     else
         snprintf(n->name, sizeof(n->name), "%s %u", roster[base].name, (unsigned int)identity + 1U);
@@ -146,6 +151,9 @@ static void hear(meshcore_sim_t *s, uint16_t identity, uint32_t heard_ms)
 {
     meshcore_node_t node;
     make_node(s, identity, heard_ms, &node);
+    /* A contact stays one; a new or pending node follows auto-add. */
+    const meshcore_node_t *known = meshcore_model_find_node(s->model, node.key);
+    node.pending = (known == NULL || known->pending) && !meshcore_model_autoadd_allows(s->model, node.type, 0);
     meshcore_model_heard_node(s->model, &node);
 }
 
@@ -334,6 +342,13 @@ static void transition(meshcore_sim_t *s)
 static void take_actions(meshcore_sim_t *s)
 {
     meshcore_advert_scope_t scope;
+    /* The radio would store the auto-add setting (CMD_SET_OTHER_PARAMS and
+     * CMD_SET_AUTOADD_CONFIG); hear() reads it from the model. */
+    (void)meshcore_model_take_autoadd(s->model, NULL);
+    if (!s->channel_pending && meshcore_model_take_channel(s->model, NULL, NULL, NULL)) {
+        s->channel_pending = true;
+        s->channel_due_ms = s->clock_ms + MESHCORE_SIM_CHANNEL_MS;
+    }
     if (!s->advert_pending && meshcore_model_take_advert(s->model, &scope)) {
         s->advert_pending = true;
         s->advert_due_ms = s->clock_ms + MESHCORE_SIM_ADVERT_MS;
@@ -341,22 +356,31 @@ static void take_actions(meshcore_sim_t *s)
     if (!s->discovery_running && meshcore_model_take_discovery(s->model, s->clock_ms)) {
         s->discovery_running = true;
         s->discovery_replies = 0;
+        s->stranger_replied = false;
         s->discovery_next_ms = s->clock_ms + MESHCORE_SIM_REPLY_MS;
         s->discovery_end_ms = s->clock_ms + MESHCORE_SIM_DISCOVERY_MS;
     }
 }
 
-/* index-th node able to reply (repeater, room or sensor heard with a signal). */
+/* index-th node able to reply: a repeater or sensor heard with a signal
+ * (simple_repeater and simple_sensor answer; companions and rooms do not). */
 static const meshcore_node_t *replier(const meshcore_sim_t *s, uint8_t index)
 {
     uint8_t found = 0;
     for (size_t i = 0; i < meshcore_model_node_count(s->model); ++i) {
         const meshcore_node_t *n = meshcore_model_node(s->model, i);
-        if (n->has_signal && (n->type == MESHCORE_NODE_REPEATER || n->type == MESHCORE_NODE_ROOM ||
-                              n->type == MESHCORE_NODE_SENSOR) && found++ == index)
+        uint16_t identity = (uint16_t)(n->key[1] | (n->key[2] << 8));
+        if (n->has_signal && identity != STRANGER &&
+            (n->type == MESHCORE_NODE_REPEATER || n->type == MESHCORE_NODE_SENSOR) && found++ == index)
             return n;
     }
     return NULL;
+}
+
+/* The unknown repeater answers only in scenarios with a roster. */
+static bool stranger_exists(const meshcore_sim_t *s)
+{
+    return profile(s)->pool > 0 && !profile(s)->incomplete;
 }
 
 static void process_actions(meshcore_sim_t *s)
@@ -365,6 +389,15 @@ static void process_actions(meshcore_sim_t *s)
     if (s->advert_pending && due(s->clock_ms, s->advert_due_ms)) {
         s->advert_pending = false;
         meshcore_model_advert_result(s->model, connected(s), s->clock_ms);
+    }
+    if (s->channel_pending && due(s->clock_ms, s->channel_due_ms)) {
+        s->channel_pending = false;
+        meshcore_model_channel_result(s->model, connected(s), NULL);
+    }
+    if (s->stranger_advert && due(s->clock_ms, s->stranger_advert_ms)) {
+        s->stranger_advert = false;
+        if (connected(s))
+            hear(s, STRANGER, s->clock_ms);
     }
     if (!s->discovery_running)
         return;
@@ -375,12 +408,26 @@ static void process_actions(meshcore_sim_t *s)
     }
     while (due(s->clock_ms, s->discovery_next_ms) && !due(s->clock_ms, s->discovery_end_ms)) {
         const meshcore_node_t *n = replier(s, s->discovery_replies);
+        /* SNR as heard here, with a small deterministic spread. */
+        int spread = (int)(mix(s->seed ^ s->discovery_replies ^ s->clock_ms) % 21U) - 10;
         if (n == NULL) {
+            if (stranger_exists(s) && !s->stranger_replied) {
+                /* A reply carries the key and type, never the name. */
+                uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+                identity_key(s, STRANGER, key);
+                const meshcore_node_t *known = meshcore_model_find_node(s->model, key);
+                meshcore_model_discovery_reply(s->model, key, NULL, MESHCORE_NODE_REPEATER, 70 + spread, s->clock_ms);
+                s->stranger_replied = true;
+                if (known == NULL || known->name[0] == '\0') {
+                    s->stranger_advert = true;
+                    s->stranger_advert_ms = s->discovery_end_ms + MESHCORE_SIM_STRANGER_ADVERT_MS;
+                }
+                s->discovery_next_ms += MESHCORE_SIM_REPLY_MS;
+                continue;
+            }
             s->discovery_next_ms = s->discovery_end_ms; /* everyone answered */
             break;
         }
-        /* SNR as heard here, with a small deterministic spread. */
-        int spread = (int)(mix(s->seed ^ s->discovery_replies ^ s->clock_ms) % 21U) - 10;
         meshcore_model_discovery_reply(s->model, n->key, n->name, n->type, n->snr_tenth_db + spread, s->clock_ms);
         ++s->discovery_replies;
         s->discovery_next_ms += MESHCORE_SIM_REPLY_MS;
@@ -476,6 +523,14 @@ static void seed_conversations(meshcore_sim_t *s, bool contacts)
     size_t pub = SIZE_MAX, team = SIZE_MAX, alpha = SIZE_MAX, base = SIZE_MAX, salon = SIZE_MAX;
     meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &pub);
     meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_CHANNEL, "Équipe secours", NULL, 1, &team);
+    /* Channel keys: the well-known public one, a fictional private one. */
+    uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET];
+    meshcore_channel_public_secret(secret);
+    meshcore_model_set_channel_secret(m, pub, secret);
+    for (unsigned int i = 0; i < MESHCORE_MODEL_CHANNEL_SECRET; ++i)
+        secret[i] = (uint8_t)mix(s->seed ^ (0x51ED0000U + i));
+    secret[0] |= 1U; /* never all zero */
+    meshcore_model_set_channel_secret(m, team, secret);
     if (contacts) {
         uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
         identity_key(s, 1, key);
@@ -520,6 +575,13 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
     meshcore_model_set_time(model, s->clock_ms);
     meshcore_model_set_simulated(model, true);
     meshcore_model_set_self_name(model, p->incomplete ? "" : "T5 Démo");
+    if (!p->incomplete) { /* fictional public key, from the seed */
+        uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+        for (unsigned int i = 0; i < MESHCORE_MODEL_PUBLIC_KEY_SIZE; ++i)
+            key[i] = (uint8_t)mix(seed ^ (0x5E1F0000U + i));
+        key[0] |= 1U;
+        meshcore_model_set_self_key(model, key);
+    }
     if (!p->incomplete)
         meshcore_model_set_channel_count(model, 2); /* public channel + one private */
     if (p->radio && p->link == MESHCORE_LINK_CONNECTED)
@@ -635,6 +697,10 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
                                                                                 : s->outgoing[i].tx_ms));
         if (s->advert_pending)
             step = SIM_MIN(step, until(s->clock_ms, s->advert_due_ms));
+        if (s->channel_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->channel_due_ms));
+        if (s->stranger_advert)
+            step = SIM_MIN(step, until(s->clock_ms, s->stranger_advert_ms));
         if (s->discovery_running) {
             step = SIM_MIN(step, until(s->clock_ms, s->discovery_next_ms));
             step = SIM_MIN(step, until(s->clock_ms, s->discovery_end_ms));

@@ -4,7 +4,14 @@
  * - the CHANNELS / DM / ROOMS cards filter the conversation list shown in
  *   the workspace body (DM selected at start);
  * - a conversation opens on the workspace stage, over the whole page: the
- *   top bar, the left menu and the bottom line of the navigation stay.
+ *   top bar, the left menu and the bottom line of the navigation stay;
+ * - in the header: TOUT LU, shown only while something is unread (local:
+ *   MeshCore has no read receipt), and + CANAL, which opens the channel
+ *   sheet (Public, #hashtag, join or create a private channel; see
+ *   meshcore_channel_sheet.h); a new channel opens at once, and a channel
+ *   just created shows its QR code to invite the members;
+ * - a long press on a channel row also offers "Partager le canal (QR)"
+ *   (meshcore://channel/add link, read by the MeshCore app).
  *
  * MeshCore cannot edit or recall a message once sent, so the only action on
  * a message is Renvoyer, offered by a long press on an own message that was
@@ -44,8 +51,14 @@ typedef struct {
     bool list_menu;            /* conversation menu shown over the list */
     bool list_confirm;         /* ... at its "Supprimer l'historique ?" step */
     size_t list_menu_conversation;
+    bool read_all;             /* TOUT LU shown in the header */
+    bool share;                /* QR code card shown */
+    char share_url[256];       /* its link, "" when hidden */
 } meshcore_messages_snapshot_t;
 bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t *output);
+/* For tests and captures: the channel sheet, and the header buttons. */
+lv_obj_t *meshcore_messages_channel_sheet(lv_obj_t *messages);
+lv_obj_t *meshcore_messages_header_button(lv_obj_t *messages, bool add_channel);
 
 /* Status line under a message: "14:12 • envoyé ✓", "14:12 • reçu ✓✓",
  * "14:12 • diffusé ✓" or "11:47 • non reçu • appui long pour renvoyer"

@@ -1,5 +1,7 @@
 #include "meshcore_contacts.h"
+#include "app/meshcore_channel.h"
 #include "meshcore_home.h"
+#include "meshcore_share.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
@@ -31,6 +33,7 @@ typedef struct {
     /* Buttons in the workspace header; strip and list in the body; the
      * advert menu and its scrim on the workspace itself (under the button). */
     lv_obj_t *workspace, *frame, *list, *status[BUTTONS], *dots[BUTTONS], *scrim, *menu;
+    lv_obj_t *qr_button, *share; /* "MON QR" in the strip, its card on the workspace */
     action_button_t actions[BUTTONS];
     int filter; /* index in card_types, -1 for every node */
     meshcore_model_t *model; /* borrowed */
@@ -401,7 +404,7 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
     lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
     lv_obj_center(mark);
 
-    char info[96], age[MESHCORE_HOME_TEXT_SIZE], signal[40] = "";
+    char info[192], age[MESHCORE_HOME_TEXT_SIZE], signal[40] = "";
     if (!age_of(s->model, n->last_heard_ms, age))
         snprintf(age, sizeof(age), "—");
     if (n->has_signal) {
@@ -409,10 +412,22 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
         snr_text(n->snr_tenth_db, snr, sizeof(snr));
         snprintf(signal, sizeof(signal), " • %d dBm · %s", (int)n->rssi_dbm, snr);
     }
-    snprintf(info, sizeof(info), "%s%s • %s", type_name(n->type), signal, age);
+    /* Found by Discover, not announced yet: no name, only its key. */
+    char shown[MESHCORE_MODEL_NAME_SIZE + 24];
+    if (n->name[0] != '\0')
+        snprintf(shown, sizeof(shown), "%s", n->name);
+    else
+        snprintf(shown, sizeof(shown), "%s %02X%02X%02X", n->type == MESHCORE_NODE_REPEATER ? "Répéteur"
+                                                         : n->type == MESHCORE_NODE_SENSOR   ? "Capteur"
+                                                         : n->type == MESHCORE_NODE_ROOM     ? "Room"
+                                                         : n->type == MESHCORE_NODE_CHAT     ? "Client"
+                                                                                             : "Nœud",
+                 n->key[0], n->key[1], n->key[2]);
+    snprintf(info, sizeof(info), "%s%s%s • %s", n->pending ? "NON AJOUTÉ • " : "", type_name(n->type),
+             n->name[0] == '\0' ? " • nom à la prochaine annonce" : signal, age);
     int32_t x = s->compact ? 44 : 74;
-    lv_obj_t *name = text(row, n->name[0] ? n->name : "Nœud sans nom", meshcore_typography_navigation(s->compact ? 320 : 1280),
-                          0xEFE6FF);
+    lv_obj_t *name = text(row, shown, meshcore_typography_navigation(s->compact ? 320 : 1280),
+                          n->name[0] != '\0' ? 0xEFE6FF : 0xB4A7C8);
     lv_obj_t *line = text(row, info, meshcore_typography_mono(), 0x9D96B3);
     if (name == NULL || line == NULL)
         return false;
@@ -586,6 +601,31 @@ static void advertise_long_pressed(lv_event_t *e)
     lv_obj_set_pos(s->menu, left, top);
 }
 
+/* ---- Sharing this node ---------------------------------------------------------- */
+
+/* meshcore://contact/add link of this node (type 1, companion), or false. */
+static bool own_link(const contacts_t *s, char url[MESHCORE_SHARE_URL_SIZE])
+{
+    const uint8_t *key = meshcore_model_self_key(s->model);
+    return key != NULL &&
+           meshcore_contact_share_url(meshcore_model_self_name(s->model), key, MESHCORE_NODE_CHAT, url,
+                                      MESHCORE_SHARE_URL_SIZE);
+}
+
+static void qr_clicked(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    char url[MESHCORE_SHARE_URL_SIZE], detail[MESHCORE_MODEL_NAME_SIZE + 48];
+    close_menu(s);
+    if (s->model == NULL || !own_link(s, url))
+        return;
+    const uint8_t *k = meshcore_model_self_key(s->model);
+    snprintf(detail, sizeof(detail), "%s\nClé %02x%02x%02x%02x…%02x%02x%02x%02x", meshcore_model_self_name(s->model), k[0],
+             k[1], k[2], k[3], k[28], k[29], k[30], k[31]);
+    meshcore_share_show(s->share, "MON CONTACT", url, detail,
+                        "Scanne ce code avec l’appli MeshCore (ou un autre CORE5) pour m’ajouter en contact.");
+}
+
 /* ---- Construction ------------------------------------------------------------- */
 
 static lv_obj_t *action_button(contacts_t *s, lv_obj_t *parent, const char *label)
@@ -745,7 +785,29 @@ lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
             lv_obj_set_height(s->status[i], lv_font_get_line_height(meshcore_typography_micro()));
         }
         s->actions[i].shown = MESHCORE_ACTION_IDLE;
+        if (c)
+            lv_obj_set_width(item, lv_pct(74)); /* room for MON QR on the right */
     }
+    /* This node's QR code: discreet, at the right end of the strip. */
+    s->qr_button = box(strip, true);
+    lv_obj_t *qr_word = s->qr_button ? text(s->qr_button, "MON QR", meshcore_typography_mono(), 0xD9C4FF) : NULL;
+    s->share = meshcore_share_create(workspace, c);
+    if (qr_word == NULL || s->share == NULL || lv_obj_add_event_cb(s->qr_button, qr_clicked, LV_EVENT_CLICKED, s) == NULL)
+        goto fail;
+    lv_obj_set_floating(s->qr_button, true);
+    lv_obj_set_size(s->qr_button, LV_SIZE_CONTENT, c ? 26 : 30);
+    lv_obj_set_style_pad_hor(s->qr_button, c ? 8 : 14, 0);
+    lv_obj_set_style_radius(s->qr_button, 15, 0);
+    lv_obj_set_style_border_width(s->qr_button, 1, 0);
+    lv_obj_set_style_border_color(s->qr_button, lv_color_hex(0x6F55A0), 0);
+    lv_obj_set_style_bg_color(s->qr_button, lv_color_hex(0x170F24), 0);
+    lv_obj_set_style_bg_opa(s->qr_button, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s->qr_button, lv_color_hex(0x3B2368), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(s->qr_button, lv_color_hex(0xC99AFF), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(s->qr_button, 90, LV_STATE_DISABLED);
+    lv_obj_set_style_text_letter_space(qr_word, 2, 0);
+    lv_obj_center(qr_word);
+    lv_obj_align(s->qr_button, LV_ALIGN_RIGHT_MID, c ? -6 : -14, 0);
     /* Action buttons in the header, next to the module state. */
     s->actions[DISCOVER].button = action_button(s, header, "DISCOVER");
     s->actions[ADVERTISE].button = action_button(s, header, "ADVERTISE");
@@ -778,11 +840,11 @@ fail:
         lv_obj_delete(s->frame);
         s->frame = NULL;
     }
-    lv_obj_t *created[] = {s->actions[DISCOVER].button, s->actions[ADVERTISE].button, s->scrim, s->menu};
+    lv_obj_t *created[] = {s->actions[DISCOVER].button, s->actions[ADVERTISE].button, s->scrim, s->menu, s->share};
     for (size_t i = 0; i < sizeof(created) / sizeof(created[0]); ++i)
         if (created[i] != NULL)
             lv_obj_delete(created[i]);
-    s->actions[DISCOVER].button = s->actions[ADVERTISE].button = s->scrim = s->menu = NULL;
+    s->actions[DISCOVER].button = s->actions[ADVERTISE].button = s->scrim = s->menu = s->share = NULL;
     return NULL;
 }
 
@@ -818,6 +880,8 @@ void meshcore_contacts_update(lv_obj_t *contacts)
         style_button(s, i);
         lv_obj_set_state(s->actions[i].button, LV_STATE_DISABLED, s->model == NULL);
     }
+    char url[MESHCORE_SHARE_URL_SIZE];
+    lv_obj_set_state(s->qr_button, LV_STATE_DISABLED, s->model == NULL || !own_link(s, url));
     update_cards(s);
     build_list(s, false);
     if (animating(s))
@@ -827,8 +891,10 @@ void meshcore_contacts_update(lv_obj_t *contacts)
 void meshcore_contacts_dismiss(lv_obj_t *contacts)
 {
     contacts_t *s = state(contacts);
-    if (s != NULL)
+    if (s != NULL) {
         close_menu(s);
+        meshcore_share_hide(s->share);
+    }
 }
 
 bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t *out)
@@ -842,5 +908,8 @@ bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t
     out->advert_menu = s->menu_open;
     out->animating = animating(s);
     out->filter = s->filter < 0 ? MESHCORE_NODE_UNKNOWN : card_types[s->filter];
+    out->share = meshcore_share_shown(s->share);
+    snprintf(out->share_url, sizeof(out->share_url), "%s", meshcore_share_url(s->share));
+    out->qr_button = s->qr_button;
     return true;
 }

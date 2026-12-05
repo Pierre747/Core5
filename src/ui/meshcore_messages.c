@@ -1,5 +1,9 @@
 #include "meshcore_messages.h"
+#include "app/meshcore_channel.h"
+#include "meshcore_channel_sheet.h"
 #include "meshcore_home.h"
+#include "meshcore_keyboard.h"
+#include "meshcore_share.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
@@ -11,14 +15,6 @@
 static const meshcore_conversation_type_t card_types[3] = {
     MESHCORE_CONVERSATION_CHANNEL, MESHCORE_CONVERSATION_DIRECT, MESHCORE_CONVERSATION_ROOM};
 
-/* Keyboard keys with an action. LVGL symbols come from the fallback font. */
-#define KEY_SHIFT LV_SYMBOL_UP
-#define KEY_BACK LV_SYMBOL_BACKSPACE
-#define KEY_HIDE LV_SYMBOL_DOWN
-#define KEY_SEND LV_SYMBOL_NEW_LINE
-#define KEY_SPACE "espace"
-#define KEY_DIGITS "?123"
-#define KEY_LETTERS "abc"
 /* Delivery ticks, as in text messaging: one when transmitted, two when a
  * DM is acknowledged. MeshCore has no read receipt, so there is no "lu". */
 #define TICK LV_SYMBOL_OK
@@ -28,7 +24,9 @@ typedef struct {
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
     /* Conversation menu over the list (long press on a row), in the body. */
-    lv_obj_t *sheet_scrim, *sheet, *sheet_menu, *sheet_hint, *sheet_confirm, *confirm_text, *menu_row;
+    lv_obj_t *sheet_scrim, *sheet, *sheet_menu, *sheet_hint, *sheet_confirm, *confirm_text, *menu_row, *share_item;
+    /* Header actions, channel sheet and sharing card (on the workspace). */
+    lv_obj_t *read_all, *add_channel, *channels, *share;
     meshcore_model_t *model; /* borrowed */
     lv_timer_t *read_timer;  /* deferred "mark as read" (never from a listener) */
     meshcore_conversation_type_t filter;
@@ -36,7 +34,7 @@ typedef struct {
     size_t row_menu; /* conversation of the list menu, SIZE_MAX when closed */
     bool confirming;
     uint32_t list_signature, history_signature, last_id, menu_id;
-    bool open, upper, compact;
+    bool open, compact;
 } messages_t;
 
 static messages_t *state(lv_obj_t *messages) { return messages ? lv_obj_get_user_data(messages) : NULL; }
@@ -404,6 +402,7 @@ static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
     char hint[MESHCORE_MODEL_NAME_SIZE + 96];
     local_only(c, hint, sizeof(hint));
     lv_label_set_text(s->sheet_hint, hint);
+    lv_obj_set_hidden(s->share_item, !(c->type == MESHCORE_CONVERSATION_CHANNEL && c->has_secret));
     lv_obj_set_hidden(s->sheet_menu, false);
     lv_obj_set_hidden(s->sheet_confirm, true);
     lv_obj_set_hidden(s->sheet_scrim, false);
@@ -441,6 +440,46 @@ static void row_long_pressed(lv_event_t *e)
 }
 
 static void clear_asked(lv_event_t *e) { show_confirm(lv_event_get_user_data(e)); }
+
+/* QR code of a channel (meshcore://channel/add), with its key in groups of 4. */
+static void share_channel(messages_t *s, size_t index)
+{
+    const meshcore_conversation_t *c = meshcore_model_conversation(s->model, index);
+    char url[MESHCORE_SHARE_URL_SIZE], hex[MESHCORE_CHANNEL_SECRET_HEX_SIZE], grouped[48];
+    if (c == NULL || c->type != MESHCORE_CONVERSATION_CHANNEL || !c->has_secret ||
+        !meshcore_channel_share_url(c->name, c->secret, url, sizeof(url)))
+        return;
+    meshcore_channel_format_secret(c->secret, hex);
+    size_t k = 0;
+    for (size_t i = 0; i < 32; ++i) { /* two lines of four groups */
+        if (i > 0 && i % 4 == 0)
+            grouped[k++] = i == 16 ? '\n' : ' ';
+        grouped[k++] = hex[i];
+    }
+    grouped[k] = '\0';
+    char detail[MESHCORE_MODEL_NAME_SIZE + 64];
+    snprintf(detail, sizeof(detail), "%s\nClé :\n%s", c->name, grouped);
+    const char *hint = "Qui scanne ce code lit le canal : montre-le seulement aux membres.";
+    switch (meshcore_channel_kind(c->name, c->secret)) {
+    case MESHCORE_CHANNEL_PUBLIC:
+        hint = "Le canal ouvert à tous, déjà présent sur la plupart des appareils.";
+        break;
+    case MESHCORE_CHANNEL_HASHTAG:
+        hint = "Clé tirée du nom : toute personne qui connaît le nom peut lire ce canal.";
+        break;
+    case MESHCORE_CHANNEL_PRIVATE:
+        break;
+    }
+    meshcore_share_show(s->share, "PARTAGER LE CANAL", url, detail, hint);
+}
+
+static void share_asked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    size_t index = s->row_menu;
+    close_row_menu(s);
+    share_channel(s, index);
+}
 static void sheet_cancel(lv_event_t *e) { close_row_menu(lv_event_get_user_data(e)); }
 static void list_scrolled(lv_event_t *e) { close_row_menu(lv_event_get_user_data(e)); }
 
@@ -725,34 +764,14 @@ static void input_event(lv_event_t *e)
     }
 }
 
-static void key_pressed(lv_event_t *e)
+static void keyboard_action(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user_data)
 {
-    messages_t *s = lv_event_get_user_data(e);
-    uint32_t button = lv_buttonmatrix_get_selected_button(s->keyboard);
-    const char *key = button == LV_BUTTONMATRIX_BUTTON_NONE ? NULL : lv_buttonmatrix_get_button_text(s->keyboard, button);
-    if (key == NULL)
-        return;
-    if (strcmp(key, KEY_SHIFT) == 0) {
-        s->upper = !s->upper;
-        lv_keyboard_set_mode(s->keyboard, s->upper ? LV_KEYBOARD_MODE_USER_2 : LV_KEYBOARD_MODE_USER_1);
-    } else if (strcmp(key, KEY_DIGITS) == 0) {
-        s->upper = false;
-        lv_keyboard_set_mode(s->keyboard, LV_KEYBOARD_MODE_USER_3);
-    } else if (strcmp(key, KEY_LETTERS) == 0) {
-        lv_keyboard_set_mode(s->keyboard, LV_KEYBOARD_MODE_USER_1);
-    } else if (strcmp(key, KEY_BACK) == 0) {
-        lv_textarea_delete_char(s->input);
-    } else if (strcmp(key, KEY_HIDE) == 0) {
+    (void)keyboard;
+    messages_t *s = user_data;
+    if (action == MESHCORE_KEYBOARD_HIDE)
         show_keyboard(s, false);
-    } else if (strcmp(key, KEY_SEND) == 0) {
+    else
         send_now(s);
-    } else {
-        lv_textarea_add_text(s->input, strcmp(key, KEY_SPACE) == 0 ? " " : key);
-        if (s->upper) { /* one capital, then back to lower case */
-            s->upper = false;
-            lv_keyboard_set_mode(s->keyboard, LV_KEYBOARD_MODE_USER_1);
-        }
-    }
 }
 
 static void read_later(lv_timer_t *t)
@@ -777,80 +796,70 @@ static void workspace_deleted(lv_event_t *e)
     lv_free(s);
 }
 
-/* ---- Construction --------------------------------------------------------- */
+/* ---- Header actions -------------------------------------------------------- */
 
-/* AZERTY maps: lower case, one capital, digits and accents. */
-static const char *const map_lower[] = {
-    "a", "z", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
-    "q", "s", "d", "f", "g", "h", "j", "k", "l", "m", "\n",
-    KEY_SHIFT, "w", "x", "c", "v", "b", "n", "é", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_SEND, ""};
-static const char *const map_upper[] = {
-    "A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
-    "Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "\n",
-    KEY_SHIFT, "W", "X", "C", "V", "B", "N", "É", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_SEND, ""};
-static const char *const map_digits[] = {
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
-    "à", "â", "ç", "è", "ê", "ë", "î", "ï", "ô", "ù", "\n",
-    "!", "@", "#", "€", "&", "-", "+", "(", ")", KEY_BACK, "\n",
-    KEY_HIDE, KEY_LETTERS, ":", KEY_SPACE, "/", "«", "»", KEY_SEND, ""};
-#define N LV_BUTTONMATRIX_CTRL_NO_REPEAT
-#define A (LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CHECKED) /* action key style */
-#define W(width, flags) ((lv_buttonmatrix_ctrl_t)((width) | (flags)))
-static const lv_buttonmatrix_ctrl_t ctrl_letters[] = {
-    N, N, N, N, N, N, N, N, N, N,
-    N, N, N, N, N, N, N, N, N, N,
-    W(3, A), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N),
-    W(3, LV_BUTTONMATRIX_CTRL_CHECKED), /* backspace repeats */
-    W(2, A), W(2, A), W(1, N), W(7, N), W(1, N), W(1, N), W(3, A)};
-static const lv_buttonmatrix_ctrl_t ctrl_digits[] = {
-    N, N, N, N, N, N, N, N, N, N,
-    N, N, N, N, N, N, N, N, N, N,
-    W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N),
-    W(3, LV_BUTTONMATRIX_CTRL_CHECKED),
-    W(2, A), W(2, A), W(1, N), W(6, N), W(1, N), W(1, N), W(1, N), W(3, A)};
-#undef N
-#undef A
-#undef W
-
-static lv_obj_t *build_keyboard(messages_t *s)
+static void read_all_clicked(lv_event_t *e)
 {
-    lv_obj_t *kb = lv_keyboard_create(s->chat);
-    if (kb == NULL)
-        return NULL;
-    /* Keys are handled here: byte limit, one-shot capital, send. */
-    lv_obj_remove_event_cb(kb, lv_keyboard_def_event_cb);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, map_lower, ctrl_letters);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_2, map_upper, ctrl_letters);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_3, map_digits, ctrl_digits);
-    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
-    lv_obj_set_size(kb, lv_pct(100), s->compact ? 150 : 236);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x0A0812), 0);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_side(kb, LV_BORDER_SIDE_TOP, 0);
-    lv_obj_set_style_border_width(kb, 1, 0);
-    lv_obj_set_style_border_color(kb, lv_color_hex(0x2F2540), 0);
-    lv_obj_set_style_radius(kb, 0, 0);
-    lv_obj_set_style_pad_all(kb, s->compact ? 4 : 8, 0);
-    lv_obj_set_style_pad_gap(kb, s->compact ? 4 : 7, 0);
-    lv_obj_set_style_text_font(kb, meshcore_typography_controls(), LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, lv_color_hex(0xECE4FB), LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x1A1326), LV_PART_ITEMS);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(kb, lv_color_hex(0x3A2D52), LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 8, LV_PART_ITEMS);
-    lv_obj_set_style_shadow_width(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x2A1C40), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(kb, lv_color_hex(0xD9C4FF), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x3B2368), LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(kb, lv_color_hex(0x9A6BE8), LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_hidden(kb, true);
-    if (lv_obj_add_event_cb(kb, key_pressed, LV_EVENT_VALUE_CHANGED, s) == NULL)
-        return NULL;
-    return kb;
+    messages_t *s = lv_event_get_user_data(e);
+    close_row_menu(s);
+    if (s->model != NULL)
+        meshcore_model_mark_read(s->model); /* local: MeshCore has no read receipt */
 }
+
+static void add_channel_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    close_row_menu(s);
+    meshcore_channel_sheet_open(s->channels);
+}
+
+/* From the sheet's timer, never from a model listener. */
+static void channel_added(size_t conversation, bool created_private, void *user_data)
+{
+    messages_t *s = user_data;
+    meshcore_messages_set_filter(s->list, MESHCORE_CONVERSATION_CHANNEL);
+    meshcore_messages_open(s->list, conversation);
+    if (created_private)
+        share_channel(s, conversation);
+}
+
+/* "Tout lu" only while something is unread; "Canal" always. Compact: icons. */
+static void update_header(messages_t *s)
+{
+    bool unread = s->model != NULL && meshcore_model_unread(s->model) > 0;
+    if (lv_obj_is_hidden(s->read_all) == unread) {
+        lv_obj_set_hidden(s->read_all, !unread);
+        meshcore_workspace_header_changed(s->workspace);
+    }
+    lv_obj_set_state(s->add_channel, LV_STATE_DISABLED, s->model == NULL);
+}
+
+static lv_obj_t *header_button(messages_t *s, lv_obj_t *header, const char *symbol, const char *label, bool primary)
+{
+    bool c = s->compact;
+    lv_obj_t *b = box(header, true);
+    lv_obj_t *icon = b ? text(b, symbol, meshcore_typography_controls(), 0xD9C4FF) : NULL;
+    lv_obj_t *word = b && !c ? text(b, label, meshcore_typography_controls(), 0xF0E8FF) : NULL;
+    if (icon == NULL || (!c && word == NULL))
+        return NULL;
+    lv_obj_set_size(b, c ? 42 : LV_SIZE_CONTENT, c ? 36 : 48);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(b, c ? 0 : 20, 0);
+    lv_obj_set_style_pad_column(b, 10, 0);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(primary ? 0x9A6BE8 : 0x4A3A66), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(primary ? 0x1B1230 : 0x120C1E), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x3B2368), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(b, 110, LV_STATE_DISABLED);
+    if (word != NULL)
+        lv_obj_set_style_text_letter_space(word, 2, 0);
+    return b;
+}
+
+/* ---- Construction --------------------------------------------------------- */
 
 static lv_obj_t *button(lv_obj_t *parent, const char *label, uint32_t color, uint32_t bg, uint32_t border)
 {
@@ -977,7 +986,8 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     if (lv_obj_add_event_cb(s->send, send_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
 
-    s->keyboard = build_keyboard(s);
+    s->keyboard = meshcore_keyboard_create(s->chat, s->compact, keyboard_action, s);
+    meshcore_keyboard_set_target(s->keyboard, s->input);
     if (s->keyboard == NULL)
         return false;
 
@@ -1057,6 +1067,14 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
         return false;
     lv_obj_set_size(s->sheet_menu, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     column(s->sheet_menu, 4);
+    s->share_item = button(s->sheet_menu, LV_SYMBOL_EYE_OPEN "  Partager le canal (QR)", 0xE0CDFC, 0x120C1E, 0);
+    if (s->share_item == NULL || lv_obj_add_event_cb(s->share_item, share_asked, LV_EVENT_CLICKED, s) == NULL)
+        return false;
+    lv_obj_set_size(s->share_item, menu_width, c ? 40 : 52);
+    lv_obj_set_style_radius(s->share_item, 8, 0);
+    lv_obj_set_style_bg_color(s->share_item, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
+    lv_obj_set_align(lv_obj_get_child(s->share_item, 0), LV_ALIGN_LEFT_MID);
+    lv_obj_set_x(lv_obj_get_child(s->share_item, 0), 14);
     lv_obj_t *clear = button(s->sheet_menu, LV_SYMBOL_TRASH "  Supprimer l’historique", 0xFF9AA6, 0x120C1E, 0);
     s->sheet_hint = text(s->sheet_menu, "", meshcore_typography_mono(), 0x7F7598);
     if (clear == NULL || s->sheet_hint == NULL || lv_obj_add_event_cb(clear, clear_asked, LV_EVENT_CLICKED, s) == NULL)
@@ -1147,6 +1165,18 @@ lv_obj_t *meshcore_messages_create(lv_obj_t *workspace)
     meshcore_workspace_set_card_selected(workspace, 1);
     if (!build_chat(s, stage))
         goto fail;
+    /* Header: mark everything read, add a channel; then their overlays. */
+    lv_obj_t *header = meshcore_workspace_header(workspace);
+    s->read_all = header ? header_button(s, header, LV_SYMBOL_OK, "TOUT LU", false) : NULL;
+    s->add_channel = header ? header_button(s, header, LV_SYMBOL_PLUS, "CANAL", true) : NULL;
+    s->channels = meshcore_channel_sheet_create(workspace, s->compact, channel_added, s);
+    s->share = meshcore_share_create(workspace, s->compact);
+    if (s->read_all == NULL || s->add_channel == NULL || s->channels == NULL || s->share == NULL ||
+        lv_obj_add_event_cb(s->read_all, read_all_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(s->add_channel, add_channel_clicked, LV_EVENT_CLICKED, s) == NULL)
+        goto fail;
+    lv_obj_set_hidden(s->read_all, true);
+    meshcore_workspace_header_changed(workspace);
     build_list(s, true);
     return s->list;
 fail:
@@ -1165,6 +1195,12 @@ fail:
         lv_obj_delete(s->chat);
         s->chat = NULL;
     }
+    lv_obj_t *extra[] = {s->read_all, s->add_channel, s->channels, s->share};
+    for (size_t i = 0; i < sizeof(extra) / sizeof(extra[0]); ++i)
+        if (extra[i] != NULL)
+            lv_obj_delete(extra[i]);
+    s->read_all = s->add_channel = s->channels = s->share = NULL;
+    meshcore_workspace_header_changed(workspace);
     return NULL;
 }
 
@@ -1175,6 +1211,8 @@ void meshcore_messages_bind_model(lv_obj_t *messages, meshcore_model_t *model)
         return;
     meshcore_messages_close(messages);
     s->model = model;
+    meshcore_channel_sheet_bind_model(s->channels, model);
+    update_header(s);
     build_list(s, true);
 }
 
@@ -1183,6 +1221,8 @@ void meshcore_messages_update(lv_obj_t *messages)
     messages_t *s = state(messages);
     if (s == NULL)
         return;
+    update_header(s);
+    meshcore_channel_sheet_update(s->channels);
     if (!s->open) {
         build_list(s, false);
         return;
@@ -1226,7 +1266,7 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
      * that marking as read triggers (the clicked row stays alive). */
     s->open = true;
     s->conversation = conversation;
-    s->upper = false;
+    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
     lv_textarea_set_text(s->input, "");
     s->limit = meshcore_model_text_limit(s->model, conversation);
     update_counter(s);
@@ -1241,8 +1281,11 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
 void meshcore_messages_close(lv_obj_t *messages)
 {
     messages_t *s = state(messages);
-    if (s != NULL)
-        close_row_menu(s); /* closing also dismisses the list menu */
+    if (s != NULL) {
+        close_row_menu(s); /* closing also dismisses the list menu, */
+        meshcore_channel_sheet_close(s->channels); /* the channel sheet */
+        meshcore_share_hide(s->share);             /* and the QR code */
+    }
     if (s == NULL || !s->open)
         return;
     close_menu(s);
@@ -1274,5 +1317,20 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->list_menu = s->row_menu != SIZE_MAX;
     out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;
     out->list_menu_conversation = s->row_menu;
+    out->read_all = !lv_obj_is_hidden(s->read_all);
+    out->share = meshcore_share_shown(s->share);
+    snprintf(out->share_url, sizeof(out->share_url), "%s", meshcore_share_url(s->share));
     return true;
+}
+
+lv_obj_t *meshcore_messages_channel_sheet(lv_obj_t *messages)
+{
+    messages_t *s = state(messages);
+    return s ? s->channels : NULL;
+}
+
+lv_obj_t *meshcore_messages_header_button(lv_obj_t *messages, bool add_channel)
+{
+    messages_t *s = state(messages);
+    return s ? (add_channel ? s->add_channel : s->read_all) : NULL;
 }

@@ -131,6 +131,31 @@ int main(int argc, char **argv)
     lv_obj_send_event(lv_obj_get_parent(failed), LV_EVENT_LONG_PRESSED, NULL);
     advance(now + 300);
     save(d, argv[1], "messages-resend");
+    /* + CANAL: the four ways, the #hashtag form with its keyboard, then a
+     * private channel created and its QR code. */
+    meshcore_messages_close(messages);
+    advance(now + 300);
+    lv_obj_t *sheet = meshcore_messages_channel_sheet(messages);
+    lv_obj_send_event(meshcore_messages_header_button(messages, true), LV_EVENT_CLICKED, NULL);
+    advance(now + 300);
+    save(d, argv[1], "messages-channel-sheet");
+    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, "#hashtag")), LV_EVENT_CLICKED, NULL);
+    lv_obj_t *tag = find_class(sheet, &lv_textarea_class);
+    CHECK(tag);
+    lv_obj_send_event(tag, LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(tag, "#marmande");
+    advance(now + 300);
+    save(d, argv[1], "messages-channel-hashtag");
+    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, "RETOUR")), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, "Créer un canal privé")), LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(find_class(sheet, &lv_textarea_class), "Rando du dimanche");
+    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, "CRÉER")), LV_EVENT_CLICKED, NULL);
+    for (int k = 0; k < 4; ++k) {
+        meshcore_sim_advance(&sim, 200);
+        advance(now + 200);
+    }
+    save(d, argv[1], "messages-channel-qr");
+    meshcore_messages_close(messages);
     /* Contacts: DISCOVER listening (sonar rings), its result, the advert
      * scope menu, ADVERTISE on air (waves); then the Home shortcut. */
     meshcore_messages_close(messages);
@@ -158,6 +183,14 @@ int main(int argc, char **argv)
     meshcore_sim_advance(&sim, 100);
     advance(now + 180);
     save(d, argv[1], "contacts-advertise");
+    meshcore_sim_advance(&sim, 400);
+    advance(now + 1400);
+    meshcore_contacts_snapshot_t cs;
+    CHECK(meshcore_contacts_snapshot(contacts, &cs) && cs.qr_button);
+    lv_obj_send_event(cs.qr_button, LV_EVENT_CLICKED, NULL);
+    advance(now + 300);
+    save(d, argv[1], "contacts-my-qr");
+    meshcore_contacts_dismiss(contacts);
     meshcore_sim_advance(&sim, 400);
     advance(now + 1400);
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));

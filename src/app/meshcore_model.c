@@ -195,6 +195,11 @@ void meshcore_model_init(meshcore_model_t *m)
         return;
     memset(m, 0, sizeof(*m));
     m->link = MESHCORE_LINK_DISCONNECTED;
+    /* CORE5 default, also the companion firmware's: add every node heard. */
+    m->autoadd.manual = false;
+    m->autoadd.config = MESHCORE_AUTOADD_ALL_TYPES;
+    m->autoadd.max_hops = 0;
+    m->autoadd_queued = true;
 }
 
 void meshcore_model_clear(meshcore_model_t *m)
@@ -336,21 +341,28 @@ static size_t node_index(const meshcore_model_t *m, const uint8_t *key)
     return MESHCORE_MODEL_MAX_NODES;
 }
 
-bool meshcore_model_heard_node(meshcore_model_t *m, const meshcore_node_t *node)
+/* Slot of this key: its own, a free one, or the node heard least recently. */
+static size_t node_slot(meshcore_model_t *m, const uint8_t *key)
 {
-    if (!writable(m) || !node_valid(node))
-        return false;
-    size_t i = node_index(m, node->key);
+    size_t i = node_index(m, key);
     if (i == MESHCORE_MODEL_MAX_NODES) {
         if (m->node_count < MESHCORE_MODEL_MAX_NODES)
             i = m->node_count++;
         else {
-            i = 0; /* replace the node heard least recently */
+            i = 0;
             for (size_t k = 1; k < m->node_count; ++k)
                 if (heard_after(m, i, k))
                     i = k;
         }
     }
+    return i;
+}
+
+bool meshcore_model_heard_node(meshcore_model_t *m, const meshcore_node_t *node)
+{
+    if (!writable(m) || !node_valid(node))
+        return false;
+    size_t i = node_slot(m, node->key);
     m->nodes[i] = *node;
     m->heard_order[i] = ++m->heard_counter;
     record(m, MESHCORE_EVENT_ADVERT, node->key, m->link, node->last_heard_ms);
@@ -467,13 +479,22 @@ bool meshcore_model_discovery_reply(meshcore_model_t *m, const uint8_t key[MESHC
     d->type = type;
     d->snr_tenth_db = (int16_t)snr_tenth_db;
     d->time_ms = now_ms;
-    /* A reply is a packet received just now: a known node is heard again. */
+    /* A reply is a packet received just now: a known node is heard again,
+     * an unknown one is added (no name before its advert). */
     size_t i = node_index(m, key);
-    if (i < m->node_count) {
-        m->nodes[i].last_heard_ms = now_ms;
-        m->nodes[i].snr_tenth_db = (int16_t)snr_tenth_db;
-        m->heard_order[i] = ++m->heard_counter;
+    if (i == MESHCORE_MODEL_MAX_NODES) {
+        i = node_slot(m, key);
+        meshcore_node_t *n = &m->nodes[i];
+        memset(n, 0, sizeof(*n));
+        memcpy(n->key, key, MESHCORE_MODEL_KEY_PREFIX);
+        if (name != NULL && name[0] != '\0')
+            memcpy(n->name, name, strlen(name) + 1U);
+        n->type = type;
+        n->pending = !meshcore_model_autoadd_allows(m, type, 0);
     }
+    m->nodes[i].last_heard_ms = now_ms;
+    m->nodes[i].snr_tenth_db = (int16_t)snr_tenth_db;
+    m->heard_order[i] = ++m->heard_counter;
     notify(m);
     return true;
 }
@@ -511,6 +532,59 @@ bool meshcore_model_set_channel_count(meshcore_model_t *m, uint8_t channels)
         notify(m);
     }
     return true;
+}
+
+bool meshcore_model_set_self_key(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE])
+{
+    if (!writable(m) || key == NULL)
+        return false;
+    bool any = false;
+    for (size_t i = 0; i < MESHCORE_MODEL_PUBLIC_KEY_SIZE; ++i)
+        any = any || key[i] != 0;
+    if (!any)
+        return false;
+    if (!m->has_self_key || memcmp(m->self_key, key, MESHCORE_MODEL_PUBLIC_KEY_SIZE) != 0) {
+        memcpy(m->self_key, key, MESHCORE_MODEL_PUBLIC_KEY_SIZE);
+        m->has_self_key = true;
+        notify(m);
+    }
+    return true;
+}
+
+bool meshcore_model_set_autoadd(meshcore_model_t *m, const meshcore_autoadd_t *autoadd)
+{
+    if (!writable(m) || autoadd == NULL || autoadd->max_hops > 64 ||
+        (autoadd->config & ~(MESHCORE_AUTOADD_OVERWRITE_OLDEST | MESHCORE_AUTOADD_ALL_TYPES)) != 0)
+        return false;
+    m->autoadd.manual = autoadd->manual;
+    m->autoadd.config = autoadd->config;
+    m->autoadd.max_hops = autoadd->max_hops;
+    m->autoadd_queued = true;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_autoadd(meshcore_model_t *m, meshcore_autoadd_t *autoadd)
+{
+    if (!writable(m) || !m->autoadd_queued)
+        return false;
+    m->autoadd_queued = false;
+    if (autoadd != NULL)
+        *autoadd = m->autoadd;
+    return true;
+}
+
+bool meshcore_model_autoadd_allows(const meshcore_model_t *m, meshcore_node_type_t type, unsigned int hops)
+{
+    if (m == NULL)
+        return false;
+    if (m->autoadd.max_hops > 0 && hops >= m->autoadd.max_hops)
+        return false;
+    if (!m->autoadd.manual)
+        return true;
+    static const uint8_t bits[] = {0, MESHCORE_AUTOADD_CHAT, MESHCORE_AUTOADD_REPEATER, MESHCORE_AUTOADD_ROOM,
+                                   MESHCORE_AUTOADD_SENSOR};
+    return type > MESHCORE_NODE_UNKNOWN && type <= MESHCORE_NODE_SENSOR && (m->autoadd.config & bits[type]) != 0;
 }
 
 bool meshcore_model_mark_read(meshcore_model_t *m)
@@ -769,6 +843,133 @@ bool meshcore_model_clear_conversation(meshcore_model_t *m, size_t conversation)
         notify(m);
     }
     return true;
+}
+
+/* ---- Channels ------------------------------------------------------------- */
+
+static bool secret_set(const uint8_t *secret)
+{
+    if (secret == NULL)
+        return false;
+    for (size_t i = 0; i < MESHCORE_MODEL_CHANNEL_SECRET; ++i)
+        if (secret[i] != 0)
+            return true;
+    return false;
+}
+
+bool meshcore_model_find_channel(const meshcore_model_t *m, const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET],
+                                 size_t *index)
+{
+    if (m == NULL || !secret_set(secret))
+        return false;
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        const meshcore_conversation_t *c = &m->conversations[i];
+        if (c->type == MESHCORE_CONVERSATION_CHANNEL && c->has_secret &&
+            memcmp(c->secret, secret, MESHCORE_MODEL_CHANNEL_SECRET) == 0) {
+            if (index != NULL)
+                *index = i;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool meshcore_model_request_channel(meshcore_model_t *m, const char *name,
+                                    const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET])
+{
+    /* The radio keeps 32 bytes with the NUL (CMD_SET_CHANNEL). */
+    if (!writable(m) || busy(m->channel_state) || !meshcore_model_name_valid(name) || name[0] == '\0' ||
+        strlen(name) > 31U || !secret_set(secret) || meshcore_model_find_channel(m, secret, NULL) ||
+        m->conversation_count >= MESHCORE_MODEL_MAX_CONVERSATIONS)
+        return false;
+    /* Lowest slot no channel conversation uses. */
+    unsigned int slot = 0;
+    for (bool taken = true; taken && slot <= UINT8_MAX; slot += taken) {
+        taken = false;
+        for (size_t i = 0; i < m->conversation_count && !taken; ++i)
+            taken = m->conversations[i].type == MESHCORE_CONVERSATION_CHANNEL && m->conversations[i].channel == slot;
+    }
+    if (slot > UINT8_MAX)
+        return false;
+    memcpy(m->channel_name, name, strlen(name) + 1U);
+    memcpy(m->channel_secret, secret, MESHCORE_MODEL_CHANNEL_SECRET);
+    m->channel_slot = (uint8_t)slot;
+    m->channel_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_channel(meshcore_model_t *m, char name[MESHCORE_MODEL_NAME_SIZE],
+                                 uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET], uint8_t *slot)
+{
+    if (!writable(m) || m->channel_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->channel_state = MESHCORE_ACTION_RUNNING;
+    if (name != NULL)
+        memcpy(name, m->channel_name, MESHCORE_MODEL_NAME_SIZE);
+    if (secret != NULL)
+        memcpy(secret, m->channel_secret, MESHCORE_MODEL_CHANNEL_SECRET);
+    if (slot != NULL)
+        *slot = m->channel_slot;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_channel_result(meshcore_model_t *m, bool added, size_t *conversation)
+{
+    if (!writable(m) || m->channel_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    /* The conversation may have been filled meanwhile: then it fails. */
+    size_t index = m->conversation_count;
+    if (added && (m->conversation_count >= MESHCORE_MODEL_MAX_CONVERSATIONS ||
+                  meshcore_model_find_channel(m, m->channel_secret, NULL)))
+        added = false;
+    if (added) {
+        meshcore_conversation_t *c = &m->conversations[index];
+        memset(c, 0, sizeof(*c));
+        c->type = MESHCORE_CONVERSATION_CHANNEL;
+        memcpy(c->name, m->channel_name, sizeof(c->name));
+        c->channel = m->channel_slot;
+        c->has_secret = true;
+        memcpy(c->secret, m->channel_secret, MESHCORE_MODEL_CHANNEL_SECRET);
+        c->activity = ++m->activity_counter; /* newest: first in the list */
+        ++m->conversation_count;
+        if (m->has_channels && m->channels < UINT8_MAX)
+            ++m->channels;
+        if (conversation != NULL)
+            *conversation = index;
+    }
+    m->channel_state = added ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_set_channel_secret(meshcore_model_t *m, size_t conversation,
+                                       const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET])
+{
+    if (!writable(m) || conversation >= m->conversation_count || !secret_set(secret) ||
+        m->conversations[conversation].type != MESHCORE_CONVERSATION_CHANNEL)
+        return false;
+    size_t other = 0;
+    if (meshcore_model_find_channel(m, secret, &other) && other != conversation)
+        return false;
+    meshcore_conversation_t *c = &m->conversations[conversation];
+    memcpy(c->secret, secret, MESHCORE_MODEL_CHANNEL_SECRET);
+    c->has_secret = true;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_channel_state(const meshcore_model_t *m)
+{
+    return m ? m->channel_state : MESHCORE_ACTION_IDLE;
+}
+
+const meshcore_autoadd_t *meshcore_model_autoadd(const meshcore_model_t *m) { return m ? &m->autoadd : NULL; }
+
+const uint8_t *meshcore_model_self_key(const meshcore_model_t *m)
+{
+    return m != NULL && m->has_self_key ? m->self_key : NULL;
 }
 
 size_t meshcore_model_conversation_count(const meshcore_model_t *m) { return m ? m->conversation_count : 0; }

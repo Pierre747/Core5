@@ -11,8 +11,11 @@
  *   both flash once on success;
  * - the cards count CLIENTS, RÉPÉTEURS and ROOMS and filter the list (touch
  *   the selected card again to see every node, sensors included);
- * - in the body, a status strip for both actions, then the nodes heard,
- *   those that replied to the last discovery first.
+ * - in the body, a status strip for both actions, with MON QR at its right
+ *   end (QR code of this node, meshcore://contact/add, read by the MeshCore
+ *   app), then the nodes heard, those that replied to the last discovery
+ *   first. A node found by Discover is shown by type and key until its
+ *   advert names it; a node auto-add left out reads NON AJOUTÉ.
  *
  * UI thread only. The model is borrowed: bind NULL before it goes away.
  * meshcore_contacts_update() only reads the model (a model listener may call
@@ -25,7 +28,7 @@
 lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace);
 void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model);
 void meshcore_contacts_update(lv_obj_t *contacts);
-/* Closes the advert menu (e.g. when leaving the tab). */
+/* Closes the advert menu and the QR card (e.g. when leaving the tab). */
 void meshcore_contacts_dismiss(lv_obj_t *contacts);
 
 typedef struct {
@@ -34,6 +37,9 @@ typedef struct {
     bool advert_menu;       /* zero-hop / flood menu shown */
     bool animating;         /* a button animation is running */
     meshcore_node_type_t filter; /* MESHCORE_NODE_UNKNOWN: every node */
+    bool share;                  /* QR code card of this node shown */
+    char share_url[256];
+    lv_obj_t *qr_button;         /* MON QR, for tests */
 } meshcore_contacts_snapshot_t;
 bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t *output);
 

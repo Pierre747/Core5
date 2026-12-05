@@ -5,6 +5,7 @@
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_home.h"
 #include "ui/meshcore_workspace.h"
+#include "app/meshcore_channel.h"
 #include "app/meshcore_sim.h"
 #include <stdint.h>
 
@@ -26,6 +27,18 @@ static void run(uint32_t elapsed)
 }
 
 /* Label showing text, whole or cut with dots. */
+static lv_obj_t *find_class(lv_obj_t *root, const lv_obj_class_t *cls)
+{
+    if (lv_obj_check_type(root, cls))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_class(lv_obj_get_child(root, (int32_t)i), cls);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
 static lv_obj_t *find_shown(lv_obj_t *root, const char *text)
 {
     if (lv_obj_check_type(root, &lv_label_class)) {
@@ -128,9 +141,9 @@ static void test_screen(int32_t width, int32_t height)
         CHECK(header_area.x2 < state_area.x1 && header_area.y1 < state_area.y2 && state_area.y1 < header_area.y2);
     else
         CHECK(header_area.y2 <= state_area.y1 || header_area.x2 < state_area.x1);
-    /* The other pages keep an empty, hidden header. */
+    /* Messages has its own header actions (TOUT LU, + CANAL); Home has none. */
     lv_obj_t *messages_page = lv_obj_get_child(lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MESSAGES), 0);
-    CHECK(lv_obj_is_hidden(meshcore_workspace_header(messages_page)));
+    CHECK(meshcore_workspace_header(messages_page) != bar && lv_obj_get_child_count(meshcore_workspace_header(messages_page)) == 2);
 
     /* Cards: node types, as filters. */
     size_t types[3] = {0, 0, 0};
@@ -178,6 +191,29 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(expected, "nœuds à portée directe") && find_shown(contacts, expected));
     run(1000);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating);
+    /* Auto-add: the repeater nobody had heard joins the list, unnamed (a
+     * reply carries no name), then its advert names it. */
+    CHECK(snap.rows == meshcore_model_node_count(&model));
+    CHECK(find_shown(contacts, "Répéteur C0F07F") && find_shown(contacts, "RÉPÉTEUR • nom à la prochaine annonce • à l'instant"));
+    run(MESHCORE_SIM_STRANGER_ADVERT_MS);
+    CHECK(find_shown(contacts, "Relais Moulin") && !find_shown(contacts, "Répéteur C0F07F"));
+
+    /* MON QR: this node's contact link, as the MeshCore app reads it. */
+    CHECK(snap.qr_button != NULL && !lv_obj_has_state(snap.qr_button, LV_STATE_DISABLED));
+    lv_obj_update_layout(nav);
+    check_inside(snap.qr_button, contacts);
+    lv_obj_send_event(snap.qr_button, LV_EVENT_CLICKED, NULL);
+    char url[MESHCORE_SHARE_URL_SIZE];
+    CHECK(meshcore_contact_share_url("T5 Démo", meshcore_model_self_key(&model), MESHCORE_NODE_CHAT, url, sizeof(url)));
+    CHECK(strncmp(url, "meshcore://contact/add?name=T5+D%C3%A9mo&public_key=", 52) == 0 && strstr(url, "&type=1"));
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.share && strcmp(snap.share_url, url) == 0);
+    lv_obj_t *qr = find_class(workspace, &lv_qrcode_class);
+    lv_obj_update_layout(nav);
+    CHECK(qr && lv_qrcode_is_render_valid(qr));
+    check_tree(lv_obj_get_parent(qr));
+    check_inside(lv_obj_get_parent(qr), workspace);
+    meshcore_contacts_dismiss(contacts); /* leaving the tab hides it */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.share);
 
     /* ADVERTISE: a tap is zero-hop. */
     lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL);

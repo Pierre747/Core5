@@ -1,7 +1,9 @@
 /* Messages screen: filters, conversation view, MeshCore byte limits,
  * keyboard, send, acknowledgement, resend by long press, lifetime. */
 #include "ui_test_helpers.h"
+#include "ui/meshcore_channel_sheet.h"
 #include "ui/meshcore_messages.h"
+#include "app/meshcore_channel.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
 #include "app/meshcore_sim.h"
@@ -397,6 +399,203 @@ static void test_screen(int32_t width, int32_t height)
     lv_display_delete(display);
 }
 
+static void click(lv_obj_t *obj)
+{
+    CHECK(obj != NULL);
+    lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL);
+}
+
+/* Clickable ancestor of the label showing text. */
+static lv_obj_t *button_of(lv_obj_t *root, const char *text)
+{
+    lv_obj_t *label = find_text(root, text);
+    CHECK(label != NULL);
+    lv_obj_t *b = lv_obj_get_parent(label);
+    while (b != NULL && !lv_obj_is_clickable(b))
+        b = lv_obj_get_parent(b);
+    return b;
+}
+
+/* Visible text areas under root, in tree order. */
+static void collect_fields(lv_obj_t *root, lv_obj_t **out, int *count)
+{
+    if (lv_obj_is_hidden(root))
+        return;
+    if (lv_obj_check_type(root, &lv_textarea_class)) {
+        if (*count < 4)
+            out[(*count)++] = root;
+        return;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i)
+        collect_fields(lv_obj_get_child(root, (int32_t)i), out, count);
+}
+
+static lv_obj_t *field_of(lv_obj_t *root, int index)
+{
+    lv_obj_t *fields[4] = {NULL};
+    int count = 0;
+    collect_fields(root, fields, &count);
+    return index < count ? fields[index] : NULL;
+}
+
+static void test_channels_and_sharing(int32_t width, int32_t height)
+{
+    lv_display_t *display = lv_display_create(width, height);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    unsigned int timers = timer_count();
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    lv_obj_t *messages = meshcore_navigation_get_messages(nav);
+    lv_obj_t *workspace = lv_obj_get_child(lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MESSAGES), 0);
+    CHECK(nav && messages && workspace);
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 5));
+    CHECK(meshcore_navigation_bind_model(nav, &model));
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    run(1300); /* past the entrance animation */
+    lv_obj_update_layout(nav);
+    meshcore_messages_snapshot_t snap;
+
+    /* TOUT LU: shown while something is unread, gone once all is read. */
+    lv_obj_t *read_all = meshcore_messages_header_button(messages, false);
+    lv_obj_t *add = meshcore_messages_header_button(messages, true);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.read_all && meshcore_model_unread(&model) == 2);
+    check_inside(read_all, workspace);
+    check_inside(add, workspace);
+    click(read_all);
+    run(10);
+    CHECK(meshcore_model_unread(&model) == 0 && meshcore_messages_snapshot(messages, &snap) && !snap.read_all);
+    CHECK(lv_obj_is_hidden(read_all) && !lv_obj_is_hidden(add));
+    lv_obj_update_layout(nav);
+    check_inside(add, workspace);
+
+    /* + CANAL: the four ways; Public is already there. */
+    lv_obj_t *sheet = meshcore_messages_channel_sheet(messages);
+    meshcore_channel_sheet_snapshot_t cs;
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.shown);
+    click(add);
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.shown && cs.step == MESHCORE_CHANNEL_SHEET_CHOOSE);
+    CHECK(!cs.public_offered && find_text(sheet, "Déjà dans ta liste"));
+    lv_obj_update_layout(nav);
+    check_inside(sheet, workspace);
+    check_tree(sheet);
+
+    /* #hashtag: invalid name refused in place, then a valid one joined. */
+    click(button_of(sheet, "#hashtag"));
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.step == MESHCORE_CHANNEL_SHEET_HASHTAG && !cs.keyboard);
+    lv_obj_t *name = field_of(sheet, 0);
+    CHECK(name != NULL && field_of(sheet, 1) == NULL); /* no key field */
+    click(name);
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.keyboard);
+    lv_obj_t *keyboard = find_class(sheet, &lv_keyboard_class);
+    lv_obj_update_layout(nav);
+    check_tree(sheet); /* the form stays above the keyboard */
+    lv_area_t panel_area, keyboard_area;
+    lv_obj_get_coords(lv_obj_get_child(sheet, 0), &panel_area);
+    lv_obj_get_coords(keyboard, &keyboard_area);
+    CHECK(panel_area.y2 <= keyboard_area.y1 + (width < 640 ? 40 : 0));
+    press_key(keyboard, "m");
+    press_key(keyboard, "a");
+    press_key(keyboard, "espace");
+    press_key(keyboard, "x");
+    press_key(keyboard, LV_SYMBOL_NEW_LINE); /* enter: submit */
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.waiting && cs.error[0] != '\0');
+    lv_textarea_set_text(name, "Marmande-47");
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.error[0] == '\0'); /* fixing clears it */
+    click(button_of(sheet, "REJOINDRE"));
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.waiting && !cs.keyboard);
+    run(MESHCORE_SIM_CHANNEL_MS + 20U);
+    run(10);
+    uint8_t secret[MESHCORE_CHANNEL_SECRET_SIZE];
+    size_t index = SIZE_MAX;
+    CHECK(meshcore_channel_hashtag_secret("#marmande-47", secret) && meshcore_model_find_channel(&model, secret, &index));
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.shown);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.open && snap.conversation == index && !snap.share);
+    CHECK(snap.filter == MESHCORE_CONVERSATION_CHANNEL && find_text(meshcore_workspace_stage(workspace), "#marmande-47"));
+    meshcore_messages_close(messages);
+
+    /* Create a private channel: its QR code is shown at once. */
+    click(add);
+    click(button_of(sheet, "Créer un canal privé"));
+    lv_textarea_set_text(field_of(sheet, 0), "Rando du dimanche");
+    click(button_of(sheet, "CRÉER"));
+    run(MESHCORE_SIM_CHANNEL_MS + 20U);
+    run(10);
+    index = conversation_named("Rando du dimanche");
+    const meshcore_conversation_t *c = meshcore_model_conversation(&model, index);
+    CHECK(c != NULL && c->has_secret && meshcore_channel_kind(c->name, c->secret) == MESHCORE_CHANNEL_PRIVATE);
+    char url[MESHCORE_SHARE_URL_SIZE];
+    CHECK(meshcore_channel_share_url(c->name, c->secret, url, sizeof(url)));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.open && snap.share && strcmp(snap.share_url, url) == 0);
+    CHECK(strncmp(url, "meshcore://channel/add?name=Rando+du+dimanche&secret=", 52) == 0);
+    lv_obj_update_layout(nav);
+    lv_obj_t *qr = find_class(workspace, &lv_qrcode_class);
+    CHECK(qr != NULL && lv_qrcode_is_render_valid(qr));
+    check_inside(qr, workspace);
+    click(button_of(workspace, "FERMER"));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.share);
+    meshcore_messages_close(messages);
+
+    /* Join a private channel: bad key, a key already used, a good one. */
+    click(add);
+    click(button_of(sheet, "Rejoindre un canal privé"));
+    name = field_of(sheet, 0);
+    lv_obj_t *key = field_of(sheet, 1);
+    CHECK(name && key && name != key);
+    lv_textarea_set_text(name, "Club");
+    click(name);
+    press_key(find_class(sheet, &lv_keyboard_class), LV_SYMBOL_NEW_LINE); /* enter: next field, hex keys */
+    CHECK(lv_obj_has_state(key, LV_STATE_FOCUSED) && meshcore_channel_sheet_snapshot(sheet, &cs) && cs.keyboard);
+    press_key(keyboard, "a");
+    press_key(keyboard, "f");
+    CHECK(strcmp(lv_textarea_get_text(key), "af") == 0);
+    click(button_of(sheet, "REJOINDRE"));
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.waiting && strstr(cs.error, "Clé invalide"));
+    lv_textarea_set_text(key, "8B3387E9C5CDEA6AC9E5EDBAA115CD72"); /* the public key */
+    click(button_of(sheet, "REJOINDRE"));
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && strstr(cs.error, "déjà dans ta liste"));
+    lv_textarea_set_text(key, "00112233445566778899aabbccddeeff");
+    click(button_of(sheet, "REJOINDRE"));
+    run(MESHCORE_SIM_CHANNEL_MS + 20U);
+    run(10);
+    CHECK(meshcore_channel_parse_secret("00112233445566778899aabbccddeeff", secret));
+    CHECK(meshcore_model_find_channel(&model, secret, &index) && strcmp(meshcore_model_conversation(&model, index)->name, "Club") == 0);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.open && !snap.share); /* joined: nothing to share */
+    meshcore_messages_close(messages);
+
+    /* Long press on a channel: share it by QR code. */
+    lv_obj_t *row = row_of(messages, index);
+    CHECK(row != NULL);
+    lv_obj_send_event(row, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_t *body = meshcore_workspace_body(workspace);
+    lv_obj_t *share_item = button_of(body, LV_SYMBOL_EYE_OPEN "  Partager le canal (QR)");
+    CHECK(!lv_obj_is_hidden(share_item));
+    click(share_item);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.share && !snap.list_menu);
+    CHECK(strcmp(snap.share_url, "meshcore://channel/add?name=Club&secret=00112233445566778899aabbccddeeff") == 0);
+    lv_obj_update_layout(nav);
+    check_tree(lv_obj_get_parent(qr));
+    meshcore_messages_close(messages); /* leaving hides the card */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.share);
+
+    /* Without the radio module: the failure shows in the sheet. */
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
+    click(add);
+    click(button_of(sheet, "#hashtag"));
+    lv_textarea_set_text(field_of(sheet, 0), "secours47");
+    click(button_of(sheet, "REJOINDRE"));
+    run(MESHCORE_SIM_CHANNEL_MS + 20U);
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.shown && !cs.waiting && strstr(cs.error, "Échec"));
+    click(button_of(sheet, "RETOUR"));
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.step == MESHCORE_CHANNEL_SHEET_CHOOSE && cs.error[0] == '\0');
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME)); /* leaving the tab closes it */
+    CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.shown);
+
+    CHECK(meshcore_navigation_bind_model(nav, NULL));
+    lv_obj_delete(nav);
+    CHECK(timer_count() == timers);
+    lv_display_delete(display);
+}
+
 int main(void)
 {
     lv_init();
@@ -404,6 +603,8 @@ int main(void)
     test_status_texts();
     test_screen(1280, 720);
     test_screen(320, 480);
+    test_channels_and_sharing(1280, 720);
+    test_channels_and_sharing(320, 480);
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_deinit();
     puts("Messages: filters, conversation, byte limits, keyboard, send, resend and lifetime passed");

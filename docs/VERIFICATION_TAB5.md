@@ -38,9 +38,21 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       radio doit les remplacer avant de les donner au modèle.
 - [ ] « Supprimer l'historique » : effacement local uniquement, sans effet chez
       les autres ni sur le serveur d'un salon.
-- [ ] DISCOVER : quels types de nœuds répondent vraiment à la requête 0 saut
-      (répéteurs, salons, capteurs, compagnons ?), délai d'écoute adapté,
-      contenu réel des réponses (nom, SNR).
+- [ ] DISCOVER : seuls répéteurs et capteurs devraient répondre (code
+      MeshCore) ; délai d'écoute adapté ; réponses sans nom, nommées à
+      l'annonce suivante.
+- [ ] Ajout automatique : réglage appliqué à la connexion
+      (`CMD_SET_OTHER_PARAMS`, `CMD_SET_AUTOADD_CONFIG`), nœuds trouvés par
+      Discover ajoutés par `CMD_ADD_UPDATE_CONTACT`, sans écraser un réglage
+      voulu ailleurs.
+- [ ] Canaux : `CMD_SET_CHANNEL` dans un emplacement libre ; un canal
+      #hashtag créé ici et le même créé dans l'appli MeshCore communiquent
+      (même clé, même casse du nom) ; un canal privé partagé par QR rejoint
+      depuis un téléphone.
+- [ ] QR codes (contact et canal) lus par l'appli MeshCore à l'écran réel ;
+      taille des modules suffisante.
+- [ ] Générateur aléatoire de l'ESP32-P4 actif quand la clé d'un canal privé
+      est tirée (`esp_fill_random`).
 - [ ] ADVERTISE et ANNONCER : annonce 0 saut reçue par les voisins directs,
       flood relayé par les répéteurs ; « Dernière annonce » à jour.
 - [ ] Animations des boutons Discover / Advertise fluides, sans ralentir le reste.
