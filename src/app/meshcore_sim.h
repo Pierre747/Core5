@@ -37,6 +37,7 @@ typedef enum {
 #define MESHCORE_SIM_CHANNEL_MS 400U    /* until a channel asked by the user is stored by the radio */
 #define MESHCORE_SIM_CONTACT_MS 300U    /* until a contact added by hand is stored by the radio */
 #define MESHCORE_SIM_NAME_MS 250U       /* until a new node name is stored by the radio */
+#define MESHCORE_SIM_REMOVE_MS 300U     /* until a deleted channel or contact leaves the radio */
 #define MESHCORE_SIM_STRANGER_ADVERT_MS 4000U /* after a discovery, the advert of the unknown repeater */
 
 typedef struct {
@@ -67,6 +68,8 @@ typedef struct {
     uint32_t contact_due_ms;
     bool name_pending; /* new node name taken from the model */
     uint32_t name_due_ms;
+    bool remove_pending; /* deleted conversation taken from the model */
+    uint32_t remove_due_ms;
 } meshcore_sim_t;
 
 /* Clears the model (listeners kept) and loads the scenario at clock 0, with
@@ -92,7 +95,8 @@ bool meshcore_sim_set_wall_clock(meshcore_sim_t *sim, uint16_t minutes_of_day);
  * (zero hop assumed). A channel asked by the user is stored
  * MESHCORE_SIM_CHANNEL_MS after it is taken, failed without a radio module;
  * a contact added by hand (scanned QR) likewise after MESHCORE_SIM_CONTACT_MS,
- * a new node name after MESHCORE_SIM_NAME_MS.
+ * a new node name after MESHCORE_SIM_NAME_MS, a deleted channel or contact
+ * after MESHCORE_SIM_REMOVE_MS.
  * This node has a fictional public key, and the channels their keys (the
  * public one, a private one for "Équipe secours"). */
 

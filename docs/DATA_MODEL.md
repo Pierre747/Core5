@@ -158,6 +158,28 @@ plus son identifiant et l'abandonne (`meshcore_model_clear_conversation`).
 Comme un relâchement après un appui long déclenche aussi un `CLICKED` dans
 LVGL, une conversation s'ouvre sur `SHORT_CLICKED`.
 
+### Supprimer la conversation
+
+Le même menu propose ensuite de supprimer la conversation elle-même, avec
+une confirmation qui dit ce qui disparaît :
+
+| Type | Menu | Effet dans le module radio |
+| --- | --- | --- |
+| Canal | Supprimer le canal | emplacement vidé : `CMD_SET_CHANNEL` (index, nom vide, clé nulle) |
+| DM | Retirer le contact | `CMD_REMOVE_CONTACT` avec la clé complète, retrouvée par le fournisseur à partir du préfixe |
+| Room | Retirer la room | idem : la room est un contact du module |
+
+La demande suit le schéma habituel (`meshcore_model_request_remove`, prise,
+`meshcore_model_remove_result`). La conversation, son historique et, pour un
+DM ou une room, le nœud de la liste Contacts ne disparaissent qu'après la
+confirmation du module ; le modèle les retrouve par l'emplacement du canal
+ou la clé du contact, les index ayant pu bouger. Sans module, la demande
+échoue et la conversation reste. Un contact retiré peut revenir par l'ajout
+automatique s'il s'annonce à nouveau ; un canal se rejoint par son nom et sa
+clé, ou son QR code. En 320 × 480, la phrase « Sur cet appareil uniquement »
+du menu est masquée (trois actions) ; la confirmation de l'historique la
+garde.
+
 ### Conversation
 
 Toucher une conversation l'ouvre sur toute la page. La barre CORE5, le menu de

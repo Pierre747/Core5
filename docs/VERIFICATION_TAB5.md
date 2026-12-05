@@ -57,6 +57,9 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       à 15–30 cm sous éclairage intérieur ; contact ajouté par
       `CMD_ADD_UPDATE_CONTACT` visible ensuite dans l'appli ; canal rejoint
       par `CMD_SET_CHANNEL`. Caméra éteinte quand le viseur est fermé.
+- [ ] Suppression : canal vidé par `CMD_SET_CHANNEL` (nom vide, clé nulle)
+      et absent après redémarrage ; DM et room retirés par
+      `CMD_REMOVE_CONTACT`, absents de `CMD_GET_CONTACTS` ensuite.
 - [ ] Nom du nœud : `CMD_SET_ADVERT_NAME` accepté par le C6L, nom relu dans
       SELF_INFO après redémarrage, vu par un autre nœud après ANNONCER ;
       nom de 31 octets avec accents conservé entier.

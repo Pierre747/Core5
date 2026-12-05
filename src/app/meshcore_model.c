@@ -1051,6 +1051,71 @@ bool meshcore_model_name_result(meshcore_model_t *m, bool stored)
     return true;
 }
 
+bool meshcore_model_request_remove(meshcore_model_t *m, size_t conversation)
+{
+    if (!writable(m) || busy(m->remove_state) || conversation >= m->conversation_count)
+        return false;
+    const meshcore_conversation_t *c = &m->conversations[conversation];
+    m->remove_type = c->type;
+    memcpy(m->remove_key, c->key, sizeof(m->remove_key));
+    m->remove_channel = c->channel;
+    m->remove_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_remove(meshcore_model_t *m, meshcore_conversation_type_t *type,
+                                uint8_t key[MESHCORE_MODEL_KEY_PREFIX], uint8_t *channel)
+{
+    if (!writable(m) || m->remove_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->remove_state = MESHCORE_ACTION_RUNNING;
+    if (type != NULL)
+        *type = m->remove_type;
+    if (key != NULL)
+        memcpy(key, m->remove_key, MESHCORE_MODEL_KEY_PREFIX);
+    if (channel != NULL)
+        *channel = m->remove_channel;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_remove_result(meshcore_model_t *m, bool removed)
+{
+    if (!writable(m) || m->remove_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    m->remove_state = removed ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    if (removed) {
+        bool channel = m->remove_type == MESHCORE_CONVERSATION_CHANNEL;
+        for (size_t i = 0; i < m->conversation_count; ++i) {
+            const meshcore_conversation_t *c = &m->conversations[i];
+            if (c->type != m->remove_type ||
+                (channel ? c->channel != m->remove_channel : memcmp(c->key, m->remove_key, sizeof(c->key)) != 0))
+                continue;
+            memmove(&m->conversations[i], &m->conversations[i + 1],
+                    (m->conversation_count - i - 1U) * sizeof(m->conversations[0]));
+            --m->conversation_count;
+            memset(&m->conversations[m->conversation_count], 0, sizeof(m->conversations[0]));
+            break;
+        }
+        size_t n = channel ? MESHCORE_MODEL_MAX_NODES : node_index(m, m->remove_key);
+        if (n < m->node_count) { /* the contact leaves the list too */
+            memmove(&m->nodes[n], &m->nodes[n + 1], (m->node_count - n - 1U) * sizeof(m->nodes[0]));
+            memmove(&m->heard_order[n], &m->heard_order[n + 1], (m->node_count - n - 1U) * sizeof(m->heard_order[0]));
+            --m->node_count;
+            memset(&m->nodes[m->node_count], 0, sizeof(m->nodes[0]));
+            m->heard_order[m->node_count] = 0;
+        }
+    }
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_remove_state(const meshcore_model_t *m)
+{
+    return m ? m->remove_state : MESHCORE_ACTION_IDLE;
+}
+
 meshcore_action_state_t meshcore_model_name_state(const meshcore_model_t *m)
 {
     return m ? m->name_state : MESHCORE_ACTION_IDLE;

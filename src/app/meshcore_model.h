@@ -245,6 +245,10 @@ struct meshcore_model {
     uint8_t channel_slot;
     meshcore_action_state_t contact_state; /* contact being added (scanned QR) */
     meshcore_action_state_t name_state;    /* new name of this node, being set */
+    meshcore_action_state_t remove_state;  /* conversation being deleted */
+    meshcore_conversation_type_t remove_type;
+    uint8_t remove_key[MESHCORE_MODEL_KEY_PREFIX]; /* contact of a DM or room */
+    uint8_t remove_channel;                        /* slot of a channel */
     char name_request[MESHCORE_MODEL_NAME_SIZE];
     char contact_name[MESHCORE_MODEL_NAME_SIZE];
     uint8_t contact_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
@@ -362,6 +366,19 @@ bool meshcore_model_request_name(meshcore_model_t *model, const char *name);
 bool meshcore_model_take_name(meshcore_model_t *model, char name[MESHCORE_MODEL_NAME_SIZE]);
 bool meshcore_model_name_result(meshcore_model_t *model, bool stored);
 meshcore_action_state_t meshcore_model_name_state(const meshcore_model_t *model);
+/* Deletes a conversation for good (long press in Messages):
+ *   channel  → its slot is emptied on the radio (CMD_SET_CHANNEL, empty name,
+ *              zero key);
+ *   DM, room → the contact leaves the radio (CMD_REMOVE_CONTACT, full key
+ *              found by the provider from the prefix) and the node list.
+ * The conversation and its history go only when the radio confirms; it is
+ * found again by its channel slot or contact key, indexes may have moved.
+ * Refused while one is queued or running. */
+bool meshcore_model_request_remove(meshcore_model_t *model, size_t conversation);
+bool meshcore_model_take_remove(meshcore_model_t *model, meshcore_conversation_type_t *type,
+                                uint8_t key[MESHCORE_MODEL_KEY_PREFIX], uint8_t *channel);
+bool meshcore_model_remove_result(meshcore_model_t *model, bool removed);
+meshcore_action_state_t meshcore_model_remove_state(const meshcore_model_t *model);
 /* Key of a channel conversation the provider read from the radio. */
 bool meshcore_model_set_channel_secret(meshcore_model_t *model, size_t conversation,
                                        const uint8_t secret[MESHCORE_MODEL_CHANNEL_SECRET]);

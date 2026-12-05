@@ -26,6 +26,7 @@ typedef struct {
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
     /* Conversation menu over the list (long press on a row), in the body. */
     lv_obj_t *sheet_scrim, *sheet, *sheet_menu, *sheet_hint, *sheet_confirm, *confirm_text, *menu_row, *share_item;
+    lv_obj_t *remove_item, *confirm_title, *confirm_action; /* delete the conversation itself */
     /* Header actions, channel sheet and sharing card (on the workspace). */
     lv_obj_t *read_all, *add_channel, *channels, *share, *scanner;
     lv_obj_t *chat_share; /* QR button in the head of a channel conversation */
@@ -34,7 +35,7 @@ typedef struct {
     meshcore_conversation_type_t filter;
     size_t conversation, rows, bubbles, limit;
     size_t row_menu; /* conversation of the list menu, SIZE_MAX when closed */
-    bool confirming;
+    bool confirming, removing; /* confirmation shown; of a deletion, not of the history */
     uint32_t list_signature, history_signature, last_id, menu_id;
     bool open, compact;
 } messages_t;
@@ -358,7 +359,15 @@ static void close_row_menu(messages_t *s)
         lv_obj_remove_state(s->menu_row, LV_STATE_CHECKED);
     s->menu_row = NULL;
     s->row_menu = SIZE_MAX;
-    s->confirming = false;
+    s->confirming = s->removing = false;
+}
+
+/* Deleting the conversation itself, per type (see meshcore_model_request_remove). */
+static const char *remove_label(meshcore_conversation_type_t type)
+{
+    return type == MESHCORE_CONVERSATION_CHANNEL  ? LV_SYMBOL_CLOSE "  Supprimer le canal"
+           : type == MESHCORE_CONVERSATION_ROOM ? LV_SYMBOL_CLOSE "  Retirer la room"
+                                                : LV_SYMBOL_CLOSE "  Retirer le contact";
 }
 
 static void local_only(const meshcore_conversation_t *c, char *out, size_t size)
@@ -405,6 +414,10 @@ static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
     local_only(c, hint, sizeof(hint));
     lv_label_set_text(s->sheet_hint, hint);
     lv_obj_set_hidden(s->share_item, !(c->type == MESHCORE_CONVERSATION_CHANNEL && c->has_secret));
+    lv_label_set_text(lv_obj_get_child(s->remove_item, 0), remove_label(c->type));
+    lv_obj_set_state(s->remove_item, LV_STATE_DISABLED,
+                     meshcore_model_remove_state(s->model) == MESHCORE_ACTION_QUEUED ||
+                         meshcore_model_remove_state(s->model) == MESHCORE_ACTION_RUNNING);
     lv_obj_set_hidden(s->sheet_menu, false);
     lv_obj_set_hidden(s->sheet_confirm, true);
     lv_obj_set_hidden(s->sheet_scrim, false);
@@ -412,18 +425,40 @@ static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
     place_sheet(s, row);
 }
 
-static void show_confirm(messages_t *s)
+static void show_confirm(messages_t *s, bool remove)
 {
     const meshcore_conversation_t *c = meshcore_model_conversation(s->model, s->row_menu);
     if (c == NULL)
         return;
-    char hint[MESHCORE_MODEL_NAME_SIZE + 96], text[2 * MESHCORE_MODEL_NAME_SIZE + 192];
+    char hint[MESHCORE_MODEL_NAME_SIZE + 96], text[2 * MESHCORE_MODEL_NAME_SIZE + 256];
     local_only(c, hint, sizeof(hint));
-    if (c->count == 0)
+    s->removing = remove;
+    if (remove) {
+        bool channel = c->type == MESHCORE_CONVERSATION_CHANNEL;
+        lv_label_set_text(s->confirm_title, channel ? "Supprimer le canal ?"
+                                            : c->type == MESHCORE_CONVERSATION_ROOM ? "Retirer la room ?"
+                                                                                    : "Retirer le contact ?");
+        lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), channel ? LV_SYMBOL_CLOSE "  Supprimer"
+                                                                          : LV_SYMBOL_CLOSE "  Retirer");
+        if (channel)
+            snprintf(text, sizeof(text),
+                     "« %s » quitte le module radio avec son historique. Pour revenir : son nom et sa clé, ou "
+                     "son QR.",
+                     c->name);
+        else
+            snprintf(text, sizeof(text),
+                     "« %s » quitte les contacts du module radio, avec la conversation. Une nouvelle annonce peut "
+                     "le faire revenir.",
+                     c->name);
+    } else if (c->count == 0)
         snprintf(text, sizeof(text), "« %s » ne contient aucun message.\n%s", c->name, hint);
     else
         snprintf(text, sizeof(text), "« %s » : %u message%s effacé%s de cet appareil.\n%s", c->name,
                  (unsigned int)c->count, c->count > 1 ? "s" : "", c->count > 1 ? "s" : "", hint);
+    if (!remove) {
+        lv_label_set_text(s->confirm_title, "Supprimer l’historique ?");
+        lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), LV_SYMBOL_TRASH "  Effacer");
+    }
     lv_label_set_text(s->confirm_text, text);
     if (s->menu_row != NULL)
         lv_obj_remove_state(s->menu_row, LV_STATE_CHECKED);
@@ -441,7 +476,8 @@ static void row_long_pressed(lv_event_t *e)
     open_row_menu(s, row, (size_t)(uintptr_t)lv_obj_get_user_data(row));
 }
 
-static void clear_asked(lv_event_t *e) { show_confirm(lv_event_get_user_data(e)); }
+static void clear_asked(lv_event_t *e) { show_confirm(lv_event_get_user_data(e), false); }
+static void remove_asked(lv_event_t *e) { show_confirm(lv_event_get_user_data(e), true); }
 
 /* QR code of a channel (meshcore://channel/add), with its key in groups of 4. */
 static void share_channel(messages_t *s, size_t index)
@@ -542,9 +578,13 @@ static void erase_confirmed(lv_event_t *e)
 {
     messages_t *s = lv_event_get_user_data(e);
     size_t index = s->row_menu;
+    bool remove = s->removing;
     close_row_menu(s); /* before the write: the list is rebuilt by it */
-    if (s->model != NULL && !meshcore_model_clear_conversation(s->model, index))
-        LV_LOG_WARN("Conversation history cannot be cleared");
+    if (s->model == NULL)
+        return;
+    /* A deletion leaves the list when the radio confirms it. */
+    if (remove ? !meshcore_model_request_remove(s->model, index) : !meshcore_model_clear_conversation(s->model, index))
+        LV_LOG_WARN("Conversation cannot be %s", remove ? "deleted" : "cleared");
 }
 
 /* ---- Conversation view -------------------------------------------------- */
@@ -1118,7 +1158,7 @@ static lv_obj_t *floating_panel(lv_obj_t *parent)
 static bool build_sheet(messages_t *s, lv_obj_t *body)
 {
     bool c = s->compact;
-    int32_t menu_width = c ? 220 : 300, confirm_width = c ? 250 : 440;
+    int32_t menu_width = c ? 220 : 300, confirm_width = c ? 226 : 440; /* compact: within 96 % of the body */
     s->sheet_scrim = box(body, true);
     s->sheet = floating_panel(body);
     if (s->sheet_scrim == NULL || s->sheet == NULL ||
@@ -1152,9 +1192,21 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
     lv_obj_set_style_bg_color(clear, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
     lv_obj_set_align(lv_obj_get_child(clear, 0), LV_ALIGN_LEFT_MID);
     lv_obj_set_x(lv_obj_get_child(clear, 0), 14);
+    s->remove_item = button(s->sheet_menu, remove_label(MESHCORE_CONVERSATION_CHANNEL), 0xFF9AA6, 0x120C1E, 0);
+    if (s->remove_item == NULL || lv_obj_add_event_cb(s->remove_item, remove_asked, LV_EVENT_CLICKED, s) == NULL)
+        return false;
+    lv_obj_move_to_index(s->remove_item, lv_obj_get_index(clear) + 1);
+    lv_obj_set_size(s->remove_item, menu_width, c ? 40 : 52);
+    lv_obj_set_style_radius(s->remove_item, 8, 0);
+    lv_obj_set_style_bg_color(s->remove_item, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
+    lv_obj_set_align(lv_obj_get_child(s->remove_item, 0), LV_ALIGN_LEFT_MID);
+    lv_obj_set_x(lv_obj_get_child(s->remove_item, 0), 14);
     lv_label_set_long_mode(s->sheet_hint, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(s->sheet_hint, menu_width);
     lv_obj_set_style_pad_all(s->sheet_hint, 6, 0);
+    /* Compact: no room for it under three actions; the history confirmation
+     * says it anyway. */
+    lv_obj_set_hidden(s->sheet_hint, c);
 
     s->sheet_confirm = box(s->sheet, false);
     if (s->sheet_confirm == NULL)
@@ -1165,7 +1217,8 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
     lv_obj_set_hidden(s->sheet_confirm, true);
     lv_obj_t *title = text(s->sheet_confirm, "Supprimer l’historique ?", meshcore_typography_navigation(c ? 320 : 1280),
                            0xF3EFFF);
-    s->confirm_text = text(s->sheet_confirm, "", meshcore_typography_mono(), 0xB4A7C8);
+    s->confirm_title = title;
+    s->confirm_text = text(s->sheet_confirm, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xB4A7C8);
     lv_obj_t *actions = box(s->sheet_confirm, false);
     if (title == NULL || s->confirm_text == NULL || actions == NULL)
         return false;
@@ -1179,6 +1232,7 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
     lv_obj_set_style_pad_top(actions, 4, 0);
     lv_obj_t *cancel = button(actions, "Annuler", 0xE0CDFC, 0x1B1426, 0x514269);
     lv_obj_t *erase = button(actions, LV_SYMBOL_TRASH "  Effacer", 0xFFC3CB, 0x5A1E2C, 0xFF9AA6);
+    s->confirm_action = erase;
     if (cancel == NULL || erase == NULL || lv_obj_add_event_cb(cancel, sheet_cancel, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(erase, erase_confirmed, LV_EVENT_CLICKED, s) == NULL)
         return false;
@@ -1391,6 +1445,7 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->text_limit = s->limit;
     out->list_menu = s->row_menu != SIZE_MAX;
     out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;
+    out->list_remove = out->list_confirm && s->removing;
     out->list_menu_conversation = s->row_menu;
     out->read_all = !lv_obj_is_hidden(s->read_all);
     out->share = meshcore_share_shown(s->share);

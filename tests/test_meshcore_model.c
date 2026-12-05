@@ -1218,6 +1218,35 @@ static void test_autoadd_and_channels(void)
     CHECK(meshcore_model_name_result(&model, false) && meshcore_model_name_state(&model) == MESHCORE_ACTION_FAILED);
     CHECK(strcmp(meshcore_model_self_name(&model), "Poste Marmande") == 0);
 
+    /* Deleting conversations: a channel frees its slot, a DM removes its contact. */
+    meshcore_model_init(&model);
+    uint8_t rk[MESHCORE_MODEL_KEY_PREFIX] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
+    size_t rch = 0, rdm = 0, rtag = 0;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &rch));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Bravo", rk, 0, &rdm));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "#agen", NULL, 3, &rtag));
+    meshcore_node_t rnode = {.type = MESHCORE_NODE_CHAT};
+    memcpy(rnode.key, rk, sizeof(rk));
+    snprintf(rnode.name, sizeof(rnode.name), "Bravo");
+    CHECK(meshcore_model_heard_node(&model, &rnode) && meshcore_model_node_count(&model) == 1);
+    CHECK(!meshcore_model_request_remove(&model, 9) && !meshcore_model_take_remove(&model, NULL, NULL, NULL));
+    CHECK(meshcore_model_request_remove(&model, rtag) && !meshcore_model_request_remove(&model, rdm));
+    meshcore_conversation_type_t rtype = MESHCORE_CONVERSATION_DIRECT;
+    uint8_t rkey[MESHCORE_MODEL_KEY_PREFIX], rslot = 0;
+    CHECK(meshcore_model_take_remove(&model, &rtype, rkey, &rslot) && rtype == MESHCORE_CONVERSATION_CHANNEL && rslot == 3);
+    CHECK(meshcore_model_conversation_count(&model) == 3); /* not before the radio */
+    CHECK(meshcore_model_remove_result(&model, true) && meshcore_model_conversation_count(&model) == 2);
+    CHECK(strcmp(meshcore_model_conversation(&model, 0)->name, "Public") == 0 &&
+          strcmp(meshcore_model_conversation(&model, 1)->name, "Bravo") == 0);
+    CHECK(meshcore_model_request_remove(&model, 1) && meshcore_model_take_remove(&model, &rtype, rkey, NULL));
+    CHECK(rtype == MESHCORE_CONVERSATION_DIRECT && memcmp(rkey, rk, sizeof(rk)) == 0);
+    CHECK(meshcore_model_remove_result(&model, false) && meshcore_model_remove_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(meshcore_model_conversation_count(&model) == 2 && meshcore_model_node_count(&model) == 1);
+    CHECK(meshcore_model_request_remove(&model, 1) && meshcore_model_take_remove(&model, NULL, NULL, NULL));
+    CHECK(meshcore_model_remove_result(&model, true) && meshcore_model_conversation_count(&model) == 1);
+    CHECK(meshcore_model_node_count(&model) == 0 && meshcore_model_find_node(&model, rk) == NULL);
+    CHECK(!meshcore_model_remove_result(&model, true));
+
     /* Simulation: own key, channel keys, a channel added, the unknown
      * repeater found by Discover then named by its advert. */
     meshcore_sim_t sim;
@@ -1251,12 +1280,22 @@ static void test_autoadd_and_channels(void)
     CHECK(meshcore_model_request_name(&model, "Poste Marmande"));
     meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 10U);
     CHECK(meshcore_model_name_state(&model) == MESHCORE_ACTION_IDLE && strcmp(meshcore_model_self_name(&model), "Poste Marmande") == 0);
+    /* A channel deleted, stored by the radio. */
+    size_t count_before = meshcore_model_conversation_count(&model);
+    CHECK(meshcore_model_request_remove(&model, count_before - 1U));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_REMOVE_MS + 10U);
+    CHECK(meshcore_model_remove_state(&model) == MESHCORE_ACTION_IDLE && meshcore_model_conversation_count(&model) == count_before - 1U);
     /* Without the radio module, a channel fails. */
     CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
     memset(priv, 0x43, sizeof(priv));
     CHECK(meshcore_model_request_channel(&model, "Privé", priv));
     meshcore_sim_advance(&sim, MESHCORE_SIM_CHANNEL_MS + 10U);
     CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_FAILED && !meshcore_model_find_channel(&model, priv, NULL));
+    /* Deleting without the radio module fails: the conversation stays. */
+    size_t before_remove = meshcore_model_conversation_count(&model);
+    CHECK(meshcore_model_request_remove(&model, 0));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_REMOVE_MS + 10U);
+    CHECK(meshcore_model_remove_state(&model) == MESHCORE_ACTION_FAILED && meshcore_model_conversation_count(&model) == before_remove);
     /* A new name without the radio module fails too. */
     CHECK(meshcore_model_request_name(&model, "Poste Delta"));
     meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 10U);

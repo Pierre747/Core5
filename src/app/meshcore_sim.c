@@ -349,6 +349,10 @@ static void take_actions(meshcore_sim_t *s)
         s->channel_pending = true;
         s->channel_due_ms = s->clock_ms + MESHCORE_SIM_CHANNEL_MS;
     }
+    if (!s->remove_pending && meshcore_model_take_remove(s->model, NULL, NULL, NULL)) {
+        s->remove_pending = true;
+        s->remove_due_ms = s->clock_ms + MESHCORE_SIM_REMOVE_MS;
+    }
     if (!s->name_pending && meshcore_model_take_name(s->model, NULL)) {
         s->name_pending = true;
         s->name_due_ms = s->clock_ms + MESHCORE_SIM_NAME_MS;
@@ -406,6 +410,10 @@ static void process_actions(meshcore_sim_t *s)
     if (s->contact_pending && due(s->clock_ms, s->contact_due_ms)) {
         s->contact_pending = false;
         meshcore_model_contact_result(s->model, connected(s), s->clock_ms);
+    }
+    if (s->remove_pending && due(s->clock_ms, s->remove_due_ms)) {
+        s->remove_pending = false;
+        meshcore_model_remove_result(s->model, connected(s));
     }
     if (s->name_pending && due(s->clock_ms, s->name_due_ms)) {
         s->name_pending = false;
@@ -720,6 +728,8 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
             step = SIM_MIN(step, until(s->clock_ms, s->contact_due_ms));
         if (s->name_pending)
             step = SIM_MIN(step, until(s->clock_ms, s->name_due_ms));
+        if (s->remove_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->remove_due_ms));
         if (s->stranger_advert)
             step = SIM_MIN(step, until(s->clock_ms, s->stranger_advert_ms));
         if (s->discovery_running) {

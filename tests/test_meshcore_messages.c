@@ -283,6 +283,39 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(find_text(body, "Sur cet appareil uniquement : le serveur du salon garde son historique."));
     meshcore_messages_close(messages); /* leaving the tab dismisses too */
     CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.list_menu);
+
+    /* Deleting a conversation: the room leaves the radio's contacts once
+     * confirmed; Annuler keeps it. */
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_ROOM);
+    size_t salon = conversation_named("Salon Atelier"), total = meshcore_model_conversation_count(&model);
+    lv_obj_send_event(row_of(messages, salon), LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_t *remove = lv_obj_get_parent(find_text(body, LV_SYMBOL_CLOSE "  Retirer la room"));
+    CHECK(remove != NULL && !lv_obj_is_hidden(remove));
+    lv_obj_update_layout(nav);
+    check_inside(sheet, body);
+    lv_obj_send_event(remove, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.list_confirm && snap.list_remove);
+    CHECK(find_text(body, "Retirer la room ?") && find_text(body, LV_SYMBOL_CLOSE "  Retirer"));
+    lv_obj_update_layout(nav);
+    check_inside(sheet, body);
+    lv_obj_send_event(cancel, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_model_remove_state(&model) == MESHCORE_ACTION_IDLE && meshcore_model_conversation_count(&model) == total);
+    lv_obj_send_event(row_of(messages, salon), LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(remove, LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(erase, LV_EVENT_CLICKED, NULL); /* the action button, now "Retirer" */
+    CHECK(meshcore_model_remove_state(&model) == MESHCORE_ACTION_QUEUED && meshcore_model_conversation_count(&model) == total);
+    run(MESHCORE_SIM_REMOVE_MS + 20U);
+    run(10);
+    CHECK(meshcore_model_conversation_count(&model) == total - 1U && conversation_named("Salon Atelier") == SIZE_MAX);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.rows == 0);
+    /* The history confirmation gets its own words back. */
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_CHANNEL);
+    lv_obj_send_event(row_of(messages, conversation_named("Public")), LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(find_text(body, LV_SYMBOL_CLOSE "  Supprimer le canal"));
+    lv_obj_send_event(clear, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.list_confirm && !snap.list_remove);
+    CHECK(find_text(body, "Supprimer l’historique ?") && find_text(body, LV_SYMBOL_TRASH "  Effacer"));
+    meshcore_messages_close(messages);
     meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_DIRECT);
     lv_obj_send_event(row_of(messages, conversation_named("Base Atelier")), LV_EVENT_LONG_PRESSED, NULL);
     CHECK(find_text(body, "Sur cet appareil uniquement : Base Atelier garde ses messages."));

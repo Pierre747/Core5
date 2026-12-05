@@ -2082,6 +2082,8 @@ function placeConvMenu(row) {
   menu.style.left = Math.max(gap, Math.min(left, box.width - mw - gap)) + 'px';
   menu.style.top = Math.max(gap, Math.min(top, box.height - mh - gap)) + 'px';
 }
+let removing = false;
+const CROSS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 function openConvMenu(row) {
   const c = conversations.find(x => x.id === row.dataset.conv); if (!c) return;
   closeConvMenu();
@@ -2089,6 +2091,7 @@ function openConvMenu(row) {
   const menu = el('convmenu');
   menu.innerHTML = (c.type === 'channels' && c.key ? `<button type="button" role="menuitem" data-act="share" class="qrshare">${QR_ICON}Partager le canal (QR)</button>` : '') +
     `<button type="button" role="menuitem" data-act="clear" class="danger">${TRASH_ICON}Supprimer l’historique</button>` +
+    `<button type="button" role="menuitem" data-act="remove" class="danger"${removing ? ' disabled' : ''}>${CROSS_ICON}${{channels:'Supprimer le canal', dm:'Retirer le contact', rooms:'Retirer la room'}[c.type]}</button>` +
     `<div class="hint mono">${localOnly(c)}</div>`;
   el('convscrim').classList.add('open'); menu.classList.add('open');
   placeConvMenu(row);
@@ -2114,6 +2117,27 @@ function convMenuAction(e) {
       `<div class="cactions"><button type="button" data-act="cancel" class="cancel">Annuler</button><button type="button" data-act="erase" class="erase">${TRASH_ICON}Effacer</button></div></div>`;
     placeConvMenu(null);
     el('convmenu').querySelector('.cancel').focus({preventScroll:true});
+  } else if (btn.dataset.act === 'remove') {
+    /* The conversation itself: channel slot emptied, or contact removed from the radio. */
+    convConfirm = true;
+    document.querySelectorAll('.conv.selected').forEach(x => x.classList.remove('selected'));
+    const channel = c.type === 'channels';
+    const title = channel ? 'Supprimer le canal ?' : c.type === 'rooms' ? 'Retirer la room ?' : 'Retirer le contact ?';
+    el('convmenu').innerHTML = `<div class="confirm" role="alertdialog" aria-label="${title}"><div class="ctitle">${title}</div>` +
+      `<div class="ctext mono">${channel ? `« ${esc(c.name)} » quitte le module radio avec son historique. Pour revenir : son nom et sa clé, ou son QR.`
+        : `« ${esc(c.name)} » quitte les contacts du module radio, avec la conversation. Une nouvelle annonce peut le faire revenir.`}</div>` +
+      `<div class="cactions"><button type="button" data-act="cancel" class="cancel">Annuler</button><button type="button" data-act="drop" class="erase">${CROSS_ICON}${channel ? 'Supprimer' : 'Retirer'}</button></div></div>`;
+    placeConvMenu(null);
+    el('convmenu').querySelector('.cancel').focus({preventScroll:true});
+  } else if (btn.dataset.act === 'drop') {
+    closeConvMenu(); removing = true;
+    setTimeout(() => { /* leaves the list when the radio confirms */
+      removing = false;
+      if (moduleState !== 'connected') return;
+      const i = conversations.indexOf(c); if (i >= 0) conversations.splice(i, 1);
+      if (c.type !== 'channels') { const n = nodes.findIndex(x => x.name === c.name); if (n >= 0) nodes.splice(n, 1); }
+      if (active === 'messages' && !openId) { renderList(); refreshCards(); }
+    }, 300);
   } else if (btn.dataset.act === 'cancel') {
     closeConvMenu();
   } else if (btn.dataset.act === 'erase') {
