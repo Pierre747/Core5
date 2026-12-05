@@ -24,7 +24,10 @@ void meshcore_messages_bind_model(lv_obj_t *messages, meshcore_model_t *model);
 /* Redraws what changed in the model (list, open conversation). */
 void meshcore_messages_update(lv_obj_t *messages);
 void meshcore_messages_set_filter(lv_obj_t *messages, meshcore_conversation_type_t type);
-/* Opens a conversation (marks it as read) or returns to the list. */
+/* Opens a conversation (marks it as read) or returns to the list (which
+ * also dismisses the conversation menu). A long press on a list row offers
+ * "Supprimer l'historique", confirmed before anything is erased; this only
+ * erases this device's copy (see meshcore_model_clear_conversation). */
 bool meshcore_messages_open(lv_obj_t *messages, size_t conversation);
 void meshcore_messages_close(lv_obj_t *messages);
 
@@ -38,6 +41,9 @@ typedef struct {
     bool menu;                 /* Renvoyer menu shown */
     uint32_t menu_message;     /* message the menu acts on */
     size_t text_limit;         /* bytes allowed in the input box */
+    bool list_menu;            /* conversation menu shown over the list */
+    bool list_confirm;         /* ... at its "Supprimer l'historique ?" step */
+    size_t list_menu_conversation;
 } meshcore_messages_snapshot_t;
 bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t *output);
 

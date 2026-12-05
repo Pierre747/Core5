@@ -88,6 +88,21 @@ filtres : un toucher affiche sous eux la liste des conversations de ce type (DM
 au départ), de la plus récente à la plus ancienne, avec l'aperçu du dernier
 message, son heure et une pastille de non-lus.
 
+### Supprimer l'historique
+
+Un appui long sur une conversation de la liste (canal, DM ou salon) propose
+« Supprimer l'historique ». Une confirmation suit (« Annuler » ou « Effacer »)
+avec le nombre de messages concernés. Un toucher hors du menu, un changement de
+filtre ou d'onglet le referme sans rien effacer. L'effacement ne touche que cet
+appareil, comme le rappellent le menu et la confirmation : MeshCore ne peut rien
+effacer chez les autres membres, ni sur le serveur d'un salon. La conversation
+reste listée, avec « Aucun message » et un compteur de non-lus remis à zéro. Un
+message encore en cours d'envoi est aussi effacé : le fournisseur ne retrouve
+plus son identifiant et l'abandonne (`meshcore_model_clear_conversation`).
+
+Comme un relâchement après un appui long déclenche aussi un `CLICKED` dans
+LVGL, une conversation s'ouvre sur `SHORT_CLICKED`.
+
 ### Conversation
 
 Toucher une conversation l'ouvre sur toute la page. La barre CORE5, le menu de

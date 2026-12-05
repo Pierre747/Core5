@@ -27,10 +27,14 @@ typedef struct {
     lv_obj_t *workspace, *list;
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
+    /* Conversation menu over the list (long press on a row), in the body. */
+    lv_obj_t *sheet_scrim, *sheet, *sheet_menu, *sheet_hint, *sheet_confirm, *confirm_text, *menu_row;
     meshcore_model_t *model; /* borrowed */
     lv_timer_t *read_timer;  /* deferred "mark as read" (never from a listener) */
     meshcore_conversation_type_t filter;
     size_t conversation, rows, bubbles, limit;
+    size_t row_menu; /* conversation of the list menu, SIZE_MAX when closed */
+    bool confirming;
     uint32_t list_signature, history_signature, last_id, menu_id;
     bool open, upper, compact;
 } messages_t;
@@ -220,6 +224,7 @@ static uint32_t now_of(const meshcore_model_t *m)
 /* ---- Conversation list -------------------------------------------------- */
 
 static void open_clicked(lv_event_t *e);
+static void row_long_pressed(lv_event_t *e);
 
 static size_t sorted(const messages_t *s, size_t order[MESHCORE_MODEL_MAX_CONVERSATIONS])
 {
@@ -264,8 +269,13 @@ static bool add_row(messages_t *s, size_t index, const char *when)
     lv_obj_set_style_border_color(row, lv_color_hex(0x251D33), 0);
     lv_obj_set_style_bg_color(row, lv_color_hex(0x9950FF), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(row, 38, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x9950FF), LV_STATE_CHECKED);
+    lv_obj_set_style_bg_opa(row, 46, LV_STATE_CHECKED);
     lv_obj_set_user_data(row, (void *)(uintptr_t)index);
-    if (lv_obj_add_event_cb(row, open_clicked, LV_EVENT_CLICKED, s) == NULL)
+    /* Short tap opens; long press opens the conversation menu. CLICKED would
+     * also follow a long press, hence SHORT_CLICKED. */
+    if (lv_obj_add_event_cb(row, open_clicked, LV_EVENT_SHORT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(row, row_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
         return false;
 
     lv_obj_t *avatar = box(row, false);
@@ -352,6 +362,8 @@ static void build_list(messages_t *s, bool force)
     if (!force && h == s->list_signature)
         return;
     s->list_signature = h;
+    if (s->menu_row != NULL) /* about to be deleted; the menu itself stays */
+        s->menu_row = NULL;
     lv_obj_clean(s->list);
     s->rows = 0;
     for (size_t k = 0; k < n; ++k)
@@ -371,6 +383,115 @@ static void build_list(messages_t *s, bool force)
         lv_obj_set_width(label, lv_pct(100));
         lv_obj_set_style_pad_all(label, s->compact ? 8 : 18, 0);
     }
+}
+
+/* ---- Conversation menu: "Supprimer l'historique" -------------------------
+ * Long press on a row, then a confirmation. Local only: MeshCore cannot
+ * erase anything on other devices, nor on a room server. */
+
+static void close_row_menu(messages_t *s)
+{
+    if (s->sheet == NULL || s->row_menu == SIZE_MAX)
+        return;
+    lv_obj_set_hidden(s->sheet, true);
+    lv_obj_set_hidden(s->sheet_scrim, true);
+    if (s->menu_row != NULL)
+        lv_obj_remove_state(s->menu_row, LV_STATE_CHECKED);
+    s->menu_row = NULL;
+    s->row_menu = SIZE_MAX;
+    s->confirming = false;
+}
+
+static void local_only(const meshcore_conversation_t *c, char *out, size_t size)
+{
+    if (c->type == MESHCORE_CONVERSATION_DIRECT)
+        snprintf(out, size, "Sur cet appareil uniquement : %s garde ses messages.", c->name);
+    else if (c->type == MESHCORE_CONVERSATION_ROOM)
+        snprintf(out, size, "Sur cet appareil uniquement : le serveur du salon garde son historique.");
+    else
+        snprintf(out, size, "Sur cet appareil uniquement : les autres membres gardent leurs messages.");
+}
+
+/* Places the sheet inside the body: next to the row, or centered. */
+static void place_sheet(messages_t *s, lv_obj_t *row)
+{
+    lv_obj_t *body = lv_obj_get_parent(s->list);
+    lv_obj_update_layout(body);
+    lv_area_t b, r;
+    lv_obj_get_coords(body, &b);
+    int32_t bw = lv_area_get_width(&b), bh = lv_area_get_height(&b);
+    int32_t w = lv_obj_get_width(s->sheet), h = lv_obj_get_height(s->sheet), gap = 8;
+    int32_t left = (bw - w) / 2, top = (bh - h) / 2;
+    if (row != NULL) {
+        lv_obj_get_coords(row, &r);
+        top = r.y2 - b.y1 + gap;
+        if (top + h > bh - gap)
+            top = r.y1 - b.y1 - h - gap;
+        left = r.x2 - b.x1 - w - (s->compact ? 6 : 24);
+    }
+    lv_obj_set_pos(s->sheet, LV_MAX(gap, LV_MIN(left, bw - w - gap)), LV_MAX(gap, LV_MIN(top, bh - h - gap)));
+}
+
+static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
+{
+    const meshcore_conversation_t *c = meshcore_model_conversation(s->model, index);
+    if (c == NULL || s->sheet == NULL || s->open)
+        return;
+    close_row_menu(s);
+    s->row_menu = index;
+    s->menu_row = row;
+    if (row != NULL)
+        lv_obj_add_state(row, LV_STATE_CHECKED);
+    char hint[MESHCORE_MODEL_NAME_SIZE + 96];
+    local_only(c, hint, sizeof(hint));
+    lv_label_set_text(s->sheet_hint, hint);
+    lv_obj_set_hidden(s->sheet_menu, false);
+    lv_obj_set_hidden(s->sheet_confirm, true);
+    lv_obj_set_hidden(s->sheet_scrim, false);
+    lv_obj_set_hidden(s->sheet, false);
+    place_sheet(s, row);
+}
+
+static void show_confirm(messages_t *s)
+{
+    const meshcore_conversation_t *c = meshcore_model_conversation(s->model, s->row_menu);
+    if (c == NULL)
+        return;
+    char hint[MESHCORE_MODEL_NAME_SIZE + 96], text[2 * MESHCORE_MODEL_NAME_SIZE + 192];
+    local_only(c, hint, sizeof(hint));
+    if (c->count == 0)
+        snprintf(text, sizeof(text), "« %s » ne contient aucun message.\n%s", c->name, hint);
+    else
+        snprintf(text, sizeof(text), "« %s » : %u message%s effacé%s de cet appareil.\n%s", c->name,
+                 (unsigned int)c->count, c->count > 1 ? "s" : "", c->count > 1 ? "s" : "", hint);
+    lv_label_set_text(s->confirm_text, text);
+    if (s->menu_row != NULL)
+        lv_obj_remove_state(s->menu_row, LV_STATE_CHECKED);
+    s->menu_row = NULL;
+    s->confirming = true;
+    lv_obj_set_hidden(s->sheet_menu, true);
+    lv_obj_set_hidden(s->sheet_confirm, false);
+    place_sheet(s, NULL);
+}
+
+static void row_long_pressed(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    lv_obj_t *row = lv_event_get_current_target(e);
+    open_row_menu(s, row, (size_t)(uintptr_t)lv_obj_get_user_data(row));
+}
+
+static void clear_asked(lv_event_t *e) { show_confirm(lv_event_get_user_data(e)); }
+static void sheet_cancel(lv_event_t *e) { close_row_menu(lv_event_get_user_data(e)); }
+static void list_scrolled(lv_event_t *e) { close_row_menu(lv_event_get_user_data(e)); }
+
+static void erase_confirmed(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    size_t index = s->row_menu;
+    close_row_menu(s); /* before the write: the list is rebuilt by it */
+    if (s->model != NULL && !meshcore_model_clear_conversation(s->model, index))
+        LV_LOG_WARN("Conversation history cannot be cleared");
 }
 
 /* ---- Conversation view -------------------------------------------------- */
@@ -937,6 +1058,93 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     return true;
 }
 
+/* Floating panel over the list: the menu, then the confirmation. */
+static lv_obj_t *floating_panel(lv_obj_t *parent)
+{
+    lv_obj_t *p = box(parent, false);
+    if (p == NULL)
+        return NULL;
+    lv_obj_set_size(p, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(p, 6, 0);
+    lv_obj_set_style_radius(p, 12, 0);
+    lv_obj_set_style_border_width(p, 1, 0);
+    lv_obj_set_style_border_color(p, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_style_bg_color(p, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(p, 245, 0);
+    lv_obj_set_style_shadow_width(p, 24, 0);
+    lv_obj_set_style_shadow_color(p, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_shadow_opa(p, 150, 0);
+    lv_obj_set_hidden(p, true);
+    return p;
+}
+
+static bool build_sheet(messages_t *s, lv_obj_t *body)
+{
+    bool c = s->compact;
+    int32_t menu_width = c ? 220 : 300, confirm_width = c ? 250 : 440;
+    s->sheet_scrim = box(body, true);
+    s->sheet = floating_panel(body);
+    if (s->sheet_scrim == NULL || s->sheet == NULL ||
+        lv_obj_add_event_cb(s->sheet_scrim, sheet_cancel, LV_EVENT_PRESSED, s) == NULL)
+        return false;
+    lv_obj_set_size(s->sheet_scrim, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(s->sheet_scrim, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s->sheet_scrim, 90, 0);
+    lv_obj_set_hidden(s->sheet_scrim, true);
+    lv_obj_set_style_max_width(s->sheet, lv_pct(96), 0);
+
+    s->sheet_menu = box(s->sheet, false);
+    if (s->sheet_menu == NULL)
+        return false;
+    lv_obj_set_size(s->sheet_menu, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    column(s->sheet_menu, 4);
+    lv_obj_t *clear = button(s->sheet_menu, LV_SYMBOL_TRASH "  Supprimer l’historique", 0xFF9AA6, 0x120C1E, 0);
+    s->sheet_hint = text(s->sheet_menu, "", meshcore_typography_mono(), 0x7F7598);
+    if (clear == NULL || s->sheet_hint == NULL || lv_obj_add_event_cb(clear, clear_asked, LV_EVENT_CLICKED, s) == NULL)
+        return false;
+    lv_obj_set_size(clear, menu_width, c ? 40 : 52);
+    lv_obj_set_style_radius(clear, 8, 0);
+    lv_obj_set_style_bg_color(clear, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
+    lv_obj_set_align(lv_obj_get_child(clear, 0), LV_ALIGN_LEFT_MID);
+    lv_obj_set_x(lv_obj_get_child(clear, 0), 14);
+    lv_label_set_long_mode(s->sheet_hint, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->sheet_hint, menu_width);
+    lv_obj_set_style_pad_all(s->sheet_hint, 6, 0);
+
+    s->sheet_confirm = box(s->sheet, false);
+    if (s->sheet_confirm == NULL)
+        return false;
+    lv_obj_set_size(s->sheet_confirm, confirm_width, LV_SIZE_CONTENT);
+    column(s->sheet_confirm, c ? 6 : 12);
+    lv_obj_set_style_pad_all(s->sheet_confirm, c ? 6 : 14, 0);
+    lv_obj_set_hidden(s->sheet_confirm, true);
+    lv_obj_t *title = text(s->sheet_confirm, "Supprimer l’historique ?", meshcore_typography_navigation(c ? 320 : 1280),
+                           0xF3EFFF);
+    s->confirm_text = text(s->sheet_confirm, "", meshcore_typography_mono(), 0xB4A7C8);
+    lv_obj_t *actions = box(s->sheet_confirm, false);
+    if (title == NULL || s->confirm_text == NULL || actions == NULL)
+        return false;
+    lv_label_set_long_mode(s->confirm_text, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->confirm_text, lv_pct(100));
+    lv_obj_set_style_text_line_space(s->confirm_text, 4, 0);
+    lv_obj_set_size(actions, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(actions, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(actions, 10, 0);
+    lv_obj_set_style_pad_top(actions, 4, 0);
+    lv_obj_t *cancel = button(actions, "Annuler", 0xE0CDFC, 0x1B1426, 0x514269);
+    lv_obj_t *erase = button(actions, LV_SYMBOL_TRASH "  Effacer", 0xFFC3CB, 0x5A1E2C, 0xFF9AA6);
+    if (cancel == NULL || erase == NULL || lv_obj_add_event_cb(cancel, sheet_cancel, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(erase, erase_confirmed, LV_EVENT_CLICKED, s) == NULL)
+        return false;
+    lv_obj_set_size(cancel, LV_SIZE_CONTENT, c ? 38 : 48);
+    lv_obj_set_size(erase, LV_SIZE_CONTENT, c ? 38 : 48);
+    lv_obj_set_style_pad_hor(cancel, c ? 10 : 22, 0);
+    lv_obj_set_style_pad_hor(erase, c ? 10 : 22, 0);
+    lv_obj_set_style_bg_color(erase, lv_color_hex(0x7A2A3C), LV_STATE_PRESSED);
+    return true;
+}
+
 lv_obj_t *meshcore_messages_create(lv_obj_t *workspace)
 {
     lv_obj_t *body = meshcore_workspace_body(workspace), *stage = meshcore_workspace_stage(workspace);
@@ -947,6 +1155,7 @@ lv_obj_t *meshcore_messages_create(lv_obj_t *workspace)
         return NULL;
     s->workspace = workspace;
     s->filter = MESHCORE_CONVERSATION_DIRECT;
+    s->row_menu = SIZE_MAX;
     s->compact = meshcore_ui_compact(workspace);
     s->read_timer = lv_timer_create(read_later, 1, s);
     if (s->read_timer == NULL || lv_obj_add_event_cb(workspace, workspace_deleted, LV_EVENT_DELETE, s) == NULL) {
@@ -968,6 +1177,8 @@ lv_obj_t *meshcore_messages_create(lv_obj_t *workspace)
     lv_obj_set_style_bg_color(s->list, lv_color_hex(0x08080F), 0);
     lv_obj_set_style_bg_opa(s->list, 110, 0);
     lv_obj_set_style_pad_top(s->list, 4, 0);
+    if (lv_obj_add_event_cb(s->list, list_scrolled, LV_EVENT_SCROLL_BEGIN, s) == NULL || !build_sheet(s, body))
+        goto fail;
     for (unsigned int i = 0; i < 3; ++i) {
         lv_obj_t *card = meshcore_workspace_card(workspace, i);
         if (card == NULL || lv_obj_add_event_cb(card, card_clicked, LV_EVENT_CLICKED, s) == NULL)
@@ -986,6 +1197,11 @@ fail:
         lv_obj_delete(s->list);
         s->list = NULL;
     }
+    if (s->sheet_scrim != NULL)
+        lv_obj_delete(s->sheet_scrim);
+    if (s->sheet != NULL)
+        lv_obj_delete(s->sheet);
+    s->sheet_scrim = s->sheet = NULL;
     if (s->chat != NULL) {
         lv_obj_delete(s->chat);
         s->chat = NULL;
@@ -1033,6 +1249,7 @@ void meshcore_messages_set_filter(lv_obj_t *messages, meshcore_conversation_type
     messages_t *s = state(messages);
     if (s == NULL || (unsigned int)type > MESHCORE_CONVERSATION_ROOM)
         return;
+    close_row_menu(s);
     s->filter = type;
     for (int i = 0; i < 3; ++i)
         if (card_types[i] == type)
@@ -1045,6 +1262,7 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
     messages_t *s = state(messages);
     if (s == NULL || meshcore_model_conversation(s->model, conversation) == NULL || s->chat == NULL)
         return false;
+    close_row_menu(s);
     /* Open first: the list is no longer rebuilt, even by the notification
      * that marking as read triggers (the clicked row stays alive). */
     s->open = true;
@@ -1064,6 +1282,8 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
 void meshcore_messages_close(lv_obj_t *messages)
 {
     messages_t *s = state(messages);
+    if (s != NULL)
+        close_row_menu(s); /* closing also dismisses the list menu */
     if (s == NULL || !s->open)
         return;
     close_menu(s);
@@ -1092,5 +1312,8 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->menu = s->menu_id != 0;
     out->menu_message = s->menu_id;
     out->text_limit = s->limit;
+    out->list_menu = s->row_menu != SIZE_MAX;
+    out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;
+    out->list_menu_conversation = s->row_menu;
     return true;
 }

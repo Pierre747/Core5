@@ -1,0 +1,48 @@
+# Vérifications à faire sur le vrai Tab5
+
+Tout a été développé et testé dans le simulateur SDL (1280 × 720 et 320 × 480),
+avec des données fictives. Cette liste reprend ce qui ne peut être confirmé que
+sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
+
+## Affichage et tactile
+
+- [ ] Rendu CORE5 à l'échelle réelle (5 pouces, 1280 × 720) : lisibilité des
+      polices, des lignes d'état mono 11 px et des tics ✓ / ✓✓.
+- [ ] Fluidité : animations de l'accueil, du radar et de l'indicateur du module,
+      défilement de la liste et des conversations.
+- [ ] Tactile : taille des cibles (lignes de 70 px, touches du clavier, boutons
+      de 48 px), précision du doigt sur le clavier AZERTY.
+- [ ] Appui long (400 ms, valeur LVGL) sur une conversation et sur un message
+      non reçu : ni trop court ni trop long. Un glissement doit défiler sans
+      ouvrir de menu.
+- [ ] Le glissement horizontal dans une conversation ne change pas d'onglet.
+
+## Barre d'état
+
+- [ ] Heure de l'appareil (horloge et fuseau).
+- [ ] Wi-Fi : nombre de barres selon le RSSI réel.
+- [ ] Batterie : pourcentage, alerte à 15 %, éclair quand le câble est branché.
+
+## Module radio C6L
+
+- [ ] Indicateur « CONNEXION EN COURS… » puis « MODULE CONNECTÉ » selon l'état
+      réel du lien.
+- [ ] Cartes radio de l'accueil : fréquence, SF, CR et bande passante lues sur
+      le module.
+- [ ] Envoi réel d'un message direct : un tic à la transmission, deux tics à
+      l'accusé, « non reçu » au délai dépassé, puis « Renvoyer ».
+- [ ] Canaux et salons : un tic définitif (« diffusé » / « envoyé au salon »).
+- [ ] Limites en octets : 158 en DM ou salon, 160 − (nom + 2) en canal, lettres
+      accentuées comprises, sans troncature chez le destinataire.
+- [ ] Messages reçus avec retour à la ligne ou caractères de contrôle : le lien
+      radio doit les remplacer avant de les donner au modèle.
+- [ ] « Supprimer l'historique » : effacement local uniquement, sans effet chez
+      les autres ni sur le serveur d'un salon.
+
+## Mémoire
+
+- [ ] Place du modèle (10 conversations × 20 messages, environ 42 Ko) : en PSRAM
+      ou à redimensionner.
+- [ ] Pile de la tâche LVGL suffisante pour l'écran Messages.
+- [ ] Glyphes absents des polices (émojis, autres alphabets) : affichage
+      acceptable ou à traiter.

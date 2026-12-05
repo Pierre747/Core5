@@ -713,6 +713,21 @@ static void test_messages(void)
     CHECK(meshcore_model_set_time(&model, 1000)); /* message ahead of the clock: now */
     CHECK(meshcore_model_message_clock(&model, msg, &hour, &minute, &days) && hour == 0 && minute == 10 && days == 0);
 
+    /* Clearing a conversation: this device only, the conversation stays. */
+    size_t before = meshcore_model_conversation_count(&model);
+    CHECK(meshcore_model_receive_message(&model, room, "Charlie", "à effacer", 1, 6000));
+    CHECK(meshcore_model_unread_of(&model, MESHCORE_CONVERSATION_ROOM) > 0);
+    CHECK(meshcore_model_clear_conversation(&model, room));
+    CHECK(meshcore_model_conversation(&model, room)->count == 0 && meshcore_model_conversation(&model, room)->unread == 0);
+    CHECK(meshcore_model_message(&model, room, 0) == NULL && meshcore_model_conversation_count(&model) == before);
+    CHECK(strcmp(meshcore_model_conversation(&model, room)->name, "Salon") == 0);
+    revision = meshcore_model_revision(&model);
+    CHECK(meshcore_model_clear_conversation(&model, room) && meshcore_model_revision(&model) == revision);
+    CHECK(!meshcore_model_clear_conversation(&model, 99) && !meshcore_model_clear_conversation(NULL, 0));
+    CHECK(meshcore_model_receive_message(&model, room, "Charlie", "après", 1, 6100));
+    CHECK(strcmp(meshcore_model_message(&model, room, 0)->text, "après") == 0);
+    CHECK(meshcore_model_find_message(&model, sent_dm, NULL) != NULL); /* other conversations untouched */
+
     /* Writes from a listener are refused. */
     CHECK(meshcore_model_subscribe(&model, sending_listener, &model));
     CHECK(meshcore_model_mark_read(&model) && !nested_send_result);
@@ -784,6 +799,13 @@ static void test_sim_messages(void)
     CHECK(meshcore_model_send_message(&model, pub, "Bonjour le canal", meshcore_sim_clock(&sim), &id));
     meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
     CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_SENT);
+    /* Clearing while a DM is still on its way: the simulation gives up on it. */
+    CHECK(meshcore_model_send_message(&model, alpha, "Effacé en route", meshcore_sim_clock(&sim), &id));
+    meshcore_sim_advance(&sim, 250);
+    CHECK(meshcore_model_clear_conversation(&model, alpha));
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    CHECK(meshcore_model_find_message(&model, id, NULL) == NULL && sim.outgoing_count == 0);
+    CHECK(meshcore_model_conversation(&model, alpha)->count == 0);
     /* The switch survives a reset. */
     CHECK(meshcore_sim_reset(&sim) && sim.ack_loss);
     meshcore_sim_set_ack_loss(&sim, false);

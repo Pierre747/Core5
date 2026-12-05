@@ -45,6 +45,17 @@ static lv_obj_t *find_bubble(lv_obj_t *root, uint32_t id)
     return NULL;
 }
 
+/* List row of a conversation (rows keep their index as user data). */
+static lv_obj_t *row_of(lv_obj_t *list, size_t conversation)
+{
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
+        lv_obj_t *row = lv_obj_get_child(list, (int32_t)i);
+        if (lv_obj_is_clickable(row) && (size_t)(uintptr_t)lv_obj_get_user_data(row) == conversation)
+            return row;
+    }
+    return NULL;
+}
+
 static size_t conversation_named(const char *name)
 {
     for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i)
@@ -187,8 +198,63 @@ static void test_screen(int32_t width, int32_t height)
     meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_DIRECT);
 
     /* Opening a conversation covers the page and reads it. */
+    /* Long press on a row: "Supprimer l'historique", confirmed, this device only. */
+    lv_obj_t *body = lv_obj_get_parent(messages), *scrim_list = lv_obj_get_child(body, 1);
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_CHANNEL);
+    size_t team = conversation_named("Équipe secours");
+    lv_obj_t *team_row = row_of(messages, team);
+    CHECK(team_row != NULL && meshcore_model_conversation(&model, team)->count == 2);
+    lv_obj_send_event(team_row, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(team_row, LV_EVENT_CLICKED, NULL); /* release after a long press: no opening */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.list_menu && !snap.list_confirm && !snap.open &&
+          snap.list_menu_conversation == team && lv_obj_has_state(team_row, LV_STATE_CHECKED));
+    lv_obj_t *hint = find_text(body, "Sur cet appareil uniquement : les autres membres gardent leurs messages.");
+    CHECK(hint != NULL);
+    lv_obj_t *sheet = lv_obj_get_parent(lv_obj_get_parent(hint));
+    lv_obj_update_layout(nav);
+    check_inside(sheet, body);
+    lv_obj_send_event(scrim_list, LV_EVENT_PRESSED, NULL); /* tap outside cancels */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.list_menu && !lv_obj_has_state(team_row, LV_STATE_CHECKED));
+    CHECK(meshcore_model_conversation(&model, team)->count == 2);
+    lv_obj_t *clear = lv_obj_get_parent(find_text(body, LV_SYMBOL_TRASH "  Supprimer l’historique"));
+    lv_obj_t *cancel = lv_obj_get_parent(find_text(body, "Annuler"));
+    lv_obj_t *erase = lv_obj_get_parent(find_text(body, LV_SYMBOL_TRASH "  Effacer"));
+    CHECK(clear && cancel && erase);
+    lv_obj_send_event(team_row, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(clear, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.list_menu && snap.list_confirm);
+    CHECK(find_text(body, "« Équipe secours » : 2 messages effacés de cet appareil.\n"
+                          "Sur cet appareil uniquement : les autres membres gardent leurs messages."));
+    lv_obj_update_layout(nav);
+    check_inside(sheet, body);
+    lv_obj_send_event(cancel, LV_EVENT_CLICKED, NULL); /* Annuler keeps everything */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.list_menu);
+    CHECK(meshcore_model_conversation(&model, team)->count == 2);
+    lv_obj_send_event(team_row, LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(clear, LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(erase, LV_EVENT_CLICKED, NULL); /* Effacer */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.list_menu && snap.rows == 2);
+    CHECK(meshcore_model_conversation(&model, team)->count == 0 && find_text(row_of(messages, team), "Aucun message"));
+    CHECK(meshcore_model_conversation(&model, conversation_named("Public"))->count == 3); /* others untouched */
+    lv_obj_send_event(row_of(messages, team), LV_EVENT_LONG_PRESSED, NULL);
+    lv_obj_send_event(clear, LV_EVENT_CLICKED, NULL);
+    CHECK(find_text(body, "« Équipe secours » ne contient aucun message.\n"
+                          "Sur cet appareil uniquement : les autres membres gardent leurs messages."));
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_ROOM); /* changing filter dismisses */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.list_menu);
+    lv_obj_send_event(row_of(messages, conversation_named("Salon Atelier")), LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(find_text(body, "Sur cet appareil uniquement : le serveur du salon garde son historique."));
+    meshcore_messages_close(messages); /* leaving the tab dismisses too */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.list_menu);
+    meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_DIRECT);
+    lv_obj_send_event(row_of(messages, conversation_named("Base Atelier")), LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(find_text(body, "Sur cet appareil uniquement : Base Atelier garde ses messages."));
+    lv_obj_send_event(scrim_list, LV_EVENT_PRESSED, NULL);
+
     size_t alpha = conversation_named("Portable Alpha");
-    lv_obj_send_event(lv_obj_get_child(messages, 0), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_child(messages, 0), LV_EVENT_CLICKED, NULL); /* not a tap: nothing */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.open);
+    lv_obj_send_event(lv_obj_get_child(messages, 0), LV_EVENT_SHORT_CLICKED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.open && snap.conversation == alpha && snap.bubbles == 3);
     CHECK(meshcore_workspace_is_staged(workspace) && meshcore_model_unread(&model) == 0);
     CHECK(strcmp(card_value(workspace, 1), "0") == 0);

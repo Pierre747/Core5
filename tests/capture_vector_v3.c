@@ -96,6 +96,19 @@ int main(int argc, char **argv)
     meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_CHANNEL);
     advance(now + 1400);
     save(d, argv[1], "messages-channels");
+    /* Long press on a conversation: menu, then the confirmation. */
+    lv_obj_t *team = find_text(messages, "Équipe secours");
+    CHECK(team);
+    lv_obj_send_event(lv_obj_get_parent(team), LV_EVENT_LONG_PRESSED, NULL);
+    advance(now + 300);
+    save(d, argv[1], "messages-clear-menu");
+    lv_obj_t *body = lv_obj_get_parent(messages);
+    lv_obj_t *clear = find_text(body, LV_SYMBOL_TRASH "  Supprimer l’historique");
+    CHECK(clear);
+    lv_obj_send_event(lv_obj_get_parent(clear), LV_EVENT_CLICKED, NULL);
+    advance(now + 300);
+    save(d, argv[1], "messages-clear-confirm");
+    lv_obj_send_event(lv_obj_get_parent(find_text(body, "Annuler")), LV_EVENT_CLICKED, NULL);
     meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_DIRECT);
     CHECK(meshcore_messages_open(messages, conversation_named(&model, "Portable Alpha")));
     advance(now + 300);

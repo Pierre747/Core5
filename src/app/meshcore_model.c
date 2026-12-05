@@ -648,6 +648,21 @@ bool meshcore_model_mark_conversation_read(meshcore_model_t *m, size_t conversat
     return true;
 }
 
+bool meshcore_model_clear_conversation(meshcore_model_t *m, size_t conversation)
+{
+    if (!writable(m) || conversation >= m->conversation_count)
+        return false;
+    meshcore_conversation_t *c = &m->conversations[conversation];
+    if (c->count != 0 || c->unread != 0) {
+        memset(c->messages, 0, sizeof(c->messages));
+        c->first = 0;
+        c->count = 0;
+        c->unread = 0;
+        notify(m);
+    }
+    return true;
+}
+
 size_t meshcore_model_conversation_count(const meshcore_model_t *m) { return m ? m->conversation_count : 0; }
 
 const meshcore_conversation_t *meshcore_model_conversation(const meshcore_model_t *m, size_t index)

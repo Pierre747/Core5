@@ -261,6 +261,11 @@ bool meshcore_model_message_result(meshcore_model_t *model, uint32_t id, meshcor
  * MeshCore cannot edit or recall a message, so this is the only action. */
 bool meshcore_model_resend_message(meshcore_model_t *model, uint32_t id, uint32_t now_ms);
 bool meshcore_model_mark_conversation_read(meshcore_model_t *model, size_t conversation);
+/* Erases the messages of a conversation on this device only (the other
+ * members, and a room server, keep theirs). The conversation stays listed;
+ * its unread count drops to 0. Messages still being sent are erased too:
+ * the provider then finds no such id and gives up on them. */
+bool meshcore_model_clear_conversation(meshcore_model_t *model, size_t conversation);
 
 /* Readers. Pointers stay valid until the next write. */
 uint32_t meshcore_model_revision(const meshcore_model_t *model);
