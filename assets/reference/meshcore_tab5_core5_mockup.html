@@ -193,7 +193,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .badge{min-width:1.8cqw;height:1.8cqw;padding:0 .5cqw;border-radius:1cqw;background:#9a5dff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:.9cqw}
 .listnote{padding:1.2cqw 1.7cqw;font-size:.8cqw;color:#6f6585;letter-spacing:.06em}
 #chat{display:none;flex:1;min-height:0;flex-direction:column;border:1px solid #292336;background:#08081080;position:relative}
-.workspace.chatmode{padding-top:2.2cqw;padding-bottom:4.3cqw}.workspace.chatmode>:not(#chat){display:none}.workspace.chatmode #chat{display:flex}
+.workspace.chatmode{padding-top:2.2cqw;padding-bottom:4.3cqw}.workspace.chatmode>:not(#chat):not(.overlay){display:none}.workspace.chatmode #chat{display:flex}
 .chathead{display:flex;align-items:center;gap:1.3cqw;padding:1cqw 1.4cqw;border-bottom:1px solid #2f2540;background:#0c0a15cc}
 .back{display:flex;align-items:center;gap:.5cqw;border:1px solid #514269;background:#1b1426;color:#e0cdfc;border-radius:9px;height:3.6cqw;padding:0 1.3cqw;font:500 1.3cqw "Rajdhani","Arial Narrow",sans-serif;cursor:pointer}
 .back:hover{background:#38244e}
@@ -234,6 +234,52 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .enter .hero-title{animation:heroIn .5s ease both}.enter .description{animation:heroIn .65s ease .15s both}.enter .bottom-grid{animation:heroIn .7s ease .48s both}@keyframes heroIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 .bottomline{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;padding:1.2cqw 3cqw;border-top:1px solid #483a5a80;background:#07060b96;color:#786e8d;font-size:.72cqw;letter-spacing:.07em}.bottomline span:last-child{color:#9d87b7}
 .panel.paused *,.panel.paused *::before,.panel.paused *::after{animation-play-state:paused!important}
+
+/* Subtitle: deciphered on opening, then a glitch now and then */
+.description.glitch{color:#c9a8ff;text-shadow:0 0 6px #a66bff88}
+/* Messages header: TOUT LU (only while something is unread) and + CANAL */
+.act.small{width:auto;padding:0 1.6cqw;gap:.8cqw}
+.act.small svg{width:1.7cqw;height:1.7cqw;fill:none;stroke:#d9c4ff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.act.ghost{border-color:#4a3a66;background:#120c1e}
+.convmenu button.qrshare{color:#e0cdfc}
+/* Contacts strip: this node's QR code, discreet at the right end */
+.myqr{margin-left:auto;flex:none;height:2.2cqw;padding:0 1.1cqw;border:1px solid #6f55a0;border-radius:99px;background:#170f24;color:#d9c4ff;font-size:.8cqw;letter-spacing:.14em;cursor:pointer}
+.myqr:hover{background:#2a1c44;border-color:#c99aff}
+.node .name.unnamed{color:#b4a7c8}
+.node .pending{color:#ff9aa6}
+/* Overlays on the workspace: channel sheet and sharing card */
+.overlay{position:absolute;inset:0;z-index:9;display:none;background:#00000096}
+.overlay.open{display:block;animation:menuIn .16s ease-out}
+.chpanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46cqw;display:flex;flex-direction:column;gap:1cqw;padding:1.6cqw;border-radius:14px;border:1px solid #7b4fd0;background:#120c1efa;box-shadow:0 14px 40px #000c}
+.chsheet.typing .chpanel{top:1cqw;transform:translateX(-50%)}
+.chhead{display:flex;align-items:center;justify-content:space-between}
+.chhead b{font:500 1.6cqw "Rajdhani","Arial Narrow",sans-serif;color:#e2ccff;letter-spacing:.14em;font-weight:500}
+.chclose{width:3.2cqw;height:3.2cqw;border:1px solid #4a3a66;border-radius:10px;background:#1b1230;color:#e0cdfc;font-size:1.3cqw;cursor:pointer}
+.chchoice{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:.25cqw;padding:.9cqw 1.4cqw;border:1px solid #2f2540;border-radius:10px;background:#170f24;text-align:left;cursor:pointer;color:inherit}
+.chchoice:hover{border-color:#9a6be8;background:#2a1c44}.chchoice:disabled{opacity:.45;cursor:default;border-color:#2f2540;background:#170f24}
+.chchoice b{font:500 1.55cqw "Rajdhani","Arial Narrow",sans-serif;color:#efe6ff;font-weight:500}
+.chchoice span{grid-column:1;font-size:.82cqw;color:#9d96b3;letter-spacing:.04em}
+.chchoice i{grid-row:1/3;grid-column:2;font-style:normal;color:#9a6be8;font-size:1.4cqw}
+.chform{display:flex;flex-direction:column;gap:.6cqw}
+.chform label{font-size:.78cqw;color:#9d8cbd;letter-spacing:.16em}
+.chform input{height:3.6cqw;border-radius:10px;border:1px solid #514269;background:#0e0a18;color:#f0e8ff;padding:0 1.2cqw;font:500 1.4cqw "Rajdhani","Arial Narrow",sans-serif;outline:none}
+.chform input.hex{font:1.05cqw "IBM Plex Mono",Consolas,monospace;letter-spacing:.06em}
+.chform input:focus{border-color:#b58cf0;box-shadow:0 0 0 2px #9a5dff33}
+.chnote{font-size:.8cqw;line-height:1.5;color:#8a82a0;letter-spacing:.03em}
+.chstatus{font-size:.86cqw;line-height:1.5;color:#c9a8ff;min-height:0}.chstatus.error{color:#ff9aa6}.chstatus:empty{display:none}
+.chbuttons{display:flex;justify-content:flex-end;gap:.8cqw;margin-top:.3cqw}
+.chbtn{height:3.6cqw;padding:0 1.8cqw;border-radius:10px;border:1px solid #4a3a66;background:#1b1230;color:#e0cdfc;font:500 1.3cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.14em;cursor:pointer}
+.chbtn.primary{border-color:#9a6be8;background:#5b31a8;color:#fff}.chbtn:disabled{opacity:.45;cursor:default}
+.chkbd{position:absolute;left:3.6cqw;right:3.6cqw;bottom:2.7cqw}
+.scard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2cqw;padding:2cqw;border-radius:16px;border:1px solid #7b4fd0;background:#120c1e;box-shadow:0 0 40px #9a5dff46}
+.scard .qr{width:18cqw;height:18cqw;border-radius:6px;overflow:hidden;flex:none}
+.scard .qr svg{display:block;width:100%;height:100%}
+.sside{display:flex;flex-direction:column;gap:.9cqw;width:24cqw}
+.sside b{font:500 1.6cqw "Rajdhani","Arial Narrow",sans-serif;color:#e2ccff;letter-spacing:.14em;font-weight:500}
+.sdetail{font-size:.9cqw;color:#efe6ff;line-height:1.5;white-space:pre-line}
+.shint{font-size:.82cqw;color:#9d96b3;line-height:1.5}
+.sside button{align-self:flex-start;height:3.6cqw;padding:0 2.4cqw;border-radius:10px;border:1px solid #9a6be8;background:#1b1230;color:#f0e8ff;font:500 1.3cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.14em;cursor:pointer}
+.sside button:hover{background:#3b2368}
 
 /* Review controls, outside the device */
 .controls{display:flex;flex-direction:column;gap:10px;margin-top:14px;font:12px "IBM Plex Mono",Consolas,monospace;color:#a197ae}
@@ -288,6 +334,9 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
             <form class="composer" id="composer" autocomplete="off"><input id="draft" maxlength="140" placeholder="Écrire un message…" aria-label="Message"><span class="count mono" id="count">0/140</span><button class="send" id="send" disabled>ENVOYER</button></form>
             <div class="keyboard" id="keyboard" aria-label="Clavier"></div>
           </section>
+          <div class="overlay chsheet" id="chsheet" role="dialog" aria-label="Ajouter un canal"><div class="chpanel" id="chpanel"></div><div class="keyboard chkbd" id="chkbd" aria-label="Clavier"></div></div>
+          <div class="overlay" id="qrcard" role="dialog" aria-label="Partage par QR code"><div class="scard"><div class="qr" id="qrImage"></div>
+            <div class="sside"><b id="qrTitle"></b><span class="sdetail mono" id="qrDetail"></span><span class="shint mono" id="qrHint"></span><button type="button" id="qrClose">FERMER</button></div></div></div>
         </main>
       </div>
       <footer class="bottomline mono"><span>MESHCORE TAB5 // MOTION DESIGN STUDY</span><span>DEMO DATA • NO DEVICE CONNECTED</span></footer>
@@ -318,6 +367,1268 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
       <span class="note">Maquette CORE5 • données fictives • reflète la branche dev/core5</span></div>
   </div>
 </div>
+<script>
+/* QR code encoder, vendored from qrcode-terminal 0.12.0 (vendor/QRCode).
+ * ---------------------------------------------------------------------
+ * QRCode for JavaScript
+ * Copyright (c) 2009 Kazuhiko Arase
+ * URL: http://www.d-project.com/
+ * Licensed under the MIT license:
+ * http://www.opensource.org/licenses/mit-license.php
+ * The word "QR Code" is registered trademark of
+ * DENSO WAVE INCORPORATED
+ * http://www.denso-wave.com/qrcode/faqpatent-e.html
+ * ---------------------------------------------------------------------
+ * Modified to work in node for this project (and some refactoring)
+ * ---------------------------------------------------------------------
+ * Kept unchanged inside this wrapper; used for the meshcore:// sharing QR codes. */
+const QRCodeLib = (() => {
+  const defs = {
+'./QRMode':function(module,exports,require){
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+},
+'./QRErrorCorrectLevel':function(module,exports,require){
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+},
+'./QRMaskPattern':function(module,exports,require){
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+},
+'./QRMath':function(module,exports,require){
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+},
+'./QRPolynomial':function(module,exports,require){
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+},
+'./QR8bitByte':function(module,exports,require){
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+},
+'./QRBitBuffer':function(module,exports,require){
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+},
+'./QRRSBlock':function(module,exports,require){
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+},
+'./QRUtil':function(module,exports,require){
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+},
+'./index':function(module,exports,require){
+
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+}
+  };
+  const cache = {};
+  const req = n => { if (cache[n]) return cache[n].exports; const module = {exports:{}}; cache[n] = module; defs[n](module, module.exports, req); return module.exports; };
+  return {QRCode:req('./index'), Level:req('./QRErrorCorrectLevel')};
+})();
+</script>
 <script>
 (() => {
 'use strict';
@@ -370,10 +1681,10 @@ const radarSvg = () => `<svg class="sensor" viewBox="0 0 520 210" preserveAspect
 /* Fictional conversations. Channels broadcast without acknowledgement;
  * direct messages get a delivery acknowledgement; rooms keep history. */
 const conversations = [
-  {id:'pub', type:'channels', name:'Public', avatar:'#', meta:'CANAL PUBLIC • CLÉ PARTAGÉE', unread:0, time:'14:05',
+  {id:'pub', type:'channels', name:'Public', avatar:'#', meta:'CANAL PUBLIC • CLÉ PARTAGÉE', unread:0, time:'14:05', key:'8b3387e9c5cdea6ac9e5edbaa115cd72',
    messages:[{day:'AUJOURD’HUI'},{from:'Relais Crête',text:'Test de portée depuis la crête, quelqu’un me reçoit ?',time:'13:52',info:'2 sauts'},
              {out:true,text:'Reçu 5 sur 5 depuis la vallée.',time:'13:54',info:'diffusé ✓'},{from:'Portable Bravo',text:'Ici aussi, signal faible mais lisible.',time:'14:05',info:'3 sauts'}]},
-  {id:'team', type:'channels', name:'Équipe secours', avatar:'#', meta:'CANAL PRIVÉ • CLÉ PARTAGÉE', unread:0, time:'hier',
+  {id:'team', type:'channels', name:'Équipe secours', avatar:'#', meta:'CANAL PRIVÉ • CLÉ PARTAGÉE', unread:0, time:'hier', key:'c4f1a7d2e98b3056f2a4c7e19d03b8e5',
    messages:[{day:'HIER'},{from:'Base Atelier',text:'Exercice demain 9 h au point de rendez-vous habituel.',time:'18:40',info:'1 saut'},{out:true,text:'Bien noté, je serai là.',time:'18:44',info:'diffusé ✓'}]},
   {id:'alpha', type:'dm', name:'Portable Alpha', avatar:'PA', meta:'MESSAGE DIRECT • 1 SAUT • −92 dBm', unread:2, time:'14:28',
    messages:[{day:'AUJOURD’HUI'},{out:true,text:'Tu es toujours sur le relais de la crête ?',time:'14:12',info:'reçu ✓✓',ok:true},
@@ -391,6 +1702,66 @@ const now = () => { const d = new Date(); return String(d.getHours()).padStart(2
 const lastMessage = c => { for (let i = c.messages.length - 1; i >= 0; i--) if (!c.messages[i].day) return c.messages[i]; return null; };
 let ackLost = false;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---- MeshCore channels and sharing links (same rules as the firmware) ----
+ * public: well-known key; #hashtag: first 16 bytes of SHA-256("#name");
+ * private: 16 random bytes. Links as in MeshCore's docs/qr_codes.md. */
+const PUBLIC_KEY = '8b3387e9c5cdea6ac9e5edbaa115cd72';
+const SELF = {name:'T5 Démo', key:'5e1fa0c3d7b24e98a1c6f03b72d94e5ac08b1f6d2e47a39c5b80d1e6f29a4c7b'};
+const MAX_CONVERSATIONS = 10;
+function sha256(bytes) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const n = Math.ceil((bytes.length + 9) / 64) * 64, m = new Uint8Array(n);
+  m.set(bytes); m[bytes.length] = 0x80;
+  const bits = bytes.length * 8; for (let i = 0; i < 4; i++) m[n - 1 - i] = (bits >>> (8 * i)) & 255;
+  const r = (x, k) => (x >>> k) | (x << (32 - k)), w = new Uint32Array(64);
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (m[o + 4 * i] << 24) | (m[o + 4 * i + 1] << 16) | (m[o + 4 * i + 2] << 8) | m[o + 4 * i + 3];
+    for (let i = 16; i < 64; i++) w[i] = (w[i - 16] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3)) + w[i - 7] + (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10))) >>> 0;
+    let [a, b, c, d, e, f, g, k] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (k + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      k = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, k].forEach((v, i) => { h[i] = (h[i] + v) >>> 0; });
+  }
+  return Uint8Array.from(h.flatMap(v => [v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]));
+}
+const toHex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const hashtagName = s => { const t = s.trim().replace(/^#/, '').toLowerCase(); return /^[a-z0-9-]{1,30}$/.test(t) ? '#' + t : null; };
+const hashtagKey = name => toHex(sha256(new TextEncoder().encode(name)).slice(0, 16));
+const channelKind = c => c.key === PUBLIC_KEY ? 'public' : (c.name.startsWith('#') && hashtagKey(c.name) === c.key ? 'hashtag' : 'private');
+const formEncode = s => Array.from(new TextEncoder().encode(s), b => (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) ||
+  b === 45 || b === 95 || b === 46 || b === 126 ? String.fromCharCode(b) : b === 32 ? '+' : '%' + b.toString(16).toUpperCase().padStart(2, '0')).join('');
+const channelUrl = c => `meshcore://channel/add?name=${formEncode(c.name)}&secret=${c.key}`;
+const contactUrl = () => `meshcore://contact/add?name=${formEncode(SELF.name)}&public_key=${SELF.key}&type=1`;
+/* QR code as SVG: dark modules on a light ground, with the quiet zone. */
+function qrSvg(text) {
+  const q = new QRCodeLib.QRCode(-1, QRCodeLib.Level.M); q.addData(text); q.make();
+  const n = q.getModuleCount(), size = n + 8; let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${size}" height="${size}" fill="#f4f0ff"/><path d="${d}" fill="#120c1e"/></svg>`;
+}
+function showShare(title, url, detail, hint) {
+  el('qrImage').innerHTML = qrSvg(url); el('qrcard').dataset.url = url;
+  el('qrTitle').textContent = title; el('qrDetail').textContent = detail; el('qrHint').textContent = hint;
+  el('qrcard').classList.add('open'); el('qrClose').focus({preventScroll:true});
+}
+function hideShare() { el('qrcard').classList.remove('open'); delete el('qrcard').dataset.url; }
+function shareChannel(c) {
+  const k = c.key.match(/.{4}/g);
+  const hints = {public:'Le canal ouvert à tous, déjà présent sur la plupart des appareils.',
+    hashtag:'Clé tirée du nom : toute personne qui connaît le nom peut lire ce canal.',
+    private:'Qui scanne ce code lit le canal : montre-le seulement aux membres.'};
+  showShare('PARTAGER LE CANAL', channelUrl(c), `${c.name}\nClé :\n${k.slice(0, 4).join(' ')}\n${k.slice(4).join(' ')}`, hints[channelKind(c)]);
+}
+el('qrClose').addEventListener('click', hideShare);
+el('qrcard').addEventListener('click', e => { if (e.target === el('qrcard')) hideShare(); });
 function counts() {
   return {channels: conversations.filter(c => c.type === 'channels').length,
           dm: conversations.filter(c => c.type === 'dm').reduce((n, c) => n + c.unread, 0),
@@ -441,6 +1812,7 @@ function renderList() {
  * Long press or right click on a row, then a confirmation. Erases this
  * device's copy only: MeshCore cannot erase other devices or a room server. */
 let convMenuId = null, convConfirm = false, convPress = null, suppressClick = false;
+const QR_ICON = '<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>';
 const TRASH_ICON = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
 const localOnly = c => c.type === 'dm' ? `Sur cet appareil uniquement : ${esc(c.name)} garde ses messages.`
   : c.type === 'rooms' ? 'Sur cet appareil uniquement : le serveur du salon garde son historique.'
@@ -464,7 +1836,8 @@ function openConvMenu(row) {
   closeConvMenu();
   convMenuId = c.id; convConfirm = false; row.classList.add('selected');
   const menu = el('convmenu');
-  menu.innerHTML = `<button type="button" role="menuitem" data-act="clear" class="danger">${TRASH_ICON}Supprimer l’historique</button>` +
+  menu.innerHTML = (c.type === 'channels' && c.key ? `<button type="button" role="menuitem" data-act="share" class="qrshare">${QR_ICON}Partager le canal (QR)</button>` : '') +
+    `<button type="button" role="menuitem" data-act="clear" class="danger">${TRASH_ICON}Supprimer l’historique</button>` +
     `<div class="hint mono">${localOnly(c)}</div>`;
   el('convscrim').classList.add('open'); menu.classList.add('open');
   placeConvMenu(row);
@@ -479,7 +1852,9 @@ function closeConvMenu() {
 function convMenuAction(e) {
   const btn = e.target.closest('[data-act]'); if (!btn) return;
   const c = conversations.find(x => x.id === convMenuId); if (!c) return;
-  if (btn.dataset.act === 'clear') {
+  if (btn.dataset.act === 'share') {
+    closeConvMenu(); shareChannel(c);
+  } else if (btn.dataset.act === 'clear') {
     const n = c.messages.filter(m => !m.day).length;
     convConfirm = true;
     document.querySelectorAll('.conv.selected').forEach(x => x.classList.remove('selected'));
@@ -496,7 +1871,25 @@ function convMenuAction(e) {
   }
 }
 function refreshCards() {
-  messagesCards().forEach(([, v], i) => { const num = document.querySelectorAll('#cards .metric .num')[i]; if (num) num.firstChild.textContent = v; });
+  if (active === 'messages')
+    messagesCards().forEach(([, v], i) => { const num = document.querySelectorAll('#cards .metric .num')[i]; if (num) num.firstChild.textContent = v; });
+  refreshMessageHead();
+}
+/* Messages header: TOUT LU only while something is unread (local: MeshCore
+ * has no read receipt), + CANAL always. */
+const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+function renderMessageHead() {
+  const head = el('headActions');
+  head.classList.add('on'); head.classList.remove('icons');
+  head.innerHTML = `<button type="button" class="act small ghost" id="readAll" aria-label="Tout marquer comme lu">${CHECK_SVG}<span>TOUT LU</span></button>` +
+    `<button type="button" class="act small" id="newChannel" aria-label="Ajouter un canal">${PLUS_SVG}<span>CANAL</span></button>`;
+  el('readAll').addEventListener('click', () => { conversations.forEach(c => { c.unread = 0; }); refreshCards(); if (!openId) renderList(); });
+  el('newChannel').addEventListener('click', openChannelSheet);
+  refreshMessageHead();
+}
+function refreshMessageHead() {
+  const b = el('readAll'); if (b) b.style.display = conversations.some(c => c.unread > 0) ? '' : 'none'; /* .act sets display */
 }
 function renderHistory(c, keepScroll) {
   const h = el('history'), top = h.scrollTop;
@@ -516,7 +1909,7 @@ function openChat(id) {
   workspace.classList.add('chatmode');
   el('draft').value = ''; updateDraft();
 }
-function closeChat() { leaveChat(); if (active === 'messages') renderList(); }
+function closeChat() { leaveChat(); hideShare(); if (active === 'messages') renderList(); }
 function leaveChat() { closeMenu(); openId = null; workspace.classList.remove('chatmode'); closeKeyboard(); }
 function updateDraft() { const n = el('draft').value.length; el('count').textContent = n + '/140'; el('send').disabled = n === 0; }
 function sendDraft() {
@@ -598,7 +1991,7 @@ hist.addEventListener('contextmenu', e => {
   e.preventDefault(); cancelPress(); openMenu(msgEl);
 });
 document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.contains(e.target) && !e.target.closest('.msg.selected')) closeMenu(); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeChannelSheet(); } });
 /* A touch anywhere outside the conversation menu closes it (the scrim only covers the list). */
 document.addEventListener('pointerdown', e => { if (convMenuId !== null && !e.target.closest('#convmenu')) closeConvMenu(); }, true);
 document.addEventListener('pointerdown', e => { if (el('beaconmenu')?.classList.contains('open') && !e.target.closest('#beaconmenu') && !e.target.closest('#beacon')) closeAdvMenu(); }, true);
@@ -639,17 +2032,148 @@ el('composer').addEventListener('submit', e => { e.preventDefault(); sendDraft()
 el('back').addEventListener('click', closeChat);
 el('history').addEventListener('pointerdown', e => { if (!e.target.closest('.msg.out.failed')) closeKeyboard(); });
 
+/* ---- "Ajouter un canal": Public, #hashtag, join or create a private one ----
+ * The radio stores it in a free slot (CMD_SET_CHANNEL); without the module
+ * it fails in place. A new channel opens; a created one shows its QR code. */
+const sheet = {step:'choose', waiting:false, field:null, digits:false, shift:false};
+const CH_ROWS = {
+  text: [['a','z','e','r','t','y','u','i','o','p'],['q','s','d','f','g','h','j','k','l','m'],['⇧','w','x','c','v','b','n','é','’','⌫'],['⌄','?123','espace','-','↵']],
+  digits: [['1','2','3','4','5','6','7','8','9','0'],['#','-','_','@','&','+','(',')','!','⌫'],['⌄','abc','espace','.','↵']],
+  hex: [['1','2','3','4','5','6','7','8','9','0'],['a','b','c','d','e','f','⌫'],['⌄','↵']]};
+function chStatus(text, error) { const st = el('chstatus'); if (st) { st.textContent = text || ''; st.classList.toggle('error', !!error); } }
+function renderSheet() {
+  const p = el('chpanel'), pubThere = conversations.some(c => c.key === PUBLIC_KEY);
+  const head = t => `<div class="chhead"><b>${t}</b><button type="button" class="chclose" data-ch="close" aria-label="Fermer">✕</button></div>`;
+  if (sheet.step === 'choose') {
+    const choice = (id, title, hint, off) => `<button type="button" class="chchoice" data-ch="${id}"${off ? ' disabled' : ''}><b>${title}</b><span class="mono">${hint}</span><i>›</i></button>`;
+    p.innerHTML = head('AJOUTER UN CANAL') +
+      choice('public', 'Public', pubThere ? 'Déjà dans ta liste' : 'Le canal ouvert à tous', pubThere || sheet.waiting) +
+      choice('hashtag', '#hashtag', 'Par son nom • lisible par qui le connaît', sheet.waiting) +
+      choice('join', 'Rejoindre un canal privé', 'Avec son nom et sa clé de 32 caractères', sheet.waiting) +
+      choice('create', 'Créer un canal privé', 'Clé générée ici, à partager par QR code', sheet.waiting) +
+      `<div class="chstatus mono" id="chstatus"></div>`;
+  } else {
+    const forms = {
+      hashtag: ['CANAL #HASHTAG', '#marmande', 'La clé vient du nom : toute personne qui connaît ce nom peut lire le canal. Lettres, chiffres et tirets, sans espace.', 'REJOINDRE'],
+      join: ['REJOINDRE UN CANAL PRIVÉ', 'Équipe secours', 'La clé est donnée par la personne qui a créé le canal : 32 caractères, chiffres et lettres de a à f.', 'REJOINDRE'],
+      create: ['CRÉER UN CANAL PRIVÉ', 'Mon groupe', 'Une clé secrète est générée sur cet appareil. Partage-la ensuite par QR code avec les membres.', 'CRÉER']};
+    const [title, holder, note, action] = forms[sheet.step];
+    p.innerHTML = head(title) + `<div class="chform"><label class="mono" for="chname">NOM DU CANAL</label><input id="chname" maxlength="31" inputmode="none" autocomplete="off" placeholder="${holder}">` +
+      (sheet.step === 'join' ? `<label class="mono" for="chkey">CLÉ (32 CARACTÈRES HEXA)</label><input id="chkey" class="hex" maxlength="32" inputmode="none" autocomplete="off" placeholder="8b3387e9c5cdea6a…">` : '') +
+      `<div class="chnote mono">${note}</div><div class="chstatus mono" id="chstatus"></div>` +
+      `<div class="chbuttons"><button type="button" class="chbtn" data-ch="back"${sheet.waiting ? ' disabled' : ''}>RETOUR</button><button type="button" class="chbtn primary" data-ch="submit"${sheet.waiting ? ' disabled' : ''}>${action}</button></div></div>`;
+    ['chname', 'chkey'].forEach(id => {
+      const f = el(id); if (!f) return;
+      f.addEventListener('focus', () => chKeyboard(f));
+      f.addEventListener('input', () => { if (id === 'chkey') f.value = f.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 32);
+        else while (new TextEncoder().encode(f.value).length > 31) f.value = f.value.slice(0, -1); /* radio: 31 bytes of name */
+        chStatus(''); });
+      f.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); chEnter(); } });
+    });
+  }
+}
+function chKeyboard(field) {
+  sheet.field = field; sheet.digits = false; sheet.shift = false;
+  el('chsheet').classList.toggle('typing', !!field);
+  el('chkbd').classList.toggle('open', !!field);
+  if (field) renderChKeyboard();
+}
+function renderChKeyboard() {
+  const rows = sheet.field && sheet.field.id === 'chkey' ? CH_ROWS.hex : sheet.digits ? CH_ROWS.digits : CH_ROWS.text;
+  el('chkbd').innerHTML = rows.map(r => `<div class="krow">` + r.map(k => {
+    const cls = k === 'espace' ? 'key space' : ['⇧','⌫','?123','abc','↵','⌄'].includes(k) ? 'key wide action' : 'key';
+    return `<button type="button" class="${cls}" data-key="${k}">${sheet.shift && k.length === 1 ? k.toUpperCase() : k}</button>`;
+  }).join('') + `</div>`).join('');
+}
+el('chkbd').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-key]'), f = sheet.field; if (!b || !f) return; e.preventDefault();
+  const k = b.dataset.key;
+  if (k === '⌫') f.value = f.value.slice(0, -1);
+  else if (k === '⇧') { sheet.shift = !sheet.shift; renderChKeyboard(); return; }
+  else if (k === '?123' || k === 'abc') { sheet.digits = k === '?123'; renderChKeyboard(); return; }
+  else if (k === '⌄') { f.blur(); chKeyboard(null); return; }
+  else if (k === '↵') { chEnter(); return; }
+  else {
+    const add = k === 'espace' ? ' ' : (sheet.shift ? k.toUpperCase() : k);
+    if (f.value.length < Number(f.maxLength)) f.value += add;
+    if (sheet.shift) { sheet.shift = false; renderChKeyboard(); }
+  }
+  f.dispatchEvent(new Event('input'));
+});
+function chEnter() {
+  if (sheet.field && sheet.field.id === 'chname' && el('chkey')) { el('chkey').focus(); return; }
+  chSubmit();
+}
+function openChannelSheet() {
+  closeConvMenu(); hideShare();
+  if (!sheet.waiting) sheet.step = 'choose';
+  renderSheet(); el('chsheet').classList.add('open');
+}
+function closeChannelSheet() { chKeyboard(null); el('chsheet').classList.remove('open'); }
+function chShow(step) { sheet.step = step; chKeyboard(null); renderSheet(); }
+function chSubmit() {
+  if (sheet.waiting) return;
+  const name = (el('chname')?.value || '').trim();
+  if (sheet.step === 'hashtag') {
+    const tag = hashtagName(name);
+    if (!tag) return chStatus('Nom invalide : lettres, chiffres et tirets, sans espace (30 au plus).', true);
+    return chRequest(tag, hashtagKey(tag), 'hashtag');
+  }
+  if (!name) return chStatus('Donne un nom au canal (31 octets au plus).', true);
+  if (sheet.step === 'join') {
+    const key = (el('chkey').value || '').toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(key) || /^0+$/.test(key)) return chStatus('Clé invalide : il faut 32 caractères, de 0 à 9 et de a à f.', true);
+    return chRequest(name, key, 'join');
+  }
+  const bytes = new Uint8Array(16); crypto.getRandomValues(bytes);
+  chRequest(name, toHex(bytes), 'create');
+}
+function chRequest(name, key, how) {
+  if (conversations.some(c => c.key === key)) return chStatus('Ce canal est déjà dans ta liste.', true);
+  if (conversations.length >= MAX_CONVERSATIONS) return chStatus('Liste pleine : 10 conversations au maximum.', true);
+  sheet.waiting = true; chKeyboard(null);
+  const step = sheet.step; renderSheet(); sheet.step = step; chStatus('Ajout au module radio…');
+  setTimeout(() => {
+    sheet.waiting = false;
+    if (moduleState !== 'connected') { renderSheet(); chStatus('Échec : le module radio n’a pas enregistré le canal. Vérifie la connexion.', true); return; }
+    const c = {id:'ch' + (++msgSeq), type:'channels', name, avatar:'#', key, unread:0, time:'', messages:[],
+      meta: key === PUBLIC_KEY ? 'CANAL PUBLIC • CLÉ PARTAGÉE' : how === 'hashtag' ? 'CANAL #HASHTAG • CLÉ TIRÉE DU NOM' : 'CANAL PRIVÉ • CLÉ PARTAGÉE'};
+    conversations.unshift(c);
+    closeChannelSheet();
+    filter = 'channels';
+    if (active === 'messages') { renderList(); refreshCards(); openChat(c.id); if (how === 'create') shareChannel(c); }
+  }, 400);
+}
+el('chpanel').addEventListener('click', e => {
+  const b = e.target.closest('[data-ch]'); if (!b || b.disabled) return;
+  const a = b.dataset.ch;
+  if (a === 'close') closeChannelSheet();
+  else if (a === 'back') chShow('choose');
+  else if (a === 'submit') chSubmit();
+  else if (a === 'public') { sheet.step = 'choose'; chRequest('Public', PUBLIC_KEY, 'public'); }
+  else chShow(a);
+});
+el('chsheet').addEventListener('pointerdown', e => {
+  if (e.target === el('chsheet')) closeChannelSheet();
+  /* A touch on the panel background hides the keyboard; buttons keep it
+   * (moving the panel under the finger would lose their click). */
+  else if (sheet.field && !e.target.closest('input') && !e.target.closest('button') && !e.target.closest('#chkbd')) { sheet.field.blur(); chKeyboard(null); }
+});
+
 const network = [['NŒUDS ENTENDUS · 1 H','4 dont 1 répéteur'],['DERNIER SIGNAL','-103 dBm · 8.5 dB · 1 min'],['MESSAGES NON LUS','2','accent'],['DERNIÈRE ANNONCE','7 min','beaconage']];
 
 /* ---- Contacts: DISCOVER and ADVERTISE ------------------------------------
  * DISCOVER sends a zero-hop discovery request (MeshCore CONTROL packet):
- * nodes in direct range reply (here: repeaters, rooms, sensors). ADVERTISE
+ * repeaters and sensors in direct range reply (companions and room servers
+ * do not), with their key and type but no name. Every node found is added
+ * (auto-add, the firmware default): an unknown one shows by type and key
+ * until its advert names it. ADVERTISE
  * sends this node's advert: tap = zero-hop (protocol default), long press or
  * right click = choice with flood (relayed by repeaters, more airtime). */
 const nodes = [
   {name:'Relais Crête', badge:'R', type:'repeater', kind:'RÉPÉTEUR', rssi:-103, snr:8.5, age:'1 min', replies:true},
   {name:'Portable Alpha', badge:'P', type:'chat', kind:'CLIENT', rssi:-94, snr:6.0, age:'2 min', chat:true},
-  {name:'Salon Atelier', badge:'S', type:'room', kind:'ROOM', rssi:-87, snr:5.2, age:'12 min', replies:true},
+  {name:'Salon Atelier', badge:'S', type:'room', kind:'ROOM', rssi:-87, snr:5.2, age:'12 min'},
   {name:'Portable Bravo', badge:'P', type:'chat', kind:'CLIENT', rssi:-112, snr:1.5, age:'25 min', chat:true},
   {name:'Relais Vallée', badge:'R', type:'repeater', kind:'RÉPÉTEUR', rssi:-108, snr:3.0, age:'1 h', replies:true},
   {name:'Capteur Rivière', badge:'CA', type:'sensor', kind:'CAPTEUR', rssi:-110, snr:2.5, age:'35 min', replies:true},
@@ -685,7 +2209,8 @@ function homeAdvertText() {
 function renderContacts() {
   const lower = el('lower');
   lower.className = 'bottom-grid single';
-  lower.innerHTML = `<section class="module contacts"><div class="cbar"><div class="cstatus mono"><span id="dstat"></span><span id="astat"></span></div></div>` +
+  lower.innerHTML = `<section class="module contacts"><div class="cbar"><div class="cstatus mono"><span id="dstat"></span><span id="astat"></span></div>` +
+    `<button type="button" class="myqr mono" id="myqr" aria-label="Partager mon contact par QR code">MON QR</button></div>` +
     `<div class="nodelist" id="nodelist"></div></section>`;
   /* Header: always visible, next to the radio module state. */
   const head = el('headActions');
@@ -701,6 +2226,8 @@ function renderContacts() {
     `<button type="button" role="menuitem" data-scope="flood"><svg viewBox="0 0 24 24"><path d="M4 7h4l8 10h4M4 17h4l2.5-3M14 10l2-3h4M17 4l3 3-3 3M17 14l3 3-3 3"/></svg>Tout le réseau • flood</button>` +
     `<div class="hint mono">Le flood est relayé par les répéteurs et occupe davantage le canal.</div></div>`);
   const discover = el('discover'), adv = el('beacon');
+  el('myqr').addEventListener('click', () => showShare('MON CONTACT', contactUrl(), `${SELF.name}\nClé ${SELF.key.slice(0, 8)}…${SELF.key.slice(-8)}`,
+    'Scanne ce code avec l’appli MeshCore (ou un autre CORE5) pour m’ajouter en contact.'));
   discover.addEventListener('click', startDiscovery);
   adv.addEventListener('click', () => { if (advSuppress) { advSuppress = false; return; } startAdvert('zero'); });
   adv.addEventListener('contextmenu', e => { e.preventDefault(); cancelAdvPress(); openAdvMenu(); });
@@ -741,20 +2268,25 @@ function refreshContacts() {
     el('dstat').textContent = discoveryText(); el('astat').textContent = advertText();
     el('dstat').classList.toggle('live', discovery.state === 'running'); el('astat').classList.toggle('live', advert.state === 'running');
   }
-  if (active === 'contacts') document.querySelectorAll('#cards .metric').forEach((m, i) => m.classList.toggle('selected', ['chat', 'repeater', 'room'][i] === nodeFilter));
+  if (active === 'contacts') document.querySelectorAll('#cards .metric').forEach((m, i) => {
+    m.classList.toggle('selected', ['chat', 'repeater', 'room'][i] === nodeFilter);
+    const num = m.querySelector('.num'); if (num) num.firstChild.textContent = contactCards()[i][1];
+  });
   el('discover')?.classList.toggle('running', discovery.state === 'running');
   el('beacon')?.classList.toggle('running', advert.state === 'running');
   const list = el('nodelist');
   if (list) {
     const order = nodes.filter(n => !nodeFilter || n.type === nodeFilter).sort((a, b) => {
-      const ra = discovery.replies.get(a.name), rb = discovery.replies.get(b.name);
-      if (!!ra !== !!rb) return ra ? -1 : 1;
-      return ra ? rb - ra : 0;
+      const ra = discovery.replies.get(a), rb = discovery.replies.get(b);
+      if ((ra !== undefined) !== (rb !== undefined)) return ra !== undefined ? -1 : 1;
+      return ra !== undefined ? rb - ra : 0;
     });
     list.innerHTML = order.map(n => {
-      const snr = discovery.replies.get(n.name);
+      const snr = discovery.replies.get(n), when = snr !== undefined ? 'à l’instant' : 'il y a ' + n.age;
+      const shown = n.name || `${{repeater:'Répéteur', sensor:'Capteur', room:'Room', chat:'Client'}[n.type]} ${n.key}`;
+      const info = n.name ? `${n.kind} • ${n.rssi} dBm · ${(snr ?? n.snr).toFixed(1)} dB • ${when}` : `${n.kind} • nom à la prochaine annonce • ${when}`;
       return `<div class="node${snr !== undefined ? ' near' : ''}"><span class="nb${n.chat ? ' chat' : ''}">${n.badge}</span>` +
-        `<div class="who"><span class="name">${esc(n.name)}</span><span class="info mono">${n.kind} • ${n.rssi} dBm · ${(snr ?? n.snr).toFixed(1)} dB • ${snr !== undefined ? 'à l’instant' : 'il y a ' + n.age}</span></div>` +
+        `<div class="who"><span class="name${n.name ? '' : ' unnamed'}">${esc(shown)}</span><span class="info mono">${info}</span></div>` +
         (snr !== undefined ? `<div class="near mono"><b>À PORTÉE</b><span>SNR ${snr.toFixed(1)} dB</span></div>` : '<span></span>') + `</div>`;
     }).join('') + `<div class="listnote mono">${nodeFilter ? {chat:'Clients : compagnons et applications', repeater:'Répéteurs : relaient les paquets du réseau', room:'Rooms : serveurs de salons'}[nodeFilter] + ' • ' : ''}Discover : requête 0 saut, seuls les nœuds à portée directe répondent • données fictives</div>`;
   }
@@ -768,9 +2300,17 @@ function startDiscovery() {
   if (discovery.state === 'running') return;
   discovery.state = 'running'; discovery.replies = new Map();
   discovery.timers.forEach(clearTimeout); discovery.timers = [];
-  nodes.filter(n => n.replies).forEach((n, i) => discovery.timers.push(setTimeout(() => {
-    discovery.replies.set(n.name, Math.round((n.snr + (i % 2 ? -0.4 : 0.6)) * 10) / 10); refreshContacts();
+  const repliers = nodes.filter(n => n.replies && !n.stranger);
+  repliers.forEach((n, i) => discovery.timers.push(setTimeout(() => {
+    discovery.replies.set(n, Math.round((n.snr + (i % 2 ? -0.4 : 0.6)) * 10) / 10); refreshContacts();
   }, 350 * (i + 1))));
+  /* Then a repeater nobody had heard: auto-added, unnamed until its advert. */
+  discovery.timers.push(setTimeout(() => {
+    let s = nodes.find(n => n.stranger);
+    if (!s) { s = {name:'', key:'C0F07F', badge:'R', type:'repeater', kind:'RÉPÉTEUR', rssi:-101, snr:7.0, age:'à l’instant', replies:true, stranger:true}; nodes.push(s); }
+    discovery.replies.set(s, 7.0); refreshContacts();
+    if (!s.name) discovery.timers.push(setTimeout(() => { s.name = 'Relais Moulin'; refreshContacts(); }, 3000 - 350 * (repliers.length + 1) + 4000));
+  }, 350 * (repliers.length + 1)));
   discovery.timers.push(setTimeout(() => { discovery.state = 'done'; refreshContacts(); flash(el('discover')); }, 3000));
   refreshContacts();
 }
@@ -788,7 +2328,8 @@ function show(page) {
   const cardsData = d.list ? messagesCards() : d.contacts ? contactCards() : d.cards;
   el('section').textContent = d.section;
   el('title').textContent = d.title;
-  el('description').textContent = d.desc;
+  decipher(d.desc);
+  hideShare(); closeChannelSheet();
   const cards = el('cards');
   cards.style.setProperty('--count', cardsData.length);
   cards.innerHTML = cardsData.map(([label, value, unit], i) =>
@@ -820,10 +2361,43 @@ function show(page) {
     lower.className = 'bottom-grid single';
     lower.innerHTML = `<section class="module"><div class="placeholder"><strong>${d.title}</strong><span>${d.placeholder}</span></div></section>`;
   }
-  if (page !== 'contacts') { el('headActions').classList.remove('on'); el('headActions').innerHTML = ''; closeAdvMenu(); }
+  if (page === 'messages') renderMessageHead();
+  else if (page !== 'contacts') { el('headActions').classList.remove('on'); el('headActions').innerHTML = ''; }
+  if (page !== 'contacts') closeAdvMenu();
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.page === page)));
   workspace.classList.remove('enter'); void workspace.offsetWidth; workspace.classList.add('enter');
   typeLine(d.breadcrumb);
+}
+/* Subtitle: letters and digits resolve left to right in 0.6 s after the
+ * title, then one to three characters (mostly one) glitch for 60-150 ms
+ * every 0.25-1.4 s. Same timings as the firmware. */
+const NOISE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>$@';
+const scramble = {timer:null, glitch:null, restore:null};
+const noiseChar = () => NOISE[Math.floor(Math.random() * NOISE.length)];
+const scramblable = c => /[A-Z0-9]/.test(c);
+function decipher(text) {
+  clearInterval(scramble.timer); clearTimeout(scramble.glitch); clearTimeout(scramble.restore);
+  const line = el('description'); line.classList.remove('glitch');
+  if (reduced) { line.textContent = text; return; }
+  let elapsed = -150;
+  const step = () => {
+    if (!paused) elapsed += 33;
+    const done = elapsed <= 0 ? 0 : Math.min(text.length, Math.floor(text.length * elapsed / 600));
+    line.textContent = Array.from(text, (c, i) => i < done || !scramblable(c) ? c : noiseChar()).join('');
+    if (done >= text.length) { clearInterval(scramble.timer); glitchLater(text); }
+  };
+  step(); scramble.timer = setInterval(step, 33);
+}
+function glitchLater(text) {
+  scramble.glitch = setTimeout(() => {
+    const line = el('description');
+    if (paused) { glitchLater(text); return; }
+    const chars = Array.from(text), r = Math.random() * 10, count = r < 6 ? 1 : r < 9 ? 2 : 3;
+    for (let k = 0; k < count; k++)
+      for (let tries = 0; tries < 8; tries++) { const i = Math.floor(Math.random() * chars.length); if (scramblable(text[i])) { chars[i] = noiseChar(); break; } }
+    line.textContent = chars.join(''); line.classList.add('glitch');
+    scramble.restore = setTimeout(() => { line.textContent = text; line.classList.remove('glitch'); glitchLater(text); }, 60 + Math.random() * 90);
+  }, 250 + Math.random() * 1150);
 }
 /* SMIL animations ignore CSS animation-play-state: pause them explicitly. */
 function syncSweep() {
@@ -845,8 +2419,10 @@ function fillRadar() {
 const moduleBox = el('module'), moduleText = el('moduleText');
 const labels = {none:'AUCUN MODULE', connecting:'CONNEXION EN COURS…', connected:'MODULE CONNECTÉ', error:'ERREUR MODULE'};
 let moduleTimer = null;
+let moduleState = 'none';
 function setModule(state) {
   clearTimeout(moduleTimer);
+  moduleState = state;
   moduleBox.className = 'module-state ' + state;
   moduleText.textContent = labels[state];
   document.querySelectorAll('[data-module]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.module === state)));
