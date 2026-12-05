@@ -30,6 +30,8 @@ typedef struct {
     /* Header actions, channel sheet and sharing card (on the workspace). */
     lv_obj_t *read_all, *add_channel, *channels, *share, *scanner;
     lv_obj_t *chat_share; /* QR button in the head of a channel conversation */
+    lv_obj_t *login_note; /* room not logged in: what to do, waiting, refusal */
+    bool login, logging;  /* the composer asks the room password; sent */
     meshcore_model_t *model; /* borrowed */
     lv_timer_t *read_timer;  /* deferred "mark as read" (never from a listener) */
     meshcore_conversation_type_t filter;
@@ -780,10 +782,48 @@ static void update_counter(messages_t *s)
     snprintf(count, sizeof(count), "%u/%u", (unsigned int)used, (unsigned int)s->limit);
     if (strcmp(lv_label_get_text(s->count), count) != 0)
         lv_label_set_text(s->count, count);
-    lv_obj_set_style_text_color(s->count, lv_color_hex(used + 10U >= s->limit ? 0xFFC3CB : 0x7F7598), 0);
-    bool empty = used == 0;
+    lv_obj_set_style_text_color(s->count, lv_color_hex(!s->login && used + 10U >= s->limit ? 0xFFC3CB : 0x7F7598), 0);
+    /* Login: an empty password is the guest access; waiting: no resend. */
+    bool empty = s->login ? s->logging : used == 0;
     if (lv_obj_has_state(s->send, LV_STATE_DISABLED) != empty)
         lv_obj_set_state(s->send, LV_STATE_DISABLED, empty);
+}
+
+static void set_login_note(messages_t *s, const char *text, bool refused)
+{
+    lv_label_set_text(s->login_note, text);
+    lv_obj_set_style_text_color(s->login_note, lv_color_hex(refused ? 0xFF9AA6 : 0xC9A8FF), 0);
+}
+
+/* A room not logged in: the composer becomes its login (CMD_SEND_LOGIN). */
+static void apply_login(messages_t *s)
+{
+    const meshcore_conversation_t *c = s->open ? meshcore_model_conversation(s->model, s->conversation) : NULL;
+    bool login = c != NULL && c->type == MESHCORE_CONVERSATION_ROOM && !c->logged_in;
+    if (s->logging && s->model != NULL) {
+        meshcore_action_state_t st = meshcore_model_login_state(s->model);
+        if (st == MESHCORE_ACTION_FAILED || (st == MESHCORE_ACTION_IDLE && login)) {
+            s->logging = false;
+            set_login_note(s, "Connexion refusée : mot de passe incorrect ou salon injoignable.", true);
+            lv_textarea_set_text(s->input, "");
+        } else if (st == MESHCORE_ACTION_IDLE) {
+            s->logging = false;
+        }
+    }
+    if (login != s->login) {
+        s->login = login;
+        lv_textarea_set_text(s->input, "");
+        lv_textarea_set_password_mode(s->input, login);
+        lv_textarea_set_placeholder_text(s->input, login ? "Mot de passe (vide : accès invité)" : "Écrire un message…");
+        lv_label_set_text(lv_obj_get_child(s->send, 0), login ? "CONNEXION" : "ENVOYER");
+        s->limit = login ? MESHCORE_MODEL_PASSWORD_SIZE - 1U : meshcore_model_text_limit(s->model, s->conversation);
+        if (login)
+            set_login_note(s, "Ce salon demande une connexion pour lire et écrire. Saisis son mot de passe, ou "
+                              "laisse vide pour l’accès invité.",
+                           false);
+    }
+    lv_obj_set_hidden(s->login_note, !login);
+    update_counter(s);
 }
 
 /* Trimmed copy of the input; the model validates UTF-8 and the limit again. */
@@ -791,6 +831,14 @@ static void send_now(messages_t *s)
 {
     if (!s->open || s->model == NULL)
         return;
+    if (s->login) { /* the password as typed, spaces included */
+        if (!s->logging && meshcore_model_request_login(s->model, s->conversation, lv_textarea_get_text(s->input))) {
+            s->logging = true;
+            set_login_note(s, "Connexion au salon…", false);
+            update_counter(s);
+        }
+        return;
+    }
     const char *typed = lv_textarea_get_text(s->input);
     while (*typed == ' ')
         ++typed;
@@ -1018,6 +1066,16 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_width(s->meta, lv_pct(100));
     lv_label_set_long_mode(s->name, LV_LABEL_LONG_MODE_DOTS);
     lv_label_set_long_mode(s->meta, LV_LABEL_LONG_MODE_DOTS);
+    s->login_note = text(s->chat, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xC9A8FF);
+    if (s->login_note == NULL)
+        return false;
+    lv_label_set_long_mode(s->login_note, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->login_note, lv_pct(100));
+    lv_obj_set_style_pad_hor(s->login_note, c ? 8 : 24, 0);
+    lv_obj_set_style_pad_ver(s->login_note, c ? 4 : 10, 0);
+    lv_obj_set_style_bg_color(s->login_note, lv_color_hex(0x170F24), 0);
+    lv_obj_set_style_bg_opa(s->login_note, LV_OPA_COVER, 0);
+    lv_obj_set_hidden(s->login_note, true);
     /* Channel conversations: its QR code, one touch away (the pictogram
      * alone in compact). */
     s->chat_share = button(head, c ? "" : "PARTAGER", 0xE0CDFC, 0x1B1426, 0x6F55A0);
@@ -1357,8 +1415,9 @@ void meshcore_messages_update(lv_obj_t *messages)
     if (c == NULL)
         return;
     head_texts(s);
+    apply_login(s);
     size_t limit = meshcore_model_text_limit(s->model, s->conversation);
-    if (limit != s->limit) {
+    if (!s->login && limit != s->limit) {
         s->limit = limit;
         update_counter(s);
     }
@@ -1397,7 +1456,11 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
     meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
     lv_textarea_set_text(s->input, "");
     s->limit = meshcore_model_text_limit(s->model, conversation);
-    update_counter(s);
+    s->login = s->logging = false;
+    lv_textarea_set_password_mode(s->input, false);
+    lv_textarea_set_placeholder_text(s->input, "Écrire un message…");
+    lv_label_set_text(lv_obj_get_child(s->send, 0), "ENVOYER");
+    apply_login(s); /* a room not logged in asks its password first */
     head_texts(s);
     meshcore_workspace_set_staged(s->workspace, true);
     lv_obj_update_layout(s->chat);
@@ -1451,6 +1514,9 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->share = meshcore_share_shown(s->share);
     snprintf(out->share_url, sizeof(out->share_url), "%s", meshcore_share_url(s->share));
     out->chat_share = s->open && !lv_obj_is_hidden(s->chat_share) ? s->chat_share : NULL;
+    out->login = s->open && s->login;
+    out->logging = s->logging;
+    snprintf(out->login_note, sizeof(out->login_note), "%s", out->login ? lv_label_get_text(s->login_note) : "");
     out->scanner = s->scanner;
     return true;
 }

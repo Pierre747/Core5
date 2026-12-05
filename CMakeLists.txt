@@ -164,7 +164,7 @@ add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
     src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_settings.c src/ui/meshcore_ui_common.c
     src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
-    src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_channel_sheet.c
+    src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
     src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c
     src/ui/fonts/meshcore_hero_52.c src/ui/fonts/meshcore_brand_20.c

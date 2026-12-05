@@ -15,6 +15,10 @@
  *   app): PARTAGER in the head of its conversation, or a long press on its
  *   row, "Partager le canal (QR)".
  *
+ * A room not logged in (CMD_SEND_LOGIN) turns the composer into its login:
+ * password field (empty for the guest access), CONNEXION, a line saying what
+ * to do, the wait and a refusal; once logged in it is a normal composer.
+ *
  * MeshCore cannot edit or recall a message once sent, so the only action on
  * a message is Renvoyer, offered by a long press on an own message that was
  * not received (no acknowledgement).
@@ -62,6 +66,8 @@ typedef struct {
     char share_url[256];       /* its link, "" when hidden */
     lv_obj_t *chat_share;      /* PARTAGER in the conversation head, NULL if hidden */
     lv_obj_t *scanner;         /* QR scanner of the channel sheet */
+    bool login, logging;       /* open room asks its password; login sent */
+    char login_note[160];      /* what the room login line says */
 } meshcore_messages_snapshot_t;
 bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t *output);
 /* For tests and captures: the channel sheet, and the header buttons. */

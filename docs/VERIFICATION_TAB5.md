@@ -63,6 +63,14 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       zone déjà en cache, temps de chargement d'une vue complète mesuré
       (au-delà de ~150 ms : chargement en tâche de fond) ; zoom au pincement
       avec `LV_USE_GESTURE_RECOGNITION` (désactivé dans le simulateur).
+- [ ] Fiche d'un nœud : `CMD_SEND_STATUS_REQ` vers un répéteur (réponse
+      RepeaterStats décodée : batterie, temps de service, paquets, bruit) et
+      `CMD_SEND_TELEMETRY_REQ` vers un capteur (LPP : température, humidité,
+      pression, tension) ; délai de réponse réel mesuré, pas de réponse hors
+      de portée signalé.
+- [ ] Salon : `CMD_SEND_LOGIN` avec et sans mot de passe, réponse
+      `PUSH_CODE_LOGIN_SUCCESS` / `LOGIN_FAIL` reflétée ; messages du salon
+      reçus après connexion.
 - [ ] Suppression : canal vidé par `CMD_SET_CHANNEL` (nom vide, clé nulle)
       et absent après redémarrage ; DM et room retirés par
       `CMD_REMOVE_CONTACT`, absents de `CMD_GET_CONTACTS` ensuite.

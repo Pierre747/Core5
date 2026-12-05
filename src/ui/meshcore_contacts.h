@@ -29,6 +29,11 @@
 /* Returns the handle (child of the workspace body) or NULL on failure.
  * Everything is deleted with the workspace. */
 lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace);
+/* Touching a client or a room in the list asks its owner to open that
+ * conversation (added to the model when missing); repeaters and sensors open
+ * their sheet (meshcore_node_sheet.h) here. */
+typedef void (*meshcore_contacts_open_t)(size_t conversation, void *user_data);
+void meshcore_contacts_set_open(lv_obj_t *contacts, meshcore_contacts_open_t open, void *user_data);
 void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model);
 void meshcore_contacts_update(lv_obj_t *contacts);
 /* Closes the advert menu and the QR card (e.g. when leaving the tab). */
@@ -45,6 +50,7 @@ typedef struct {
     lv_obj_t *qr_button;         /* MON QR, for tests */
     lv_obj_t *scan_button;       /* SCANNER (camera icon), for tests */
     lv_obj_t *scanner;           /* its card, see meshcore_scanner.h */
+    lv_obj_t *node_sheet;        /* sheet of a repeater or sensor */
     /* Sweep inside DISCOVER [0] and ADVERTISE [1], permille (0: none):
      * 90 % at the expected duration (3 s, 1 s), 100 % at 7 s at most,
      * completed as soon as the action ends; pink fade on failure. */

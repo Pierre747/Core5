@@ -38,6 +38,8 @@ typedef enum {
 #define MESHCORE_SIM_CONTACT_MS 300U    /* until a contact added by hand is stored by the radio */
 #define MESHCORE_SIM_NAME_MS 250U       /* until a new node name is stored by the radio */
 #define MESHCORE_SIM_REMOVE_MS 300U     /* until a deleted channel or contact leaves the radio */
+#define MESHCORE_SIM_STATUS_MS 700U     /* until a repeater or sensor answers its status request */
+#define MESHCORE_SIM_LOGIN_MS 400U      /* until a room server answers a login */
 #define MESHCORE_SIM_STRANGER_ADVERT_MS 4000U /* after a discovery, the advert of the unknown repeater */
 
 typedef struct {
@@ -70,6 +72,9 @@ typedef struct {
     uint32_t name_due_ms;
     bool remove_pending; /* deleted conversation taken from the model */
     uint32_t remove_due_ms;
+    bool status_pending, login_pending; /* status request, room login */
+    uint32_t status_due_ms, login_due_ms;
+    meshcore_node_type_t status_type;
 } meshcore_sim_t;
 
 /* Clears the model (listeners kept) and loads the scenario at clock 0, with
@@ -96,7 +101,10 @@ bool meshcore_sim_set_wall_clock(meshcore_sim_t *sim, uint16_t minutes_of_day);
  * MESHCORE_SIM_CHANNEL_MS after it is taken, failed without a radio module;
  * a contact added by hand (scanned QR) likewise after MESHCORE_SIM_CONTACT_MS,
  * a new node name after MESHCORE_SIM_NAME_MS, a deleted channel or contact
- * after MESHCORE_SIM_REMOVE_MS.
+ * after MESHCORE_SIM_REMOVE_MS, a status or telemetry answer after
+ * MESHCORE_SIM_STATUS_MS (fictional figures), a room login (any password,
+ * the guest access included) after MESHCORE_SIM_LOGIN_MS. Seeded rooms are
+ * logged in, as after an earlier session.
  * This node has a fictional public key, and the channels their keys (the
  * public one, a private one for "Équipe secours"). */
 

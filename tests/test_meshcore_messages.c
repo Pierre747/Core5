@@ -678,6 +678,47 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME)); /* leaving the tab closes it */
     CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.shown);
 
+    /* A room not logged in: the composer asks its password first. */
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_RESTORE));
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    run(3000); /* the radio is back */
+    uint8_t club_key[MESHCORE_MODEL_KEY_PREFIX] = {0xC1, 0x0B, 0x00, 0x01, 0x02, 0x03};
+    size_t club = 0;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_ROOM, "Salon Club", club_key, 0, &club));
+    CHECK(meshcore_messages_open(messages, club));
+    lv_obj_t *stage = meshcore_workspace_stage(workspace);
+    lv_obj_t *input = find_class(stage, &lv_textarea_class);
+    lv_obj_t *login_button = lv_obj_get_parent(find_text(stage, "CONNEXION"));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.login && !snap.logging && login_button != NULL);
+    CHECK(strncmp(snap.login_note, "Ce salon demande une connexion", 30) == 0);
+    CHECK(lv_textarea_get_password_mode(input) && !lv_obj_has_state(login_button, LV_STATE_DISABLED)); /* empty: guest */
+    lv_obj_update_layout(nav);
+    check_tree(stage);
+    lv_textarea_add_text(input, "un mot de passe bien trop long");
+    CHECK(strlen(lv_textarea_get_text(input)) == 0); /* past 15 bytes, as MeshCore: refused */
+    lv_textarea_set_text(input, "atelier");
+    click(login_button);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.logging && strcmp(snap.login_note, "Connexion au salon…") == 0);
+    CHECK(meshcore_model_login_state(&model) == MESHCORE_ACTION_QUEUED && lv_obj_has_state(login_button, LV_STATE_DISABLED));
+    run(MESHCORE_SIM_LOGIN_MS + 20U);
+    run(10);
+    CHECK(meshcore_model_conversation(&model, club)->logged_in);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.login && !snap.logging && find_text(stage, "ENVOYER"));
+    CHECK(!lv_textarea_get_password_mode(input) && strcmp(lv_textarea_get_text(input), "") == 0);
+    meshcore_messages_close(messages);
+    /* Refused (no radio): said in place, the password field stays. */
+    CHECK(meshcore_model_set_logged_in(&model, club, false));
+    CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
+    run(50);
+    CHECK(meshcore_messages_open(messages, club));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.login);
+    click(lv_obj_get_parent(find_text(stage, "CONNEXION")));
+    run(MESHCORE_SIM_LOGIN_MS + 20U);
+    run(10);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.login && !snap.logging);
+    CHECK(strcmp(snap.login_note, "Connexion refusée : mot de passe incorrect ou salon injoignable.") == 0);
+    meshcore_messages_close(messages);
+
     CHECK(meshcore_navigation_bind_model(nav, NULL));
     lv_obj_delete(nav);
     CHECK(timer_count() == timers);

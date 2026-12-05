@@ -1247,6 +1247,51 @@ static void test_autoadd_and_channels(void)
     CHECK(meshcore_model_node_count(&model) == 0 && meshcore_model_find_node(&model, rk) == NULL);
     CHECK(!meshcore_model_remove_result(&model, true));
 
+    /* Node sheet: status of a repeater, telemetry of a sensor; room login;
+     * conversation of a contact. */
+    meshcore_model_init(&model);
+    meshcore_node_t nrep = {.type = MESHCORE_NODE_REPEATER, .key = {1, 2, 3, 4, 5, 6}};
+    meshcore_node_t sen = {.type = MESHCORE_NODE_SENSOR, .key = {7, 7, 7, 7, 7, 7}};
+    meshcore_node_t cli = {.type = MESHCORE_NODE_CHAT, .key = {9, 8, 7, 6, 5, 4}};
+    meshcore_node_t roo = {.type = MESHCORE_NODE_ROOM, .key = {3, 3, 3, 3, 3, 3}};
+    snprintf(nrep.name, sizeof(nrep.name), "Relais");
+    snprintf(cli.name, sizeof(cli.name), "Portable Echo");
+    CHECK(meshcore_model_heard_node(&model, &nrep) && meshcore_model_heard_node(&model, &sen) &&
+          meshcore_model_heard_node(&model, &cli) && meshcore_model_heard_node(&model, &roo));
+    CHECK(!meshcore_model_request_status(&model, cli.key) && !meshcore_model_request_status(&model, zero_key));
+    CHECK(meshcore_model_request_status(&model, nrep.key) && !meshcore_model_request_status(&model, sen.key));
+    uint8_t sk[MESHCORE_MODEL_KEY_PREFIX];
+    meshcore_node_type_t stype = MESHCORE_NODE_UNKNOWN;
+    CHECK(meshcore_model_take_status(&model, sk, &stype) && stype == MESHCORE_NODE_REPEATER && memcmp(sk, nrep.key, 6) == 0);
+    meshcore_node_status_t answer = {.type = MESHCORE_NODE_REPEATER, .battery_mv = 4087, .uptime_s = 90061};
+    CHECK(meshcore_model_status_result(&model, &answer, 1234) && meshcore_model_status_state(&model) == MESHCORE_ACTION_IDLE);
+    const meshcore_node_status_t *ngot = meshcore_model_node_status(&model, nrep.key);
+    CHECK(ngot && ngot->battery_mv == 4087 && ngot->received_ms == 1234 && memcmp(ngot->key, nrep.key, 6) == 0);
+    CHECK(meshcore_model_node_status(&model, sen.key) == NULL);
+    CHECK(meshcore_model_request_status(&model, sen.key) && meshcore_model_take_status(&model, NULL, NULL));
+    CHECK(meshcore_model_status_result(&model, NULL, 2000) && meshcore_model_status_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(meshcore_model_node_status(&model, nrep.key) != NULL); /* the last answer stays */
+    size_t dm_conv = 99, room_conv = 99, again = 0;
+    CHECK(!meshcore_model_contact_conversation(&model, &nrep, &again));
+    CHECK(meshcore_model_contact_conversation(&model, &cli, &dm_conv) && meshcore_model_conversation_count(&model) == 1);
+    CHECK(meshcore_model_conversation(&model, dm_conv)->type == MESHCORE_CONVERSATION_DIRECT);
+    CHECK(strcmp(meshcore_model_conversation(&model, dm_conv)->name, "Portable Echo") == 0);
+    CHECK(meshcore_model_contact_conversation(&model, &cli, &again) && again == dm_conv); /* found, not added */
+    CHECK(meshcore_model_contact_conversation(&model, &roo, &room_conv));
+    CHECK(strcmp(meshcore_model_conversation(&model, room_conv)->name, "Room 030303") == 0); /* unnamed */
+    CHECK(!meshcore_model_conversation(&model, room_conv)->logged_in);
+    CHECK(!meshcore_model_request_login(&model, dm_conv, "") && !meshcore_model_request_login(&model, room_conv, NULL));
+    CHECK(!meshcore_model_request_login(&model, room_conv, "seize caracteres"));
+    CHECK(meshcore_model_request_login(&model, room_conv, "atelier"));
+    char pw[MESHCORE_MODEL_PASSWORD_SIZE];
+    uint8_t lk[MESHCORE_MODEL_KEY_PREFIX];
+    CHECK(meshcore_model_take_login(&model, lk, pw) && strcmp(pw, "atelier") == 0 && memcmp(lk, roo.key, 6) == 0);
+    CHECK(model.login_password[0] == '\0'); /* not kept once sent */
+    CHECK(meshcore_model_login_result(&model, false) && !meshcore_model_conversation(&model, room_conv)->logged_in);
+    CHECK(meshcore_model_request_login(&model, room_conv, "") && meshcore_model_take_login(&model, NULL, NULL));
+    CHECK(meshcore_model_login_result(&model, true) && meshcore_model_conversation(&model, room_conv)->logged_in);
+    CHECK(meshcore_model_set_logged_in(&model, room_conv, false) && !meshcore_model_set_logged_in(&model, dm_conv, true));
+
     /* Simulation: own key, channel keys, a channel added, the unknown
      * repeater found by Discover then named by its advert. */
     meshcore_sim_t sim;
@@ -1280,6 +1325,24 @@ static void test_autoadd_and_channels(void)
     CHECK(meshcore_model_request_name(&model, "Poste Marmande"));
     meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 10U);
     CHECK(meshcore_model_name_state(&model) == MESHCORE_ACTION_IDLE && strcmp(meshcore_model_self_name(&model), "Poste Marmande") == 0);
+    /* A repeater answers its status, a sensor its measures; seeded rooms
+     * are logged in. */
+    for (size_t i = 0; i < meshcore_model_node_count(&model); ++i) {
+        const meshcore_node_t *nd = meshcore_model_node(&model, i);
+        if (nd->type != MESHCORE_NODE_REPEATER && nd->type != MESHCORE_NODE_SENSOR)
+            continue;
+        uint8_t k6[MESHCORE_MODEL_KEY_PREFIX];
+        memcpy(k6, nd->key, sizeof(k6));
+        meshcore_node_type_t t = nd->type;
+        CHECK(meshcore_model_request_status(&model, k6));
+        meshcore_sim_advance(&sim, MESHCORE_SIM_STATUS_MS + 10U);
+        const meshcore_node_status_t *a2 = meshcore_model_node_status(&model, k6);
+        CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_IDLE && a2 != NULL && a2->type == t);
+        CHECK(t == MESHCORE_NODE_SENSOR ? a2->has_temperature : a2->battery_mv > 3000);
+    }
+    for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i)
+        if (meshcore_model_conversation(&model, i)->type == MESHCORE_CONVERSATION_ROOM)
+            CHECK(meshcore_model_conversation(&model, i)->logged_in);
     /* A channel deleted, stored by the radio. */
     size_t count_before = meshcore_model_conversation_count(&model);
     CHECK(meshcore_model_request_remove(&model, count_before - 1U));
@@ -1291,6 +1354,14 @@ static void test_autoadd_and_channels(void)
     CHECK(meshcore_model_request_channel(&model, "Privé", priv));
     meshcore_sim_advance(&sim, MESHCORE_SIM_CHANNEL_MS + 10U);
     CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_FAILED && !meshcore_model_find_channel(&model, priv, NULL));
+    /* Status and login without the radio module fail. */
+    for (size_t i = 0; i < meshcore_model_node_count(&model); ++i)
+        if (meshcore_model_node(&model, i)->type == MESHCORE_NODE_REPEATER) {
+            CHECK(meshcore_model_request_status(&model, meshcore_model_node(&model, i)->key));
+            break;
+        }
+    meshcore_sim_advance(&sim, MESHCORE_SIM_STATUS_MS + 10U);
+    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_FAILED);
     /* Deleting without the radio module fails: the conversation stays. */
     size_t before_remove = meshcore_model_conversation_count(&model);
     CHECK(meshcore_model_request_remove(&model, 0));

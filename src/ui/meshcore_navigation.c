@@ -91,6 +91,16 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
     meshcore_contacts_update(s->contacts);
     meshcore_settings_update(s->settings);
 }
+/* A client or a room touched in Contacts: its conversation in Messages. */
+static void open_from_contacts(size_t conversation, void *user_data)
+{
+    lv_obj_t *nav = user_data;
+    navigation_t *s = lv_obj_get_user_data(nav);
+    if (s == NULL || s->messages == NULL)
+        return;
+    meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES);
+    meshcore_messages_open(s->messages, conversation);
+}
 static void page_deleted(lv_event_t *e)
 {
     if(lv_event_get_target(e) != lv_event_get_current_target(e)) return;
@@ -262,6 +272,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
                 s->contacts = meshcore_contacts_create(workspace);
                 if (!s->contacts)
                     goto fail;
+                meshcore_contacts_set_open(s->contacts, open_from_contacts, nav);
             } else {
                 lv_obj_t *label =
                     meshcore_ui_label(body, "Espace réservé", meshcore_typography_section(), 0xB7A3CF);

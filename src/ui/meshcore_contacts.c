@@ -1,6 +1,7 @@
 #include "meshcore_contacts.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_home.h"
+#include "meshcore_node_sheet.h"
 #include "meshcore_scanner.h"
 #include "meshcore_share.h"
 #include "meshcore_typography.h"
@@ -51,6 +52,11 @@ typedef struct {
     lv_obj_t *workspace, *frame, *list, *status[BUTTONS], *dots[BUTTONS], *scrim, *menu;
     lv_obj_t *qr_button, *share; /* "MON QR" in the strip, its card on the workspace */
     lv_obj_t *scan_button, *scanner; /* "SCANNER" next to it, the viewfinder card */
+    lv_obj_t *node_sheet;            /* sheet of a repeater or a sensor */
+    uint8_t row_keys[MESHCORE_MODEL_MAX_NODES][MESHCORE_MODEL_KEY_PREFIX]; /* node of each row */
+    uint8_t touched[MESHCORE_MODEL_KEY_PREFIX]; /* row touched, handled outside its event */
+    meshcore_contacts_open_t open_cb;
+    void *open_data;
     action_button_t actions[BUTTONS];
     int filter; /* index in card_types, -1 for every node */
     meshcore_model_t *model; /* borrowed */
@@ -500,13 +506,51 @@ static bool before(const contacts_t *s, const meshcore_node_t *a, const meshcore
     return (int32_t)(a->last_heard_ms - b->last_heard_ms) > 0;
 }
 
+static void close_menu(contacts_t *s);
+
+/* Touching a node: clients and rooms open their conversation, repeaters
+ * and sensors their sheet. Run outside the row's event: opening a
+ * conversation may add it to the model, which rebuilds this list. */
+static void open_touched(void *user_data)
+{
+    contacts_t *s = user_data;
+    const meshcore_node_t *n = s->model ? meshcore_model_find_node(s->model, s->touched) : NULL;
+    if (n == NULL)
+        return;
+    if (n->type == MESHCORE_NODE_CHAT || n->type == MESHCORE_NODE_ROOM) {
+        size_t conversation = 0;
+        if (s->open_cb != NULL && meshcore_model_contact_conversation(s->model, n, &conversation))
+            s->open_cb(conversation, s->open_data);
+        else if (s->open_cb != NULL)
+            LV_LOG_WARN("No conversation for this node (list full?)");
+    } else {
+        meshcore_node_sheet_open(s->node_sheet, s->touched);
+    }
+}
+
+static void row_clicked(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    size_t k = (size_t)(uintptr_t)lv_obj_get_user_data(lv_event_get_current_target(e));
+    if (k >= MESHCORE_MODEL_MAX_NODES)
+        return;
+    close_menu(s);
+    memcpy(s->touched, s->row_keys[k], sizeof(s->touched));
+    lv_async_call_cancel(open_touched, s);
+    lv_async_call(open_touched, s);
+}
+
 static bool add_row(contacts_t *s, const meshcore_node_t *n)
 {
     const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, n->key);
     int32_t height = s->compact ? 46 : 58, size = s->compact ? 30 : 38;
-    lv_obj_t *row = box(s->list, false);
-    if (row == NULL)
+    lv_obj_t *row = s->rows < MESHCORE_MODEL_MAX_NODES ? box(s->list, true) : NULL;
+    if (row == NULL || lv_obj_add_event_cb(row, row_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
+    memcpy(s->row_keys[s->rows], n->key, MESHCORE_MODEL_KEY_PREFIX);
+    lv_obj_set_user_data(row, (void *)(uintptr_t)s->rows);
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x1E1430), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
     lv_obj_set_size(row, lv_pct(100), height);
     lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_set_style_border_width(row, 1, 0);
@@ -880,6 +924,7 @@ static void workspace_deleted(lv_event_t *e)
     if (lv_event_get_target(e) != lv_event_get_current_target(e))
         return;
     contacts_t *s = lv_event_get_user_data(e);
+    lv_async_call_cancel(open_touched, s);
     /* Children listen to input and draw events only, never DELETE. */
     if (s->frame != NULL)
         lv_obj_set_user_data(s->frame, NULL);
@@ -967,7 +1012,8 @@ lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
         qr_word && !c ? text(s->scan_button, "SCANNER", meshcore_typography_mono(), 0xD9C4FF) : NULL;
     s->share = meshcore_share_create(workspace, c);
     s->scanner = s->share ? meshcore_scanner_create(workspace, c) : NULL;
-    if (qr_word == NULL || (!c && scan_word == NULL) || s->scanner == NULL ||
+    s->node_sheet = s->scanner ? meshcore_node_sheet_create(workspace, c) : NULL;
+    if (qr_word == NULL || (!c && scan_word == NULL) || s->node_sheet == NULL ||
         lv_obj_add_event_cb(s->qr_button, qr_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->scan_button, scan_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->scan_button, draw_scan_icon, LV_EVENT_DRAW_MAIN_END, s) == NULL)
@@ -1019,12 +1065,22 @@ fail:
         s->frame = NULL;
     }
     lv_obj_t *created[] = {s->actions[DISCOVER].button, s->actions[ADVERTISE].button, s->scrim, s->menu, s->share,
-                           s->scanner};
+                           s->scanner, s->node_sheet};
     for (size_t i = 0; i < sizeof(created) / sizeof(created[0]); ++i)
         if (created[i] != NULL)
             lv_obj_delete(created[i]);
-    s->actions[DISCOVER].button = s->actions[ADVERTISE].button = s->scrim = s->menu = s->share = s->scanner = NULL;
+    s->actions[DISCOVER].button = s->actions[ADVERTISE].button = s->scrim = s->menu = s->share = s->scanner =
+        s->node_sheet = NULL;
     return NULL;
+}
+
+void meshcore_contacts_set_open(lv_obj_t *contacts, meshcore_contacts_open_t open, void *user_data)
+{
+    contacts_t *s = state(contacts);
+    if (s != NULL) {
+        s->open_cb = open;
+        s->open_data = user_data;
+    }
 }
 
 void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model)
@@ -1035,6 +1091,7 @@ void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model)
     close_menu(s);
     s->model = model;
     meshcore_scanner_bind_model(s->scanner, model);
+    meshcore_node_sheet_bind_model(s->node_sheet, model);
     for (int i = 0; i < BUTTONS; ++i)
         s->actions[i].flashing = false;
     build_list(s, true);
@@ -1064,6 +1121,7 @@ void meshcore_contacts_update(lv_obj_t *contacts)
     lv_obj_set_state(s->qr_button, LV_STATE_DISABLED, s->model == NULL || !own_link(s, url));
     lv_obj_set_state(s->scan_button, LV_STATE_DISABLED, s->model == NULL);
     meshcore_scanner_update(s->scanner);
+    meshcore_node_sheet_update(s->node_sheet);
     update_cards(s);
     build_list(s, false);
     if (animating(s))
@@ -1077,6 +1135,7 @@ void meshcore_contacts_dismiss(lv_obj_t *contacts)
         close_menu(s);
         meshcore_share_hide(s->share);
         meshcore_scanner_close(s->scanner);
+        meshcore_node_sheet_close(s->node_sheet);
     }
 }
 
@@ -1096,6 +1155,7 @@ bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t
     out->qr_button = s->qr_button;
     out->scan_button = s->scan_button;
     out->scanner = s->scanner;
+    out->node_sheet = s->node_sheet;
     for (int i = 0; i < BUTTONS; ++i) {
         out->progress[i] = s->actions[i].progress == PROGRESS_OFF ? 0 : progress_of(&s->actions[i], i);
         out->progress_failed[i] = s->actions[i].progress == PROGRESS_FAILING;

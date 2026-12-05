@@ -143,6 +143,18 @@ le canal ajouté, il s'ouvre. Pour partager un canal, son QR code
 conversation, ou l'appui long sur sa ligne, « Partager le canal (QR) ». Les
 DM et les rooms n'ont pas ce bouton.
 
+### Connexion à un salon
+
+Un salon (room) se lit et s'écrit après une connexion (`CMD_SEND_LOGIN`). Tant
+que la conversation n'est pas connectée, la barre de saisie devient sa
+connexion : champ de mot de passe masqué (15 octets au plus, comme MeshCore ;
+vide pour l'accès invité), bouton **CONNEXION**, et une ligne sous l'en-tête
+qui dit quoi faire, puis « Connexion au salon… », puis le refus éventuel. Une
+fois connecté, c'est une barre de saisie normale. Le mot de passe est effacé
+du modèle dès que le fournisseur l'a pris. Les salons préchargés par le
+simulateur sont connectés, comme après une session précédente ; un salon
+ouvert depuis Contacts ne l'est pas.
+
 ### Supprimer l'historique
 
 Un appui long sur une conversation de la liste (canal, DM ou salon) propose
@@ -357,6 +369,36 @@ Sans pilote caméra, le viseur l'indique. Le simulateur présente des codes de
 démo avec **F3** (un contact « Portable Delta », puis le canal #marmande) ; la
 maquette, en touchant le viseur (`window.core5Scanner.feed` pour un pont
 caméra).
+
+### Toucher un nœud
+
+Chaque ligne de la liste se touche :
+
+| Nœud | Effet |
+| --- | --- |
+| Client | Messages s'ouvre sur sa conversation directe, créée si elle manque (`meshcore_model_contact_conversation`) |
+| Room | Messages s'ouvre sur le salon ; s'il n'est pas connecté, la barre de saisie demande d'abord son mot de passe |
+| Répéteur, capteur | sa **fiche** (on ne leur écrit pas : ils ne lisent pas de messages) |
+
+La fiche (`meshcore_node_sheet`) reprend ce que l'on sait : type, début de la
+clé, signal, dernière écoute, position et batterie annoncées. Son bouton
+interroge le nœud lui-même :
+
+- répéteur, **DEMANDER LE STATUT** (`CMD_SEND_STATUS_REQ`) : batterie, temps de
+  service, paquets reçus et émis, temps d'antenne, bruit de fond ;
+- capteur, **DEMANDER LES MESURES** (`CMD_SEND_TELEMETRY_REQ`, Cayenne LPP) :
+  température, humidité, pression, tension, selon ce qu'il renvoie.
+
+Demande, prise et réponse passent par le modèle
+(`meshcore_model_request_status`) ; la fiche attend, dit l'absence de réponse
+sur place et garde la dernière réponse. En 320 × 480 le bouton se réduit à
+STATUT ou MESURES. L'ouverture se fait hors de l'événement de la ligne :
+créer une conversation reconstruit la liste. Le simulateur répond en 700 ms
+avec des valeurs fictives.
+
+La console d'administration des répéteurs (connexion admin, commandes à
+distance) viendra après le stockage microSD, pour garder le mot de passe
+chiffré.
 
 ### Raccourci de l'accueil
 

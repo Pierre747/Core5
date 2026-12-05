@@ -1,0 +1,373 @@
+#include "meshcore_node_sheet.h"
+#include "app/meshcore_geo.h"
+#include "meshcore_home.h"
+#include "meshcore_typography.h"
+#include "meshcore_ui_common.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct {
+    lv_obj_t *scrim, *card, *title, *facts, *answer, *status, *request, *request_label, *close;
+    meshcore_model_t *model; /* borrowed */
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+    bool compact, waiting, failed;
+} sheet_t;
+
+static sheet_t *state(lv_obj_t *sheet) { return sheet ? lv_obj_get_user_data(sheet) : NULL; }
+
+static lv_obj_t *text(lv_obj_t *parent, const lv_font_t *font, uint32_t color)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    if (l == NULL)
+        return NULL;
+    lv_label_set_text(l, "");
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(l, lv_pct(100));
+    return l;
+}
+
+/* "3 j 7 h", "5 h 12 min", "42 min". */
+static void duration(uint32_t s, char *out, size_t size)
+{
+    uint32_t d = s / 86400U, h = s % 86400U / 3600U, m = s % 3600U / 60U;
+    if (d > 0)
+        snprintf(out, size, "%lu j %lu h", (unsigned long)d, (unsigned long)h);
+    else if (h > 0)
+        snprintf(out, size, "%lu h %lu min", (unsigned long)h, (unsigned long)m);
+    else
+        snprintf(out, size, "%lu min", (unsigned long)m);
+}
+
+/* Thousands with a space: "18 342". */
+static void count(uint32_t v, char *out, size_t size)
+{
+    if (v >= 1000U)
+        snprintf(out, size, "%lu %03lu", (unsigned long)(v / 1000U), (unsigned long)(v % 1000U));
+    else
+        snprintf(out, size, "%lu", (unsigned long)v);
+}
+
+/* Tenths with a decimal comma: 112 → "11,2". */
+static void tenths(int32_t v, char *out, size_t size)
+{
+    int32_t a = v < 0 ? -v : v;
+    snprintf(out, size, "%s%ld,%ld", v < 0 ? "−" : "", (long)(a / 10), (long)(a % 10));
+}
+
+static void append(char *out, size_t size, size_t *used, const char *format, ...)
+{
+    if (*used + 1U >= size)
+        return;
+    va_list args;
+    va_start(args, format);
+    int n = vsnprintf(out + *used, size - *used, format, args);
+    va_end(args);
+    if (n > 0)
+        *used = (size_t)n >= size - *used ? size - 1U : *used + (size_t)n;
+}
+
+void meshcore_node_status_text(const meshcore_node_status_t *st, char *out, size_t size)
+{
+    if (out == NULL || size == 0)
+        return;
+    out[0] = '\0';
+    if (st == NULL)
+        return;
+    char a[24], b[24], c[24];
+    size_t used = 0;
+    if (st->type == MESHCORE_NODE_SENSOR) {
+        if (st->has_temperature) {
+            tenths(st->temperature_tenth_c, a, sizeof(a));
+            append(out, size, &used, "Température %s °C\n", a);
+        }
+        if (st->has_humidity) {
+            tenths(st->humidity_tenth_percent, a, sizeof(a));
+            append(out, size, &used, "Humidité %s %%\n", a);
+        }
+        if (st->has_pressure) {
+            tenths(st->pressure_tenth_hpa, a, sizeof(a));
+            append(out, size, &used, "Pression %s hPa\n", a);
+        }
+        if (st->has_voltage)
+            append(out, size, &used, "Tension %u,%02u V\n", st->voltage_mv / 1000U, st->voltage_mv % 1000U / 10U);
+        if (used == 0)
+            append(out, size, &used, "Aucune mesure renvoyée\n");
+    } else {
+        duration(st->uptime_s, a, sizeof(a));
+        append(out, size, &used, "Batterie %u,%02u V • en service depuis %s\n", st->battery_mv / 1000U, st->battery_mv % 1000U / 10U, a);
+        count(st->packets_received, b, sizeof(b));
+        count(st->packets_sent, c, sizeof(c));
+        append(out, size, &used, "Paquets reçus %s • émis %s\n", b, c);
+        duration(st->airtime_s, a, sizeof(a));
+        append(out, size, &used, "Temps d’antenne %s • bruit %d dBm\n", a, (int)st->noise_floor_dbm);
+    }
+    if (used > 0 && out[used - 1] == '\n')
+        out[used - 1] = '\0';
+}
+
+static const char *type_name(meshcore_node_type_t t)
+{
+    return t == MESHCORE_NODE_REPEATER ? "RÉPÉTEUR"
+           : t == MESHCORE_NODE_SENSOR ? "CAPTEUR"
+           : t == MESHCORE_NODE_ROOM   ? "ROOM"
+           : t == MESHCORE_NODE_CHAT   ? "CLIENT"
+                                       : "NŒUD";
+}
+
+static bool asks(meshcore_node_type_t t) { return t == MESHCORE_NODE_REPEATER || t == MESHCORE_NODE_SENSOR; }
+
+static void set_status(sheet_t *s, const char *value, bool failed)
+{
+    s->failed = failed && value != NULL;
+    lv_label_set_text(s->status, value ? value : "");
+    lv_obj_set_style_text_color(s->status, lv_color_hex(failed ? 0xFF8FB5 : 0x9D96B3), 0);
+    lv_obj_set_hidden(s->status, value == NULL || value[0] == '\0');
+}
+
+/* Everything from the model: facts, last answer, button. */
+static void fill(sheet_t *s)
+{
+    const meshcore_node_t *n = s->model ? meshcore_model_find_node(s->model, s->key) : NULL;
+    if (n == NULL) {
+        lv_obj_set_hidden(s->scrim, true); /* forgotten or removed meanwhile */
+        return;
+    }
+    char title[MESHCORE_MODEL_NAME_SIZE + 24], facts[256], line[96];
+    if (n->name[0] != '\0')
+        snprintf(title, sizeof(title), "%s", n->name);
+    else
+        snprintf(title, sizeof(title), "%s %02X%02X%02X", type_name(n->type), n->key[0], n->key[1], n->key[2]);
+    lv_label_set_text(s->title, title);
+    size_t used = (size_t)snprintf(facts, sizeof(facts), "%s • clé %02x%02x%02x%02x%02x%02x…", type_name(n->type),
+                                   n->key[0], n->key[1], n->key[2], n->key[3], n->key[4], n->key[5]);
+    uint32_t now = 0;
+    if (n->has_signal) {
+        int a = n->snr_tenth_db < 0 ? -n->snr_tenth_db : n->snr_tenth_db;
+        snprintf(line, sizeof(line), "\nSignal %d dBm • SNR %s%d,%d dB", (int)n->rssi_dbm, n->snr_tenth_db < 0 ? "−" : "",
+                 a / 10, a % 10);
+        used += (size_t)snprintf(facts + used, sizeof(facts) - used, "%s", line);
+    }
+    if (n->last_heard_ms != 0 && meshcore_model_now(s->model, &now) && used < sizeof(facts)) {
+        char age[MESHCORE_HOME_TEXT_SIZE];
+        meshcore_home_format_age((int32_t)(now - n->last_heard_ms) < 0 ? 0U : now - n->last_heard_ms, age);
+        used += (size_t)snprintf(facts + used, sizeof(facts) - used, "\nEntendu %s", age);
+    }
+    if (n->has_location && used < sizeof(facts)) {
+        char where[MESHCORE_GEO_TEXT_SIZE];
+        meshcore_geo_format((meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6}, where);
+        used += (size_t)snprintf(facts + used, sizeof(facts) - used, "\nPosition annoncée %s", where);
+    }
+    if (n->has_battery && used < sizeof(facts))
+        snprintf(facts + used, sizeof(facts) - used, "\nBatterie annoncée %u %%", n->battery_percent);
+    lv_label_set_text(s->facts, facts);
+    char answer[256];
+    meshcore_node_status_text(meshcore_model_node_status(s->model, s->key), answer, sizeof(answer));
+    lv_label_set_text(s->answer, answer);
+    lv_obj_set_hidden(s->answer, answer[0] == '\0');
+    lv_obj_set_hidden(s->request, !asks(n->type));
+    lv_label_set_text(s->request_label, n->type == MESHCORE_NODE_SENSOR ? (s->compact ? "MESURES" : "DEMANDER LES MESURES")
+                                                                        : (s->compact ? "STATUT" : "DEMANDER LE STATUT"));
+    lv_obj_set_state(s->request, LV_STATE_DISABLED, s->waiting);
+}
+
+static void request_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    if (s->waiting || s->model == NULL)
+        return;
+    if (!meshcore_model_request_status(s->model, s->key)) {
+        set_status(s, "Une demande est déjà en cours, réessaie dans un instant.", true);
+        return;
+    }
+    s->waiting = true;
+    set_status(s, "Demande envoyée, en attente de la réponse du nœud…", false);
+    fill(s);
+}
+
+static void close_clicked(lv_event_t *e) { meshcore_node_sheet_close(((sheet_t *)lv_event_get_user_data(e))->scrim); }
+
+static void scrim_clicked(lv_event_t *e)
+{
+    if (lv_event_get_target(e) == lv_event_get_current_target(e))
+        meshcore_node_sheet_close(lv_event_get_current_target(e));
+}
+
+static void sheet_deleted(lv_event_t *e)
+{
+    lv_obj_t *scrim = lv_event_get_current_target(e);
+    if (lv_event_get_target(e) != scrim)
+        return;
+    lv_free(lv_obj_get_user_data(scrim));
+    lv_obj_set_user_data(scrim, NULL);
+}
+
+static lv_obj_t *button(sheet_t *s, lv_obj_t *parent, const char *label, bool primary, lv_obj_t **text_out,
+                        lv_event_cb_t cb)
+{
+    lv_obj_t *b = lv_obj_create(parent);
+    lv_obj_t *l = b ? lv_label_create(b) : NULL;
+    if (l == NULL || lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, s) == NULL)
+        return NULL;
+    meshcore_ui_surface(b);
+    lv_obj_set_clickable(b, true);
+    lv_obj_set_size(b, LV_SIZE_CONTENT, s->compact ? 36 : 46);
+    lv_obj_set_flex_grow(b, primary ? 1 : 0);
+    lv_obj_set_style_pad_hor(b, s->compact ? 10 : 20, 0);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(primary ? 0xC99AFF : 0x6F55A0), 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(primary ? 0x3B2368 : 0x1B1230), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x55349A), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(b, 110, LV_STATE_DISABLED);
+    lv_label_set_text(l, label);
+    lv_obj_set_style_text_font(l, meshcore_typography_controls(), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(0xF0E8FF), 0);
+    lv_obj_set_style_text_letter_space(l, s->compact ? 0 : 2, 0);
+    lv_obj_center(l);
+    if (text_out != NULL)
+        *text_out = l;
+    return b;
+}
+
+lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
+{
+    sheet_t *s = lv_zalloc(sizeof(*s));
+    lv_obj_t *scrim = s ? lv_obj_create(workspace) : NULL;
+    if (scrim == NULL) {
+        lv_free(s);
+        return NULL;
+    }
+    lv_obj_set_user_data(scrim, s);
+    if (lv_obj_add_event_cb(scrim, sheet_deleted, LV_EVENT_DELETE, NULL) == NULL) {
+        lv_obj_set_user_data(scrim, NULL);
+        lv_free(s);
+        lv_obj_delete(scrim);
+        return NULL;
+    }
+    s->scrim = scrim;
+    s->compact = compact;
+    meshcore_ui_surface(scrim);
+    lv_obj_set_floating(scrim, true);
+    lv_obj_set_size(scrim, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(scrim, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(scrim, 190, 0);
+    s->card = lv_obj_create(scrim);
+    if (s->card == NULL || lv_obj_add_event_cb(scrim, scrim_clicked, LV_EVENT_CLICKED, NULL) == NULL)
+        goto fail;
+    meshcore_ui_surface(s->card);
+    lv_obj_set_size(s->card, compact ? lv_pct(94) : 560, LV_SIZE_CONTENT);
+    lv_obj_center(s->card);
+    lv_obj_set_flex_flow(s->card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(s->card, compact ? 12 : 24, 0);
+    lv_obj_set_style_pad_row(s->card, compact ? 6 : 12, 0);
+    lv_obj_set_style_radius(s->card, 16, 0);
+    lv_obj_set_style_border_width(s->card, 1, 0);
+    lv_obj_set_style_border_color(s->card, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_style_bg_color(s->card, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(s->card, LV_OPA_COVER, 0);
+    lv_obj_set_style_shadow_width(s->card, 40, 0);
+    lv_obj_set_style_shadow_color(s->card, lv_color_hex(0x9A5DFF), 0);
+    lv_obj_set_style_shadow_opa(s->card, 70, 0);
+    const lv_font_t *small = compact ? meshcore_typography_micro() : meshcore_typography_mono();
+    s->title = text(s->card, meshcore_typography_navigation(compact ? 320 : 1280), 0xF4EEFF);
+    s->facts = text(s->card, small, 0xB9B0CF);
+    s->answer = text(s->card, small, 0x7CF0C0);
+    s->status = text(s->card, small, 0x9D96B3);
+    lv_obj_t *row = s->status ? lv_obj_create(s->card) : NULL;
+    if (row == NULL)
+        goto fail;
+    lv_obj_set_style_text_line_space(s->facts, compact ? 2 : 5, 0);
+    lv_obj_set_style_text_line_space(s->answer, compact ? 2 : 5, 0);
+    lv_obj_set_style_pad_all(s->answer, compact ? 6 : 10, 0);
+    lv_obj_set_style_border_width(s->answer, 1, 0);
+    lv_obj_set_style_border_color(s->answer, lv_color_hex(0x2E5A4C), 0);
+    lv_obj_set_style_radius(s->answer, 8, 0);
+    meshcore_ui_surface(row);
+    lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(row, 8, 0);
+    lv_obj_set_style_margin_top(row, compact ? 2 : 6, 0);
+    s->close = button(s, row, "FERMER", false, NULL, close_clicked);
+    s->request = s->close ? button(s, row, "DEMANDER LE STATUT", true, &s->request_label, request_clicked) : NULL;
+    if (s->request == NULL)
+        goto fail;
+    set_status(s, NULL, false);
+    lv_obj_set_hidden(scrim, true);
+    return scrim;
+fail:
+    LV_LOG_ERROR("Cannot build the node sheet");
+    lv_obj_delete(scrim);
+    return NULL;
+}
+
+void meshcore_node_sheet_bind_model(lv_obj_t *sheet, meshcore_model_t *model)
+{
+    sheet_t *s = state(sheet);
+    if (s == NULL)
+        return;
+    meshcore_node_sheet_close(sheet);
+    s->model = model;
+}
+
+bool meshcore_node_sheet_open(lv_obj_t *sheet, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    sheet_t *s = state(sheet);
+    if (s == NULL || key == NULL || s->model == NULL || meshcore_model_find_node(s->model, key) == NULL)
+        return false;
+    if (memcmp(s->key, key, sizeof(s->key)) != 0)
+        s->waiting = false; /* a request for another node goes on unseen */
+    memcpy(s->key, key, sizeof(s->key));
+    set_status(s, NULL, false);
+    lv_obj_set_hidden(sheet, false);
+    lv_obj_move_foreground(sheet);
+    fill(s);
+    return true;
+}
+
+void meshcore_node_sheet_close(lv_obj_t *sheet)
+{
+    if (state(sheet) != NULL)
+        lv_obj_set_hidden(sheet, true);
+}
+
+void meshcore_node_sheet_update(lv_obj_t *sheet)
+{
+    sheet_t *s = state(sheet);
+    if (s == NULL || lv_obj_is_hidden(sheet))
+        return;
+    if (s->waiting && s->model != NULL) {
+        meshcore_action_state_t st = meshcore_model_status_state(s->model);
+        if (st == MESHCORE_ACTION_IDLE) {
+            s->waiting = false;
+            set_status(s, NULL, false);
+        } else if (st == MESHCORE_ACTION_FAILED) {
+            s->waiting = false;
+            set_status(s, "Pas de réponse du nœud : hors de portée, ou module radio absent.", true);
+        }
+    }
+    fill(s);
+}
+
+bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_t *out)
+{
+    sheet_t *s = state(sheet);
+    if (s == NULL || out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    out->shown = !lv_obj_is_hidden(sheet);
+    out->waiting = s->waiting;
+    memcpy(out->key, s->key, sizeof(out->key));
+    snprintf(out->title, sizeof(out->title), "%s", lv_label_get_text(s->title));
+    snprintf(out->facts, sizeof(out->facts), "%s", lv_label_get_text(s->facts));
+    snprintf(out->answer, sizeof(out->answer), "%s", lv_label_get_text(s->answer));
+    out->answered = out->answer[0] != '\0';
+    if (s->failed)
+        snprintf(out->error, sizeof(out->error), "%s", lv_label_get_text(s->status));
+    out->request = s->request;
+    out->close = s->close;
+    return true;
+}

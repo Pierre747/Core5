@@ -164,7 +164,27 @@ typedef struct {
     uint32_t activity; /* order of the last message, larger is newer */
     meshcore_message_t messages[MESHCORE_MODEL_MAX_MESSAGES]; /* ring, see first and count */
     uint8_t first, count;
+    bool logged_in; /* room: login accepted by its server (CMD_SEND_LOGIN) */
 } meshcore_conversation_t;
+
+#define MESHCORE_MODEL_PASSWORD_SIZE 16U /* 15 characters + NUL, as MeshCore */
+
+/* Answer of a repeater (status, MeshCore RepeaterStats) or of a sensor
+ * (telemetry, Cayenne LPP) to a request from its node sheet. */
+typedef struct {
+    meshcore_node_type_t type;
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+    uint32_t received_ms;
+    /* Repeater. */
+    uint16_t battery_mv;
+    uint32_t uptime_s, airtime_s;
+    uint32_t packets_received, packets_sent;
+    int16_t noise_floor_dbm;
+    /* Sensor: each value only when reported. */
+    bool has_temperature, has_humidity, has_pressure, has_voltage;
+    int16_t temperature_tenth_c;
+    uint16_t humidity_tenth_percent, pressure_tenth_hpa, voltage_mv;
+} meshcore_node_status_t;
 
 /* Advert of this node (CMD_SEND_SELF_ADVERT): zero-hop reaches the nodes in
  * direct radio range only; flood is relayed by repeaters across the mesh and
@@ -246,6 +266,13 @@ struct meshcore_model {
     meshcore_action_state_t contact_state; /* contact being added (scanned QR) */
     meshcore_action_state_t name_state;    /* new name of this node, being set */
     meshcore_action_state_t remove_state;  /* conversation being deleted */
+    meshcore_action_state_t status_state;  /* status / telemetry asked to a node */
+    uint8_t status_key[MESHCORE_MODEL_KEY_PREFIX];
+    meshcore_node_status_t status;          /* last answer */
+    bool has_status;
+    meshcore_action_state_t login_state;   /* login to a room */
+    uint8_t login_key[MESHCORE_MODEL_KEY_PREFIX];
+    char login_password[MESHCORE_MODEL_PASSWORD_SIZE];
     meshcore_conversation_type_t remove_type;
     uint8_t remove_key[MESHCORE_MODEL_KEY_PREFIX]; /* contact of a DM or room */
     uint8_t remove_channel;                        /* slot of a channel */
@@ -366,6 +393,31 @@ bool meshcore_model_request_name(meshcore_model_t *model, const char *name);
 bool meshcore_model_take_name(meshcore_model_t *model, char name[MESHCORE_MODEL_NAME_SIZE]);
 bool meshcore_model_name_result(meshcore_model_t *model, bool stored);
 meshcore_action_state_t meshcore_model_name_state(const meshcore_model_t *model);
+/* Status of a repeater (CMD_SEND_STATUS_REQ) or telemetry of a sensor
+ * (CMD_SEND_TELEMETRY_REQ), asked from its node sheet. Refused while one is
+ * queued or running, or for a node that is neither. The answer replaces the
+ * previous one (meshcore_model_node_status). */
+bool meshcore_model_request_status(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+bool meshcore_model_take_status(meshcore_model_t *model, uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                meshcore_node_type_t *type);
+bool meshcore_model_status_result(meshcore_model_t *model, const meshcore_node_status_t *status, uint32_t now_ms);
+meshcore_action_state_t meshcore_model_status_state(const meshcore_model_t *model);
+/* Last answer of that node, NULL if none. */
+const meshcore_node_status_t *meshcore_model_node_status(const meshcore_model_t *model,
+                                                         const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+/* Login to a room server (CMD_SEND_LOGIN): password of at most 15 bytes,
+ * empty for the guest access. On success the conversation is logged in;
+ * MeshCore rooms answer the login, refused passwords fail. */
+bool meshcore_model_request_login(meshcore_model_t *model, size_t conversation, const char *password);
+bool meshcore_model_take_login(meshcore_model_t *model, uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                               char password[MESHCORE_MODEL_PASSWORD_SIZE]);
+bool meshcore_model_login_result(meshcore_model_t *model, bool accepted);
+/* Login state known by the provider (a session kept by the radio). */
+bool meshcore_model_set_logged_in(meshcore_model_t *model, size_t conversation, bool logged_in);
+meshcore_action_state_t meshcore_model_login_state(const meshcore_model_t *model);
+/* Conversation of a contact (DM for a client, room for a room server),
+ * added when missing; false for other types or a full list. */
+bool meshcore_model_contact_conversation(meshcore_model_t *model, const meshcore_node_t *node, size_t *conversation);
 /* Deletes a conversation for good (long press in Messages):
  *   channel  → its slot is emptied on the radio (CMD_SET_CHANNEL, empty name,
  *              zero key);

@@ -3,6 +3,8 @@
 #include "ui_test_helpers.h"
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
+#include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_messages.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_home.h"
 #include "ui/meshcore_workspace.h"
@@ -298,6 +300,59 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_model_channel_state(&model) == MESHCORE_ACTION_IDLE); /* nothing sent */
     meshcore_contacts_dismiss(contacts);
     CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_HIDDEN);
+
+    /* A repeater touched: its sheet, then its status on request. */
+    lv_obj_t *crete = find_shown(contacts, "Relais Crête");
+    CHECK(crete != NULL && lv_obj_is_clickable(lv_obj_get_parent(crete)));
+    lv_obj_send_event(lv_obj_get_parent(crete), LV_EVENT_CLICKED, NULL);
+    run(20); /* opened outside the row's event */
+    meshcore_node_sheet_snapshot_t ns;
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown && strcmp(ns.title, "Relais Crête") == 0);
+    CHECK(strncmp(ns.facts, "RÉPÉTEUR • clé ", strlen("RÉPÉTEUR • clé ")) == 0 && strstr(ns.facts, "\nSignal "));
+    CHECK(!ns.answered && !lv_obj_is_hidden(ns.request) && find_shown(snap.node_sheet, width < 640 ? "STATUT" : "DEMANDER LE STATUT"));
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
+    check_inside(ns.request, workspace);
+    lv_obj_send_event(ns.request, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.waiting && lv_obj_has_state(ns.request, LV_STATE_DISABLED));
+    run(MESHCORE_SIM_STATUS_MS + 50U);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.waiting && ns.answered);
+    CHECK(strncmp(ns.answer, "Batterie 4,08 V • en service depuis 3 j ", strlen("Batterie 4,08 V • en service depuis 3 j ")) == 0);
+    CHECK(strstr(ns.answer, "\nPaquets reçus ") != NULL && strstr(ns.answer, " • bruit -118 dBm") != NULL);
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
+    lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
+    /* A sensor: its measures. */
+    lv_obj_send_event(lv_obj_get_parent(find_shown(contacts, "Capteur Rivière")), LV_EVENT_CLICKED, NULL);
+    run(20);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown && find_shown(snap.node_sheet, width < 640 ? "MESURES" : "DEMANDER LES MESURES"));
+    lv_obj_send_event(ns.request, LV_EVENT_CLICKED, NULL);
+    run(MESHCORE_SIM_STATUS_MS + 50U);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && strncmp(ns.answer, "Température ", 13) == 0);
+    CHECK(strstr(ns.answer, "\nHumidité 86,4 %\nTension 3,71 V") != NULL);
+    meshcore_contacts_dismiss(contacts);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
+    /* A client touched: Messages opens its conversation, added when missing. */
+    size_t before_conv = meshcore_model_conversation_count(&model);
+    lv_obj_t *bravo = find_shown(contacts, "Portable Bravo");
+    CHECK(bravo != NULL);
+    lv_obj_send_event(lv_obj_get_parent(bravo), LV_EVENT_CLICKED, NULL);
+    run(20);
+    CHECK(meshcore_model_conversation_count(&model) == before_conv + 1U);
+    meshcore_messages_snapshot_t ms;
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MESSAGES);
+    CHECK(meshcore_messages_snapshot(meshcore_navigation_get_messages(nav), &ms) && ms.open);
+    CHECK(strcmp(meshcore_model_conversation(&model, ms.conversation)->name, "Portable Bravo") == 0 && !ms.login);
+    meshcore_messages_close(meshcore_navigation_get_messages(nav));
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
+    run(300);
+    lv_obj_send_event(lv_obj_get_parent(find_shown(contacts, "Portable Bravo")), LV_EVENT_CLICKED, NULL);
+    run(20);
+    CHECK(meshcore_model_conversation_count(&model) == before_conv + 1U); /* found again, not added */
+    meshcore_messages_close(meshcore_navigation_get_messages(nav));
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
+    run(300);
 
     /* ADVERTISE: a tap is zero-hop. */
     lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL);

@@ -5,6 +5,7 @@
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_settings.h"
+#include "ui/meshcore_node_sheet.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
@@ -209,6 +210,15 @@ int main(int argc, char **argv)
     advance(now + 300);
     save(d, argv[1], "messages-channel-chat"); /* PARTAGER in the head */
     meshcore_messages_close(messages);
+    {
+        static const uint8_t club[MESHCORE_MODEL_KEY_PREFIX] = {0xC1, 0x0B, 0, 1, 2, 3};
+        size_t room = 0;
+        CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_ROOM, "Salon Club", club, 0, &room));
+        CHECK(meshcore_messages_open(messages, room));
+        advance(now + 300);
+        save(d, argv[1], "messages-room-login");
+        meshcore_messages_close(messages);
+    }
     /* Contacts: DISCOVER listening (sonar rings), its result, the advert
      * scope menu, ADVERTISE on air (waves); then the Home shortcut. */
     meshcore_messages_close(messages);
@@ -258,6 +268,19 @@ int main(int argc, char **argv)
     }
     advance(now + 300);
     save(d, argv[1], "contacts-scanner-found");
+    meshcore_contacts_dismiss(contacts);
+    advance(now + 300);
+    /* A repeater's sheet, with its status. */
+    lv_obj_send_event(lv_obj_get_parent(find_text(contacts_page, "Relais Crête")), LV_EVENT_CLICKED, NULL);
+    advance(now + 50);
+    {
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.shown);
+        lv_obj_send_event(ns.request, LV_EVENT_CLICKED, NULL);
+        meshcore_sim_advance(&sim, MESHCORE_SIM_STATUS_MS + 50U);
+    }
+    advance(now + 300);
+    save(d, argv[1], "contacts-node-sheet");
     meshcore_contacts_dismiss(contacts);
     meshcore_sim_advance(&sim, 400);
     advance(now + 1400);

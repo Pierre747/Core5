@@ -1,4 +1,5 @@
 #include "meshcore_model.h"
+#include <stdio.h>
 #include <string.h>
 
 static const uint32_t bandwidths[] = {7800, 10400, 15600, 20800, 31250, 41700, 62500, 125000, 250000, 500000};
@@ -1109,6 +1110,139 @@ bool meshcore_model_remove_result(meshcore_model_t *m, bool removed)
     }
     notify(m);
     return true;
+}
+
+bool meshcore_model_request_status(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    const meshcore_node_t *n = key ? meshcore_model_find_node(m, key) : NULL;
+    if (!writable(m) || busy(m->status_state) || n == NULL ||
+        (n->type != MESHCORE_NODE_REPEATER && n->type != MESHCORE_NODE_SENSOR))
+        return false;
+    memcpy(m->status_key, key, sizeof(m->status_key));
+    m->status_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_status(meshcore_model_t *m, uint8_t key[MESHCORE_MODEL_KEY_PREFIX], meshcore_node_type_t *type)
+{
+    if (!writable(m) || m->status_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    const meshcore_node_t *n = meshcore_model_find_node(m, m->status_key);
+    m->status_state = MESHCORE_ACTION_RUNNING;
+    if (key != NULL)
+        memcpy(key, m->status_key, MESHCORE_MODEL_KEY_PREFIX);
+    if (type != NULL)
+        *type = n ? n->type : MESHCORE_NODE_UNKNOWN;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_status_result(meshcore_model_t *m, const meshcore_node_status_t *status, uint32_t now_ms)
+{
+    if (!writable(m) || m->status_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    if (status != NULL) {
+        m->status = *status;
+        memcpy(m->status.key, m->status_key, sizeof(m->status.key)); /* answer of the node asked */
+        m->status.received_ms = now_ms;
+        m->has_status = true;
+    }
+    m->status_state = status != NULL ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_status_state(const meshcore_model_t *m)
+{
+    return m ? m->status_state : MESHCORE_ACTION_IDLE;
+}
+
+const meshcore_node_status_t *meshcore_model_node_status(const meshcore_model_t *m,
+                                                         const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    return m && key && m->has_status && memcmp(m->status.key, key, MESHCORE_MODEL_KEY_PREFIX) == 0 ? &m->status
+                                                                                                   : NULL;
+}
+
+bool meshcore_model_request_login(meshcore_model_t *m, size_t conversation, const char *password)
+{
+    if (!writable(m) || busy(m->login_state) || conversation >= m->conversation_count || password == NULL ||
+        strlen(password) >= MESHCORE_MODEL_PASSWORD_SIZE ||
+        m->conversations[conversation].type != MESHCORE_CONVERSATION_ROOM)
+        return false;
+    memcpy(m->login_key, m->conversations[conversation].key, sizeof(m->login_key));
+    memcpy(m->login_password, password, strlen(password) + 1U);
+    m->login_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_login(meshcore_model_t *m, uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                               char password[MESHCORE_MODEL_PASSWORD_SIZE])
+{
+    if (!writable(m) || m->login_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->login_state = MESHCORE_ACTION_RUNNING;
+    if (key != NULL)
+        memcpy(key, m->login_key, MESHCORE_MODEL_KEY_PREFIX);
+    if (password != NULL)
+        memcpy(password, m->login_password, MESHCORE_MODEL_PASSWORD_SIZE);
+    memset(m->login_password, 0, sizeof(m->login_password)); /* not kept once sent */
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_login_result(meshcore_model_t *m, bool accepted)
+{
+    if (!writable(m) || m->login_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    for (size_t i = 0; accepted && i < m->conversation_count; ++i)
+        if (m->conversations[i].type == MESHCORE_CONVERSATION_ROOM &&
+            memcmp(m->conversations[i].key, m->login_key, sizeof(m->login_key)) == 0)
+            m->conversations[i].logged_in = true;
+    m->login_state = accepted ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_set_logged_in(meshcore_model_t *m, size_t conversation, bool logged_in)
+{
+    if (!writable(m) || conversation >= m->conversation_count ||
+        m->conversations[conversation].type != MESHCORE_CONVERSATION_ROOM)
+        return false;
+    if (m->conversations[conversation].logged_in != logged_in) {
+        m->conversations[conversation].logged_in = logged_in;
+        notify(m);
+    }
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_login_state(const meshcore_model_t *m)
+{
+    return m ? m->login_state : MESHCORE_ACTION_IDLE;
+}
+
+bool meshcore_model_contact_conversation(meshcore_model_t *m, const meshcore_node_t *node, size_t *conversation)
+{
+    if (!writable(m) || node == NULL || (node->type != MESHCORE_NODE_CHAT && node->type != MESHCORE_NODE_ROOM))
+        return false;
+    meshcore_conversation_type_t type =
+        node->type == MESHCORE_NODE_ROOM ? MESHCORE_CONVERSATION_ROOM : MESHCORE_CONVERSATION_DIRECT;
+    for (size_t i = 0; i < m->conversation_count; ++i)
+        if (m->conversations[i].type == type &&
+            memcmp(m->conversations[i].key, node->key, MESHCORE_MODEL_KEY_PREFIX) == 0) {
+            if (conversation != NULL)
+                *conversation = i;
+            return true;
+        }
+    char name[MESHCORE_MODEL_NAME_SIZE];
+    if (node->name[0] != '\0')
+        snprintf(name, sizeof(name), "%s", node->name);
+    else
+        snprintf(name, sizeof(name), "%s %02X%02X%02X", type == MESHCORE_CONVERSATION_ROOM ? "Room" : "Client",
+                 node->key[0], node->key[1], node->key[2]);
+    return meshcore_model_add_conversation(m, type, name, node->key, 0, conversation);
 }
 
 meshcore_action_state_t meshcore_model_remove_state(const meshcore_model_t *m)

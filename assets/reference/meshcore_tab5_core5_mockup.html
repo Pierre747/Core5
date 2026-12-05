@@ -356,7 +356,14 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .mapnote{position:absolute;right:4cqw;bottom:1.1cqw;font-size:.82cqw;color:#8a7fa3;max-width:46%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mapscale{position:absolute;left:4cqw;bottom:3.4cqw;font-size:.82cqw;color:#d9c4ff}
 .mapscale i{display:block;height:.45cqw;margin-top:.3cqw;border:2px solid #d9c4ff;border-top:0}
-.chatshare[hidden]{display:none}.chatshare:hover{background:#38244e}.chatshare svg{width:1.6cqw;height:1.6cqw;fill:none;stroke:currentColor;stroke-width:2}
+.chatshare[hidden]{display:none}
+/* Contacts: a touched node opens its conversation or its sheet; room login. */
+.node{cursor:pointer}.node:hover{background:#1e1430}
+.nsheet{flex-direction:column;align-items:stretch;width:40cqw;gap:1cqw}
+.nsheet b{font:500 1.7cqw "Rajdhani","Arial Narrow",sans-serif;color:#f4eeff}
+.nfacts,.nanswer{font-size:.86cqw;line-height:1.7;white-space:pre-line;color:#b9b0cf}
+.nanswer{color:#7cf0c0;border:1px solid #2e5a4c;border-radius:8px;padding:.7cqw 1cqw}.nanswer:empty{display:none}
+.loginnote{padding:.8cqw 1.8cqw;font-size:.86cqw;color:#c9a8ff;background:#170f24}.loginnote.bad{color:#ff9aa6}.loginnote[hidden]{display:none}.chatshare:hover{background:#38244e}.chatshare svg{width:1.6cqw;height:1.6cqw;fill:none;stroke:currentColor;stroke-width:2}
 
 /* Review controls, outside the device */
 .controls{display:flex;flex-direction:column;gap:10px;margin-top:14px;font:12px "IBM Plex Mono",Consolas,monospace;color:#a197ae}
@@ -409,7 +416,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <section id="chat" aria-label="Conversation">
             <div class="chathead"><button class="back" id="back">‹ Retour</button><div class="title"><b id="chatName"></b><span id="chatMeta"></span></div><button type="button" class="chatshare" id="chatShare" hidden aria-label="Partager le canal par QR code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3"/></svg>PARTAGER</button></div>
             <div class="history" id="history" aria-describedby="historyHint"></div>
-            <span id="historyHint" hidden>Appui long ou clic droit sur un message non reçu pour le renvoyer.</span>
+            <div class="loginnote mono" id="loginNote" hidden></div><span id="historyHint" hidden>Appui long ou clic droit sur un message non reçu pour le renvoyer.</span>
             <div class="msgmenu" id="msgmenu" role="menu" aria-label="Actions sur le message"></div>
             <form class="composer" id="composer" autocomplete="off"><input id="draft" maxlength="140" placeholder="Écrire un message…" aria-label="Message"><span class="count mono" id="count">0/140</span><button class="send" id="send" disabled>ENVOYER</button></form>
             <div class="keyboard" id="keyboard" aria-label="Clavier"></div>
@@ -420,6 +427,8 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="overlay chsheet" id="namesheet" role="dialog" aria-label="Nom du nœud"><div class="chpanel" id="namepanel"><div class="chhead"><b>NOM DU NŒUD</b></div>
             <div class="chform"><input id="nodename" maxlength="31" inputmode="none" autocomplete="off" placeholder="T5 Marmande" aria-label="Nom du nœud"><div class="chstatus mono" id="namestatus"></div>
             <div class="chbuttons"><button type="button" class="chbtn" id="nameClose">FERMER</button><button type="button" class="chbtn primary" id="nameSave">ENREGISTRER</button></div></div></div><div class="keyboard chkbd" id="namekbd" aria-label="Clavier"></div></div>
+          <div class="overlay" id="nodeview" role="dialog" aria-label="Fiche du nœud"><div class="scard nsheet"><b id="nodeTitle"></b><span class="nfacts mono" id="nodeFacts"></span><span class="nanswer mono" id="nodeAnswer"></span><span class="shint mono" id="nodeStatus"></span>
+            <div class="camrow"><button type="button" id="nodeClose">FERMER</button><button type="button" class="primary" id="nodeAsk">DEMANDER LE STATUT</button></div></div></div>
           <div class="overlay" id="camview" role="dialog" aria-label="Scanner un QR code"><div class="scard"><div class="finder" id="finder" title="Maquette : touche le viseur pour présenter un QR de démo"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="sweep"></i><div class="frozen" id="frozen"></div></div>
             <div class="sside"><b class="camtitle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 7.5 10 5h4l1.5 2.5"/><circle cx="12" cy="13.6" r="3.4"/></svg><span id="camTitle">SCANNER UN QR CODE</span></b><span class="camkind mono" id="camKind"></span><span class="camname" id="camName"></span><span class="sdetail mono" id="camDetail"></span><span class="shint mono" id="camStatus"></span>
             <div class="camrow"><button type="button" id="camCancel">FERMER</button><button type="button" class="primary" id="camOk">AJOUTER</button></div></div></div></div>
@@ -2011,6 +2020,54 @@ el('mapHome').addEventListener('click', mapHome);
 new ResizeObserver(() => { if (active === 'map') sizeMap(); }).observe(el('mapview'));
 [MAP.cx, MAP.cy] = toPixel(MAP.home.lat, MAP.home.lon, MAP.z);
 window.core5Map = {view: () => ({...fromPixel(MAP.cx, MAP.cy, MAP.z), z: MAP.z, drawn: MAP.drawn}), pan: panMap, zoom: d => zoomMap(d)};
+/* ---- Contacts: touched node → conversation (client, room) or sheet ---- */
+const node = {current:null, waiting:false};
+const fmtThousands = v => v >= 1000 ? `${Math.floor(v / 1000)} ${String(v % 1000).padStart(3, '0')}` : String(v);
+function nodeFacts(n) {
+  const kind = {repeater:'RÉPÉTEUR', sensor:'CAPTEUR', room:'ROOM', chat:'CLIENT'}[n.type];
+  const key = (n.fullKey || toHex(sha256(new TextEncoder().encode(n.name || n.key || '')))).slice(0, 12); /* fictional, stable */
+  return `${kind} • clé ${key}…\nSignal ${n.rssi} dBm • SNR ${String(n.snr.toFixed(1)).replace('.', ',')} dB\nEntendu ${discovery.replies.has(n) ? 'à l’instant' : 'il y a ' + n.age}`;
+}
+function openNode(n) {
+  node.current = n; el('nodeStatus').textContent = ''; el('nodeStatus').classList.remove('bad');
+  el('nodeTitle').textContent = n.name || `${n.type === 'sensor' ? 'Capteur' : 'Répéteur'} ${n.key}`;
+  el('nodeFacts').textContent = nodeFacts(n);
+  el('nodeAnswer').textContent = n.answer || '';
+  el('nodeAsk').textContent = n.type === 'sensor' ? 'DEMANDER LES MESURES' : 'DEMANDER LE STATUT';
+  el('nodeAsk').disabled = node.waiting;
+  el('nodeview').classList.add('open');
+}
+function closeNode() { el('nodeview').classList.remove('open'); }
+el('nodeClose').addEventListener('click', closeNode);
+el('nodeview').addEventListener('click', e => { if (e.target === el('nodeview')) closeNode(); });
+el('nodeAsk').addEventListener('click', () => {
+  const n = node.current; if (!n || node.waiting) return;
+  node.waiting = true; el('nodeAsk').disabled = true;
+  el('nodeStatus').textContent = 'Demande envoyée, en attente de la réponse du nœud…';
+  setTimeout(() => {
+    node.waiting = false; el('nodeAsk').disabled = false;
+    if (moduleState !== 'connected') { el('nodeStatus').textContent = 'Pas de réponse du nœud : hors de portée, ou module radio absent.'; el('nodeStatus').classList.add('bad'); return; }
+    el('nodeStatus').textContent = '';
+    n.answer = n.type === 'sensor' ? 'Température 11,8 °C\nHumidité 86,4 %\nTension 3,71 V'
+      : `Batterie 4,08 V • en service depuis 3 j 7 h\nPaquets reçus ${fmtThousands(18342)} • émis ${fmtThousands(9411)}\nTemps d’antenne 21 min • bruit -118 dBm`;
+    if (node.current === n) el('nodeAnswer').textContent = n.answer;
+  }, 700);
+});
+document.addEventListener('click', e => {
+  const row = e.target.closest('#nodelist .node[data-node]'); if (!row) return;
+  const n = nodes[Number(row.dataset.node)]; if (!n) return;
+  if (n.type === 'repeater' || n.type === 'sensor') return openNode(n);
+  /* Client or room: its conversation, added when missing. */
+  const type = n.type === 'room' ? 'rooms' : 'dm';
+  let c = conversations.find(x => x.type === type && x.name === n.name);
+  if (!c) {
+    if (conversations.length >= MAX_CONVERSATIONS) return;
+    c = {id:'n' + (++msgSeq), type, name:n.name || `${type === 'rooms' ? 'Room' : 'Client'} ${n.key}`, avatar:(n.name || '??').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase(),
+      meta: type === 'rooms' ? 'SALON • HISTORIQUE CONSERVÉ PAR LE SERVEUR' : 'MESSAGE DIRECT • ACCUSÉ DE RÉCEPTION', unread:0, time:'', messages:[], logged: type === 'rooms' ? false : undefined};
+    conversations.push(c);
+  }
+  filter = type; show('messages'); openChat(c.id);
+});
 el('qrClose').addEventListener('click', hideShare);
 el('chatShare').addEventListener('click', () => { const c = conversations.find(x => x.id === openId); if (c) { closeKeyboard(); shareChannel(c); } });
 /* ---- QR scanner (camera to come; same rules as meshcore_share_parse) ---- */
@@ -2293,15 +2350,44 @@ function openChat(id) {
   openId = id; c.unread = 0; refreshCards();
   el('chatName').textContent = c.name; el('chatMeta').textContent = c.meta;
   el('chatShare').hidden = !(c.type === 'channels' && c.key);
+  login.waiting = false; applyLogin(c, null);
   renderHistory(c);
   workspace.classList.add('chatmode');
   el('draft').value = ''; updateDraft();
 }
 function closeChat() { leaveChat(); hideShare(); if (active === 'messages') renderList(); }
 function leaveChat() { closeMenu(); openId = null; workspace.classList.remove('chatmode'); closeKeyboard(); }
-function updateDraft() { const n = el('draft').value.length; el('count').textContent = n + '/140'; el('send').disabled = n === 0; }
+function updateDraft() {
+  const c = conversations.find(x => x.id === openId), asking = c && c.type === 'rooms' && c.logged === false;
+  const n = el('draft').value.length; el('count').textContent = n + (asking ? '/15' : '/140');
+  el('send').disabled = asking ? login.waiting : n === 0; /* login: empty is the guest access */
+}
+/* A room not logged in (CMD_SEND_LOGIN): the composer asks its password. */
+const login = {waiting:false};
+function applyLogin(c, note, bad) {
+  const asking = c.type === 'rooms' && c.logged === false;
+  el('draft').type = asking ? 'password' : 'text'; el('draft').maxLength = asking ? 15 : 140;
+  el('draft').placeholder = asking ? 'Mot de passe (vide : accès invité)' : 'Écrire un message…';
+  el('send').textContent = asking ? 'CONNEXION' : 'ENVOYER';
+  el('loginNote').hidden = !asking;
+  el('loginNote').textContent = note || 'Ce salon demande une connexion pour lire et écrire. Saisis son mot de passe, ou laisse vide pour l’accès invité.';
+  el('loginNote').classList.toggle('bad', !!bad);
+  updateDraft();
+}
+function roomLogin(c) {
+  if (login.waiting) return;
+  login.waiting = true; applyLogin(c, 'Connexion au salon…');
+  setTimeout(() => {
+    login.waiting = false;
+    if (moduleState !== 'connected') { el('draft').value = ''; applyLogin(c, 'Connexion refusée : mot de passe incorrect ou salon injoignable.', true); return; }
+    c.logged = true; el('draft').value = '';
+    if (openId === c.id) applyLogin(c, null);
+  }, 400);
+}
 function sendDraft() {
-  const c = conversations.find(x => x.id === openId); const text = el('draft').value.trim(); if (!c || !text) return;
+  const c = conversations.find(x => x.id === openId);
+  if (c && c.type === 'rooms' && c.logged === false) return roomLogin(c);
+  const text = el('draft').value.trim(); if (!c || !text) return;
   const m = {id:++msgSeq, out:true, text, time:now()}; c.messages.push(m); c.time = m.time;
   transmit(c, m, false); el('draft').value = ''; updateDraft();
 }
@@ -2682,7 +2768,7 @@ function refreshContacts() {
       const snr = discovery.replies.get(n), when = snr !== undefined ? 'à l’instant' : 'il y a ' + n.age;
       const shown = n.name || `${{repeater:'Répéteur', sensor:'Capteur', room:'Room', chat:'Client'}[n.type]} ${n.key}`;
       const info = n.name ? `${n.kind} • ${n.rssi} dBm · ${(snr ?? n.snr).toFixed(1)} dB • ${when}` : `${n.kind} • nom à la prochaine annonce • ${when}`;
-      return `<div class="node${snr !== undefined ? ' near' : ''}"><span class="nb${n.chat ? ' chat' : ''}">${n.badge}</span>` +
+      return `<div class="node${snr !== undefined ? ' near' : ''}" data-node="${nodes.indexOf(n)}" role="button" tabindex="0"><span class="nb${n.chat ? ' chat' : ''}">${n.badge}</span>` +
         `<div class="who"><span class="name${n.name ? '' : ' unnamed'}">${esc(shown)}</span><span class="info mono">${info}</span></div>` +
         (snr !== undefined ? `<div class="near mono"><b>À PORTÉE</b><span>SNR ${snr.toFixed(1)} dB</span></div>` : '<span></span>') + `</div>`;
     }).join('') + `<div class="listnote mono">${nodeFilter ? {chat:'Clients : compagnons et applications', repeater:'Répéteurs : relaient les paquets du réseau', room:'Rooms : serveurs de salons'}[nodeFilter] + ' • ' : ''}Discover : requête 0 saut, seuls les nœuds à portée directe répondent • données fictives</div>`;
@@ -2826,7 +2912,7 @@ function show(page) {
   el('section').textContent = d.section;
   el('title').textContent = d.title;
   decipher(d.desc);
-  hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet();
+  hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet(); closeNode();
   workspace.classList.toggle('mapmode', page === 'map');
   if (page === 'map') requestAnimationFrame(sizeMap);
   const cards = el('cards');

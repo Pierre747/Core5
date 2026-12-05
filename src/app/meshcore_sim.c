@@ -349,6 +349,14 @@ static void take_actions(meshcore_sim_t *s)
         s->channel_pending = true;
         s->channel_due_ms = s->clock_ms + MESHCORE_SIM_CHANNEL_MS;
     }
+    if (!s->status_pending && meshcore_model_take_status(s->model, NULL, &s->status_type)) {
+        s->status_pending = true;
+        s->status_due_ms = s->clock_ms + MESHCORE_SIM_STATUS_MS;
+    }
+    if (!s->login_pending && meshcore_model_take_login(s->model, NULL, NULL)) {
+        s->login_pending = true;
+        s->login_due_ms = s->clock_ms + MESHCORE_SIM_LOGIN_MS;
+    }
     if (!s->remove_pending && meshcore_model_take_remove(s->model, NULL, NULL, NULL)) {
         s->remove_pending = true;
         s->remove_due_ms = s->clock_ms + MESHCORE_SIM_REMOVE_MS;
@@ -410,6 +418,30 @@ static void process_actions(meshcore_sim_t *s)
     if (s->contact_pending && due(s->clock_ms, s->contact_due_ms)) {
         s->contact_pending = false;
         meshcore_model_contact_result(s->model, connected(s), s->clock_ms);
+    }
+    if (s->status_pending && due(s->clock_ms, s->status_due_ms)) {
+        s->status_pending = false;
+        meshcore_node_status_t st;
+        memset(&st, 0, sizeof(st));
+        st.type = s->status_type;
+        if (s->status_type == MESHCORE_NODE_SENSOR) {
+            st.has_temperature = st.has_humidity = st.has_voltage = true;
+            st.temperature_tenth_c = (int16_t)(112 + (int)(s->clock_ms / 60000U % 40U));
+            st.humidity_tenth_percent = 864;
+            st.voltage_mv = 3712;
+        } else {
+            st.battery_mv = 4087;
+            st.uptime_s = 3U * 86400U + 7U * 3600U + s->clock_ms / 1000U;
+            st.airtime_s = 1260U + s->clock_ms / 20000U;
+            st.packets_received = 18342U + s->clock_ms / 900U;
+            st.packets_sent = 9411U + s->clock_ms / 1700U;
+            st.noise_floor_dbm = -118;
+        }
+        meshcore_model_status_result(s->model, connected(s) ? &st : NULL, s->clock_ms);
+    }
+    if (s->login_pending && due(s->clock_ms, s->login_due_ms)) {
+        s->login_pending = false;
+        meshcore_model_login_result(s->model, connected(s));
     }
     if (s->remove_pending && due(s->clock_ms, s->remove_due_ms)) {
         s->remove_pending = false;
@@ -564,6 +596,7 @@ static void seed_conversations(meshcore_sim_t *s, bool contacts)
         meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_DIRECT, "Base Atelier", key, 0, &base);
         identity_key(s, 2, key);
         meshcore_model_add_conversation(m, MESHCORE_CONVERSATION_ROOM, "Salon Atelier", key, 0, &salon);
+        meshcore_model_set_logged_in(m, salon, true); /* session from an earlier run */
     }
     /* Invalid indices (SIZE_MAX) are refused by the model. */
     seed_received(s, team, "Base Atelier", "Exercice demain 9 h au point de rendez-vous habituel.", 1, 20U * HOUR);
@@ -730,6 +763,10 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
             step = SIM_MIN(step, until(s->clock_ms, s->name_due_ms));
         if (s->remove_pending)
             step = SIM_MIN(step, until(s->clock_ms, s->remove_due_ms));
+        if (s->status_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->status_due_ms));
+        if (s->login_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->login_due_ms));
         if (s->stranger_advert)
             step = SIM_MIN(step, until(s->clock_ms, s->stranger_advert_ms));
         if (s->discovery_running) {
