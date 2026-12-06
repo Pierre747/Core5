@@ -466,6 +466,12 @@ Couche application, sans LVGL :
 - `meshcore_tile_job` : zones, reprise, quota ;
 - `meshcore_storage` : écritures atomiques, présence de la carte ;
 - `meshcore_map_config` : réglages ;
+- `meshcore_http`, `meshcore_tile_fetch` : requêtes CARTO et Geoapify,
+  téléchargeur (2 requêtes, annulation, pauses, quota, cache, zones) ;
+  transports OpenSSL (simulateur) et esp_http_client (Tab5) ;
+- `meshcore_wifi`, `meshcore_net_probe` : gestionnaire Wi-Fi et accès
+  Internet ; `src/ui/meshcore_connectivity.c` relie le Wi-Fi à la carte et
+  à la barre d'état (`meshcore_model_set_wifi`) ;
 - `meshcore_keys` : clés API CARTO et Geoapify, états (absente, renseignée,
   vérification, valide, invalide, quota, indisponible ; réponses de test
   marquées « test simulé »), stockage en mémoire vive (simulateur) ou NVS

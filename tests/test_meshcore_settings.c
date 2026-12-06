@@ -347,7 +347,7 @@ static void test_map_section(lv_obj_t *nav, lv_obj_t *settings, lv_obj_t *worksp
     flip(ms.prefetch);
     CHECK(meshcore_map_config()->prefetch);
     meshcore_map_settings_snapshot(section, &ms);
-    CHECK(strcmp(ms.download_reason, "Wi-Fi et clé Geoapify requis (phase 2).") == 0);
+    CHECK(strcmp(ms.download_reason, "Pas d’accès Internet : connecte le Wi-Fi.") == 0);
     /* Strict offline: no prefetch, no download, said in the summary. */
     flip(ms.strict);
     CHECK(meshcore_map_settings_snapshot(section, &ms) && meshcore_map_config()->offline_only);

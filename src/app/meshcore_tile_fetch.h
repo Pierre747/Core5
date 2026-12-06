@@ -98,4 +98,28 @@ bool meshcore_fetcher_busy(meshcore_fetcher_t *fetcher);
 void meshcore_fetcher_stats(meshcore_fetcher_t *fetcher, meshcore_fetch_stats_t *stats);
 
 uint64_t meshcore_fetch_pack(unsigned int z, uint32_t x, uint32_t y);
+
+/* ---- Area download (zone, GPS prefetch) ------------------------------------------
+ * Runs inside the same two workers, one tile at a time and only when no
+ * tile of the screen waits: never more than two requests in all. Only
+ * where the provider allows it (meshcore_tile_job_start). Progress is saved
+ * after every step (resume after a reboot). */
+typedef struct {
+    bool active;              /* a job exists (running or paused) */
+    meshcore_job_state_t state;
+    meshcore_job_reason_t reason;
+    bool permanent;
+    char basemap[48];
+    uint64_t total, done, fetched, skipped, failed;
+} meshcore_fetch_job_t;
+
+/* Starts (or, with resume true, reloads from state_path) a job; replaces
+ * none: false while another one exists. */
+bool meshcore_fetcher_job_start(meshcore_fetcher_t *fetcher, const meshcore_basemap_t *base,
+                                const meshcore_tile_area_t *area, bool permanent, const char *state_path);
+bool meshcore_fetcher_job_resume(meshcore_fetcher_t *fetcher, const meshcore_basemap_t *base, const char *state_path);
+void meshcore_fetcher_job_pause(meshcore_fetcher_t *fetcher);
+bool meshcore_fetcher_job_continue(meshcore_fetcher_t *fetcher);
+void meshcore_fetcher_job_cancel(meshcore_fetcher_t *fetcher);
+void meshcore_fetcher_job_status(meshcore_fetcher_t *fetcher, meshcore_fetch_job_t *status);
 #endif

@@ -25,6 +25,7 @@
 #include "app/meshcore_keys.h"
 #include "app/meshcore_map_config.h"
 #include "app/meshcore_tiles.h"
+#include "app/meshcore_tile_fetch.h"
 
 /* Root of the microSD card (copied); NULL: none. Maps live in core5/maps
  * and core5/cache under it. Simulator: MESHCORE_SD or ./sdcard; Tab5:
@@ -88,6 +89,17 @@ bool meshcore_map_online(void);
 bool meshcore_map_check_key(meshcore_key_id_t id);
 /* A key was saved or erased: the downloader takes the new one. */
 void meshcore_map_keys_changed(void);
+/* Geoapify zone around the map's centre (radius and zooms of the settings),
+ * kept permanently. Refusal: why it cannot start now (NULL: it can). */
+const char *meshcore_map_zone_refusal(void);
+bool meshcore_map_zone_start(void);
+void meshcore_map_zone_pause(void);
+bool meshcore_map_zone_continue(void);
+void meshcore_map_zone_cancel(void);
+void meshcore_map_zone_status(meshcore_fetch_job_t *status);
+/* A position: from the GPS, it may start the prefetch (setting on, Geoapify,
+ * after moving half the radius). A default position never does. */
+void meshcore_map_set_position(meshcore_geo_point_t position, bool from_gps);
 /* Stops the downloads (end of program, tests), after the screens. */
 void meshcore_map_shutdown(void);
 /* API keys (borrowed, outlives the screens): the platform store, e.g. the

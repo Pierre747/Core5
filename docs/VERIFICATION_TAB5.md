@@ -73,10 +73,26 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       suppression effective ; aucune clé dans les journaux série ; repli en
       mémoire vive signalé si la partition manque ; signature de
       `nvs_flash_generate_keys_v2` vérifiée avec la version d'ESP-IDF.
-- [ ] Carte, phase 2 : Wi-Fi, NTP, vérification réelle des clés (200 →
-      valide, 401/403 → invalide, 429 → quota, pas de réponse →
-      indisponible), tuiles en ligne, cache, quota, préchargement
-      GPS, bascule hors ligne à la perte de connexion, clé refusée.
+- [ ] Carte, phase 2 — à compiler d'abord : `meshcore_http_esp.c`,
+      `meshcore_wifi_esp.c`, `meshcore_keys_nvs.c` (jamais compilés ici) ;
+      ordre de démarrage dans `src/platform/esp32/meshcore_net_esp.h`.
+- [ ] Wi-Fi : esp_wifi_remote vers l'ESP32-C6 ; recherche, réseaux ouverts
+      et WPA2, mot de passe faux (raison AUTH_FAIL), perte et reconnexion,
+      `WIFI_STORAGE_RAM` (rien dans la NVS d'ESP-IDF), réseaux mémorisés
+      relus après redémarrage, barre d'état fidèle.
+- [ ] Internet : sonde vers basemaps.cartocdn.com et maps.geoapify.com ;
+      portail captif ou box sans Internet → « pas d'accès Internet ».
+- [ ] HTTPS : bundle de certificats (`CONFIG_MBEDTLS_CERTIFICATE_BUNDLE`),
+      certificat refusé si l'heure est fausse (NTP avant les requêtes ?),
+      `HTTP_CLIENT` au niveau WARN (aucune URL ni clé dans les journaux
+      série), deux téléchargements au plus, mémoire et PSRAM mesurées.
+- [ ] CARTO et Geoapify : tuiles réelles, cache sur microSD, filigrane
+      CARTO détecté avec une clé fausse, 401/403/429 réels, quota du jour,
+      zone permanente, pause et reprise après redémarrage, carte pleine.
+- [ ] MeshCore et LVGL restent fluides pendant les téléchargements
+      (priorités des tâches, consommation de la batterie).
+- [ ] Préchargement GPS avec le M003-V21 (jamais depuis une position par
+      défaut).
 - [ ] Fiche d'un nœud : `CMD_SEND_STATUS_REQ` vers un répéteur (réponse
       RepeaterStats décodée : batterie, temps de service, paquets, bruit) et
       `CMD_SEND_TELEMETRY_REQ` vers un capteur (LPP : température, humidité,

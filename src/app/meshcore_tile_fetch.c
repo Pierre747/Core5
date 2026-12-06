@@ -81,6 +81,10 @@ struct meshcore_fetcher {
     bool has_wanted;
     meshcore_fetch_stats_t stats;
     buffers_t buffers[MESHCORE_FETCH_WORKERS];
+    /* Area download: one at a time, a step in a free worker. */
+    meshcore_tile_job_t job;
+    bool job_active, job_busy, job_stop; /* job_stop: pause or cancel asked */
+    uint32_t job_epoch;
 };
 
 uint64_t meshcore_fetch_pack(unsigned int z, uint32_t x, uint32_t y)
@@ -207,6 +211,7 @@ void meshcore_fetcher_destroy(meshcore_fetcher_t *f)
         MESHCORE_TILES_FREE(f->buffers[i].work);
         MESHCORE_TILES_FREE(f->buffers[i].pixels);
     }
+    meshcore_tile_job_free(&f->job);
     meshcore_keys_wipe(f->providers, sizeof(f->providers));
     free(f);
 }
@@ -429,6 +434,7 @@ bool meshcore_fetcher_busy(meshcore_fetcher_t *f)
     if (f == NULL)
         return false;
     pthread_mutex_lock(&f->lock);
+    busy = f->job_busy;
     for (unsigned int i = 0; i < MESHCORE_FETCH_QUEUE && !busy; ++i)
         busy = f->jobs[i].state != JOB_FREE;
     pthread_mutex_unlock(&f->lock);
@@ -705,6 +711,22 @@ static void do_check(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, 
     pthread_mutex_unlock(&f->lock);
 }
 
+/* Under lock: whether the area job may take a step now (nothing of the
+ * screen waits, its provider is neither paused nor blocked). */
+static bool job_ready_locked(meshcore_fetcher_t *f)
+{
+    if (!f->online || !f->job_active || f->job_busy || f->job_stop || f->job.state != MESHCORE_JOB_RUNNING)
+        return false;
+    int p = provider_index(f->job.base.provider);
+    if (p < 0 || f->providers[p].blocked || f->providers[p].key[0] == '\0' ||
+        f->time(f->time_user) < f->providers[p].paused_until)
+        return false;
+    for (unsigned int i = 0; i < MESHCORE_FETCH_QUEUE; ++i)
+        if (f->jobs[i].state != JOB_FREE)
+            return false;
+    return true;
+}
+
 /* Under lock: next job that may run now, marked running. */
 static int take_locked(meshcore_fetcher_t *f)
 {
@@ -754,13 +776,234 @@ static void run(meshcore_fetcher_t *f, unsigned int w, int index)
     pthread_mutex_unlock(&f->lock);
 }
 
+typedef struct {
+    meshcore_fetcher_t *f;
+    unsigned int worker;
+    char key[MESHCORE_KEY_MAX + 1];
+    meshcore_fetch_result_t last;
+} job_fetch_t;
+
+static bool job_cancelled(void *user)
+{
+    job_fetch_t *c = user;
+    pthread_mutex_lock(&c->f->lock);
+    bool stop = !c->f->running || c->f->job_stop || !c->f->online;
+    pthread_mutex_unlock(&c->f->lock);
+    return stop;
+}
+
+/* meshcore_tile_fetch_t for the area job: the same transport, the daily
+ * quota counted under lock, verdicts mapped to the job's results. */
+static meshcore_fetch_result_t job_fetch(void *user, const meshcore_basemap_t *b, unsigned int z, uint32_t x, uint32_t y,
+                                         uint8_t *buffer, size_t capacity, size_t *size)
+{
+    job_fetch_t *c = user;
+    meshcore_fetcher_t *f = c->f;
+    pthread_mutex_lock(&f->lock);
+    bool budget = b->provider != MESHCORE_PROVIDER_GEOAPIFY || f->quota == NULL ||
+                  meshcore_quota_take(f->quota, f->clock(f->clock_user));
+    ++f->stats.requests;
+    pthread_mutex_unlock(&f->lock);
+    if (!budget)
+        return c->last = MESHCORE_FETCH_QUOTA;
+    meshcore_http_request_t rq;
+    meshcore_http_response_t r;
+    memset(&r, 0, sizeof(r));
+    r.body = buffer;
+    r.capacity = capacity;
+    if (!meshcore_http_tile_request(b, c->key, z, x, y, &rq))
+        return c->last = MESHCORE_FETCH_ERROR;
+    r.outcome = f->transport.get(f->transport.context, &rq, &r, job_cancelled, c);
+    meshcore_keys_wipe(&rq, sizeof(rq));
+    *size = r.size;
+    switch (meshcore_http_verdict(&r)) {
+    case MESHCORE_HTTP_TILE:
+        return c->last = MESHCORE_FETCH_OK;
+    case MESHCORE_HTTP_NO_TILE:
+        return c->last = MESHCORE_FETCH_NOT_FOUND;
+    case MESHCORE_HTTP_KEY_REFUSED:
+    case MESHCORE_HTTP_KEY_RESTRICTED:
+        return c->last = MESHCORE_FETCH_BAD_KEY;
+    case MESHCORE_HTTP_QUOTA:
+        return c->last = MESHCORE_FETCH_QUOTA;
+    case MESHCORE_HTTP_RETRY_LATER:
+        return c->last = MESHCORE_FETCH_OFFLINE; /* pause; resumed when the network is back */
+    default:
+        return c->last = r.outcome == MESHCORE_HTTP_ERR_CANCELLED ? MESHCORE_FETCH_OFFLINE : MESHCORE_FETCH_ERROR;
+    }
+}
+
+static void job_step(meshcore_fetcher_t *f, unsigned int w)
+{
+    job_fetch_t c;
+    memset(&c, 0, sizeof(c));
+    c.f = f;
+    c.worker = w;
+    pthread_mutex_lock(&f->lock);
+    int p = provider_index(f->job.base.provider);
+    memcpy(c.key, f->providers[p].key, sizeof(c.key));
+    meshcore_clock_reading_t now = f->clock(f->clock_user);
+    pthread_mutex_unlock(&f->lock);
+    /* Only this worker touches the job while job_busy is set. */
+    meshcore_tile_job_step(&f->job, job_fetch, &c, NULL, now, 1);
+    meshcore_keys_wipe(c.key, sizeof(c.key));
+    pthread_mutex_lock(&f->lock);
+    if (f->job_stop) {
+        /* pause or cancel asked meanwhile: they finish the job's state */
+    } else if (f->job.state == MESHCORE_JOB_PAUSED && f->job.reason == MESHCORE_JOB_REASON_OFFLINE) {
+        /* A network hiccup: the job goes on after a growing pause. */
+        pause_locked(f, p, meshcore_http_backoff(++f->providers[p].failures, 0));
+        f->job.state = MESHCORE_JOB_RUNNING;
+        f->job.reason = MESHCORE_JOB_REASON_NONE;
+    } else if (f->job.state == MESHCORE_JOB_PAUSED && f->job.reason == MESHCORE_JOB_REASON_QUOTA) {
+        pause_locked(f, p, 60);
+    } else if (f->job.reason == MESHCORE_JOB_REASON_BAD_KEY) {
+        block_locked(f, p);
+    }
+    f->job_busy = false;
+    pthread_mutex_unlock(&f->lock);
+}
+
+bool meshcore_fetcher_job_start(meshcore_fetcher_t *f, const meshcore_basemap_t *base, const meshcore_tile_area_t *area,
+                                bool permanent, const char *state_path)
+{
+    if (f == NULL)
+        return false;
+    pthread_mutex_lock(&f->lock);
+    bool busy = f->job_active;
+    pthread_mutex_unlock(&f->lock);
+    meshcore_tile_job_t job;
+    if (busy || !meshcore_tile_job_start(&job, base, area, permanent, state_path))
+        return false;
+    pthread_mutex_lock(&f->lock);
+    f->job = job;
+    f->job_active = true;
+    pthread_cond_signal(&f->wake);
+    pthread_mutex_unlock(&f->lock);
+    return true;
+}
+
+bool meshcore_fetcher_job_resume(meshcore_fetcher_t *f, const meshcore_basemap_t *base, const char *state_path)
+{
+    if (f == NULL)
+        return false;
+    pthread_mutex_lock(&f->lock);
+    bool busy = f->job_active;
+    pthread_mutex_unlock(&f->lock);
+    meshcore_tile_job_t job;
+    if (busy || !meshcore_tile_job_resume(&job, base, state_path))
+        return false;
+    pthread_mutex_lock(&f->lock);
+    f->job = job; /* paused: REPRENDRE starts it again */
+    f->job_active = true;
+    pthread_mutex_unlock(&f->lock);
+    return true;
+}
+
+/* Waits (unlocked) for a running step to end. */
+static void job_idle(meshcore_fetcher_t *f)
+{
+    for (;;) {
+        pthread_mutex_lock(&f->lock);
+        bool busy = f->job_busy;
+        pthread_mutex_unlock(&f->lock);
+        if (!busy)
+            return;
+        struct timespec t = {0, 2000000};
+        nanosleep(&t, NULL);
+    }
+}
+
+void meshcore_fetcher_job_pause(meshcore_fetcher_t *f)
+{
+    if (f == NULL)
+        return;
+    pthread_mutex_lock(&f->lock);
+    f->job_stop = true; /* a running step stops at its next poll */
+    pthread_mutex_unlock(&f->lock);
+    job_idle(f);
+    pthread_mutex_lock(&f->lock);
+    if (f->job_active && (f->job.state == MESHCORE_JOB_RUNNING || f->job.state == MESHCORE_JOB_PAUSED)) {
+        f->job.state = MESHCORE_JOB_RUNNING;
+        meshcore_tile_job_pause(&f->job); /* PAUSED by the user, progress saved */
+    }
+    f->job_stop = false;
+    pthread_mutex_unlock(&f->lock);
+}
+
+bool meshcore_fetcher_job_continue(meshcore_fetcher_t *f)
+{
+    if (f == NULL)
+        return false;
+    job_idle(f);
+    pthread_mutex_lock(&f->lock);
+    bool ok = f->job_active && meshcore_tile_job_continue(&f->job);
+    int p = ok ? provider_index(f->job.base.provider) : -1;
+    if (p >= 0 && f->job.reason == MESHCORE_JOB_REASON_NONE)
+        f->providers[p].paused_until = 0;
+    pthread_cond_signal(&f->wake);
+    pthread_mutex_unlock(&f->lock);
+    return ok;
+}
+
+void meshcore_fetcher_job_cancel(meshcore_fetcher_t *f)
+{
+    if (f == NULL)
+        return;
+    pthread_mutex_lock(&f->lock);
+    f->job_stop = true;
+    pthread_mutex_unlock(&f->lock);
+    job_idle(f);
+    pthread_mutex_lock(&f->lock);
+    if (f->job_active)
+        meshcore_tile_job_cancel(&f->job); /* tiles already kept stay */
+    f->job_active = false;
+    f->job_stop = false;
+    pthread_mutex_unlock(&f->lock);
+}
+
+void meshcore_fetcher_job_status(meshcore_fetcher_t *f, meshcore_fetch_job_t *out)
+{
+    if (f == NULL || out == NULL)
+        return;
+    memset(out, 0, sizeof(*out));
+    pthread_mutex_lock(&f->lock);
+    if (f->job_active) {
+        out->active = true;
+        out->state = f->job.state;
+        out->reason = f->job.reason;
+        out->permanent = f->job.permanent;
+        snprintf(out->basemap, sizeof(out->basemap), "%s", f->job.base.id);
+        out->total = f->job.total;
+        out->done = f->job.done;
+        out->fetched = f->job.fetched;
+        out->skipped = f->job.skipped;
+        out->failed = f->job.failed;
+        if (f->job.state == MESHCORE_JOB_DONE || f->job.state == MESHCORE_JOB_FAILED) {
+            /* finished: the next status call no longer shows it as active */
+            if (!f->job_busy) {
+                meshcore_tile_job_free(&f->job);
+                f->job_active = false;
+            }
+        }
+    }
+    pthread_mutex_unlock(&f->lock);
+}
+
 bool meshcore_fetcher_work(meshcore_fetcher_t *f)
 {
     if (f == NULL)
         return false;
     pthread_mutex_lock(&f->lock);
     int index = take_locked(f);
+    bool step = index < 0 && job_ready_locked(f);
+    if (step)
+        f->job_busy = true;
     pthread_mutex_unlock(&f->lock);
+    if (step) {
+        job_step(f, 0);
+        return true;
+    }
     if (index < 0)
         return false;
     run(f, 0, index);
@@ -774,6 +1017,13 @@ static void *worker(void *arg)
     pthread_mutex_lock(&f->lock);
     while (f->running) {
         int index = take_locked(f);
+        if (index < 0 && job_ready_locked(f)) {
+            f->job_busy = true;
+            pthread_mutex_unlock(&f->lock);
+            job_step(f, a->index);
+            pthread_mutex_lock(&f->lock);
+            continue;
+        }
         if (index < 0) {
             /* Nothing runnable: wake on a request, or soon for a pause ending. */
             struct timespec until;

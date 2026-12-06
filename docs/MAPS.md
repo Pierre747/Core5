@@ -24,10 +24,98 @@ nécessaire pour utiliser la carte.
 | Retrait ou insertion de la microSD, tuiles corrompues | 1 | simulateur (Tab5 : détection de carte à brancher) |
 | Téléchargement de zone reprenable, quota journalier | 1 (moteur) / 2 (réseau) | simulateur, avec un faux serveur |
 | Options > Carte | 1 | simulateur (1280 × 720 et 320 × 480) |
-| Saisie, masquage, suppression des clés ; états avec réponses de test | 1 | simulateur (mémoire vive) |
-| Clés en NVS chiffrée | 2 | — (code prêt, Tab5 réelle) |
-| Wi-Fi, vraie vérification des clés, CARTO, Geoapify | 2 | — (Tab5 réelle) |
-| Préchargement GPS, bascule automatique hors ligne | 2 | — (Tab5 réelle) |
+| Saisie, masquage, suppression des clés | 1 | simulateur (mémoire vive) |
+| Client HTTPS, téléchargement CARTO et Geoapify, cache, vérification réelle des clés | 2 | voir *Validation de la phase 2* |
+| Gestionnaire Wi-Fi, accès Internet, barre d'état | 2 | voir *Validation de la phase 2* |
+| Téléchargement de zone Geoapify, préchargement GPS | 2 | voir *Validation de la phase 2* |
+
+### Validation de la phase 2
+
+| Fonction | Testé automatiquement | Simulé | ESP-IDF | Tab5 réelle |
+| --- | --- | --- | --- | --- |
+| Analyse HTTP, classement des réponses, temporisation, masquage des clés | oui (`meshcore_fetch`) | — | code commun | à revoir sur le terrain |
+| Transport HTTPS OpenSSL (chaîne, nom d'hôte, délai, annulation, 401/403/429/503, découpage) | oui, contre des serveurs TLS locaux (`http_openssl`) | — | — | — |
+| Tuiles CARTO et Geoapify réelles dans le simulateur | **non dans ce dépôt** : mon environnement n'a pas accès à Internet | — | — | à faire sur ton ordinateur |
+| Téléchargeur : 2 requêtes, annulation, pauses, quota, filigrane CARTO, `no-store`, `max-age`, carte pleine | oui (faux serveur, ASan/UBSan et TSan) | serveur scripté | code commun | à mesurer |
+| Carte : tuiles téléchargées puis affichées, hors ligne depuis le cache, clé refusée | oui (`meshcore_map`) | serveur scripté | — | à faire |
+| Zone Geoapify permanente, pause, reprise après redémarrage | oui (`meshcore_fetch`, `meshcore_map`) | serveur scripté | code commun | à faire |
+| Gestionnaire Wi-Fi (mots de passe, reconnexion, perte, Internet) | oui (`meshcore_wifi`, `meshcore_settings`) | réseaux fictifs | — | à faire |
+| Sonde Internet | oui (transport scripté) | — | code commun | à faire |
+| `meshcore_http_esp.c`, `meshcore_wifi_esp.c`, `meshcore_keys_nvs.c` | — | — | **écrits, non compilés** (pas de cible ESP-IDF ici) | à compiler et valider |
+| Préchargement GPS | non (aucun GPS encore) | — | — | avec le M003-V21 |
+
+### Cartographie connectée
+
+**Simulateur** :
+- Construit avec OpenSSL (présent sur ta machine), le simulateur utilise
+  **ta vraie connexion Internet** et le magasin de certificats du système.
+- `MESHCORE_NET=test` rend les réponses de test (sans Internet).
+- Le Wi-Fi est simulé : quatre réseaux fictifs, mot de passe de démo
+  `core5-demo`. « Core5-Atelier » est mémorisé au démarrage, donc le
+  simulateur s'y connecte tout seul. L'accès à Internet, lui, est vérifié
+  pour de vrai.
+- Pour voir une vraie carte : Options > Carte > Clés API, saisir la clé
+  CARTO ou Geoapify, choisir le fond, puis ouvrir la page Carte.
+- Une clé CARTO limitée à certains sites web renvoie 403 (« Accès
+  restreint ») : crée une clé sans restriction de site.
+
+**Téléchargeur** (`src/app/meshcore_tile_fetch.c`) :
+- Au plus **2 requêtes simultanées**. Les zones et le préchargement passent
+  dans les mêmes deux files, après les tuiles de l'écran.
+- Une tuile qui sort de l'écran est retirée de la file, ou annulée en cours
+  de route.
+- Réponses :
+  - 401 : clé refusée ; 403 : accès restreint. Le fournisseur s'arrête
+    jusqu'à la saisie d'une nouvelle clé.
+  - 429 : quota atteint, pause d'au moins 60 s ou selon `Retry-After`.
+  - 5xx, délai dépassé, TLS ou réseau : pause de 1, 2, 4… jusqu'à 60 s.
+- Geoapify : compteur journalier local, arrêt à 90 % des 3 000 crédits.
+- Chaque fichier reçu est **décodé avant d'entrer dans le cache**.
+- `Cache-Control: no-store` est respecté. Un `max-age` plus court que
+  30 jours raccourcit la vie d'une tuile CARTO. Pour Geoapify, sa politique
+  publiée autorise la conservation.
+- Le cache est réduit à sa taille maximale toutes les 200 tuiles.
+- **Filigrane CARTO** : une clé inconnue reçoit une tuile « API KEY
+  REQUIRED » avec un HTTP 200. VÉRIFIER compare la tuile 2/2/1 avec la clé
+  et la même tuile sans clé : identiques, la clé est refusée. Ce filigrane
+  n'entre ensuite jamais dans le cache.
+- Les tuiles qui ont échoué sont redemandées toutes les 15 s tant
+  qu'Internet est là.
+- Perte d'Internet : l'indicateur passe à CACHE ou HORS LIGNE. Le cache et
+  les cartes permanentes restent affichés ; le GPS et MeshCore ne dépendent
+  pas du réseau.
+
+**Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Wi-Fi) :
+- Interrupteur, recherche des réseaux (les plus forts en premier),
+  connexion aux réseaux ouverts et WPA2 (8 à 63 caractères).
+- Mot de passe saisi au clavier CORE5, masqué, avec AFFICHER.
+- Réseaux mémorisés : en mémoire vive dans le simulateur ; partition
+  chiffrée `core5_keys` sur la Tab5, où le stockage Wi-Fi propre à ESP-IDF
+  est désactivé.
+- Reconnexion automatique (10 s puis jusqu'à 120 s), jamais après un
+  DÉCONNECTER volontaire.
+- **Accès Internet vérifié à part** : une requête vers `/` des serveurs
+  CARTO puis Geoapify, sans clé. Toute réponse HTTP prouve l'accès ; un
+  échec DNS, TCP ou TLS sur les deux signale l'absence d'accès (portail
+  captif par exemple). Contrôle toutes les 60 s, ou 15 s tant que l'accès
+  manque.
+- La barre d'état affiche le vrai Wi-Fi. Les téléchargements suivent
+  l'accès à Internet, pas seulement la connexion Wi-Fi.
+
+**Zones et préchargement (Geoapify seulement)** :
+- TÉLÉCHARGER LA ZONE prend un disque autour du centre de la carte, avec le
+  rayon (5, 10, 25 ou 50 km) et les zooms choisis.
+- Seules les tuiles manquantes sont demandées. La zone est gardée dans
+  `core5/maps/geoapify/<style>`, avec un `layer.json`.
+- Barre de progression, PAUSE, REPRENDRE et ANNULER. La progression est
+  enregistrée à chaque pas et revient en pause après un redémarrage.
+- Refusé si la place estimée dépasse l'espace libre moins une réserve de
+  32 Mio.
+- Le préchargement automatique (désactivé par défaut) ne part que d'une
+  **position GPS**, jamais d'une position par défaut. Il ne recommence
+  qu'après un déplacement de la moitié du rayon, et va dans le cache.
+- CARTO n'autorise ni l'un ni l'autre : les commandes sont grisées, avec la
+  raison.
 
 ### Ce que l'on voit
 
@@ -126,7 +214,8 @@ Dans **Options > Carte > Clés API**, pour CARTO et pour Geoapify :
 | Renseignée • non vérifiée | saisie, ou relue au démarrage, jamais confirmée par le fournisseur |
 | Vérification… | une requête de contrôle est en cours |
 | Valide | **le fournisseur a accepté la clé** |
-| Invalide | le fournisseur l'a refusée (401, 403) |
+| Invalide | le fournisseur l'a refusée (401), ou CARTO l'a traitée comme absente (filigrane) |
+| Accès restreint | clé connue mais limitée, par exemple à certains sites web (403) |
 | Quota atteint | acceptée mais au-delà de son quota (429) |
 | Service indisponible | pas de réponse : hors connexion, erreur serveur, délai dépassé |
 
@@ -139,9 +228,11 @@ vérification n'est possible.
 - Les clés restent **en mémoire vive uniquement** : rien n'est écrit sur
   disque ni dans les journaux. Elles sont **oubliées à la fermeture du
   simulateur**, et l'écran le dit.
-- VÉRIFIER ne contacte personne : un **double de test** répond, après
-  0,7 s, la « Réponse de test » choisie (ACCEPTÉE, REFUSÉE, QUOTA,
-  INDISPONIBLE). L'état l'affiche avec la mention **« (test simulé) »**.
+- Avec OpenSSL, VÉRIFIER envoie une **vraie requête** au fournisseur (voir
+  *Cartographie connectée*). En mode test (`MESHCORE_NET=test`, ou sans
+  OpenSSL), un **double de test** répond après 0,7 s la « Réponse de test »
+  choisie (ACCEPTÉE, REFUSÉE, QUOTA, INDISPONIBLE). L'état l'affiche alors
+  avec la mention **« (test simulé) »**.
 - Les tests vérifient qu'aucune clé n'apparaît ni sur la microSD simulée ni
   dans le journal LVGL.
 
@@ -160,8 +251,9 @@ matériel**, rien n'est compilé ici) :
 - les journaux ne citent jamais une clé : seulement le nom de l'erreur
   ESP-IDF. Si la partition ou le secret HMAC manque, les clés restent en
   mémoire vive et l'écran l'indique ;
-- la vraie vérification (phase 2) enverra une petite requête de tuile avec
-  la clé, puis notera la réponse : 200, 401 ou 403, 429, ou pas de réponse.
+- la vérification demande la tuile 2/2/1 avec la clé et note la réponse :
+  200 valide, 401 invalide, 403 accès restreint, 429 quota, pas de réponse
+  indisponible ; pour CARTO, la comparaison au filigrane s'ajoute.
 
 **Risque résiduel** : LVGL libère sans les effacer certains tampons de
 texte du champ, par exemple au passage du mode masqué au mode visible. CORE5
@@ -378,10 +470,93 @@ Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
 | Card removal or insertion, corrupt tiles | 1 | simulator (Tab5: card detect to wire) |
 | Resumable area download, daily quota | 1 (engine) / 2 (network) | simulator, fake server |
 | Options > Carte | 1 | simulator (1280 × 720 and 320 × 480) |
-| Key entry, masking, deletion; states with test answers | 1 | simulator (RAM) |
-| Keys in encrypted NVS | 2 | — (code ready, real Tab5) |
-| Wi-Fi, real key checks, CARTO, Geoapify | 2 | — (real Tab5) |
-| GPS prefetch, automatic offline fallback | 2 | — (real Tab5) |
+| Key entry, masking, deletion | 1 | simulator (RAM) |
+| HTTPS client, CARTO and Geoapify downloads, cache, real key checks | 2 | see *Phase 2 validation* |
+| Wi-Fi manager, Internet access, status bar | 2 | see *Phase 2 validation* |
+| Geoapify area download, GPS prefetch | 2 | see *Phase 2 validation* |
+
+### Phase 2 validation
+
+| Feature | Automated tests | Simulated | ESP-IDF | Real Tab5 |
+| --- | --- | --- | --- | --- |
+| HTTP parsing, verdicts, backoff, key masking | yes (`meshcore_fetch`) | — | shared code | to review in the field |
+| OpenSSL HTTPS transport (chain, host name, deadline, cancel, 401/403/429/503, truncation) | yes, against local TLS servers (`http_openssl`) | — | — | — |
+| Real CARTO and Geoapify tiles in the simulator | **not in this repository**: my environment has no Internet | — | — | to do on your computer |
+| Downloader: 2 requests, cancel, pauses, quota, CARTO watermark, `no-store`, `max-age`, full card | yes (fake server, ASan/UBSan and TSan) | scripted server | shared code | to measure |
+| Map: tiles downloaded then drawn, offline from cache, refused key | yes (`meshcore_map`) | scripted server | — | to do |
+| Permanent Geoapify area, pause, resume after reboot | yes (`meshcore_fetch`, `meshcore_map`) | scripted server | shared code | to do |
+| Wi-Fi manager (passwords, reconnection, loss, Internet) | yes (`meshcore_wifi`, `meshcore_settings`) | pretend networks | — | to do |
+| Internet probe | yes (scripted transport) | — | shared code | to do |
+| `meshcore_http_esp.c`, `meshcore_wifi_esp.c`, `meshcore_keys_nvs.c` | — | — | **written, not compiled** (no ESP-IDF target here) | to build and validate |
+| GPS prefetch | no (no GPS yet) | — | — | with the M003-V21 |
+
+### Connected mapping
+
+**Simulator**:
+- Built with OpenSSL (on your machine), the simulator uses **your real
+  Internet connection** and the system certificate store.
+- `MESHCORE_NET=test` gives the test answers instead (no Internet).
+- Wi-Fi is simulated: four pretend networks, demo password `core5-demo`.
+  "Core5-Atelier" is remembered at start, so the simulator joins it by
+  itself. Internet access itself is checked for real.
+- To see a real map: Options > Carte > Clés API, enter the CARTO or
+  Geoapify key, pick the basemap, then open the Carte page.
+- A CARTO key limited to some websites answers 403 ("Accès restreint"):
+  create a key without website restriction.
+
+**Downloader** (`src/app/meshcore_tile_fetch.c`):
+- At most **2 requests at a time**. Areas and prefetch share the same two
+  workers, after the tiles on screen.
+- A tile that leaves the screen is dropped from the queue, or cancelled
+  while running.
+- Answers:
+  - 401: key refused; 403: access restricted. The provider stops until a
+    new key is entered.
+  - 429: quota reached, pause of at least 60 s or per `Retry-After`.
+  - 5xx, timeout, TLS or network: pause of 1, 2, 4… up to 60 s.
+- Geoapify: local daily counter, stops at 90 % of the 3,000 credits.
+- Every file received is **decoded before it enters the cache**.
+- `Cache-Control: no-store` is obeyed. A `max-age` shorter than 30 days
+  shortens a CARTO tile's life. Geoapify's published policy allows keeping.
+- The cache is trimmed to its budget every 200 tiles.
+- **CARTO watermark**: an unknown key gets an "API KEY REQUIRED" tile with
+  HTTP 200. VÉRIFIER compares tile 2/2/1 with the key to the same tile
+  without it: identical means refused. That watermark never enters the
+  cache afterwards.
+- Failed tiles are asked again every 15 s while Internet is there.
+- Losing Internet: the indicator switches to CACHE or HORS LIGNE. The cache
+  and permanent maps stay on screen; GPS and MeshCore do not depend on the
+  network.
+
+**Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Wi-Fi):
+- Switch, network scan (strongest first), joining open and WPA2 networks
+  (8 to 63 characters).
+- Password typed on the CORE5 keyboard, masked, with AFFICHER.
+- Remembered networks: in RAM in the simulator; in the encrypted
+  `core5_keys` partition on the Tab5, where ESP-IDF's own Wi-Fi storage is
+  disabled.
+- Automatic reconnection (10 s, then up to 120 s), never after a deliberate
+  DÉCONNECTER.
+- **Internet access checked on its own**: a request for `/` on CARTO's,
+  then Geoapify's servers, without key. Any HTTP answer proves access; a
+  DNS, TCP or TLS failure on both means none (a captive portal, for
+  instance). Checked every 60 s, or every 15 s while access is missing.
+- The status bar shows the real Wi-Fi. Downloads follow Internet access,
+  not just the Wi-Fi link.
+
+**Areas and prefetch (Geoapify only)**:
+- TÉLÉCHARGER LA ZONE takes a disc around the map centre, with the chosen
+  radius (5, 10, 25 or 50 km) and zooms.
+- Only missing tiles are asked for. The area is kept in
+  `core5/maps/geoapify/<style>`, with a `layer.json`.
+- Progress bar, PAUSE, REPRENDRE and ANNULER. Progress is saved at every
+  step and comes back paused after a reboot.
+- Refused when the estimated size exceeds the free space minus a 32 MiB
+  reserve.
+- Automatic prefetch (off by default) only starts from a **GPS position**,
+  never a default one. It only starts again after moving half the radius,
+  and goes to the cache.
+- CARTO allows neither: the controls are greyed out, with the reason.
 
 ### On screen
 
@@ -478,7 +653,8 @@ In **Options > Carte > Clés API**, for CARTO and Geoapify:
 | Renseignée • non vérifiée | entered, or read back at start-up, never confirmed by the provider |
 | Vérification… | a check request is under way |
 | Valide | **the provider accepted the key** |
-| Invalide | the provider refused it (401, 403) |
+| Invalide | the provider refused it (401), or CARTO treated it as none (watermark) |
+| Accès restreint | known key but limited, e.g. to some websites (403) |
 | Quota atteint | accepted but over its quota (429) |
 | Service indisponible | no answer: offline, server error, timeout |
 
@@ -490,9 +666,11 @@ possible.
 **Simulator**:
 - Keys stay **in RAM only**: nothing is written to disk or to the logs.
   They are **forgotten when the simulator closes**, and the screen says so.
-- VÉRIFIER contacts nobody: a **test double** answers after 0.7 s with the
-  chosen "Réponse de test" (accepted, refused, quota, unavailable). The
-  state shows it with **"(test simulé)"** (simulated test).
+- With OpenSSL, VÉRIFIER sends a **real request** to the provider (see
+  *Connected mapping*). In test mode (`MESHCORE_NET=test`, or without
+  OpenSSL), a **test double** answers after 0.7 s with the chosen "Réponse
+  de test" (accepted, refused, quota, unavailable). The state then shows
+  **"(test simulé)"** (simulated test).
 - The tests check that no key reaches the simulated card or the LVGL log.
 
 **Tab5** (`src/platform/esp32/meshcore_keys_nvs.c`, **to be validated on the
@@ -509,8 +687,9 @@ hardware**, nothing is built here):
   peripheral for the same keys;
 - logs never print a key, only the ESP-IDF error name. If the partition or
   the HMAC secret is missing, keys stay in RAM and the screen says so;
-- the real check (phase 2) will send a small tile request with the key and
-  record the answer: 200, 401 or 403, 429, or no answer.
+- the check asks for tile 2/2/1 with the key and records the answer: 200
+  valid, 401 invalid, 403 restricted, 429 quota, no answer unavailable; for
+  CARTO, the watermark comparison is added.
 
 **Residual risk**: LVGL frees some text buffers of the field without
 wiping them, for example when switching between masked and shown. CORE5

@@ -1,0 +1,135 @@
+/* HTTPS transport of the Tab5 (meshcore_http.h) over esp_http_client.
+ *
+ * NOT BUILT NOR TESTED in this repository (no ESP-IDF target): to validate
+ * on the Tab5 (docs/VERIFICATION_TAB5.md).
+ *
+ * - Certificates checked against ESP-IDF's bundle of root CAs
+ *   (esp_crt_bundle_attach, CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y), host name
+ *   checked by mbedTLS; plain HTTP refused.
+ * - One client per request (thread-safe: called from the two download
+ *   workers); deadline from the request; cancellation polled between reads.
+ * - Never logs a URL: the client's own debug logs must stay at WARN or
+ *   below for HTTP_CLIENT (esp_log_level_set("HTTP_CLIENT", ESP_LOG_WARN))
+ *   since they can print the path, which holds the key.
+ * Component: REQUIRES esp_http_client esp-tls mbedtls. */
+#ifdef ESP_PLATFORM
+#include "meshcore_net_esp.h"
+#include "app/meshcore_http.h"
+#include "esp_crt_bundle.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+typedef struct {
+    meshcore_http_response_t *response;
+} capture_t;
+
+/* Headers the parser of meshcore_http.c would read. */
+static esp_err_t on_event(esp_http_client_event_t *e)
+{
+    capture_t *c = e->user_data;
+    if (e->event_id != HTTP_EVENT_ON_HEADER || c == NULL)
+        return ESP_OK;
+    meshcore_http_response_t *r = c->response;
+    if (strcasecmp(e->header_key, "Retry-After") == 0) {
+        long s = strtol(e->header_value, NULL, 10);
+        r->retry_after = s > 0 && s < 86400 ? (unsigned int)s : 0;
+    } else if (strcasecmp(e->header_key, "Cache-Control") == 0) {
+        r->no_store = strstr(e->header_value, "no-store") != NULL;
+        const char *m = strstr(e->header_value, "max-age=");
+        if (m != NULL)
+            r->max_age = strtol(m + 8, NULL, 10);
+    } else if (strcasecmp(e->header_key, "Content-Type") == 0) {
+        snprintf(r->content_type, sizeof(r->content_type), "%s", e->header_value);
+    }
+    return ESP_OK;
+}
+
+static meshcore_http_outcome_t get(void *context, const meshcore_http_request_t *rq, meshcore_http_response_t *r,
+                                   meshcore_http_cancel_t cancel, void *user)
+{
+    (void)context;
+    char url[MESHCORE_HTTP_HOST_SIZE + MESHCORE_HTTP_PATH_SIZE + 16];
+    r->status = 0;
+    r->size = 0;
+    r->max_age = -1;
+    r->no_store = false;
+    r->retry_after = 0;
+    r->content_type[0] = '\0';
+    if (snprintf(url, sizeof(url), "https://%s:%u%s", rq->host, (unsigned int)rq->port, rq->path) >= (int)sizeof(url))
+        return r->outcome = MESHCORE_HTTP_ERR_PROTOCOL;
+    capture_t c = {r};
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .timeout_ms = (int)(rq->timeout_ms ? rq->timeout_ms : 15000),
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .user_agent = MESHCORE_HTTP_USER_AGENT,
+        .event_handler = on_event,
+        .user_data = &c,
+        .keep_alive_enable = false,
+        .disable_auto_redirect = true,
+        .buffer_size = 2048,
+    };
+    esp_http_client_handle_t h = esp_http_client_init(&cfg);
+    meshcore_keys_wipe(url, sizeof(url)); /* the client copied it */
+    if (h == NULL)
+        return r->outcome = MESHCORE_HTTP_ERR_CONNECT;
+    meshcore_http_outcome_t out = MESHCORE_HTTP_DONE;
+    esp_err_t err = esp_http_client_open(h, 0);
+    if (err != ESP_OK) {
+        /* No finer cause from the client: DNS, TCP and TLS all land here;
+         * the error name tells them apart in the logs without the URL. */
+        ESP_LOGW("core5_http", "open: %s", esp_err_to_name(err));
+        out = err == ESP_ERR_HTTP_CONNECT ? MESHCORE_HTTP_ERR_CONNECT : MESHCORE_HTTP_ERR_TLS;
+        goto done;
+    }
+    if (esp_http_client_fetch_headers(h) < 0) {
+        out = MESHCORE_HTTP_ERR_PROTOCOL;
+        goto done;
+    }
+    r->status = esp_http_client_get_status_code(h);
+    for (;;) {
+        if (cancel != NULL && cancel(user)) {
+            out = MESHCORE_HTTP_ERR_CANCELLED;
+            break;
+        }
+        if (r->size == r->capacity) {
+            char probe;
+            if (esp_http_client_read(h, &probe, 1) > 0)
+                out = MESHCORE_HTTP_ERR_TOO_LARGE;
+            break;
+        }
+        int n = esp_http_client_read(h, (char *)r->body + r->size, (int)(r->capacity - r->size));
+        if (n < 0) {
+            out = n == -ESP_ERR_HTTP_EAGAIN ? MESHCORE_HTTP_ERR_TIMEOUT : MESHCORE_HTTP_ERR_PROTOCOL;
+            break;
+        }
+        if (n == 0) {
+            if (!esp_http_client_is_complete_data_received(h))
+                out = MESHCORE_HTTP_ERR_PROTOCOL; /* cut short */
+            break;
+        }
+        r->size += (size_t)n;
+    }
+done:
+    esp_http_client_close(h);
+    esp_http_client_cleanup(h);
+    return r->outcome = out;
+}
+
+bool meshcore_http_esp_transport(meshcore_http_transport_t *t)
+{
+    if (t == NULL)
+        return false;
+    esp_log_level_set("HTTP_CLIENT", ESP_LOG_WARN); /* its debug lines can show the path */
+    t->name = "esp_http_client";
+    t->real = true;
+    t->get = get;
+    t->context = NULL;
+    return true;
+}
+#endif /* ESP_PLATFORM */

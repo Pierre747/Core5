@@ -520,6 +520,96 @@ static void test_fetcher(void)
     meshcore_fetcher_destroy(f);
 }
 
+/* Area downloads inside the downloader: screen tiles first, permanent
+ * Geoapify zone, pause / resume / cancel, network loss, reboot, CARTO
+ * refused, refused key. */
+static void test_jobs(void)
+{
+    meshcore_basemap_list_t list;
+    meshcore_basemap_scan(card, &list);
+    meshcore_basemap_t geo = *meshcore_basemap_find(&list, "geoapify/dark-matter");
+    meshcore_basemap_t carto = *meshcore_basemap_find(&list, "carto/dark_all");
+    meshcore_http_transport_t t = {"test", false, fake_get, &server};
+    meshcore_fetcher_t *f = meshcore_fetcher_create(&t, false);
+    CHECK(f != NULL);
+    fake_ms = 0;
+    meshcore_fetcher_set_time(f, fake_time, NULL);
+    meshcore_fetcher_set_clock(f, fixed_clock, NULL);
+    meshcore_fetcher_set_key(f, MESHCORE_KEY_GEOAPIFY, GEO_KEY);
+    meshcore_fetcher_set_key(f, MESHCORE_KEY_CARTO, CARTO_KEY);
+    meshcore_fetcher_set_online(f, true);
+    server = (server_t){.script = S_TILE, .max_age = -1};
+    char state[300];
+    snprintf(state, sizeof(state), "%s/core5/maps/.download", card);
+    meshcore_tile_area_t area = {45.0, 3.0, 2.0, 12, 13};
+    uint64_t total = meshcore_tile_area_count(&area);
+    CHECK(!meshcore_fetcher_job_start(f, &carto, &area, true, state)); /* CARTO forbids it */
+    CHECK(meshcore_fetcher_job_start(f, &geo, &area, true, state));
+    CHECK(!meshcore_fetcher_job_start(f, &geo, &area, true, state)); /* one at a time */
+    meshcore_fetch_job_t js;
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(js.active && js.state == MESHCORE_JOB_RUNNING && js.total == total && js.permanent);
+    /* A tile of the screen goes first. */
+    CHECK(meshcore_fetcher_request(f, &geo, 10, 500, 300));
+    CHECK(meshcore_fetcher_work(f));
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(js.fetched == 0);
+    char path[320];
+    snprintf(path, sizeof(path), "%s/10/500/300.png", geo.cache);
+    CHECK(meshcore_storage_is_file(path));
+    /* Two steps, a pause (saved), a "reboot", a resume. */
+    CHECK(meshcore_fetcher_work(f) && meshcore_fetcher_work(f));
+    meshcore_fetcher_job_pause(f);
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(js.state == MESHCORE_JOB_PAUSED && js.reason == MESHCORE_JOB_REASON_USER && js.fetched == 2);
+    CHECK(!meshcore_fetcher_work(f)); /* paused: nothing runs */
+    meshcore_fetcher_destroy(f);
+    f = meshcore_fetcher_create(&t, false);
+    meshcore_fetcher_set_time(f, fake_time, NULL);
+    meshcore_fetcher_set_clock(f, fixed_clock, NULL);
+    meshcore_fetcher_set_key(f, MESHCORE_KEY_GEOAPIFY, GEO_KEY);
+    meshcore_fetcher_set_online(f, true);
+    CHECK(meshcore_fetcher_job_resume(f, &geo, state));
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(js.active && js.state == MESHCORE_JOB_PAUSED && js.fetched == 2);
+    CHECK(meshcore_fetcher_job_continue(f));
+    /* Network loss mid-way: paused a moment, then goes on by itself. */
+    server.script = S_TLS;
+    CHECK(meshcore_fetcher_work(f));
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(js.state == MESHCORE_JOB_RUNNING && meshcore_fetcher_paused(f, MESHCORE_PROVIDER_GEOAPIFY) >= 1);
+    CHECK(!meshcore_fetcher_work(f));
+    fake_ms += 2000;
+    server.script = S_TILE;
+    while (meshcore_fetcher_work(f)) {
+    }
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(js.state == MESHCORE_JOB_DONE && js.fetched + js.skipped == total);
+    CHECK(!meshcore_storage_is_file(state));
+    snprintf(path, sizeof(path), "%s/layer.json", geo.permanent);
+    CHECK(meshcore_storage_is_file(path));
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(!js.active); /* finished jobs go away */
+    /* Cancel keeps the tiles already there. */
+    meshcore_tile_area_t other = {-20.0, 57.5, 2.0, 12, 12};
+    CHECK(meshcore_fetcher_job_start(f, &geo, &other, false, state)); /* prefetch into the cache */
+    CHECK(meshcore_fetcher_work(f));
+    meshcore_fetcher_job_cancel(f);
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(!js.active && !meshcore_storage_is_file(state));
+    /* Refused key: the job fails and the provider stops. */
+    meshcore_tile_area_t third = {60.0, 10.0, 2.0, 12, 12};
+    CHECK(meshcore_fetcher_job_start(f, &geo, &third, true, state));
+    server.script = S_STATUS;
+    server.status = 401;
+    CHECK(meshcore_fetcher_work(f));
+    meshcore_fetcher_job_status(f, &js);
+    CHECK(js.state == MESHCORE_JOB_FAILED && js.reason == MESHCORE_JOB_REASON_BAD_KEY);
+    CHECK(!meshcore_fetcher_request(f, &geo, 9, 1, 1));
+    meshcore_fetcher_job_cancel(f);
+    meshcore_fetcher_destroy(f);
+}
+
 int main(void)
 {
     snprintf(card, sizeof(card), "/tmp/meshcore-fetch-XXXXXX");
@@ -528,6 +618,7 @@ int main(void)
     watermark_size = solid_png(watermark_png, 200, 200, 200);
     test_http();
     test_fetcher();
+    test_jobs();
     CHECK(meshcore_storage_remove_tree(card));
     puts("Fetch: URLs, key masking, HTTP parsing, verdicts, backoff, downloader, CARTO watermark, quota, threads passed");
     return EXIT_SUCCESS;

@@ -10,6 +10,7 @@
 #include "ui/meshcore_tile_jpeg.h"
 #include <math.h>
 #include <time.h>
+#include <unistd.h>
 #include <stdint.h>
 #include <sys/stat.h>
 
@@ -241,6 +242,34 @@ static void test_online(const char *root)
     CHECK(strcmp(snap.note, "Powered by Geoapify • (c) OpenMapTiles • (c) OpenStreetMap contributors") == 0);
     CHECK(meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->status == MESHCORE_KEY_VALID); /* a real answer */
     CHECK(!meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->simulated);
+    /* A permanent Geoapify zone around the centre, in the same two workers. */
+    c = *meshcore_map_config();
+    c.radius_km = 5;
+    c.zoom_min = 11;
+    c.zoom_max = 12;
+    meshcore_map_set_config(&c);
+    CHECK(meshcore_map_zone_refusal() == NULL && meshcore_map_zone_start());
+    CHECK(meshcore_map_zone_refusal() != NULL); /* one at a time */
+    meshcore_fetch_job_t js;
+    bool done = false;
+    for (int i = 0; i < 3000 && !done; ++i) {
+        meshcore_map_zone_status(&js);
+        done = js.active && js.state == MESHCORE_JOB_DONE;
+        struct timespec ms = {0, 2000000};
+        nanosleep(&ms, NULL);
+    }
+    CHECK(done && js.fetched + js.skipped == js.total && js.permanent);
+    char layer[400];
+    snprintf(layer, sizeof(layer), "%s/core5/maps/geoapify/dark-matter/layer.json", root);
+    CHECK(access(layer, R_OK) == 0);
+    for (int i = 0; i < 500; ++i) { /* gone once its worker has let go of it */
+        meshcore_map_zone_status(&js);
+        if (!js.active)
+            break;
+        struct timespec ms = {0, 2000000};
+        nanosleep(&ms, NULL);
+    }
+    CHECK(!js.active);
     unsigned int calls = __atomic_load_n(&online_calls, __ATOMIC_SEQ_CST);
     /* Internet lost: the same view comes from the cache, nothing is asked. */
     meshcore_map_set_network(false);

@@ -20,7 +20,7 @@ fonctionnel sur Tab5 : aucune communication radio n’est implémentée.**
 - Détection simulée : points presque invisibles au repos, illumination au passage du rayon, onde circulaire puis extinction progressive.
 - Habillage terminal épuré : quatre indicateurs, dots et micro-séparateurs, sans encart technique lourd.
 - Balayage suspendu hors de l’Accueil, puis repris sans saut au retour ; aucune mesure radio réelle.
-- Page Carte : carte tactique sombre en plein cadre, fonds multiples sur microSD (PNG, JPEG, BIN, `layer.json`), lecture en tâche de fond, repli sur un zoom inférieur, cache temporaire séparé, Options > Carte ; CARTO et Geoapify en ligne en phase 2 ; voir `docs/MAPS.md`.
+- Page Carte : carte tactique sombre en plein cadre, fonds multiples sur microSD (PNG, JPEG, BIN, `layer.json`), lecture en tâche de fond, repli sur un zoom inférieur, cache temporaire séparé, Options > Carte ; CARTO Dark Matter et Geoapify en ligne (clé personnelle, cache, zones Geoapify), Wi-Fi et accès Internet vérifié ; voir `docs/MAPS.md`.
 - Section **Réseau dans Réglages**, avec fonctions radio/MeshCore/LoRa explicitement indisponibles.
 - Repères numérotés et sélection violette dans la navigation inférieure.
 - Fond `#0B0B10`, violet `#A855F7`, esthétique minimaliste archéofuturiste.
@@ -108,7 +108,7 @@ no radio communication has been implemented.**
 - Simulated detection: almost invisible resting nodes, a bright echo on sweep passage, an expanding ring and gradual fading.
 - Minimal terminal styling: four status lines, dots and fine separators, without a boxed technical panel.
 - Sweep pauses outside Home and resumes without a time jump; it never represents real radio measurements.
-- Map page: full-page dark tactical map, several basemaps on microSD (PNG, JPEG, BIN, `layer.json`), background loading, lower-zoom fallback, separate temporary cache, Options > Carte; CARTO and Geoapify online in phase 2; see `docs/MAPS.md`.
+- Map page: full-page dark tactical map, several basemaps on microSD (PNG, JPEG, BIN, `layer.json`), background loading, lower-zoom fallback, separate temporary cache, Options > Carte; CARTO Dark Matter and Geoapify online (personal key, cache, Geoapify areas), Wi-Fi and checked Internet access; see `docs/MAPS.md`.
 - **Network section inside Settings**, with radio/MeshCore/LoRa features clearly marked unavailable.
 - Numbered markers and purple selection in the bottom navigation bar.
 - `#0B0B10` background, `#A855F7` accent and a minimal archaeofuturist style.

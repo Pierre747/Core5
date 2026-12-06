@@ -440,6 +440,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="overlay chsheet" id="namesheet" role="dialog" aria-label="Nom du nœud"><div class="chpanel" id="namepanel"><div class="chhead"><b>NOM DU NŒUD</b></div>
             <div class="chform"><input id="nodename" maxlength="31" inputmode="none" autocomplete="off" placeholder="T5 Marmande" aria-label="Nom du nœud"><div class="chstatus mono" id="namestatus"></div>
             <div class="chbuttons"><button type="button" class="chbtn" id="nameClose">FERMER</button><button type="button" class="chbtn primary" id="nameSave">ENREGISTRER</button></div></div></div><div class="keyboard chkbd" id="namekbd" aria-label="Clavier"></div></div>
+          <div class="overlay chsheet" id="wifisheet" role="dialog" aria-label="Wi-Fi"><div class="chpanel mappanel"><div class="chhead"><b>WI-FI</b><button type="button" class="chbtn" id="wifiClose">FERMER</button></div><div class="mapbody mono" id="wifibody"></div></div></div>
           <div class="overlay chsheet" id="mapsheet" role="dialog" aria-label="Réglages de la carte"><div class="chpanel mappanel"><div class="chhead"><b>CARTE</b><button type="button" class="chbtn" id="mapClose">FERMER</button></div><div class="mapbody mono" id="mapbody"></div></div></div>
           <div class="overlay" id="nodeview" role="dialog" aria-label="Fiche du nœud"><div class="scard nsheet"><b id="nodeTitle"></b><span class="nfacts mono" id="nodeFacts"></span><span class="nanswer mono" id="nodeAnswer"></span><span class="shint mono" id="nodeStatus"></span>
             <div class="camrow"><button type="button" id="nodeClose">FERMER</button><button type="button" class="primary" id="nodeAsk">DEMANDER LE STATUT</button></div></div></div>
@@ -1884,11 +1885,15 @@ function renderOptions() {
     (naming.renamed ? `<button type="button" class="chbtn" id="optAdvert"${advert.state === 'running' ? ' disabled' : ''}>${SMALL_ANTENNA}ANNONCER</button>` : '') +
     `<button type="button" class="chbtn primary" id="optEdit"${off ? ' disabled' : ''}>MODIFIER</button></div>` +
     `<div class="optnote mono">${note}</div></div>` +
+    `<div class="optsec"><h3>Wi-Fi</h3><div class="optrow"><label class="maprow" style="flex:1;min-width:0"><input type="checkbox" class="mswitch" id="optWifi"${WIFI.on ? ' checked' : ''}><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(wifiText())}</span></label>` +
+    `<button type="button" class="chbtn primary" id="optWifiOpen">RÉSEAUX</button></div></div>` +
     `<div class="optsec"><h3>Carte</h3><div class="optrow"><span class="val">${esc(currentBasemap().name)}</span>` +
     `<button type="button" class="chbtn primary" id="optMap">RÉGLER</button></div><div class="optnote mono">${esc(mapSummary())}</div></div>` +
     `<div class="optsec"><h3>Réseau</h3><div class="optnote mono">À venir : configuration MeshCore, paramètres LoRa, informations de connexion.</div></div></div></section>`;
   el('optEdit').addEventListener('click', openNameSheet);
   el('optMap').addEventListener('click', openMapSheet);
+  el('optWifiOpen').addEventListener('click', openWifiSheet);
+  el('optWifi').addEventListener('change', e => wifiEnable(e.target.checked));
   el('optAdvert')?.addEventListener('click', () => { naming.renamed = false; startAdvert('zero'); renderOptions(); });
 }
 /* Options > Carte, as in src/ui/meshcore_map_settings.c. The mockup has no
@@ -1903,7 +1908,7 @@ const MAPCFG = {basemap:'geoapify/dark-matter', keep:true, cache:512, strict:fal
 const CACHE_STEPS = [128, 256, 512, 1024, 2048, 4096], RADII = [5, 10, 25, 50];
 function currentBasemap() { return BASEMAPS.find(b => b.id === MAPCFG.basemap) || BASEMAPS[0]; }
 function mib(v) { return v >= 1024 ? `${v % 1024 ? (v / 1024).toFixed(1).replace('.', ',') : v / 1024} Gio` : `${v} Mio`; }
-function mapWord() { return MAPCFG.strict ? 'HORS LIGNE STRICT' : 'HORS LIGNE'; }
+function mapWord() { return MAPCFG.strict ? 'HORS LIGNE STRICT' : (typeof WIFI !== 'undefined' && online()) ? 'EN LIGNE' : 'HORS LIGNE'; }
 function mapSummary() { return `${currentBasemap().name} • ${mapWord()} • cache 0 o / ${mib(MAPCFG.cache)}`; }
 function areaTiles(lat, lon, r, z0, z1) {
   const dlat = r / 110.574, dlon = r / (111.320 * Math.cos(lat * Math.PI / 180)); let t = 0;
@@ -1919,7 +1924,10 @@ function renderMapSheet() {
   const size = tiles * 14 / 1024, quota = carto ? '' : tiles <= 12000 ? ` • ${Math.ceil(tiles * 100 / 12000)} % du quota du jour` : ` • ${(Math.ceil(tiles * 10 / 12000) / 10).toString().replace('.', ',')} jours de quota`;
   const where = `${Math.abs(centre.lat).toFixed(4)} ${centre.lat < 0 ? 'S' : 'N'}  ${Math.abs(centre.lon).toFixed(4)} ${centre.lon < 0 ? 'W' : 'E'}`;
   const prefetchNote = carto ? 'CARTO n’autorise pas le préchargement.' : c.strict ? 'Hors ligne strict : aucun préchargement.' : 'Seulement les tuiles manquantes, dans le quota, avec le Wi-Fi et le GPS (phase 2).';
-  const downloadNote = carto ? 'CARTO n’autorise ni le stockage permanent ni le téléchargement massif.' : c.strict ? 'Hors ligne strict : aucun téléchargement.' : 'Wi-Fi et clé Geoapify requis (phase 2).';
+  const downloadNote = carto ? 'CARTO n’autorise ni le stockage permanent ni le téléchargement massif.' : c.strict ? 'Hors ligne strict : aucun téléchargement.'
+    : !online() ? 'Pas d’accès Internet : connecte le Wi-Fi.' : !APIKEYS.geoapify.key ? 'Clé Geoapify absente (Clés API ci-dessus).'
+    : ZONE.active ? 'Une seule zone à la fois ; seules les tuiles manquantes sont demandées.' : 'Zone gardée sur la microSD (core5/maps/geoapify), seulement les tuiles manquantes, dans le quota du jour.';
+  const zoneOk = !carto && !c.strict && online() && APIKEYS.geoapify.key && !ZONE.active;
   const tag = x => x.provider === 'carto' ? 'en ligne, clé personnelle • cache 30 jours au plus • pas de préchargement' : 'rien sur la microSD • en ligne, clé personnelle • zones permanentes autorisées';
   const sw = (id, on, off, label) => `<label class="maprow"><input type="checkbox" class="mswitch" id="${id}"${on ? ' checked' : ''}${off ? ' disabled' : ''}>${label}</label>`;
   el('mapbody').innerHTML = `<h4>FOND DE CARTE</h4>` + BASEMAPS.map(x => `<button type="button" class="basemap${x.id === b.id ? ' on' : ''}" data-basemap="${x.id}">${x.name}<small>${tag(x)}</small></button>`).join('') +
@@ -1933,10 +1941,67 @@ function renderMapSheet() {
     `<div class="maprow">Zoom de <button type="button" class="chbtn" data-step="zmin:-1"${c.zmin <= 2 ? ' disabled' : ''}>−</button><b>${c.zmin}</b><button type="button" class="chbtn" data-step="zmin:1"${c.zmin >= c.zmax ? ' disabled' : ''}>+</button>` +
     ` à <button type="button" class="chbtn" data-step="zmax:-1"${c.zmax <= c.zmin ? ' disabled' : ''}>−</button><b>${c.zmax}</b><button type="button" class="chbtn" data-step="zmax:1"${c.zmax >= 19 ? ' disabled' : ''}>+</button></div>` +
     `<div class="line">Autour du centre de la carte (${where}), ${c.radius} km : env. ${tiles.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} tuiles • ${size >= 10 ? Math.round(size) : size.toFixed(1).replace('.', ',')} Mio${quota}</div>` +
-    `<div class="maprow"><button type="button" class="chbtn primary" disabled>TÉLÉCHARGER LA ZONE</button></div><div class="note">${downloadNote}</div>` +
-    `<div class="mbar"><i></i></div><div class="note">Aucun téléchargement en cours.</div><div class="maprow"><button type="button" class="chbtn" disabled>PAUSE</button><button type="button" class="chbtn" disabled>REPRENDRE</button><button type="button" class="chbtn" disabled>ANNULER</button></div>` +
+    `<div class="maprow"><button type="button" class="chbtn primary" data-zone="start"${zoneOk ? '' : ' disabled'}>TÉLÉCHARGER LA ZONE</button></div><div class="note">${downloadNote}</div>` +
+    `<div class="mbar"><i style="width:${ZONE.active ? Math.round(ZONE.done * 100 / ZONE.total) : 0}%"></i></div><div class="note" id="zoneNote">${ZONE.active ? `Zone ${ZONE.paused ? 'en pause' : ZONE.done >= ZONE.total ? 'terminé' : 'en cours'} : ${ZONE.done} / ${ZONE.total} tuiles` : 'Aucun téléchargement en cours.'}</div>` +
+    `<div class="maprow"><button type="button" class="chbtn" data-zone="pause"${ZONE.active && !ZONE.paused ? '' : ' disabled'}>PAUSE</button><button type="button" class="chbtn" data-zone="resume"${ZONE.active && ZONE.paused ? '' : ' disabled'}>REPRENDRE</button><button type="button" class="chbtn" data-zone="cancel"${ZONE.active ? '' : ' disabled'}>ANNULER</button></div>` +
     `<h4>CARTES PERMANENTES</h4><div class="note">microSD absente.</div>`;
 }
+/* Wi-Fi, as src/app/meshcore_wifi.c with the simulator's pretend networks
+ * (password core5-demo); the mockup has no network, Internet is pretended. */
+const NETS = [['Core5-Atelier', -48, true], ['Livebox-Marmande', -66, true], ['Café du Port', -74, false], ['Voisin-5G', -86, true]];
+const WIFI = {on:true, link:'connected', ssid:'Core5-Atelier', error:'', scanning:false, scanned:true, known:{'Core5-Atelier':'core5-demo'}, edit:null, shown:false, msg:''};
+function wifiText() {
+  if (!WIFI.on) return 'Wi-Fi désactivé';
+  if (WIFI.link === 'connecting') return `Connexion à ${WIFI.ssid}…`;
+  if (WIFI.link === 'connected') return `Connecté à ${WIFI.ssid} • Internet OK • ${NETS.find(n => n[0] === WIFI.ssid)[1]} dBm`;
+  if (WIFI.error) return `${WIFI.error} : ${WIFI.ssid}`;
+  return WIFI.scanning ? 'Recherche des réseaux…' : 'Non connecté';
+}
+function wifiBars(rssi) { const lit = rssi >= -55 ? 4 : rssi >= -65 ? 3 : rssi >= -75 ? 2 : rssi >= -85 ? 1 : 0;
+  return `<span style="display:inline-flex;align-items:flex-end;gap:2px;height:1.4cqw">${[1,2,3,4].map(i => `<i style="width:.35cqw;height:${i * .3}cqw;background:${i <= lit ? '#c99aff' : '#3a2a55'};border-radius:1px"></i>`).join('')}</span>`; }
+function renderWifiSheet() {
+  let h = `<div class="maprow"><input type="checkbox" class="mswitch" id="wifiOn"${WIFI.on ? ' checked' : ''}><button type="button" class="chbtn primary" data-wsheet="scan"${!WIFI.on || WIFI.scanning ? ' disabled' : ''}>RECHERCHER</button>` +
+    (WIFI.on && WIFI.link !== 'idle' ? `<button type="button" class="chbtn" data-wsheet="disconnect">DÉCONNECTER</button>` : '') + `</div><div class="line">${esc(wifiText())}</div>`;
+  if (WIFI.edit) {
+    h += `<div class="maprow"><b style="min-width:0">MOT DE PASSE • ${esc(WIFI.edit)}</b></div><div class="maprow"><input id="wifiPass" type="${WIFI.shown ? 'text' : 'password'}" autocomplete="off" placeholder="mot de passe" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
+      `<div class="note" style="color:${WIFI.msg ? '#ff8fb5' : ''}">${WIFI.msg || '8 à 63 caractères (WPA2).'}</div><div class="maprow"><button type="button" class="chbtn" data-wsheet="reveal">${WIFI.shown ? 'MASQUER' : 'AFFICHER'}</button><button type="button" class="chbtn" data-wsheet="cancel">ANNULER</button><button type="button" class="chbtn primary" data-wsheet="join">CONNECTER</button></div>`;
+  } else if (!WIFI.on) {
+    h += `<div class="note">Active le Wi-Fi pour voir les réseaux.</div>`;
+  } else if (WIFI.scanned) {
+    h += NETS.map(([ssid, rssi, secure]) => { const known = ssid in WIFI.known, here = WIFI.link === 'connected' && WIFI.ssid === ssid;
+      return `<button type="button" class="basemap${here ? ' on' : ''}" data-net="${esc(ssid)}" style="flex-direction:row;align-items:center;gap:1cqw;flex-wrap:wrap">${wifiBars(rssi)}${esc(ssid)}<small>${secure ? 'sécurisé' : 'ouvert'}${known ? ' • connu' : ''}${here ? ' • connecté' : ''} • ${rssi} dBm</small>` +
+        (known ? `<span class="chbtn" data-forget="${esc(ssid)}" style="display:inline-flex;align-items:center;height:2.6cqw;font-size:1cqw">OUBLIER</span>` : '') + `</button>`; }).join('');
+  }
+  h += `<div class="note">Simulateur : réseaux fictifs (mot de passe de démo « core5-demo ») ; mots de passe en mémoire vive uniquement, oubliés à la fermeture du simulateur.</div>`;
+  el('wifibody').innerHTML = h;
+}
+function wifiChanged() { renderWifiSheet(); if (active === 'options') renderOptions(); setWifi(WIFI.on && WIFI.link === 'connected' ? String(NETS.find(n => n[0] === WIFI.ssid)[1]) : 'off'); if (active === 'map') drawMap(); }
+function wifiEnable(on) { WIFI.on = on; WIFI.link = 'idle'; WIFI.error = ''; WIFI.scanned = false; if (on) { wifiScan(); setTimeout(() => { const k = NETS.find(n => n[0] in WIFI.known); if (k && WIFI.link === 'idle') wifiJoin(k[0], WIFI.known[k[0]]); }, 1000); } wifiChanged(); }
+function wifiScan() { WIFI.scanning = true; setTimeout(() => { WIFI.scanning = false; WIFI.scanned = true; wifiChanged(); }, 900); }
+function wifiJoin(ssid, pass) {
+  const net = NETS.find(n => n[0] === ssid); WIFI.link = 'connecting'; WIFI.ssid = ssid; WIFI.error = ''; wifiChanged();
+  setTimeout(() => { if (net[2] && pass !== 'core5-demo') { WIFI.link = 'idle'; WIFI.error = 'Mot de passe refusé'; } else { WIFI.link = 'connected'; WIFI.known[ssid] = pass || ''; } wifiChanged(); }, 1500);
+}
+function openWifiSheet() { renderWifiSheet(); el('wifisheet').classList.add('open'); }
+el('wifibody').addEventListener('click', e => {
+  const f = e.target.closest('[data-forget]'); if (f) { delete WIFI.known[f.dataset.forget]; e.stopPropagation(); return wifiChanged(); }
+  const n = e.target.closest('[data-net]'); if (n) { const net = NETS.find(x => x[0] === n.dataset.net);
+    if (WIFI.link === 'connected' && WIFI.ssid === net[0]) return;
+    if (net[2] && !(net[0] in WIFI.known)) { WIFI.edit = net[0]; WIFI.shown = false; WIFI.msg = ''; renderWifiSheet(); el('wifiPass').focus(); } else wifiJoin(net[0], WIFI.known[net[0]]); return; }
+  const b = e.target.closest('[data-wsheet]'); if (!b || b.disabled) return;
+  const a = b.dataset.wsheet;
+  if (a === 'scan') wifiScan();
+  else if (a === 'disconnect') { WIFI.link = 'idle'; WIFI.error = ''; }
+  else if (a === 'cancel') WIFI.edit = null;
+  else if (a === 'reveal') { const v = el('wifiPass').value; WIFI.shown = !WIFI.shown; renderWifiSheet(); el('wifiPass').value = v; return; }
+  else if (a === 'join') { const v = el('wifiPass').value; if (v.length < 8 || v.length > 63) { WIFI.msg = 'Mot de passe de 8 à 63 caractères.'; renderWifiSheet(); el('wifiPass').value = v; return; } const ssid = WIFI.edit; WIFI.edit = null; return wifiJoin(ssid, v); }
+  wifiChanged();
+});
+el('wifibody').addEventListener('change', e => { if (e.target.id === 'wifiOn') wifiEnable(e.target.checked); });
+el('wifiClose').addEventListener('click', () => { WIFI.edit = null; el('wifisheet').classList.remove('open'); });
+el('wifisheet').addEventListener('click', e => { if (e.target === el('wifisheet')) { WIFI.edit = null; el('wifisheet').classList.remove('open'); } });
+function online() { return WIFI.on && WIFI.link === 'connected' && !MAPCFG.strict; }
+
 /* API keys, as src/app/meshcore_keys.c: RAM only, last four characters,
  * shown 10 s on demand, CONFIRMER before deletion, test answers marked. */
 const APIKEYS = {carto:{name:'CARTO', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}, geoapify:{name:'Geoapify', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}};
@@ -1984,11 +2049,22 @@ function keyAction(action) {
   renderMapSheet();
   if (verb === 'edit' || (verb === 'save' && KEYEDIT.id)) el('keyField')?.focus();
 }
+/* Zone download, pretended (the mockup has no network): progress only. */
+const ZONE = {active:false, paused:false, done:0, total:0, timer:0};
+function zoneTick() { if (!ZONE.active || ZONE.paused) return; ZONE.done = Math.min(ZONE.total, ZONE.done + Math.max(1, Math.round(ZONE.total / 40)));
+  if (ZONE.done >= ZONE.total) { clearInterval(ZONE.timer); setTimeout(() => { ZONE.active = false; renderMapSheet(); }, 1200); } renderMapSheet(); }
+function zoneAction(a) {
+  if (a === 'start') { const ct = fromPixel(MAP.cx, MAP.cy, MAP.z); Object.assign(ZONE, {active:true, paused:false, done:0, total:areaTiles(ct.lat, ct.lon, MAPCFG.radius, MAPCFG.zmin, MAPCFG.zmax)}); ZONE.timer = setInterval(zoneTick, 250); }
+  else if (a === 'pause') ZONE.paused = true; else if (a === 'resume') ZONE.paused = false;
+  else if (a === 'cancel') { clearInterval(ZONE.timer); ZONE.active = false; }
+  renderMapSheet();
+}
 function openMapSheet() { renderMapSheet(); el('mapbody').scrollTop = 0; el('mapsheet').classList.add('open'); }
 function mapChanged() { renderMapSheet(); if (active === 'options') renderOptions(); if (active === 'map') drawMap(); }
 el('mapbody').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || t.disabled) return;
   if (t.dataset.key) return keyAction(t.dataset.key);
+  if (t.dataset.zone) return zoneAction(t.dataset.zone);
   if (t.dataset.basemap) MAPCFG.basemap = t.dataset.basemap;
   else if (t.dataset.radius) MAPCFG.radius = +t.dataset.radius;
   else if (t.dataset.step) {

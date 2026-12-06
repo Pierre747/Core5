@@ -57,6 +57,7 @@ static struct {
 } shared;
 
 static void push_keys(void);
+static void resume_job(void);
 static void update_online(void);
 
 static void ensure_config(void)
@@ -914,6 +915,7 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
     meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
     push_keys();
     update_online();
+    resume_job();
     return true;
 }
 
@@ -941,4 +943,109 @@ void meshcore_map_shutdown(void)
     meshcore_fetcher_destroy(shared.fetcher); /* joins the download threads */
     shared.fetcher = NULL;
     shared.transport_real = false;
+}
+
+/* ---- Area downloads (Geoapify zones, GPS prefetch) ----------------------------------- */
+
+static bool job_path(bool permanent, char *out, size_t size)
+{
+    int n = snprintf(out, size, permanent ? "%s/core5/maps/.download" : "%s/core5/cache/geoapify/.prefetch", shared.root);
+    return shared.root[0] != '\0' && n > 0 && (size_t)n < size;
+}
+
+static meshcore_tile_area_t zone_area(meshcore_geo_point_t centre)
+{
+    meshcore_tile_area_t a = {centre.latitude, centre.longitude, (double)shared.config.radius_km,
+                              shared.config.zoom_min, shared.config.zoom_max};
+    return a;
+}
+
+const char *meshcore_map_zone_refusal(void)
+{
+    ensure_config();
+    if (!shared.has_current || !shared.current.online || !shared.current.permanent_allowed)
+        return shared.has_current && shared.current.provider == MESHCORE_PROVIDER_CARTO
+                   ? "CARTO n’autorise ni le stockage permanent ni le téléchargement massif."
+                   : "Carte locale : à préparer sur un ordinateur (docs/MAPS.md).";
+    if (shared.config.offline_only)
+        return "Hors ligne strict : aucun téléchargement.";
+    if (shared.fetcher == NULL || !shared.network)
+        return "Pas d’accès Internet : connecte le Wi-Fi.";
+    if (!meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY))
+        return "Clé Geoapify absente (Clés API ci-dessus).";
+    if (shared.root[0] == '\0' || !shared.card.present)
+        return "microSD absente.";
+    meshcore_fetch_job_t js;
+    meshcore_fetcher_job_status(shared.fetcher, &js);
+    if (js.active)
+        return "Un téléchargement est déjà en cours.";
+    meshcore_tile_area_t a = zone_area(meshcore_map_centre());
+    uint64_t need = meshcore_tile_area_count(&a) * MESHCORE_TILE_AVERAGE_BYTES + MESHCORE_CACHE_RESERVE_BYTES;
+    if (meshcore_storage_free_bytes(shared.root) < need)
+        return "Place insuffisante sur la microSD pour cette zone.";
+    return NULL;
+}
+
+bool meshcore_map_zone_start(void)
+{
+    char path[MESHCORE_STORAGE_PATH_SIZE + 48];
+    if (meshcore_map_zone_refusal() != NULL || !job_path(true, path, sizeof(path)))
+        return false;
+    meshcore_tile_area_t a = zone_area(meshcore_map_centre());
+    return meshcore_fetcher_job_start(shared.fetcher, &shared.current, &a, true, path);
+}
+
+void meshcore_map_zone_pause(void) { meshcore_fetcher_job_pause(shared.fetcher); }
+bool meshcore_map_zone_continue(void) { return meshcore_fetcher_job_continue(shared.fetcher); }
+void meshcore_map_zone_cancel(void) { meshcore_fetcher_job_cancel(shared.fetcher); }
+
+void meshcore_map_zone_status(meshcore_fetch_job_t *status)
+{
+    if (status == NULL)
+        return;
+    memset(status, 0, sizeof(*status));
+    bool was = false;
+    meshcore_fetcher_job_status(shared.fetcher, status);
+    was = status->active && (status->state == MESHCORE_JOB_DONE) && status->permanent;
+    if (was) {
+        select_basemap(); /* the permanent folder now holds tiles */
+        if (shared.live != NULL)
+            update_note(shared.live);
+    }
+}
+
+/* A download interrupted by a reboot comes back paused. */
+static void resume_job(void)
+{
+    char path[MESHCORE_STORAGE_PATH_SIZE + 48];
+    for (int permanent = 1; permanent >= 0; --permanent) {
+        if (!job_path(permanent != 0, path, sizeof(path)) || !meshcore_storage_is_file(path))
+            continue;
+        for (size_t i = 0; i < shared.basemaps.count; ++i)
+            if (meshcore_fetcher_job_resume(shared.fetcher, &shared.basemaps.items[i], path))
+                return;
+    }
+}
+
+void meshcore_map_set_position(meshcore_geo_point_t position, bool from_gps)
+{
+    static meshcore_geo_point_t last;
+    static bool has_last;
+    ensure_config();
+    if (!from_gps || !shared.config.prefetch || !meshcore_geo_valid(position) || shared.fetcher == NULL ||
+        !shared.has_current || !shared.current.prefetch_allowed || meshcore_map_zone_refusal() != NULL)
+        return;
+    /* Again only after moving half the radius: no repeated downloads. */
+    if (has_last) {
+        double dlat = (position.latitude - last.latitude) * 111.0;
+        double dlon = (position.longitude - last.longitude) * 111.0 * cos(position.latitude * 3.14159265358979 / 180.0);
+        if (sqrt(dlat * dlat + dlon * dlon) < shared.config.radius_km / 2.0)
+            return;
+    }
+    char path[MESHCORE_STORAGE_PATH_SIZE + 48];
+    meshcore_tile_area_t a = zone_area(position);
+    if (job_path(false, path, sizeof(path)) && meshcore_fetcher_job_start(shared.fetcher, &shared.current, &a, false, path)) {
+        last = position;
+        has_last = true;
+    }
 }

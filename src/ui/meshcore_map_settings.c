@@ -220,7 +220,7 @@ static void clear_clicked(lv_event_t *e)
     refresh(s);
 }
 
-static void nothing_clicked(lv_event_t *e) { (void)e; /* phase 2: the download controls */ }
+static void refresh_zone(sheet_t *s);
 
 static void hide_key(sheet_t *s, meshcore_key_id_t id);
 static void close_editor(sheet_t *s);
@@ -812,7 +812,8 @@ static void refresh(sheet_t *s)
     else if (c->offline_only)
         snprintf(line, sizeof(line), "Hors ligne strict : aucun préchargement.");
     else
-        snprintf(line, sizeof(line), "Seulement les tuiles manquantes, dans le quota, avec le Wi-Fi et le GPS (phase 2).");
+        snprintf(line, sizeof(line), "Autour de la position GPS (jamais d’une position par défaut), seulement les tuiles "
+                                     "manquantes, dans le quota ; à nouveau après un déplacement de la moitié du rayon.");
     set_text(s->prefetch_note, line);
     for (size_t i = 0; i < 4; ++i)
         lv_obj_set_state(s->radius[i], LV_STATE_CHECKED, c->radius_km == radii[i]);
@@ -836,17 +837,65 @@ static void refresh(sheet_t *s)
     meshcore_geo_format(centre, where);
     snprintf(line, sizeof(line), "Autour du centre de la carte (%s), %u km : %s", where, c->radius_km, estimate);
     set_text(s->estimate, line);
-    if (b == NULL || !b->online || !b->permanent_allowed)
-        snprintf(line, sizeof(line), "%s",
-                 b != NULL && b->provider == MESHCORE_PROVIDER_CARTO
-                     ? "CARTO n’autorise ni le stockage permanent ni le téléchargement massif."
-                     : "Carte locale : à préparer sur un ordinateur (docs/MAPS.md).");
-    else if (c->offline_only)
-        snprintf(line, sizeof(line), "Hors ligne strict : aucun téléchargement.");
-    else
-        snprintf(line, sizeof(line), "Wi-Fi et clé Geoapify requis (phase 2).");
-    set_text(s->download_note, line);
-    lv_obj_set_state(s->download, LV_STATE_DISABLED, true); /* phase 2 */
+    refresh_zone(s);
+}
+
+/* ---- Zone download -------------------------------------------------------------------------- */
+
+static void refresh_zone(sheet_t *s)
+{
+    meshcore_fetch_job_t js;
+    meshcore_map_zone_status(&js);
+    const char *refusal = meshcore_map_zone_refusal();
+    char line[200], count[32], total[32];
+    if (js.active) {
+        set_text(s->download_note, "Une seule zone à la fois ; seules les tuiles manquantes sont demandées.");
+    } else {
+        set_text(s->download_note, refusal != NULL ? refusal
+                                                   : "Zone gardée sur la microSD (core5/maps/geoapify), seulement les "
+                                                     "tuiles manquantes, dans le quota du jour.");
+    }
+    lv_obj_set_state(s->download, LV_STATE_DISABLED, js.active || refusal != NULL);
+    int32_t value = js.total ? (int32_t)(js.done * 1000U / js.total) : 0;
+    lv_bar_set_value(s->progress, js.active ? value : 0, LV_ANIM_OFF);
+    if (!js.active) {
+        snprintf(line, sizeof(line), "Aucun téléchargement en cours.");
+    } else {
+        static const char *const reasons[] = {"", "en pause", "en pause : pas de connexion", "en pause : quota du jour",
+                                              "arrêté : clé refusée", "arrêté : microSD pleine", "non autorisé",
+                                              "en pause : erreurs répétées"};
+        meshcore_map_format_count(js.done, count, sizeof(count));
+        meshcore_map_format_count(js.total, total, sizeof(total));
+        const char *what = js.state == MESHCORE_JOB_DONE ? "terminé"
+                           : js.state == MESHCORE_JOB_RUNNING ? "en cours"
+                           : (unsigned int)js.reason < 8 ? reasons[js.reason] : "en pause";
+        snprintf(line, sizeof(line), "%s %s : %s / %s tuiles • %llu téléchargées • %llu déjà là", js.permanent ? "Zone" : "Préchargement",
+                 what, count, total, (unsigned long long)js.fetched, (unsigned long long)js.skipped);
+    }
+    set_text(s->progress_note, line);
+    lv_obj_set_state(s->pause, LV_STATE_DISABLED, !js.active || js.state != MESHCORE_JOB_RUNNING);
+    lv_obj_set_state(s->resume, LV_STATE_DISABLED, !js.active || js.state != MESHCORE_JOB_PAUSED);
+    lv_obj_set_state(s->cancel, LV_STATE_DISABLED, !js.active);
+}
+
+static void download_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    meshcore_map_zone_start();
+    refresh_zone(s);
+}
+
+static void job_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    if (t == s->pause)
+        meshcore_map_zone_pause();
+    else if (t == s->resume)
+        meshcore_map_zone_continue();
+    else if (t == s->cancel)
+        meshcore_map_zone_cancel();
+    refresh_zone(s);
 }
 
 /* ---- Construction ----------------------------------------------------------------------- */
@@ -945,23 +994,20 @@ static bool build_sheet(sheet_t *s)
         text(zoom_max_row, "à", small(s), 0xE6DCF7, false) == NULL ||
         !stepper(s, zoom_max_row, &s->zoom_max_less, &s->zoom_max_value, &s->zoom_max_more) ||
         (s->estimate = text(s->content, "", small(s), 0xCBB8EA, true)) == NULL ||
-        (s->download = button(s, s->content, "TÉLÉCHARGER LA ZONE", true, nothing_clicked)) == NULL ||
+        (s->download = button(s, s->content, "TÉLÉCHARGER LA ZONE", true, download_clicked)) == NULL ||
         (s->download_note = text(s->content, "", small(s), 0x81758E, true)) == NULL ||
         (s->progress = lv_bar_create(s->content)) == NULL ||
         (s->progress_note = text(s->content, "Aucun téléchargement en cours.", small(s), 0x81758E, true)) == NULL ||
         (job_row = row_of(s->content, c)) == NULL ||
-        (s->pause = button(s, job_row, "PAUSE", false, nothing_clicked)) == NULL ||
-        (s->resume = button(s, job_row, "REPRENDRE", false, nothing_clicked)) == NULL ||
-        (s->cancel = button(s, job_row, "ANNULER", false, nothing_clicked)) == NULL)
+        (s->pause = button(s, job_row, "PAUSE", false, job_clicked)) == NULL ||
+        (s->resume = button(s, job_row, "REPRENDRE", false, job_clicked)) == NULL ||
+        (s->cancel = button(s, job_row, "ANNULER", false, job_clicked)) == NULL)
         return false;
     lv_obj_set_size(s->progress, lv_pct(100), c ? 6 : 10);
     lv_bar_set_range(s->progress, 0, 1000);
     lv_bar_set_value(s->progress, 0, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(s->progress, lv_color_hex(0x2A1F3D), LV_PART_MAIN);
     lv_obj_set_style_bg_color(s->progress, lv_color_hex(0x9A5DFF), LV_PART_INDICATOR);
-    lv_obj_set_state(s->pause, LV_STATE_DISABLED, true);
-    lv_obj_set_state(s->resume, LV_STATE_DISABLED, true);
-    lv_obj_set_state(s->cancel, LV_STATE_DISABLED, true);
 
     /* CARTES PERMANENTES */
     if (heading(s, "CARTES PERMANENTES") == NULL || (s->permanent = box(s->content, false)) == NULL)
@@ -974,7 +1020,11 @@ static bool build_sheet(sheet_t *s)
 }
 
 /* While the sheet is open, answers of real checks come in. */
-static void live_tick(lv_timer_t *timer) { refresh_keys(lv_timer_get_user_data(timer)); }
+static void live_tick(lv_timer_t *timer)
+{
+    refresh_keys(lv_timer_get_user_data(timer));
+    refresh_zone(lv_timer_get_user_data(timer));
+}
 
 static void configure_clicked(lv_event_t *e) { meshcore_map_settings_open(((sheet_t *)lv_event_get_user_data(e))->section); }
 
