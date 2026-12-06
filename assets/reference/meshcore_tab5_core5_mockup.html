@@ -284,6 +284,14 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .chform input{height:3.6cqw;border-radius:10px;border:1px solid #514269;background:#0e0a18;color:#f0e8ff;padding:0 1.2cqw;font:500 1.4cqw "Rajdhani","Arial Narrow",sans-serif;outline:none}
 .chform input.hex{font:1.05cqw "IBM Plex Mono",Consolas,monospace;letter-spacing:.06em}
 .chform input:focus{border-color:#b58cf0;box-shadow:0 0 0 2px #9a5dff33}
+/* Fields (meshcore_field.c): eye and paste icons inside, on the right. */
+.fld{position:relative;display:flex;align-items:center;flex:1;min-width:0;width:100%}
+.fld>input{flex:1;min-width:0;width:100%}
+.fldbtn{position:absolute;top:50%;transform:translateY(-50%);width:2.6cqw;height:2.6cqw;min-width:26px;min-height:26px;padding:0;border:0;border-radius:8px;background:transparent;color:#c4a1ff;cursor:pointer;display:grid;place-items:center}
+.fldbtn:hover{color:#e2ccff}.fldbtn:active{background:#2a1c44;color:#f0e8ff}
+.fldbtn svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fldbtn[hidden]{display:none}
+::selection{background:#5b31a8;color:#fff}
 .chnote{font-size:.8cqw;line-height:1.5;color:#8a82a0;letter-spacing:.03em}
 .chstatus{font-size:.86cqw;line-height:1.5;color:#c9a8ff;min-height:0}.chstatus.error{color:#ff9aa6}.chstatus:empty{display:none}
 .chbuttons{display:flex;justify-content:flex-end;gap:.8cqw;margin-top:.3cqw}
@@ -1963,8 +1971,8 @@ function renderWifiSheet() {
   let h = `<div class="maprow"><input type="checkbox" class="mswitch" id="wifiOn"${WIFI.on ? ' checked' : ''}><button type="button" class="chbtn primary" data-wsheet="scan"${!WIFI.on || WIFI.scanning ? ' disabled' : ''}>RECHERCHER</button>` +
     (WIFI.on && WIFI.link !== 'idle' ? `<button type="button" class="chbtn" data-wsheet="disconnect">DÉCONNECTER</button>` : '') + `</div><div class="line">${esc(wifiText())}</div>`;
   if (WIFI.edit) {
-    h += `<div class="maprow"><b style="min-width:0">MOT DE PASSE • ${esc(WIFI.edit)}</b></div><div class="maprow"><input id="wifiPass" type="${WIFI.shown ? 'text' : 'password'}" autocomplete="off" placeholder="mot de passe" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
-      `<div class="note" style="color:${WIFI.msg ? '#ff8fb5' : ''}">${WIFI.msg || '8 à 63 caractères (WPA2).'}</div><div class="maprow"><button type="button" class="chbtn" data-wsheet="reveal">${WIFI.shown ? 'MASQUER' : 'AFFICHER'}</button><button type="button" class="chbtn" data-wsheet="cancel">ANNULER</button><button type="button" class="chbtn primary" data-wsheet="join">CONNECTER</button></div>`;
+    h += `<div class="maprow"><b style="min-width:0">MOT DE PASSE • ${esc(WIFI.edit)}</b></div><div class="maprow"><input id="wifiPass" type="password" autocomplete="off" placeholder="mot de passe" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
+      `<div class="note" style="color:${WIFI.msg ? '#ff8fb5' : ''}">${WIFI.msg || '8 à 63 caractères (WPA2).'}</div><div class="maprow"><button type="button" class="chbtn" data-wsheet="cancel">ANNULER</button><button type="button" class="chbtn primary" data-wsheet="join">CONNECTER</button></div>`;
   } else if (!WIFI.on) {
     h += `<div class="note">Active le Wi-Fi pour voir les réseaux.</div>`;
   } else if (WIFI.scanned) {
@@ -1993,7 +2001,6 @@ el('wifibody').addEventListener('click', e => {
   if (a === 'scan') wifiScan();
   else if (a === 'disconnect') { WIFI.link = 'idle'; WIFI.error = ''; }
   else if (a === 'cancel') WIFI.edit = null;
-  else if (a === 'reveal') { const v = el('wifiPass').value; WIFI.shown = !WIFI.shown; renderWifiSheet(); el('wifiPass').value = v; return; }
   else if (a === 'join') { const v = el('wifiPass').value; if (v.length < 8 || v.length > 63) { WIFI.msg = 'Mot de passe de 8 à 63 caractères.'; renderWifiSheet(); el('wifiPass').value = v; return; } const ssid = WIFI.edit; WIFI.edit = null; return wifiJoin(ssid, v); }
   wifiChanged();
 });
@@ -2015,9 +2022,9 @@ function keysHtml() {
   return Object.entries(APIKEYS).map(([id, k]) => {
     const has = !!k.key;
     if (KEYEDIT.id === id) return `<div class="maprow"><b style="min-width:0">Clé ${k.name}</b></div>` +
-      `<div class="maprow"><input id="keyField" type="${KEYEDIT.shown ? 'text' : 'password'}" autocomplete="off" spellcheck="false" placeholder="clé personnelle" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
+      `<div class="maprow"><input id="keyField" type="password" autocomplete="off" spellcheck="false" placeholder="clé personnelle" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
       `<div class="note" style="color:${KEYEDIT.error ? '#ff8fb5' : ''}">${KEYEDIT.error || 'Simulateur : gardée en mémoire vive, oubliée à la fermeture.'}</div>` +
-      `<div class="maprow"><button type="button" class="chbtn" data-key="toggle">${KEYEDIT.shown ? 'MASQUER' : 'AFFICHER'}</button><button type="button" class="chbtn" data-key="cancel">ANNULER</button><button type="button" class="chbtn primary" data-key="save">ENREGISTRER</button></div>`;
+      `<div class="maprow"><button type="button" class="chbtn" data-key="cancel">ANNULER</button><button type="button" class="chbtn primary" data-key="save">ENREGISTRER</button></div>`;
     return `<div class="maprow"><b style="min-width:0">${k.name}</b><span style="color:${KEYCOLOR[k.status] || '#9d8cbd'}">${keyStatusText(k)}</span></div>` +
       `<div class="maprow"><span style="width:100%;word-break:break-all;color:#cbb8ea">${has ? (k.reveal ? k.key : '•••• ' + k.key.slice(-4)) : 'Aucune clé'}</span>` +
       (has ? `<button type="button" class="chbtn" data-key="show:${id}">${k.reveal ? 'MASQUER' : 'AFFICHER'}</button>` : '') +
@@ -2033,7 +2040,6 @@ function keyAction(action) {
   const [verb, id] = action.split(':'), k = APIKEYS[id];
   if (verb === 'edit') { KEYEDIT.id = id; KEYEDIT.shown = false; KEYEDIT.error = ''; }
   else if (verb === 'cancel') KEYEDIT.id = null;
-  else if (verb === 'toggle') { const v = el('keyField').value; KEYEDIT.shown = !KEYEDIT.shown; renderMapSheet(); el('keyField').value = v; return; }
   else if (verb === 'save') {
     const v = el('keyField').value.trim();
     KEYEDIT.error = !v ? 'Saisis la clé, ou SUPPRIMER pour l’effacer.' : v.length < 16 ? 'Clé trop courte : 16 caractères au moins.' : v.length > 256 ? 'Clé trop longue : 256 caractères au plus.'
@@ -2674,6 +2680,54 @@ hist.addEventListener('contextmenu', e => {
   e.preventDefault(); cancelPress(); openMenu(msgEl);
 });
 document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.contains(e.target) && !e.target.closest('.msg.selected')) closeMenu(); }, true);
+/* Text fields, as meshcore_field.c: an eye inside sensitive fields (crossed:
+ * masked, open: shown in clear), text and selection kept when switching;
+ * copy and cut refused there; a paste icon where the browser offers its
+ * clipboard (the firmware's simulator uses the computer's through SDL2,
+ * the Tab5 a clipboard in RAM). */
+const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M4 20 20 4"/></svg>';
+const PASTE = '<svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="17" rx="2"/><rect x="8.5" y="2.5" width="7" height="4" rx="1.2" fill="#0e0a18"/><path d="M8.5 11.5h7M8.5 15h7M8.5 18.5h3.5"/></svg>';
+function fieldify(input, sensitive) {
+  if (!input || input.parentElement?.classList.contains('fld')) return;
+  const wrap = document.createElement('span'); wrap.className = 'fld';
+  input.replaceWith(wrap); wrap.appendChild(input);
+  const btns = [];
+  const add = (html, label, cb) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fldbtn'; b.innerHTML = html; b.setAttribute('aria-label', label);
+    b.addEventListener('pointerdown', e => e.preventDefault()); /* the field keeps focus and selection */
+    b.addEventListener('click', e => { e.stopPropagation(); cb(b); }); wrap.appendChild(b); btns.push(b); return b; };
+  if (sensitive) {
+    input.type = 'password';
+    add(EYE_OFF, 'Afficher le contenu', b => {
+      const s = input.selectionStart, t = input.selectionEnd, shown = input.type === 'password';
+      input.type = shown ? 'text' : 'password'; b.innerHTML = shown ? EYE : EYE_OFF;
+      b.setAttribute('aria-label', shown ? 'Masquer le contenu' : 'Afficher le contenu');
+      input.focus(); try { input.setSelectionRange(s, t); } catch (_) {}
+    });
+    ['copy', 'cut'].forEach(ev => input.addEventListener(ev, e => e.preventDefault()));
+  }
+  const paste = add(PASTE, 'Coller', async () => {
+    try {
+      let t = (await navigator.clipboard.readText()).replace(/[\r\n\t]+/g, sensitive ? '' : ' ');
+      if (sensitive) t = t.trim();
+      input.focus(); input.setRangeText(t, input.selectionStart, input.selectionEnd, 'end');
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+    } catch (_) { paste.hidden = true; }
+  });
+  paste.hidden = !(navigator.clipboard && navigator.clipboard.readText);
+  const room = btns.filter(b => !b.hidden).length;
+  let right = 0.4;
+  for (const b of btns) { if (b.hidden) continue; /* the eye rightmost, as on the Tab5 */ b.style.right = right + 'cqw'; right += 2.8; }
+  input.style.paddingRight = `calc(${(0.4 + room * 2.8).toFixed(1)}cqw + 4px)`;
+}
+
+const FIELDS = [['keyField', true], ['wifiPass', true], ['chkey', true], ['chname', false], ['nodename', false], ['draft', false]];
+function fieldifyAll() { FIELDS.forEach(([id, sensitive]) => fieldify(el(id), sensitive)); }
+let fieldPending = false;
+new MutationObserver(() => { if (!fieldPending) { fieldPending = true; queueMicrotask(() => { fieldPending = false; fieldifyAll(); }); } })
+  .observe(document.body, {childList: true, subtree: true});
+fieldifyAll();
+
 /* Sheets, menus and editors: one rule everywhere (as meshcore_overlay.c).
  * A page change closes everything; Escape closes the topmost; a typed key or
  * password asks "Abandonner la saisie ?" first. */

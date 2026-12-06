@@ -16,6 +16,11 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       non reçu : ni trop court ni trop long. Un glissement doit défiler sans
       ouvrir de menu.
 - [ ] Le glissement horizontal dans une conversation ne change pas d'onglet.
+- [ ] Champs de saisie : l'œil (36 px) et l'icône de collage se touchent au
+      doigt sans déplacer le curseur ; un glissement sur le texte sélectionne ;
+      la saisie au clavier CORE5 remplace la sélection. Sur la Tab5, le
+      presse-papiers est en mémoire vive (pas de presse-papiers système) et les
+      raccourcis Ctrl n'existent pas : ils sont propres au simulateur.
 
 ## Barre d'état
 

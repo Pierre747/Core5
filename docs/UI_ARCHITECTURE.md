@@ -176,6 +176,29 @@ Corrections :
 - `meshcore_keyboard_set_target()` donne aussi le focus du groupe au champ : le
   clavier de l’ordinateur écrit là où écrit le clavier CORE5.
 
+### Champs de saisie (`meshcore_field.c`, `meshcore_clipboard.c`)
+
+Tous les `lv_textarea` passent par `meshcore_field_setup()` (nom du nœud, saisie et
+mot de passe de room de Messages, nom et clé de canal, clés API, mot de passe Wi-Fi) :
+
+- sélection LVGL activée (glissement), dessinée en violet par l’étiquette du champ ;
+- commandes copier, couper, coller, tout sélectionner, curseur et sélection avec Maj
+  (`meshcore_field_command`), déclenchées dans le simulateur par le filtre SDL ;
+- un gestionnaire `LV_EVENT_INSERT` supprime la sélection avant toute insertion, et un
+  gestionnaire `LV_EVENT_KEY` en prétraitement la supprime sur Retour arrière ou Suppr ;
+  le clavier CORE5 utilise `meshcore_field_erase_selection()` pour sa touche d’effacement ;
+- deux icônes enfants flottantes, dessinées en traits (œil, presse-papiers) sans glyphe
+  de police, cibles de 36 px (26 px en compact) ; le remplissage droit du champ s’agrandit
+  pour que le texte ne passe jamais dessous ; leurs appuis ne remontent pas au champ ;
+- champs sensibles : mode mot de passe par défaut, bascule par l’œil en conservant
+  curseur et sélection, copie et coupe refusées, `meshcore_field_mask()` à la fermeture ;
+  le texte collé perd ses retours à la ligne et ses espaces extérieurs ; les tampons
+  temporaires sont effacés après usage.
+
+Le presse-papiers est une interface (`meshcore_clipboard_backend_t`) : SDL2 dans le
+simulateur (X11 et Wayland), mémoire vive par défaut sur la Tab5. Le texte lu est
+borné à 511 octets : un texte plus long n’est pas collé plutôt que tronqué.
+
 Tous ces mécanismes reposent sur les événements de pointeur de LVGL : sur la Tab5,
 le pilote tactile produit les mêmes appuis et glissements. Seuls la molette, Échap et
 Tab sont propres au simulateur ; un geste « retour » pourra appeler
@@ -239,7 +262,12 @@ si une allocation interne à un constructeur LVGL échoue avant son retour.
   changement de page avec confirmation (Échap, CONTINUER, ABANDONNER, champ effacé,
   focus rendu), historique de conversation, feuille de canal, QR de Contacts,
   zoom de la carte à la molette, Tab, 60 changements de page rapides, aucune
-  interception invisible des appuis, `lv_mem_test()`.
+  interception invisible des appuis, `lv_mem_test()`. Champs : Ctrl+A/C/X/V,
+  Ctrl+Inser, Maj+Inser, Maj+Suppr, Maj+flèches, Début/Fin, Retour arrière sur une
+  sélection, sélection au glissement, icône de collage, collage nettoyé dans une clé,
+  copie et coupe refusées (même en clair), œil (texte, curseur et sélection gardés),
+  touche du clavier CORE5 sur une sélection, masquage à la fermeture, aucune clé dans
+  les journaux LVGL, presse-papiers en mémoire vive de la Tab5.
 
 - `meshcore_home` : titre, quatre indicateurs, absence de panneau opaque/encadré,
   polices, couleurs, limites

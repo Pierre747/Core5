@@ -88,7 +88,7 @@ nécessaire pour utiliser la carte.
 **Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Wi-Fi) :
 - Interrupteur, recherche des réseaux (les plus forts en premier),
   connexion aux réseaux ouverts et WPA2 (8 à 63 caractères).
-- Mot de passe saisi au clavier CORE5, masqué, avec AFFICHER.
+- Mot de passe saisi au clavier CORE5 (ou collé), masqué, avec l’œil à droite du champ.
 - Réseaux mémorisés : en mémoire vive dans le simulateur ; partition
   chiffrée `core5_keys` sur la Tab5, où le stockage Wi-Fi propre à ESP-IDF
   est désactivé.
@@ -195,8 +195,9 @@ Sources :
 Dans **Options > Carte > Clés API**, pour CARTO et pour Geoapify :
 
 - **SAISIR** puis **MODIFIER** ouvrent un éditeur au clavier CORE5. Le
-  champ est masqué ; AFFICHER le montre pendant la frappe. Une nouvelle clé
-  se tape en entier : le champ n'est jamais prérempli.
+  champ est masqué ; l’œil à droite du champ le montre pendant la frappe.
+  La clé peut être collée (Ctrl+V ou icône de collage), jamais copiée. Une
+  nouvelle clé se tape en entier : le champ n'est jamais prérempli.
 - **Format accepté** : 16 à 256 caractères, lettres, chiffres, point, tiret
   et soulignement. Les espaces autour sont retirés.
 - Une clé enregistrée n'apparaît que par ses **quatre derniers caractères**
@@ -531,7 +532,7 @@ Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
 **Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Wi-Fi):
 - Switch, network scan (strongest first), joining open and WPA2 networks
   (8 to 63 characters).
-- Password typed on the CORE5 keyboard, masked, with AFFICHER.
+- Password typed on the CORE5 keyboard (or pasted), masked, with the eye on the right of the field.
 - Remembered networks: in RAM in the simulator; in the encrypted
   `core5_keys` partition on the Tab5, where ESP-IDF's own Wi-Fi storage is
   disabled.
@@ -634,8 +635,9 @@ Sources:
 In **Options > Carte > Clés API**, for CARTO and Geoapify:
 
 - **SAISIR**, then **MODIFIER**, open an editor with the CORE5 keyboard.
-  The field is masked; AFFICHER shows it while typing. A new key is typed
-  whole: the field is never prefilled.
+  The field is masked; the eye on the right of the field shows it while
+  typing. The key can be pasted (Ctrl+V or the paste icon), never copied. A
+  new key is typed whole: the field is never prefilled.
 - **Accepted format**: 16 to 256 characters, letters, digits, dot, dash and
   underscore. Spaces around it are removed.
 - A saved key shows only its **last four characters**. **AFFICHER** shows

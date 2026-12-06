@@ -90,6 +90,23 @@ Le simulateur reproduit le toucher de la Tab5 :
 - **changement de page** : ferme tout ce qui était ouvert sur la page quittée ;
 - le clavier de l’ordinateur écrit dans le champ ouvert ; **Tab** ne promène plus le focus
   d’une page à l’autre. F2 et F3 gardent leur rôle (accusés perdus, QR de démo).
+
+#### Champs de saisie et presse-papiers
+
+- **Ctrl+V** colle, **Ctrl+C** copie, **Ctrl+X** coupe, **Ctrl+A** sélectionne tout
+  (aussi Ctrl+Inser, Maj+Inser, Maj+Suppr) ; flèches, Début et Fin déplacent le curseur,
+  avec **Maj** pour sélectionner ; un glissement sur le texte sélectionne aussi. Le
+  presse-papiers est celui de l’ordinateur, sous X11 comme sous Wayland (SDL2).
+- Taper, coller ou effacer sur une sélection la remplace, au clavier de l’ordinateur
+  comme au clavier CORE5.
+- Une **icône de collage** apparaît à droite du champ quand le presse-papiers contient du
+  texte.
+- Champs sensibles (clés CARTO et Geoapify, mot de passe Wi-Fi, clé d’un canal privé,
+  mot de passe d’une room) : masqués par défaut, avec un **œil** à droite du champ (barré :
+  masqué ; ouvert : en clair) qui bascule sans perdre le texte, le curseur ni la sélection ;
+  collage autorisé, **copie et coupe refusées** ; masqués de nouveau à la fermeture du panneau.
+- Sur la Tab5 : œil et icône de collage au doigt ; pas de presse-papiers système ni de
+  raccourcis Ctrl, mais un presse-papiers en mémoire vive partagé entre les champs.
 Le support Windows/macOS hérité du port amont n’est pas validé pour cette version.
 
 ### Documentation, qualité et licences
@@ -197,6 +214,22 @@ The simulator mimics the Tab5 touch screen:
 - **page change**: closes whatever was open on the page left;
 - the computer keyboard types into the open field; **Tab** no longer walks the focus from
   page to page. F2 and F3 keep their roles (lost acknowledgements, demo QR).
+
+#### Text fields and clipboard
+
+- **Ctrl+V** pastes, **Ctrl+C** copies, **Ctrl+X** cuts, **Ctrl+A** selects all (also
+  Ctrl+Insert, Shift+Insert, Shift+Delete); arrows, Home and End move the cursor, with
+  **Shift** to select; dragging over the text selects too. The clipboard is the
+  computer’s, on X11 and Wayland alike (SDL2).
+- Typing, pasting or erasing over a selection replaces it, with the computer keyboard
+  or the CORE5 keyboard.
+- A **paste icon** shows on the right of the field while the clipboard holds text.
+- Sensitive fields (CARTO and Geoapify keys, Wi-Fi password, private channel key, room
+  password): masked by default, with an **eye** on the right of the field (crossed: masked;
+  open: shown in clear) that switches without losing text, cursor or selection; paste
+  allowed, **copy and cut refused**; masked again when the panel closes.
+- On the Tab5: eye and paste icon by touch; no system clipboard nor Ctrl shortcuts, but a
+  RAM clipboard shared by the fields.
 Inherited Windows/macOS support has not been validated for this version.
 
 ### Documentation, quality and licensing
