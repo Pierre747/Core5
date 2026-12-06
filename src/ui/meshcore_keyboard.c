@@ -1,4 +1,5 @@
 #include "meshcore_keyboard.h"
+#include "meshcore_field.h"
 #include "meshcore_typography.h"
 #include <string.h>
 
@@ -86,7 +87,7 @@ static void key_pressed(lv_event_t *e)
     } else if (strcmp(key, KEY_LETTERS) == 0) {
         show_letters(kb, k, false);
     } else if (strcmp(key, KEY_BACK) == 0) {
-        if (k->target != NULL)
+        if (k->target != NULL && !meshcore_field_erase_selection(k->target))
             lv_textarea_delete_char(k->target);
     } else if (strcmp(key, KEY_HIDE) == 0 || strcmp(key, KEY_ENTER) == 0) {
         /* The owner may delete or retarget the keyboard: nothing after this. */

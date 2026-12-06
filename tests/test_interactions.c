@@ -12,7 +12,9 @@
 #include "simulator_input.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_sim.h"
+#include "ui/meshcore_clipboard.h"
 #include "ui/meshcore_contacts.h"
+#include "ui/meshcore_field.h"
 #include "ui/meshcore_input.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_map_settings.h"
@@ -95,6 +97,21 @@ static void wheel(lv_point_t p, int notches)
     pump(3);
 }
 
+static void key_mod(SDL_Keycode code, Uint16 mod)
+{
+    SDL_Event e = {0};
+    e.type = SDL_KEYDOWN;
+    e.key.windowID = window;
+    e.key.state = SDL_PRESSED;
+    e.key.keysym.sym = code;
+    e.key.keysym.mod = mod;
+    push(&e);
+    e.type = SDL_KEYUP;
+    e.key.state = SDL_RELEASED;
+    push(&e);
+    pump(3);
+}
+
 static void key(SDL_Keycode code)
 {
     SDL_Event e = {0};
@@ -117,6 +134,18 @@ static void type_text(const char *text)
     snprintf(e.text.text, sizeof(e.text.text), "%s", text);
     push(&e);
     pump(3);
+}
+
+static lv_obj_t *find_label(lv_obj_t *root, const char *text)
+{
+    if (lv_obj_check_type(root, &lv_label_class) && strcmp(lv_label_get_text(root), text) == 0)
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_label(lv_obj_get_child(root, (int32_t)i), text);
+        if (found != NULL)
+            return found;
+    }
+    return NULL;
 }
 
 static lv_point_t centre(lv_obj_t *obj)
@@ -577,6 +606,238 @@ static void test_messages_and_contacts(void)
     nothing_left_open();
 }
 
+/* ---- Text fields: clipboard, selection, eye -------------------------------- */
+
+static char logged[65536];
+static size_t logged_size;
+
+static void capture_log(lv_log_level_t level, const char *line)
+{
+    (void)level;
+    size_t n = strlen(line);
+    if (logged_size + n < sizeof(logged)) {
+        memcpy(logged + logged_size, line, n);
+        logged_size += n;
+        logged[logged_size] = '\0';
+    }
+}
+
+static bool clipboard_is(const char *text)
+{
+    char *c = SDL_GetClipboardText();
+    bool same = c != NULL && strcmp(c, text) == 0;
+    SDL_free(c);
+    return same;
+}
+
+static void set_clipboard(const char *text)
+{
+    CHECK(SDL_SetClipboardText(text) == 0);
+    SDL_Event e = {0};
+    e.type = SDL_CLIPBOARDUPDATE;
+    push(&e);
+    pump(3);
+}
+
+static bool selected(lv_obj_t *field, uint32_t start, uint32_t end)
+{
+    uint32_t s = 0, t = 0;
+    return meshcore_field_selection(field, &s, &t) && s == start && t == end;
+}
+
+static const char *text_of(lv_obj_t *field) { return lv_textarea_get_text(field); }
+
+/* Every text field of the app goes through meshcore_field. */
+static void fields_in(lv_obj_t *root, unsigned int *all, unsigned int *sensitive)
+{
+    if (lv_obj_check_type(root, &lv_textarea_class)) {
+        CHECK(meshcore_field_paste_button(root) != NULL); /* registered */
+        ++*all;
+        if (meshcore_field_is_sensitive(root)) {
+            ++*sensitive;
+            CHECK(meshcore_field_eye(root) != NULL && lv_textarea_get_password_mode(root));
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i)
+        fields_in(lv_obj_get_child(root, (int32_t)i), all, sensitive);
+}
+
+static void test_fields(void)
+{
+    unsigned int all = 0, sensitive = 0;
+    fields_in(nav, &all, &sensitive);
+    /* name, messages input, channel name and key, CARTO/Geoapify key, Wi-Fi password */
+    CHECK(all >= 6 && sensitive >= 3);
+
+    /* Ordinary field: the node name. */
+    select_tab(MESHCORE_TAB_SETTINGS);
+    lv_obj_t *settings = meshcore_navigation_get_settings(nav);
+    lv_obj_t *frame = scroller(page(MESHCORE_TAB_SETTINGS));
+    meshcore_settings_snapshot_t ns;
+    CHECK(meshcore_settings_snapshot(settings, &ns));
+    lv_obj_scroll_to_y(frame, 0, LV_ANIM_OFF);
+    pump(2);
+    click(ns.edit);
+    CHECK(meshcore_settings_snapshot(settings, &ns) && ns.editing);
+    lv_obj_t *name = ns.field;
+    CHECK(meshcore_field_focused() == name && !meshcore_field_is_sensitive(name) && meshcore_field_eye(name) == NULL);
+    CHECK(strcmp(text_of(name), "T5 Démo") == 0);
+    uint32_t n = 7; /* characters, "é" counts one */
+    key_mod(SDLK_a, KMOD_LCTRL);
+    CHECK(selected(name, 0, n));
+    key_mod(SDLK_c, KMOD_LCTRL);
+    CHECK(clipboard_is("T5 Démo"));
+    lv_obj_t *paste = meshcore_field_paste_button(name);
+    CHECK(paste != NULL && !lv_obj_is_hidden(paste));
+    key_mod(SDLK_x, KMOD_LCTRL); /* cut: empty field, text kept */
+    CHECK(strcmp(text_of(name), "") == 0 && clipboard_is("T5 Démo"));
+    key_mod(SDLK_v, KMOD_LCTRL);
+    CHECK(strcmp(text_of(name), "T5 Démo") == 0 && lv_textarea_get_cursor_pos(name) == n);
+    /* Shift + arrows select; typed text replaces the selection. */
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    CHECK(selected(name, 3, n));
+    type_text("Nord");
+    CHECK(strcmp(text_of(name), "T5 Nord") == 0 && !meshcore_field_selection(name, NULL, NULL));
+    /* Backspace removes a selection at once; Home/End move. */
+    key_mod(SDLK_HOME, KMOD_LSHIFT);
+    CHECK(selected(name, 0, n));
+    key(SDLK_BACKSPACE);
+    CHECK(strcmp(text_of(name), "") == 0);
+    key_mod(SDLK_v, KMOD_LCTRL);
+    key(SDLK_HOME);
+    CHECK(lv_textarea_get_cursor_pos(name) == 0 && !meshcore_field_selection(name, NULL, NULL));
+    key(SDLK_END);
+    CHECK(lv_textarea_get_cursor_pos(name) == n);
+    /* Paste over a selection replaces it; line breaks become spaces. */
+    set_clipboard("Relais\nSud");
+    key_mod(SDLK_a, KMOD_LCTRL);
+    key_mod(SDLK_v, KMOD_LCTRL);
+    CHECK(strcmp(text_of(name), "Relais Sud") == 0);
+    /* The paste icon pastes too, at the cursor. */
+    set_clipboard("!");
+    paste = meshcore_field_paste_button(name);
+    CHECK(!lv_obj_is_hidden(paste));
+    click(paste);
+    CHECK(strcmp(text_of(name), "Relais Sud!") == 0);
+    CHECK(meshcore_field_focused() == name);
+    /* A drag across the text selects it (mouse or finger). */
+    lv_obj_t *label = lv_textarea_get_label(name);
+    lv_area_t l;
+    lv_obj_get_coords(label, &l);
+    lv_point_t from = {l.x1 + 2, (l.y1 + l.y2) / 2}, to = {l.x2 - 2, (l.y1 + l.y2) / 2};
+    move(from);
+    button(from, true);
+    for (int i = 1; i <= 8; ++i)
+        move((lv_point_t){from.x + (to.x - from.x) * i / 8, from.y});
+    button(to, false);
+    pump(5);
+    uint32_t a = 0, b = 0;
+    CHECK(meshcore_field_selection(name, &a, &b) && b - a >= 8);
+    key(SDLK_ESCAPE); /* typed name: asks first */
+    lv_obj_t *keep = NULL, *discard = NULL;
+    CHECK(meshcore_overlay_confirmation(&keep, &discard) != NULL);
+    click(discard);
+    pump(3);
+    CHECK(meshcore_settings_snapshot(settings, &ns) && !ns.editing);
+    nothing_left_open();
+
+    /* Sensitive field: the CARTO key. */
+    const char *secret = "6dc7fb95a3b246cfa0f3bcef5ce9ed9a";
+    lv_obj_t *section = meshcore_settings_map(settings);
+    meshcore_map_settings_snapshot_t ms;
+    CHECK(meshcore_map_settings_snapshot(section, &ms));
+    wheel_to(frame, ms.configure);
+    click(ms.configure);
+    lv_obj_scroll_to_view_recursive(ms.key_edit[0], LV_ANIM_OFF);
+    pump(2);
+    click(ms.key_edit[0]);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.editor_open);
+    lv_obj_t *field = ms.field, *eye = meshcore_field_eye(ms.field);
+    CHECK(meshcore_field_is_sensitive(field) && eye != NULL && ms.editor_reveal == eye);
+    CHECK(lv_textarea_get_password_mode(field) && !meshcore_field_revealed(field)); /* masked by default */
+    CHECK(find_label(ms.editor, "AFFICHER") == NULL); /* the eye replaces the text button */
+    reachable(eye);
+    /* Paste allowed: spaces and line breaks of the copy are dropped. */
+    char copied[64];
+    snprintf(copied, sizeof(copied), "  %s\r\n", secret);
+    set_clipboard(copied);
+    key_mod(SDLK_v, KMOD_LCTRL);
+    CHECK(strcmp(text_of(field), secret) == 0);
+    /* Copy and cut refused, even shown in clear. */
+    set_clipboard("autre chose");
+    key_mod(SDLK_a, KMOD_LCTRL);
+    CHECK(selected(field, 0, 32));
+    key_mod(SDLK_c, KMOD_LCTRL);
+    key_mod(SDLK_x, KMOD_LCTRL);
+    key_mod(SDLK_INSERT, KMOD_LCTRL);
+    key_mod(SDLK_DELETE, KMOD_LSHIFT);
+    CHECK(clipboard_is("autre chose") && strcmp(text_of(field), secret) == 0);
+    /* The eye: shown in clear, selection and cursor kept; then masked. */
+    key_mod(SDLK_END, 0);
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    CHECK(selected(field, 30, 32) && lv_textarea_get_cursor_pos(field) == 30);
+    click(eye);
+    CHECK(meshcore_field_revealed(field) && !lv_textarea_get_password_mode(field));
+    CHECK(selected(field, 30, 32) && lv_textarea_get_cursor_pos(field) == 30 && strcmp(text_of(field), secret) == 0);
+    key_mod(SDLK_c, KMOD_LCTRL);
+    CHECK(clipboard_is("autre chose"));
+    click(eye);
+    CHECK(!meshcore_field_revealed(field) && selected(field, 30, 32) && lv_textarea_get_cursor_pos(field) == 30);
+    /* Typing over the selection replaces it, masked as well. */
+    type_text("ZZ");
+    CHECK(strlen(text_of(field)) == 32 && strncmp(text_of(field), secret, 30) == 0 &&
+          strcmp(text_of(field) + 30, "ZZ") == 0);
+    /* The CORE5 keyboard types over a selection too: its first key, "a". */
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    CHECK(selected(field, 30, 32));
+    lv_area_t k;
+    lv_obj_update_layout(ms.keyboard);
+    lv_obj_get_coords(ms.keyboard, &k);
+    int32_t kx = k.x1 + lv_obj_get_style_pad_left(ms.keyboard, 0), ky = k.y1 + lv_obj_get_style_pad_top(ms.keyboard, 0);
+    int32_t kw = lv_area_get_width(&k) - lv_obj_get_style_pad_left(ms.keyboard, 0) -
+                 lv_obj_get_style_pad_right(ms.keyboard, 0);
+    int32_t kh = lv_area_get_height(&k) - lv_obj_get_style_pad_top(ms.keyboard, 0) -
+                 lv_obj_get_style_pad_bottom(ms.keyboard, 0);
+    lv_point_t first = {kx + kw / 20, ky + kh / 8};
+    CHECK(inside(hit(first), ms.keyboard));
+    move(first);
+    button(first, true);
+    pump(3);
+    button(first, false);
+    pump(5);
+    CHECK(strlen(text_of(field)) == 31 && strncmp(text_of(field), secret, 30) == 0 && text_of(field)[30] == 'a');
+    /* Its erase key with a selection removes the selection. */
+    key_mod(SDLK_LEFT, KMOD_LSHIFT);
+    CHECK(selected(field, 30, 31));
+    key(SDLK_BACKSPACE);
+    CHECK(strlen(text_of(field)) == 30);
+    /* Shown, then the panel closes: masked and wiped for next time. */
+    click(eye);
+    CHECK(meshcore_field_revealed(field));
+    click(ms.editor_cancel);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.editor_open);
+    CHECK(strcmp(text_of(field), "") == 0 && lv_textarea_get_password_mode(field) && !meshcore_field_revealed(field));
+    click(ms.key_edit[0]);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.editor_open && !meshcore_field_revealed(field));
+    key_mod(SDLK_v, KMOD_LCTRL); /* "autre chose" pasted, then saved through the button */
+    key_mod(SDLK_a, KMOD_LCTRL);
+    set_clipboard(secret);
+    click(meshcore_field_paste_button(field));
+    CHECK(strcmp(text_of(field), secret) == 0);
+    click(ms.editor_save);
+    CHECK(meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_CARTO));
+    CHECK(strstr(logged, secret) == NULL && strstr(logged, "6dc7fb95") == NULL); /* no key in the logs */
+    key(SDLK_ESCAPE);
+    nothing_left_open();
+    SDL_SetClipboardText("");
+    (void)meshcore_keys_erase(meshcore_map_keys(), MESHCORE_KEY_CARTO);
+}
+
 static void test_rapid_changes(void)
 {
     unsigned int seed = 7;
@@ -655,6 +916,7 @@ int main(int argc, char **argv)
     snprintf(config, sizeof(config), "%dx%d zoom %.2f", (int)width, (int)height, (double)zoom);
 
     lv_init();
+    lv_log_register_print_cb(capture_log);
     display = meshcore_simulator_create_sized(width, height, zoom);
     CHECK(display != NULL);
     tick = lv_tick_get();
@@ -691,11 +953,23 @@ int main(int argc, char **argv)
     check_page_shown(MESHCORE_TAB_HOME);
 
     test_every_page();
+    test_fields();
     test_wheel_and_drag();
     test_map_sheet();
     test_messages_and_contacts();
     test_map_wheel();
     test_rapid_changes();
+
+    /* The Tab5's clipboard: in RAM, never a cut piece. */
+    meshcore_clipboard_set_backend(NULL);
+    char out[MESHCORE_CLIPBOARD_MAX];
+    CHECK(!meshcore_clipboard_has_text() && meshcore_clipboard_get(out, sizeof(out)) == 0);
+    CHECK(meshcore_clipboard_set("Relais Sud") && meshcore_clipboard_has_text());
+    CHECK(meshcore_clipboard_get(out, sizeof(out)) == 10 && strcmp(out, "Relais Sud") == 0);
+    CHECK(meshcore_clipboard_get(out, 4) == 3 && strcmp(out, "Rel") == 0);
+    static char big[MESHCORE_CLIPBOARD_MAX + 8];
+    memset(big, 'x', sizeof(big) - 1);
+    CHECK(!meshcore_clipboard_set(big) && meshcore_clipboard_get(out, sizeof(out)) == 10);
 
     CHECK(meshcore_navigation_bind_model(nav, NULL));
     lv_obj_delete(nav);
@@ -706,6 +980,6 @@ int main(int argc, char **argv)
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_deinit();
     SDL_Quit();
-    printf("Interactions %s: wheel, drag, rail, sheets, Escape, unsaved text, page changes passed\n", config);
+    printf("Interactions %s: wheel, drag, rail, sheets, Escape, unsaved text, page changes, fields and clipboard passed\n", config);
     return EXIT_SUCCESS;
 }

@@ -7,7 +7,13 @@
  *   through the navigation instead, is not created (src/hal/hal.c);
  * - Escape closes the topmost sheet, menu or editor (meshcore_overlay.h),
  *   asking first when typed text would be lost;
- * - Tab no longer walks the keyboard focus through every page.
+ * - Tab no longer walks the keyboard focus through every page;
+ * - in a text field: Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V (also Ctrl+Insert,
+ *   Shift+Insert, Shift+Delete), arrows, Home, End, Shift to select
+ *   (meshcore_field.h); the computer's clipboard, X11 or Wayland, through
+ *   SDL2 (meshcore_clipboard.h). Copy and cut are refused in sensitive
+ *   fields. Paste icons follow clipboard changes (SDL_CLIPBOARDUPDATE, or
+ *   the window getting the focus back).
  * Left-button drags are LVGL's (touch-like scrolling); keys typed in a field
  * still reach it.
  * An SDL event filter records wheel steps and keys; an LVGL timer applies
@@ -22,7 +28,7 @@ void meshcore_simulator_input_detach(void);
 /* Applies pending wheel steps and Escape now (the timer does it too). */
 void meshcore_simulator_input_service(void);
 /* The filter itself: records the event and returns 0 when it is consumed
- * (wheel, Escape, Tab), 1 to let LVGL see it. */
+ * (wheel, Escape, Tab, editing keys), 1 to let LVGL see it. */
 int meshcore_simulator_input_filter(void *user, SDL_Event *event);
 
 #endif

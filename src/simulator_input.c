@@ -1,7 +1,10 @@
 #include "simulator_input.h"
+#include "ui/meshcore_clipboard.h"
+#include "ui/meshcore_field.h"
 #include "ui/meshcore_input.h"
 #include "ui/meshcore_overlay.h"
 #include <math.h>
+#include <string.h>
 
 /* Written by the filter, read by the timer: both run on the LVGL thread
  * (SDL_PollEvent inside LVGL's SDL timer, or SDL_PushEvent from the same
@@ -11,6 +14,109 @@ static lv_timer_t *timer;
 static int pointer_x, pointer_y; /* window coordinates */
 static float wheel_x, wheel_y;  /* notches not applied yet */
 static bool escape;
+static bool clipboard_changed;
+/* Editing commands for the focused field, in order. */
+static struct {
+    meshcore_field_command_t command;
+    bool extend;
+} commands[16];
+static unsigned int command_count;
+static SDL_Keycode shortcut; /* Ctrl held on this key: its text input is dropped */
+
+static void queue(meshcore_field_command_t command, bool extend)
+{
+    if (command_count < sizeof(commands) / sizeof(commands[0])) {
+        commands[command_count].command = command;
+        commands[command_count].extend = extend;
+        ++command_count;
+    }
+}
+
+/* ---- The computer's clipboard (X11 and Wayland through SDL2) ---- */
+
+static void wipe(char *buffer, size_t size)
+{
+    volatile char *p = buffer;
+    while (size-- > 0)
+        *p++ = 0;
+}
+
+static bool sdl_has(void *context)
+{
+    (void)context;
+    return SDL_HasClipboardText() == SDL_TRUE;
+}
+
+static size_t sdl_get(void *context, char *out, size_t size)
+{
+    (void)context;
+    char *text = SDL_GetClipboardText();
+    if (text == NULL)
+        return 0;
+    size_t n = strlen(text);
+    size_t copied = 0;
+    if (n > 0 && n < size) { /* too long: nothing rather than a cut key */
+        memcpy(out, text, n + 1);
+        copied = n;
+    }
+    wipe(text, n); /* it may be a key: not left in freed memory */
+    SDL_free(text);
+    return copied;
+}
+
+static bool sdl_set(void *context, const char *text)
+{
+    (void)context;
+    return SDL_SetClipboardText(text) == 0;
+}
+
+static const meshcore_clipboard_backend_t sdl_clipboard = {"presse-papiers du système", sdl_has, sdl_get, sdl_set,
+                                                           NULL};
+
+static int editing_key(const SDL_Event *event)
+{
+    SDL_Keycode sym = event->key.keysym.sym;
+    Uint16 mod = event->key.keysym.mod;
+    bool ctrl = (mod & (KMOD_CTRL | KMOD_GUI)) != 0, shift = (mod & KMOD_SHIFT) != 0;
+    bool down = event->type == SDL_KEYDOWN;
+    if (ctrl && (sym == SDLK_a || sym == SDLK_c || sym == SDLK_x || sym == SDLK_v)) {
+        if (down) {
+            shortcut = sym;
+            if (event->key.repeat == 0 || sym == SDLK_v)
+                queue(sym == SDLK_a   ? MESHCORE_FIELD_SELECT_ALL
+                      : sym == SDLK_c ? MESHCORE_FIELD_COPY
+                      : sym == SDLK_x ? MESHCORE_FIELD_CUT
+                                      : MESHCORE_FIELD_PASTE,
+                      false);
+        } else if (shortcut == sym) {
+            shortcut = 0;
+        }
+        return 0;
+    }
+    /* Ctrl+Insert, Shift+Insert, Shift+Delete: the older shortcuts. */
+    if (sym == SDLK_INSERT && (ctrl || shift)) {
+        if (down)
+            queue(ctrl ? MESHCORE_FIELD_COPY : MESHCORE_FIELD_PASTE, false);
+        return 0;
+    }
+    if (sym == SDLK_DELETE && shift && !ctrl) {
+        if (down)
+            queue(MESHCORE_FIELD_CUT, false);
+        return 0;
+    }
+    /* Cursor keys in a field: moves, and selection with Shift. */
+    if ((sym == SDLK_LEFT || sym == SDLK_RIGHT || sym == SDLK_HOME || sym == SDLK_END) &&
+        meshcore_field_focused() != NULL) {
+        if (down)
+            queue(sym == SDLK_LEFT    ? MESHCORE_FIELD_LEFT
+                  : sym == SDLK_RIGHT ? MESHCORE_FIELD_RIGHT
+                  : sym == SDLK_HOME  ? MESHCORE_FIELD_HOME
+                                      : MESHCORE_FIELD_END,
+                  shift);
+        return 0;
+    }
+    return 1;
+}
 
 static void tick(lv_timer_t *t)
 {
@@ -59,9 +165,19 @@ int meshcore_simulator_input_filter(void *user, SDL_Event *event)
             return 0;
         }
         /* Tab would walk the focus through every page, hidden ones too. */
-        return event->key.keysym.sym == SDLK_TAB ? 0 : 1;
+        if (event->key.keysym.sym == SDLK_TAB)
+            return 0;
+        return editing_key(event);
     case SDL_TEXTINPUT:
-        return event->text.text[0] == '\t' ? 0 : 1;
+        /* Tab, and the letter of a Ctrl shortcut on systems that send it. */
+        return event->text.text[0] == '\t' || shortcut != 0 ? 0 : 1;
+    case SDL_CLIPBOARDUPDATE:
+        clipboard_changed = true;
+        return 1;
+    case SDL_WINDOWEVENT:
+        if (event->window.event == SDL_WINDOWEVENT_FOCUS_GAINED)
+            clipboard_changed = true; /* copied in another application meanwhile */
+        return 1;
     default:
         return 1;
     }
@@ -74,6 +190,16 @@ void meshcore_simulator_input_service(void)
     if (escape) {
         escape = false;
         meshcore_overlay_escape();
+    }
+    for (unsigned int i = 0; i < command_count; ++i) {
+        lv_obj_t *field = meshcore_field_focused();
+        if (field != NULL)
+            meshcore_field_command(field, commands[i].command, commands[i].extend);
+    }
+    command_count = 0;
+    if (clipboard_changed) {
+        clipboard_changed = false;
+        meshcore_field_clipboard_changed();
     }
     int32_t dx = (int32_t)(-wheel_x * MESHCORE_INPUT_WHEEL_STEP);
     int32_t dy = (int32_t)(wheel_y * MESHCORE_INPUT_WHEEL_STEP);
@@ -100,6 +226,9 @@ bool meshcore_simulator_input_attach(lv_display_t *display)
     bound = display;
     wheel_x = wheel_y = 0.0f;
     escape = false;
+    command_count = 0;
+    shortcut = 0;
+    meshcore_clipboard_set_backend(&sdl_clipboard);
     SDL_SetEventFilter(meshcore_simulator_input_filter, NULL);
     return true;
 }
@@ -107,6 +236,7 @@ bool meshcore_simulator_input_attach(lv_display_t *display)
 void meshcore_simulator_input_detach(void)
 {
     SDL_SetEventFilter(NULL, NULL);
+    meshcore_clipboard_set_backend(NULL);
     if (timer != NULL)
         lv_timer_delete(timer);
     timer = NULL;

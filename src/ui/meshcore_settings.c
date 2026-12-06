@@ -1,4 +1,5 @@
 #include "meshcore_settings.h"
+#include "meshcore_field.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_map_settings.h"
 #include "meshcore_wifi_settings.h"
@@ -280,6 +281,8 @@ static bool build_sheet(settings_t *s)
     lv_obj_set_style_pad_hor(s->field, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(s->field, c ? 5 : 10, 0);
     lv_obj_set_style_border_color(s->field, lv_color_hex(0xC59BFF), LV_PART_CURSOR);
+    if (!meshcore_field_setup(s->field, false)) /* selection, copy and paste */
+        return false;
     lv_label_set_long_mode(s->status, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(s->status, lv_pct(100));
     lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);

@@ -1,6 +1,7 @@
 #include "meshcore_channel_sheet.h"
 #include "app/meshcore_channel.h"
 #include "app/meshcore_random.h"
+#include "meshcore_field.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_scanner.h"
 #include "meshcore_typography.h"
@@ -168,6 +169,8 @@ static void show_step(sheet_t *s, meshcore_channel_sheet_step_t step)
     show_keyboard(s, NULL);
     lv_textarea_set_text(s->name, "");
     lv_textarea_set_text(s->key, "");
+    meshcore_field_mask(s->name);
+    meshcore_field_mask(s->key);
     bool join = step == MESHCORE_CHANNEL_SHEET_JOIN_PRIVATE;
     lv_obj_set_hidden(s->key_label, !join);
     lv_obj_set_hidden(s->key, !join);
@@ -403,7 +406,7 @@ static lv_obj_t *field(sheet_t *s, lv_obj_t *parent)
     lv_obj_set_style_pad_hor(t, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(t, c ? 5 : 10, 0);
     lv_obj_set_style_border_color(t, lv_color_hex(0xC59BFF), LV_PART_CURSOR);
-    if (lv_obj_add_event_cb(t, field_event, LV_EVENT_ALL, s) == NULL)
+    if (!meshcore_field_setup(t, false) || lv_obj_add_event_cb(t, field_event, LV_EVENT_ALL, s) == NULL)
         return NULL;
     return t;
 }
@@ -487,6 +490,9 @@ static bool build_form(sheet_t *s)
     lv_textarea_set_max_length(s->key, 32);
     lv_textarea_set_placeholder_text(s->key, "8b3387e9c5cdea6a…");
     lv_obj_set_style_text_font(s->key, meshcore_typography_mono(), 0);
+    /* A private channel key reads its channel: masked, eye, no copy. */
+    lv_textarea_set_password_show_time(s->key, 0);
+    meshcore_field_set_sensitive(s->key, true);
     lv_label_set_long_mode(s->note, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(s->note, lv_pct(100));
     lv_obj_t *buttons = box(s->form, false);
@@ -632,6 +638,7 @@ void meshcore_channel_sheet_close(lv_obj_t *sheet)
     if (s == NULL)
         return;
     show_keyboard(s, NULL);
+    meshcore_field_mask(s->key); /* a key shown in clear is masked again */
     lv_obj_set_hidden(sheet, true);
     meshcore_overlay_hidden(sheet);
 }

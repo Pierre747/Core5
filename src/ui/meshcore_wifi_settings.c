@@ -1,6 +1,7 @@
 #include "meshcore_wifi_settings.h"
 #include "app/meshcore_keys.h"
 #include "meshcore_connectivity.h"
+#include "meshcore_field.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
@@ -181,7 +182,7 @@ static void wipe_on_delete(lv_event_t *e)
 static void editor_close(wifi_ui_t *s)
 {
     wipe_field(s->field);
-    lv_textarea_set_password_mode(s->field, true);
+    meshcore_field_mask(s->field);
     lv_keyboard_set_textarea(s->keyboard, NULL);
     meshcore_keyboard_set_target(s->keyboard, NULL);
     lv_obj_set_hidden(s->editor, true);
@@ -206,8 +207,7 @@ static void editor_open(wifi_ui_t *s, const char *ssid)
     snprintf(title, sizeof(title), "MOT DE PASSE • %s", ssid);
     set_text(s->editor_title, title);
     wipe_field(s->field);
-    lv_textarea_set_password_mode(s->field, true);
-    lv_label_set_text(lv_obj_get_child(s->editor_reveal, 0), "AFFICHER");
+    meshcore_field_mask(s->field);
     set_text(s->editor_status, "8 à 63 caractères (WPA2).");
     lv_obj_set_hidden(s->editor, false);
     lv_obj_move_foreground(s->editor);
@@ -249,14 +249,6 @@ static void editor_connect(wifi_ui_t *s)
 
 static void editor_connect_clicked(lv_event_t *e) { editor_connect(lv_event_get_user_data(e)); }
 static void editor_cancel_clicked(lv_event_t *e) { editor_close(lv_event_get_user_data(e)); }
-
-static void editor_reveal_clicked(lv_event_t *e)
-{
-    wifi_ui_t *s = lv_event_get_user_data(e);
-    bool hidden = lv_textarea_get_password_mode(s->field);
-    lv_textarea_set_password_mode(s->field, !hidden);
-    lv_label_set_text(lv_obj_get_child(s->editor_reveal, 0), hidden ? "MASQUER" : "AFFICHER");
-}
 
 static void editor_keyboard(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user)
 {
@@ -452,8 +444,7 @@ static bool build_editor(wifi_ui_t *s)
     s->field = s->editor_title ? lv_textarea_create(s->editor_panel) : NULL;
     s->editor_status = s->field ? text(s->editor_panel, "", small(s), 0x8A82A0, true) : NULL;
     lv_obj_t *row = s->editor_status ? row_of(s->editor_panel, c) : NULL;
-    s->editor_reveal = row ? button(s, row, "AFFICHER", false, editor_reveal_clicked) : NULL;
-    s->editor_cancel = s->editor_reveal ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;
+    s->editor_cancel = row ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;
     s->editor_connect = s->editor_cancel ? button(s, row, "CONNECTER", true, editor_connect_clicked) : NULL;
     s->keyboard = s->editor_connect ? meshcore_keyboard_create(s->editor, c, editor_keyboard, s) : NULL;
     if (s->keyboard == NULL || lv_obj_add_event_cb(s->field, wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL ||
@@ -475,7 +466,6 @@ static bool build_editor(wifi_ui_t *s)
     lv_label_set_long_mode(s->editor_title, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_width(s->editor_title, lv_pct(100));
     lv_textarea_set_one_line(s->field, true);
-    lv_textarea_set_password_mode(s->field, true);
     lv_textarea_set_password_show_time(s->field, 0);
     lv_textarea_set_max_length(s->field, MESHCORE_WIFI_PASSWORD_SIZE - 1U);
     lv_textarea_set_placeholder_text(s->field, "mot de passe");
@@ -491,6 +481,10 @@ static bool build_editor(wifi_ui_t *s)
     lv_obj_set_style_radius(s->field, 10, 0);
     lv_obj_set_style_pad_hor(s->field, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(s->field, c ? 5 : 10, 0);
+    /* Sensitive: masked, eye inside on the right, no copy (meshcore_field.h). */
+    if (!meshcore_field_setup(s->field, true))
+        return false;
+    s->editor_reveal = meshcore_field_eye(s->field);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_hidden(s->editor, true);
     return true;

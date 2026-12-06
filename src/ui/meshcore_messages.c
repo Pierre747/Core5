@@ -2,6 +2,7 @@
 #include "app/meshcore_channel.h"
 #include "meshcore_channel_sheet.h"
 #include "meshcore_home.h"
+#include "meshcore_field.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_share.h"
 #include "meshcore_scanner.h"
@@ -825,7 +826,7 @@ static void apply_login(messages_t *s)
     if (login != s->login) {
         s->login = login;
         lv_textarea_set_text(s->input, "");
-        lv_textarea_set_password_mode(s->input, login);
+        meshcore_field_set_sensitive(s->input, login);
         lv_textarea_set_placeholder_text(s->input, login ? "Mot de passe (vide : accès invité)" : "Écrire un message…");
         lv_label_set_text(lv_obj_get_child(s->send, 0), login ? "CONNEXION" : "ENVOYER");
         s->limit = login ? MESHCORE_MODEL_PASSWORD_SIZE - 1U : meshcore_model_text_limit(s->model, s->conversation);
@@ -1148,6 +1149,8 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_pad_hor(s->input, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(s->input, c ? 5 : 11, 0);
     lv_obj_set_style_border_color(s->input, lv_color_hex(0xC59BFF), LV_PART_CURSOR);
+    if (!meshcore_field_setup(s->input, false)) /* a room password turns it sensitive */
+        return false;
     s->count = text(composer, "0/0", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x7F7598);
     s->send = button(composer, "ENVOYER", 0xFFFFFF, 0x5B31A8, 0x9A6BE8);
     if (s->count == NULL || s->send == NULL)
@@ -1469,7 +1472,7 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
     lv_textarea_set_text(s->input, "");
     s->limit = meshcore_model_text_limit(s->model, conversation);
     s->login = s->logging = false;
-    lv_textarea_set_password_mode(s->input, false);
+    meshcore_field_set_sensitive(s->input, false);
     lv_textarea_set_placeholder_text(s->input, "Écrire un message…");
     lv_label_set_text(lv_obj_get_child(s->send, 0), "ENVOYER");
     apply_login(s); /* a room not logged in asks its password first */

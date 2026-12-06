@@ -3,6 +3,7 @@
  * sheet and keyboard, failure without radio, ANNONCER, lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_settings.h"
+#include "ui/meshcore_field.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_map_settings.h"
 #include "ui/meshcore_wifi_settings.h"
@@ -216,7 +217,8 @@ static void test_keys(lv_obj_t *nav, lv_obj_t *section, lv_obj_t *workspace)
     CHECK(strcmp(ms.editor_status, "Clé trop courte : 16 caractères au moins.") == 0);
     lv_textarea_set_text(ms.field, SECRET);
     lv_obj_send_event(ms.editor_reveal, LV_EVENT_CLICKED, NULL); /* shown while typing */
-    CHECK(!lv_textarea_get_password_mode(ms.field) && find_text(ms.editor_reveal, "MASQUER") != NULL);
+    CHECK(!lv_textarea_get_password_mode(ms.field) && meshcore_field_revealed(ms.field)); /* open eye */
+    CHECK(ms.editor_reveal == meshcore_field_eye(ms.field) && lv_obj_get_parent(ms.editor_reveal) == ms.field);
     lv_obj_send_event(ms.editor_save, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.editor_open);
     CHECK(strcmp(lv_textarea_get_text(ms.field), "") == 0 && lv_textarea_get_password_mode(ms.field));

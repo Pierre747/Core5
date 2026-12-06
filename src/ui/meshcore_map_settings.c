@@ -1,5 +1,6 @@
 #include "meshcore_map_settings.h"
 #include "app/meshcore_tile_job.h"
+#include "meshcore_field.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_map.h"
 #include "meshcore_typography.h"
@@ -532,7 +533,7 @@ static void editor_place(sheet_t *s)
 static void close_editor(sheet_t *s)
 {
     wipe_field(s->field);
-    lv_textarea_set_password_mode(s->field, true);
+    meshcore_field_mask(s->field); /* masked again for next time */
     lv_keyboard_set_textarea(s->keyboard, NULL);
     meshcore_keyboard_set_target(s->keyboard, NULL);
     lv_obj_set_hidden(s->editor, true);
@@ -557,8 +558,7 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
     snprintf(title, sizeof(title), "CLÉ %s", id == MESHCORE_KEY_CARTO ? "CARTO" : "GEOAPIFY");
     set_text(s->editor_title, title);
     wipe_field(s->field); /* never prefilled: a new key is typed whole */
-    lv_textarea_set_password_mode(s->field, true);
-    button_text(s->editor_reveal, "AFFICHER");
+    meshcore_field_mask(s->field);
     editor_status(s,
                   meshcore_map_keys()->backend.persistent
                       ? "Ta clé personnelle, telle que le fournisseur te l’a donnée."
@@ -602,14 +602,6 @@ static void edit_key_clicked(lv_event_t *e)
 static void editor_save_clicked(lv_event_t *e) { editor_save(lv_event_get_user_data(e)); }
 static void editor_cancel_clicked(lv_event_t *e) { close_editor(lv_event_get_user_data(e)); }
 
-static void editor_reveal_clicked(lv_event_t *e)
-{
-    sheet_t *s = lv_event_get_user_data(e);
-    bool hidden = lv_textarea_get_password_mode(s->field);
-    lv_textarea_set_password_mode(s->field, !hidden);
-    button_text(s->editor_reveal, hidden ? "MASQUER" : "AFFICHER");
-}
-
 static void field_event(lv_event_t *e)
 {
     sheet_t *s = lv_event_get_user_data(e);
@@ -636,8 +628,7 @@ static bool build_editor(sheet_t *s)
     s->field = s->editor_title ? lv_textarea_create(s->editor_panel) : NULL;
     s->editor_status = s->field ? text(s->editor_panel, "", small(s), 0x8A82A0, true) : NULL;
     lv_obj_t *row = s->editor_status ? row_of(s->editor_panel, c) : NULL;
-    s->editor_reveal = row ? button(s, row, "AFFICHER", false, editor_reveal_clicked) : NULL;
-    s->editor_cancel = s->editor_reveal ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;
+    s->editor_cancel = row ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;
     s->editor_save = s->editor_cancel ? button(s, row, "ENREGISTRER", true, editor_save_clicked) : NULL;
     s->keyboard = s->editor_save ? meshcore_keyboard_create(s->editor, c, editor_keyboard, s) : NULL;
     if (s->keyboard == NULL || lv_obj_add_event_cb(s->field, field_event, LV_EVENT_VALUE_CHANGED, s) == NULL ||
@@ -659,7 +650,6 @@ static bool build_editor(sheet_t *s)
     lv_obj_set_style_bg_opa(s->editor_panel, LV_OPA_COVER, 0);
     lv_obj_set_style_text_letter_space(s->editor_title, 2, 0);
     lv_textarea_set_one_line(s->field, true);
-    lv_textarea_set_password_mode(s->field, true);
     lv_textarea_set_password_show_time(s->field, 0); /* no last character shown */
     lv_textarea_set_max_length(s->field, MESHCORE_KEY_MAX + 8U);
     lv_textarea_set_placeholder_text(s->field, "clé personnelle");
@@ -675,6 +665,11 @@ static bool build_editor(sheet_t *s)
     lv_obj_set_style_radius(s->field, 10, 0);
     lv_obj_set_style_pad_hor(s->field, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(s->field, c ? 5 : 10, 0);
+    /* Sensitive field: masked, eye inside on the right, paste allowed,
+     * copy and cut refused (meshcore_field.h). */
+    if (!meshcore_field_setup(s->field, true))
+        return false;
+    s->editor_reveal = meshcore_field_eye(s->field);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_hidden(s->editor, true);
     return true;
