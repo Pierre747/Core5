@@ -57,12 +57,18 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       à 15–30 cm sous éclairage intérieur ; contact ajouté par
       `CMD_ADD_UPDATE_CONTACT` visible ensuite dans l'appli ; canal rejoint
       par `CMD_SET_CHANNEL`. Caméra éteinte quand le viseur est fermé.
-- [ ] Carte : microSD montée (FAT32/exFAT) sous `/sdcard`, tuiles lues dans
-      `/core5/maps` ; cache de 32 tuiles en PSRAM (`MESHCORE_TILES_ALLOC` vers
-      `heap_caps_malloc(..., MALLOC_CAP_SPIRAM)`) ; déplacement fluide sur une
-      zone déjà en cache, temps de chargement d'une vue complète mesuré
-      (au-delà de ~150 ms : chargement en tâche de fond) ; zoom au pincement
-      avec `LV_USE_GESTURE_RECOGNITION` (désactivé dans le simulateur).
+- [ ] Carte : microSD montée (FAT32/exFAT) sous `/sdcard`
+      (`meshcore_map_set_storage("/sdcard")`) ; 32 tuiles et tampons en PSRAM
+      (`MESHCORE_TILES_ALLOC` vers `heap_caps_malloc(..., MALLOC_CAP_SPIRAM)`,
+      environ 5 Mio) ; fil de lecture pthread avec 16 Kio de pile et une
+      priorité sous MeshCore et LVGL (`esp_pthread_set_cfg`) ; temps de
+      lecture et de décodage d'une tuile PNG et JPEG mesuré ; déplacement
+      fluide pendant la lecture ; retrait et insertion de la carte (relue en
+      une seconde) ; `utime()` et `rename()` sur FAT ; zoom au pincement avec
+      `LV_USE_GESTURE_RECOGNITION` (désactivé dans le simulateur).
+- [ ] Carte, phase 2 : Wi-Fi, NTP, clés CARTO et Geoapify en NVS chiffrée
+      (jamais dans un journal), tuiles en ligne, cache, quota, préchargement
+      GPS, bascule hors ligne à la perte de connexion, clé refusée.
 - [ ] Fiche d'un nœud : `CMD_SEND_STATUS_REQ` vers un répéteur (réponse
       RepeaterStats décodée : batterie, temps de service, paquets, bruit) et
       `CMD_SEND_TELEMETRY_REQ` vers un capteur (LPP : température, humidité,

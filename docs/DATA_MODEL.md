@@ -451,11 +451,26 @@ Le bloc **Réseau** reste un emplacement pour les réglages radio à venir.
 La page Carte est une page « toile de fond » (`meshcore_workspace_set_backdrop`) :
 le corps de la page passe derrière le titre, l'identité et l'état du module, et
 les trois encadrés disparaissent. La carte (`src/ui/meshcore_map.c`) y dessine
-les tuiles hors ligne de la microSD (`src/app/meshcore_tiles.c`), un
-quadrillage de latitude et longitude, le réticule, l'échelle et les
-coordonnées, puis fond ses bords dans la page. La projection et la position
-par défaut sont dans `src/app/meshcore_geo.c`. Détails, format des tuiles et
-préparation sur PC : `docs/MAPS.md`.
+les tuiles du fond choisi, un quadrillage de latitude et longitude, le
+réticule, l'échelle, l'indicateur (hors ligne, cache, en ligne, hors ligne
+strict) et les coordonnées, puis fond ses bords dans la page.
+
+Couche application, sans LVGL :
+- `meshcore_basemap` : fonds intégrés (Geoapify, CARTO) et leurs conditions,
+  `layer.json`, inventaire de la microSD ;
+- `meshcore_tiles` : fil de lecture, 32 emplacements, ordre permanent → cache
+  → téléchargement → zoom inférieur → graticule ;
+- `meshcore_png` : décodeur PNG sans allocation ;
+- `meshcore_tile_cache` et `meshcore_clock` : cache temporaire, expiration
+  fiable après redémarrage ;
+- `meshcore_tile_job` : zones, reprise, quota ;
+- `meshcore_storage` : écritures atomiques, présence de la carte ;
+- `meshcore_map_config` : réglages.
+
+Options > Carte (`src/ui/meshcore_map_settings.c`) passe par
+`meshcore_map_set_config()`. La projection et la position par défaut sont dans
+`src/app/meshcore_geo.c`. Détails, fournisseurs, formats et préparation sur
+PC : `docs/MAPS.md`.
 
 ## Indicateur du module radio
 

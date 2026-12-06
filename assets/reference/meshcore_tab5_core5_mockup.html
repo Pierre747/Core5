@@ -334,6 +334,19 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .optrow .chbtn{display:inline-flex;align-items:center;gap:.6cqw}
 .optrow .chbtn svg{width:1.3cqw;height:1.3cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .optnote{font-size:.82cqw;color:#81758e;line-height:1.5}
+.mappanel{width:60cqw;height:86%;gap:.8cqw}
+.mapbody{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:.6cqw;padding-right:1.2cqw}
+.mapbody h4{margin:.8cqw 0 0;font:500 1.25cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.2em;color:#c4a1ff}
+.mapbody .note{font-size:.82cqw;color:#81758e;line-height:1.5}.mapbody .line{font-size:.85cqw;color:#cbb8ea;line-height:1.5}
+.basemap{display:flex;flex-direction:column;gap:.2cqw;text-align:left;padding:.8cqw 1cqw;border-radius:10px;border:1px solid #3a2a55;background:#160f24;color:#f0e8ff;font:500 1.5cqw "Rajdhani","Arial Narrow",sans-serif;cursor:pointer}
+.basemap small{font:.8cqw "JetBrains Mono",monospace;color:#9d8cbd}.basemap.on{border-color:#c99aff;background:#2c1b4c}.basemap:disabled{opacity:.47;cursor:default}.basemap:disabled small{color:#ff8fb5}
+.maprow{display:flex;flex-wrap:wrap;align-items:center;gap:.8cqw;font-size:.85cqw;color:#e6dcf7}
+.maprow .chbtn{height:3cqw;padding:0 1.2cqw;font-size:1.1cqw}.maprow .chbtn.on{border-color:#e2ccff;background:#4a2c80}
+.maprow b{font:500 1.5cqw "Rajdhani","Arial Narrow",sans-serif;color:#f0e8ff;min-width:2.2cqw;text-align:center}
+.mswitch{appearance:none;width:3.6cqw;height:1.9cqw;border-radius:1cqw;background:#2a1f3d;position:relative;cursor:pointer;flex:none;margin:0}
+.mswitch::after{content:"";position:absolute;top:.25cqw;left:.25cqw;width:1.4cqw;height:1.4cqw;border-radius:50%;background:#f0e8ff;transition:left .15s}
+.mswitch:checked{background:#9a5dff}.mswitch:checked::after{left:1.95cqw}.mswitch:disabled{opacity:.4;cursor:default}
+.mbar{height:.7cqw;border-radius:.4cqw;background:#2a1f3d;overflow:hidden}.mbar i{display:block;height:100%;width:0;background:#9a5dff}
 /* Channel sheet: scan first, with a camera; channel head: PARTAGER (QR). */
 .chchoice.scan{grid-template-columns:auto 1fr auto;column-gap:1.2cqw;border-color:#6f55a0}
 .chchoice.scan svg{grid-row:1/3;width:2.4cqw;height:2.4cqw;fill:none;stroke:#d9c4ff;stroke-width:1.6;stroke-linejoin:round}
@@ -427,6 +440,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="overlay chsheet" id="namesheet" role="dialog" aria-label="Nom du nœud"><div class="chpanel" id="namepanel"><div class="chhead"><b>NOM DU NŒUD</b></div>
             <div class="chform"><input id="nodename" maxlength="31" inputmode="none" autocomplete="off" placeholder="T5 Marmande" aria-label="Nom du nœud"><div class="chstatus mono" id="namestatus"></div>
             <div class="chbuttons"><button type="button" class="chbtn" id="nameClose">FERMER</button><button type="button" class="chbtn primary" id="nameSave">ENREGISTRER</button></div></div></div><div class="keyboard chkbd" id="namekbd" aria-label="Clavier"></div></div>
+          <div class="overlay chsheet" id="mapsheet" role="dialog" aria-label="Réglages de la carte"><div class="chpanel mappanel"><div class="chhead"><b>CARTE</b><button type="button" class="chbtn" id="mapClose">FERMER</button></div><div class="mapbody mono" id="mapbody"></div></div></div>
           <div class="overlay" id="nodeview" role="dialog" aria-label="Fiche du nœud"><div class="scard nsheet"><b id="nodeTitle"></b><span class="nfacts mono" id="nodeFacts"></span><span class="nanswer mono" id="nodeAnswer"></span><span class="shint mono" id="nodeStatus"></span>
             <div class="camrow"><button type="button" id="nodeClose">FERMER</button><button type="button" class="primary" id="nodeAsk">DEMANDER LE STATUT</button></div></div></div>
           <div class="overlay" id="camview" role="dialog" aria-label="Scanner un QR code"><div class="scard"><div class="finder" id="finder" title="Maquette : touche le viseur pour présenter un QR de démo"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="sweep"></i><div class="frozen" id="frozen"></div></div>
@@ -1870,10 +1884,80 @@ function renderOptions() {
     (naming.renamed ? `<button type="button" class="chbtn" id="optAdvert"${advert.state === 'running' ? ' disabled' : ''}>${SMALL_ANTENNA}ANNONCER</button>` : '') +
     `<button type="button" class="chbtn primary" id="optEdit"${off ? ' disabled' : ''}>MODIFIER</button></div>` +
     `<div class="optnote mono">${note}</div></div>` +
+    `<div class="optsec"><h3>Carte</h3><div class="optrow"><span class="val">${esc(currentBasemap().name)}</span>` +
+    `<button type="button" class="chbtn primary" id="optMap">RÉGLER</button></div><div class="optnote mono">${esc(mapSummary())}</div></div>` +
     `<div class="optsec"><h3>Réseau</h3><div class="optnote mono">À venir : configuration MeshCore, paramètres LoRa, informations de connexion.</div></div></div></section>`;
   el('optEdit').addEventListener('click', openNameSheet);
+  el('optMap').addEventListener('click', openMapSheet);
   el('optAdvert')?.addEventListener('click', () => { naming.renamed = false; startAdvert('zero'); renderOptions(); });
 }
+/* Options > Carte, as in src/ui/meshcore_map_settings.c. The mockup has no
+ * card: the built-in basemaps only, nothing local, everything offline. */
+const BASEMAPS = [
+  {id:'geoapify/dark-matter', name:'Geoapify Dark Matter', provider:'geoapify'},
+  {id:'geoapify/dark-matter-purple-roads', name:'Geoapify Dark Matter violet', provider:'geoapify'},
+  {id:'geoapify/dark-matter-dark-grey', name:'Geoapify Dark Matter gris', provider:'geoapify'},
+  {id:'carto/dark_all', name:'CARTO Dark Matter', provider:'carto'},
+];
+const MAPCFG = {basemap:'geoapify/dark-matter', keep:true, cache:512, strict:false, prefetch:false, radius:10, zmin:8, zmax:14};
+const CACHE_STEPS = [128, 256, 512, 1024, 2048, 4096], RADII = [5, 10, 25, 50];
+function currentBasemap() { return BASEMAPS.find(b => b.id === MAPCFG.basemap) || BASEMAPS[0]; }
+function mib(v) { return v >= 1024 ? `${v % 1024 ? (v / 1024).toFixed(1).replace('.', ',') : v / 1024} Gio` : `${v} Mio`; }
+function mapWord() { return MAPCFG.strict ? 'HORS LIGNE STRICT' : 'HORS LIGNE'; }
+function mapSummary() { return `${currentBasemap().name} • ${mapWord()} • cache 0 o / ${mib(MAPCFG.cache)}`; }
+function areaTiles(lat, lon, r, z0, z1) {
+  const dlat = r / 110.574, dlon = r / (111.320 * Math.cos(lat * Math.PI / 180)); let t = 0;
+  for (let z = z0; z <= z1; ++z) {
+    const n = 2 ** z, ty = l => (1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * n;
+    t += (Math.floor((lon + dlon + 180) / 360 * n) - Math.floor((lon - dlon + 180) / 360 * n) + 1) * (Math.floor(ty(lat - dlat)) - Math.floor(ty(lat + dlat)) + 1);
+  }
+  return t;
+}
+function renderMapSheet() {
+  const b = currentBasemap(), carto = b.provider === 'carto', c = MAPCFG;
+  const centre = fromPixel(MAP.cx, MAP.cy, MAP.z), tiles = areaTiles(centre.lat, centre.lon, c.radius, c.zmin, c.zmax);
+  const size = tiles * 14 / 1024, quota = carto ? '' : tiles <= 12000 ? ` • ${Math.ceil(tiles * 100 / 12000)} % du quota du jour` : ` • ${(Math.ceil(tiles * 10 / 12000) / 10).toString().replace('.', ',')} jours de quota`;
+  const where = `${Math.abs(centre.lat).toFixed(4)} ${centre.lat < 0 ? 'S' : 'N'}  ${Math.abs(centre.lon).toFixed(4)} ${centre.lon < 0 ? 'W' : 'E'}`;
+  const prefetchNote = carto ? 'CARTO n’autorise pas le préchargement.' : c.strict ? 'Hors ligne strict : aucun préchargement.' : 'Seulement les tuiles manquantes, dans le quota, avec le Wi-Fi et le GPS (phase 2).';
+  const downloadNote = carto ? 'CARTO n’autorise ni le stockage permanent ni le téléchargement massif.' : c.strict ? 'Hors ligne strict : aucun téléchargement.' : 'Wi-Fi et clé Geoapify requis (phase 2).';
+  const tag = x => x.provider === 'carto' ? 'en ligne, clé personnelle • cache 30 jours au plus • pas de préchargement' : 'rien sur la microSD • en ligne, clé personnelle • zones permanentes autorisées';
+  const sw = (id, on, off, label) => `<label class="maprow"><input type="checkbox" class="mswitch" id="${id}"${on ? ' checked' : ''}${off ? ' disabled' : ''}>${label}</label>`;
+  el('mapbody').innerHTML = `<h4>FOND DE CARTE</h4>` + BASEMAPS.map(x => `<button type="button" class="basemap${x.id === b.id ? ' on' : ''}" data-basemap="${x.id}">${x.name}<small>${tag(x)}</small></button>`).join('') +
+    `<h4>CONNEXION</h4><div class="line">${mapWord()} • Wi-Fi, clés et téléchargements arrivent en phase 2 ; la microSD suffit hors ligne.</div>` + sw('mapStrict', c.strict, false, 'Hors ligne strict : aucune requête Internet') +
+    `<h4>CLÉS API</h4><div class="maprow">CARTO : non renseignée <button type="button" class="chbtn" disabled>SAISIR</button></div><div class="maprow">Geoapify : non renseignée <button type="button" class="chbtn" disabled>SAISIR</button></div>` +
+    `<div class="note">Ta clé personnelle se saisit avec le Wi-Fi (phase 2) et reste chiffrée dans la Tab5 : jamais sur la microSD, jamais dans les journaux. Hors ligne, aucune clé n’est nécessaire.</div>` +
+    `<h4>CACHE TEMPORAIRE</h4>` + sw('mapKeep', c.keep, c.strict, 'Garder les tuiles vues en ligne') +
+    `<div class="maprow">Taille maximale <button type="button" class="chbtn" data-step="cache:-1"${c.cache <= 128 ? ' disabled' : ''}>−</button><b>${mib(c.cache)}</b><button type="button" class="chbtn" data-step="cache:1"${c.cache >= 4096 ? ' disabled' : ''}>+</button></div>` +
+    `<div class="note">Utilisé : 0 o. Les cartes permanentes (core5/maps) ne sont jamais effacées seules.</div><div class="maprow"><button type="button" class="chbtn">VIDER LE CACHE</button></div>` +
+    `<h4>PRÉCHARGEMENT ET ZONES</h4>` + sw('mapPrefetch', c.prefetch && !carto, carto || c.strict, 'Préchargement autour de la position GPS') + `<div class="note">${prefetchNote}</div>` +
+    `<div class="maprow">Rayon ${RADII.map(r => `<button type="button" class="chbtn${r === c.radius ? ' on' : ''}" data-radius="${r}">${r} km</button>`).join('')}</div>` +
+    `<div class="maprow">Zoom de <button type="button" class="chbtn" data-step="zmin:-1"${c.zmin <= 2 ? ' disabled' : ''}>−</button><b>${c.zmin}</b><button type="button" class="chbtn" data-step="zmin:1"${c.zmin >= c.zmax ? ' disabled' : ''}>+</button>` +
+    ` à <button type="button" class="chbtn" data-step="zmax:-1"${c.zmax <= c.zmin ? ' disabled' : ''}>−</button><b>${c.zmax}</b><button type="button" class="chbtn" data-step="zmax:1"${c.zmax >= 19 ? ' disabled' : ''}>+</button></div>` +
+    `<div class="line">Autour du centre de la carte (${where}), ${c.radius} km : env. ${tiles.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} tuiles • ${size >= 10 ? Math.round(size) : size.toFixed(1).replace('.', ',')} Mio${quota}</div>` +
+    `<div class="maprow"><button type="button" class="chbtn primary" disabled>TÉLÉCHARGER LA ZONE</button></div><div class="note">${downloadNote}</div>` +
+    `<div class="mbar"><i></i></div><div class="note">Aucun téléchargement en cours.</div><div class="maprow"><button type="button" class="chbtn" disabled>PAUSE</button><button type="button" class="chbtn" disabled>REPRENDRE</button><button type="button" class="chbtn" disabled>ANNULER</button></div>` +
+    `<h4>CARTES PERMANENTES</h4><div class="note">microSD absente.</div>`;
+}
+function openMapSheet() { renderMapSheet(); el('mapbody').scrollTop = 0; el('mapsheet').classList.add('open'); }
+function mapChanged() { renderMapSheet(); if (active === 'options') renderOptions(); if (active === 'map') drawMap(); }
+el('mapbody').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t || t.disabled) return;
+  if (t.dataset.basemap) MAPCFG.basemap = t.dataset.basemap;
+  else if (t.dataset.radius) MAPCFG.radius = +t.dataset.radius;
+  else if (t.dataset.step) {
+    const [k, d] = t.dataset.step.split(':'), dir = +d;
+    if (k === 'cache') MAPCFG.cache = CACHE_STEPS[Math.max(0, Math.min(5, CACHE_STEPS.indexOf(MAPCFG.cache) + dir))];
+    if (k === 'zmin') MAPCFG.zmin = Math.max(2, Math.min(MAPCFG.zmax, MAPCFG.zmin + dir));
+    if (k === 'zmax') MAPCFG.zmax = Math.max(MAPCFG.zmin, Math.min(19, MAPCFG.zmax + dir));
+  } else return;
+  mapChanged();
+});
+el('mapbody').addEventListener('change', e => {
+  const id = e.target.id; if (id === 'mapStrict') MAPCFG.strict = e.target.checked; else if (id === 'mapKeep') MAPCFG.keep = e.target.checked; else if (id === 'mapPrefetch') MAPCFG.prefetch = e.target.checked; else return;
+  mapChanged();
+});
+el('mapClose').addEventListener('click', () => el('mapsheet').classList.remove('open'));
+el('mapsheet').addEventListener('click', e => { if (e.target === el('mapsheet')) el('mapsheet').classList.remove('open'); });
 function nameKeyboard(open) {
   el('namesheet').classList.toggle('typing', open); el('namekbd').classList.toggle('open', open);
   naming.shift = naming.digits = false; if (open) renderNameKeyboard();
@@ -1997,12 +2081,12 @@ function drawMap() {
   const centre = fromPixel(MAP.cx, MAP.cy, MAP.z), mpp = 40075016.686 * Math.cos(centre.lat * Math.PI / 180) / worldSize(MAP.z);
   let m = 1; const target = mpp * 120; while (m * 10 <= target) m *= 10; if (m * 5 <= target) m *= 5; else if (m * 2 <= target) m *= 2;
   el('mapScale').innerHTML = `${m >= 1000 ? m / 1000 + ' km' : m + ' m'}<i style="width:${Math.round(m / mpp)}px"></i>`;
-  el('mapStatus').textContent = `${Math.abs(centre.lat).toFixed(4)} ${centre.lat < 0 ? 'S' : 'N'}  ${Math.abs(centre.lon).toFixed(4)} ${centre.lon < 0 ? 'W' : 'E'}  •  Z${MAP.z}  •  ${MAP.label}`;
-  el('mapNote').textContent = MAP.drawn ? '© OpenStreetMap • données ODbL' : 'Carte hors ligne absente • tuiles à copier dans /core5/maps de la microSD';
-  el('mapIn').disabled = MAP.z >= 17; el('mapOut').disabled = MAP.z <= 2;
+  el('mapStatus').textContent = `${mapWord()}  •  ${Math.abs(centre.lat).toFixed(4)} ${centre.lat < 0 ? 'S' : 'N'}  ${Math.abs(centre.lon).toFixed(4)} ${centre.lon < 0 ? 'W' : 'E'}  •  Z${MAP.z}  •  ${MAP.label}`;
+  el('mapNote').textContent = MAP.drawn ? '© OpenStreetMap contributors' : 'microSD absente • quadrillage de repli';
+  el('mapIn').disabled = MAP.z >= 19; el('mapOut').disabled = MAP.z <= 2;
 }
 function zoomMap(delta, fx = MAP.cx, fy = MAP.cy) {
-  const z = Math.max(2, Math.min(17, MAP.z + delta)); if (z === MAP.z) return;
+  const z = Math.max(2, Math.min(19, MAP.z + delta)); if (z === MAP.z) return;
   const k = 2 ** (z - MAP.z); MAP.cx = fx * k + (MAP.cx - fx); MAP.cy = fy * k + (MAP.cy - fy); MAP.z = z; drawMap();
 }
 function panMap(dx, dy) {
@@ -2019,7 +2103,7 @@ el('mapOut').addEventListener('click', () => zoomMap(-1));
 el('mapHome').addEventListener('click', mapHome);
 new ResizeObserver(() => { if (active === 'map') sizeMap(); }).observe(el('mapview'));
 [MAP.cx, MAP.cy] = toPixel(MAP.home.lat, MAP.home.lon, MAP.z);
-window.core5Map = {view: () => ({...fromPixel(MAP.cx, MAP.cy, MAP.z), z: MAP.z, drawn: MAP.drawn}), pan: panMap, zoom: d => zoomMap(d)};
+window.core5Map = {view: () => ({...fromPixel(MAP.cx, MAP.cy, MAP.z), z: MAP.z, drawn: MAP.drawn}), pan: panMap, zoom: d => zoomMap(d), config: MAPCFG, open: openMapSheet};
 /* ---- Contacts: touched node → conversation (client, room) or sheet ---- */
 const node = {current:null, waiting:false};
 const fmtThousands = v => v >= 1000 ? `${Math.floor(v / 1000)} ${String(v % 1000).padStart(3, '0')}` : String(v);

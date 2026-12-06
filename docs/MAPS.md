@@ -1,96 +1,533 @@
-# Carte hors ligne
+# Cartographie CORE5 · CORE5 maps
+
+[Français](#français) · [English](#english)
+
+---
+
+## Français
 
 La page **Carte** affiche une carte tactique sombre sur toute la page, derrière
-le titre et l'état du module, avec des bords qui se fondent dans le fond. Tout
-fonctionne sans réseau : les tuiles sont préparées une fois sur un ordinateur
-puis copiées sur la microSD de la Tab5.
+le titre et l'état du module, avec des bords qui se fondent dans le fond.
+CORE5 fonctionne **entièrement hors ligne** avec la microSD. La partie
+connectée (CARTO, Geoapify, Wi-Fi) arrive en **phase 2**. Elle ne sera jamais
+nécessaire pour utiliser la carte.
 
-## Ce que l'on voit
+### État des phases
 
-- **Fond** : OpenStreetMap dans un style sombre CORE5 (eau et routes en violets
-  froids, peu de libellés) avec un **ombrage du relief**.
-- **Quadrillage** (graticule) : lignes de latitude et de longitude, une sur
-  cinq plus marquée, avec leurs valeurs. Il reste au-dessus des tuiles, comme
-  sur une carte militaire, et suffit seul quand une zone n'a pas de tuile.
-- **Réticule** au centre, **échelle** (1, 2 ou 5 × 10ⁿ m), **coordonnées du
-  centre** et niveau de zoom en bas à gauche, attribution
-  « (c) OpenStreetMap • données ODbL » en bas à droite dès qu'une tuile est
-  affichée (le glyphe © n'est pas encore dans la police mono : à ajouter à
-  `tools/fonts/charset.txt` à la prochaine régénération).
-- **Commandes** : glisser pour déplacer, **+ / −** ou double toucher pour
-  zoomer (autour du point touché), ⌖ pour revenir au centre. Zoom 2 à 17.
-- **Fondu** : quatre dégradés de la couleur de la page (`#080810`) vers la
-  transparence, plus profond en haut pour garder le titre lisible.
-
-Le centre de départ est provisoire : la **capitale du pays de la langue de
-l'interface** (`meshcore_geo_capital`, Paris en français). Le GPS M003-V21 puis
-une position saisie dans Options prendront le relais. **Une position par
-défaut n'est jamais annoncée sur le réseau** : seules la position GPS et celle
-saisie par l'utilisateur pourront partir dans les adverts
-(`CMD_SET_ADVERT_LATLON`).
-
-## Tuiles sur la microSD
-
-```
-/core5/maps/<z>/<x>/<y>.bin
-```
-
-Numérotation « slippy map » d'OpenStreetMap (Web Mercator, tuiles de
-256 × 256). Chaque fichier : en-tête de 12 octets
-`"C5T1" | largeur u16 LE (256) | hauteur u16 LE (256) | format u8 (1 = RGB565) | 3 × 0`
-puis 256 × 256 pixels RGB565 little endian, ligne par ligne (131 084 octets).
-Un fichier brut de 131 072 octets sans en-tête est aussi accepté. Tout autre
-fichier est refusé et la zone passe au quadrillage.
-
-Le firmware garde 32 tuiles décodées en cache (4 Mio, en PSRAM sur la Tab5),
-assez pour une vue complète de 1280 × 720 ; une tuile absente est mémorisée
-pour ne pas être recherchée à chaque image. La lecture se fait pendant le
-dessin : suffisant pour commencer, un chargement en tâche de fond viendra si
-la microSD s'avère trop lente.
-
-Dans le **simulateur**, la microSD est un dossier : `$MESHCORE_SD`, sinon
-`./sdcard` (ignoré par Git). Les tuiles vont donc dans `sdcard/core5/maps`.
-
-## Préparer les tuiles (sur ton PC)
-
-```fish
-pip install playwright pillow
-playwright install chromium
-python3 tools/maps/build_tiles.py --around 44.4985,0.1660 --radius-km 25 \
-    --zoom 8-14 --dry-run          # nombre de tuiles et place sur la carte
-python3 tools/maps/build_tiles.py --around 44.4985,0.1660 --radius-km 25 \
-    --zoom 8-14 --out sdcard/core5/maps --png assets/reference/tiles
-```
-
-- `--around lat,lon --radius-km` ou `--bbox ouest,sud,est,nord`.
-- `--zoom 8-14` : 25 km autour de Marmande font environ 1 200 tuiles (160 Mo) ;
-  chaque niveau de plus multiplie par quatre (z15 ≈ 640 Mo de plus).
-- `--png` écrit aussi des PNG pour la maquette HTML (dossier `tiles/` à côté de
-  la page).
-- Les tuiles déjà présentes sont gardées (`--force` pour les refaire).
-
-Le rendu passe par MapLibre GL JS dans un Chromium sans fenêtre, avec le style
-`tools/maps/core5_dark_style.json` (schéma OpenMapTiles) :
-
-| Couche | Source | Licence |
+| Fonction | Phase | Validé |
 | --- | --- | --- |
-| Routes, eau, bâtiments, lieux… | OpenFreeMap (tuiles vectorielles OpenMapTiles, sans clé) | données © OpenStreetMap, ODbL |
-| Relief ombré | AWS Terrain Tiles, encodage *terrarium* | données publiques (SRTM, etc.), attribution Mapzen |
-| Polices des libellés | OpenFreeMap (Noto Sans) | OFL |
+| Fonds de carte multiples, `layer.json`, ancien format BIN | 1 | simulateur |
+| PNG, JPEG (baseline), BIN RGB565 | 1 | simulateur |
+| Lecture et décodage en tâche de fond, 32 tuiles en mémoire | 1 | simulateur (Tab5 : PSRAM à mesurer) |
+| Repli sur un zoom inférieur (jusqu'à 6 niveaux), puis graticule | 1 | simulateur |
+| Cache temporaire séparé, expiration, taille maximale | 1 | simulateur |
+| Retrait ou insertion de la microSD, tuiles corrompues | 1 | simulateur (Tab5 : détection de carte à brancher) |
+| Téléchargement de zone reprenable, quota journalier | 1 (moteur) / 2 (réseau) | simulateur, avec un faux serveur |
+| Options > Carte | 1 | simulateur (1280 × 720 et 320 × 480) |
+| Wi-Fi, clés chiffrées (NVS), CARTO, Geoapify | 2 | — (Tab5 réelle) |
+| Préchargement GPS, bascule automatique hors ligne | 2 | — (Tab5 réelle) |
 
-Pour une grande zone, mieux vaut héberger sa propre source (planète
-OpenMapTiles d'OpenFreeMap) et la passer avec `--source-url`, pour ménager
-les serveurs publics. CARTO Dark Matter a été écarté : ses tuiles demandent
-désormais une clé et des conditions d'utilisation.
+### Ce que l'on voit
 
-`tools/maps/tile_codec.py` convertit une image en `.bin` (avec un léger
-tramage qui évite les bandes du 16 bits dans les dégradés) ; `--selftest` le
-vérifie, et ctest le lance quand Pillow est installé.
+- **Tuiles** du fond choisi. Une tuile absente est remplacée par la tuile d'un
+  zoom inférieur du **même** fond, agrandie. Faute de mieux, le **graticule**
+  (latitudes et longitudes) reste seul. Le graticule est toujours tracé
+  au-dessus des tuiles, comme sur une carte militaire.
+- **Réticule** au centre et **échelle** (1, 2 ou 5 × 10ⁿ m).
+- **Ligne d'état** :
+  - l'indicateur, **HORS LIGNE**, **CACHE** (tuiles du cache affichées),
+    **EN LIGNE** (phase 2) ou **HORS LIGNE STRICT** ;
+  - les coordonnées du centre ;
+  - le zoom, de 2 à 19.
+- **Attribution** du fond, toujours visible tant que ses tuiles sont affichées.
+  Elle n'est jamais tronquée. Le « © » s'affiche « (c) » tant que la police ne
+  contient pas ce glyphe.
+- **Commandes** : glisser pour déplacer ; **+ / −** ou double toucher pour
+  zoomer ; ⌖ pour revenir au centre.
 
-## Maquette HTML
+Le centre de départ est la **capitale du pays de la langue de l'interface**
+(Paris en français), en attendant le GPS M003-V21 ou une position saisie.
+**Une position par défaut n'est jamais annoncée sur le réseau.**
 
-La maquette dessine la même carte (quadrillage, réticule, échelle, fondu par
-`mask-image`) et charge `tiles/<z>/<x>/<y>.png` à côté de la page. Publiée
-seule, elle n'a pas ces fichiers et montre le quadrillage ; avec les PNG de
-`--png`, elle montre la vraie carte (ouverte en local, ou republiée avec les
-tuiles comme fichiers de l'artifact).
+### Fournisseurs et conditions
+
+Conditions vérifiées en décembre 2026. Relis-les avant chaque mise en service.
+
+**CARTO Dark Matter** (`carto/dark_all`), en ligne uniquement :
+- **Clé personnelle** obligatoire, la tienne et non celle d'un autre.
+- Usage non commercial gratuit jusqu'à 5 millions de requêtes par mois
+  (1 million en commercial).
+- **Cache sur l'appareil limité à 30 jours**, et supprimé si tu cesses
+  d'utiliser le service.
+- **Aucun téléchargement massif**, aucun préchargement, aucun stockage
+  permanent : CORE5 désactive ces fonctions pour CARTO.
+- Attribution : « © OpenStreetMap contributors © CARTO ».
+- Sans horloge de confiance, CORE5 n'affiche pas les tuiles CARTO en cache
+  (voir *Horloge* plus bas).
+
+**Geoapify**, en ligne et hors ligne :
+- Styles proposés : `dark-matter`, `dark-matter-purple-roads` (« violet ») et
+  `dark-matter-dark-grey` (« gris »). Geoapify n'a **aucun style topo ou
+  relief** : pour du relief, importe un fond personnalisé.
+- Tuiles PNG de 256 px, zooms 0 à 20 côté serveur ; CORE5 s'arrête au zoom 19.
+- **Stockage permanent** : Geoapify annonce une « open tile policy »
+  (tuiles à mettre en cache, stocker et redistribuer). Cette règle figure sur
+  la page produit et dans la FAQ, pas dans les CGU (v5 du 2 février 2024).
+  Les CGU ne l'interdisent pas.
+- **Téléchargement de zone et préchargement** : non interdits. Les CGU
+  défendent toute charge « déraisonnable » (appréciée par Geoapify) et la
+  répartition des requêtes sur plusieurs comptes. CORE5 ne télécharge donc
+  que les tuiles manquantes, avec 2 requêtes simultanées et un quota local.
+- **Offre gratuite** :
+  - 3 000 crédits par jour et 5 requêtes par seconde (limite ×4 pour les
+    tuiles) ;
+  - une tuile coûte 0,25 crédit, soit **environ 12 000 tuiles par jour** ;
+  - les limites sont « souples » : Geoapify écrit d'abord, puis peut bloquer
+    un compte qui dépasse sans cesse ;
+  - CORE5 s'arrête à **90 % du quota** et reprend le lendemain (jour UTC,
+    horloge de confiance requise).
+- Attribution : « Powered by Geoapify » (obligatoire en offre gratuite)
+  • « © OpenMapTiles » • « © OpenStreetMap contributors ».
+
+Aucun autre fournisseur n'est intégré au firmware. Ne télécharge jamais en
+masse depuis un serveur qui l'interdit (tile.openstreetmap.org, CARTO…).
+
+Sources :
+- CARTO, conditions : https://carto.com/legal (Basemaps, §8, §9.c, §13)
+- Geoapify :
+  - CGU : https://www.geoapify.com/terms-and-conditions/
+  - Tarifs : https://www.geoapify.com/pricing/ et https://www.geoapify.com/pricing-details/
+  - Politique des tuiles : https://www.geoapify.com/map-tiles/
+  - Documentation : https://apidocs.geoapify.com/docs/maps/map-tiles/
+
+### Clés API
+
+- Saisie dans **Options > Carte > Clés API**, avec le Wi-Fi (phase 2).
+- Stockage dans la **NVS chiffrée** de l'ESP32-P4 (NVS encryption
+  d'ESP-IDF), jamais dans le dépôt, sur la microSD ou dans un journal : seuls
+  les 4 derniers caractères peuvent apparaître.
+- Le mode hors ligne **n'a jamais besoin de clé**.
+
+### Organisation de la microSD
+
+```
+/core5/maps/geoapify/<style>/<z>/<x>/<y>.png   tuiles Geoapify permanentes
+/core5/maps/geoapify/<style>/layer.json
+/core5/maps/custom/<nom>/<z>/<x>/<y>.<png|jpg|bin>   tes cartes
+/core5/maps/custom/<nom>/layer.json
+/core5/maps/<z>/<x>/<y>.bin                    premier format CORE5 (toujours lu)
+/core5/cache/carto/dark_all/<z>/<x>/<y>.png    cache temporaire CARTO (30 jours max)
+/core5/cache/geoapify/<style>/<z>/<x>/<y>.png  cache temporaire Geoapify
+/core5/cache/clock.txt                         dernière heure de confiance
+/core5/cache/geoapify/quota.txt                crédits consommés aujourd'hui
+/core5/maps/.download                          progression d'un téléchargement
+```
+
+Points communs :
+- Tuiles de 256 × 256, projection **EPSG:3857** (Web Mercator), numérotation
+  **XYZ** (y compté depuis le nord).
+- Le **cache** est isolé par fournisseur et par style. VIDER LE CACHE
+  n'efface que `core5/cache`.
+- Les **cartes permanentes** (`core5/maps`) ne sont jamais effacées
+  automatiquement. Une tuile permanente illisible est ignorée, jamais
+  supprimée. Une copie en cache illisible est supprimée (elle reviendra du
+  serveur).
+- Toute écriture passe par `<fichier>.part`, vidé sur la carte puis renommé :
+  une coupure ne laisse jamais de tuile à moitié écrite. Les `.part`
+  orphelins sont supprimés au nettoyage du cache.
+
+**layer.json** (obligatoire pour toute carte permanente) :
+
+```json
+{
+  "name": "Relief Gascogne",
+  "provider": "custom",
+  "format": "png",
+  "projection": "EPSG:3857",
+  "minzoom": 8,
+  "maxzoom": 15,
+  "bounds": [-1.5, 43.8, 1.2, 45.2],
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL 1.0"
+}
+```
+
+Règles de lecture :
+- **Champs requis** : `format` (`png`, `jpg`/`jpeg` ou `bin`), `projection`
+  (`EPSG:3857`), `minzoom`, `maxzoom`, `attribution`.
+- **Champs facultatifs** : `name`, `bounds` (ouest, sud, est, nord en
+  degrés), `license`, `style`, `scheme` (seul `xyz` est accepté).
+- Un fichier refusé apparaît, grisé, dans Options > Carte avec la raison
+  (« layer.json absent », « projection autre que EPSG:3857 »…).
+
+**Ordre de recherche d'une tuile** (jamais d'emprunt à un autre fond) :
+
+1. dossier permanent du fond choisi ;
+2. cache du même fond, s'il est encore valable ;
+3. téléchargement (phase 2) ;
+4. tuile d'un zoom inférieur du même fond, recadrée et agrandie (bilinéaire),
+   jusqu'à 6 niveaux : c'est aussi l'aspect au-delà du zoom maximal d'une
+   carte ;
+5. graticule.
+
+### Formats
+
+| Format | Lecture | Remarques |
+| --- | --- | --- |
+| PNG | décodeur CORE5 sans allocation | gris, RGB, palette, gris + alpha, RGBA ; 1 à 16 bits ; transparence posée sur le fond `#06060B`. **Pas d'entrelacement** (Adam7) : `core5_pack.py` le retire. |
+| JPEG | TJpgDec (LVGL) | **baseline** seulement : `core5_pack.py` réencode les JPEG progressifs. |
+| BIN | direct | RGB565 petit-boutiste, brut (131 072 octets) ou après un en-tête de 12 octets `"C5T1" \| largeur u16 LE \| hauteur u16 LE \| format u8 = 1 \| 3 × 0`. |
+
+Le format est reconnu au contenu. Un fichier tronqué, au CRC faux ou d'une
+autre taille que 256 × 256 est refusé : rien d'abîmé n'arrive à l'écran.
+
+### Horloge et expiration du cache
+
+L'âge d'une tuile en cache est la date de son fichier, écrite au moment du
+téléchargement, toujours avec une horloge de confiance. Pour juger un âge
+après un redémarrage, CORE5 prend, dans l'ordre :
+
+1. l'heure reçue depuis le démarrage (NTP par le Wi-Fi, GPS) ;
+2. l'horloge temps réel, si elle est plausible : pas avant la compilation
+   du firmware, ni avant la dernière heure de confiance ;
+3. sinon une **borne basse** : dernière heure de confiance enregistrée
+   (`core5/cache/clock.txt`, mise à jour toutes les heures) plus le temps
+   écoulé depuis le démarrage.
+
+Une tuile plus vieille que la limite selon la borne basse l'est forcément :
+elle est supprimée. Avec la seule borne basse, les tuiles **CARTO** ne sont
+pas affichées, faute de pouvoir prouver qu'elles ont moins de 30 jours. Les
+tuiles Geoapify le restent.
+
+### Zooms, échelles et volumes
+
+| Zoom | Usage |
+| --- | --- |
+| 2–5 | Monde et continents |
+| 6–8 | Pays |
+| 9–11 | Déplacements régionaux |
+| 12–13 | Villes |
+| 14–15 | Routes et chemins |
+| 16–17 | Randonnée et navigation précise |
+| 18–19 | Bâtiments |
+
+Pour une grande zone, privilégie les **zooms 8 à 14** : chaque zoom en plus
+multiplie le nombre de tuiles par quatre.
+
+L'échelle **dépend de la latitude** (Web Mercator) : un pixel couvre
+156 543 m × cos(latitude) / 2^zoom.
+
+| Zoom | Équateur | 45° (Marmande) | 60° (Oslo) |
+| --- | --- | --- | --- |
+| 8 | 611 m/px | 432 m/px | 306 m/px |
+| 10 | 153 m/px | 108 m/px | 76 m/px |
+| 12 | 38 m/px | 27 m/px | 19 m/px |
+| 14 | 9,6 m/px | 6,8 m/px | 4,8 m/px |
+| 16 | 2,4 m/px | 1,7 m/px | 1,2 m/px |
+| 17 | 1,2 m/px | 0,84 m/px | 0,60 m/px |
+| 19 | 0,30 m/px | 0,21 m/px | 0,15 m/px |
+
+**Estimations** (disque autour de Marmande, carré englobant téléchargé ;
+environ 14 Kio par tuile sombre, valeur à confirmer sur de vraies tuiles
+Geoapify en phase 2 ; quota de 12 000 tuiles par jour) :
+
+| Zone | Zooms | Tuiles | Taille | Quota gratuit |
+| --- | --- | --- | --- | --- |
+| rayon 10 km | 8–14 | 199 | 2,7 Mio | 2 % d'une journée |
+| rayon 10 km | 8–16 | 2 913 | 40 Mio | 24 % |
+| rayon 25 km | 8–14 | 1 263 | 17 Mio | 11 % |
+| rayon 25 km | 8–16 | 18 200 | 250 Mio | 1,5 jour |
+| rayon 50 km | 8–14 | 4 664 | 64 Mio | 39 % |
+| rayon 50 km | 8–16 | 71 479 | 980 Mio | 6 jours |
+| France entière | 2–12 | 36 510 | 0,5 Gio | 3 jours |
+| France entière | 2–14 | 575 655 | 7,7 Gio | 48 jours |
+
+Options > Carte affiche l'estimation de la zone choisie avant tout
+téléchargement.
+
+### Préparer une carte sur ton ordinateur
+
+1. **Obtenir des tuiles raster dont la licence permet l'usage hors ligne** :
+   - une carte que tu génères toi-même à partir des données OpenStreetMap
+     (ODbL : attribution « © OpenStreetMap contributors ») ;
+   - un export QGIS (« Générer des tuiles XYZ », en MBTiles ou en dossier) ;
+   - des tuiles Geoapify téléchargées avec ta clé.
+2. **Les ranger pour CORE5** avec `tools/maps/core5_pack.py`, qui :
+   - lit un MBTiles raster ou un dossier `z/x/y` (`--tms` pour les dossiers
+     TMS) ;
+   - vérifie chaque tuile ;
+   - corrige les PNG entrelacés et les JPEG progressifs ;
+   - écrit `layer.json`.
+
+   ```
+   python3 tools/maps/core5_pack.py region.mbtiles /media/SD \
+       --name relief-gascogne --title "Relief Gascogne" \
+       --attribution "© OpenStreetMap contributors" --license "ODbL 1.0"
+   ```
+
+   Ajoute `--format bin` pour le premier format CORE5, ou
+   `--minzoom` / `--maxzoom` pour limiter les zooms.
+3. **Copier** `core5/` à la racine de la microSD.
+4. Dans **Options > Carte**, choisir le fond. Insérée ou retirée, la carte
+   est relue toute seule.
+
+Le **Core5 Map Manager** (application de bureau, plus tard) fera tout cela
+en un écran : choisir la région, le fond et les zooms, voir l'estimation,
+préparer les tuiles, importer MBTiles ou PMTiles raster, exporter vers la
+microSD. Il n'est pas nécessaire au moteur : le firmware n'embarque ni SQLite
+ni moteur vectoriel.
+
+`tools/maps/tile_codec.py` convertit une image de 256 × 256 en `.bin` et
+inversement (`--selftest`). L'ancien `tools/maps/build_tiles.py` s'appuie sur
+OpenFreeMap, qui n'est plus retenu : il reste dans le dépôt en attendant ta
+décision.
+
+### Simulateur
+
+- La microSD est un dossier : `MESHCORE_SD`, sinon `./sdcard`.
+- Supprimer ou renommer ce dossier revient à retirer la carte : la page Carte
+  s'en aperçoit en une seconde.
+- Les tests (`ctest`) couvrent sans réseau :
+  - les tuiles manquantes, corrompues ou expirées ;
+  - le retrait de la carte et la carte pleine ;
+  - le changement de fond et le déplacement rapide (requêtes annulées) ;
+  - le redémarrage pendant un téléchargement ;
+  - la perte de connexion, le quota atteint et la clé refusée (faux serveur) ;
+  - la navigation sans aucune connexion.
+- À valider sur la **Tab5 réelle** : débit et chauffe de la microSD, mémoire
+  PSRAM (32 × 128 Kio + environ 1 Mio de tampons), pile du fil de lecture
+  (16 Kio conseillés, `esp_pthread_set_cfg`), détection d'insertion de la
+  carte, pincement à deux doigts, et toute la phase 2.
+
+---
+
+## English
+
+The **Carte** page shows a dark tactical map over the whole page, behind the
+title and module state, with edges fading into the background. CORE5 works
+**fully offline** with the microSD card. The connected part (CARTO, Geoapify,
+Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
+
+### Phase status
+
+| Feature | Phase | Validated |
+| --- | --- | --- |
+| Several basemaps, `layer.json`, legacy BIN tree | 1 | simulator |
+| PNG, JPEG (baseline), BIN RGB565 | 1 | simulator |
+| Background reading and decoding, 32 tiles in memory | 1 | simulator (Tab5: PSRAM to measure) |
+| Lower-zoom fallback (up to 6 levels), then graticule | 1 | simulator |
+| Separate temporary cache, expiry, size budget | 1 | simulator |
+| Card removal or insertion, corrupt tiles | 1 | simulator (Tab5: card detect to wire) |
+| Resumable area download, daily quota | 1 (engine) / 2 (network) | simulator, fake server |
+| Options > Carte | 1 | simulator (1280 × 720 and 320 × 480) |
+| Wi-Fi, encrypted keys (NVS), CARTO, Geoapify | 2 | — (real Tab5) |
+| GPS prefetch, automatic offline fallback | 2 | — (real Tab5) |
+
+### On screen
+
+- **Tiles** of the selected basemap. A missing tile shows a lower zoom of the
+  **same** basemap, enlarged. When there is nothing at all, the **graticule**
+  (latitude and longitude lines) is left on its own. The graticule is always
+  drawn over the tiles, as on a military map.
+- **Reticle** at the centre and a **scale bar** (1, 2 or 5 × 10ⁿ m).
+- **Status line**:
+  - the indicator, **HORS LIGNE** (offline), **CACHE** (cached tiles shown),
+    **EN LIGNE** (online, phase 2) or **HORS LIGNE STRICT** (strict offline);
+  - the coordinates of the centre;
+  - the zoom, from 2 to 19.
+- **Attribution** of the basemap, always visible while its tiles are shown.
+  It is never cut. "©" shows as "(c)" until the font has the glyph.
+- **Controls**: drag to move; **+ / −** or double tap to zoom; ⌖ to come back
+  to the centre.
+
+The map starts on the **capital of the interface language's country** (Paris
+in French) until the M003-V21 GPS or a position you enter takes over.
+**A default position is never announced on the mesh.**
+
+### Providers and terms
+
+Terms checked in December 2026. Read them again before going live.
+
+**CARTO Dark Matter** (`carto/dark_all`), online only:
+- A **personal API key** is required: yours, not someone else's.
+- Free for non-commercial use up to 5 million requests a month (1 million
+  commercial).
+- **Device cache limited to 30 days**, and removed if you stop using the
+  service.
+- **No bulk download**, no prefetch, no permanent storage: CORE5 disables
+  these for CARTO.
+- Attribution: "© OpenStreetMap contributors © CARTO".
+- Without a trusted clock, cached CARTO tiles are not shown (see *Clock*
+  below).
+
+**Geoapify**, online and offline:
+- Styles: `dark-matter`, `dark-matter-purple-roads` and
+  `dark-matter-dark-grey`. Geoapify has **no topographic or relief style**:
+  import a custom basemap for relief.
+- 256 px PNG tiles, zooms 0–20 on the server; CORE5 stops at zoom 19.
+- **Permanent storage**: Geoapify's "open tile policy" lets you cache, store
+  and redistribute the tiles. It is stated on the product page and in the
+  FAQ, not in the terms and conditions (v5, 2 February 2024). The terms do
+  not forbid it.
+- **Area download and prefetch**: not forbidden. The terms prohibit any
+  "unreasonable" load (judged by Geoapify) and spreading requests over
+  several accounts. CORE5 therefore fetches only missing tiles, with
+  2 requests at a time and a local quota.
+- **Free plan**:
+  - 3,000 credits a day and 5 requests per second (×4 for tiles);
+  - a tile costs 0.25 credit, so **about 12,000 tiles a day**;
+  - limits are "soft": Geoapify emails first, then may block an account
+    that keeps exceeding them;
+  - CORE5 stops at **90 % of the quota** and resumes the next day (UTC day,
+    trusted clock needed).
+- Attribution: "Powered by Geoapify" (required on the free plan)
+  • "© OpenMapTiles" • "© OpenStreetMap contributors".
+
+No other provider is built into the firmware. Never bulk-download from a
+server that forbids it (tile.openstreetmap.org, CARTO…).
+
+Sources:
+- CARTO terms: https://carto.com/legal (Basemaps, §8, §9.c, §13)
+- Geoapify:
+  - Terms: https://www.geoapify.com/terms-and-conditions/
+  - Pricing: https://www.geoapify.com/pricing/ and https://www.geoapify.com/pricing-details/
+  - Tile policy: https://www.geoapify.com/map-tiles/
+  - Documentation: https://apidocs.geoapify.com/docs/maps/map-tiles/
+
+### API keys
+
+- Entered in **Options > Carte > Clés API** once Wi-Fi is available
+  (phase 2).
+- Kept in the ESP32-P4's **encrypted NVS** (ESP-IDF NVS encryption). Never in
+  the repository, on the card or in a log: only the last 4 characters may be
+  shown.
+- Offline use **never needs a key**.
+
+### microSD layout
+
+```
+/core5/maps/geoapify/<style>/<z>/<x>/<y>.png   permanent Geoapify tiles
+/core5/maps/geoapify/<style>/layer.json
+/core5/maps/custom/<name>/<z>/<x>/<y>.<png|jpg|bin>   your maps
+/core5/maps/custom/<name>/layer.json
+/core5/maps/<z>/<x>/<y>.bin                    first CORE5 format (still read)
+/core5/cache/carto/dark_all/<z>/<x>/<y>.png    temporary CARTO tiles (30 days max)
+/core5/cache/geoapify/<style>/<z>/<x>/<y>.png  temporary Geoapify tiles
+/core5/cache/clock.txt                         last trusted time
+/core5/cache/geoapify/quota.txt                credits used today
+/core5/maps/.download                          progress of a download
+```
+
+Common rules:
+- 256 × 256 tiles, **EPSG:3857** (Web Mercator), **XYZ** numbering (y counted
+  from the north).
+- The **cache** is kept apart per provider and style. VIDER LE CACHE only
+  removes `core5/cache`.
+- **Permanent maps** (`core5/maps`) are never removed automatically. An
+  unreadable permanent tile is skipped, never deleted. An unreadable cached
+  copy is deleted (it will come again from the server).
+- Every write goes to `<file>.part`, is flushed to the card, then renamed: a
+  power cut never leaves a half-written tile. Orphaned `.part` files are
+  removed when the cache is cleaned.
+
+**layer.json** (required for every permanent map), see the example above.
+- **Required fields**: `format` (`png`, `jpg`/`jpeg` or `bin`), `projection`
+  (`EPSG:3857`), `minzoom`, `maxzoom`, `attribution`.
+- **Optional fields**: `name`, `bounds` (west, south, east, north in
+  degrees), `license`, `style`, `scheme` (only `xyz`).
+- A refused file is listed, greyed out, in Options > Carte with the reason.
+
+**Tile lookup order** (never from another basemap):
+
+1. permanent folder of the selected basemap;
+2. its cache, while still valid;
+3. download (phase 2);
+4. a lower zoom of the same basemap, cropped and enlarged (bilinear), up to
+   6 levels: also how zooms beyond a map's maximum look;
+5. graticule.
+
+### Formats
+
+| Format | Reader | Notes |
+| --- | --- | --- |
+| PNG | heap-free CORE5 decoder | grey, RGB, palette, grey + alpha, RGBA; 1 to 16 bits; transparency over `#06060B`. **No interlacing** (Adam7): `core5_pack.py` removes it. |
+| JPEG | TJpgDec (LVGL) | **baseline** only: `core5_pack.py` re-encodes progressive JPEGs. |
+| BIN | direct | RGB565 little endian, raw (131,072 bytes) or after the 12-byte header `"C5T1" \| width u16 LE \| height u16 LE \| format u8 = 1 \| 3 × 0`. |
+
+The format is recognised by content. A truncated file, a bad CRC or a size
+other than 256 × 256 is refused: nothing damaged reaches the screen.
+
+### Clock and cache expiry
+
+The age of a cached tile is its file time, set when downloaded, always with
+a trusted clock. To judge an age after a reboot, CORE5 uses, in order:
+
+1. a time received since boot (NTP over Wi-Fi, GPS);
+2. the real-time clock when plausible: not before the firmware build, nor
+   before the last trusted time;
+3. otherwise a **lower bound**: the last trusted time kept on the card
+   (`core5/cache/clock.txt`, updated hourly) plus the time since boot.
+
+A tile older than the limit by the lower bound certainly is, and is removed.
+With only the lower bound, **CARTO** tiles are not shown, since being under
+30 days old cannot be proven. Geoapify tiles still are.
+
+### Zooms, scales and volumes
+
+| Zoom | Use |
+| --- | --- |
+| 2–5 | World and continents |
+| 6–8 | Countries |
+| 9–11 | Regional travel |
+| 12–13 | Towns |
+| 14–15 | Roads and paths |
+| 16–17 | Hiking and precise navigation |
+| 18–19 | Buildings |
+
+Favour **zooms 8 to 14** for large areas: each extra zoom multiplies the tile
+count by four.
+
+**Scale depends on latitude** (Web Mercator): one pixel covers
+156,543 m × cos(latitude) / 2^zoom. See the scale and volume tables in the
+French part: the numbers are the same. The size estimate (about 14 KiB per
+dark tile) is to be confirmed on real Geoapify tiles in phase 2.
+Options > Carte shows the estimate for the chosen area before any download.
+
+### Preparing a map on your computer
+
+1. **Get raster tiles whose licence allows offline use**:
+   - a map you render yourself from OpenStreetMap data (ODbL: attribution
+     "© OpenStreetMap contributors");
+   - a QGIS export ("Generate XYZ tiles", MBTiles or folder);
+   - Geoapify tiles downloaded with your key.
+2. **Pack them for CORE5** with `tools/maps/core5_pack.py` (command above),
+   which:
+   - reads a raster MBTiles or a `z/x/y` folder (`--tms` for TMS folders);
+   - checks every tile;
+   - fixes interlaced PNGs and progressive JPEGs;
+   - writes `layer.json`.
+3. **Copy** `core5/` to the root of the microSD card.
+4. Pick the basemap in **Options > Carte**. Inserted or removed, the card is
+   read again by itself.
+
+The **Core5 Map Manager** (desktop app, later) will do all this in one
+screen: pick a region, basemap and zooms, see the estimate, prepare the
+tiles, import raster MBTiles or PMTiles, export to the card. The engine does
+not need it: the firmware embeds neither SQLite nor a vector engine.
+
+### Simulator
+
+- The card is a folder: `MESHCORE_SD`, else `./sdcard`.
+- Removing or renaming it acts as removing the card: the Carte page notices
+  within a second.
+- The tests (`ctest`) cover, without a network:
+  - missing, corrupt and expired tiles;
+  - card removal and a full card;
+  - basemap changes and fast panning (requests dropped);
+  - a reboot during a download;
+  - a lost connection, the quota reached and a refused key (fake server);
+  - navigation without any connection.
+- To validate on the **real Tab5**: card throughput and heat, PSRAM
+  (32 × 128 KiB plus about 1 MiB of buffers), reader thread stack (16 KiB
+  advised, `esp_pthread_set_cfg`), card detect, pinch zoom, and all of
+  phase 2.
