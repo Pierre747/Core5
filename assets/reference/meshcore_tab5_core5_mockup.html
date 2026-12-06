@@ -2012,8 +2012,8 @@ el('namekbd').addEventListener('pointerdown', e => {
   else { f.value += k === 'espace' ? ' ' : (naming.shift ? k.toUpperCase() : k); fitName(f); if (naming.shift) { naming.shift = false; renderNameKeyboard(); } }
   nameStatus();
 });
-/* ---- Carte: offline tiles (tiles/<z>/<x>/<y>.png beside the page, made
- * by tools/maps/build_tiles.py --png), graticule fallback, same rules as
+/* ---- Carte: offline tiles (tiles/<z>/<x>/<y>.png beside the page, packed
+ * with tools/maps/core5_pack.py), graticule fallback, same rules as
  * src/ui/meshcore_map.c. ---- */
 const MAP = {z:12, cx:0, cy:0, home:{lat:48.8566, lon:2.3522, z:12}, label:'PARIS • POSITION PAR DÉFAUT', tiles:new Map(), drawn:0, drag:null};
 const TILE = 256;

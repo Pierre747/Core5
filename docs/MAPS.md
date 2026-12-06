@@ -278,9 +278,7 @@ microSD. Il n'est pas nécessaire au moteur : le firmware n'embarque ni SQLite
 ni moteur vectoriel.
 
 `tools/maps/tile_codec.py` convertit une image de 256 × 256 en `.bin` et
-inversement (`--selftest`). L'ancien `tools/maps/build_tiles.py` s'appuie sur
-OpenFreeMap, qui n'est plus retenu : il reste dans le dépôt en attendant ta
-décision.
+inversement (`--selftest`).
 
 ### Simulateur
 
