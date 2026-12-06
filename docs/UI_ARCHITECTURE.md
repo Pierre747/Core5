@@ -128,7 +128,58 @@ ne change ni le jeu précédent ni ses enveloppes.
 `meshcore_navigation_select()` contrôle l’indice et sélectionne un onglet sans
 animation. Les appels natifs valides à `lv_tabview_set_active()` restent utilisables,
 y compris avec animation. Les événements de valeur, de défilement et de disposition
-synchronisent le radar. Les glissements sur le contenu empruntent le même chemin.
+synchronisent le radar. La pile des pages (`lv_tabview_get_content`) a
+`LV_DIR_NONE` comme direction de défilement : on change de page uniquement par la
+navigation. Un glissement, une molette ou un défilement de focus ne peut donc plus
+faire glisser la pile vers une autre page que l’onglet sélectionné, ce qui laissait
+des panneaux « fantômes » ; `lv_tabview_set_active()` continue de la faire défiler.
+
+## Défilement, pointeur et panneaux (correctif d’interactions)
+
+Causes identifiées dans le simulateur (CachyOS, GNOME/Wayland) :
+
+1. la molette créait un *encodeur* LVGL (`lv_sdl_mousewheel_create`, mode
+   `LV_SDL_MOUSEWHEEL_MODE_ENCODER`) rattaché au groupe par défaut : chaque cran
+   déplaçait le focus clavier, d’abord sur les boutons de navigation, au lieu de
+   faire défiler quoi que ce soit ;
+2. les zones défilantes (`meshcore_ui_scroller`) n’étaient pas cliquables : LVGL
+   attribuait l’appui à la page, non défilante, et cherchait la zone à faire défiler
+   parmi ses parents, jamais parmi ses enfants ; le glissement restait sans effet ;
+3. la pile des pages restait défilable : un défilement de focus pouvait la déplacer
+   vers une autre page que l’onglet sélectionné.
+
+Corrections :
+
+- `src/hal/hal.c` ne crée plus l’encodeur. `src/simulator_input.c` installe un
+  filtre SDL : la molette (y compris `preciseY` d’un pavé tactile) est appliquée par
+  un timer LVGL à la zone sous le pointeur ; Échap ferme le panneau du dessus ; Tab
+  ne promène plus le focus sur toutes les pages. Les coordonnées sont divisées par le
+  zoom de fenêtre comme celles de la souris LVGL.
+- `meshcore_input_wheel()` (`src/ui/meshcore_input.c`) cherche l’objet sous le point
+  comme le ferait un appui (calques système, haut, écran ; objets cliquables), puis le
+  premier ancêtre qui défile sur cet axe et déborde. Arrivé en butée, rien ne bouge : le
+  défilement n’est pas transmis au conteneur extérieur. Sans zone à faire défiler,
+  la molette est confiée à l’objet inscrit par `meshcore_input_set_wheel_object()`
+  (la carte, qui zoome autour du pointeur).
+- `meshcore_ui_scroller()` rend la zone cliquable et sa barre manipulable : un appui
+  dans les 14 px de droite (le rail) retient le pointeur (`lv_indev_wait_release`) et un
+  timer de 10 ms fait suivre le contenu jusqu’au relâchement, sans clic.
+- `src/ui/meshcore_overlay.c` recense les panneaux, menus et éditeurs ouverts, quel
+  que soit le module (Carte, Wi-Fi, nom du nœud, canal, fiche de nœud, QR, scanner,
+  menus de Messages et de Contacts). Chaque module le prévient à l’ouverture et à la
+  fermeture. Le registre ferme ce qui appartient aux pages quittées, ferme le dessus
+  sur Échap, traite l’appui sur le voile, et demande « Abandonner la saisie ? » si un
+  texte saisi serait perdu ; un changement de page est alors suspendu jusqu’au choix.
+  À la fermeture, le focus revient au bouton d’ouverture, sinon à un objet invisible
+  du groupe : les touches du clavier n’atteignent jamais un champ caché. Une racine
+  supprimée quitte le registre d’elle-même.
+- `meshcore_keyboard_set_target()` donne aussi le focus du groupe au champ : le
+  clavier de l’ordinateur écrit là où écrit le clavier CORE5.
+
+Tous ces mécanismes reposent sur les événements de pointeur de LVGL : sur la Tab5,
+le pilote tactile produit les mêmes appuis et glissements. Seuls la molette, Échap et
+Tab sont propres au simulateur ; un geste « retour » pourra appeler
+`meshcore_overlay_escape()`.
 
 Le radar est autorisé à fonctionner uniquement si l’Accueil est sélectionné
 **et** visible dans l’arbre LVGL. Il est suspendu dès qu’un autre onglet est
@@ -176,6 +227,19 @@ applicables : pas d’injection d’épuisement mémoire et pas de garantie de r
 si une allocation interne à un constructeur LVGL échoue avant son retour.
 
 ## Tests exécutés
+
+- `interactions_<largeur>x<hauteur>_z<zoom>` (`tests/test_interactions.c`) : six
+  configurations (1280 × 720 et 320 × 480, zooms 1, 0,75 et 0,5), chacune dans son
+  processus, pilotées par de **vrais événements SDL** (mouvement, boutons, molette,
+  touches, texte) passés par le filtre du simulateur et le pilote SDL de LVGL :
+  défilement sous le pointeur, indépendance navigation/page, molette sans effet sur la
+  navigation, glissement (y compris depuis un bouton, sans le déclencher), rail,
+  panneau Carte (molette dans le panneau sans toucher la page, appui extérieur,
+  Échap, fermeture à chaque changement de page), clé saisie au clavier puis
+  changement de page avec confirmation (Échap, CONTINUER, ABANDONNER, champ effacé,
+  focus rendu), historique de conversation, feuille de canal, QR de Contacts,
+  zoom de la carte à la molette, Tab, 60 changements de page rapides, aucune
+  interception invisible des appuis, `lv_mem_test()`.
 
 - `meshcore_home` : titre, quatre indicateurs, absence de panneau opaque/encadré,
   polices, couleurs, limites

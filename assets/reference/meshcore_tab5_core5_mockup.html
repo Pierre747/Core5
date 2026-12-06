@@ -1998,8 +1998,9 @@ el('wifibody').addEventListener('click', e => {
   wifiChanged();
 });
 el('wifibody').addEventListener('change', e => { if (e.target.id === 'wifiOn') wifiEnable(e.target.checked); });
-el('wifiClose').addEventListener('click', () => { WIFI.edit = null; el('wifisheet').classList.remove('open'); });
-el('wifisheet').addEventListener('click', e => { if (e.target === el('wifisheet')) { WIFI.edit = null; el('wifisheet').classList.remove('open'); } });
+function closeWifiSheet() { WIFI.edit = null; el('wifisheet').classList.remove('open'); }
+el('wifiClose').addEventListener('click', closeWifiSheet);
+el('wifisheet').addEventListener('click', e => { if (e.target === el('wifisheet')) askThen(closeWifiSheet); });
 function online() { return WIFI.on && WIFI.link === 'connected' && !MAPCFG.strict; }
 
 /* API keys, as src/app/meshcore_keys.c: RAM only, last four characters,
@@ -2081,7 +2082,7 @@ el('mapbody').addEventListener('change', e => {
 });
 function closeMapSheet() { Object.values(APIKEYS).forEach(k => { clearTimeout(k.reveal); k.reveal = 0; }); KEYEDIT.id = null; el('mapsheet').classList.remove('open'); }
 el('mapClose').addEventListener('click', closeMapSheet);
-el('mapsheet').addEventListener('click', e => { if (e.target === el('mapsheet')) closeMapSheet(); });
+el('mapsheet').addEventListener('click', e => { if (e.target === el('mapsheet')) askThen(closeMapSheet); });
 function nameKeyboard(open) {
   el('namesheet').classList.toggle('typing', open); el('namekbd').classList.toggle('open', open);
   naming.shift = naming.digits = false; if (open) renderNameKeyboard();
@@ -2673,7 +2674,28 @@ hist.addEventListener('contextmenu', e => {
   e.preventDefault(); cancelPress(); openMenu(msgEl);
 });
 document.addEventListener('pointerdown', e => { if (menuId !== null && !menuEl.contains(e.target) && !e.target.closest('.msg.selected')) closeMenu(); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet(); } });
+/* Sheets, menus and editors: one rule everywhere (as meshcore_overlay.c).
+ * A page change closes everything; Escape closes the topmost; a typed key or
+ * password asks "Abandonner la saisie ?" first. */
+function closeOverlays() { closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet(); closeMapSheet(); closeWifiSheet(); }
+function typedText() { return (KEYEDIT.id && el('keyField')?.value) || (WIFI.edit && el('wifiPass')?.value) ? true : false; }
+function dropAsk() { el('discard')?.remove(); }
+function askThen(action) {
+  if (!typedText()) { action(); return; }
+  dropAsk();
+  workspace.insertAdjacentHTML('beforeend', `<div class="overlay open" id="discard" style="z-index:12;background:#00000060" role="alertdialog" aria-label="Abandonner la saisie">` +
+    `<div class="chpanel" style="width:34cqw"><div class="chhead"><b>Abandonner la saisie ?</b></div><div class="note mono">Le texte saisi sera effacé.</div>` +
+    `<div class="chbuttons" style="justify-content:flex-end"><button type="button" class="chbtn primary" id="discardKeep">CONTINUER</button><button type="button" class="chbtn" id="discardDrop">ABANDONNER</button></div></div></div>`);
+  el('discardKeep').addEventListener('click', dropAsk);
+  el('discardDrop').addEventListener('click', () => { dropAsk(); action(); });
+}
+function escapeTop() {
+  if (el('discard')) return dropAsk();
+  if (el('mapsheet').classList.contains('open') && KEYEDIT.id) return askThen(() => { KEYEDIT.id = null; renderMapSheet(); });
+  if (el('wifisheet').classList.contains('open') && WIFI.edit) return askThen(() => { WIFI.edit = null; renderWifiSheet(); });
+  closeOverlays();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') escapeTop(); });
 /* A touch anywhere outside the conversation menu closes it (the scrim only covers the list). */
 document.addEventListener('pointerdown', e => { if (convMenuId !== null && !e.target.closest('#convmenu')) closeConvMenu(); }, true);
 document.addEventListener('pointerdown', e => { if (el('beaconmenu')?.classList.contains('open') && !e.target.closest('#beaconmenu') && !e.target.closest('#beacon')) closeAdvMenu(); }, true);
@@ -3286,7 +3308,11 @@ function setBattery(spec) {
 function tick() { const d = new Date(); el('clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 setInterval(tick, 1000); tick();
 
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => show(b.dataset.page)));
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  const page = b.dataset.page;
+  if (page === active) { show(page); return; }
+  askThen(() => { closeOverlays(); show(page); });
+}));
 document.querySelectorAll('[data-module]').forEach(b => b.addEventListener('click', () => setModule(b.dataset.module)));
 document.querySelectorAll('[data-wifi]').forEach(b => b.addEventListener('click', () => setWifi(b.dataset.wifi)));
 document.querySelectorAll('[data-battery]').forEach(b => b.addEventListener('click', () => setBattery(b.dataset.battery)));

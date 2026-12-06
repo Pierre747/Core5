@@ -69,6 +69,27 @@ cmake --build build -j 4
 
 Valeurs acceptées : `1.0` → 1280 × 720, `0.75` → 960 × 540,
 `0.5` → 640 × 360. La résolution **logique** reste 1280 × 720 dans tous les cas.
+
+Sans recompiler, deux variables d’environnement changent la fenêtre au lancement :
+`MESHCORE_SIMULATOR_ZOOM=0.75 ./bin/main` (ou `0.5`, `1`) et
+`MESHCORE_SIMULATOR_SIZE=320x480 ./bin/main` pour la mise en page compacte.
+
+#### Souris, clavier et gestes dans le simulateur
+
+Le simulateur reproduit le toucher de la Tab5 :
+
+- **molette** (ou glissement à deux doigts sur un pavé tactile) : fait défiler la zone
+  située sous le pointeur, jamais la navigation de gauche ni la page cachée derrière un
+  panneau ; sur la carte, elle zoome autour du pointeur. Maj + molette : défilement horizontal ;
+- **clic gauche maintenu et glissé** : fait défiler comme un doigt, y compris en partant
+  d’un bouton (qui n’est alors pas déclenché) ;
+- **barre de défilement** : se saisit et se fait glisser (bande de 14 px à droite de la zone) ;
+- **Échap** : ferme le panneau, le menu ou l’éditeur du dessus ; si du texte saisi serait
+  perdu (clé API, mot de passe, nom), une confirmation « Abandonner la saisie ? » s’affiche ;
+- **clic en dehors** d’un panneau ou d’un menu : le ferme (même confirmation si besoin) ;
+- **changement de page** : ferme tout ce qui était ouvert sur la page quittée ;
+- le clavier de l’ordinateur écrit dans le champ ouvert ; **Tab** ne promène plus le focus
+  d’une page à l’autre. F2 et F3 gardent leur rôle (accusés perdus, QR de démo).
 Le support Windows/macOS hérité du port amont n’est pas validé pour cette version.
 
 ### Documentation, qualité et licences
@@ -155,6 +176,27 @@ cmake --build build -j 4
 
 Accepted values: `1.0` → 1280 × 720, `0.75` → 960 × 540,
 `0.5` → 640 × 360. The **logical** resolution remains 1280 × 720.
+
+Without rebuilding, two environment variables change the window at launch:
+`MESHCORE_SIMULATOR_ZOOM=0.75 ./bin/main` (or `0.5`, `1`) and
+`MESHCORE_SIMULATOR_SIZE=320x480 ./bin/main` for the compact layout.
+
+#### Mouse, keyboard and gestures in the simulator
+
+The simulator mimics the Tab5 touch screen:
+
+- **wheel** (or a two-finger touchpad swipe): scrolls the area under the pointer, never
+  the left navigation nor the page hidden behind a sheet; over the map it zooms around the
+  pointer. Shift + wheel scrolls sideways;
+- **left-button drag**: scrolls like a finger, even when starting on a button (which is
+  then not triggered);
+- **scrollbar**: can be grabbed and dragged (14 px band on the right of the area);
+- **Escape**: closes the topmost sheet, menu or editor; when typed text would be lost
+  (API key, password, name), an “Abandonner la saisie ?” confirmation appears first;
+- **click outside** a sheet or menu closes it (same confirmation when needed);
+- **page change**: closes whatever was open on the page left;
+- the computer keyboard types into the open field; **Tab** no longer walks the focus from
+  page to page. F2 and F3 keep their roles (lost acknowledgements, demo QR).
 Inherited Windows/macOS support has not been validated for this version.
 
 ### Documentation, quality and licensing
