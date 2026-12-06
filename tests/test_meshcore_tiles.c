@@ -728,6 +728,73 @@ static void test_job(void)
     meshcore_tile_job_cancel(&job);
 }
 
+/* RAM cache of downloaded tiles, and the store reading it with no card. */
+static void test_memory(void)
+{
+    static meshcore_tile_memory_t m;
+    CHECK(meshcore_tile_memory_init(&m, 5000));
+    uint8_t data[3000], out[3000];
+    memset(data, 7, sizeof(data));
+    CHECK(meshcore_tile_memory_put(&m, "carto/dark_all", 12, 2074, 1409, data, 2000));
+    CHECK(meshcore_tile_memory_get(&m, "carto/dark_all", 12, 2074, 1409, out, sizeof(out)) == 2000 && out[1999] == 7);
+    CHECK(meshcore_tile_memory_get(&m, "geoapify/dark-matter", 12, 2074, 1409, out, sizeof(out)) == 0); /* never mixed */
+    CHECK(meshcore_tile_memory_get(&m, "carto/dark_all", 12, 2074, 1409, out, 100) == 0); /* too small: nothing */
+    data[0] = 9; /* a newer copy replaces */
+    CHECK(meshcore_tile_memory_put(&m, "carto/dark_all", 12, 2074, 1409, data, 2000));
+    meshcore_tile_memory_stats_t st;
+    meshcore_tile_memory_stats(&m, &st);
+    CHECK(st.entries == 1 && st.bytes == 2000);
+    CHECK(meshcore_tile_memory_put(&m, "carto/dark_all", 12, 2075, 1409, data, 2000));
+    CHECK(meshcore_tile_memory_get(&m, "carto/dark_all", 12, 2074, 1409, out, sizeof(out)) == 2000 && out[0] == 9);
+    /* Full: the least recently read goes (2075 here, 2074 was just read). */
+    CHECK(meshcore_tile_memory_put(&m, "carto/dark_all", 12, 2076, 1409, data, 2000));
+    CHECK(meshcore_tile_memory_has(&m, "carto/dark_all", 12, 2074, 1409));
+    CHECK(!meshcore_tile_memory_has(&m, "carto/dark_all", 12, 2075, 1409));
+    CHECK(!meshcore_tile_memory_put(&m, "carto/dark_all", 12, 1, 1, data, 6000)); /* larger than all */
+    meshcore_tile_memory_stats(&m, &st);
+    CHECK(st.evictions == 1 && st.refused == 1 && st.bytes <= 5000);
+    meshcore_tile_memory_clear(&m);
+    meshcore_tile_memory_stats(&m, &st);
+    CHECK(st.entries == 0 && st.bytes == 0);
+
+    /* The store: no card, the tile in RAM is shown; a bad copy is dropped. */
+    meshcore_tile_memory_t *mem = &m;
+    meshcore_basemap_list_t list;
+    meshcore_basemap_scan(NULL, &list);
+    meshcore_basemap_t c = *meshcore_basemap_find(&list, "carto/dark_all");
+    CHECK(c.cache[0] == '\0' && c.permanent[0] == '\0');
+    meshcore_tiles_t *t = meshcore_tiles_create(4, false);
+    CHECK(t != NULL);
+    meshcore_tiles_set_basemap(t, &c);
+    meshcore_tiles_set_memory(t, mem);
+    meshcore_tile_info_t info;
+    solid_value = 0x208870;
+    size_t n = make_png(256, 256, 2, 6, solid, false);
+    CHECK(meshcore_tile_memory_put(mem, c.id, 12, 2074, 1409, png, n));
+    const uint16_t *p = fetch_tile(t, 12, 2074, 1409, &info);
+    CHECK(p && p[0] == rgb565(0x208870) && info.source == MESHCORE_TILE_SOURCE_MEMORY);
+    /* Its children come enlarged from it while theirs are not there. */
+    p = fetch_tile(t, 13, 4148, 2818, &info);
+    CHECK(p && info.source == MESHCORE_TILE_SOURCE_PARENT && info.parent_source == MESHCORE_TILE_SOURCE_MEMORY);
+    /* The child arrives: invalidate, read again, exact. */
+    solid_value = 0x6030A8;
+    n = make_png(256, 256, 2, 6, solid, false);
+    CHECK(meshcore_tile_memory_put(mem, c.id, 13, 4148, 2818, png, n));
+    meshcore_tiles_invalidate(t, 13, 4148, 2818);
+    p = fetch_tile(t, 13, 4148, 2818, &info);
+    CHECK(p && p[0] == rgb565(0x6030A8) && info.source == MESHCORE_TILE_SOURCE_MEMORY);
+    /* A copy that does not decode is forgotten, never drawn. */
+    memset(data, 0x41, 1000);
+    CHECK(meshcore_tile_memory_put(mem, c.id, 12, 2080, 1409, data, 1000));
+    p = fetch_tile(t, 12, 2080, 1409, &info);
+    CHECK(p == NULL && !meshcore_tile_memory_has(mem, c.id, 12, 2080, 1409));
+    meshcore_tiles_stats_t ts;
+    meshcore_tiles_stats(t, &ts);
+    CHECK(ts.from_memory >= 2 && ts.corrupt >= 1);
+    meshcore_tiles_destroy(t);
+    meshcore_tile_memory_deinit(&m);
+}
+
 static void test_config(void)
 {
     meshcore_map_config_t c;
@@ -776,7 +843,8 @@ int main(void)
     test_cache();
     test_store();
     test_job();
+    test_memory();
     CHECK(meshcore_storage_remove_tree(card));
-    puts("Tiles: PNG, microSD, layer.json, basemaps, clock, cache, store, lower zooms, panning, thread and downloads passed");
+    puts("Tiles: PNG, microSD, layer.json, basemaps, clock, cache, store, lower zooms, panning, thread, downloads and RAM passed");
     return EXIT_SUCCESS;
 }

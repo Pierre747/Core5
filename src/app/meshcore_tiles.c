@@ -3,6 +3,7 @@
 #include "meshcore_png.h"
 #include "meshcore_storage.h"
 #include "meshcore_tile_cache.h"
+#include "meshcore_trace.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -26,6 +27,7 @@ typedef struct {
     uint64_t key;
     uint32_t serial; /* basemap serial when asked: older results are dropped */
     slot_state_t state;
+    bool stale; /* invalidated while being read: read again */
     meshcore_tile_source_t source, parent_source;
     unsigned int levels;
     uint32_t used, frame, queued_at;
@@ -51,6 +53,7 @@ struct meshcore_tiles {
     meshcore_tile_decoder_t jpeg;
     meshcore_tiles_miss_t miss_cb;
     void *miss_user;
+    meshcore_tile_memory_t *memory;
     /* Worker only. */
     uint8_t *file, *png_work;
     uint16_t *parent;
@@ -222,6 +225,15 @@ void meshcore_tiles_set_miss_hook(meshcore_tiles_t *t, meshcore_tiles_miss_t hoo
     pthread_mutex_unlock(&t->lock);
 }
 
+void meshcore_tiles_set_memory(meshcore_tiles_t *t, meshcore_tile_memory_t *memory)
+{
+    if (t == NULL)
+        return;
+    pthread_mutex_lock(&t->lock);
+    t->memory = memory;
+    pthread_mutex_unlock(&t->lock);
+}
+
 void meshcore_tiles_forget(meshcore_tiles_t *t)
 {
     if (t == NULL)
@@ -264,8 +276,14 @@ void meshcore_tiles_invalidate(meshcore_tiles_t *t, unsigned int z, uint32_t x, 
         uint32_t sx, sy;
         unpack(s->key, &sz, &sx, &sy);
         bool child = sz > z && sz - z <= MESHCORE_TILE_PARENT_LEVELS && (sx >> (sz - z)) == x && (sy >> (sz - z)) == y;
-        if (s->state == SLOT_READY && (s->key == key || (child && s->source == MESHCORE_TILE_SOURCE_PARENT)))
+        bool concerned = s->key == key || child;
+        /* A tile read before the download finished (an enlarged lower zoom
+         * most often) is read again, whatever stage it is at. */
+        if ((s->state == SLOT_READY || s->state == SLOT_DONE) &&
+            (s->key == key || (child && s->source == MESHCORE_TILE_SOURCE_PARENT)))
             s->state = SLOT_EMPTY;
+        else if (s->state == SLOT_LOADING && concerned)
+            s->stale = true;
     }
     for (size_t i = 0; i < t->missing_count; ++i) { /* children that had nothing */
         unsigned int mz;
@@ -432,6 +450,7 @@ typedef struct {
     meshcore_tile_decoder_t jpeg;
     meshcore_clock_reading_t now;
     bool has_clock;
+    meshcore_tile_memory_t *memory;
     unsigned int corrupt, expired, removed;
 } job_t;
 
@@ -482,6 +501,7 @@ static bool from_folder(meshcore_tiles_t *t, job_t *job, const char *dir, bool c
         meshcore_clock_reading_t now = job->has_clock ? job->now : (meshcore_clock_reading_t){(int64_t)time(NULL), true};
         if (!meshcore_tile_cache_fresh((int64_t)st.st_mtime, now, job->base.cache_days, job->base.cache_strict)) {
             ++job->expired;
+            meshcore_trace("cache", "%u/%lu/%lu : copie de la microSD expirée", z, (unsigned long)x, (unsigned long)y);
             /* Proven too old: the provider's limit says it goes now. */
             if (now.trusted && now.now - (int64_t)st.st_mtime > (int64_t)job->base.cache_days * 86400 &&
                 remove(path) == 0)
@@ -493,8 +513,30 @@ static bool from_folder(meshcore_tiles_t *t, job_t *job, const char *dir, bool c
     if (!meshcore_storage_read(path, t->file, MESHCORE_TILE_FILE_MAX, &size) ||
         !meshcore_tiles_decode_any(t->file, size, pixels, t->png_work, PNG_WORK, job->jpeg)) {
         ++job->corrupt;
+        meshcore_trace(cache ? "cache" : "tuiles", "%u/%lu/%lu : fichier illisible (%zu o)%s", z, (unsigned long)x,
+                       (unsigned long)y, size, cache ? ", effacé" : "");
         if (cache && remove(path) == 0) /* a cached copy comes again from the server */
             ++job->removed;
+        return false;
+    }
+    if (cache)
+        meshcore_trace("cache", "%u/%lu/%lu : lue sur la microSD (%zu o)", z, (unsigned long)x, (unsigned long)y, size);
+    return true;
+}
+
+/* Downloaded in this session, kept in RAM: shown with or without a card. */
+static bool from_memory(meshcore_tiles_t *t, job_t *job, unsigned int z, uint32_t x, uint32_t y, uint16_t *pixels)
+{
+    size_t size = meshcore_tile_memory_get(job->memory, job->base.id, z, x, y, t->file, MESHCORE_TILE_FILE_MAX);
+    if (size == 0)
+        return false;
+    if (!meshcore_tiles_decode_any(t->file, size, pixels, t->png_work, PNG_WORK, job->jpeg)) {
+        char what[64];
+        meshcore_trace_describe_image(t->file, size, what, sizeof(what));
+        meshcore_trace("tuiles", "%u/%lu/%lu : copie en mémoire illisible (%s), oubliée", z, (unsigned long)x,
+                       (unsigned long)y, what);
+        meshcore_tile_memory_remove(job->memory, job->base.id, z, x, y);
+        ++job->corrupt;
         return false;
     }
     return true;
@@ -511,6 +553,10 @@ static bool exact(meshcore_tiles_t *t, job_t *job, unsigned int z, uint32_t x, u
     }
     if (from_folder(t, job, job->base.cache, true, z, x, y, pixels)) {
         *source = MESHCORE_TILE_SOURCE_CACHE;
+        return true;
+    }
+    if (from_memory(t, job, z, x, y, pixels)) {
+        *source = MESHCORE_TILE_SOURCE_MEMORY;
         return true;
     }
     return false;
@@ -555,6 +601,7 @@ static void work_slot(meshcore_tiles_t *t, size_t index, uint64_t key, uint32_t 
     pthread_mutex_lock(&t->lock);
     job.base = t->base;
     job.jpeg = t->jpeg;
+    job.memory = t->memory;
     meshcore_tiles_clock_t clock = t->clock_cb;
     void *clock_user = t->clock_user;
     meshcore_tiles_miss_t miss = t->miss_cb;
@@ -604,7 +651,11 @@ static void work_slot(meshcore_tiles_t *t, size_t index, uint64_t key, uint32_t 
     t->stats.expired += job.expired;
     t->stats.removed_corrupt += job.removed;
     slot_t *s = &t->slots[index];
-    if (s->state == SLOT_LOADING && s->serial == serial && s->key == key && serial == t->serial) {
+    if (s->state == SLOT_LOADING && s->stale) {
+        s->state = SLOT_EMPTY; /* a newer copy arrived meanwhile: asked again next frame */
+        s->stale = false;
+        t->changed = true;
+    } else if (s->state == SLOT_LOADING && s->serial == serial && s->key == key && serial == t->serial) {
         if (ok) {
             s->state = SLOT_DONE;
             s->source = source;
@@ -615,6 +666,8 @@ static void work_slot(meshcore_tiles_t *t, size_t index, uint64_t key, uint32_t 
                 ++t->stats.from_permanent;
             else if (source == MESHCORE_TILE_SOURCE_CACHE)
                 ++t->stats.from_cache;
+            else if (source == MESHCORE_TILE_SOURCE_MEMORY)
+                ++t->stats.from_memory;
             else
                 ++t->stats.from_parent;
         } else {
@@ -630,6 +683,20 @@ static void work_slot(meshcore_tiles_t *t, size_t index, uint64_t key, uint32_t 
         s->state = SLOT_EMPTY; /* basemap or card changed meanwhile */
     }
     pthread_mutex_unlock(&t->lock);
+    if (meshcore_trace_enabled()) {
+        static const char *const from[] = {"rien", "carte permanente", "cache microSD", "zoom inférieur agrandi",
+                                           "mémoire (téléchargée)"};
+        if (!ok)
+            meshcore_trace("tuiles", "%s %u/%lu/%lu : aucune tuile, quadrillage", job.base.id, z, (unsigned long)x,
+                           (unsigned long)y);
+        else if (source == MESHCORE_TILE_SOURCE_PARENT)
+            meshcore_trace("tuiles", "%s %u/%lu/%lu : prête pour le rendu, %s (%u niveau%s, %s)", job.base.id, z,
+                           (unsigned long)x, (unsigned long)y, from[source], levels, levels > 1 ? "x" : "",
+                           from[parent_source]);
+        else
+            meshcore_trace("tuiles", "%s %u/%lu/%lu : décodée 256×256, prête pour le rendu (%s)", job.base.id, z,
+                           (unsigned long)x, (unsigned long)y, from[source]);
+    }
 }
 
 /* Under lock: the oldest queued request, now loading; SIZE_MAX if none. */
@@ -641,6 +708,7 @@ static size_t take_locked(meshcore_tiles_t *t, uint64_t *key, uint32_t *serial)
             best = i;
     if (best != SIZE_MAX) {
         t->slots[best].state = SLOT_LOADING;
+        t->slots[best].stale = false;
         *key = t->slots[best].key;
         *serial = t->slots[best].serial;
     }

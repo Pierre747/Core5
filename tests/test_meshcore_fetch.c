@@ -428,21 +428,43 @@ static void test_fetcher(void)
     CHECK(meshcore_fetcher_request(f, &carto, 5, 16, 12) && meshcore_fetcher_work(f));
     snprintf(path, sizeof(path), "%s/5/16/12.png", carto.cache);
     CHECK(stat(path, &st) == 0 && st.st_mtime == (time_t)(NOW - 29LL * 86400));
-    /* no-store: shown nowhere, kept nowhere. */
+    /* no-store, without RAM: kept nowhere, so nothing to show. */
     server.no_store = true;
     CHECK(meshcore_fetcher_request(f, &carto, 5, 16, 13) && meshcore_fetcher_work(f));
     n = drain(f, ev, 64);
     const meshcore_fetch_event_t *no = find_event(ev, n, MESHCORE_FETCH_EVENT_NO_TILE);
-    CHECK(no && strcmp(no->detail, "Cache interdit (no-store)") == 0);
+    CHECK(no && strcmp(no->detail, "Ni mémoire ni microSD pour la tuile") == 0);
+    snprintf(path, sizeof(path), "%s/5/16/13.png", carto.cache);
+    CHECK(!meshcore_storage_is_file(path));
+    /* With RAM (the map always has it): no-store is shown, from RAM only. */
+    static meshcore_tile_memory_t memory;
+    CHECK(meshcore_tile_memory_init(&memory, 0));
+    meshcore_fetcher_set_memory(f, &memory);
+    CHECK(meshcore_fetcher_request(f, &carto, 5, 16, 13) && meshcore_fetcher_work(f));
+    n = drain(f, ev, 64);
+    CHECK(find_event(ev, n, MESHCORE_FETCH_EVENT_TILE) && !find_event(ev, n, MESHCORE_FETCH_EVENT_NO_TILE));
+    CHECK(meshcore_tile_memory_has(&memory, carto.id, 5, 16, 13) && !meshcore_storage_is_file(path));
     server.no_store = false;
-    /* Full card. */
+    /* Full card: still shown, from RAM. */
     meshcore_storage_set_free_hook(fake_free);
     free_space = 1000;
     CHECK(meshcore_fetcher_request(f, &carto, 5, 16, 14) && meshcore_fetcher_work(f));
     n = drain(f, ev, 64);
-    no = find_event(ev, n, MESHCORE_FETCH_EVENT_NO_TILE);
-    CHECK(no && strcmp(no->detail, "microSD pleine") == 0);
+    CHECK(find_event(ev, n, MESHCORE_FETCH_EVENT_TILE) && meshcore_tile_memory_has(&memory, carto.id, 5, 16, 14));
+    snprintf(path, sizeof(path), "%s/5/16/14.png", carto.cache);
+    CHECK(!meshcore_storage_is_file(path));
     meshcore_storage_set_free_hook(NULL);
+    /* No card at all (no cache folder): asked, downloaded, shown from RAM.
+     * This was the panne: without a microSD nothing was ever asked. */
+    meshcore_basemap_t nocard = carto;
+    nocard.cache[0] = '\0';
+    CHECK(meshcore_fetcher_request(f, &nocard, 5, 17, 11) && meshcore_fetcher_work(f));
+    n = drain(f, ev, 64);
+    const meshcore_fetch_event_t *arrived = find_event(ev, n, MESHCORE_FETCH_EVENT_TILE);
+    CHECK(arrived && arrived->z == 5 && arrived->x == 17 && arrived->y == 11);
+    CHECK(meshcore_tile_memory_has(&memory, carto.id, 5, 17, 11));
+    meshcore_fetcher_set_memory(f, NULL);
+    meshcore_tile_memory_deinit(&memory);
 
     /* Off screen: queued requests dropped when the view moves. */
     meshcore_fetch_stats_t before, after;

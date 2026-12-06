@@ -7,10 +7,13 @@
  * For each tile z/x/y of the selected basemap, in order:
  *   1. its permanent folder (core5/maps/...);
  *   2. its temporary cache, while fresh (meshcore_tile_cache.h);
- *   3. (phase 2) its server: the miss hook tells the downloader;
- *   4. a lower zoom of the same basemap, the right quarter enlarged
+ *   3. the tiles downloaded in this session, in RAM (meshcore_tile_memory.h),
+ *      card or no card;
+ *   4. its server: the miss hook tells the downloader, which puts the tile
+ *      in RAM, then meshcore_tiles_invalidate reads it from there;
+ *   5. a lower zoom of the same basemap, the right quarter enlarged
  *      (bilinear), up to 6 levels: also how zooms beyond the data look;
- *   5. nothing: the map draws its graticule there.
+ *   6. nothing: the map draws its graticule there.
  * Another basemap is never used to fill a hole.
  *
  * Formats, told by the content: PNG (meshcore_png.h), JPEG (decoder given
@@ -25,6 +28,7 @@
  * needs (fast panning) are dropped before they are read. */
 #include "meshcore_basemap.h"
 #include "meshcore_clock.h"
+#include "meshcore_tile_memory.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -49,6 +53,7 @@ typedef enum {
     MESHCORE_TILE_SOURCE_PERMANENT,
     MESHCORE_TILE_SOURCE_CACHE,
     MESHCORE_TILE_SOURCE_PARENT, /* enlarged from a lower zoom */
+    MESHCORE_TILE_SOURCE_MEMORY, /* downloaded in this session, kept in RAM */
 } meshcore_tile_source_t;
 
 typedef struct {
@@ -59,7 +64,7 @@ typedef struct {
 } meshcore_tile_info_t;
 
 typedef struct {
-    unsigned int requests, loaded, from_permanent, from_cache, from_parent, missing, corrupt, cancelled,
+    unsigned int requests, loaded, from_permanent, from_cache, from_memory, from_parent, missing, corrupt, cancelled,
         expired, removed_corrupt, misses_reported;
 } meshcore_tiles_stats_t;
 
@@ -84,6 +89,8 @@ void meshcore_tiles_set_basemap(meshcore_tiles_t *tiles, const meshcore_basemap_
 void meshcore_tiles_set_clock(meshcore_tiles_t *tiles, meshcore_tiles_clock_t clock, void *user);
 void meshcore_tiles_set_decoder(meshcore_tiles_t *tiles, meshcore_tile_decoder_t jpeg);
 void meshcore_tiles_set_miss_hook(meshcore_tiles_t *tiles, meshcore_tiles_miss_t hook, void *user);
+/* Downloaded tiles in RAM (borrowed; NULL: none). */
+void meshcore_tiles_set_memory(meshcore_tiles_t *tiles, meshcore_tile_memory_t *memory);
 
 /* One frame: begin, ask for each tile of the view (centre first), end.
  * get never blocks: the pixels when ready (valid until the next

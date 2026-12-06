@@ -108,7 +108,7 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     check_tree(map);
     settle(display, map);
     CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn == 0 && snap.tiles_missing > 0);
-    CHECK(strcmp(snap.note, "microSD absente • quadrillage de repli") == 0);
+    CHECK(strcmp(snap.note, "Connexion indisponible • aucune carte locale") == 0); /* never empty without a word */
     CHECK(strcmp(snap.indicator, "HORS LIGNE") == 0 && strcmp(snap.basemap, "geoapify/dark-matter") == 0);
     CHECK(width < 640 ? strcmp(snap.status, "HORS LIGNE  •  48.8566 N  2.3522 E  •  Z12") == 0
                       : strcmp(snap.status, "HORS LIGNE  •  48.8566 N  2.3522 E  •  Z12  •  PARIS • POSITION PAR DÉFAUT") == 0);
@@ -232,12 +232,15 @@ static void test_online(const char *root)
     for (int i = 0; i < 600; ++i) { /* fetched by worker threads: real time */
         settle(display, map);
         CHECK(meshcore_map_snapshot(map, &snap));
-        if (snap.tiles_drawn > 0 && snap.tiles_parent == 0 && snap.tiles_cache == snap.tiles_drawn && snap.tiles_missing == 0)
+        if (snap.tiles_drawn > 0 && snap.tiles_parent == 0 && snap.tiles_cache + snap.tiles_memory == snap.tiles_drawn &&
+            snap.tiles_missing == 0)
             break;
         struct timespec ms = {0, 5000000};
         nanosleep(&ms, NULL);
     }
-    CHECK(snap.tiles_drawn >= 15 && snap.tiles_cache == snap.tiles_drawn && strcmp(snap.basemap, "geoapify/dark-matter") == 0);
+    /* Downloaded: from RAM or the card cache, both written before the event. */
+    CHECK(snap.tiles_drawn >= 15 && snap.tiles_cache + snap.tiles_memory == snap.tiles_drawn &&
+          strcmp(snap.basemap, "geoapify/dark-matter") == 0);
     CHECK(strcmp(snap.indicator, "EN LIGNE") == 0);
     CHECK(strcmp(snap.note, "Powered by Geoapify • (c) OpenMapTiles • (c) OpenStreetMap contributors") == 0);
     CHECK(meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->status == MESHCORE_KEY_VALID); /* a real answer */
@@ -291,7 +294,7 @@ static void test_online(const char *root)
     settle(display, map);
     CHECK(meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->status == MESHCORE_KEY_INVALID);
     CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn == 0);
-    CHECK(strcmp(snap.note, "Geoapify Dark Matter : clé Geoapify refusée (Options > Carte)") == 0);
+    CHECK(strcmp(snap.note, "Geoapify Dark Matter : clé API invalide (Options > Carte)") == 0);
     lv_obj_delete(nav);
     meshcore_map_set_network(false);
     meshcore_keys_erase(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY);

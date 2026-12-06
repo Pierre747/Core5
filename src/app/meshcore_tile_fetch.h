@@ -27,6 +27,7 @@
 #include "meshcore_http.h"
 #include "meshcore_keys.h"
 #include "meshcore_tile_job.h"
+#include "meshcore_tile_memory.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -75,6 +76,9 @@ void meshcore_fetcher_set_clock(meshcore_fetcher_t *fetcher, meshcore_clock_read
 void meshcore_fetcher_set_time(meshcore_fetcher_t *fetcher, meshcore_fetch_time_t time, void *user);
 /* Geoapify daily quota (borrowed, used under the fetcher's lock). */
 void meshcore_fetcher_set_quota(meshcore_fetcher_t *fetcher, meshcore_quota_t *quota);
+/* Downloaded tiles also go to RAM, where the tile reader finds them, card
+ * or no card (borrowed; NULL: card cache only). */
+void meshcore_fetcher_set_memory(meshcore_fetcher_t *fetcher, meshcore_tile_memory_t *memory);
 /* Cache budget: the cache folder is trimmed every 200 stored tiles. */
 void meshcore_fetcher_set_cache_budget(meshcore_fetcher_t *fetcher, uint64_t max_bytes);
 

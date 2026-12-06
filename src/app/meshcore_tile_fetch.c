@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_tile_fetch.h"
+#include "meshcore_trace.h"
 #include "meshcore_png.h"
 #include "meshcore_tile_cache.h"
 #include "meshcore_tiles.h"
@@ -71,6 +72,7 @@ struct meshcore_fetcher {
     meshcore_fetch_time_t time;
     void *time_user;
     meshcore_quota_t *quota;
+    meshcore_tile_memory_t *memory;
     uint64_t budget;
     unsigned int stored_since_purge;
     meshcore_fetch_event_t events[EVENTS];
@@ -84,6 +86,7 @@ struct meshcore_fetcher {
     /* Area download: one at a time, a step in a free worker. */
     meshcore_tile_job_t job;
     bool job_active, job_busy, job_stop; /* job_stop: pause or cancel asked */
+    meshcore_fetch_job_t job_view;       /* counters as of the last finished step */
     uint32_t job_epoch;
 };
 
@@ -290,6 +293,20 @@ void meshcore_fetcher_set_quota(meshcore_fetcher_t *f, meshcore_quota_t *quota)
     pthread_mutex_unlock(&f->lock);
 }
 
+void meshcore_fetcher_set_memory(meshcore_fetcher_t *f, meshcore_tile_memory_t *memory)
+{
+    if (f == NULL)
+        return;
+    pthread_mutex_lock(&f->lock);
+    f->memory = memory;
+    pthread_mutex_unlock(&f->lock);
+}
+
+static const char *provider_name(meshcore_provider_t p)
+{
+    return p == MESHCORE_PROVIDER_CARTO ? "CARTO" : p == MESHCORE_PROVIDER_GEOAPIFY ? "Geoapify" : "?";
+}
+
 void meshcore_fetcher_set_cache_budget(meshcore_fetcher_t *f, uint64_t max_bytes)
 {
     if (f == NULL)
@@ -325,12 +342,20 @@ static job_t *free_job_locked(meshcore_fetcher_t *f)
 bool meshcore_fetcher_request(meshcore_fetcher_t *f, const meshcore_basemap_t *b, unsigned int z, uint32_t x,
                               uint32_t y)
 {
+    /* No card is no reason not to download: tiles go to RAM (memory) and,
+     * when there is a card, to its cache too. */
     int p = b != NULL ? provider_index(b->provider) : -1;
-    if (f == NULL || p < 0 || !b->online || b->cache[0] == '\0' || z > MESHCORE_BASEMAP_MAX_ZOOM)
+    if (f == NULL || p < 0 || !b->online || z > MESHCORE_BASEMAP_MAX_ZOOM)
         return false;
     pthread_mutex_lock(&f->lock);
     provider_t *pr = &f->providers[p];
     bool ok = f->online && pr->key[0] != '\0' && !pr->blocked && f->time(f->time_user) >= pr->paused_until;
+    if (!ok && meshcore_trace_enabled())
+        meshcore_trace("réseau", "%s %u/%lu/%lu non demandée : %s", b->id, z, (unsigned long)x, (unsigned long)y,
+                       !f->online             ? "pas d’accès Internet"
+                       : pr->key[0] == '\0'   ? "pas de clé"
+                       : pr->blocked          ? "clé refusée, en attente d’une nouvelle clé"
+                                              : "fournisseur en pause");
     for (unsigned int i = 0; ok && i < MESHCORE_FETCH_QUEUE; ++i) {
         const job_t *j = &f->jobs[i];
         if (j->state != JOB_FREE && !j->check && j->z == z && j->x == x && j->y == y && strcmp(j->base.id, b->id) == 0)
@@ -348,6 +373,8 @@ bool meshcore_fetcher_request(meshcore_fetcher_t *f, const meshcore_basemap_t *b
         pthread_cond_signal(&f->wake);
     } else if (ok) {
         ++f->stats.dropped; /* queue full: asked again later */
+        meshcore_trace("réseau", "%s %u/%lu/%lu : file pleine, redemandée plus tard", b->id, z, (unsigned long)x,
+                       (unsigned long)y);
     }
     pthread_mutex_unlock(&f->lock);
     return j != NULL;
@@ -569,15 +596,25 @@ static void do_tile(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, c
         drop_provider(f, p);
         event(f, MESHCORE_FETCH_EVENT_QUOTA_LOCAL, job, "Quota du jour atteint");
     }
-    ++f->stats.requests;
+    unsigned int number = ++f->stats.requests;
+    meshcore_tile_memory_t *memory = f->memory;
     pthread_mutex_unlock(&f->lock);
     if (!budget_ok)
         return;
+    meshcore_trace("réseau", "→ requête n°%u : %s %s %u/%lu/%lu (HTTPS, clé jointe, jamais journalisée)", number,
+                   provider_name(job->base.provider), job->base.style, job->z, (unsigned long)job->x,
+                   (unsigned long)job->y);
     meshcore_http_response_t r;
     get(f, buf, job, key, &c, &r);
     meshcore_http_verdict_t v = meshcore_http_verdict(&r);
     char detail[64];
     meshcore_http_describe(&r, detail, sizeof(detail));
+    if (meshcore_trace_enabled()) {
+        char what[64];
+        meshcore_trace_describe_image(r.body, r.size, what, sizeof(what));
+        meshcore_trace("réseau", "← réponse n°%u : %s, type « %s », %zu o, %s", number, detail,
+                       r.content_type[0] ? r.content_type : "?", r.size, r.size > 0 ? what : "pas de contenu");
+    }
     if (r.outcome == MESHCORE_HTTP_ERR_CANCELLED) {
         pthread_mutex_lock(&f->lock);
         ++f->stats.cancelled;
@@ -594,6 +631,7 @@ static void do_tile(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, c
         uint64_t budget = f->budget;
         pthread_mutex_unlock(&f->lock);
         if (watermark) { /* CARTO treats the key as none: refused */
+            meshcore_trace("réseau", "n°%u : tuile « API KEY REQUIRED » de CARTO, la clé n’est pas prise en compte", number);
             pthread_mutex_lock(&f->lock);
             ++f->stats.watermarks;
             if (pr->epoch == epoch)
@@ -602,6 +640,7 @@ static void do_tile(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, c
             return;
         }
         if (!good) {
+            meshcore_trace("tuiles", "n°%u : décodage impossible, tuile refusée", number);
             pthread_mutex_lock(&f->lock);
             ++f->stats.rejected;
             event(f, MESHCORE_FETCH_EVENT_NO_TILE, job, "Tuile illisible");
@@ -610,30 +649,44 @@ static void do_tile(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, c
         }
         /* Cache life: CARTO obeys a shorter max-age (file time moved back so
          * that it expires then); Geoapify's open tile policy allows keeping. */
+        meshcore_trace("tuiles", "n°%u : décodée 256×256", number);
+        /* RAM first: what makes it appear, card or no card (a no-store
+         * answer is only kept there, for the screen). */
+        bool in_memory = meshcore_tile_memory_put(memory, job->base.id, job->z, job->x, job->y, r.body, r.size);
+        meshcore_trace("cache", "n°%u : %s", number, in_memory ? "gardée en mémoire" : "pas de place en mémoire");
         meshcore_cache_store_t stored = MESHCORE_CACHE_NO_FOLDER;
-        if (!r.no_store) {
+        if (!r.no_store && job->base.cache[0] != '\0') {
             meshcore_clock_reading_t written = now;
             int64_t limit = (int64_t)job->base.cache_days * 86400;
             if (job->base.cache_strict && r.max_age >= 0 && r.max_age < limit)
                 written.now -= limit - r.max_age;
             stored = meshcore_tile_cache_store(&job->base, job->z, job->x, job->y, r.body, r.size, written);
         }
+        const char *why = r.no_store                              ? "cache interdit (no-store)"
+                          : job->base.cache[0] == '\0'               ? "pas de microSD"
+                          : stored == MESHCORE_CACHE_STORED          ? NULL
+                          : stored == MESHCORE_CACHE_FULL            ? "microSD pleine"
+                          : stored == MESHCORE_CACHE_NO_CLOCK        ? "horloge non fiable"
+                                                                     : "écriture impossible";
+        if (why == NULL)
+            meshcore_trace("cache", "n°%u : écrite sur la microSD", number);
+        else
+            meshcore_trace("cache", "n°%u : pas écrite sur la microSD (%s)", number, why);
         bool purge = false;
         pthread_mutex_lock(&f->lock);
         pr->failures = 0;
-        if (stored == MESHCORE_CACHE_STORED) {
+        if (stored != MESHCORE_CACHE_STORED)
+            ++f->stats.not_cached;
+        if (stored == MESHCORE_CACHE_STORED || in_memory) {
             ++f->stats.tiles;
             event(f, MESHCORE_FETCH_EVENT_TILE, job, NULL);
-            purge = ++f->stored_since_purge >= PURGE_EVERY;
-            if (purge)
-                f->stored_since_purge = 0;
+            if (stored == MESHCORE_CACHE_STORED) {
+                purge = ++f->stored_since_purge >= PURGE_EVERY;
+                if (purge)
+                    f->stored_since_purge = 0;
+            }
         } else {
-            ++f->stats.not_cached;
-            event(f, MESHCORE_FETCH_EVENT_NO_TILE, job,
-                  r.no_store                              ? "Cache interdit (no-store)"
-                  : stored == MESHCORE_CACHE_FULL         ? "microSD pleine"
-                  : stored == MESHCORE_CACHE_NO_CLOCK     ? "Horloge non fiable"
-                                                          : "Écriture impossible");
+            event(f, MESHCORE_FETCH_EVENT_NO_TILE, job, "Ni mémoire ni microSD pour la tuile");
         }
         /* A Geoapify tile is an answer of the provider: the key works. */
         if (job->base.provider == MESHCORE_PROVIDER_GEOAPIFY && pr->accepted_epoch != epoch && pr->epoch == epoch) {
@@ -649,6 +702,7 @@ static void do_tile(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, c
         }
         return;
     }
+    meshcore_trace("réseau", "n°%u : pas de tuile (%s)", number, detail);
     pthread_mutex_lock(&f->lock);
     if (f->providers[p].epoch == epoch && !provider_verdict_locked(f, job, p, v, &r, detail)) {
         if (v == MESHCORE_HTTP_NO_TILE)
@@ -669,6 +723,9 @@ static void do_check(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, 
     char detail[64];
     meshcore_http_describe(&r, detail, sizeof(detail));
     meshcore_key_answer_t answer = meshcore_http_key_answer(v);
+    meshcore_trace("réseau", "vérification de la clé %s (%s %u/%lu/%lu) : %s, type « %s », %zu o",
+                   provider_name(job->base.provider), job->base.style, job->z, (unsigned long)job->x,
+                   (unsigned long)job->y, detail, r.content_type[0] ? r.content_type : "?", r.size);
     bool watermark_seen = false;
     uint32_t crc = 0;
     size_t size = 0;
@@ -833,6 +890,24 @@ static meshcore_fetch_result_t job_fetch(void *user, const meshcore_basemap_t *b
     }
 }
 
+/* Under lock, with no step running: the counters the screen reads while
+ * a worker steps the job (it touches f->job without the lock). */
+static void publish_job_locked(meshcore_fetcher_t *f)
+{
+    meshcore_fetch_job_t *v = &f->job_view;
+    memset(v, 0, sizeof(*v));
+    v->active = f->job_active;
+    v->state = f->job.state;
+    v->reason = f->job.reason;
+    v->permanent = f->job.permanent;
+    snprintf(v->basemap, sizeof(v->basemap), "%s", f->job.base.id);
+    v->total = f->job.total;
+    v->done = f->job.done;
+    v->fetched = f->job.fetched;
+    v->skipped = f->job.skipped;
+    v->failed = f->job.failed;
+}
+
 static void job_step(meshcore_fetcher_t *f, unsigned int w)
 {
     job_fetch_t c;
@@ -861,6 +936,7 @@ static void job_step(meshcore_fetcher_t *f, unsigned int w)
         block_locked(f, p);
     }
     f->job_busy = false;
+    publish_job_locked(f);
     pthread_mutex_unlock(&f->lock);
 }
 
@@ -878,6 +954,7 @@ bool meshcore_fetcher_job_start(meshcore_fetcher_t *f, const meshcore_basemap_t 
     pthread_mutex_lock(&f->lock);
     f->job = job;
     f->job_active = true;
+    publish_job_locked(f);
     pthread_cond_signal(&f->wake);
     pthread_mutex_unlock(&f->lock);
     return true;
@@ -896,6 +973,7 @@ bool meshcore_fetcher_job_resume(meshcore_fetcher_t *f, const meshcore_basemap_t
     pthread_mutex_lock(&f->lock);
     f->job = job; /* paused: REPRENDRE starts it again */
     f->job_active = true;
+    publish_job_locked(f);
     pthread_mutex_unlock(&f->lock);
     return true;
 }
@@ -968,17 +1046,12 @@ void meshcore_fetcher_job_status(meshcore_fetcher_t *f, meshcore_fetch_job_t *ou
         return;
     memset(out, 0, sizeof(*out));
     pthread_mutex_lock(&f->lock);
-    if (f->job_active) {
+    if (f->job_active && f->job_busy) {
+        *out = f->job_view; /* a worker is stepping it: the last finished step */
         out->active = true;
-        out->state = f->job.state;
-        out->reason = f->job.reason;
-        out->permanent = f->job.permanent;
-        snprintf(out->basemap, sizeof(out->basemap), "%s", f->job.base.id);
-        out->total = f->job.total;
-        out->done = f->job.done;
-        out->fetched = f->job.fetched;
-        out->skipped = f->job.skipped;
-        out->failed = f->job.failed;
+    } else if (f->job_active) {
+        publish_job_locked(f);
+        *out = f->job_view;
         if (f->job.state == MESHCORE_JOB_DONE || f->job.state == MESHCORE_JOB_FAILED) {
             /* finished: the next status call no longer shows it as active */
             if (!f->job_busy) {

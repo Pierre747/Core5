@@ -91,7 +91,7 @@ static void check_navigation(int32_t width, int32_t height)
             check_tree(page);
             if(selected == MESHCORE_TAB_MAP) {
                 CHECK(find_text(page, "CARTE") != NULL); /* the title, over the map */
-                CHECK(find_text(page, "microSD absente • quadrillage de repli") != NULL);
+                CHECK(find_text(page, "Connexion indisponible • aucune carte locale") != NULL);
             }
             if(selected == MESHCORE_TAB_SETTINGS) {
                 CHECK(find_text(page, "Identité du nœud") != NULL && find_text(page, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER") != NULL);

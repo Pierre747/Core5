@@ -157,7 +157,8 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
-    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_net_probe.c)
+    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_net_probe.c
+    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c)
 find_package(Threads REQUIRED)
 target_link_libraries(meshcore_app PUBLIC m Threads::Threads)
 target_include_directories(meshcore_app PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -194,6 +195,14 @@ endif()
 list(APPEND MAIN_LIBS meshcore_ui)
 if(TARGET meshcore_net_posix)
     list(APPEND MAIN_LIBS meshcore_net_posix)
+    # Map probe: one real tile with your own key, step by step (docs/MAPS.md).
+    add_executable(core5_map_probe tools/maps/core5_map_probe.c)
+    target_link_libraries(core5_map_probe PRIVATE meshcore_net_posix m pthread)
+    target_include_directories(core5_map_probe PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    set_target_properties(core5_map_probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(core5_map_probe PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 endif()
 target_compile_definitions(main PRIVATE LV_CONF_INCLUDE_SIMPLE)
 target_compile_definitions(main PRIVATE MESHCORE_SIMULATOR_ZOOM=${MESHCORE_SIMULATOR_ZOOM})
@@ -281,6 +290,14 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_map PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_map PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_map COMMAND test_meshcore_map)
+    if(ZLIB_FOUND)
+        # End to end without a microSD card: provider answer -> pixels on screen.
+        add_executable(test_map_pipeline tests/test_map_pipeline.c)
+        target_link_libraries(test_map_pipeline PRIVATE meshcore_ui ZLIB::ZLIB ${SDL2_LIBRARIES} m pthread)
+        set_target_properties(test_map_pipeline PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+        add_test(NAME map_pipeline COMMAND test_map_pipeline)
+        set_tests_properties(map_pipeline PROPERTIES TIMEOUT 120)
+    endif()
 
     add_executable(test_meshcore_messages tests/test_meshcore_messages.c)
     target_link_libraries(test_meshcore_messages PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)

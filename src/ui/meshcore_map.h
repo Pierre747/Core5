@@ -48,7 +48,8 @@ typedef struct {
     unsigned int zoom;
     bool storage;              /* the card is there */
     unsigned int tiles_drawn;  /* last frame: tiles drawn (of which ...) */
-    unsigned int tiles_cache;  /* ... from the temporary cache */
+    unsigned int tiles_cache;  /* ... from the temporary cache (microSD) */
+    unsigned int tiles_memory; /* ... downloaded in this session (RAM) */
     unsigned int tiles_parent; /* ... enlarged from a lower zoom */
     unsigned int tiles_pending; /* being read */
     unsigned int tiles_missing; /* places drawn as graticule */

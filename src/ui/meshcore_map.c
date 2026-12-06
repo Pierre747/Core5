@@ -3,6 +3,7 @@
 #include "app/meshcore_tile_fetch.h"
 #include "app/meshcore_tile_cache.h"
 #include "app/meshcore_tiles.h"
+#include "app/meshcore_trace.h"
 #include "meshcore_input.h"
 #include "meshcore_tile_jpeg.h"
 #include "meshcore_typography.h"
@@ -34,7 +35,8 @@ typedef struct {
     unsigned int zoom, home_zoom;
     meshcore_geo_point_t home;
     char label[48];
-    unsigned int drawn, from_cache, from_parent, missing, pending;
+    unsigned int drawn, from_cache, from_memory, from_parent, missing, pending;
+    unsigned int traced[6]; /* last frame told by the diagnostics */
     uint32_t last_tap, ticks;
     int32_t wheel; /* wheel pixels short of a zoom step */
     bool compact;
@@ -56,7 +58,20 @@ static struct {
     bool transport_real;
     meshcore_quota_t quota;      /* Geoapify, 3000 credits a day */
     char pause[96];              /* provider paused, for the note */
+    char problem[96];            /* last tile the provider did not give, cleared by a tile */
+    bool decode_failed;          /* ... because it did not decode */
+    meshcore_tile_memory_t memory; /* tiles downloaded in this session (RAM) */
+    bool memory_ready;
 } shared;
+
+/* Downloaded tiles in RAM: what makes them appear, with or without a card.
+ * Never destroyed (its lock outlives every user); emptied at shutdown. */
+static meshcore_tile_memory_t *tile_memory(void)
+{
+    if (!shared.memory_ready)
+        shared.memory_ready = meshcore_tile_memory_init(&shared.memory, 0);
+    return shared.memory_ready ? &shared.memory : NULL;
+}
 
 static void push_keys(void);
 static void resume_job(void);
@@ -273,7 +288,7 @@ static void draw_map(lv_event_t *e)
 
     /* Tiles of the view, centre first (asked first, read first); none is
      * read here: the worker does, and the timer redraws when it is done. */
-    s->drawn = s->from_cache = s->from_parent = s->missing = s->pending = 0;
+    s->drawn = s->from_cache = s->from_memory = s->from_parent = s->missing = s->pending = 0;
     long tx0 = (long)floor(left / MESHCORE_TILE_SIDE), ty0 = (long)floor(top / MESHCORE_TILE_SIDE);
     long tx1 = (long)floor((left + w - 1) / MESHCORE_TILE_SIDE), ty1 = (long)floor((top + h - 1) / MESHCORE_TILE_SIDE);
     long n = (long)(world / MESHCORE_TILE_SIDE);
@@ -322,6 +337,9 @@ static void draw_map(lv_event_t *e)
         if (info.source == MESHCORE_TILE_SOURCE_CACHE ||
             (info.source == MESHCORE_TILE_SOURCE_PARENT && info.parent_source == MESHCORE_TILE_SOURCE_CACHE))
             ++s->from_cache;
+        if (info.source == MESHCORE_TILE_SOURCE_MEMORY ||
+            (info.source == MESHCORE_TILE_SOURCE_PARENT && info.parent_source == MESHCORE_TILE_SOURCE_MEMORY))
+            ++s->from_memory;
         if (info.source == MESHCORE_TILE_SOURCE_PARENT)
             ++s->from_parent;
         int32_t x = a.x1 + (int32_t)lround(tx * (double)MESHCORE_TILE_SIDE - left);
@@ -334,6 +352,18 @@ static void draw_map(lv_event_t *e)
     }
     if (s->tiles != NULL)
         meshcore_tiles_end_frame(s->tiles);
+    /* Diagnostics: one line when what the frame shows changes. */
+    unsigned int now[6] = {s->zoom, wanted, s->drawn, s->from_memory + s->from_cache, s->pending, s->missing};
+    if (meshcore_trace_enabled() && memcmp(now, s->traced, sizeof(now)) != 0) {
+        memcpy(s->traced, now, sizeof(now));
+        meshcore_geo_point_t c = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
+        meshcore_trace("rendu",
+                       "%s, centre %.4f %.4f, Z%u : %u tuiles demandées (x %ld..%ld, y %ld..%ld), %u affichées "
+                       "(mémoire %u, microSD %u, agrandies %u), %u en attente, %u en quadrillage",
+                       shared.has_current ? shared.current.id : "aucun fond", c.latitude, c.longitude, s->zoom, wanted,
+                       ((tx0 % n) + n) % n, ((tx1 % n) + n) % n, ty0 < 0 ? 0 : ty0, ty1 >= n ? n - 1 : ty1, s->drawn,
+                       s->from_memory, s->from_cache, s->from_parent, s->pending, s->missing);
+    }
     /* The downloader keeps only the tiles still on screen. */
     if (shared.fetcher != NULL && shared.has_current) {
         uint64_t keys[TILE_SLOTS];
@@ -357,7 +387,7 @@ static const char *indicator(const map_t *s)
         return "HORS LIGNE STRICT";
     if (shared.network && shared.current.online && shared.fetcher != NULL)
         return "EN LIGNE";
-    return s != NULL && s->from_cache > 0 ? "CACHE" : "HORS LIGNE";
+    return s != NULL && s->from_cache + s->from_memory > 0 ? "CACHE" : "HORS LIGNE";
 }
 
 static void refresh(map_t *s)
@@ -393,28 +423,43 @@ static void plain_copyright(const char *in, char *out, size_t size)
 }
 
 /* The attribution of the basemap while its tiles are shown (its terms
- * require it), otherwise why there is nothing. */
+ * require it), otherwise why there is nothing yet: never an empty map
+ * without a word. */
 static void note_for(const map_t *s, char *out, size_t size)
 {
+    ensure_config();
     meshcore_key_id_t key = shared.current.provider == MESHCORE_PROVIDER_CARTO ? MESHCORE_KEY_CARTO : MESHCORE_KEY_GEOAPIFY;
     const meshcore_key_info_t *ki = meshcore_keys_info(meshcore_map_keys(), key);
+    bool online_map = shared.has_current && shared.current.online;
+    bool reachable = online_map && shared.fetcher != NULL && shared.network && !shared.config.offline_only;
+    bool card = shared.root[0] != '\0' && shared.card.present;
     if (!shared.has_current)
         snprintf(out, size, "Aucun fond de carte");
-    else if (shared.pause[0] != '\0' && shared.current.online && s->drawn == 0)
-        snprintf(out, size, "%s", shared.pause);
-    else if (s->drawn == 0 && shared.current.online && shared.fetcher != NULL && ki != NULL &&
-             (ki->status == MESHCORE_KEY_ABSENT || ki->status == MESHCORE_KEY_INVALID ||
-              ki->status == MESHCORE_KEY_RESTRICTED))
-        snprintf(out, size, "%s : clé %s %s (Options > Carte)", shared.current.name, meshcore_keys_name(key),
-                 ki->status == MESHCORE_KEY_ABSENT ? "absente" : "refusée");
     else if (s->drawn > 0)
         plain_copyright(shared.current.attribution, out, size);
-    else if (s->pending > 0)
-        snprintf(out, size, "%s • lecture de la microSD…", shared.current.name);
-    else if (shared.root[0] == '\0' || !shared.card.present)
-        snprintf(out, size, "microSD absente • quadrillage de repli");
-    else if (shared.current.online && !shared.current.local && !shared.network)
-        snprintf(out, size, "%s : rien sur la microSD ici • pas d’accès Internet", shared.current.name);
+    else if (shared.pause[0] != '\0' && online_map)
+        snprintf(out, size, "%s", shared.pause); /* quota reached, provider unavailable for a while */
+    else if (online_map && shared.fetcher != NULL && ki != NULL &&
+             (ki->status == MESHCORE_KEY_ABSENT || ki->status == MESHCORE_KEY_INVALID ||
+              ki->status == MESHCORE_KEY_RESTRICTED || ki->status == MESHCORE_KEY_QUOTA))
+        snprintf(out, size, "%s : %s (Options > Carte)", shared.current.name,
+                 ki->status == MESHCORE_KEY_ABSENT    ? "clé API absente"
+                 : ki->status == MESHCORE_KEY_QUOTA   ? "quota atteint"
+                 : ki->status == MESHCORE_KEY_RESTRICTED ? "clé restreinte à des sites web"
+                                                       : "clé API invalide");
+    else if (online_map && shared.config.offline_only)
+        snprintf(out, size, "Hors ligne strict • %s", card ? "rien sur la microSD ici" : "aucune carte locale");
+    else if (s->pending > 0 && !reachable)
+        snprintf(out, size, "Chargement de la carte…");
+    else if (reachable && (s->pending > 0 || meshcore_fetcher_busy(shared.fetcher)))
+        snprintf(out, size, "%s • téléchargement des tuiles…", shared.current.name);
+    else if (reachable && shared.problem[0] != '\0')
+        snprintf(out, size, "%s : %s", shared.current.name,
+                 shared.decode_failed ? "erreur de décodage des tuiles" : shared.problem);
+    else if (online_map && !reachable)
+        snprintf(out, size, "Connexion indisponible • %s", card ? "rien sur la microSD ici" : "aucune carte locale");
+    else if (!card && !online_map)
+        snprintf(out, size, "microSD absente • aucune carte locale");
     else
         snprintf(out, size, "%s : pas de tuile ici • quadrillage de repli", shared.current.name);
 }
@@ -444,6 +489,13 @@ static void draw_done(lv_event_t *e)
 /* Basemap of the settings onto the tile store. */
 static void apply_basemap(map_t *s)
 {
+    if (shared.has_current)
+        meshcore_trace("carte", "fond : %s (%s, style %s), %s, cache microSD %s, carte permanente %s",
+                       shared.current.name, shared.current.id, shared.current.style[0] ? shared.current.style : "—",
+                       shared.current.online ? "en ligne" : "local", shared.current.cache[0] ? "oui" : "non (pas de carte)",
+                       shared.current.local ? "oui" : "non");
+    else
+        meshcore_trace("carte", "aucun fond de carte");
     if (s->tiles != NULL)
         meshcore_tiles_set_basemap(s->tiles, shared.has_current ? &shared.current : NULL);
     lv_obj_invalidate(s->map);
@@ -470,16 +522,33 @@ static void poll_timer(lv_timer_t *timer)
     bool notes = false;
     while (shared.fetcher != NULL && meshcore_fetcher_poll(shared.fetcher, &e)) {
         if (e.type == MESHCORE_FETCH_EVENT_TILE && s->tiles != NULL && strcmp(e.basemap, shared.current.id) == 0) {
-            meshcore_tiles_invalidate(s->tiles, e.z, e.x, e.y); /* now in the cache: read it */
+            meshcore_tiles_invalidate(s->tiles, e.z, e.x, e.y); /* now in RAM (and the cache): read it */
+            meshcore_trace("rendu", "%s %u/%lu/%lu reçue : redessin demandé", e.basemap, e.z, (unsigned long)e.x,
+                           (unsigned long)e.y);
+            if (shared.problem[0] != '\0') {
+                shared.problem[0] = '\0';
+                shared.decode_failed = false;
+                notes = true;
+            }
+        } else if (e.type == MESHCORE_FETCH_EVENT_NO_TILE && strcmp(e.basemap, shared.current.id) == 0) {
+            meshcore_trace("rendu", "%s %u/%lu/%lu : pas de tuile (%s)", e.basemap, e.z, (unsigned long)e.x,
+                           (unsigned long)e.y, e.detail);
+            snprintf(shared.problem, sizeof(shared.problem), "%s", e.detail);
+            shared.decode_failed = strcmp(e.detail, "Tuile illisible") == 0;
+            notes = true;
         } else if (e.type == MESHCORE_FETCH_EVENT_KEY) {
             meshcore_keys_answer(meshcore_map_keys(), e.key, e.answer, false); /* a real answer */
             notes = true;
         } else if (e.type == MESHCORE_FETCH_EVENT_PAUSE || e.type == MESHCORE_FETCH_EVENT_QUOTA_LOCAL) {
-            if (e.type == MESHCORE_FETCH_EVENT_PAUSE)
+            if (e.type == MESHCORE_FETCH_EVENT_PAUSE) {
                 snprintf(shared.pause, sizeof(shared.pause), "%s en pause %u s : %s", meshcore_keys_name(e.key),
                          e.seconds, e.detail);
-            else
+                snprintf(shared.problem, sizeof(shared.problem), "%s", e.detail); /* told after the pause too */
+                shared.decode_failed = false;
+            } else {
                 snprintf(shared.pause, sizeof(shared.pause), "Geoapify : quota du jour atteint, reprise demain");
+            }
+            meshcore_trace("réseau", "%s", shared.pause);
             notes = true;
         }
     }
@@ -488,6 +557,9 @@ static void poll_timer(lv_timer_t *timer)
         strncmp(shared.pause, "Geoapify : quota", 16) != 0) {
         shared.pause[0] = '\0';
         notes = true;
+        if (s->tiles != NULL)
+            meshcore_tiles_forget_missing(s->tiles); /* the pause is over: asked again now */
+        meshcore_trace("réseau", "fin de la pause du fournisseur : tuiles manquantes redemandées");
     }
     if (s->tiles != NULL && shared.fetcher != NULL && shared.network && s->ticks % RETRY_TICKS == 0)
         meshcore_tiles_forget_missing(s->tiles); /* failed downloads get another go */
@@ -697,6 +769,7 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
         LV_LOG_WARN("Map tiles: no memory for the cache, graticule only");
     meshcore_tiles_set_decoder(s->tiles, meshcore_tile_jpeg_decode);
     meshcore_tiles_set_miss_hook(s->tiles, tile_missing, NULL);
+    meshcore_tiles_set_memory(s->tiles, tile_memory());
     s->timer = lv_timer_create(poll_timer, POLL_MS, s);
     if (s->timer == NULL)
         goto fail;
@@ -764,6 +837,7 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     out->tiles_missing = s->missing;
     out->tiles_pending = s->pending;
     out->tiles_cache = s->from_cache;
+    out->tiles_memory = s->from_memory;
     out->tiles_parent = s->from_parent;
     snprintf(out->basemap, sizeof(out->basemap), "%s", shared.has_current ? shared.current.id : "");
     snprintf(out->indicator, sizeof(out->indicator), "%s", indicator(s));
@@ -902,7 +976,16 @@ meshcore_keys_t *meshcore_map_keys(void)
 static void update_online(void)
 {
     ensure_config();
-    meshcore_fetcher_set_online(shared.fetcher, shared.network && !shared.config.offline_only);
+    bool online = shared.network && !shared.config.offline_only;
+    static int told = -1;
+    if (shared.fetcher != NULL && told != (int)online) {
+        told = online;
+        meshcore_trace("réseau", "téléchargement %s (accès Internet %s%s, transport %s)",
+                       online ? "possible" : "arrêté", shared.network ? "vérifié" : "absent",
+                       shared.config.offline_only ? ", hors ligne strict" : "",
+                       shared.transport_real ? "HTTPS réel (OpenSSL)" : "de test");
+    }
+    meshcore_fetcher_set_online(shared.fetcher, online);
 }
 
 /* The downloader holds its own copy of each key (wiped when replaced). */
@@ -916,6 +999,9 @@ static void push_keys(void)
         bool has = meshcore_keys_copy(keys, (meshcore_key_id_t)i, key, sizeof(key));
         meshcore_fetcher_set_key(shared.fetcher, (meshcore_key_id_t)i, has ? key : NULL);
         meshcore_keys_wipe(key, sizeof(key));
+        /* Presence only: never a character of the key. */
+        meshcore_trace("carte", "clé %s transmise au téléchargeur : %s", meshcore_keys_name((meshcore_key_id_t)i),
+                       has ? "oui" : "non (absente)");
     }
 }
 
@@ -934,6 +1020,7 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
     snprintf(path, sizeof(path), "%s/core5/cache/geoapify/quota.txt", shared.root);
     meshcore_quota_init(&shared.quota, shared.root[0] ? path : NULL, 3000.0, 0.25);
     meshcore_fetcher_set_quota(shared.fetcher, &shared.quota);
+    meshcore_fetcher_set_memory(shared.fetcher, tile_memory());
     meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
     push_keys();
     update_online();
@@ -965,6 +1052,7 @@ void meshcore_map_shutdown(void)
     meshcore_fetcher_destroy(shared.fetcher); /* joins the download threads */
     shared.fetcher = NULL;
     shared.transport_real = false;
+    meshcore_tile_memory_clear(tile_memory()); /* its lock stays for a map still alive */
 }
 
 /* ---- Area downloads (Geoapify zones, GPS prefetch) ----------------------------------- */
