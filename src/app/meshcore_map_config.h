@@ -28,7 +28,8 @@ unsigned int meshcore_map_radius_step(unsigned int km, int dir);   /* 5, 10, 25,
 void meshcore_map_format_bytes(uint64_t bytes, char *out, size_t size);
 /* "1 234" (thin groups with a plain space). */
 void meshcore_map_format_count(uint64_t count, char *out, size_t size);
-/* One line: "≈ 1 234 tuiles • ≈ 17 Mio • 41 % du quota du jour". tiles_per_day
+/* One line: "env. 1 234 tuiles • 17 Mio • 41 % du quota du jour" (no "≈":
+ * not in the interface fonts). tiles_per_day
  * 0: no quota part. */
 void meshcore_map_format_estimate(uint64_t tiles, uint64_t bytes, unsigned int tiles_per_day, char *out, size_t size);
 #endif

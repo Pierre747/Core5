@@ -5,6 +5,7 @@
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_settings.h"
+#include "ui/meshcore_map_settings.h"
 #include "ui/meshcore_node_sheet.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
@@ -139,6 +140,20 @@ int main(int argc, char **argv)
         CHECK(meshcore_model_request_name(&model, "T5 Démo"));
         meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 50U);
         advance(now + 300);
+    }
+    /* Options > Carte: the sheet, top, then the cache and zone controls. */
+    {
+        lv_obj_t *section = meshcore_settings_map(meshcore_navigation_get_settings(nav));
+        meshcore_map_settings_snapshot_t ms;
+        CHECK(meshcore_map_settings_open(section) && meshcore_map_settings_snapshot(section, &ms));
+        advance(now + 300);
+        save(d, argv[1], "settings-map");
+        lv_obj_update_layout(ms.content);
+        lv_obj_scroll_to_y(ms.content, lv_obj_get_y(ms.keep) + lv_obj_get_y(lv_obj_get_parent(ms.keep)) - 60, LV_ANIM_OFF);
+        advance(now + 300);
+        save(d, argv[1], "settings-map-zones");
+        meshcore_map_settings_dismiss(section);
+        advance(now + 200);
     }
     /* Messages: channels filter, an open conversation, the keyboard and the
      * resend menu on a message that was not received. */

@@ -43,12 +43,29 @@ static inline void check_inside(lv_obj_t * object, lv_obj_t * parent)
     CHECK(lv_obj_get_width(object) > 0 && lv_obj_get_height(object) > 0);
 }
 
+/* In a vertical scroller (meshcore_ui_scroller) children may run past the
+ * bottom: only their width is checked against it. */
+static inline void check_inside_width(lv_obj_t * object, lv_obj_t * parent)
+{
+    lv_area_t area, bounds;
+    lv_obj_get_coords(object, &area);
+    lv_obj_get_coords(parent, &bounds);
+    if(area.x1 < bounds.x1 || area.x2 > bounds.x2) {
+        fprintf(stderr, "Width: (%d..%d) parent (%d..%d)\n", (int)area.x1, (int)area.x2, (int)bounds.x1, (int)bounds.x2);
+        if(lv_obj_check_type(object, &lv_label_class)) fprintf(stderr, "Label: %s\n", lv_label_get_text(object));
+        CHECK(false);
+    }
+    CHECK(lv_obj_get_width(object) > 0 && lv_obj_get_height(object) > 0);
+}
+
 static inline void check_tree(lv_obj_t * root)
 {
+    bool scroller = lv_obj_get_scroll_dir(root) == LV_DIR_VER;
     for(uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
         lv_obj_t * child = lv_obj_get_child(root, (int32_t)i);
         if(lv_obj_is_hidden(child)) continue;
-        check_inside(child, root);
+        if(scroller) check_inside_width(child, root);
+        else check_inside(child, root);
         check_tree(child);
     }
 }

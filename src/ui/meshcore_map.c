@@ -720,8 +720,10 @@ void meshcore_map_set_config(const meshcore_map_config_t *config)
 
 const meshcore_basemap_list_t *meshcore_map_basemaps(void)
 {
+    char before[sizeof(shared.current.id)];
+    snprintf(before, sizeof(before), "%s", shared.has_current ? shared.current.id : "");
     select_basemap(); /* the card may have changed */
-    if (shared.live != NULL)
+    if (shared.live != NULL && strcmp(before, shared.has_current ? shared.current.id : "") != 0)
         apply_basemap(shared.live);
     return &shared.basemaps;
 }

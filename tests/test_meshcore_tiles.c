@@ -749,16 +749,18 @@ static void test_config(void)
     CHECK(strcmp(text, "512 Mio") == 0);
     meshcore_map_format_bytes(1536ULL << 20, text, sizeof(text));
     CHECK(strcmp(text, "1,5 Gio") == 0);
+    meshcore_map_format_bytes(1024ULL << 20, text, sizeof(text));
+    CHECK(strcmp(text, "1 Gio") == 0);
     meshcore_map_format_bytes(900, text, sizeof(text));
     CHECK(strcmp(text, "900 o") == 0);
     meshcore_map_format_count(1234567, text, sizeof(text));
     CHECK(strcmp(text, "1 234 567") == 0);
     meshcore_map_format_estimate(1200, 1200ULL * 14 * 1024, 12000, text, sizeof(text));
-    CHECK(strcmp(text, "≈ 1 200 tuiles • ≈ 16 Mio • 10 % du quota du jour") == 0);
+    CHECK(strcmp(text, "env. 1 200 tuiles • 16 Mio • 10 % du quota du jour") == 0);
     meshcore_map_format_estimate(18000, 0, 12000, text, sizeof(text));
     CHECK(strstr(text, "1,5 jours de quota") != NULL);
     meshcore_map_format_estimate(3, 3000, 0, text, sizeof(text));
-    CHECK(strcmp(text, "≈ 3 tuiles • ≈ 2,9 Kio") == 0);
+    CHECK(strcmp(text, "env. 3 tuiles • 2,9 Kio") == 0);
 }
 
 int main(void)

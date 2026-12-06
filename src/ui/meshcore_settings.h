@@ -7,6 +7,8 @@
  *   model (meshcore_model_request_name). The sheet waits for the radio,
  *   shows a failure in place, closes on success; the row then offers
  *   ANNONCER, the new name being heard at the next advert only.
+ * - Carte: basemap, connection, cache, prefetch and zones
+ *   (meshcore_map_settings.h).
  * - Réseau: radio settings still to come (placeholder).
  *
  * UI thread only. The model is borrowed: bind NULL before it goes away.
@@ -19,8 +21,10 @@
 lv_obj_t *meshcore_settings_create(lv_obj_t *workspace);
 void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model);
 void meshcore_settings_update(lv_obj_t *settings);
-/* Leaving the tab: closes the sheet and its keyboard. */
+/* Leaving the tab: closes the sheets and the keyboard. */
 void meshcore_settings_dismiss(lv_obj_t *settings);
+/* The Carte section (meshcore_map_settings.h). */
+lv_obj_t *meshcore_settings_map(lv_obj_t *settings);
 
 typedef struct {
     char name[MESHCORE_MODEL_NAME_SIZE]; /* shown in the row, "" if unknown */

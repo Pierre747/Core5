@@ -73,7 +73,10 @@ void meshcore_map_format_bytes(uint64_t bytes, char *out, size_t size)
         snprintf(out, size, "%.0f %s", v, units[u]);
     } else {
         unsigned int tenths = (unsigned int)(v * 10.0 + 0.5);
-        snprintf(out, size, "%u,%u %s", tenths / 10, tenths % 10, units[u]);
+        if (tenths % 10 == 0)
+            snprintf(out, size, "%u %s", tenths / 10, units[u]); /* "1 Gio", not "1,0 Gio" */
+        else
+            snprintf(out, size, "%u,%u %s", tenths / 10, tenths % 10, units[u]);
     }
 }
 
@@ -101,12 +104,12 @@ void meshcore_map_format_estimate(uint64_t tiles, uint64_t bytes, unsigned int p
     meshcore_map_format_count(tiles, count, sizeof(count));
     meshcore_map_format_bytes(bytes, weight, sizeof(weight));
     if (per_day == 0) {
-        snprintf(out, size, "≈ %s tuiles • ≈ %s", count, weight);
+        snprintf(out, size, "env. %s tuiles • %s", count, weight);
     } else if (tiles <= per_day) {
-        snprintf(out, size, "≈ %s tuiles • ≈ %s • %llu %% du quota du jour", count, weight,
+        snprintf(out, size, "env. %s tuiles • %s • %llu %% du quota du jour", count, weight,
                  (unsigned long long)((tiles * 100U + per_day - 1U) / per_day));
     } else {
         unsigned long long tenths = (tiles * 10U + per_day - 1U) / per_day;
-        snprintf(out, size, "≈ %s tuiles • ≈ %s • %llu,%llu jours de quota", count, weight, tenths / 10, tenths % 10);
+        snprintf(out, size, "env. %s tuiles • %s • %llu,%llu jours de quota", count, weight, tenths / 10, tenths % 10);
     }
 }

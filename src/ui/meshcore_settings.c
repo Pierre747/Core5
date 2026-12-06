@@ -1,5 +1,6 @@
 #include "meshcore_settings.h"
 #include "meshcore_keyboard.h"
+#include "meshcore_map_settings.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
@@ -7,7 +8,7 @@
 #include <string.h>
 
 typedef struct {
-    lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note;
+    lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *map;
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
     meshcore_model_t *model; /* borrowed */
     bool compact, waiting, failed, renamed;
@@ -369,7 +370,9 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
     lv_obj_set_style_pad_all(s->frame, s->compact ? 4 : 12, 0);
     lv_obj_set_style_pad_row(s->frame, s->compact ? 3 : 10, 0);
     lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
-    if (!meshcore_ui_scroller(s->frame) || !build_identity(s, small) || !build_network(s, small) || !build_sheet(s))
+    if (!meshcore_ui_scroller(s->frame) || !build_identity(s, small) ||
+        (s->map = meshcore_map_settings_create(s->frame, workspace)) == NULL || !build_network(s, small) ||
+        !build_sheet(s))
         goto fail;
     meshcore_settings_update(s->frame);
     return s->frame;
@@ -428,13 +431,22 @@ void meshcore_settings_update(lv_obj_t *settings)
     if (strcmp(lv_label_get_text(s->note), note) != 0)
         lv_label_set_text(s->note, note);
     refresh_sheet(s);
+    meshcore_map_settings_update(s->map);
 }
 
 void meshcore_settings_dismiss(lv_obj_t *settings)
 {
     settings_t *s = state(settings);
-    if (s != NULL)
+    if (s != NULL) {
         close_sheet(s);
+        meshcore_map_settings_dismiss(s->map);
+    }
+}
+
+lv_obj_t *meshcore_settings_map(lv_obj_t *settings)
+{
+    settings_t *s = state(settings);
+    return s ? s->map : NULL;
 }
 
 bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t *out)
