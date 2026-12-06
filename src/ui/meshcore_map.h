@@ -26,7 +26,6 @@
 #include "app/meshcore_map_config.h"
 #include "app/meshcore_tiles.h"
 #include "app/meshcore_tile_fetch.h"
-#include "app/meshcore_w3w.h"
 
 /* Root of the microSD card (copied); NULL: none. Maps live in core5/maps
  * and core5/cache under it. Simulator: MESHCORE_SD or ./sdcard; Tab5:
@@ -66,12 +65,11 @@ typedef struct {
     meshcore_geo_point_t position_point;
     bool reticle_locking;      /* lock-on running */
     bool tap_pending;          /* a single tap waits for a possible second one */
-    /* what3words card (long press). */
-    bool w3w_open, w3w_waiting;
-    meshcore_geo_point_t w3w_point;
-    char w3w_words[MESHCORE_W3W_WORDS_SIZE]; /* "" until an answer */
-    char w3w_line[160];                      /* what the card says under the words */
-    lv_obj_t *w3w_card, *w3w_copy, *w3w_use, *w3w_close;
+    /* Coordinates card (long press). */
+    bool card_open;
+    meshcore_geo_point_t card_point;
+    char card_coordinates[MESHCORE_GEO_TEXT_SIZE]; /* "44.49850 N, 0.16600 E", what COPIER copies */
+    lv_obj_t *card, *card_copy, *card_use, *card_close;
 } meshcore_map_snapshot_t;
 bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *output);
 
@@ -115,8 +113,8 @@ void meshcore_map_zone_status(meshcore_fetch_job_t *status);
  * Where "I am", shown by the tactical reticle (meshcore_map_reticle.h); no
  * reticle while there is none:
  * - GPS: a fix from the module, used while Options > Carte > GPS is on;
- * - FIXED: the fixed position of Options (what3words address or
- *   coordinates), kept in the settings;
+ * - FIXED: the fixed position of Options (coordinates), kept in the
+ *   settings;
  * - POINTED: a point touched on the map (session only).
  * With the GPS on and a fix, the GPS wins; otherwise the latest of FIXED
  * and POINTED. A touch on the map recentres on the point; without a GPS
@@ -131,28 +129,14 @@ typedef enum {
 typedef struct {
     meshcore_map_position_source_t source;
     meshcore_geo_point_t point;
-    char words[MESHCORE_W3W_WORDS_SIZE]; /* what3words address when known, "" otherwise */
     bool gps_fix;                        /* the GPS has a fix (used or not) */
     uint32_t serial;                     /* changes with the position or its source */
 } meshcore_map_position_t;
 void meshcore_map_position(meshcore_map_position_t *out);
-/* A point touched on the map (or chosen on the what3words card). words: its
- * address when known, else NULL. */
-bool meshcore_map_point_at(meshcore_geo_point_t point, const char *words);
+/* A point touched on the map (or chosen on the coordinates card). */
+bool meshcore_map_point_at(meshcore_geo_point_t point);
 /* The GPS lost its fix (or the module went away). */
 void meshcore_map_gps_lost(void);
-
-/* ---- what3words ---------------------------------------------------------------------
- * Requests go through the map's network transport, with the what3words key
- * of meshcore_map_keys(). NULL when one can go now, else why not in plain
- * words (offline, no key, strict offline mode...). */
-const char *meshcore_map_w3w_refusal(void);
-/* Words of a position (long press) / position of words (fixed position).
- * The serial of the request, 0 when refused. */
-uint32_t meshcore_map_w3w_name(meshcore_geo_point_t point);
-uint32_t meshcore_map_w3w_locate(const char *words);
-/* The answer of that request, once; false while it has not come. */
-bool meshcore_map_w3w_answer(uint32_t serial, meshcore_w3w_result_t *out);
 
 /* A position: from the GPS (from_gps), it becomes the GPS fix shown by the
  * reticle while the GPS is on, and may start the prefetch (setting on,

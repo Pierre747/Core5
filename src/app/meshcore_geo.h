@@ -38,4 +38,13 @@ meshcore_geo_point_t meshcore_geo_capital(const char *language, const char **nam
 /* "48.8566 N  2.3522 E": 4 decimals, about 10 m. */
 #define MESHCORE_GEO_TEXT_SIZE 32U
 void meshcore_geo_format(meshcore_geo_point_t point, char output[MESHCORE_GEO_TEXT_SIZE]);
+/* "44.49850 N, 0.16600 E": 5 decimals (about 1 m), what COPIER puts in
+ * the clipboard and meshcore_geo_parse() reads back. */
+void meshcore_geo_format_copy(meshcore_geo_point_t point, char output[MESHCORE_GEO_TEXT_SIZE]);
+/* Coordinates typed or pasted by hand, latitude first unless the letters
+ * say otherwise: "44.49850 N, 0.16600 E", "44.4985, 0.166", "44.4985 0.166",
+ * "44,4985; 0,166", "44,4985 0,166", "44.4985N 0.166E", "N 44.4985 E 0.166",
+ * "33.5 S 70.25 W" (S, W or O for the south and the west), "°" allowed.
+ * False for anything else, or outside the Mercator square. */
+bool meshcore_geo_parse(const char *text, meshcore_geo_point_t *out);
 #endif

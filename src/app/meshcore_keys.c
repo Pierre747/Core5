@@ -36,7 +36,7 @@ void meshcore_keys_init(meshcore_keys_t *k, const meshcore_key_backend_t *backen
         char loaded[MESHCORE_KEY_MAX + 1];
         bool ok = k->backend.load != NULL && k->backend.load(k->backend.context, (meshcore_key_id_t)i, loaded, sizeof(loaded));
         size_t n = ok ? strnlen(loaded, sizeof(loaded)) : 0;
-        if (n >= meshcore_keys_min_length((meshcore_key_id_t)i) && n <= MESHCORE_KEY_MAX)
+        if (n >= MESHCORE_KEY_MIN && n <= MESHCORE_KEY_MAX)
             memcpy(k->secret[i], loaded, n + 1U);
         meshcore_keys_wipe(loaded, sizeof(loaded));
         describe(k, (meshcore_key_id_t)i, MESHCORE_KEY_SET);
@@ -65,7 +65,7 @@ meshcore_key_save_t meshcore_keys_save(meshcore_keys_t *k, meshcore_key_id_t id,
         --n;
     if (n == 0)
         return MESHCORE_KEY_EMPTY;
-    if (n < meshcore_keys_min_length(id))
+    if (n < MESHCORE_KEY_MIN)
         return MESHCORE_KEY_TOO_SHORT;
     if (n > MESHCORE_KEY_MAX)
         return MESHCORE_KEY_TOO_LONG;
@@ -93,7 +93,7 @@ const char *meshcore_keys_save_text(meshcore_key_save_t r)
     case MESHCORE_KEY_EMPTY:
         return "Saisis la clé, ou SUPPRIMER pour l’effacer.";
     case MESHCORE_KEY_TOO_SHORT:
-        return "Clé trop courte pour ce fournisseur (16 caractères au moins, 8 pour what3words).";
+        return "Clé trop courte : 16 caractères au moins.";
     case MESHCORE_KEY_TOO_LONG:
         return "Clé trop longue : 256 caractères au plus.";
     case MESHCORE_KEY_BAD_CHARACTER:
@@ -160,10 +160,8 @@ void meshcore_keys_answer(meshcore_keys_t *k, meshcore_key_id_t id, meshcore_key
 
 const char *meshcore_keys_name(meshcore_key_id_t id)
 {
-    return id == MESHCORE_KEY_CARTO ? "CARTO" : id == MESHCORE_KEY_GEOAPIFY ? "Geoapify" : id == MESHCORE_KEY_W3W ? "what3words" : "?";
+    return id == MESHCORE_KEY_CARTO ? "CARTO" : id == MESHCORE_KEY_GEOAPIFY ? "Geoapify" : "?";
 }
-
-size_t meshcore_keys_min_length(meshcore_key_id_t id) { return id == MESHCORE_KEY_W3W ? MESHCORE_KEY_MIN_W3W : MESHCORE_KEY_MIN; }
 
 void meshcore_keys_status_text(const meshcore_key_info_t *info, char *out, size_t size)
 {

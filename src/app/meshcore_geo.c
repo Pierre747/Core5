@@ -1,5 +1,7 @@
 #include "meshcore_geo.h"
+#include <ctype.h>
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -89,4 +91,142 @@ void meshcore_geo_format(meshcore_geo_point_t p, char out[MESHCORE_GEO_TEXT_SIZE
     }
     snprintf(out, MESHCORE_GEO_TEXT_SIZE, "%.4f %c  %.4f %c", fabs(p.latitude), p.latitude < 0 ? 'S' : 'N',
              fabs(p.longitude), p.longitude < 0 ? 'W' : 'E');
+}
+
+void meshcore_geo_format_copy(meshcore_geo_point_t p, char out[MESHCORE_GEO_TEXT_SIZE])
+{
+    if (!meshcore_geo_valid(p)) {
+        snprintf(out, MESHCORE_GEO_TEXT_SIZE, "—");
+        return;
+    }
+    snprintf(out, MESHCORE_GEO_TEXT_SIZE, "%.5f %c, %.5f %c", fabs(p.latitude), p.latitude < 0 ? 'S' : 'N',
+             fabs(p.longitude), p.longitude < 0 ? 'W' : 'E');
+}
+
+typedef struct {
+    double value;
+    char hemisphere; /* 'N', 'S', 'E', 'W' or 0 */
+    bool sign;       /* written with + or - */
+} geo_item_t;
+
+static bool is_hemisphere(char c) { return c == 'N' || c == 'S' || c == 'E' || c == 'W' || c == 'O'; }
+
+bool meshcore_geo_parse(const char *text, meshcore_geo_point_t *out)
+{
+    if (text == NULL || out == NULL || strlen(text) >= 96)
+        return false;
+    char buf[96];
+    size_t n = 0;
+    for (const unsigned char *u = (const unsigned char *)text; *u != '\0'; ++u) {
+        if (u[0] == 0xC2 && u[1] == 0xB0) { /* ° */
+            buf[n++] = ' ';
+            ++u;
+            continue;
+        }
+        if (*u >= 0x80 || (*u < 0x20 && *u != '\t' && *u != '\n' && *u != '\r'))
+            return false;
+        buf[n++] = (char)toupper(*u);
+    }
+    buf[n] = '\0';
+    bool dot = strchr(buf, '.') != NULL, semicolon = strchr(buf, ';') != NULL, comma_decimal = false;
+    if (semicolon) {
+        comma_decimal = !dot;
+    } else if (!dot) { /* "48,85 2,35": two blank-separated numbers, each with its comma */
+        unsigned int groups = 0;
+        bool in_group = false;
+        for (const char *p = buf; *p != '\0'; ++p) {
+            bool blank = *p == ' ' || *p == '\t' || *p == '\n' || *p == '\r';
+            if (!blank && !in_group && (isdigit((unsigned char)*p) || *p == '-' || *p == '+'))
+                ++groups;
+            in_group = !blank;
+        }
+        comma_decimal = groups == 2;
+    }
+    geo_item_t items[3];
+    size_t count = 0;
+    char pending = 0;
+    bool last_number = false;
+    for (const char *p = buf; *p != '\0';) {
+        char c = *p;
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ';' || (c == ',' && !comma_decimal)) {
+            ++p;
+            continue;
+        }
+        if (c == ',' && comma_decimal) { /* a comma left after a number: "48,85, 2,35" */
+            ++p;
+            continue;
+        }
+        if (is_hemisphere(c) && !isalpha((unsigned char)p[1])) {
+            char h = c == 'O' ? 'W' : c;
+            if (last_number && count > 0 && items[count - 1].hemisphere == 0 && pending == 0)
+                items[count - 1].hemisphere = h;
+            else if (pending == 0)
+                pending = h;
+            else
+                return false;
+            last_number = false;
+            ++p;
+            continue;
+        }
+        if (isdigit((unsigned char)c) || c == '-' || c == '+') {
+            char number[32];
+            size_t k = 0;
+            bool sign = c == '-' || c == '+';
+            if (sign)
+                number[k++] = *p++;
+            size_t digits = 0;
+            while (isdigit((unsigned char)*p) && k + 1 < sizeof(number))
+                number[k++] = *p++, ++digits;
+            if ((*p == '.' || (*p == ',' && comma_decimal)) && isdigit((unsigned char)p[1])) {
+                number[k++] = '.';
+                ++p;
+                while (isdigit((unsigned char)*p) && k + 1 < sizeof(number))
+                    number[k++] = *p++, ++digits;
+            }
+            if (digits == 0 || isdigit((unsigned char)*p) || count == 3)
+                return false;
+            number[k] = '\0';
+            items[count].value = strtod(number, NULL);
+            items[count].sign = sign;
+            items[count].hemisphere = pending;
+            pending = 0;
+            ++count;
+            last_number = true;
+            continue;
+        }
+        return false;
+    }
+    if (count != 2 || pending != 0)
+        return false;
+    /* Which is which: the letters, else latitude first. */
+    geo_item_t *lat = &items[0], *lon = &items[1];
+    bool h0 = items[0].hemisphere != 0, h1 = items[1].hemisphere != 0;
+    if (h0 && h1) {
+        bool ns0 = items[0].hemisphere == 'N' || items[0].hemisphere == 'S';
+        bool ns1 = items[1].hemisphere == 'N' || items[1].hemisphere == 'S';
+        if (ns0 == ns1)
+            return false;
+        if (ns1) {
+            lat = &items[1];
+            lon = &items[0];
+        }
+    } else if ((h0 && items[0].hemisphere != 'N' && items[0].hemisphere != 'S') ||
+               (h1 && items[1].hemisphere != 'E' && items[1].hemisphere != 'W')) {
+        return false;
+    }
+    meshcore_geo_point_t g = {lat->value, lon->value};
+    if (lat->hemisphere != 0) {
+        if (lat->sign && g.latitude < 0)
+            return false; /* "-44 S": which one? */
+        g.latitude = lat->hemisphere == 'S' ? -fabs(g.latitude) : fabs(g.latitude);
+    }
+    if (lon->hemisphere != 0) {
+        if (lon->sign && g.longitude < 0)
+            return false;
+        g.longitude = lon->hemisphere == 'W' ? -fabs(g.longitude) : fabs(g.longitude);
+    }
+    if (!meshcore_geo_valid(g) || fabs(g.latitude) > MESHCORE_GEO_MAX_LATITUDE)
+        return false;
+    *out = g;
+    return true;
 }

@@ -6,7 +6,6 @@
 #include <string.h>
 
 #define GPS_GREEN 0x7FE0B0U
-#define W3W_RED 0xE11F26U  /* the colour of what3words' "///" */
 #define SNAP_MS 550U        /* brackets reach the point */
 #define TAU 6.28318530718f
 
@@ -88,8 +87,7 @@ static void diamond(lv_layer_t *layer, int32_t x, int32_t y, int32_t r, uint32_t
 }
 
 void meshcore_reticle_draw(const meshcore_reticle_t *r, lv_layer_t *layer, int32_t x, int32_t y, bool compact,
-                           meshcore_reticle_kind_t kind, const char *coordinates, const char *words,
-                           const lv_area_t *free, uint32_t now)
+                           meshcore_reticle_kind_t kind, const char *coordinates, const lv_area_t *free, uint32_t now)
 {
     if (r == NULL || layer == NULL || !r->locked_once)
         return;
@@ -171,19 +169,13 @@ void meshcore_reticle_draw(const meshcore_reticle_t *r, lv_layer_t *layer, int32
     const char *tag = kind == MESHCORE_RETICLE_GPS     ? "POSITION GPS"
                       : kind == MESHCORE_RETICLE_FIXED ? "POSITION FIXE"
                                                        : "POSITION POINTÉE";
-    char w3w[96];
-    snprintf(w3w, sizeof(w3w), "%s", words != NULL ? words : "");
     const char *coords = coordinates != NULL ? coordinates : "";
-    int lines = w3w[0] != '\0' ? 3 : 2;
+    int lines = 2;
     int32_t px = x + (int32_t)(52 * k), py = y - (int32_t)(tight) - (int32_t)(2 * k);
-    int32_t slash = meshcore_draw_text_width("///", 3, body, 1);
     int32_t pw = meshcore_draw_text_width(tag, strlen(tag), head, 2);
     int32_t cw = meshcore_draw_text_width(coords, strlen(coords), body, 1);
-    int32_t ww = w3w[0] != '\0' ? slash + meshcore_draw_text_width(w3w, strlen(w3w), body, 1) : 0;
     if (cw > pw)
         pw = cw;
-    if (ww > pw)
-        pw = ww;
     int32_t pad = (int32_t)(8 * k);
     bool left = false;
     if (free != NULL && px + pw + pad > free->x2) { /* no room on the right */
@@ -213,14 +205,6 @@ void meshcore_reticle_draw(const meshcore_reticle_t *r, lv_layer_t *layer, int32
     meshcore_draw_text(layer, head, px, py, tag, n0, accent, 255, 2);
     size_t n1 = meshcore_draw_typed(coords, pt - 120);
     meshcore_draw_text(layer, body, px, py + lh, coords, n1, MESHCORE_DRAW_TEXT, 230, 1);
-    if (lines == 3) {
-        int32_t wt = pt - 240;
-        if (wt > 0) {
-            meshcore_draw_text(layer, body, px, py + 2 * lh, "///", 3, W3W_RED, 255, 1);
-            meshcore_draw_text(layer, body, px + slash, py + 2 * lh, w3w, meshcore_draw_typed(w3w, wt), MESHCORE_DRAW_WHITE,
-                               255, 1);
-        }
-    }
     /* Cursor while typing. */
     if (locking && (t / 200U) % 2U == 0U) {
         int32_t cy = py + (lines - 1) * lh;
@@ -235,7 +219,7 @@ void meshcore_reticle_draw_square(lv_layer_t *layer, int32_t x, int32_t y, bool 
     float k = scale(compact);
     int32_t d = (int32_t)(12 * k), len = (int32_t)(5 * k);
     (void)now; /* still: no redraw needed while the card is open */
-    meshcore_draw_fill(layer, x - d, y - d, x + d, y + d, W3W_RED, 36);
-    meshcore_draw_brackets(layer, x, y, d, len, 2, W3W_RED, 255);
+    meshcore_draw_fill(layer, x - d, y - d, x + d, y + d, MESHCORE_DRAW_VIOLET, 40);
+    meshcore_draw_brackets(layer, x, y, d, len, 2, MESHCORE_DRAW_PALE, 255);
     meshcore_draw_fill(layer, x - 2, y - 2, x + 2, y + 2, MESHCORE_DRAW_WHITE, 255);
 }

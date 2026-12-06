@@ -60,12 +60,9 @@ typedef struct {
     uint32_t tap_time;
     /* Recentring glide, world pixels at the current zoom. */
     double from_x, from_y, to_x, to_y;
-    /* what3words card of a long press. */
-    lv_obj_t *w3w_card, *w3w_slashes, *w3w_words, *w3w_line, *w3w_copy, *w3w_use, *w3w_close;
-    meshcore_geo_point_t w3w_point;
-    uint32_t w3w_serial;
-    meshcore_w3w_result_t w3w_result;
-    bool w3w_has;
+    /* Coordinates card of a long press. */
+    lv_obj_t *card, *card_coords, *card_line, *card_copy, *card_use, *card_close;
+    meshcore_geo_point_t card_point;
 } map_t;
 
 /* Shared by the map and Options > Carte: the card, the settings, the
@@ -88,18 +85,9 @@ static struct {
     bool decode_failed;          /* ... because it did not decode */
     meshcore_tile_memory_t memory; /* tiles downloaded in this session (RAM) */
     bool memory_ready;
-    /* what3words requests and their answers (one kept per kind). */
-    meshcore_w3w_client_t *w3w;
-    uint32_t w3w_check_serial;
-    struct {
-        bool set;
-        uint32_t serial;
-        meshcore_w3w_result_t result;
-    } w3w_answers[2]; /* TO_WORDS, TO_POINT */
     /* Position: GPS fix, pointed position (session), which came last. */
     meshcore_geo_point_t gps, pointed;
     bool gps_fix, pointed_set;
-    char pointed_words[MESHCORE_W3W_WORDS_SIZE];
     uint32_t order, fixed_order, pointed_order, position_serial;
     meshcore_map_position_t last; /* what position_touch() saw last */
 } shared;
@@ -298,11 +286,9 @@ static void current_position(meshcore_map_position_t *p)
     } else if (shared.config.fixed_set && (!shared.pointed_set || shared.fixed_order >= shared.pointed_order)) {
         p->source = MESHCORE_MAP_POSITION_FIXED;
         p->point = shared.config.fixed;
-        snprintf(p->words, sizeof(p->words), "%s", shared.config.fixed_words);
     } else if (shared.pointed_set) {
         p->source = MESHCORE_MAP_POSITION_POINTED;
         p->point = shared.pointed;
-        snprintf(p->words, sizeof(p->words), "%s", shared.pointed_words);
     }
     p->serial = shared.position_serial;
 }
@@ -313,7 +299,7 @@ static bool position_touch(void)
     meshcore_map_position_t p;
     current_position(&p);
     if (p.source == shared.last.source && p.point.latitude == shared.last.point.latitude &&
-        p.point.longitude == shared.last.point.longitude && strcmp(p.words, shared.last.words) == 0)
+        p.point.longitude == shared.last.point.longitude)
         return false;
     shared.last = p;
     ++shared.position_serial;
@@ -429,15 +415,13 @@ static void glide_to(map_t *s, meshcore_geo_point_t g, unsigned int zoom)
     }
 }
 
-bool meshcore_map_point_at(meshcore_geo_point_t g, const char *words)
+bool meshcore_map_point_at(meshcore_geo_point_t g)
 {
     if (!meshcore_geo_valid(g) || fabs(g.latitude) > MESHCORE_GEO_MAX_LATITUDE)
         return false;
     shared.pointed = g;
     shared.pointed_set = true;
     shared.pointed_order = ++shared.order;
-    if (words == NULL || !meshcore_w3w_normalize(words, shared.pointed_words, sizeof(shared.pointed_words)))
-        shared.pointed_words[0] = '\0';
     position_touch();
     meshcore_trace("position", "position pointée sur la carte");
     if (shared.live != NULL)
@@ -459,7 +443,7 @@ static void position_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
 {
     int32_t x, y;
     uint32_t now = lv_tick_get();
-    if (s->w3w_card != NULL && !lv_obj_is_hidden(s->w3w_card) && geo_to_screen(s, a, s->w3w_point, &x, &y))
+    if (s->card != NULL && !lv_obj_is_hidden(s->card) && geo_to_screen(s, a, s->card_point, &x, &y))
         meshcore_reticle_draw_square(layer, x, y, s->compact, now);
     meshcore_map_position_t pos;
     current_position(&pos);
@@ -474,7 +458,7 @@ static void position_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
     lv_area_t room = *a; /* the plate keeps clear of the zoom column and the edges */
     room.x1 += s->compact ? 8 : 24;
     room.x2 -= s->compact ? 56 : 120;
-    meshcore_reticle_draw(&s->reticle, layer, x, y, s->compact, kind, coords, pos.words, &room, now);
+    meshcore_reticle_draw(&s->reticle, layer, x, y, s->compact, kind, coords, &room, now);
     meshcore_reticle_area(x, y, s->compact, &s->reticle_area);
     s->reticle_drawn = true;
 }
@@ -745,19 +729,12 @@ static void tile_missing(void *user, const meshcore_basemap_t *base, unsigned in
 }
 
 /* Finished tiles in, card watched. */
-static void w3w_pump(void);
-static void card_result(map_t *s);
 static void apply_tap(map_t *s, lv_point_t p);
 
 static void poll_timer(lv_timer_t *timer)
 {
     map_t *s = lv_timer_get_user_data(timer);
     uint32_t now = lv_tick_get();
-    w3w_pump();
-    if (s->w3w_serial != 0 && meshcore_map_w3w_answer(s->w3w_serial, &s->w3w_result)) {
-        s->w3w_serial = 0;
-        card_result(s);
-    }
     if (s->tap_pending && lv_tick_diff(now, s->tap_time) > DOUBLE_TAP_MS) {
         s->tap_pending = false;
         apply_tap(s, s->tap_point);
@@ -905,7 +882,7 @@ bool meshcore_map_set_view(lv_obj_t *map, meshcore_geo_point_t centre, unsigned 
 static void card_close(map_t *s);
 static void card_open(map_t *s, lv_point_t p);
 
-static bool card_open_now(const map_t *s) { return s->w3w_card != NULL && !lv_obj_is_hidden(s->w3w_card); }
+static bool card_open_now(const map_t *s) { return s->card != NULL && !lv_obj_is_hidden(s->card); }
 
 /* A single tap (no second one came): recentre there; without a GPS fix the
  * point also becomes the pointed position, and the reticle locks on it. */
@@ -917,7 +894,7 @@ static void apply_tap(map_t *s, lv_point_t p)
     if (pos.source == MESHCORE_MAP_POSITION_GPS)
         glide_to(s, g, 0);
     else
-        meshcore_map_point_at(g, NULL); /* glides too */
+        meshcore_map_point_at(g); /* glides too */
 }
 
 static void map_event(lv_event_t *e)
@@ -940,7 +917,7 @@ static void map_event(lv_event_t *e)
             meshcore_map_pan(s->map, v.x, v.y);
         }
     } else if (code == LV_EVENT_LONG_PRESSED) {
-        /* A finger held still: the what3words address of the place. */
+        /* A finger held still: the coordinates of the place, to copy. */
         if (s->moved <= TAP_SLOP) {
             s->tap_pending = false;
             s->last_tap = 0;
@@ -1020,8 +997,8 @@ static void map_deleted(lv_event_t *e)
     lv_obj_set_user_data(map, NULL);
     if (s != NULL) {
         glide_stop(s);
-        if (s->w3w_card != NULL && meshcore_overlay_is_open(s->w3w_card))
-            meshcore_overlay_hidden(s->w3w_card); /* the card goes with the map */
+        if (s->card != NULL && meshcore_overlay_is_open(s->card))
+            meshcore_overlay_hidden(s->card); /* the card goes with the map */
         lv_async_call_cancel(update_note, s);
         if (s->timer != NULL)
             lv_timer_delete(s->timer);
@@ -1033,7 +1010,7 @@ static void map_deleted(lv_event_t *e)
     }
 }
 
-/* ---- what3words card (long press) --------------------------------------------------- */
+/* ---- Coordinates card (long press) ---------------------------------------------------- */
 
 static void card_set(lv_obj_t *label, const char *text)
 {
@@ -1046,19 +1023,12 @@ static void card_button_text(lv_obj_t *button, const char *text)
     card_set(button != NULL ? lv_obj_get_child(button, 0) : NULL, text);
 }
 
-/* "48.85660, 2.35220": what COPIER gives without an address. */
-static void decimal_text(meshcore_geo_point_t g, char *out, size_t size)
-{
-    snprintf(out, size, "%.5f, %.5f", g.latitude, g.longitude);
-}
-
 static void card_close(map_t *s)
 {
-    if (s->w3w_card == NULL || lv_obj_is_hidden(s->w3w_card))
+    if (s->card == NULL || lv_obj_is_hidden(s->card))
         return;
-    lv_obj_set_hidden(s->w3w_card, true);
-    s->w3w_serial = 0; /* a late answer is dropped */
-    meshcore_overlay_hidden(s->w3w_card);
+    lv_obj_set_hidden(s->card, true);
+    meshcore_overlay_hidden(s->card);
     lv_obj_invalidate(s->map); /* the square goes */
 }
 
@@ -1067,24 +1037,22 @@ static const meshcore_overlay_ops_t card_ops = {card_close_overlay, NULL};
 
 static void card_close_clicked(lv_event_t *e) { card_close(lv_event_get_user_data(e)); }
 
+/* "44.49850 N, 0.16600 E" to the clipboard: Options > Système > GPS reads
+ * it back as a fixed position. */
 static void card_copy_clicked(lv_event_t *e)
 {
     map_t *s = lv_event_get_user_data(e);
-    char text[MESHCORE_W3W_WORDS_SIZE + 8];
-    if (s->w3w_has)
-        snprintf(text, sizeof(text), "///%s", s->w3w_result.words);
-    else
-        decimal_text(s->w3w_point, text, sizeof(text));
-    card_button_text(s->w3w_copy, meshcore_clipboard_set(text) ? "COPIÉ" : "COPIE IMPOSSIBLE");
+    char text[MESHCORE_GEO_TEXT_SIZE];
+    meshcore_geo_format_copy(s->card_point, text);
+    card_button_text(s->card_copy, meshcore_clipboard_set(text) ? "COPIÉ" : "COPIE IMPOSSIBLE");
 }
 
 static void card_use_clicked(lv_event_t *e)
 {
     map_t *s = lv_event_get_user_data(e);
-    /* The centre of the 3 m square when the address came, else the point. */
-    meshcore_geo_point_t g = s->w3w_has ? s->w3w_result.point : s->w3w_point;
+    meshcore_geo_point_t g = s->card_point;
     card_close(s);
-    meshcore_map_point_at(g, s->w3w_has ? s->w3w_result.words : NULL);
+    meshcore_map_point_at(g);
 }
 
 static lv_obj_t *card_button(map_t *s, lv_obj_t *parent, const char *text, bool primary, lv_event_cb_t cb)
@@ -1133,7 +1101,7 @@ static bool card_build(map_t *s)
     lv_obj_t *card = lv_obj_create(s->map);
     if (card == NULL)
         return false;
-    s->w3w_card = card;
+    s->card = card;
     meshcore_ui_surface(card);
     lv_obj_set_clickable(card, true); /* touches on it stay on it */
     lv_obj_set_size(card, c ? lv_pct(94) : 560, LV_SIZE_CONTENT);
@@ -1154,100 +1122,52 @@ static bool card_build(map_t *s)
     lv_obj_t *title = head != NULL ? lv_label_create(head) : NULL;
     if (title == NULL)
         return false;
-    lv_label_set_text(title, c ? "WHAT3WORDS • CARRÉ DE 3 M" : "ADRESSE WHAT3WORDS • CARRÉ DE 3 M");
+    lv_label_set_text(title, "COORDONNÉES DU POINT • WGS84");
     lv_obj_set_style_text_font(title, small, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(0xC4A1FF), 0);
     lv_obj_set_style_text_letter_space(title, 2, 0);
     lv_obj_set_flex_grow(title, 1);
-    s->w3w_close = card_button(s, head, LV_SYMBOL_CLOSE, false, card_close_clicked);
-    lv_obj_t *words = s->w3w_close != NULL ? card_row(card, c) : NULL;
-    s->w3w_slashes = words != NULL ? lv_label_create(words) : NULL;
-    s->w3w_words = s->w3w_slashes != NULL ? lv_label_create(words) : NULL;
-    s->w3w_line = s->w3w_words != NULL ? lv_label_create(card) : NULL;
-    lv_obj_t *buttons = s->w3w_line != NULL ? card_row(card, c) : NULL;
-    s->w3w_copy = buttons != NULL ? card_button(s, buttons, "COPIER", false, card_copy_clicked) : NULL;
-    s->w3w_use = s->w3w_copy != NULL ? card_button(s, buttons, "POSITIONNER ICI", true, card_use_clicked) : NULL;
-    if (s->w3w_use == NULL)
+    s->card_close = card_button(s, head, LV_SYMBOL_CLOSE, false, card_close_clicked);
+    s->card_coords = s->card_close != NULL ? lv_label_create(card) : NULL;
+    s->card_line = s->card_coords != NULL ? lv_label_create(card) : NULL;
+    lv_obj_t *buttons = s->card_line != NULL ? card_row(card, c) : NULL;
+    s->card_copy = buttons != NULL ? card_button(s, buttons, "COPIER", false, card_copy_clicked) : NULL;
+    s->card_use = s->card_copy != NULL ? card_button(s, buttons, "POSITIONNER ICI", true, card_use_clicked) : NULL;
+    if (s->card_use == NULL)
         return false;
-    const lv_font_t *big = c ? meshcore_typography_mono() : meshcore_typography_terminal();
-    lv_obj_set_style_pad_column(words, 0, 0);
-    lv_label_set_text(s->w3w_slashes, "///");
-    lv_obj_set_style_text_font(s->w3w_slashes, big, 0);
-    lv_obj_set_style_text_color(s->w3w_slashes, lv_color_hex(0xE11F26), 0); /* what3words red */
-    lv_obj_set_style_text_font(s->w3w_words, big, 0);
-    lv_obj_set_style_text_color(s->w3w_words, lv_color_hex(0xF0E8FF), 0);
-    lv_obj_set_style_text_letter_space(s->w3w_words, 1, 0);
-    lv_label_set_long_mode(s->w3w_words, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_flex_grow(s->w3w_words, 1);
-    lv_obj_set_style_text_font(s->w3w_line, small, 0);
-    lv_obj_set_style_text_color(s->w3w_line, lv_color_hex(0xCBB8EA), 0);
-    lv_label_set_long_mode(s->w3w_line, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_width(s->w3w_line, lv_pct(100));
+    lv_obj_set_style_text_font(s->card_coords, c ? meshcore_typography_mono() : meshcore_typography_terminal(), 0);
+    lv_obj_set_style_text_color(s->card_coords, lv_color_hex(0xF0E8FF), 0);
+    lv_obj_set_style_text_letter_space(s->card_coords, 1, 0);
+    lv_obj_set_style_text_font(s->card_line, small, 0);
+    lv_obj_set_style_text_color(s->card_line, lv_color_hex(0xCBB8EA), 0);
+    lv_label_set_long_mode(s->card_line, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->card_line, lv_pct(100));
+    lv_label_set_text(s->card_line, "COPIER, puis colle-les dans Options > Système > GPS pour fixer ta position ici.");
     lv_obj_set_flex_align(buttons, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_hidden(card, true);
     return true;
 }
 
-/* The card after an answer (or without one). */
-static void card_result(map_t *s)
-{
-    if (s->w3w_card == NULL)
-        return;
-    char coords[MESHCORE_GEO_TEXT_SIZE], line[200];
-    const meshcore_w3w_result_t *r = &s->w3w_result;
-    s->w3w_has = r->status == MESHCORE_W3W_OK;
-    if (s->w3w_has) {
-        meshcore_geo_format(r->point, coords);
-        card_set(s->w3w_words, r->words);
-        if (r->nearest[0] != '\0')
-            snprintf(line, sizeof(line), "près de %s%s%s%s  •  %s", r->nearest, r->country[0] ? " (" : "", r->country,
-                     r->country[0] ? ")" : "", coords);
-        else
-            snprintf(line, sizeof(line), "%s", coords);
-    } else {
-        meshcore_geo_format(s->w3w_point, coords);
-        card_set(s->w3w_words, "adresse indisponible");
-        snprintf(line, sizeof(line), "%s  •  %s%s", coords, meshcore_w3w_status_text(r->status),
-                 r->status == MESHCORE_W3W_KEY_REFUSED || r->status == MESHCORE_W3W_QUOTA ? " (Options > Carte)" : "");
-    }
-    card_set(s->w3w_line, line);
-    lv_obj_set_style_text_opa(s->w3w_slashes, s->w3w_has ? LV_OPA_COVER : 90, 0);
-    lv_obj_set_style_text_color(s->w3w_words, lv_color_hex(s->w3w_has ? 0xF0E8FF : 0x8A7FA3), 0);
-}
-
 static void card_open(map_t *s, lv_point_t p)
 {
-    if (s->w3w_card == NULL && !card_build(s)) {
-        LV_LOG_WARN("Map: no memory for the what3words card");
-        if (s->w3w_card != NULL)
-            lv_obj_delete(s->w3w_card);
-        s->w3w_card = NULL;
+    if (s->card == NULL && !card_build(s)) {
+        LV_LOG_WARN("Map: no memory for the coordinates card");
+        if (s->card != NULL)
+            lv_obj_delete(s->card);
+        s->card = NULL;
         return;
     }
-    s->w3w_point = screen_to_geo(s, p);
-    s->w3w_has = false;
-    memset(&s->w3w_result, 0, sizeof(s->w3w_result));
-    card_button_text(s->w3w_copy, "COPIER");
+    s->card_point = screen_to_geo(s, p);
+    char text[MESHCORE_GEO_TEXT_SIZE];
+    meshcore_geo_format_copy(s->card_point, text);
+    card_set(s->card_coords, text);
+    card_button_text(s->card_copy, "COPIER");
     meshcore_map_position_t pos;
     meshcore_map_position(&pos);
-    lv_obj_set_hidden(s->w3w_use, pos.source == MESHCORE_MAP_POSITION_GPS); /* the GPS would win anyway */
-    char coords[MESHCORE_GEO_TEXT_SIZE], line[200];
-    meshcore_geo_format(s->w3w_point, coords);
-    const char *why = meshcore_map_w3w_refusal();
-    s->w3w_serial = why == NULL ? meshcore_map_w3w_name(s->w3w_point) : 0;
-    if (s->w3w_serial != 0) {
-        card_set(s->w3w_words, "recherche…");
-        snprintf(line, sizeof(line), "%s  •  demande envoyée à what3words", coords);
-    } else {
-        card_set(s->w3w_words, "adresse indisponible");
-        snprintf(line, sizeof(line), "%s  •  %s", coords, why != NULL ? why : "demande impossible");
-    }
-    card_set(s->w3w_line, line);
-    lv_obj_set_style_text_opa(s->w3w_slashes, 90, 0);
-    lv_obj_set_style_text_color(s->w3w_words, lv_color_hex(0x8A7FA3), 0);
-    lv_obj_set_hidden(s->w3w_card, false);
-    lv_obj_move_foreground(s->w3w_card);
-    meshcore_overlay_shown(s->w3w_card, &card_ops, s);
+    lv_obj_set_hidden(s->card_use, pos.source == MESHCORE_MAP_POSITION_GPS); /* the GPS would win anyway */
+    lv_obj_set_hidden(s->card, false);
+    lv_obj_move_foreground(s->card);
+    meshcore_overlay_shown(s->card, &card_ops, s);
     lv_obj_invalidate(s->map);
 }
 
@@ -1394,17 +1314,14 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     out->position_point = pos.point;
     out->reticle_locking = meshcore_reticle_locking(&s->reticle, lv_tick_get());
     out->tap_pending = s->tap_pending;
-    out->w3w_open = card_open_now(s);
-    out->w3w_waiting = s->w3w_serial != 0;
-    out->w3w_point = s->w3w_point;
-    if (s->w3w_has)
-        snprintf(out->w3w_words, sizeof(out->w3w_words), "%s", s->w3w_result.words);
-    if (s->w3w_line != NULL)
-        snprintf(out->w3w_line, sizeof(out->w3w_line), "%s", lv_label_get_text(s->w3w_line));
-    out->w3w_card = s->w3w_card;
-    out->w3w_copy = s->w3w_copy;
-    out->w3w_use = s->w3w_use;
-    out->w3w_close = s->w3w_close;
+    out->card_open = card_open_now(s);
+    out->card_point = s->card_point;
+    if (s->card_coords != NULL)
+        snprintf(out->card_coordinates, sizeof(out->card_coordinates), "%s", lv_label_get_text(s->card_coords));
+    out->card = s->card;
+    out->card_copy = s->card_copy;
+    out->card_use = s->card_use;
+    out->card_close = s->card_close;
     return true;
 }
 
@@ -1427,8 +1344,7 @@ void meshcore_map_set_config(const meshcore_map_config_t *config)
     meshcore_map_config_sanitize(&shared.config);
     bool fixed_changed = shared.config.fixed_set != before.fixed_set ||
                          (shared.config.fixed_set && (shared.config.fixed.latitude != before.fixed.latitude ||
-                                                      shared.config.fixed.longitude != before.fixed.longitude ||
-                                                      strcmp(shared.config.fixed_words, before.fixed_words) != 0));
+                                                      shared.config.fixed.longitude != before.fixed.longitude));
     if (fixed_changed && shared.config.fixed_set)
         shared.fixed_order = ++shared.order; /* the latest position typed wins over a pointed one */
     if (position_touch() && shared.live != NULL) {
@@ -1566,8 +1482,6 @@ static void push_keys(void)
         return;
     meshcore_keys_t *keys = meshcore_map_keys();
     for (unsigned int i = 0; i < MESHCORE_KEY_COUNT; ++i) {
-        if (i == MESHCORE_KEY_W3W)
-            continue; /* not a basemap key: asked for each what3words request */
         char key[MESHCORE_KEY_MAX + 1];
         bool has = meshcore_keys_copy(keys, (meshcore_key_id_t)i, key, sizeof(key));
         meshcore_fetcher_set_key(shared.fetcher, (meshcore_key_id_t)i, has ? key : NULL);
@@ -1580,7 +1494,6 @@ static void push_keys(void)
 
 void meshcore_map_keys_changed(void)
 {
-    shared.w3w_check_serial = 0; /* a check under way was for the old key */
     push_keys();
 }
 
@@ -1592,9 +1505,6 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
     if (shared.fetcher == NULL)
         return false;
     shared.transport_real = transport->real;
-    shared.w3w = meshcore_w3w_client_create(transport);
-    if (shared.w3w == NULL)
-        LV_LOG_WARN("what3words: no client (memory or thread)");
     ensure_config();
     char path[MESHCORE_STORAGE_PATH_SIZE + 48];
     snprintf(path, sizeof(path), "%s/core5/cache/geoapify/quota.txt", shared.root);
@@ -1611,91 +1521,8 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
 bool meshcore_map_network_real(void) { return shared.fetcher != NULL && shared.transport_real; }
 bool meshcore_map_online(void) { ensure_config(); return shared.network && !shared.config.offline_only; }
 
-/* ---- what3words ------------------------------------------------------------------------------- */
-
-/* Answers of the worker: key checks go to the key store, the others wait
- * for their caller (one kept per kind). */
-static void w3w_pump(void)
-{
-    uint32_t serial;
-    meshcore_w3w_kind_t kind;
-    meshcore_w3w_result_t r;
-    while (shared.w3w != NULL && meshcore_w3w_client_poll(shared.w3w, &serial, &kind, &r)) {
-        bool key_news = r.status == MESHCORE_W3W_OK || r.status == MESHCORE_W3W_KEY_REFUSED ||
-                        r.status == MESHCORE_W3W_QUOTA || r.status == MESHCORE_W3W_RESTRICTED;
-        if (kind == MESHCORE_W3W_CHECK) {
-            if (serial == shared.w3w_check_serial) {
-                shared.w3w_check_serial = 0;
-                meshcore_keys_answer(meshcore_map_keys(), MESHCORE_KEY_W3W, meshcore_w3w_key_answer(r.status), false);
-            }
-            continue;
-        }
-        if (key_news && shared.w3w_check_serial == 0) /* any real answer tells about the key too */
-            meshcore_keys_answer(meshcore_map_keys(), MESHCORE_KEY_W3W, meshcore_w3w_key_answer(r.status), false);
-        unsigned int slot = kind == MESHCORE_W3W_TO_WORDS ? 0U : 1U;
-        shared.w3w_answers[slot].set = true;
-        shared.w3w_answers[slot].serial = serial;
-        shared.w3w_answers[slot].result = r;
-    }
-}
-
-const char *meshcore_map_w3w_refusal(void)
-{
-    ensure_config();
-    if (shared.config.offline_only)
-        return "hors ligne strict : aucune requête Internet";
-    if (shared.w3w == NULL)
-        return "aucune liaison Internet dans cette version";
-    if (!shared.network)
-        return "hors ligne : what3words demande une connexion Internet";
-    if (!meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_W3W))
-        return "clé what3words absente (Options > Carte > Clés API)";
-    return NULL;
-}
-
-static uint32_t w3w_ask(meshcore_w3w_kind_t kind, meshcore_geo_point_t point, const char *words)
-{
-    if (meshcore_map_w3w_refusal() != NULL)
-        return 0;
-    char key[MESHCORE_KEY_MAX + 1];
-    uint32_t serial = 0;
-    if (meshcore_keys_copy(meshcore_map_keys(), MESHCORE_KEY_W3W, key, sizeof(key)))
-        serial = meshcore_w3w_client_ask(shared.w3w, kind, key, point, words);
-    meshcore_keys_wipe(key, sizeof(key));
-    return serial;
-}
-
-uint32_t meshcore_map_w3w_name(meshcore_geo_point_t point) { return w3w_ask(MESHCORE_W3W_TO_WORDS, point, NULL); }
-
-uint32_t meshcore_map_w3w_locate(const char *words)
-{
-    meshcore_geo_point_t none = {0, 0};
-    return w3w_ask(MESHCORE_W3W_TO_POINT, none, words);
-}
-
-bool meshcore_map_w3w_answer(uint32_t serial, meshcore_w3w_result_t *out)
-{
-    w3w_pump();
-    for (unsigned int i = 0; serial != 0 && i < 2; ++i)
-        if (shared.w3w_answers[i].set && shared.w3w_answers[i].serial == serial) {
-            if (out != NULL)
-                *out = shared.w3w_answers[i].result;
-            memset(&shared.w3w_answers[i], 0, sizeof(shared.w3w_answers[i]));
-            return true;
-        }
-    return false;
-}
-
 bool meshcore_map_check_key(meshcore_key_id_t id)
 {
-    if (id == MESHCORE_KEY_W3W) { /* a position -> words request, outside the counted quota */
-        uint32_t serial = w3w_ask(MESHCORE_W3W_CHECK, (meshcore_geo_point_t){0, 0}, NULL);
-        if (serial == 0)
-            return false;
-        shared.w3w_check_serial = serial;
-        meshcore_keys_checking(meshcore_map_keys(), id);
-        return true;
-    }
     if (shared.fetcher == NULL || !meshcore_map_online())
         return false;
     const meshcore_basemap_t *b = NULL;
@@ -1712,10 +1539,6 @@ bool meshcore_map_check_key(meshcore_key_id_t id)
 
 void meshcore_map_shutdown(void)
 {
-    meshcore_w3w_client_destroy(shared.w3w); /* joins its thread */
-    shared.w3w = NULL;
-    shared.w3w_check_serial = 0;
-    memset(shared.w3w_answers, 0, sizeof(shared.w3w_answers));
     meshcore_fetcher_destroy(shared.fetcher); /* joins the download threads */
     shared.fetcher = NULL;
     shared.transport_real = false;
@@ -1807,7 +1630,7 @@ static void resume_job(void)
 void meshcore_map_set_position(meshcore_geo_point_t position, bool from_gps)
 {
     if (!from_gps) {
-        meshcore_map_point_at(position, NULL);
+        meshcore_map_point_at(position);
         return;
     }
     if (meshcore_geo_valid(position)) {

@@ -106,10 +106,8 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       double toucher 0,35 s) et appui long (0,4 s) confortables ; GPS M003-V21
       relié à `meshcore_map_set_position(…, true)` et à
       `meshcore_map_gps_lost()`.
-- [ ] what3words sur la Tab5 : clé dans la NVS chiffrée (`w3w`), requêtes
-      `api.what3words.com` par `meshcore_http_esp.c` (certificat, heure),
-      appui long hors ligne puis en ligne, position fixe ///mot.mot.mot
-      (100 conversions par mois sur l'offre gratuite).
+- [ ] Appui long sur la carte : fiche des coordonnées, COPIER puis collage
+      dans la position fixe (presse-papiers de la Tab5, en mémoire vive).
 - [ ] Fiche d'un nœud : `CMD_SEND_STATUS_REQ` vers un répéteur (réponse
       RepeaterStats décodée : batterie, temps de service, paquets, bruit) et
       `CMD_SEND_TELEMETRY_REQ` vers un capteur (LPP : température, humidité,

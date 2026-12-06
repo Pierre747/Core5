@@ -935,15 +935,16 @@ static bool near_world(meshcore_geo_point_t g, unsigned int z, double x, double 
 /* Touches on the map with real SDL events: a drag pans and points nothing,
  * a tap waits for a possible second one then recentres and points the
  * position (reticle locking), a double tap zooms and points nothing, a long
- * press opens the what3words card (offline here: the coordinates and why),
- * COPIER, a touch beside the card, Escape, POSITIONNER ICI, page change. */
+ * press opens the coordinates card, COPIER puts them in the clipboard and
+ * Ctrl+V pastes them into Options > Carte > POSITION as the fixed position;
+ * a touch beside the card, Escape, POSITIONNER ICI, page change. */
 static void test_map_touch(void)
 {
     select_tab(MESHCORE_TAB_MAP);
     lv_obj_t *map = meshcore_navigation_get_map(nav);
     meshcore_map_snapshot_t snap, before;
     CHECK(map != NULL && meshcore_map_snapshot(map, &snap));
-    CHECK(snap.position == MESHCORE_MAP_POSITION_NONE && !snap.w3w_open); /* no reticle before a position */
+    CHECK(snap.position == MESHCORE_MAP_POSITION_NONE && !snap.card_open); /* no reticle before a position */
     lv_area_t a;
     lv_obj_update_layout(map);
     lv_obj_get_coords(map, &a);
@@ -983,41 +984,70 @@ static void test_map_touch(void)
     CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == before.zoom + 1 && !snap.tap_pending);
     CHECK(snap.position_point.latitude == pointed.latitude && snap.position_point.longitude == pointed.longitude);
 
-    /* Long press: the what3words card, offline here. */
+    /* Long press: the coordinates card. */
     hold(p, 800);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open && !snap.w3w_waiting && snap.w3w_words[0] == '\0');
-    CHECK(strstr(snap.w3w_line, " N ") != NULL && strstr(snap.w3w_line, "Internet") != NULL); /* the place, and why no address */
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open);
     CHECK(snap.position_point.latitude == pointed.latitude); /* a long press points nothing */
-    meshcore_geo_point_t pressed = snap.w3w_point;
-    click(snap.w3w_copy);
-    char copied[64], expected[64];
-    snprintf(expected, sizeof(expected), "%.5f, %.5f", pressed.latitude, pressed.longitude);
+    meshcore_geo_point_t pressed = snap.card_point;
+    char copied[64], expected[MESHCORE_GEO_TEXT_SIZE];
+    meshcore_geo_format_copy(pressed, expected);
+    CHECK(strcmp(snap.card_coordinates, expected) == 0 && strstr(expected, " N, ") != NULL);
+    click(snap.card_copy);
     CHECK(meshcore_clipboard_get(copied, sizeof(copied)) > 0 && strcmp(copied, expected) == 0);
     /* A touch beside the card closes it, and does nothing else. */
     CHECK(meshcore_map_snapshot(map, &before));
     hold(q, 30);
     pump(50);
-    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open && !snap.tap_pending && snap.zoom == before.zoom);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open && !snap.tap_pending && snap.zoom == before.zoom);
     CHECK(snap.position_point.latitude == pointed.latitude);
     /* Escape closes it too. */
     hold(p, 800);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open && meshcore_overlay_count() == 1);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open && meshcore_overlay_count() == 1);
     key(SDLK_ESCAPE);
-    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open);
     nothing_left_open();
     /* POSITIONNER ICI: that point becomes the position. */
     hold(q, 800);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open);
-    pressed = snap.w3w_point;
-    click(snap.w3w_use);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open);
+    pressed = snap.card_point;
+    click(snap.card_use);
     pump(10);
-    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open && snap.position == MESHCORE_MAP_POSITION_POINTED);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open && snap.position == MESHCORE_MAP_POSITION_POINTED);
     CHECK(snap.position_point.latitude == pressed.latitude && snap.position_point.longitude == pressed.longitude);
     /* A page change closes an open card. */
     hold(p, 800);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open);
+    meshcore_geo_point_t copied_point = snap.card_point;
+    click(snap.card_copy);
     select_tab(MESHCORE_TAB_HOME);
-    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open);
+    nothing_left_open();
+    /* Pasted into Options as the fixed position, with Ctrl+V. */
+    select_tab(MESHCORE_TAB_SETTINGS);
+    lv_obj_t *section = meshcore_settings_map(meshcore_navigation_get_settings(nav));
+    meshcore_map_settings_snapshot_t ms;
+    CHECK(meshcore_map_settings_open(section) && meshcore_map_settings_snapshot(section, &ms));
+    pump(10);
+    lv_obj_scroll_to_view_recursive(ms.fixed_edit, LV_ANIM_OFF);
+    pump(5);
+    click(ms.fixed_edit);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.editor_open && ms.editing_position);
+    key_mod(SDLK_a, KMOD_CTRL);
+    key_mod(SDLK_v, KMOD_CTRL);
+    meshcore_geo_format_copy(copied_point, expected);
+    CHECK(strcmp(lv_textarea_get_text(ms.field), expected) == 0);
+    click(ms.editor_save);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.editor_open);
+    const meshcore_map_config_t *mc = meshcore_map_config();
+    CHECK(mc->fixed_set && fabs(mc->fixed.latitude - copied_point.latitude) < 1e-5 &&
+          fabs(mc->fixed.longitude - copied_point.longitude) < 1e-5);
+    meshcore_map_position_t mp;
+    meshcore_map_position(&mp);
+    CHECK(mp.source == MESHCORE_MAP_POSITION_FIXED);
+    meshcore_map_config_t back = *mc; /* left as it was for the next tests */
+    back.fixed_set = false;
+    meshcore_map_set_config(&back);
+    key(SDLK_ESCAPE);
     nothing_left_open();
 }
 

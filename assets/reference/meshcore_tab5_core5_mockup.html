@@ -374,10 +374,10 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .mapctl button{width:3.8cqw;height:3.8cqw;border-radius:10px;border:1px solid #7b5bb0;background:#120c1ee6;color:#e2ccff;font:600 1.8cqw "Rajdhani","Arial Narrow",sans-serif;cursor:pointer;display:grid;place-items:center}
 .mapctl button:hover{background:#3b2368}.mapctl button:disabled{opacity:.45;cursor:default}.mapctl svg{width:1.6cqw;height:1.6cqw;fill:none;stroke:currentColor;stroke-width:2}
 .mapstatus{position:absolute;left:4cqw;bottom:1.1cqw;font-size:.86cqw;letter-spacing:.08em;color:#cbb8ea}
-#w3wcard{position:absolute;left:50%;bottom:5cqw;transform:translateX(-50%);width:44cqw;padding:1.2cqw 1.4cqw;border-radius:14px;border:1px solid #7b4fd0;background:#0e0918f0;box-shadow:0 0 30px #9a5dff3c;pointer-events:auto;display:none;z-index:3}
-#w3wcard.open{display:block}#w3wcard .w3head{display:flex;align-items:center;justify-content:space-between;font-size:.82cqw;letter-spacing:.2cqw;color:#c4a1ff}
-#w3wcard .w3words{font-size:1.5cqw;margin:.6cqw 0 .3cqw;color:#8a7fa3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#w3wcard .w3words.ok{color:#f0e8ff}#w3wcard .w3words b{color:#e11f26;font-weight:400;opacity:.35}#w3wcard .w3words.ok b{opacity:1}
-#w3wcard .w3line{font-size:.82cqw;color:#cbb8ea;line-height:1.4}#w3wcard .chbuttons{justify-content:flex-end;margin-top:.8cqw}
+#coordcard{position:absolute;left:50%;bottom:5cqw;transform:translateX(-50%);width:44cqw;padding:1.2cqw 1.4cqw;border-radius:14px;border:1px solid #7b4fd0;background:#0e0918f0;box-shadow:0 0 30px #9a5dff3c;pointer-events:auto;display:none;z-index:3}
+#coordcard.open{display:block}#coordcard .cohead{display:flex;align-items:center;justify-content:space-between;font-size:.82cqw;letter-spacing:.2cqw;color:#c4a1ff}
+#coordcard .coval{font-size:1.5cqw;margin:.6cqw 0 .3cqw;color:#f0e8ff;white-space:nowrap}
+#coordcard .coline{font-size:.82cqw;color:#cbb8ea;line-height:1.4}#coordcard .chbuttons{justify-content:flex-end;margin-top:.8cqw}
 .mapnote{position:absolute;right:4cqw;bottom:1.1cqw;font-size:.82cqw;color:#8a7fa3;max-width:46%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mapscale{position:absolute;left:4cqw;bottom:3.4cqw;font-size:.82cqw;color:#d9c4ff}
 .mapscale i{display:block;height:.45cqw;margin-top:.3cqw;border:2px solid #d9c4ff;border-top:0}
@@ -425,12 +425,12 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div class="bottom mono">MC / UI-LAB</div>
         </nav>
         <main id="workspace" class="workspace mono" aria-live="polite">
-          <div id="mapview" aria-label="Carte : glisser pour déplacer, toucher pour pointer ta position, appui long pour l’adresse what3words, molette ou double clic pour zoomer"><canvas id="mapcanvas"></canvas></div>
+          <div id="mapview" aria-label="Carte : glisser pour déplacer, toucher pour pointer ta position, appui long pour ses coordonnées, molette ou double clic pour zoomer"><canvas id="mapcanvas"></canvas></div>
           <div id="mapui"><div class="mapctl"><button type="button" id="mapIn" aria-label="Zoomer">+</button><button type="button" id="mapOut" aria-label="Dézoomer">−</button><button type="button" id="mapHome" aria-label="Revenir au centre"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></button></div>
             <div class="mapscale mono" id="mapScale"></div><div class="mapstatus mono" id="mapStatus"></div><div class="mapnote mono" id="mapNote"></div>
-            <div id="w3wcard" class="mono" role="dialog" aria-label="Adresse what3words"><div class="w3head"><span>ADRESSE WHAT3WORDS • CARRÉ DE 3 M</span><button type="button" class="chbtn" id="w3wClose" aria-label="Fermer">✕</button></div>
-              <div class="w3words" id="w3wWords"><b>///</b><span></span></div><div class="w3line" id="w3wLine"></div>
-              <div class="chbuttons"><button type="button" class="chbtn" id="w3wCopy">COPIER</button><button type="button" class="chbtn primary" id="w3wUse">POSITIONNER ICI</button></div></div></div>
+            <div id="coordcard" class="mono" role="dialog" aria-label="Coordonnées du point"><div class="cohead"><span>COORDONNÉES DU POINT • WGS84</span><button type="button" class="chbtn" id="coordClose" aria-label="Fermer">✕</button></div>
+              <div class="coval" id="coordValue"></div><div class="coline">COPIER, puis colle-les dans Options > Carte > POSITION pour fixer ta position ici.</div>
+              <div class="chbuttons"><button type="button" class="chbtn" id="coordCopy">COPIER</button><button type="button" class="chbtn primary" id="coordUse">POSITIONNER ICI</button></div></div></div>
           <div class="eyebrow"><span class="left" id="section">01 / SYSTEM BOARD</span><span class="divider-line"></span><span id="identity">T5 Démo • MESHCORE</span></div>
           <div class="typed-wrap"><span id="typed"></span><span class="cursor" aria-hidden="true"></span></div>
           <div class="headline">
@@ -2020,7 +2020,7 @@ function online() { return WIFI.on && WIFI.link === 'connected' && !MAPCFG.stric
 
 /* API keys, as src/app/meshcore_keys.c: RAM only, last four characters,
  * shown 10 s on demand, CONFIRMER before deletion, test answers marked. */
-const APIKEYS = {carto:{name:'CARTO', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}, geoapify:{name:'Geoapify', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}, w3w:{name:'what3words', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}};
+const APIKEYS = {carto:{name:'CARTO', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}, geoapify:{name:'Geoapify', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}};
 const KEYSTATE = {absent:'Absente', set:'Renseignée • non vérifiée', checking:'Vérification…', valid:'Valide', invalid:'Invalide : refusée par le fournisseur', quota:'Quota atteint', unavailable:'Service indisponible'};
 const KEYCOLOR = {valid:'#7fe0b0', invalid:'#ff8fb5', quota:'#ff8fb5', unavailable:'#f0c070', checking:'#c99aff'};
 const KEYEDIT = {id:null, shown:false, error:''}; let keyAnswer = 'valid';
@@ -2050,7 +2050,7 @@ function keyAction(action) {
   else if (verb === 'cancel') KEYEDIT.id = null;
   else if (verb === 'save') {
     const v = el('keyField').value.trim();
-    KEYEDIT.error = !v ? 'Saisis la clé, ou SUPPRIMER pour l’effacer.' : v.length < (KEYEDIT.id === 'w3w' ? 8 : 16) ? 'Clé trop courte pour ce fournisseur (16 caractères au moins, 8 pour what3words).' : v.length > 256 ? 'Clé trop longue : 256 caractères au plus.'
+    KEYEDIT.error = !v ? 'Saisis la clé, ou SUPPRIMER pour l’effacer.' : v.length < 16 ? 'Clé trop courte : 16 caractères au moins.' : v.length > 256 ? 'Clé trop longue : 256 caractères au plus.'
       : /[^A-Za-z0-9._-]/.test(v) ? 'Caractère refusé : lettres, chiffres, point, tiret et soulignement seulement.' : '';
     if (!KEYEDIT.error) { const t = APIKEYS[KEYEDIT.id]; t.key = v; t.status = 'set'; t.sim = false; t.reveal = 0; t.serial++; KEYEDIT.id = null; }
   } else if (verb === 'show') { clearTimeout(k.reveal); k.reveal = k.reveal ? 0 : setTimeout(() => { k.reveal = 0; renderMapSheet(); }, 10000); }
@@ -2249,13 +2249,13 @@ function focal(e) { const r = el('mapview').getBoundingClientRect(); return [MAP
 /* Touch, as map_event in meshcore_map.c: a drag (more than 12 px) pans; a
  * tap waits 350 ms for a second one (double tap zooms), then recentres and,
  * without a GPS fix, points the position; a still press of 400 ms opens the
- * what3words card. A touch beside an open card only closes it. */
+ * coordinates card. A touch beside an open card only closes it. */
 const TOUCH = {moved:0, long:0, tap:0, lastUp:0, cardAtPress:false, fired:false};
 el('mapview').addEventListener('pointerdown', e => {
-  MAP.drag = {x:e.clientX, y:e.clientY}; TOUCH.moved = 0; TOUCH.fired = false; TOUCH.cardAtPress = el('w3wcard').classList.contains('open');
+  MAP.drag = {x:e.clientX, y:e.clientY}; TOUCH.moved = 0; TOUCH.fired = false; TOUCH.cardAtPress = el('coordcard').classList.contains('open');
   el('mapview').classList.add('dragging'); el('mapview').setPointerCapture(e.pointerId);
   const at = focal(e); clearTimeout(TOUCH.long);
-  TOUCH.long = setTimeout(() => { if (TOUCH.moved <= 12) { TOUCH.fired = true; clearTimeout(TOUCH.tap); TOUCH.tap = 0; TOUCH.lastUp = 0; openW3w(at); } }, 400);
+  TOUCH.long = setTimeout(() => { if (TOUCH.moved <= 12) { TOUCH.fired = true; clearTimeout(TOUCH.tap); TOUCH.tap = 0; TOUCH.lastUp = 0; openCoords(at); } }, 400);
 });
 el('mapview').addEventListener('pointermove', e => { if (!MAP.drag) return; const dx = e.clientX - MAP.drag.x, dy = e.clientY - MAP.drag.y; TOUCH.moved += Math.abs(dx) + Math.abs(dy); if (dx || dy) { glideStop(); panMap(dx, dy); } MAP.drag = {x:e.clientX, y:e.clientY}; });
 el('mapview').addEventListener('pointerup', e => {
@@ -2273,21 +2273,20 @@ el('mapview').addEventListener('wheel', e => { e.preventDefault(); zoomMap(e.del
 el('mapIn').addEventListener('click', () => zoomMap(1));
 el('mapOut').addEventListener('click', () => zoomMap(-1));
 el('mapHome').addEventListener('click', () => { const p = position(); if (p.source) glideTo(p.lat, p.lon, 14); else mapHome(); });
-el('w3wClose').addEventListener('click', closeW3w);
-el('w3wCopy').addEventListener('click', () => { const t = W3W.words ? `///${W3W.words}` : `${W3W.lat.toFixed(5)}, ${W3W.lon.toFixed(5)}`; navigator.clipboard?.writeText(t).catch(() => {}); W3W.copied = t; el('w3wCopy').textContent = 'COPIÉ'; });
-el('w3wUse').addEventListener('click', () => { const lat = W3W.lat, lon = W3W.lon, words = W3W.words; closeW3w(); pointAt(lat, lon, words); });
+el('coordClose').addEventListener('click', closeCoords);
+el('coordCopy').addEventListener('click', () => { const t = copyText(CARD.lat, CARD.lon); navigator.clipboard?.writeText(t).catch(() => {}); CARD.copied = t; el('coordCopy').textContent = 'COPIÉ'; });
+el('coordUse').addEventListener('click', () => { const lat = CARD.lat, lon = CARD.lon; closeCoords(); pointAt(lat, lon); });
 new ResizeObserver(() => { if (active === 'map') sizeMap(); }).observe(el('mapview'));
 [MAP.cx, MAP.cy] = toPixel(MAP.home.lat, MAP.home.lon, MAP.z);
 window.core5Map = {view: () => ({...fromPixel(MAP.cx, MAP.cy, MAP.z), z: MAP.z, drawn: MAP.drawn}), pan: panMap, zoom: d => zoomMap(d), config: MAPCFG, open: openMapSheet,
-  position: () => ({...position(), locking: performance.now() - RET.start < 1400}), acquisition: () => ACQ.phase, w3w: () => ({open: el('w3wcard').classList.contains('open'), words: W3W.words, line: el('w3wLine').textContent, copied: W3W.copied}),
+  position: () => ({...position(), locking: performance.now() - RET.start < 1400}), acquisition: () => ACQ.phase, card: () => ({open: el('coordcard').classList.contains('open'), text: el('coordValue').textContent, copied: CARD.copied}),
   gps: (lat, lon) => { if (lat === null) POS.gps = null; else { const first = !POS.gps; POS.gps = {lat, lon}; positionChanged(first); } }, keys: () => Object.fromEntries(Object.entries(APIKEYS).map(([id, k]) => [id, {status: k.status, simulated: k.sim, last4: k.key.slice(-4)}]))};
-/* ---- Position, tactical reticle, what3words (as meshcore_map.c,
- * meshcore_map_reticle.c, meshcore_w3w.c). The mockup has no network: a
- * what3words answer is pretended, marked "(simulé)". ---- */
+/* ---- Position, tactical reticle, coordinates (as meshcore_map.c,
+ * meshcore_map_reticle.c, meshcore_geo.c). ---- */
 const POS = {gps:null, pointed:null, order:0, fixedOrder:0, pointedOrder:0, serial:0, last:''};
-const RET = {start:-1e9, serial:-1}, W3W = {lat:0, lon:0, words:'', copied:''};
+const RET = {start:-1e9, serial:-1}, CARD = {lat:0, lon:0, copied:''};
 function position() {
-  if (MAPCFG.gps && POS.gps) return {source:'gps', ...POS.gps, words:''};
+  if (MAPCFG.gps && POS.gps) return {source:'gps', ...POS.gps};
   const f = MAPCFG.fixed, p = POS.pointed;
   if (f && (!p || POS.fixedOrder >= POS.pointedOrder)) return {source:'fixed', ...f};
   if (p) return {source:'pointed', ...p};
@@ -2300,8 +2299,8 @@ function positionChanged(go) {
   if (el('mapsheet').classList.contains('open')) renderMapSheet();
   animateMap();
 }
-function pointAt(lat, lon, words) { POS.pointed = {lat, lon, words:words || ''}; POS.pointedOrder = ++POS.order; positionChanged(true); }
-function applyTap(at) { const g = fromPixel(at[0], at[1], MAP.z); if (position().source === 'gps') glideTo(g.lat, g.lon, 0); else pointAt(g.lat, g.lon, ''); }
+function pointAt(lat, lon) { POS.pointed = {lat, lon}; POS.pointedOrder = ++POS.order; positionChanged(true); }
+function applyTap(at) { const g = fromPixel(at[0], at[1], MAP.z); if (position().source === 'gps') glideTo(g.lat, g.lon, 0); else pointAt(g.lat, g.lon); }
 let glide = null;
 function glideStop() { if (glide) cancelAnimationFrame(glide.raf); glide = null; }
 function glideTo(lat, lon, zoom) {
@@ -2321,7 +2320,7 @@ let mapRaf = 0;
 function animateMap() {
   if (mapRaf || active !== 'map') return;
   const tick = () => { mapRaf = 0; drawMap(); const t = performance.now() - RET.start;
-    if (ACQ.phase || (position().source && (t < 1400 || (t - 900) % 2600 < 960)) || el('w3wcard').classList.contains('open')) mapRaf = requestAnimationFrame(tick); else if (position().source) mapRaf = setTimeout(() => { mapRaf = 0; animateMap(); }, 2600 - ((t - 900) % 2600)); };
+    if (ACQ.phase || (position().source && (t < 1400 || (t - 900) % 2600 < 960)) || el('coordcard').classList.contains('open')) mapRaf = requestAnimationFrame(tick); else if (position().source) mapRaf = setTimeout(() => { mapRaf = 0; animateMap(); }, 2600 - ((t - 900) % 2600)); };
   mapRaf = requestAnimationFrame(tick);
 }
 function geoText(lat, lon) { return `${Math.abs(lat).toFixed(4)} ${lat < 0 ? 'S' : 'N'}  ${Math.abs(lon).toFixed(4)} ${lon < 0 ? 'W' : 'E'}`; }
@@ -2333,8 +2332,8 @@ function brackets(g, x, y, d, len, a, colour, width) {
 }
 function drawMarks(g, w, h, left, top) {
   const screen = (lat, lon) => { const [px, py] = toPixel(lat, lon, MAP.z), n = worldSize(MAP.z); let dx = ((px - MAP.cx) % n + n) % n; if (dx > n / 2) dx -= n; return [w / 2 + dx, py - top]; };
-  if (el('w3wcard').classList.contains('open')) { const [x, y] = screen(W3W.lat, W3W.lon);
-    g.fillStyle = 'rgba(225,31,38,.14)'; g.fillRect(x - 12, y - 12, 24, 24); brackets(g, x, y, 12, 5, 0, '#e11f26', 2); g.fillStyle = '#f0e8ff'; g.fillRect(x - 2, y - 2, 4, 4); }
+  if (el('coordcard').classList.contains('open')) { const [x, y] = screen(CARD.lat, CARD.lon);
+    g.fillStyle = 'rgba(201,154,255,.16)'; g.fillRect(x - 12, y - 12, 24, 24); brackets(g, x, y, 12, 5, 0, '#e2ccff', 2); g.fillStyle = '#f0e8ff'; g.fillRect(x - 2, y - 2, 4, 4); }
   const p = position(); if (!p.source) return;
   const [x, y] = screen(p.lat, p.lon), t = performance.now() - RET.start, accent = p.source === 'gps' ? '#7fe0b0' : '#c99aff', tight = 20, e = 1 - (1 - Math.min(1, t / 550)) ** 3;
   if (t < 900) {
@@ -2358,15 +2357,13 @@ function drawMarks(g, w, h, left, top) {
   g.strokeStyle = accent; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.closePath(); g.stroke(); g.fillStyle = '#f0e8ff'; g.fillRect(x - 1, y - 1, 3, 3);
   const pt = t - 610; if (pt <= 0) return;
   const lines = [[{gps:'POSITION GPS', fixed:'POSITION FIXE', pointed:'POSITION POINTÉE'}[p.source], accent], [geoText(p.lat, p.lon), '#cbb8ea']];
-  if (p.words) lines.push([`///${p.words}`, '#f0e8ff']);
   g.font = '11px "IBM Plex Mono", Consolas, monospace'; const lh = 15, pw = Math.max(...lines.map(l => g.measureText(l[0]).width)), pad = 8;
   let px = x + 52, py = y - tight - 2, onLeft = false;
   if (px + pw + pad > w - 120) { if (x - 52 - pw - pad > 24) { px = x - 52 - pw; onLeft = true; } else { px = Math.max(24, Math.min(w - 120 - pw, x - pw / 2)); py = y + tight + 16; } }
   const fade = Math.min(1, pt / 160); g.globalAlpha = fade; g.fillStyle = 'rgba(5,4,10,.8)'; g.fillRect(px - pad, py - pad / 2, pw + 2 * pad, lines.length * lh + pad);
   g.fillStyle = accent; g.fillRect(onLeft ? px + pw + pad - 2 : px - pad, py - pad / 2, 2, lines.length * lh + pad); g.globalAlpha = 1;
   lines.forEach(([text, colour], i) => { const shown = typedPart(text, pt - 120 * i); if (!shown) return;
-    if (shown.startsWith('///')) { g.fillStyle = '#e11f26'; g.fillText('///', px, py + i * lh + 11); g.fillStyle = colour; g.fillText(shown.slice(3), px + g.measureText('///').width, py + i * lh + 11); }
-    else { g.fillStyle = colour; g.fillText(shown, px, py + i * lh + 11); } });
+    g.fillStyle = colour; g.fillText(shown, px, py + i * lh + 11); });
 }
 /* Acquisition sequence (meshcore_map_acquire.c), pretended: on the first
  * visit of the page and after a basemap change, 1.6 s of search then the
@@ -2403,63 +2400,64 @@ function drawAcquire(g, w, h) {
     if (i === 3 && shown === l) { const on = Math.min(24, Math.floor(t / 70)), pitch = bw / 24; for (let s = 0; s < 24; s++) { g.fillStyle = s < on ? '#c99aff' : '#2a2038'; g.fillRect(bx + s * pitch, by + 4 * lh + 6, pitch - 3, 6); } } });
   g.globalAlpha = 1;
 }
-/* The what3words card of a long press. */
-const W3W_WORDS = ['lampe', 'forme', 'ville', 'radar', 'nuage', 'piste', 'balise', 'vigie', 'canal', 'onde', 'relais', 'pylone', 'grue', 'phare', 'bois', 'quai'];
-function pretendWords(lat, lon) { const k = Math.floor((lat + 90) * 1e4) * 7919 + Math.floor((lon + 180) * 1e4) * 104729; return [0, 1, 2].map(i => W3W_WORDS[Math.abs((k >> (i * 4)) + i * 5) % W3W_WORDS.length]).join('.'); }
-function w3wRefusal() { return MAPCFG.strict ? 'hors ligne strict : aucune requête Internet' : !online() ? 'hors ligne : what3words demande une connexion Internet' : !APIKEYS.w3w.key ? 'clé what3words absente (Options > Carte > Clés API)' : null; }
-function openW3w(at) {
-  const g = fromPixel(at[0], at[1], MAP.z); Object.assign(W3W, {lat:g.lat, lon:g.lon, words:'', serial:(W3W.serial || 0) + 1});
-  const why = w3wRefusal(), serial = W3W.serial, card = el('w3wcard'), words = el('w3wWords');
-  words.classList.remove('ok'); words.querySelector('span').textContent = why ? 'adresse indisponible' : 'recherche…';
-  el('w3wLine').textContent = `${geoText(g.lat, g.lon)}  •  ${why || 'demande envoyée à what3words'}`;
-  el('w3wCopy').textContent = 'COPIER'; el('w3wUse').hidden = position().source === 'gps';
-  card.classList.add('open'); animateMap();
-  if (!why) setTimeout(() => { if (W3W.serial !== serial || !card.classList.contains('open')) return;
-    W3W.words = pretendWords(g.lat, g.lon); words.classList.add('ok'); words.querySelector('span').textContent = W3W.words;
-    el('w3wLine').textContent = `${geoText(g.lat, g.lon)}  •  maquette sans réseau : adresse simulée`; drawMap(); }, 600);
+/* The coordinates card of a long press: "44.49850 N, 0.16600 E", what
+ * COPIER copies and the fixed position reads back. */
+function copyText(lat, lon) { return `${Math.abs(lat).toFixed(5)} ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(5)} ${lon < 0 ? 'W' : 'E'}`; }
+function openCoords(at) {
+  const g = fromPixel(at[0], at[1], MAP.z); Object.assign(CARD, {lat:g.lat, lon:g.lon});
+  el('coordValue').textContent = copyText(g.lat, g.lon);
+  el('coordCopy').textContent = 'COPIER'; el('coordUse').hidden = position().source === 'gps';
+  el('coordcard').classList.add('open'); animateMap();
 }
-function closeW3w() { el('w3wcard').classList.remove('open'); W3W.serial = (W3W.serial || 0) + 1; drawMap(); }
+function closeCoords() { el('coordcard').classList.remove('open'); drawMap(); }
 /* Options > Carte > POSITION. */
-const POSEDIT = {open:false, error:'', busy:false};
+const POSEDIT = {open:false, error:''};
+/* As meshcore_geo_parse(): "44.49850 N, 0.16600 E", "44.4985, 0.166",
+ * "44,4985; 0,166", "44,4985 0,166", "N 44.4985 E 0.166", "33.5 S 70.25 W". */
 function parsePoint(text) {
-  const t = text.trim(), semi = t.includes(';'); let parts;
-  if (semi) parts = t.split(';').map(x => x.trim().replace(',', '.'));
-  else if (/^\S+,\S+\s+\S+,\S+$/.test(t) && !t.includes('.')) parts = t.split(/\s+/).map(x => x.replace(',', '.'));
-  else parts = t.split(/[\s,]+/).filter(Boolean);
-  if (parts.length !== 2 || !parts.every(x => /^[-+]?\d+(\.\d+)?$/.test(x))) return null;
-  const [lat, lon] = parts.map(Number); return Math.abs(lat) <= 85.0511 && Math.abs(lon) <= 180 ? {lat, lon} : null;
-}
-function normWords(text) {
-  let t = text.trim().replace(/^https?:\/\//i, '').replace(/^(www\.)?(what3words\.com|w3w\.co)\//i, '').replace(/^\/+/, '');
-  const w = t.split(/\s*[.。｡．]\s*|\s+/); return w.length === 3 && w.every(x => /^\p{L}{1,32}$/u.test(x)) ? w.map(x => x.toLowerCase()).join('.') : null;
+  const t = text.toUpperCase().replace(/°/g, ' ');
+  if (/[^0-9.,;+\-NSEWO \t]/.test(t)) return null;
+  const dot = t.includes('.'), semi = t.includes(';');
+  const comma = semi ? !dot : !dot && t.trim().split(/\s+/).filter(x => /^[+\-\d]/.test(x)).length === 2;
+  const items = []; let pending = '', last = false;
+  const re = /\s+|;|,|([NSEWO])(?![A-Z])|([+\-]?\d+(?:[.,]\d+)?)|(.)/g; let m;
+  while ((m = re.exec(t))) {
+    if (m[3] !== undefined) return null;
+    if (m[1]) { const h = m[1] === 'O' ? 'W' : m[1]; if (last && items.length && !items.at(-1).h && !pending) items.at(-1).h = h; else if (!pending) pending = h; else return null; last = false; continue; }
+    if (m[2]) { if (m[2].includes(',') && !comma) { const [a, b2] = m[2].split(','); items.push({v:+a, h:pending, s:/^[+\-]/.test(a)}); pending = ''; items.push({v:+b2, h:'', s:false}); last = true; continue; }
+      items.push({v:+m[2].replace(',', '.'), h:pending, s:/^[+\-]/.test(m[2])}); pending = ''; last = true; continue; }
+  }
+  if (items.length !== 2 || pending) return null;
+  let [la, lo] = items; const ns = x => x.h === 'N' || x.h === 'S';
+  if (la.h && lo.h) { if (ns(la) === ns(lo)) return null; if (ns(lo)) [la, lo] = [lo, la]; }
+  else if ((la.h && !ns(la)) || (lo.h && ns(lo))) return null;
+  let lat = la.v, lon = lo.v;
+  if (la.h) { if (la.s && lat < 0) return null; lat = la.h === 'S' ? -Math.abs(lat) : Math.abs(lat); }
+  if (lo.h) { if (lo.s && lon < 0) return null; lon = lo.h === 'W' ? -Math.abs(lon) : Math.abs(lon); }
+  return Math.abs(lat) <= 85.0511 && Math.abs(lon) <= 180 ? {lat, lon} : null;
 }
 function positionHtml() {
   const p = position(), f = MAPCFG.fixed;
   const gpsNote = !MAPCFG.gps ? 'GPS désactivé : ta position est la position fixe ci-dessous, ou un point touché sur la carte (le plus récent des deux).'
     : POS.gps ? `GPS actif : position reçue (${geoText(POS.gps.lat, POS.gps.lon)}). Elle passe avant la position fixe.`
     : 'GPS actif, aucune position reçue (module absent ou pas encore de fix) : en attendant, la position fixe ou un point touché sur la carte sert de position.';
-  const fixedText = f ? (f.words ? `///${f.words}  •  ${geoText(f.lat, f.lon)}` : geoText(f.lat, f.lon)) + (f.simulated ? '  •  maquette sans réseau : position simulée au centre de la carte' : '') : 'Aucune position fixe.';
-  const why = w3wRefusal();
+  const fixedText = f ? copyText(f.lat, f.lon) : 'Aucune position fixe.';
   return `<h4>POSITION</h4><label class="maprow"><input type="checkbox" class="mswitch" id="mapGps"${MAPCFG.gps ? ' checked' : ''}>GPS : utiliser le module GPS quand il y en a un</label><div class="note">${gpsNote}</div>` +
-    (POSEDIT.open ? `<div class="maprow"><b style="min-width:0">Position fixe</b></div><div class="maprow"><input id="posField" type="text" autocomplete="off" spellcheck="false" placeholder="///mot.mot.mot ou 48.8566, 2.3522" value="${f ? (f.words ? '///' + f.words : f.lat.toFixed(5) + ', ' + f.lon.toFixed(5)) : ''}" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
-      `<div class="note" style="color:${POSEDIT.error ? '#ff8fb5' : ''}">${POSEDIT.error || (POSEDIT.busy ? 'Recherche what3words…' : why ? `what3words indisponible (${why}). Les coordonnées décimales marchent sans connexion : 48.8566, 2.3522.` : '///mot.mot.mot : adresse what3words, retrouvée en ligne (100 conversions par mois sur l’offre gratuite). Ou des coordonnées : 48.8566, 2.3522.')}</div>` +
-      `<div class="maprow"><button type="button" class="chbtn" data-pos="cancel">ANNULER</button><button type="button" class="chbtn primary" data-pos="save"${POSEDIT.busy ? ' disabled' : ''}>ENREGISTRER</button></div>`
+    (POSEDIT.open ? `<div class="maprow"><b style="min-width:0">Position fixe</b></div><div class="maprow"><input id="posField" type="text" autocomplete="off" spellcheck="false" placeholder="44.49850 N, 0.16600 E" value="${f ? copyText(f.lat, f.lon) : ''}" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
+      `<div class="note" style="color:${POSEDIT.error ? '#ff8fb5' : ''}">${POSEDIT.error || 'Colle les coordonnées copiées d’un appui long sur la carte, ou tape-les : 44.49850 N, 0.16600 E ou 44.4985, 0.166 (latitude puis longitude ; S et W pour le sud et l’ouest). Aucune connexion nécessaire.'}</div>` +
+      `<div class="maprow"><button type="button" class="chbtn" data-pos="cancel">ANNULER</button><button type="button" class="chbtn primary" data-pos="save">ENREGISTRER</button></div>`
     : `<div class="maprow">Position fixe <button type="button" class="chbtn primary" data-pos="edit">${f ? 'MODIFIER' : 'SAISIR'}</button>${f ? '<button type="button" class="chbtn" data-pos="clear">EFFACER</button>' : ''}</div><div class="line">${fixedText}</div>`) +
-    `<div class="note">Sur la carte : une touche recentre ; sans position GPS, elle pointe aussi ta position et le viseur s’y verrouille. Un appui long donne l’adresse what3words du lieu (connexion et clé what3words). Ta position reste sur l’appareil : rien n’est envoyé sur le réseau maillé.</div>`;
+    `<div class="note">Sur la carte : une touche recentre ; sans position GPS, elle pointe aussi ta position et le viseur s’y verrouille. Un appui long donne les coordonnées du lieu, à copier puis coller ici. Ta position reste sur l’appareil : rien n’est envoyé sur le réseau maillé.</div>`;
 }
-function setFixed(lat, lon, words) { MAPCFG.fixed = {lat, lon, words:words || ''}; POS.fixedOrder = ++POS.order; POSEDIT.open = false; POSEDIT.error = ''; positionChanged(true); mapChanged(); }
+function setFixed(lat, lon) { MAPCFG.fixed = {lat, lon}; POS.fixedOrder = ++POS.order; POSEDIT.open = false; POSEDIT.error = ''; positionChanged(true); mapChanged(); }
 function positionAction(a) {
   if (a === 'edit') { POSEDIT.open = true; POSEDIT.error = ''; }
   else if (a === 'cancel') POSEDIT.open = false;
   else if (a === 'clear') { MAPCFG.fixed = null; positionChanged(false); }
   else if (a === 'save') {
-    const v = el('posField').value, pt = parsePoint(v), words = pt ? null : normWords(v);
-    if (pt) return setFixed(pt.lat, pt.lon, '');
-    if (!words) POSEDIT.error = 'Format : ///mot.mot.mot (what3words) ou 48.8566, 2.3522 (latitude, longitude).';
-    else if (MAPCFG.fixed && MAPCFG.fixed.words === words) POSEDIT.open = false;
-    else if (w3wRefusal()) POSEDIT.error = `what3words : ${w3wRefusal()}. Les coordonnées décimales marchent sans connexion.`;
-    else { POSEDIT.busy = true; POSEDIT.error = ''; renderMapSheet();
-      return setTimeout(() => { POSEDIT.busy = false; const c = fromPixel(MAP.cx, MAP.cy, MAP.z); setFixed(c.lat, c.lon, words); MAPCFG.fixed.simulated = true; renderMapSheet(); }, 600); }
+    const pt = parsePoint(el('posField').value);
+    if (pt) return setFixed(pt.lat, pt.lon);
+    POSEDIT.error = 'Coordonnées illisibles. Exemple : 44.49850 N, 0.16600 E (latitude puis longitude).';
   }
   renderMapSheet();
   if (POSEDIT.open) el('posField')?.focus();
@@ -2960,7 +2958,7 @@ fieldifyAll();
 /* Sheets, menus and editors: one rule everywhere (as meshcore_overlay.c).
  * A page change closes everything; Escape closes the topmost; a typed key or
  * password asks "Abandonner la saisie ?" first. */
-function closeOverlays() { if (el('w3wcard').classList.contains('open')) { closeW3w(); return; } closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet(); closeMapSheet(); closeWifiSheet(); }
+function closeOverlays() { if (el('coordcard').classList.contains('open')) { closeCoords(); return; } closeMenu(); closeConvMenu(); closeAdvMenu(); hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet(); closeMapSheet(); closeWifiSheet(); }
 function typedText() { return (KEYEDIT.id && el('keyField')?.value) || (WIFI.edit && el('wifiPass')?.value) || (POSEDIT.open && el('posField') && el('posField').value !== el('posField').defaultValue) ? true : false; }
 function dropAsk() { el('discard')?.remove(); }
 function askThen(action) {
@@ -3428,7 +3426,7 @@ function show(page) {
   hideShare(); closeScanner(); closeChannelSheet(); closeNameSheet(); closeNode();
   workspace.classList.toggle('mapmode', page === 'map');
   if (page === 'map') { requestAnimationFrame(sizeMap); if (!ACQ.done) { ACQ.done = true; startAcquire(); } else if (position().source) animateMap(); }
-  else closeW3w();
+  else closeCoords();
   const cards = el('cards');
   cards.style.setProperty('--count', cardsData.length);
   cards.innerHTML = cardsData.map(([label, value, unit], i) =>

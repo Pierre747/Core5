@@ -222,7 +222,7 @@ chaîne CORE5 sans microSD. `--save` écrit l'image dans
   (latitudes et longitudes) reste seul. Le graticule est toujours tracé
   au-dessus des tuiles, comme sur une carte militaire.
 - **Aucun viseur permanent** au centre. Le **viseur tactique** n'apparaît que
-  lorsqu'une position est connue (voir *Position, viseur et what3words*).
+  lorsqu'une position est connue (voir *Position, viseur et coordonnées*).
 - **Échelle** (1, 2 ou 5 × 10ⁿ m).
 - **Séquence d'acquisition** pendant que les tuiles arrivent, quand plus de
   la moitié de la vue manque (et après un changement de fond) : réticule qui
@@ -241,14 +241,14 @@ chaîne CORE5 sans microSD. `--save` écrit l'image dans
   contient pas ce glyphe.
 - **Commandes** : glisser pour déplacer ; **+ / −** ou double toucher pour
   zoomer ; un toucher recentre (voir ci-dessous) ; un appui long donne
-  l'adresse what3words ; ⌖ revient sur ta position (sinon au centre de
+  les coordonnées du lieu ; ⌖ revient sur ta position (sinon au centre de
   départ).
 
 Le centre de départ est la **capitale du pays de la langue de l'interface**
 (Paris en français), en attendant le GPS M003-V21 ou une position saisie.
 **Une position par défaut n'est jamais annoncée sur le réseau.**
 
-### Position, viseur et what3words
+### Position, viseur et coordonnées
 
 **D'où vient ta position** (`meshcore_map_position()`), par priorité :
 
@@ -256,8 +256,7 @@ Le centre de départ est la **capitale du pays de la langue de l'interface**
    POSITION > GPS** est activé (activé par défaut). Sa première position
    recentre la carte ; les suivantes déplacent le viseur sans bouger la vue.
 2. Sinon la **plus récente** de :
-   - la **position fixe** saisie dans Options (adresse what3words ou
-     coordonnées décimales) ;
+   - la **position fixe** saisie ou collée dans Options (coordonnées) ;
    - la **position pointée** : un toucher sur la carte (session seulement).
 
 Tant qu'aucune n'existe, **il n'y a pas de viseur**. Ta position reste sur
@@ -274,45 +273,29 @@ MeshCore est inchangée).
   arrivent de loin en tournant pendant qu'un anneau pointillé se referme et
   que de longs traits convergent ; claquement (éclair, onde, rebond) ; puis
   une plaque tape la source (POSITION GPS en vert, POSITION FIXE, POSITION
-  POINTÉE), les coordonnées et l'adresse ///what3words si elle est connue.
+  POINTÉE) et les coordonnées.
   Ensuite il reste fixe avec une pulsation lente toutes les 2,6 s. Seule la
   petite zone autour du viseur est redessinée, pendant le verrouillage et
   les pulsations. Sur 320 × 480, la plaque passe sous le viseur si la place
   manque à droite et à gauche.
-- **Appui long** (0,4 s, doigt immobile) : un carré rouge marque le point et
-  une carte s'ouvre : ///adresse, lieu le plus proche, coordonnées.
-  **COPIER** copie l'adresse (ou les coordonnées sans adresse) ;
+- **Appui long** (0,4 s, doigt immobile) : un carré marque le point et une
+  fiche s'ouvre avec ses coordonnées WGS84, par exemple
+  `44.49850 N, 0.16600 E` (5 décimales, environ 1 m). **COPIER** les met
+  dans le presse-papiers, prêtes à coller dans la position fixe des Options ;
   **POSITIONNER ICI** en fait ta position pointée (masqué quand le GPS a la
-  main). Sans connexion, sans clé ou en hors ligne strict, la carte donne
-  les coordonnées et dit pourquoi il n'y a pas d'adresse. Elle se ferme par
-  ✕, Échap, un toucher à côté ou un changement d'onglet.
+  main). Aucune connexion, aucun service extérieur. La fiche se ferme par ✕,
+  Échap, un toucher à côté ou un changement d'onglet.
 
 **Options > Carte > POSITION** :
 - **GPS** : interrupteur. La note dit si une position est reçue.
 - **Position fixe** : **SAISIR / MODIFIER** ouvre l'éditeur (champ non
-  sensible : copier-coller libre). Accepté :
-  - `///mot.mot.mot` (aussi `mot.mot.mot`, `Mot Mot Mot`, un lien
-    `w3w.co/…`) : retrouvée **en ligne** avec la clé what3words ;
-  - `48.8566, 2.3522`, `48.8566 2.3522`, `48,8566; 2,3522` ou
-    `48,8566 2,3522` (latitude puis longitude) : **sans connexion**.
-  Une adresse inconnue ou une erreur s'affiche dans l'éditeur, qui reste
-  ouvert. **EFFACER** retire la position fixe.
-
-**what3words** (`src/app/meshcore_w3w.c`), conditions vérifiées en décembre
-2026 :
-- **Clé personnelle** (8 caractères), dans **Clés API** avec les mêmes règles
-  que les autres : RAM seulement dans le simulateur, NVS chiffrée sur la
-  Tab5, jamais dans un journal ni sur la microSD.
-- **Mots → position** (`convert-to-coordinates`, la position fixe) : compté,
-  **100 conversions par mois** sur l'offre gratuite. CORE5 ne redemande pas
-  une adresse inchangée.
-- **Position → mots** (`convert-to-3wa`, l'appui long et **VÉRIFIER**) :
-  usage raisonnable.
-- Requêtes HTTPS vers `api.what3words.com`, en français, une à la fois dans
-  un fil dédié qui ne bloque jamais l'écran. Toute réponse est vérifiée :
-  mots relus comme une saisie, coordonnées dans les bornes, noms de lieux
-  sans caractère de contrôle. Les réponses ne sont pas stockées, sauf la
-  position fixe que tu choisis.
+  sensible : copier-coller libre, Ctrl+V ou icône de collage). Accepté
+  (`meshcore_geo_parse()`), latitude d'abord sauf si les lettres disent le
+  contraire : `44.49850 N, 0.16600 E` (ce que copie l'appui long),
+  `44.4985, 0.166`, `44.4985 0.166`, `44,4985; 0,166`, `44,4985 0,166`,
+  `N 44.4985 E 0.166`, `33.5 S 70.25 W` (S, W ou O pour le sud et
+  l'ouest), avec ou sans `°`. Des coordonnées illisibles s'affichent dans
+  l'éditeur, qui reste ouvert. **EFFACER** retire la position fixe.
 
 ### Fournisseurs et conditions
 
@@ -367,13 +350,13 @@ Sources :
 
 ### Clés API
 
-Dans **Options > Carte > Clés API**, pour CARTO, Geoapify et what3words :
+Dans **Options > Carte > Clés API**, pour CARTO et pour Geoapify :
 
 - **SAISIR** puis **MODIFIER** ouvrent un éditeur au clavier CORE5. Le
   champ est masqué ; l’œil à droite du champ le montre pendant la frappe.
   La clé peut être collée (Ctrl+V ou icône de collage), jamais copiée. Une
   nouvelle clé se tape en entier : le champ n'est jamais prérempli.
-- **Format accepté** : 16 à 256 caractères (8 au moins pour what3words),
+- **Format accepté** : 16 à 256 caractères,
   lettres, chiffres, point, tiret et soulignement. Les espaces autour sont
   retirés.
 - Une clé enregistrée n'apparaît que par ses **quatre derniers caractères**
@@ -811,7 +794,7 @@ CORE5 chain without a microSD. Exit code 0 when all is well.
   (latitude and longitude lines) is left on its own. The graticule is always
   drawn over the tiles, as on a military map.
 - **No permanent reticle** at the centre. The **tactical reticle** shows
-  only once a position is known (see *Position, reticle and what3words*).
+  only once a position is known (see *Position, reticle and coordinates*).
 - **Scale bar** (1, 2 or 5 × 10ⁿ m).
 - **Acquisition sequence** while tiles arrive, when more than half of the
   view is missing (and after a basemap change): a reticle hunting then
@@ -827,14 +810,14 @@ CORE5 chain without a microSD. Exit code 0 when all is well.
 - **Attribution** of the basemap, always visible while its tiles are shown.
   It is never cut. "©" shows as "(c)" until the font has the glyph.
 - **Controls**: drag to move; **+ / −** or double tap to zoom; a tap
-  recentres (see below); a long press gives the what3words address; ⌖ goes
+  recentres (see below); a long press gives the coordinates of the place; ⌖ goes
   back to your position (else to the starting centre).
 
 The map starts on the **capital of the interface language's country** (Paris
 in French) until the M003-V21 GPS or a position you enter takes over.
 **A default position is never announced on the mesh.**
 
-### Position, reticle and what3words
+### Position, reticle and coordinates
 
 **Where your position comes from** (`meshcore_map_position()`), by priority:
 
@@ -842,8 +825,7 @@ in French) until the M003-V21 GPS or a position you enter takes over.
    is on (on by default). The first fix recentres the map; later ones move
    the reticle without moving the view.
 2. Otherwise the **latest** of:
-   - the **fixed position** typed in Options (what3words address or decimal
-     coordinates);
+   - the **fixed position** typed or pasted in Options (coordinates);
    - the **pointed position**: a tap on the map (session only).
 
 While there is none, **there is no reticle**. Your position stays on the
@@ -857,43 +839,28 @@ device: **nothing is sent on the mesh** (MeshCore compatibility unchanged).
 - **Tactical reticle** (`src/ui/meshcore_map_reticle.c`): four brackets come
   in from far away, turning, while a dashed ring closes and long hairlines
   converge; snap (flash, burst, bounce); then a plate types the source
-  (POSITION GPS in green, POSITION FIXE, POSITION POINTÉE), the coordinates
-  and the ///what3words address when known. Then it stays still with a slow
+  (POSITION GPS in green, POSITION FIXE, POSITION POINTÉE) and the
+  coordinates. Then it stays still with a slow
   pulse every 2.6 s. Only the small area around it is redrawn, during the
   lock-on and the pulses. At 320 × 480 the plate goes under the reticle when
   there is no room on either side.
-- **Long press** (0.4 s, finger still): a red square marks the point and a
-  card opens: ///address, nearest place, coordinates. **COPIER** copies the
-  address (or the coordinates without one); **POSITIONNER ICI** makes it your
-  pointed position (hidden while the GPS leads). Offline, without a key or in
-  strict offline mode, the card gives the coordinates and says why there is
-  no address. ✕, Escape, a tap beside it or a page change closes it.
+- **Long press** (0.4 s, finger still): a square marks the point and a card
+  opens with its WGS84 coordinates, e.g. `44.49850 N, 0.16600 E` (5
+  decimals, about 1 m). **COPIER** puts them in the clipboard, ready to paste
+  as the fixed position in Options; **POSITIONNER ICI** makes it your pointed
+  position (hidden while the GPS leads). No connection, no outside service.
+  ✕, Escape, a tap beside it or a page change closes it.
 
 **Options > Carte > POSITION**:
 - **GPS**: switch. The note says whether a fix is received.
 - **Fixed position**: **SAISIR / MODIFIER** opens the editor (not a
-  sensitive field: copy and paste freely). Accepted:
-  - `///word.word.word` (also `word.word.word`, `Word Word Word`, a
-    `w3w.co/…` link): looked up **online** with the what3words key;
-  - `48.8566, 2.3522`, `48.8566 2.3522`, `48,8566; 2,3522` or
-    `48,8566 2,3522` (latitude first): **no connection needed**.
-  An unknown address or an error shows in the editor, which stays open.
-  **EFFACER** removes the fixed position.
-
-**what3words** (`src/app/meshcore_w3w.c`), terms checked in December 2026:
-- **Personal key** (8 characters), in **Clés API** with the same rules as the
-  others: RAM only in the simulator, encrypted NVS on the Tab5, never in a
-  log or on the microSD.
-- **Words → position** (`convert-to-coordinates`, the fixed position):
-  counted, **100 a month** on the free plan. CORE5 never asks again for an
-  unchanged address.
-- **Position → words** (`convert-to-3wa`, the long press and **VÉRIFIER**):
-  fair use.
-- HTTPS requests to `api.what3words.com`, in French, one at a time on a
-  worker thread that never blocks the screen. Every answer is checked: words
-  read again like typed ones, coordinates in range, place names without
-  control characters. Answers are not stored, except the fixed position you
-  choose.
+  sensitive field: copy and paste freely, Ctrl+V or the paste icon).
+  Accepted (`meshcore_geo_parse()`), latitude first unless the letters say
+  otherwise: `44.49850 N, 0.16600 E` (what the long press copies),
+  `44.4985, 0.166`, `44.4985 0.166`, `44,4985; 0,166`, `44,4985 0,166`,
+  `N 44.4985 E 0.166`, `33.5 S 70.25 W` (S, W or O for south and west), with
+  or without `°`. Unreadable coordinates show in the editor, which stays
+  open. **EFFACER** removes the fixed position.
 
 ### Providers and terms
 
@@ -947,13 +914,13 @@ Sources:
 
 ### API keys
 
-In **Options > Carte > Clés API**, for CARTO, Geoapify and what3words:
+In **Options > Carte > Clés API**, for CARTO and Geoapify:
 
 - **SAISIR**, then **MODIFIER**, open an editor with the CORE5 keyboard.
   The field is masked; the eye on the right of the field shows it while
   typing. The key can be pasted (Ctrl+V or the paste icon), never copied. A
   new key is typed whole: the field is never prefilled.
-- **Accepted format**: 16 to 256 characters (at least 8 for what3words),
+- **Accepted format**: 16 to 256 characters,
   letters, digits, dot, dash and underscore. Spaces around it are removed.
 - A saved key shows only its **last four characters**. **AFFICHER** shows
   it whole for 10 seconds, then it masks itself; closing the sheet masks it
