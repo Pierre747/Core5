@@ -98,6 +98,18 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       (priorités des tâches, consommation de la batterie).
 - [ ] Préchargement GPS avec le M003-V21 (jamais depuis une position par
       défaut).
+- [ ] Séquence d'acquisition de la Carte (réticule, lignes tapées) : fluide
+      sur l'écran de la Tab5 (redessin complet de la carte à 25 images/s
+      tant qu'elle dure), sans ralentir MeshCore.
+- [ ] Viseur tactique : verrouillage et pulsation fluides (seule la zone du
+      viseur est redessinée) ; toucher du doigt (tolérance 12 px, attente du
+      double toucher 0,35 s) et appui long (0,4 s) confortables ; GPS M003-V21
+      relié à `meshcore_map_set_position(…, true)` et à
+      `meshcore_map_gps_lost()`.
+- [ ] what3words sur la Tab5 : clé dans la NVS chiffrée (`w3w`), requêtes
+      `api.what3words.com` par `meshcore_http_esp.c` (certificat, heure),
+      appui long hors ligne puis en ligne, position fixe ///mot.mot.mot
+      (100 conversions par mois sur l'offre gratuite).
 - [ ] Fiche d'un nœud : `CMD_SEND_STATUS_REQ` vers un répéteur (réponse
       RepeaterStats décodée : batterie, temps de service, paquets, bruit) et
       `CMD_SEND_TELEMETRY_REQ` vers un capteur (LPP : température, humidité,

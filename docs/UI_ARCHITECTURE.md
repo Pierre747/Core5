@@ -12,7 +12,10 @@ ou BLE n’est implémentée. La Carte et les fonctions matérielles sont indisp
 | `meshcore_navigation.c/.h` | Cinq onglets natifs LVGL, sélection et synchronisation de visibilité de l’Accueil |
 | `meshcore_home.c/.h` | Assemblage de l’en-tête, du radar, des informations simulées et du pied de page |
 | `meshcore_radar.c/.h` | Dessin, données illustratives bornées, balayage, timer et diagnostic d’état |
-| `meshcore_map.c/.h` | Emplacement cartographique, grille discrète et indication « À venir » |
+| `meshcore_map.c/.h` | Carte : tuiles, graticule, notes, position (GPS, fixe, pointée), toucher, appui long et carte what3words |
+| `meshcore_map_acquire.c/.h` | Séquence d'acquisition tactique pendant l'arrivée des tuiles |
+| `meshcore_map_reticle.c/.h` | Viseur tactique de la position (verrouillage, pulsation, plaque) et carré what3words |
+| `meshcore_map_draw.c/.h` | Petites primitives de dessin partagées par la séquence et le viseur |
 | `meshcore_settings.c/.h` | Section Réseau et quatre rubriques non interactives de préparation du module C6L |
 | `meshcore_ui_common.c/.h` | Création contrôlée des surfaces, panneaux et libellés |
 | `meshcore_typography.c/.h` | Sélection centralisée des polices existantes, sans nouvelle ressource |
@@ -261,7 +264,10 @@ si une allocation interne à un constructeur LVGL échoue avant son retour.
   Échap, fermeture à chaque changement de page), clé saisie au clavier puis
   changement de page avec confirmation (Échap, CONTINUER, ABANDONNER, champ effacé,
   focus rendu), historique de conversation, feuille de canal, QR de Contacts,
-  zoom de la carte à la molette, Tab, 60 changements de page rapides, aucune
+  zoom de la carte à la molette, toucher de la carte (glissement jamais pris pour un
+  toucher, attente du double toucher, position pointée et viseur, double toucher qui
+  zoome sans pointer), appui long et carte what3words (COPIER, toucher à côté, Échap,
+  POSITIONNER ICI, fermeture au changement de page), Tab, 60 changements de page rapides, aucune
   interception invisible des appuis, `lv_mem_test()`. Champs : Ctrl+A/C/X/V,
   Ctrl+Inser, Maj+Inser, Maj+Suppr, Maj+flèches, Début/Fin, Retour arrière sur une
   sélection, sélection au glissement, icône de collage, collage nettoyé dans une clé,
