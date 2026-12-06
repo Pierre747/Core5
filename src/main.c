@@ -30,6 +30,8 @@
 #include "ui/meshcore_sim_driver.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_map.h"
+#include "ui/meshcore_connectivity.h"
+#include "app/meshcore_net_probe.h"
 #ifdef MESHCORE_HAVE_OPENSSL
 #include "platform/posix/meshcore_http_openssl.h"
 #endif
@@ -102,7 +104,26 @@ int main(int argc, char **argv)
     meshcore_key_backend_t ram = meshcore_keys_memory_backend(&key_memory);
     meshcore_keys_init(&keys, &ram, !real);
     meshcore_map_set_keys(&keys);
-    meshcore_map_set_network(real); /* the Wi-Fi manager refines this */
+    /* Wi-Fi: pretend networks; "Core5-Atelier" is remembered so the
+     * simulator joins it at start. Internet is the computer's, checked for
+     * real when OpenSSL is there (else assumed). Passwords in RAM only. */
+    static meshcore_wifi_sim_t wifi_sim;
+    static meshcore_wifi_memory_t wifi_memory;
+    static meshcore_wifi_t wifi;
+    meshcore_wifi_backend_t wifi_backend = meshcore_wifi_sim_backend(&wifi_sim);
+    meshcore_wifi_store_t wifi_store = meshcore_wifi_memory_store(&wifi_memory);
+    wifi_store.save(wifi_store.context, 0, "Core5-Atelier", MESHCORE_WIFI_SIM_PASSWORD);
+#ifdef MESHCORE_HAVE_OPENSSL
+    static meshcore_net_probe_t probe;
+    meshcore_wifi_probe_t probe_interface;
+    bool has_probe = real && meshcore_net_probe_init(&probe, &transport);
+    if(has_probe) probe_interface = meshcore_net_probe_interface(&probe);
+    meshcore_wifi_init(&wifi, &wifi_backend, &wifi_store, has_probe ? &probe_interface : NULL);
+#else
+    meshcore_wifi_init(&wifi, &wifi_backend, &wifi_store, NULL);
+#endif
+    meshcore_wifi_enable(&wifi, true);
+    meshcore_connectivity_start(&wifi, NULL); /* the model comes below */
   }
   lv_obj_t * navigation = meshcore_navigation_create(lv_screen_active());
   if(navigation == NULL) {
@@ -126,6 +147,7 @@ int main(int argc, char **argv)
     lv_deinit();
     return EXIT_FAILURE;
   }
+  meshcore_connectivity_set_model(&model); /* status bar: the real Wi-Fi state */
   /* Align minute changes with the host clock. */
   if(local != NULL) meshcore_sim_advance(&sim, (uint32_t)local->tm_sec * 1000U);
   /* F2: lost acknowledgements for direct messages, to try "Renvoyer".

@@ -307,11 +307,29 @@ bool meshcore_model_set_device(meshcore_model_t *m, const meshcore_device_status
     if (!writable(m) || !meshcore_model_device_valid(device))
         return false;
     meshcore_device_status_t next = normalized(device);
+    if (m->wifi_owned) {
+        next.wifi = m->own_wifi;
+        next.has_wifi_rssi = m->own_has_rssi;
+        next.wifi_rssi_dbm = m->own_rssi;
+        next = normalized(&next);
+    }
     if (!same_device(&m->device, &next)) {
         m->device = next;
         notify(m);
     }
     return true;
+}
+
+bool meshcore_model_set_wifi(meshcore_model_t *m, meshcore_wifi_state_t wifi, bool has_rssi, int8_t rssi)
+{
+    if (!writable(m) || (unsigned int)wifi > (unsigned int)MESHCORE_WIFI_CONNECTED || rssi > 0)
+        return false;
+    m->wifi_owned = true;
+    m->own_wifi = wifi;
+    m->own_has_rssi = has_rssi && wifi == MESHCORE_WIFI_CONNECTED;
+    m->own_rssi = rssi;
+    meshcore_device_status_t d = m->device;
+    return meshcore_model_set_device(m, &d);
 }
 
 bool meshcore_model_set_link(meshcore_model_t *m, meshcore_link_state_t link, uint32_t now_ms)

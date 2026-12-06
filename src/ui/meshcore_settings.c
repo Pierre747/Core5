@@ -1,6 +1,7 @@
 #include "meshcore_settings.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_map_settings.h"
+#include "meshcore_wifi_settings.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
@@ -8,7 +9,7 @@
 #include <string.h>
 
 typedef struct {
-    lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *map;
+    lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *map, *wifi;
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
     meshcore_model_t *model; /* borrowed */
     bool compact, waiting, failed, renamed;
@@ -371,6 +372,7 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
     lv_obj_set_style_pad_row(s->frame, s->compact ? 3 : 10, 0);
     lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
     if (!meshcore_ui_scroller(s->frame) || !build_identity(s, small) ||
+        (s->wifi = meshcore_wifi_settings_create(s->frame, workspace)) == NULL ||
         (s->map = meshcore_map_settings_create(s->frame, workspace)) == NULL || !build_network(s, small) ||
         !build_sheet(s))
         goto fail;
@@ -432,6 +434,7 @@ void meshcore_settings_update(lv_obj_t *settings)
         lv_label_set_text(s->note, note);
     refresh_sheet(s);
     meshcore_map_settings_update(s->map);
+    meshcore_wifi_settings_update(s->wifi);
 }
 
 void meshcore_settings_dismiss(lv_obj_t *settings)
@@ -440,7 +443,14 @@ void meshcore_settings_dismiss(lv_obj_t *settings)
     if (s != NULL) {
         close_sheet(s);
         meshcore_map_settings_dismiss(s->map);
+        meshcore_wifi_settings_dismiss(s->wifi);
     }
+}
+
+lv_obj_t *meshcore_settings_wifi(lv_obj_t *settings)
+{
+    settings_t *s = state(settings);
+    return s ? s->wifi : NULL;
 }
 
 lv_obj_t *meshcore_settings_map(lv_obj_t *settings)

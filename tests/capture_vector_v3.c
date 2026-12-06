@@ -6,6 +6,8 @@
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_settings.h"
 #include "ui/meshcore_map_settings.h"
+#include "ui/meshcore_wifi_settings.h"
+#include "ui/meshcore_connectivity.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_node_sheet.h"
 #include "app/meshcore_sim.h"
@@ -141,6 +143,33 @@ int main(int argc, char **argv)
         CHECK(meshcore_model_request_name(&model, "T5 Démo"));
         meshcore_sim_advance(&sim, MESHCORE_SIM_NAME_MS + 50U);
         advance(now + 300);
+    }
+    /* Options > Wi-Fi: networks found, joined, then the password editor. */
+    {
+        static meshcore_wifi_sim_t wsim;
+        static meshcore_wifi_memory_t wmem;
+        static meshcore_wifi_t wifi;
+        meshcore_wifi_backend_t wb = meshcore_wifi_sim_backend(&wsim);
+        meshcore_wifi_store_t ws = meshcore_wifi_memory_store(&wmem);
+        meshcore_wifi_init(&wifi, &wb, &ws, NULL);
+        CHECK(meshcore_connectivity_start(&wifi, &model));
+        meshcore_wifi_enable(&wifi, true);
+        meshcore_wifi_scan(&wifi);
+        advance(now + 1200);
+        meshcore_wifi_connect(&wifi, "Core5-Atelier", MESHCORE_WIFI_SIM_PASSWORD);
+        advance(now + 1800);
+        lv_obj_t *section = meshcore_settings_wifi(meshcore_navigation_get_settings(nav));
+        meshcore_wifi_settings_snapshot_t w;
+        CHECK(meshcore_wifi_settings_open(section) && meshcore_wifi_settings_snapshot(section, &w));
+        advance(now + 400);
+        save(d, argv[1], "settings-wifi");
+        meshcore_wifi_settings_snapshot(section, &w);
+        lv_obj_send_event(w.row[1], LV_EVENT_CLICKED, NULL); /* Livebox: secured, not remembered */
+        lv_textarea_set_text(w.field, "motdepasse");
+        advance(now + 300);
+        save(d, argv[1], "settings-wifi-password");
+        meshcore_wifi_settings_dismiss(section);
+        advance(now + 200);
     }
     /* Options > Carte: the sheet, top, then the cache and zone controls. */
     {

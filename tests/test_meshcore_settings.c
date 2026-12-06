@@ -5,6 +5,8 @@
 #include "ui/meshcore_settings.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_map_settings.h"
+#include "ui/meshcore_wifi_settings.h"
+#include "ui/meshcore_connectivity.h"
 #include "app/meshcore_storage.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
@@ -81,6 +83,110 @@ static bool tree_contains(const char *dir, const char *needle)
     }
     closedir(d);
     return found;
+}
+
+static void flip(lv_obj_t *sw);
+static meshcore_wifi_sim_t wifi_sim;
+static meshcore_wifi_memory_t wifi_memory;
+static meshcore_wifi_t wifi;
+static bool probe_live;
+static bool probe_start(void *c)
+{
+    (void)c;
+    probe_live = true;
+    return true;
+}
+static meshcore_internet_t probe_result(void *c)
+{
+    (void)c;
+    if (probe_live) {
+        probe_live = false;
+        return MESHCORE_INTERNET_CHECKING;
+    }
+    return MESHCORE_INTERNET_OK;
+}
+
+static int row_of_ssid(const meshcore_wifi_settings_snapshot_t *w, const char *ssid)
+{
+    for (unsigned int i = 0; i < w->rows; ++i)
+        if (strcmp(w->row_ssid[i], ssid) == 0)
+            return (int)i;
+    return -1;
+}
+
+/* Options > Wi-Fi: switch, scan, password editor (wrong, right), Internet,
+ * status bar, disconnection, open network, forgetting, switch off. */
+static void test_wifi(lv_obj_t *nav, lv_obj_t *settings, lv_obj_t *workspace)
+{
+    lv_obj_t *section = meshcore_settings_wifi(settings);
+    meshcore_wifi_settings_snapshot_t w;
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && !w.open && strcmp(w.summary, "Wi-Fi désactivé") == 0);
+    CHECK(!lv_obj_has_state(w.section_switch, LV_STATE_CHECKED));
+    lv_obj_send_event(w.networks_button, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && w.open && w.rows == 0);
+    CHECK(strstr(w.store_note, "mémoire vive uniquement") != NULL && strstr(w.store_note, "oubliés à la fermeture") != NULL);
+    flip(w.sheet_switch);
+    run(1300);
+    lv_obj_update_layout(nav);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && w.rows == 4 && strcmp(w.row_ssid[0], "Core5-Atelier") == 0);
+    CHECK(strcmp(w.row_text[0], "sécurisé • -48 dBm") == 0 && strcmp(w.row_text[2], "ouvert • -74 dBm") == 0);
+    check_inside(w.sheet, workspace);
+    check_tree(w.sheet);
+    CHECK(meshcore_model_device(&model)->wifi == MESHCORE_WIFI_DISCONNECTED); /* the status bar follows */
+    /* Secured, not remembered: the password editor. */
+    lv_obj_send_event(w.row[0], LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(nav);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && w.editor_open && !lv_obj_is_hidden(w.keyboard));
+    CHECK(strcmp(w.editor_title, "MOT DE PASSE • Core5-Atelier") == 0 && lv_textarea_get_password_mode(w.field));
+    check_inside(w.editor, workspace);
+    check_tree(w.editor);
+    lv_textarea_set_text(w.field, "court");
+    lv_obj_send_event(w.editor_connect, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && w.editor_open && strcmp(w.editor_status, "Mot de passe de 8 à 63 caractères.") == 0);
+    lv_textarea_set_text(w.field, "mauvais-mot-de-passe");
+    lv_obj_send_event(w.editor_reveal, LV_EVENT_CLICKED, NULL);
+    CHECK(!lv_textarea_get_password_mode(w.field));
+    lv_obj_send_event(w.editor_connect, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && !w.editor_open && strcmp(lv_textarea_get_text(w.field), "") == 0);
+    run(1800);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && strcmp(w.status, "Mot de passe refusé : Core5-Atelier") == 0);
+    lv_obj_send_event(w.row[0], LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(w.field, MESHCORE_WIFI_SIM_PASSWORD);
+    lv_obj_send_event(w.editor_connect, LV_EVENT_CLICKED, NULL);
+    run(3000); /* join (1.5 s), then the Internet check */
+    CHECK(meshcore_wifi_settings_snapshot(section, &w));
+    CHECK(strncmp(w.status, "Connecté à Core5-Atelier • Internet OK", 40) == 0 && strncmp(w.summary, "Connecté à Core5", 16) == 0);
+    int atelier = row_of_ssid(&w, "Core5-Atelier");
+    CHECK(atelier >= 0 && strstr(w.row_text[atelier], "connu • connecté") != NULL && w.forget[atelier] != NULL);
+    CHECK(meshcore_map_online() && meshcore_model_device(&model)->wifi == MESHCORE_WIFI_CONNECTED);
+    CHECK(!lv_obj_is_hidden(w.disconnect));
+    /* DÉCONNECTER: offline, the map knows. */
+    lv_obj_send_event(w.disconnect, LV_EVENT_CLICKED, NULL);
+    run(400);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && strcmp(w.status, "Non connecté") == 0 && !meshcore_map_online());
+    /* Open network: joined at once. */
+    lv_obj_send_event(w.row[row_of_ssid(&w, "Café du Port")], LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && !w.editor_open);
+    run(3000);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && strncmp(w.status, "Connecté à Café du Port", 24) == 0);
+    /* OUBLIER the first network: no longer "connu". */
+    atelier = row_of_ssid(&w, "Core5-Atelier");
+    lv_obj_send_event(w.forget[atelier], LV_EVENT_CLICKED, NULL);
+    run(400);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w));
+    atelier = row_of_ssid(&w, "Core5-Atelier");
+    CHECK(atelier >= 0 && strstr(w.row_text[atelier], "connu") == NULL && w.forget[atelier] == NULL);
+    /* Nothing written, nothing logged. */
+    CHECK(!tree_contains(card, MESHCORE_WIFI_SIM_PASSWORD) && strstr(logged, MESHCORE_WIFI_SIM_PASSWORD) == NULL);
+    CHECK(strstr(logged, "mauvais-mot-de-passe") == NULL);
+    /* Off. */
+    flip(w.sheet_switch);
+    run(400);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && strcmp(w.status, "Wi-Fi désactivé") == 0 && w.rows == 0);
+    CHECK(meshcore_model_device(&model)->wifi == MESHCORE_WIFI_OFF && !meshcore_map_online());
+    meshcore_wifi_forget(&wifi, "Café du Port");
+    meshcore_wifi_settings_dismiss(section);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && !w.open);
 }
 
 /* Options > Carte > CLÉS API: entry, masking, temporary display, simulated
@@ -208,6 +314,8 @@ static void test_map_section(lv_obj_t *nav, lv_obj_t *settings, lv_obj_t *worksp
     meshcore_map_settings_snapshot_t ms;
     CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.open);
     CHECK(strstr(ms.summary, "HORS LIGNE") != NULL && strstr(ms.summary, "/ 512 Mio") != NULL);
+    lv_obj_scroll_to_view_recursive(ms.configure, LV_ANIM_OFF); /* below Wi-Fi: scrolled to */
+    lv_obj_update_layout(nav);
     check_inside(ms.configure, settings);
     char path[256];
     snprintf(path, sizeof(path), "%s/core5/cache/geoapify/dark-matter/3/1/1.png", card);
@@ -301,6 +409,7 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(find_text(settings, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER"));
     CHECK(lv_obj_is_hidden(snap.advertise));
     check_inside(snap.edit, settings);
+    test_wifi(nav, settings, workspace);
     test_map_section(nav, settings, workspace);
 
     /* MODIFIER: the sheet with the current name and the keyboard. */
@@ -383,8 +492,15 @@ int main(void)
     snprintf(path, sizeof(path), "%s/core5/maps/custom/broken", card);
     CHECK(meshcore_storage_make_dirs(path));
     meshcore_map_set_storage(card);
+    meshcore_wifi_backend_t backend = meshcore_wifi_sim_backend(&wifi_sim);
+    meshcore_wifi_store_t store = meshcore_wifi_memory_store(&wifi_memory);
+    meshcore_wifi_probe_t probe = {probe_start, probe_result, NULL};
+    meshcore_wifi_init(&wifi, &backend, &store, &probe);
+    CHECK(meshcore_connectivity_start(&wifi, &model) && !meshcore_connectivity_start(&wifi, &model));
     test_screen(1280, 720);
     test_screen(320, 480);
+    meshcore_connectivity_stop();
+    meshcore_wifi_deinit(&wifi);
     meshcore_map_set_storage(NULL);
     CHECK(meshcore_storage_remove_tree(card));
     CHECK(lv_mem_test() == LV_RESULT_OK);

@@ -241,6 +241,10 @@ struct meshcore_model {
     meshcore_radio_config_t radio;
     char self_name[MESHCORE_MODEL_NAME_SIZE];
     meshcore_device_status_t device;
+    bool wifi_owned;          /* Wi-Fi fields come from the Wi-Fi manager */
+    meshcore_wifi_state_t own_wifi;
+    bool own_has_rssi;
+    int8_t own_rssi;
     uint32_t now_ms;          /* provider clock, for ages shown in the UI */
     bool has_now;
     uint32_t self_advert_ms;  /* last advert sent by this node */
@@ -316,6 +320,9 @@ bool meshcore_model_set_radio(meshcore_model_t *model, const meshcore_radio_conf
 bool meshcore_model_clear_radio(meshcore_model_t *model);
 /* Notifies only when a displayed value actually changes. */
 bool meshcore_model_set_device(meshcore_model_t *model, const meshcore_device_status_t *device);
+/* The Wi-Fi manager owns the Wi-Fi fields from now on: set_device keeps
+ * these values (the status bar shows the real Wi-Fi). */
+bool meshcore_model_set_wifi(meshcore_model_t *model, meshcore_wifi_state_t wifi, bool has_rssi, int8_t rssi_dbm);
 /* Records a MESHCORE_EVENT_LINK when the state actually changes. */
 bool meshcore_model_set_link(meshcore_model_t *model, meshcore_link_state_t link, uint32_t now_ms);
 /* Inserts or updates a node by key and records an advert event. When full,

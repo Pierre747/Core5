@@ -7,6 +7,7 @@
  *   model (meshcore_model_request_name). The sheet waits for the radio,
  *   shows a failure in place, closes on success; the row then offers
  *   ANNONCER, the new name being heard at the next advert only.
+ * - Wi-Fi: link, Internet, networks (meshcore_wifi_settings.h).
  * - Carte: basemap, connection, cache, prefetch and zones
  *   (meshcore_map_settings.h).
  * - Réseau: radio settings still to come (placeholder).
@@ -25,6 +26,8 @@ void meshcore_settings_update(lv_obj_t *settings);
 void meshcore_settings_dismiss(lv_obj_t *settings);
 /* The Carte section (meshcore_map_settings.h). */
 lv_obj_t *meshcore_settings_map(lv_obj_t *settings);
+/* The Wi-Fi section (meshcore_wifi_settings.h). */
+lv_obj_t *meshcore_settings_wifi(lv_obj_t *settings);
 
 typedef struct {
     char name[MESHCORE_MODEL_NAME_SIZE]; /* shown in the row, "" if unknown */
