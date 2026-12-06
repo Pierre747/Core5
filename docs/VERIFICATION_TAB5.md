@@ -123,5 +123,8 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
 - [ ] Place du modèle (10 conversations × 20 messages, environ 42 Ko) : en PSRAM
       ou à redimensionner.
 - [ ] Pile de la tâche LVGL suffisante pour l'écran Messages.
+- [ ] Tuiles téléchargées gardées en mémoire vive (6 Mio, 192 tuiles,
+      `meshcore_tile_memory.c`) : en PSRAM via `MESHCORE_TILES_ALLOC`, carte
+      affichée sans microSD, dès le premier téléchargement.
 - [ ] Glyphes absents des polices (émojis, autres alphabets) : affichage
       acceptable ou à traiter.

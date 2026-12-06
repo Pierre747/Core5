@@ -91,6 +91,13 @@ Le simulateur reproduit le toucher de la Tab5 :
 - le clavier de l’ordinateur écrit dans le champ ouvert ; **Tab** ne promène plus le focus
   d’une page à l’autre. F2 et F3 gardent leur rôle (accusés perdus, QR de démo).
 
+#### Diagnostic de la carte
+
+`env MESHCORE_MAP_DEBUG=1 ./bin/main` suit chaque étape de la carte dans le terminal (fond,
+requêtes, codes HTTP, décodage, cache, tuiles affichées), sans jamais écrire une clé.
+`./bin/core5_map_probe carto` (ou `geoapify`) teste une vraie tuile avec ta clé, saisie sans
+écho. Détails dans [docs/MAPS.md](docs/MAPS.md).
+
 #### Champs de saisie et presse-papiers
 
 - **Ctrl+V** colle, **Ctrl+C** copie, **Ctrl+X** coupe, **Ctrl+A** sélectionne tout
@@ -214,6 +221,13 @@ The simulator mimics the Tab5 touch screen:
 - **page change**: closes whatever was open on the page left;
 - the computer keyboard types into the open field; **Tab** no longer walks the focus from
   page to page. F2 and F3 keep their roles (lost acknowledgements, demo QR).
+
+#### Map diagnostics
+
+`env MESHCORE_MAP_DEBUG=1 ./bin/main` traces every map step in the terminal (basemap,
+requests, HTTP status, decoding, cache, tiles drawn), never a key. `./bin/core5_map_probe carto`
+(or `geoapify`) tests one real tile with your key, typed without echo. See
+[docs/MAPS.md](docs/MAPS.md).
 
 #### Text fields and clipboard
 

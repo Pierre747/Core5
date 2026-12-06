@@ -2213,8 +2213,21 @@ function drawMap() {
   let m = 1; const target = mpp * 120; while (m * 10 <= target) m *= 10; if (m * 5 <= target) m *= 5; else if (m * 2 <= target) m *= 2;
   el('mapScale').innerHTML = `${m >= 1000 ? m / 1000 + ' km' : m + ' m'}<i style="width:${Math.round(m / mpp)}px"></i>`;
   el('mapStatus').textContent = `${mapWord()}  •  ${Math.abs(centre.lat).toFixed(4)} ${centre.lat < 0 ? 'S' : 'N'}  ${Math.abs(centre.lon).toFixed(4)} ${centre.lon < 0 ? 'W' : 'E'}  •  Z${MAP.z}  •  ${MAP.label}`;
-  el('mapNote').textContent = MAP.drawn ? '© OpenStreetMap contributors' : 'microSD absente • quadrillage de repli';
+  el('mapNote').textContent = mapNote();
   el('mapIn').disabled = MAP.z >= 19; el('mapOut').disabled = MAP.z <= 2;
+}
+/* Never an empty map without a word (as note_for in meshcore_map.c): the
+ * mockup has no network, so an online basemap waits for its tiles. */
+function mapNote() {
+  const b = currentBasemap(), carto = b.id.startsWith('carto/');
+  if (MAP.drawn) return carto ? '© OpenStreetMap contributors • © CARTO' : 'Powered by Geoapify • © OpenMapTiles • © OpenStreetMap contributors';
+  const k = typeof APIKEYS !== 'undefined' ? APIKEYS[carto ? 'carto' : 'geoapify'] : null;
+  if (k && k.status === 'absent') return `${b.name} : clé API absente (Options > Carte)`;
+  if (k && k.status === 'invalid') return `${b.name} : clé API invalide (Options > Carte)`;
+  if (k && k.status === 'quota') return `${b.name} : quota atteint (Options > Carte)`;
+  if (MAPCFG.strict) return 'Hors ligne strict • aucune carte locale';
+  if (!(typeof WIFI !== 'undefined' && online())) return 'Connexion indisponible • aucune carte locale';
+  return `${b.name} • téléchargement des tuiles… (maquette sans réseau)`;
 }
 function zoomMap(delta, fx = MAP.cx, fy = MAP.cy) {
   const z = Math.max(2, Math.min(19, MAP.z + delta)); if (z === MAP.z) return;

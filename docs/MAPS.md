@@ -35,7 +35,8 @@ nécessaire pour utiliser la carte.
 | --- | --- | --- | --- | --- |
 | Analyse HTTP, classement des réponses, temporisation, masquage des clés | oui (`meshcore_fetch`) | — | code commun | à revoir sur le terrain |
 | Transport HTTPS OpenSSL (chaîne, nom d'hôte, délai, annulation, 401/403/429/503, découpage) | oui, contre des serveurs TLS locaux (`http_openssl`) | — | — | — |
-| Tuiles CARTO et Geoapify réelles dans le simulateur | **non dans ce dépôt** : mon environnement n'a pas accès à Internet | — | — | à faire sur ton ordinateur |
+| Tuiles CARTO et Geoapify réelles dans le simulateur | **non dans ce dépôt** : mon environnement n'a pas accès à Internet | — | — | à faire sur ton ordinateur (`core5_map_probe`, `MESHCORE_MAP_DEBUG=1`) |
+| Chaîne complète sans microSD : réponse valide → pixels à l'écran, déplacement, zoom, changement de fournisseur, sans GPS, textes d'état, diagnostic sans clé | oui (`map_pipeline`, faux fournisseurs PNG palette et RVB, tampon d'image relu) | serveurs scriptés | code commun | à faire |
 | Téléchargeur : 2 requêtes, annulation, pauses, quota, filigrane CARTO, `no-store`, `max-age`, carte pleine | oui (faux serveur, ASan/UBSan et TSan) | serveur scripté | code commun | à mesurer |
 | Carte : tuiles téléchargées puis affichées, hors ligne depuis le cache, clé refusée | oui (`meshcore_map`) | serveur scripté | — | à faire |
 | Zone Geoapify permanente, pause, reprise après redémarrage | oui (`meshcore_fetch`, `meshcore_map`) | serveur scripté | code commun | à faire |
@@ -116,6 +117,103 @@ nécessaire pour utiliser la carte.
   qu'après un déplacement de la moitié du rayon, et va dans le cache.
 - CARTO n'autorise ni l'un ni l'autre : les commandes sont grisées, avec la
   raison.
+
+### Panne « clés valides, carte vide » (corrigée)
+
+Constat sur le ThinkPad : clés CARTO et Geoapify vérifiées valides, mais aucune
+tuile affichée. La vérification d'une clé ne passe pas par la chaîne des
+tuiles ; elle ne prouvait donc pas que cette chaîne fonctionnait.
+
+**Causes**, communes aux deux fournisseurs :
+
+1. Sans microSD (le simulateur lancé sans dossier `sdcard`, qui n'est pas
+   dans le dépôt), le fond en ligne n'a pas de dossier de cache. Le
+   téléchargeur refusait alors toute demande de tuile
+   (`meshcore_fetcher_request`) : rien n'était jamais téléchargé.
+2. Même avec un téléchargement, une tuile n'atteignait l'écran **qu'en
+   passant par le cache de la microSD**. Sans carte, ou carte pleine,
+   ou en-tête `no-store`, la tuile décodée était jetée.
+3. Une tuile arrivée pendant la lecture d'une case (souvent remplie par le
+   zoom inférieur agrandi) pouvait rester agrandie au lieu d'être relue.
+
+**Correction**, sans changer de moteur ni de fournisseur :
+
+- les tuiles téléchargées sont gardées **en mémoire vive** (6 Mio au plus,
+  192 tuiles, les moins récemment lues partent d'abord ; PSRAM sur la Tab5),
+  puis, s'il y a une carte, aussi dans son cache ;
+- le lecteur de tuiles cherche : carte permanente → cache microSD → mémoire
+  vive → téléchargement → zoom inférieur agrandi → quadrillage ;
+- la demande d'une tuile n'exige plus de microSD ;
+- une tuile invalidée pendant sa lecture est relue ;
+- à la fin d'une pause du fournisseur (503, 429), les tuiles manquantes
+  sont redemandées aussitôt.
+
+Rien n'est écrit hors de la microSD ; la mémoire vive est oubliée à la
+fermeture, ce qui respecte les conditions de CARTO (30 jours au plus) et la
+règle `no-store` (affichage seulement, jamais de copie sur la carte).
+
+### Ce que dit la carte quand elle est vide
+
+Jamais de carte vide sans explication, en une ligne discrète en bas à droite :
+
+| Situation | Texte |
+| --- | --- |
+| Tuiles en cours de téléchargement | « <fond> • téléchargement des tuiles… » |
+| Lecture en cours sans réseau | « Chargement de la carte… » |
+| Pas d'accès Internet | « Connexion indisponible • aucune carte locale » |
+| Erreur du fournisseur | « <fond> : HTTP 503 » (le détail réel) |
+| Pause du fournisseur | « Geoapify en pause 8 s : HTTP 429 » |
+| Clé absente, invalide, restreinte, quota | « <fond> : clé API absente (Options > Carte) »… |
+| Tuiles illisibles | « <fond> : erreur de décodage des tuiles » |
+| Hors ligne strict | « Hors ligne strict • aucune carte locale » |
+| Fond local sans carte | « microSD absente • aucune carte locale » |
+
+Dès qu'une tuile est affichée, l'attribution du fond reprend sa place.
+
+### Diagnostic de la carte
+
+Dans le simulateur, depuis la racine du dépôt (fish, bash ou zsh) :
+
+```fish
+env MESHCORE_MAP_DEBUG=1 ./bin/main
+```
+
+Chaque étape s'écrit dans le terminal, une ligne par événement :
+
+- `carte` : fond choisi (fournisseur, style), clé transmise **oui/non**,
+  accès Internet et transport ;
+- `réseau` : requête n° (fournisseur, style, z/x/y), réponse (code HTTP, type
+  MIME, octets, nature de l'image : « PNG 256×256 palette 8 bits »…), pauses,
+  tuiles non demandées et pourquoi ;
+- `tuiles` : décodage, tuile prête pour le rendu et sa source (mémoire,
+  microSD, zoom inférieur), quadrillage ;
+- `cache` : lectures et écritures de la microSD, mémoire vive ;
+- `rendu` : centre, zoom, plage x/y, tuiles demandées, **affichées** (et
+  d'où), en attente, en quadrillage ; tuile reçue → redessin.
+
+**Jamais une clé**, même partielle : ni dans les lignes, ni dans une URL, ni
+dans le corps d'une réponse (une page d'erreur n'est jamais recopiée).
+
+Pour garder une trace : `env MESHCORE_MAP_DEBUG=1 ./bin/main 2> carte.log`.
+
+#### Sonde autonome avec tes vraies clés
+
+`bin/core5_map_probe` vérifie une vraie tuile (Paris, zoom 12) étape par étape,
+avec le même code que le simulateur :
+
+```fish
+./bin/core5_map_probe carto
+./bin/core5_map_probe geoapify
+./bin/core5_map_probe geoapify dark-matter --save
+```
+
+La clé est demandée **sans écho** (ou lue sur l'entrée standard, par exemple
+depuis un gestionnaire de mots de passe), jamais en argument : elle ne va ni
+dans l'historique de fish, ni dans la liste des processus, ni à l'écran.
+Étapes : requête HTTPS (code, type, taille, durée), contenu (PNG, dimensions),
+décodage (couleurs), pour CARTO la même tuile sans clé (filigrane), puis la
+chaîne CORE5 sans microSD. `--save` écrit l'image dans
+`/tmp/core5-probe-<fournisseur>.png`. Code de sortie 0 si tout est bon.
 
 ### Ce que l'on voit
 
@@ -444,7 +542,8 @@ inversement (`--selftest`).
   - le changement de fond et le déplacement rapide (requêtes annulées) ;
   - le redémarrage pendant un téléchargement ;
   - la perte de connexion, le quota atteint et la clé refusée (faux serveur) ;
-  - la navigation sans aucune connexion.
+  - la navigation sans aucune connexion ;
+  - la chaîne complète **sans microSD**, jusqu'aux pixels (`map_pipeline`).
 - À valider sur la **Tab5 réelle** : débit et chauffe de la microSD, mémoire
   PSRAM (32 × 128 Kio + environ 1 Mio de tampons), pile du fil de lecture
   (16 Kio conseillés, `esp_pthread_set_cfg`), détection d'insertion de la
@@ -558,6 +657,74 @@ Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
   never a default one. It only starts again after moving half the radius,
   and goes to the cache.
 - CARTO allows neither: the controls are greyed out, with the reason.
+
+### "Valid keys, empty map" failure (fixed)
+
+Seen on the ThinkPad: CARTO and Geoapify keys checked valid, yet no tile
+shown. A key check does not go through the tile chain, so it never proved
+that chain worked.
+
+**Causes**, shared by both providers:
+
+1. Without a microSD (the simulator run with no `sdcard` folder, which is
+   not in the repository), an online basemap has no cache folder. The
+   downloader then refused every tile request (`meshcore_fetcher_request`):
+   nothing was ever downloaded.
+2. Even when downloaded, a tile reached the screen **only through the
+   microSD cache**. No card, a full card or a `no-store` header: the decoded
+   tile was thrown away.
+3. A tile arriving while its slot was being read (often filled by the lower
+   zoom enlarged) could stay enlarged instead of being read again.
+
+**Fix**, same engine, same providers:
+
+- downloaded tiles are kept **in RAM** (6 MiB, 192 tiles at most, least
+  recently read out first; PSRAM on the Tab5), and in the card cache too
+  when there is a card;
+- the tile reader looks: permanent map → microSD cache → RAM → download →
+  lower zoom enlarged → graticule;
+- asking for a tile no longer needs a microSD;
+- a tile invalidated while being read is read again;
+- when a provider pause (503, 429) ends, missing tiles are asked again at once.
+
+Nothing is written outside the microSD; RAM is forgotten on closing, within
+CARTO's terms (30 days at most) and the `no-store` rule (shown only, never
+copied to the card).
+
+### What an empty map says
+
+Never an empty map without a word, one discreet line at the bottom right:
+downloading, loading, no Internet, provider error (the real detail),
+provider pause, absent/invalid/restricted key or quota, tiles that do not
+decode, strict offline, local basemap without card. Once a tile shows, the
+basemap attribution is back.
+
+### Map diagnostics
+
+In the simulator, from the repository root (fish, bash or zsh):
+
+```fish
+env MESHCORE_MAP_DEBUG=1 ./bin/main
+```
+
+One line per step in the terminal: basemap (provider, style), key handed to
+the downloader **yes/no**, Internet and transport; request number (provider,
+style, z/x/y), answer (HTTP status, MIME type, bytes, image kind), pauses,
+tiles not asked and why; decoding, tile ready for rendering and its source;
+microSD and RAM reads and writes; centre, zoom, x/y range, tiles asked,
+**drawn** (and from where), pending, graticule. **Never a key**, even
+partly: not in a line, not in a URL, not from a response body.
+
+To keep it: `env MESHCORE_MAP_DEBUG=1 ./bin/main 2> map.log`.
+
+#### Standalone probe with your real keys
+
+`bin/core5_map_probe carto` or `geoapify [style] [--save]` checks one real
+tile (Paris, zoom 12) step by step with the simulator's own code. The key is
+asked **without echo** (or read from stdin), never as an argument: not in
+the shell history, the process list or the output. Steps: HTTPS request,
+content, decoding, for CARTO the same tile without key (watermark), then the
+CORE5 chain without a microSD. Exit code 0 when all is well.
 
 ### On screen
 
@@ -820,7 +987,8 @@ not need it: the firmware embeds neither SQLite nor a vector engine.
   - basemap changes and fast panning (requests dropped);
   - a reboot during a download;
   - a lost connection, the quota reached and a refused key (fake server);
-  - navigation without any connection.
+  - navigation without any connection;
+  - the whole chain **without a microSD**, down to the pixels (`map_pipeline`).
 - To validate on the **real Tab5**: card throughput and heat, PSRAM
   (32 × 128 KiB plus about 1 MiB of buffers), reader thread stack (16 KiB
   advised, `esp_pthread_set_cfg`), card detect, pinch zoom, and all of
