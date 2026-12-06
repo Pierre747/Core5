@@ -16,7 +16,11 @@ typedef void (*meshcore_keyboard_cb_t)(lv_obj_t *keyboard, meshcore_keyboard_act
 /* Full width, hidden at start; NULL on failure. */
 lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyboard_cb_t callback, void *user_data);
 /* Text area receiving the keys (NULL: none). */
+/* Also gives the field the keyboard focus of its group (if it has one), so
+ * a physical keyboard types into it too. */
 void meshcore_keyboard_set_target(lv_obj_t *keyboard, lv_obj_t *textarea);
 lv_obj_t *meshcore_keyboard_target(lv_obj_t *keyboard);
 void meshcore_keyboard_set_layout(lv_obj_t *keyboard, meshcore_keyboard_layout_t layout);
+/* Keyboard focus of its group for textarea (NULL: nothing). */
+void meshcore_keyboard_focus(lv_obj_t *textarea);
 #endif

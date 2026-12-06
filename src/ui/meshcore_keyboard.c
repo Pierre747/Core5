@@ -170,6 +170,15 @@ void meshcore_keyboard_set_target(lv_obj_t *keyboard, lv_obj_t *textarea)
     keyboard_t *k = state(keyboard);
     if (k != NULL)
         k->target = textarea;
+    meshcore_keyboard_focus(textarea);
+}
+
+void meshcore_keyboard_focus(lv_obj_t *textarea)
+{
+    /* The computer's keyboard (simulator) types where the on-screen one does. */
+    lv_group_t *group = textarea ? lv_obj_get_group(textarea) : NULL;
+    if (group != NULL && lv_group_get_focused(group) != textarea)
+        lv_group_focus_obj(textarea);
 }
 
 lv_obj_t *meshcore_keyboard_target(lv_obj_t *keyboard)

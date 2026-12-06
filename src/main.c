@@ -72,7 +72,20 @@ int main(int argc, char **argv)
   lv_init();
 
   /*Initialize the HAL (display, input devices, tick) for LVGL*/
-  lv_display_t * display = meshcore_simulator_create(MESHCORE_SIMULATOR_ZOOM);
+  /* MESHCORE_SIMULATOR_SIZE=320x480 tries the compact layout and
+   * MESHCORE_SIMULATOR_ZOOM=0.75 or 0.5 a smaller window, without rebuilding
+   * (the CMake option of the same name sets the default zoom). */
+  int32_t width = MESHCORE_SIMULATOR_WIDTH, height = MESHCORE_SIMULATOR_HEIGHT;
+  float zoom = MESHCORE_SIMULATOR_ZOOM;
+  {
+    const char * size = getenv("MESHCORE_SIMULATOR_SIZE");
+    if(size != NULL && size[0] != '\0' && !meshcore_simulator_parse_size(size, &width, &height))
+      fprintf(stderr, "MESHCORE_SIMULATOR_SIZE ignoré (attendu : 1280x720 ou 320x480)\n");
+    const char * scale = getenv("MESHCORE_SIMULATOR_ZOOM");
+    if(scale != NULL && scale[0] != '\0' && !meshcore_simulator_parse_zoom(scale, &zoom))
+      fprintf(stderr, "MESHCORE_SIMULATOR_ZOOM ignoré (attendu : 1, 0.75 ou 0.5)\n");
+  }
+  lv_display_t * display = meshcore_simulator_create_sized(width, height, zoom);
   if(display == NULL) {
     fprintf(stderr, "Failed to initialize MeshCore T5 display\n");
     lv_deinit();

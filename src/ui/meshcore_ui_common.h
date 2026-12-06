@@ -12,5 +12,14 @@ bool meshcore_ui_compact(lv_obj_t * object);
  * on a dark rail drawn only while the content overflows; right padding keeps
  * content clear of the rail. False if the draw callback cannot be added. */
 bool meshcore_ui_scroller(lv_obj_t * obj);
+/* A scroller is clickable: a press on it or on a passive child scrolls it
+ * by dragging. Its rail can be dragged too: a press within
+ * MESHCORE_UI_RAIL_GRAB pixels of its right edge (the padding the rail is
+ * drawn in) moves the content with the pointer until release, without a
+ * click. Width of that zone, and whether point is in it. */
+#define MESHCORE_UI_RAIL_GRAB 14
+bool meshcore_ui_rail_hit(lv_obj_t * obj, lv_point_t point);
+/* True while a rail is being dragged. */
+bool meshcore_ui_rail_dragging(void);
 
 #endif

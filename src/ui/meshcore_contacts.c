@@ -5,6 +5,7 @@
 #include "meshcore_scanner.h"
 #include "meshcore_share.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include <stdint.h>
@@ -719,7 +720,11 @@ static void close_menu(contacts_t *s)
     s->menu_open = false;
     lv_obj_set_hidden(s->menu, true);
     lv_obj_set_hidden(s->scrim, true);
+    meshcore_overlay_hidden(s->scrim);
 }
+
+static void close_menu_overlay(void *user) { close_menu(user); }
+static const meshcore_overlay_ops_t menu_ops = {close_menu_overlay, NULL};
 
 static void wake(contacts_t *s)
 {
@@ -763,6 +768,7 @@ static void advertise_long_pressed(lv_event_t *e)
     s->menu_open = true;
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_set_hidden(s->menu, false);
+    meshcore_overlay_shown(s->scrim, &menu_ops, s);
     /* Under the header button, right edges aligned, inside the workspace. */
     lv_obj_update_layout(s->workspace);
     lv_area_t f, b;

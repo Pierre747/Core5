@@ -3,6 +3,7 @@
 #include "meshcore_keyboard.h"
 #include "meshcore_map.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include <stdio.h>
@@ -238,13 +239,16 @@ static void close_sheet(sheet_t *s)
         refresh_keys(s); /* masked texts back */
     stop_timer(&s->live_timer);
     lv_obj_set_hidden(s->scrim, true);
+    meshcore_overlay_hidden(s->scrim);
 }
 static void close_clicked(lv_event_t *e) { close_sheet(lv_event_get_user_data(e)); }
+static void close_sheet_overlay(void *user) { close_sheet(user); }
+static const meshcore_overlay_ops_t sheet_ops = {close_sheet_overlay, NULL};
 
 static void scrim_clicked(lv_event_t *e)
 {
     if (lv_event_get_target(e) == lv_event_get_current_target(e))
-        close_sheet(lv_event_get_user_data(e));
+        meshcore_overlay_request_close(lv_event_get_current_target(e));
 }
 
 /* ---- API keys ----------------------------------------------------------------------------- */
@@ -532,6 +536,18 @@ static void close_editor(sheet_t *s)
     lv_keyboard_set_textarea(s->keyboard, NULL);
     meshcore_keyboard_set_target(s->keyboard, NULL);
     lv_obj_set_hidden(s->editor, true);
+    meshcore_overlay_hidden(s->editor);
+}
+
+static void close_editor_overlay(void *user) { close_editor(user); }
+/* A key typed and not saved: closing would lose it. */
+static bool editor_unsaved(void *user) { return lv_textarea_get_text(((sheet_t *)user)->field)[0] != '\0'; }
+static const meshcore_overlay_ops_t editor_ops = {close_editor_overlay, editor_unsaved};
+
+static void editor_backdrop_clicked(lv_event_t *e)
+{
+    if (lv_event_get_target(e) == lv_event_get_current_target(e))
+        meshcore_overlay_request_close(lv_event_get_current_target(e));
 }
 
 static void open_editor(sheet_t *s, meshcore_key_id_t id)
@@ -550,6 +566,7 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
                   false);
     lv_obj_set_hidden(s->editor, false);
     lv_obj_move_foreground(s->editor);
+    meshcore_overlay_shown(s->editor, &editor_ops, s);
     lv_obj_set_hidden(s->keyboard, false);
     lv_keyboard_set_textarea(s->keyboard, s->field);
     meshcore_keyboard_set_target(s->keyboard, s->field);
@@ -624,7 +641,8 @@ static bool build_editor(sheet_t *s)
     s->editor_save = s->editor_cancel ? button(s, row, "ENREGISTRER", true, editor_save_clicked) : NULL;
     s->keyboard = s->editor_save ? meshcore_keyboard_create(s->editor, c, editor_keyboard, s) : NULL;
     if (s->keyboard == NULL || lv_obj_add_event_cb(s->field, field_event, LV_EVENT_VALUE_CHANGED, s) == NULL ||
-        lv_obj_add_event_cb(s->field, wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL)
+        lv_obj_add_event_cb(s->field, wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL ||
+        lv_obj_add_event_cb(s->editor, editor_backdrop_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
     lv_obj_set_floating(s->editor, true);
     lv_obj_set_size(s->editor, lv_pct(100), lv_pct(100));
@@ -1118,6 +1136,7 @@ bool meshcore_map_settings_open(lv_obj_t *section)
     refresh(s);
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_move_foreground(s->scrim);
+    meshcore_overlay_shown(s->scrim, &sheet_ops, s);
     lv_obj_scroll_to_y(s->content, 0, LV_ANIM_OFF);
     if (s->live_timer == NULL)
         s->live_timer = lv_timer_create(live_tick, 300, s);

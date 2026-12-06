@@ -3,6 +3,7 @@
 #include "meshcore_map_settings.h"
 #include "meshcore_wifi_settings.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include <stdio.h>
@@ -105,7 +106,19 @@ static void close_sheet(settings_t *s)
 {
     show_keyboard(s, false);
     lv_obj_set_hidden(s->scrim, true);
+    meshcore_overlay_hidden(s->scrim);
 }
+
+static void close_overlay(void *user) { close_sheet(user); }
+
+/* A name typed but not sent yet. */
+static bool name_unsaved(void *user)
+{
+    settings_t *s = user;
+    return !s->waiting && s->model != NULL && strcmp(lv_textarea_get_text(s->field), meshcore_model_self_name(s->model)) != 0;
+}
+
+static const meshcore_overlay_ops_t sheet_ops = {close_overlay, name_unsaved};
 
 static void refresh_sheet(settings_t *s)
 {
@@ -166,6 +179,7 @@ static void edit_clicked(lv_event_t *e)
     refresh_sheet(s);
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_move_foreground(s->scrim);
+    meshcore_overlay_shown(s->scrim, &sheet_ops, s);
     if (!s->waiting)
         show_keyboard(s, true);
     else
@@ -179,7 +193,7 @@ static void scrim_clicked(lv_event_t *e)
 {
     settings_t *s = lv_event_get_user_data(e);
     if (lv_event_get_target(e) == s->scrim)
-        close_sheet(s);
+        meshcore_overlay_request_close(s->scrim);
 }
 
 static void advertise_clicked(lv_event_t *e)

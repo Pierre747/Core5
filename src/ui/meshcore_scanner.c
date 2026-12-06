@@ -1,5 +1,6 @@
 #include "meshcore_scanner.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include <stdio.h>
 #include <string.h>
@@ -278,7 +279,7 @@ static void cancel_clicked(lv_event_t *e)
 static void scrim_clicked(lv_event_t *e)
 {
     if (lv_event_get_target(e) == lv_event_get_current_target(e))
-        meshcore_scanner_close(lv_event_get_current_target(e));
+        meshcore_overlay_request_close(lv_event_get_current_target(e));
 }
 
 static void scanner_deleted(lv_event_t *e)
@@ -452,6 +453,9 @@ void meshcore_scanner_bind_model(lv_obj_t *scanner, meshcore_model_t *model)
         aim(s);
 }
 
+static void close_overlay(void *user) { meshcore_scanner_close(user); }
+static const meshcore_overlay_ops_t overlay_ops = {close_overlay, NULL};
+
 void meshcore_scanner_open(lv_obj_t *scanner)
 {
     scanner_t *s = state(scanner);
@@ -459,6 +463,7 @@ void meshcore_scanner_open(lv_obj_t *scanner)
         return;
     lv_obj_set_hidden(scanner, false);
     lv_obj_move_foreground(scanner);
+    meshcore_overlay_shown(scanner, &overlay_ops, scanner);
     shown_scanner = scanner;
     aim(s);
 }
@@ -469,6 +474,7 @@ void meshcore_scanner_close(lv_obj_t *scanner)
     if (s == NULL)
         return;
     lv_obj_set_hidden(scanner, true);
+    meshcore_overlay_hidden(scanner);
     lv_timer_pause(s->timer);
     if (shown_scanner == scanner)
         shown_scanner = NULL;

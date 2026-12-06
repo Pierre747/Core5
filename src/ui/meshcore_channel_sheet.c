@@ -4,6 +4,7 @@
 #include "meshcore_keyboard.h"
 #include "meshcore_scanner.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include <stdio.h>
@@ -322,7 +323,7 @@ static void scrim_clicked(lv_event_t *e)
 {
     sheet_t *s = lv_event_get_user_data(e);
     if (lv_event_get_target(e) == s->scrim)
-        meshcore_channel_sheet_close(s->scrim);
+        meshcore_overlay_request_close(s->scrim);
 }
 
 static void field_event(lv_event_t *e)
@@ -603,6 +604,16 @@ void meshcore_channel_sheet_bind_model(lv_obj_t *sheet, meshcore_model_t *model)
     refresh_buttons(s);
 }
 
+static void close_overlay(void *user) { meshcore_channel_sheet_close(user); }
+/* A name or a key typed and not submitted yet. */
+static bool typed(void *user)
+{
+    sheet_t *s = state(user);
+    return s != NULL && !s->waiting && s->step != MESHCORE_CHANNEL_SHEET_CHOOSE &&
+           (lv_textarea_get_text(s->name)[0] != '\0' || lv_textarea_get_text(s->key)[0] != '\0');
+}
+static const meshcore_overlay_ops_t overlay_ops = {close_overlay, typed};
+
 void meshcore_channel_sheet_open(lv_obj_t *sheet)
 {
     sheet_t *s = state(sheet);
@@ -612,6 +623,7 @@ void meshcore_channel_sheet_open(lv_obj_t *sheet)
         show_step(s, MESHCORE_CHANNEL_SHEET_CHOOSE);
     lv_obj_set_hidden(sheet, false);
     lv_obj_move_foreground(sheet);
+    meshcore_overlay_shown(sheet, &overlay_ops, sheet);
 }
 
 void meshcore_channel_sheet_close(lv_obj_t *sheet)
@@ -621,6 +633,7 @@ void meshcore_channel_sheet_close(lv_obj_t *sheet)
         return;
     show_keyboard(s, NULL);
     lv_obj_set_hidden(sheet, true);
+    meshcore_overlay_hidden(sheet);
 }
 
 void meshcore_channel_sheet_update(lv_obj_t *sheet)

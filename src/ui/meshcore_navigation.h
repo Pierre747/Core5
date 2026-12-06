@@ -26,6 +26,8 @@ lv_obj_t * meshcore_navigation_get_home(lv_obj_t * navigation);
 lv_obj_t * meshcore_navigation_get_messages(lv_obj_t * navigation);
 /* Contacts screen handle (see meshcore_contacts.h), NULL once deleted. */
 lv_obj_t * meshcore_navigation_get_contacts(lv_obj_t * navigation);
+/* Map of the Carte page (see meshcore_map.h), NULL once deleted. */
+lv_obj_t * meshcore_navigation_get_map(lv_obj_t * navigation);
 /* Options screen (see meshcore_settings.h), NULL if absent. */
 lv_obj_t * meshcore_navigation_get_settings(lv_obj_t * navigation);
 /* Shows the model's device status (clock, Wi-Fi, battery) in the top bar.

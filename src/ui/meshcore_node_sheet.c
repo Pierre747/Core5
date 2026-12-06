@@ -2,6 +2,7 @@
 #include "app/meshcore_geo.h"
 #include "meshcore_home.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -132,7 +133,7 @@ static void fill(sheet_t *s)
 {
     const meshcore_node_t *n = s->model ? meshcore_model_find_node(s->model, s->key) : NULL;
     if (n == NULL) {
-        lv_obj_set_hidden(s->scrim, true); /* forgotten or removed meanwhile */
+        meshcore_node_sheet_close(s->scrim); /* forgotten or removed meanwhile */
         return;
     }
     char title[MESHCORE_MODEL_NAME_SIZE + 24], facts[256], line[96];
@@ -192,7 +193,7 @@ static void close_clicked(lv_event_t *e) { meshcore_node_sheet_close(((sheet_t *
 static void scrim_clicked(lv_event_t *e)
 {
     if (lv_event_get_target(e) == lv_event_get_current_target(e))
-        meshcore_node_sheet_close(lv_event_get_current_target(e));
+        meshcore_overlay_request_close(lv_event_get_current_target(e));
 }
 
 static void sheet_deleted(lv_event_t *e)
@@ -313,6 +314,9 @@ void meshcore_node_sheet_bind_model(lv_obj_t *sheet, meshcore_model_t *model)
     s->model = model;
 }
 
+static void close_overlay(void *user) { meshcore_node_sheet_close(user); }
+static const meshcore_overlay_ops_t overlay_ops = {close_overlay, NULL};
+
 bool meshcore_node_sheet_open(lv_obj_t *sheet, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
 {
     sheet_t *s = state(sheet);
@@ -324,14 +328,17 @@ bool meshcore_node_sheet_open(lv_obj_t *sheet, const uint8_t key[MESHCORE_MODEL_
     set_status(s, NULL, false);
     lv_obj_set_hidden(sheet, false);
     lv_obj_move_foreground(sheet);
+    meshcore_overlay_shown(sheet, &overlay_ops, sheet);
     fill(s);
     return true;
 }
 
 void meshcore_node_sheet_close(lv_obj_t *sheet)
 {
-    if (state(sheet) != NULL)
+    if (state(sheet) != NULL) {
         lv_obj_set_hidden(sheet, true);
+        meshcore_overlay_hidden(sheet);
+    }
 }
 
 void meshcore_node_sheet_update(lv_obj_t *sheet)

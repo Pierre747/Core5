@@ -1,0 +1,28 @@
+#ifndef MESHCORE_SIMULATOR_INPUT_H
+#define MESHCORE_SIMULATOR_INPUT_H
+/* Mouse and keyboard of the SDL simulator, made to behave like the Tab5's
+ * touch screen (src/ui/meshcore_input.h):
+ * - the wheel (or a two-finger touchpad swipe) scrolls the container under
+ *   the pointer; LVGL's own wheel encoder, which moved the keyboard focus
+ *   through the navigation instead, is not created (src/hal/hal.c);
+ * - Escape closes the topmost sheet, menu or editor (meshcore_overlay.h),
+ *   asking first when typed text would be lost;
+ * - Tab no longer walks the keyboard focus through every page.
+ * Left-button drags are LVGL's (touch-like scrolling); keys typed in a field
+ * still reach it.
+ * An SDL event filter records wheel steps and keys; an LVGL timer applies
+ * them on the LVGL thread. One display per process. */
+#include <stdbool.h>
+#include <SDL.h>
+#include "lvgl/lvgl.h"
+
+/* Installs the filter and the timer for display; false on failure. */
+bool meshcore_simulator_input_attach(lv_display_t *display);
+void meshcore_simulator_input_detach(void);
+/* Applies pending wheel steps and Escape now (the timer does it too). */
+void meshcore_simulator_input_service(void);
+/* The filter itself: records the event and returns 0 when it is consumed
+ * (wheel, Escape, Tab), 1 to let LVGL see it. */
+int meshcore_simulator_input_filter(void *user, SDL_Event *event);
+
+#endif

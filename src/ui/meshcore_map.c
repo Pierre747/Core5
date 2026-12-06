@@ -3,6 +3,7 @@
 #include "app/meshcore_tile_fetch.h"
 #include "app/meshcore_tile_cache.h"
 #include "app/meshcore_tiles.h"
+#include "meshcore_input.h"
 #include "meshcore_tile_jpeg.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
@@ -35,6 +36,7 @@ typedef struct {
     char label[48];
     unsigned int drawn, from_cache, from_parent, missing, pending;
     uint32_t last_tap, ticks;
+    int32_t wheel; /* wheel pixels short of a zoom step */
     bool compact;
 } map_t;
 
@@ -588,6 +590,25 @@ static void map_event(lv_event_t *e)
     }
 }
 
+/* Wheel or touchpad over the map: one zoom step per notch, around the
+ * pointer (the fraction of a touchpad swipe waits for the next one). */
+static void map_wheel(lv_obj_t *map, int32_t dy, lv_point_t p)
+{
+    map_t *s = state(map);
+    if (s == NULL)
+        return;
+    s->wheel += dy;
+    int delta = (int)(s->wheel / MESHCORE_INPUT_WHEEL_STEP);
+    if (delta == 0)
+        return;
+    s->wheel -= delta * MESHCORE_INPUT_WHEEL_STEP;
+    lv_area_t a;
+    lv_obj_get_coords(s->map, &a);
+    double fx = s->cx + (p.x - (a.x1 + lv_area_get_width(&a) / 2.0));
+    double fy = s->cy + (p.y - (a.y1 + lv_area_get_height(&a) / 2.0));
+    zoom_at(s, delta, fx, fy);
+}
+
 static void zoom_in_clicked(lv_event_t *e) { meshcore_map_zoom(((map_t *)lv_event_get_user_data(e))->map, 1); }
 static void zoom_out_clicked(lv_event_t *e) { meshcore_map_zoom(((map_t *)lv_event_get_user_data(e))->map, -1); }
 
@@ -689,6 +710,7 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
         lv_obj_add_event_cb(s->map, draw_done, LV_EVENT_DRAW_POST_END, s) == NULL ||
         lv_obj_add_event_cb(s->map, map_event, LV_EVENT_ALL, s) == NULL)
         goto fail;
+    meshcore_input_set_wheel_object(s->map, map_wheel);
     /* Controls on the right, half-way down the free area under the cards'
      * line; status and attribution on the bottom edge. */
     int32_t gap = s->compact ? 6 : 10, side = s->compact ? 34 : 48;

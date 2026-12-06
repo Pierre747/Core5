@@ -82,7 +82,7 @@ if(USE_FREERTOS)
     list(APPEND MAIN_SOURCES src/freertos_main.c src/freertos/freertos_posix_port.c ${FREERTOS_SOURCES})
     list(APPEND MAIN_LIBS freertos_config freertos_kernel)
 else()
-    list(APPEND MAIN_SOURCES src/main.c src/simulator.c src/simulator_keys.c)
+    list(APPEND MAIN_SOURCES src/main.c src/simulator.c src/simulator_input.c src/simulator_keys.c)
 endif()
 
 
@@ -178,7 +178,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
-    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_ui_common.c
+    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c
     src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
     src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
@@ -204,7 +204,7 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING AND NOT USE_FREERTOS)
-    add_executable(capture_vector_v3 tests/capture_vector_v3.c src/simulator.c src/hal/hal.c src/mouse_cursor_icon.c)
+    add_executable(capture_vector_v3 tests/capture_vector_v3.c src/simulator.c src/simulator_input.c src/hal/hal.c src/mouse_cursor_icon.c)
     target_link_libraries(capture_vector_v3 PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(capture_vector_v3 PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_executable(test_meshcore_model tests/test_meshcore_model.c)
@@ -320,7 +320,21 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     add_test(NAME simulator_keys COMMAND test_simulator_keys)
     set_tests_properties(simulator_keys PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 
-    add_executable(test_simulator tests/test_simulator.c src/simulator.c src/hal/hal.c src/mouse_cursor_icon.c)
+    add_executable(test_interactions tests/test_interactions.c src/simulator.c src/simulator_input.c src/hal/hal.c src/mouse_cursor_icon.c)
+    target_link_libraries(test_interactions PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_interactions PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    # Real SDL mouse, wheel and key events on every page; each resolution and
+    # window zoom in its own process.
+    foreach(config "1280;720;1" "1280;720;0.75" "1280;720;0.5" "320;480;1" "320;480;0.75" "320;480;0.5")
+        list(GET config 0 w)
+        list(GET config 1 h)
+        list(GET config 2 z)
+        add_test(NAME interactions_${w}x${h}_z${z} COMMAND test_interactions ${w} ${h} ${z})
+        set_tests_properties(interactions_${w}x${h}_z${z} PROPERTIES TIMEOUT 180
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
+    endforeach()
+
+    add_executable(test_simulator tests/test_simulator.c src/simulator.c src/simulator_input.c src/hal/hal.c src/mouse_cursor_icon.c)
     target_link_libraries(test_simulator PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_simulator PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME simulator_sdl COMMAND test_simulator)
@@ -334,6 +348,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
         target_compile_options(test_meshcore_workspace PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_motion PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_simulator PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_interactions PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_simulator_keys PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_home PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_navigation PRIVATE -Wall -Wextra -Wpedantic)

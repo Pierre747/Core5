@@ -1,6 +1,7 @@
 #include "meshcore_share.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include <string.h>
 
@@ -28,7 +29,7 @@ static void scrim_pressed(lv_event_t *e)
 {
     /* Only the scrim itself: a press on the card does nothing. */
     if (lv_event_get_target(e) == lv_event_get_current_target(e))
-        meshcore_share_hide(lv_event_get_current_target(e));
+        meshcore_overlay_request_close(lv_event_get_current_target(e));
 }
 
 static void share_deleted(lv_event_t *e)
@@ -133,6 +134,9 @@ fail:
     return NULL;
 }
 
+static void close_overlay(void *user) { meshcore_share_hide(user); }
+static const meshcore_overlay_ops_t overlay_ops = {close_overlay, NULL};
+
 bool meshcore_share_show(lv_obj_t *share, const char *title, const char *url, const char *detail, const char *hint)
 {
     share_t *s = state(share);
@@ -151,6 +155,7 @@ bool meshcore_share_show(lv_obj_t *share, const char *title, const char *url, co
     lv_obj_set_hidden(s->hint, hint == NULL || hint[0] == '\0');
     lv_obj_set_hidden(share, false);
     lv_obj_move_foreground(share);
+    meshcore_overlay_shown(share, &overlay_ops, share);
     return true;
 }
 
@@ -161,6 +166,7 @@ void meshcore_share_hide(lv_obj_t *share)
         return;
     s->url[0] = '\0';
     lv_obj_set_hidden(share, true);
+    meshcore_overlay_hidden(share);
 }
 
 bool meshcore_share_shown(lv_obj_t *share) { return state(share) != NULL && !lv_obj_is_hidden(share); }

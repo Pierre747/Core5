@@ -6,6 +6,7 @@
 #include "meshcore_share.h"
 #include "meshcore_scanner.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include <stdint.h>
@@ -357,6 +358,7 @@ static void close_row_menu(messages_t *s)
         return;
     lv_obj_set_hidden(s->sheet, true);
     lv_obj_set_hidden(s->sheet_scrim, true);
+    meshcore_overlay_hidden(s->sheet_scrim);
     if (s->menu_row != NULL)
         lv_obj_remove_state(s->menu_row, LV_STATE_CHECKED);
     s->menu_row = NULL;
@@ -402,6 +404,9 @@ static void place_sheet(messages_t *s, lv_obj_t *row)
     lv_obj_set_pos(s->sheet, LV_MAX(gap, LV_MIN(left, bw - w - gap)), LV_MAX(gap, LV_MIN(top, bh - h - gap)));
 }
 
+static void close_row_menu_overlay(void *user) { close_row_menu(user); }
+static const meshcore_overlay_ops_t row_menu_ops = {close_row_menu_overlay, NULL};
+
 static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
 {
     const meshcore_conversation_t *c = meshcore_model_conversation(s->model, index);
@@ -424,6 +429,7 @@ static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
     lv_obj_set_hidden(s->sheet_confirm, true);
     lv_obj_set_hidden(s->sheet_scrim, false);
     lv_obj_set_hidden(s->sheet, false);
+    meshcore_overlay_shown(s->sheet_scrim, &row_menu_ops, s);
     place_sheet(s, row);
 }
 
@@ -597,6 +603,7 @@ static void close_menu(messages_t *s)
         return;
     lv_obj_set_hidden(s->menu, true);
     lv_obj_set_hidden(s->scrim, true);
+    meshcore_overlay_hidden(s->scrim);
     if (s->menu_bubble != NULL)
         lv_obj_set_style_border_width(s->menu_bubble, 1, 0);
     s->menu_bubble = NULL;
@@ -612,11 +619,15 @@ static void show_keyboard(messages_t *s, bool shown)
     lv_keyboard_set_textarea(s->keyboard, shown ? s->input : NULL);
     if (shown) {
         close_menu(s);
+        meshcore_keyboard_focus(s->input);
         scroll_to_end(s->history);
     } else {
         lv_obj_remove_state(s->input, LV_STATE_FOCUSED);
     }
 }
+
+static void close_menu_overlay(void *user) { close_menu(user); }
+static const meshcore_overlay_ops_t menu_ops = {close_menu_overlay, NULL};
 
 static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
 {
@@ -631,6 +642,7 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     lv_obj_set_style_border_width(bubble, 2, 0);
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_set_hidden(s->menu, false);
+    meshcore_overlay_shown(s->scrim, &menu_ops, s);
     lv_obj_update_layout(s->chat);
     /* Under the whole message (bubble and status line), above it if no room. */
     lv_area_t chat, item, b;

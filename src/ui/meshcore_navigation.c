@@ -7,6 +7,7 @@
 #include "meshcore_motion.h"
 #include "meshcore_settings.h"
 #include "meshcore_typography.h"
+#include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 
@@ -17,6 +18,9 @@ typedef struct {
     lv_obj_t *messages;        /* Messages screen handle, inside its workspace */
     lv_obj_t *contacts;        /* Contacts screen handle, inside its workspace */
     lv_obj_t *settings;        /* Options screen handle, inside its workspace */
+    lv_obj_t *map;             /* Carte map handle, inside its workspace */
+    unsigned int shown;        /* page synced last */
+    unsigned int wanted;       /* page asked while typed text waits for a choice */
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -35,6 +39,11 @@ lv_obj_t *meshcore_navigation_get_settings(lv_obj_t *navigation)
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
     return s ? s->settings : NULL;
 }
+lv_obj_t *meshcore_navigation_get_map(lv_obj_t *navigation)
+{
+    navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
+    return s ? s->map : NULL;
+}
 lv_obj_t *meshcore_navigation_get_contacts(lv_obj_t *navigation)
 {
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
@@ -45,12 +54,34 @@ lv_obj_t *meshcore_navigation_get_messages(lv_obj_t *navigation)
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
     return s ? s->messages : NULL;
 }
+static void sync(lv_obj_t *navigation);
+/* ABANDONNER on a page change: the typed text goes, the page changes. */
+static void leave_anyway(void *user)
+{
+    lv_obj_t *navigation = user;
+    navigation_t *s = lv_obj_get_user_data(navigation);
+    if (!s || s->wanted >= MESHCORE_TAB_COUNT)
+        return;
+    meshcore_overlay_close_outside(s->pages[s->wanted]);
+    meshcore_navigation_select(navigation, s->wanted);
+}
 static void sync(lv_obj_t *navigation)
 {
     navigation_t *s = lv_obj_get_user_data(navigation);
     if (!s)
         return;
     unsigned int active = lv_tabview_get_tab_active(navigation);
+    /* Leaving a page where typed text would be lost (a key, a password, a
+     * name): back to it, and ask first. */
+    if (active != s->shown && s->shown < MESHCORE_TAB_COUNT && s->pages[active] != NULL) {
+        lv_obj_t *unsaved = meshcore_overlay_unsaved_outside(s->pages[active]);
+        if (unsaved != NULL && meshcore_overlay_confirm(unsaved, leave_anyway, navigation)) {
+            s->wanted = active;
+            active = s->shown;
+            lv_tabview_set_active(navigation, active, LV_ANIM_OFF);
+        }
+    }
+    s->shown = active;
     for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
         meshcore_workspace_set_active(s->pages[i],
                                       i == active && s->pages[i] && lv_obj_is_visible(s->pages[i]));
@@ -61,6 +92,9 @@ static void sync(lv_obj_t *navigation)
         meshcore_contacts_dismiss(s->contacts);
     if (active != MESHCORE_TAB_SETTINGS)
         meshcore_settings_dismiss(s->settings);
+    /* Whatever the module: nothing of a page left stays open over another. */
+    if (s->pages[active] != NULL)
+        meshcore_overlay_close_outside(s->pages[active]);
 }
 /* Messages cards: configured channels, unread direct messages, rooms
  * listed below the cards. */
@@ -117,6 +151,8 @@ static void page_deleted(lv_event_t *e)
                 s->contacts = NULL;
             if (i == MESHCORE_TAB_SETTINGS)
                 s->settings = NULL;
+            if (i == MESHCORE_TAB_MAP)
+                s->map = NULL;
         }
 }
 static void nav_event(lv_event_t *e)
@@ -232,6 +268,11 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         goto fail;
     surface(bar);
     surface(content);
+    /* Pages change only through the navigation: no swipe between pages, and
+     * a wheel, a drag or a focus scroll can never slide the stack of pages
+     * to another one behind the selected tab (lv_tabview_set_active still
+     * scrolls it). Each page scrolls inside its own scrollers. */
+    lv_obj_set_scroll_dir(content, LV_DIR_NONE);
     lv_obj_set_scrollable(bar, false);
     lv_obj_set_style_bg_color(bar, lv_color_hex(0x080712), 0);
     lv_obj_set_style_bg_opa(bar, 85, 0);
@@ -258,7 +299,8 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         if (i != 0) {
             lv_obj_t *body = meshcore_workspace_body(workspace);
             if (i == MESHCORE_TAB_MAP) {
-                if (!meshcore_map_create(workspace))
+                s->map = meshcore_map_create(workspace);
+                if (!s->map)
                     goto fail;
             } else if (i == MESHCORE_TAB_SETTINGS) {
                 s->settings = meshcore_settings_create(workspace);
