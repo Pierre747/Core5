@@ -172,12 +172,12 @@ static uint64_t fake_free(const char *path)
 }
 
 static unsigned int misses;
-static void on_miss(void *user, const char *id, unsigned int z, uint32_t x, uint32_t y)
+static void on_miss(void *user, const meshcore_basemap_t *base, unsigned int z, uint32_t x, uint32_t y)
 {
     (void)user;
     (void)x;
     (void)y;
-    CHECK(id != NULL && id[0] != '\0' && z <= 19);
+    CHECK(base != NULL && base->id[0] != '\0' && z <= 19);
     ++misses;
 }
 

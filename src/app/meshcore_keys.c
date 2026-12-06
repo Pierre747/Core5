@@ -153,8 +153,8 @@ void meshcore_keys_answer(meshcore_keys_t *k, meshcore_key_id_t id, meshcore_key
     if (!meshcore_keys_has(k, id))
         return;
     static const meshcore_key_status_t map[] = {MESHCORE_KEY_VALID, MESHCORE_KEY_INVALID, MESHCORE_KEY_QUOTA,
-                                                MESHCORE_KEY_UNAVAILABLE};
-    k->info[id].status = (unsigned int)answer < 4 ? map[answer] : MESHCORE_KEY_UNAVAILABLE;
+                                                MESHCORE_KEY_UNAVAILABLE, MESHCORE_KEY_RESTRICTED};
+    k->info[id].status = (unsigned int)answer < 5 ? map[answer] : MESHCORE_KEY_UNAVAILABLE;
     k->info[id].simulated = simulated;
 }
 
@@ -173,6 +173,7 @@ void meshcore_keys_status_text(const meshcore_key_info_t *info, char *out, size_
         "Invalide : refusée par le fournisseur",
         "Quota atteint",
         "Service indisponible",
+        "Accès restreint : clé limitée à certains sites",
     };
     if (out == NULL || size == 0)
         return;
@@ -183,7 +184,9 @@ void meshcore_keys_status_text(const meshcore_key_info_t *info, char *out, size_
     /* An answer from a test double never reads as the provider's own. */
     if (info->simulated && info->status >= MESHCORE_KEY_VALID)
         snprintf(out, size, "%s (test simulé)",
-                 info->status == MESHCORE_KEY_INVALID ? "Invalide" : texts[info->status]);
+                 info->status == MESHCORE_KEY_INVALID      ? "Invalide"
+                 : info->status == MESHCORE_KEY_RESTRICTED ? "Accès restreint"
+                                                           : texts[info->status]);
     else
         snprintf(out, size, "%s", texts[info->status]);
 }

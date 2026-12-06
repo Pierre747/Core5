@@ -174,6 +174,104 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     lv_display_delete(display);
 }
 
+/* ---- Online: a scripted provider behind the downloader ------------------------------ */
+
+static int online_status = 200;
+static unsigned int online_calls;
+static meshcore_http_outcome_t online_get(void *context, const meshcore_http_request_t *rq, meshcore_http_response_t *rs,
+                                          meshcore_http_cancel_t cancel, void *user)
+{
+    (void)context;
+    (void)cancel;
+    (void)user;
+    __atomic_add_fetch(&online_calls, 1U, __ATOMIC_SEQ_CST);
+    CHECK(strcmp(rq->host, "maps.geoapify.com") == 0 && strstr(rq->path, "apiKey=") != NULL);
+    rs->status = __atomic_load_n(&online_status, __ATOMIC_SEQ_CST);
+    rs->max_age = -1;
+    rs->size = 0;
+    if (rs->status == 200) { /* a first-format tile is accepted like a PNG */
+        CHECK(rs->capacity >= MESHCORE_TILE_BYTES);
+        for (size_t i = 0; i < MESHCORE_TILE_BYTES; i += 2) {
+            rs->body[i] = 0x55;
+            rs->body[i + 1] = 0x22;
+        }
+        rs->size = MESHCORE_TILE_BYTES;
+    }
+    return rs->outcome = MESHCORE_HTTP_DONE;
+}
+
+/* Geoapify through the downloader: tiles fetched into the cache and drawn,
+ * EN LIGNE; Internet lost: the cached tiles stay, HORS LIGNE; a refused key
+ * shows in the note. */
+static void test_online(const char *root)
+{
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, frame, NULL, sizeof(frame), LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(display, flush);
+    meshcore_map_set_storage(root);
+    meshcore_http_transport_t t = {"test", false, online_get, NULL};
+    CHECK(meshcore_map_set_transport(&t) && !meshcore_map_set_transport(&t)); /* once */
+    CHECK(!meshcore_map_network_real());
+    CHECK(meshcore_keys_save(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY, "6dc7fb95a3b246cfa0f3bcef5ce9ed9a") == MESHCORE_KEY_SAVED);
+    meshcore_map_keys_changed();
+    meshcore_map_config_t c = *meshcore_map_config();
+    snprintf(c.basemap, sizeof(c.basemap), "geoapify/dark-matter");
+    meshcore_map_set_config(&c);
+    meshcore_map_set_network(true);
+    CHECK(meshcore_map_online());
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav && meshcore_navigation_select(nav, MESHCORE_TAB_MAP));
+    run(1400);
+    lv_obj_t *page = lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MAP);
+    lv_obj_t *map = lv_obj_get_child(meshcore_workspace_body(lv_obj_get_child(page, 0)), 0);
+    meshcore_map_snapshot_t snap;
+    CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){44.4985, 0.1660}, 13, "MARMANDE"));
+    for (int i = 0; i < 600; ++i) { /* fetched by worker threads: real time */
+        settle(display, map);
+        CHECK(meshcore_map_snapshot(map, &snap));
+        if (snap.tiles_drawn > 0 && snap.tiles_parent == 0 && snap.tiles_cache == snap.tiles_drawn && snap.tiles_missing == 0)
+            break;
+        struct timespec ms = {0, 5000000};
+        nanosleep(&ms, NULL);
+    }
+    CHECK(snap.tiles_drawn >= 15 && snap.tiles_cache == snap.tiles_drawn && strcmp(snap.basemap, "geoapify/dark-matter") == 0);
+    CHECK(strcmp(snap.indicator, "EN LIGNE") == 0);
+    CHECK(strcmp(snap.note, "Powered by Geoapify • (c) OpenMapTiles • (c) OpenStreetMap contributors") == 0);
+    CHECK(meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->status == MESHCORE_KEY_VALID); /* a real answer */
+    CHECK(!meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->simulated);
+    unsigned int calls = __atomic_load_n(&online_calls, __ATOMIC_SEQ_CST);
+    /* Internet lost: the same view comes from the cache, nothing is asked. */
+    meshcore_map_set_network(false);
+    meshcore_map_pan(map, 1, 0);
+    settle(display, map);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn >= 15 && strcmp(snap.indicator, "CACHE") == 0);
+    CHECK(__atomic_load_n(&online_calls, __ATOMIC_SEQ_CST) == calls);
+    /* Back online, somewhere new, with a key the provider refuses. */
+    __atomic_store_n(&online_status, 401, __ATOMIC_SEQ_CST);
+    meshcore_map_set_network(true);
+    CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){-33.86, 151.21}, 12, "SYDNEY"));
+    for (int i = 0; i < 400; ++i) {
+        settle(display, map);
+        if (meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->status == MESHCORE_KEY_INVALID)
+            break;
+        struct timespec ms = {0, 5000000};
+        nanosleep(&ms, NULL);
+    }
+    settle(display, map);
+    CHECK(meshcore_keys_info(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY)->status == MESHCORE_KEY_INVALID);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn == 0);
+    CHECK(strcmp(snap.note, "Geoapify Dark Matter : clé Geoapify refusée (Options > Carte)") == 0);
+    lv_obj_delete(nav);
+    meshcore_map_set_network(false);
+    meshcore_keys_erase(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY);
+    meshcore_map_keys_changed();
+    meshcore_map_set_storage(NULL);
+    meshcore_map_shutdown();
+    lv_display_delete(display);
+}
+
 int main(void)
 {
     lv_init();
@@ -199,6 +297,7 @@ int main(void)
     CHECK(memcmp(px, through, sizeof(px)) == 0);
     test_screen(1280, 720, root);
     test_screen(320, 480, root);
+    test_online(root);
     char cmd[256];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
     CHECK(system(cmd) == 0);

@@ -231,6 +231,15 @@ void meshcore_tiles_forget(meshcore_tiles_t *t)
     pthread_mutex_unlock(&t->lock);
 }
 
+void meshcore_tiles_forget_missing(meshcore_tiles_t *t)
+{
+    if (t == NULL)
+        return;
+    pthread_mutex_lock(&t->lock);
+    t->missing_count = t->missing_next = 0;
+    pthread_mutex_unlock(&t->lock);
+}
+
 static bool missing_locked(const meshcore_tiles_t *t, uint64_t key)
 {
     for (size_t i = 0; i < t->missing_count; ++i)
@@ -566,7 +575,7 @@ static void work_slot(meshcore_tiles_t *t, size_t index, uint64_t key, uint32_t 
     unsigned int levels = 0;
     bool ok = exact(t, &job, z, x, y, pixels, &source);
     if (!ok && miss != NULL && job.base.online && z >= job.base.min_zoom && z <= job.base.max_zoom) {
-        miss(miss_user, job.base.id, z, x, y);
+        miss(miss_user, &job.base, z, x, y);
         count(t, &t->stats.misses_reported, 1);
     }
     for (unsigned int k = 1; !ok && k <= MESHCORE_TILE_PARENT_LEVELS && k <= z; ++k) {

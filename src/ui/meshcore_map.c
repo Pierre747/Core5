@@ -1,5 +1,6 @@
 #include "meshcore_map.h"
 #include "app/meshcore_storage.h"
+#include "app/meshcore_tile_fetch.h"
 #include "app/meshcore_tile_cache.h"
 #include "app/meshcore_tiles.h"
 #include "meshcore_tile_jpeg.h"
@@ -21,6 +22,7 @@ void lv_image_cache_drop(const void *src);
 #define DEFAULT_ZOOM 12U
 #define POLL_MS 40U           /* finished tiles are picked up this often */
 #define CARD_TICKS 25U        /* card presence looked at every 25 polls (1 s) */
+#define RETRY_TICKS 375U      /* missing tiles asked again every 15 s online */
 
 typedef struct {
     lv_obj_t *workspace, *map, *zoom_in, *zoom_out, *recentre, *status, *note;
@@ -46,9 +48,16 @@ static struct {
     meshcore_basemap_list_t basemaps;
     meshcore_basemap_t current;
     bool has_current;
-    bool network;     /* phase 2: Wi-Fi with Internet */
+    bool network;     /* Internet reachable */
     map_t *live;      /* the map on screen */
+    meshcore_fetcher_t *fetcher; /* NULL: no network transport (tests) */
+    bool transport_real;
+    meshcore_quota_t quota;      /* Geoapify, 3000 credits a day */
+    char pause[96];              /* provider paused, for the note */
 } shared;
+
+static void push_keys(void);
+static void update_online(void);
 
 static void ensure_config(void)
 {
@@ -322,6 +331,13 @@ static void draw_map(lv_event_t *e)
     }
     if (s->tiles != NULL)
         meshcore_tiles_end_frame(s->tiles);
+    /* The downloader keeps only the tiles still on screen. */
+    if (shared.fetcher != NULL && shared.has_current) {
+        uint64_t keys[TILE_SLOTS];
+        for (unsigned int i = 0; i < wanted; ++i)
+            keys[i] = meshcore_fetch_pack(s->zoom, (uint32_t)(((order[i].tx % n) + n) % n), (uint32_t)order[i].ty);
+        meshcore_fetcher_want(shared.fetcher, shared.current.id, keys, wanted);
+    }
     graticule(s, layer, &a, left, top);
     fade(s, layer, &a);
     reticle(s, layer, a.x1 + w / 2, a.y1 + h / 2);
@@ -336,7 +352,7 @@ static const char *indicator(const map_t *s)
     ensure_config();
     if (shared.config.offline_only)
         return "HORS LIGNE STRICT";
-    if (shared.network && shared.current.online)
+    if (shared.network && shared.current.online && shared.fetcher != NULL)
         return "EN LIGNE";
     return s != NULL && s->from_cache > 0 ? "CACHE" : "HORS LIGNE";
 }
@@ -377,16 +393,25 @@ static void plain_copyright(const char *in, char *out, size_t size)
  * require it), otherwise why there is nothing. */
 static void note_for(const map_t *s, char *out, size_t size)
 {
+    meshcore_key_id_t key = shared.current.provider == MESHCORE_PROVIDER_CARTO ? MESHCORE_KEY_CARTO : MESHCORE_KEY_GEOAPIFY;
+    const meshcore_key_info_t *ki = meshcore_keys_info(meshcore_map_keys(), key);
     if (!shared.has_current)
         snprintf(out, size, "Aucun fond de carte");
+    else if (shared.pause[0] != '\0' && shared.current.online && s->drawn == 0)
+        snprintf(out, size, "%s", shared.pause);
+    else if (s->drawn == 0 && shared.current.online && shared.fetcher != NULL && ki != NULL &&
+             (ki->status == MESHCORE_KEY_ABSENT || ki->status == MESHCORE_KEY_INVALID ||
+              ki->status == MESHCORE_KEY_RESTRICTED))
+        snprintf(out, size, "%s : clé %s %s (Options > Carte)", shared.current.name, meshcore_keys_name(key),
+                 ki->status == MESHCORE_KEY_ABSENT ? "absente" : "refusée");
     else if (s->drawn > 0)
         plain_copyright(shared.current.attribution, out, size);
     else if (s->pending > 0)
         snprintf(out, size, "%s • lecture de la microSD…", shared.current.name);
     else if (shared.root[0] == '\0' || !shared.card.present)
         snprintf(out, size, "microSD absente • quadrillage de repli");
-    else if (shared.current.online && !shared.current.local)
-        snprintf(out, size, "%s : rien sur la microSD ici • en ligne avec le Wi-Fi (phase 2)", shared.current.name);
+    else if (shared.current.online && !shared.current.local && !shared.network)
+        snprintf(out, size, "%s : rien sur la microSD ici • pas d’accès Internet", shared.current.name);
     else
         snprintf(out, size, "%s : pas de tuile ici • quadrillage de repli", shared.current.name);
 }
@@ -421,6 +446,13 @@ static void apply_basemap(map_t *s)
     lv_obj_invalidate(s->map);
 }
 
+/* Tile reader thread: a tile is neither on the card nor in the cache. */
+static void tile_missing(void *user, const meshcore_basemap_t *base, unsigned int z, uint32_t x, uint32_t y)
+{
+    (void)user;
+    meshcore_fetcher_request(shared.fetcher, base, z, x, y); /* NULL-safe, thread-safe */
+}
+
 /* Finished tiles in, card watched. */
 static void poll_timer(lv_timer_t *timer)
 {
@@ -431,6 +463,33 @@ static void poll_timer(lv_timer_t *timer)
             meshcore_tiles_forget(s->tiles);
         apply_basemap(s);
     }
+    meshcore_fetch_event_t e;
+    bool notes = false;
+    while (shared.fetcher != NULL && meshcore_fetcher_poll(shared.fetcher, &e)) {
+        if (e.type == MESHCORE_FETCH_EVENT_TILE && s->tiles != NULL && strcmp(e.basemap, shared.current.id) == 0) {
+            meshcore_tiles_invalidate(s->tiles, e.z, e.x, e.y); /* now in the cache: read it */
+        } else if (e.type == MESHCORE_FETCH_EVENT_KEY) {
+            meshcore_keys_answer(meshcore_map_keys(), e.key, e.answer, false); /* a real answer */
+            notes = true;
+        } else if (e.type == MESHCORE_FETCH_EVENT_PAUSE || e.type == MESHCORE_FETCH_EVENT_QUOTA_LOCAL) {
+            if (e.type == MESHCORE_FETCH_EVENT_PAUSE)
+                snprintf(shared.pause, sizeof(shared.pause), "%s en pause %u s : %s", meshcore_keys_name(e.key),
+                         e.seconds, e.detail);
+            else
+                snprintf(shared.pause, sizeof(shared.pause), "Geoapify : quota du jour atteint, reprise demain");
+            notes = true;
+        }
+    }
+    if (shared.fetcher != NULL && shared.pause[0] != '\0' && shared.has_current &&
+        meshcore_fetcher_paused(shared.fetcher, shared.current.provider) == 0 &&
+        strncmp(shared.pause, "Geoapify : quota", 16) != 0) {
+        shared.pause[0] = '\0';
+        notes = true;
+    }
+    if (s->tiles != NULL && shared.fetcher != NULL && shared.network && s->ticks % RETRY_TICKS == 0)
+        meshcore_tiles_forget_missing(s->tiles); /* failed downloads get another go */
+    if (notes)
+        update_note(s);
     if (s->tiles != NULL && meshcore_tiles_poll(s->tiles)) {
         /* Slots refilled hold new pixels at the same addresses. */
         lv_image_cache_drop(NULL);
@@ -615,6 +674,7 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
     if (s->tiles == NULL)
         LV_LOG_WARN("Map tiles: no memory for the cache, graticule only");
     meshcore_tiles_set_decoder(s->tiles, meshcore_tile_jpeg_decode);
+    meshcore_tiles_set_miss_hook(s->tiles, tile_missing, NULL);
     s->timer = lv_timer_create(poll_timer, POLL_MS, s);
     if (s->timer == NULL)
         goto fail;
@@ -709,6 +769,8 @@ void meshcore_map_set_config(const meshcore_map_config_t *config)
     bool basemap_changed = strcmp(config->basemap, shared.config.basemap) != 0;
     shared.config = *config;
     meshcore_map_config_sanitize(&shared.config);
+    update_online();
+    meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
     if (basemap_changed)
         select_basemap();
     if (shared.live != NULL) {
@@ -780,6 +842,7 @@ meshcore_geo_point_t meshcore_map_centre(void)
 void meshcore_map_set_network(bool online)
 {
     shared.network = online;
+    update_online();
     if (shared.live != NULL)
         update_note(shared.live);
 }
@@ -788,7 +851,11 @@ void meshcore_map_set_network(bool online)
 
 static meshcore_keys_t *keys_store;
 
-void meshcore_map_set_keys(meshcore_keys_t *keys) { keys_store = keys; }
+void meshcore_map_set_keys(meshcore_keys_t *keys)
+{
+    keys_store = keys;
+    push_keys();
+}
 
 meshcore_keys_t *meshcore_map_keys(void)
 {
@@ -805,4 +872,73 @@ meshcore_keys_t *meshcore_map_keys(void)
         ready = true;
     }
     return &fallback;
+}
+
+/* ---- Network ------------------------------------------------------------------------------- */
+
+static void update_online(void)
+{
+    ensure_config();
+    meshcore_fetcher_set_online(shared.fetcher, shared.network && !shared.config.offline_only);
+}
+
+/* The downloader holds its own copy of each key (wiped when replaced). */
+static void push_keys(void)
+{
+    if (shared.fetcher == NULL)
+        return;
+    meshcore_keys_t *keys = meshcore_map_keys();
+    for (unsigned int i = 0; i < MESHCORE_KEY_COUNT; ++i) {
+        char key[MESHCORE_KEY_MAX + 1];
+        bool has = meshcore_keys_copy(keys, (meshcore_key_id_t)i, key, sizeof(key));
+        meshcore_fetcher_set_key(shared.fetcher, (meshcore_key_id_t)i, has ? key : NULL);
+        meshcore_keys_wipe(key, sizeof(key));
+    }
+}
+
+void meshcore_map_keys_changed(void) { push_keys(); }
+
+bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
+{
+    if (shared.fetcher != NULL || transport == NULL)
+        return false; /* once, before the screens */
+    shared.fetcher = meshcore_fetcher_create(transport, true);
+    if (shared.fetcher == NULL)
+        return false;
+    shared.transport_real = transport->real;
+    ensure_config();
+    char path[MESHCORE_STORAGE_PATH_SIZE + 48];
+    snprintf(path, sizeof(path), "%s/core5/cache/geoapify/quota.txt", shared.root);
+    meshcore_quota_init(&shared.quota, shared.root[0] ? path : NULL, 3000.0, 0.25);
+    meshcore_fetcher_set_quota(shared.fetcher, &shared.quota);
+    meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
+    push_keys();
+    update_online();
+    return true;
+}
+
+bool meshcore_map_network_real(void) { return shared.fetcher != NULL && shared.transport_real; }
+bool meshcore_map_online(void) { ensure_config(); return shared.network && !shared.config.offline_only; }
+
+bool meshcore_map_check_key(meshcore_key_id_t id)
+{
+    if (shared.fetcher == NULL || !meshcore_map_online())
+        return false;
+    const meshcore_basemap_t *b = NULL;
+    if (shared.has_current && ((id == MESHCORE_KEY_CARTO) == (shared.current.provider == MESHCORE_PROVIDER_CARTO)) &&
+        shared.current.online)
+        b = &shared.current;
+    if (b == NULL)
+        b = meshcore_basemap_find(&shared.basemaps, id == MESHCORE_KEY_CARTO ? "carto/dark_all" : "geoapify/dark-matter");
+    if (b == NULL || !meshcore_fetcher_check(shared.fetcher, b))
+        return false;
+    meshcore_keys_checking(meshcore_map_keys(), id);
+    return true;
+}
+
+void meshcore_map_shutdown(void)
+{
+    meshcore_fetcher_destroy(shared.fetcher); /* joins the download threads */
+    shared.fetcher = NULL;
+    shared.transport_real = false;
 }

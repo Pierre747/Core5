@@ -41,6 +41,8 @@ typedef enum {
     MESHCORE_KEY_INVALID,     /* the provider refused it (401, 403) */
     MESHCORE_KEY_QUOTA,       /* accepted but over its quota (429) */
     MESHCORE_KEY_UNAVAILABLE, /* no answer: offline, server error, timeout */
+    MESHCORE_KEY_RESTRICTED,  /* known but not allowed here (403: e.g. a key
+                               * limited to some websites) */
 } meshcore_key_status_t;
 
 /* Answer of a check request (or of any tile request using the key). */
@@ -49,6 +51,7 @@ typedef enum {
     MESHCORE_KEY_ANSWER_REFUSED,
     MESHCORE_KEY_ANSWER_QUOTA,
     MESHCORE_KEY_ANSWER_UNAVAILABLE,
+    MESHCORE_KEY_ANSWER_RESTRICTED,
 } meshcore_key_answer_t;
 
 typedef struct {

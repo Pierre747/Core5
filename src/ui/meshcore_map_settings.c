@@ -30,7 +30,7 @@ typedef struct {
     /* API keys: one block per key, the simulated answer, the editor. */
     lv_obj_t *key_status[KEYS], *key_masked[KEYS], *key_show[KEYS], *key_edit[KEYS], *key_delete[KEYS],
         *key_check[KEYS], *keys_note, *answer_row, *answer[4], *check_note;
-    lv_timer_t *reveal_timer[KEYS], *confirm_timer[KEYS], *check_timer[KEYS];
+    lv_timer_t *reveal_timer[KEYS], *confirm_timer[KEYS], *check_timer[KEYS], *live_timer;
     bool revealed[KEYS], confirming[KEYS];
     uint32_t key_serial[KEYS], check_serial[KEYS];
     unsigned int answer_choice;
@@ -225,6 +225,7 @@ static void nothing_clicked(lv_event_t *e) { (void)e; /* phase 2: the download c
 static void hide_key(sheet_t *s, meshcore_key_id_t id);
 static void close_editor(sheet_t *s);
 static void refresh_keys(sheet_t *s);
+static void stop_timer(lv_timer_t **timer);
 
 /* Closing hides any revealed key and drops a key being typed. */
 static void close_sheet(sheet_t *s)
@@ -235,6 +236,7 @@ static void close_sheet(sheet_t *s)
         close_editor(s);
     if (s->keys_note != NULL)
         refresh_keys(s); /* masked texts back */
+    stop_timer(&s->live_timer);
     lv_obj_set_hidden(s->scrim, true);
 }
 static void close_clicked(lv_event_t *e) { close_sheet(lv_event_get_user_data(e)); }
@@ -309,6 +311,7 @@ static uint32_t key_color(const meshcore_key_info_t *info)
         return 0x7FE0B0;
     case MESHCORE_KEY_INVALID:
     case MESHCORE_KEY_QUOTA:
+    case MESHCORE_KEY_RESTRICTED:
         return 0xFF8FB5;
     case MESHCORE_KEY_UNAVAILABLE:
         return 0xF0C070;
@@ -344,18 +347,20 @@ static void refresh_keys(sheet_t *s)
         button_text(s->key_edit[i], has ? "MODIFIER" : "SAISIR");
         button_text(s->key_delete[i], s->confirming[i] ? "CONFIRMER" : "SUPPRIMER");
         lv_obj_set_style_border_color(s->key_delete[i], lv_color_hex(s->confirming[i] ? 0xFF8FB5 : 0x7B5BB0), 0);
-        lv_obj_set_state(s->key_check[i], LV_STATE_DISABLED,
-                         strict || !keys->test_answers || info->status == MESHCORE_KEY_CHECKING);
+        bool can = keys->test_answers || meshcore_map_online();
+        lv_obj_set_state(s->key_check[i], LV_STATE_DISABLED, strict || !can || info->status == MESHCORE_KEY_CHECKING);
     }
     lv_obj_set_hidden(s->answer_row, !keys->test_answers);
     for (unsigned int k = 0; k < 4; ++k)
         lv_obj_set_state(s->answer[k], LV_STATE_CHECKED, s->answer_choice == k);
-    set_text(s->check_note, strict ? "Hors ligne strict : aucune requête Internet, donc aucune vérification."
-                           : keys->test_answers
-                               ? "Simulateur : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test "
-                                 "simulé ». Une clé n’est jamais déclarée valide sans réponse du fournisseur."
-                               : "La vérification interroge le fournisseur avec le Wi-Fi (phase 2). Une clé n’est "
-                                 "déclarée valide qu’après sa réponse.");
+    set_text(s->check_note,
+             strict ? "Hors ligne strict : aucune requête Internet, donc aucune vérification."
+             : keys->test_answers
+                 ? "Mode test : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test simulé ». Une "
+                   "clé n’est jamais déclarée valide sans réponse du fournisseur."
+             : !meshcore_map_online() ? "Pas d’accès Internet : vérification impossible pour l’instant."
+                                      : "VÉRIFIER demande une vraie tuile au fournisseur ; la clé n’est déclarée valide "
+                                        "qu’après sa réponse.");
     char note[256];
     if (keys->backend.persistent)
         snprintf(note, sizeof(note),
@@ -444,6 +449,7 @@ static void delete_clicked(lv_event_t *e)
         if (!meshcore_keys_erase(meshcore_map_keys(), id))
             LV_LOG_WARN("API key: the store could not erase it"); /* never the key itself */
         ++s->key_serial[id];
+        meshcore_map_keys_changed();
     }
     refresh_keys(s);
 }
@@ -467,8 +473,13 @@ static void check_clicked(lv_event_t *e)
     sheet_t *s = lv_event_get_user_data(e);
     meshcore_key_id_t id = key_of(s, lv_event_get_current_target(e), s->key_check);
     meshcore_keys_t *keys = meshcore_map_keys();
-    if (id >= KEYS || !keys->test_answers || meshcore_map_config()->offline_only || !meshcore_keys_has(keys, id))
+    if (id >= KEYS || meshcore_map_config()->offline_only || !meshcore_keys_has(keys, id))
         return;
+    if (!keys->test_answers) { /* a real request to the provider */
+        meshcore_map_check_key(id);
+        refresh_keys(s);
+        return;
+    }
     /* Phase 2 sends a small tile request with the key; here a test double
      * answers after a short delay. */
     stop_timer(&s->check_timer[id]);
@@ -557,6 +568,7 @@ static void editor_save(sheet_t *s)
     }
     hide_key(s, s->editing);
     ++s->key_serial[s->editing]; /* a check under way is for the old key */
+    meshcore_map_keys_changed();
     stop_timer(&s->check_timer[s->editing]);
     close_editor(s);
     refresh_keys(s);
@@ -754,7 +766,7 @@ static void build_lists(sheet_t *s)
 static const char *indicator_word(void)
 {
     const meshcore_map_config_t *c = meshcore_map_config();
-    return c->offline_only ? "HORS LIGNE STRICT" : "HORS LIGNE";
+    return c->offline_only ? "HORS LIGNE STRICT" : meshcore_map_online() && meshcore_map_network_real() ? "EN LIGNE" : "HORS LIGNE";
 }
 
 static void summary_text(char *out, size_t size)
@@ -775,8 +787,9 @@ static void refresh(sheet_t *s)
     refresh_keys(s);
     for (unsigned int i = 0; i < s->rows; ++i)
         lv_obj_set_state(s->row[i], LV_STATE_CHECKED, b != NULL && strcmp(s->ids[i], b->id) == 0);
-    snprintf(line, sizeof(line), "%s • Wi-Fi, clés et téléchargements arrivent en phase 2 ; la microSD suffit hors ligne.",
-             indicator_word());
+    snprintf(line, sizeof(line), "%s • %s", indicator_word(),
+             meshcore_map_online() ? "les tuiles manquantes viennent du fournisseur et restent en cache."
+                                   : "la microSD et le cache suffisent hors ligne.");
     set_text(s->indicator, line);
     lv_obj_set_state(s->strict, LV_STATE_CHECKED, c->offline_only);
     lv_obj_set_state(s->keep, LV_STATE_CHECKED, c->auto_cache);
@@ -960,6 +973,9 @@ static bool build_sheet(sheet_t *s)
     return true;
 }
 
+/* While the sheet is open, answers of real checks come in. */
+static void live_tick(lv_timer_t *timer) { refresh_keys(lv_timer_get_user_data(timer)); }
+
 static void configure_clicked(lv_event_t *e) { meshcore_map_settings_open(((sheet_t *)lv_event_get_user_data(e))->section); }
 
 static void workspace_deleted(lv_event_t *e)
@@ -974,6 +990,7 @@ static void workspace_deleted(lv_event_t *e)
         stop_timer(&s->confirm_timer[i]);
         stop_timer(&s->check_timer[i]);
     }
+    stop_timer(&s->live_timer);
     if (s->section != NULL)
         lv_obj_set_user_data(s->section, NULL);
     lv_free(s);
@@ -1052,6 +1069,8 @@ bool meshcore_map_settings_open(lv_obj_t *section)
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_move_foreground(s->scrim);
     lv_obj_scroll_to_y(s->content, 0, LV_ANIM_OFF);
+    if (s->live_timer == NULL)
+        s->live_timer = lv_timer_create(live_tick, 300, s);
     return true;
 }
 

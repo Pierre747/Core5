@@ -71,7 +71,7 @@ typedef bool (*meshcore_tile_decoder_t)(const uint8_t *data, size_t size, uint16
 typedef meshcore_clock_reading_t (*meshcore_tiles_clock_t)(void *user);
 /* Called from the worker when a tile of the view is neither on the card
  * nor in the cache, for the downloader (phase 2). */
-typedef void (*meshcore_tiles_miss_t)(void *user, const char *basemap_id, unsigned int z, uint32_t x, uint32_t y);
+typedef void (*meshcore_tiles_miss_t)(void *user, const meshcore_basemap_t *base, unsigned int z, uint32_t x, uint32_t y);
 
 /* threaded: a worker thread reads the tiles; otherwise the caller runs
  * meshcore_tiles_work() (tests, single-threaded builds). NULL when memory
@@ -100,6 +100,8 @@ bool meshcore_tiles_busy(meshcore_tiles_t *tiles);
 /* Runs one queued request in the calling thread; false when none. */
 bool meshcore_tiles_work(meshcore_tiles_t *tiles);
 
+/* Tiles found missing are asked again (a download may bring them). */
+void meshcore_tiles_forget_missing(meshcore_tiles_t *tiles);
 /* The card changed (removed, inserted): forget every tile and miss. */
 void meshcore_tiles_forget(meshcore_tiles_t *tiles);
 /* A file for z/x/y appeared (download): read it again when asked. */

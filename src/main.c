@@ -13,6 +13,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #ifdef _MSC_VER
   #include <Windows.h>
 #else
@@ -29,6 +30,9 @@
 #include "ui/meshcore_sim_driver.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_map.h"
+#ifdef MESHCORE_HAVE_OPENSSL
+#include "platform/posix/meshcore_http_openssl.h"
+#endif
 #include <time.h>
 
 /*********************
@@ -86,9 +90,19 @@ int main(int argc, char **argv)
   static meshcore_keys_memory_t key_memory;
   static meshcore_keys_t keys;
   {
+    /* Real tiles and key checks over the computer's connection (OpenSSL),
+     * unless MESHCORE_NET=test asks for the test answers. */
+    bool real = false;
+#ifdef MESHCORE_HAVE_OPENSSL
+    const char * net = getenv("MESHCORE_NET");
+    meshcore_http_transport_t transport;
+    if((net == NULL || strcmp(net, "test") != 0) && meshcore_http_openssl_transport(&transport))
+      real = meshcore_map_set_transport(&transport);
+#endif
     meshcore_key_backend_t ram = meshcore_keys_memory_backend(&key_memory);
-    meshcore_keys_init(&keys, &ram, true);
+    meshcore_keys_init(&keys, &ram, !real);
     meshcore_map_set_keys(&keys);
+    meshcore_map_set_network(real); /* the Wi-Fi manager refines this */
   }
   lv_obj_t * navigation = meshcore_navigation_create(lv_screen_active());
   if(navigation == NULL) {

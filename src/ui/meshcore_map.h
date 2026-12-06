@@ -21,6 +21,7 @@
 #include "lvgl/lvgl.h"
 #include "app/meshcore_basemap.h"
 #include "app/meshcore_geo.h"
+#include "app/meshcore_http.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_map_config.h"
 #include "app/meshcore_tiles.h"
@@ -74,8 +75,21 @@ uint64_t meshcore_map_cache_used(void);
 bool meshcore_map_clear_cache(void);
 /* Centre of the map on screen (else the default position). */
 meshcore_geo_point_t meshcore_map_centre(void);
-/* Phase 2: Wi-Fi with Internet available. */
+/* Internet reachable (Wi-Fi manager, or the computer in the simulator). */
 void meshcore_map_set_network(bool online);
+/* Network transport for tile downloads and key checks (copied); once,
+ * before the screens. Without one (tests), keys get test answers. */
+bool meshcore_map_set_transport(const meshcore_http_transport_t *transport);
+/* A transport going to the real Internet is set. */
+bool meshcore_map_network_real(void);
+/* Internet reachable and strict offline mode off. */
+bool meshcore_map_online(void);
+/* Real check of a key (asynchronous); false without transport or offline. */
+bool meshcore_map_check_key(meshcore_key_id_t id);
+/* A key was saved or erased: the downloader takes the new one. */
+void meshcore_map_keys_changed(void);
+/* Stops the downloads (end of program, tests), after the screens. */
+void meshcore_map_shutdown(void);
 /* API keys (borrowed, outlives the screens): the platform store, e.g. the
  * encrypted NVS of the Tab5. NULL: a RAM store whose checks are answered by
  * test doubles (simulator, tests). */
