@@ -465,7 +465,11 @@ Couche application, sans LVGL :
   fiable après redémarrage ;
 - `meshcore_tile_job` : zones, reprise, quota ;
 - `meshcore_storage` : écritures atomiques, présence de la carte ;
-- `meshcore_map_config` : réglages.
+- `meshcore_map_config` : réglages ;
+- `meshcore_keys` : clés API CARTO et Geoapify, états (absente, renseignée,
+  vérification, valide, invalide, quota, indisponible ; réponses de test
+  marquées « test simulé »), stockage en mémoire vive (simulateur) ou NVS
+  chiffrée (`src/platform/esp32/meshcore_keys_nvs.c`, Tab5).
 
 Options > Carte (`src/ui/meshcore_map_settings.c`) passe par
 `meshcore_map_set_config()`. La projection et la position par défaut sont dans

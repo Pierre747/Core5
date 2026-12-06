@@ -6,6 +6,7 @@
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_settings.h"
 #include "ui/meshcore_map_settings.h"
+#include "ui/meshcore_map.h"
 #include "ui/meshcore_node_sheet.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
@@ -152,6 +153,21 @@ int main(int argc, char **argv)
         lv_obj_scroll_to_y(ms.content, lv_obj_get_y(ms.keep) + lv_obj_get_y(lv_obj_get_parent(ms.keep)) - 60, LV_ANIM_OFF);
         advance(now + 300);
         save(d, argv[1], "settings-map-zones");
+        /* Keys: Geoapify entered and checked by the test double, CARTO being typed. */
+        meshcore_keys_save(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY, "demo0000000000000000000000004f2c");
+        meshcore_keys_answer(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY, MESHCORE_KEY_ANSWER_ACCEPTED, true);
+        meshcore_map_settings_open(section);
+        meshcore_map_settings_snapshot(section, &ms);
+        lv_obj_update_layout(ms.content);
+        lv_obj_scroll_to_y(ms.content, lv_obj_get_y(lv_obj_get_parent(ms.key_edit[0])) - 90, LV_ANIM_OFF);
+        advance(now + 300);
+        save(d, argv[1], "settings-map-keys");
+        lv_obj_send_event(ms.key_edit[0], LV_EVENT_CLICKED, NULL);
+        lv_textarea_set_text(ms.field, "carto-demo-key-0000");
+        advance(now + 300);
+        save(d, argv[1], "settings-map-key-editor");
+        meshcore_map_settings_dismiss(section);
+        meshcore_keys_erase(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY);
         meshcore_map_settings_dismiss(section);
         advance(now + 200);
     }

@@ -1,12 +1,21 @@
 #include "meshcore_map_settings.h"
 #include "app/meshcore_tile_job.h"
+#include "meshcore_keyboard.h"
 #include "meshcore_map.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
+#include "meshcore_workspace.h"
 #include <stdio.h>
 #include <string.h>
 
 #define GEOAPIFY_TILES_PER_DAY 12000U /* 3000 free credits, 0.25 a tile */
+#define REVEAL_MS 10000U   /* a key shown in full hides itself again */
+#define CONFIRM_MS 4000U   /* SUPPRIMER waits this long for CONFIRMER */
+#define CHECK_MS 700U      /* simulated answer delay */
+#define KEYS MESHCORE_KEY_COUNT
+
+static const meshcore_key_answer_t answers[4] = {MESHCORE_KEY_ANSWER_ACCEPTED, MESHCORE_KEY_ANSWER_REFUSED,
+                                                 MESHCORE_KEY_ANSWER_QUOTA, MESHCORE_KEY_ANSWER_UNAVAILABLE};
 
 typedef struct {
     lv_obj_t *workspace, *section, *name, *summary, *configure;
@@ -18,6 +27,17 @@ typedef struct {
     lv_obj_t *prefetch, *prefetch_note, *radius[4], *zoom_value, *zoom_max_value, *zoom_min_less, *zoom_min_more, *zoom_max_less,
         *zoom_max_more, *estimate, *download, *download_note, *progress, *progress_note, *pause, *resume, *cancel;
     lv_obj_t *permanent;
+    /* API keys: one block per key, the simulated answer, the editor. */
+    lv_obj_t *key_status[KEYS], *key_masked[KEYS], *key_show[KEYS], *key_edit[KEYS], *key_delete[KEYS],
+        *key_check[KEYS], *keys_note, *answer_row, *answer[4], *check_note;
+    lv_timer_t *reveal_timer[KEYS], *confirm_timer[KEYS], *check_timer[KEYS];
+    bool revealed[KEYS], confirming[KEYS];
+    uint32_t key_serial[KEYS], check_serial[KEYS];
+    unsigned int answer_choice;
+    lv_obj_t *editor, *editor_panel, *editor_title, *field, *editor_status, *editor_reveal, *editor_save,
+        *editor_cancel, *keyboard;
+    meshcore_key_id_t editing;
+    bool editor_failed;
     bool compact;
 } sheet_t;
 
@@ -202,13 +222,468 @@ static void clear_clicked(lv_event_t *e)
 
 static void nothing_clicked(lv_event_t *e) { (void)e; /* phase 2: the download controls */ }
 
-static void close_sheet(sheet_t *s) { lv_obj_set_hidden(s->scrim, true); }
+static void hide_key(sheet_t *s, meshcore_key_id_t id);
+static void close_editor(sheet_t *s);
+static void refresh_keys(sheet_t *s);
+
+/* Closing hides any revealed key and drops a key being typed. */
+static void close_sheet(sheet_t *s)
+{
+    for (unsigned int i = 0; i < KEYS; ++i)
+        hide_key(s, (meshcore_key_id_t)i);
+    if (s->editor != NULL && !lv_obj_is_hidden(s->editor))
+        close_editor(s);
+    if (s->keys_note != NULL)
+        refresh_keys(s); /* masked texts back */
+    lv_obj_set_hidden(s->scrim, true);
+}
 static void close_clicked(lv_event_t *e) { close_sheet(lv_event_get_user_data(e)); }
 
 static void scrim_clicked(lv_event_t *e)
 {
     if (lv_event_get_target(e) == lv_event_get_current_target(e))
         close_sheet(lv_event_get_user_data(e));
+}
+
+/* ---- API keys ----------------------------------------------------------------------------- */
+
+static void button_text(lv_obj_t *button, const char *value)
+{
+    lv_obj_t *label = button ? lv_obj_get_child(button, 0) : NULL;
+    if (label != NULL)
+        set_text(label, value);
+}
+
+/* A label that showed a key: its text buffer is wiped before it changes. */
+static void wipe_label(lv_obj_t *label)
+{
+    if (label == NULL)
+        return;
+    char *t = (char *)lv_label_get_text(label);
+    if (t != NULL)
+        meshcore_keys_wipe(t, strlen(t));
+    lv_label_set_text(label, "");
+}
+
+static void wipe_field(lv_obj_t *field)
+{
+    if (field == NULL)
+        return;
+    char *t = (char *)lv_textarea_get_text(field);
+    if (t != NULL)
+        meshcore_keys_wipe(t, strlen(t));
+    lv_textarea_set_text(field, "");
+}
+
+/* A field or label that may hold a key wipes its text when deleted. */
+static void wipe_on_delete(lv_event_t *e)
+{
+    lv_obj_t *obj = lv_event_get_current_target(e);
+    if (lv_event_get_target(e) != obj)
+        return;
+    char *t = (char *)(lv_obj_check_type(obj, &lv_textarea_class) ? lv_textarea_get_text(obj) : lv_label_get_text(obj));
+    if (t != NULL)
+        meshcore_keys_wipe(t, strlen(t));
+}
+
+static void stop_timer(lv_timer_t **timer)
+{
+    if (*timer != NULL) {
+        lv_timer_delete(*timer);
+        *timer = NULL;
+    }
+}
+
+static void hide_key(sheet_t *s, meshcore_key_id_t id)
+{
+    stop_timer(&s->reveal_timer[id]);
+    if (s->revealed[id])
+        wipe_label(s->key_masked[id]);
+    s->revealed[id] = false;
+}
+
+static uint32_t key_color(const meshcore_key_info_t *info)
+{
+    switch (info->status) {
+    case MESHCORE_KEY_VALID:
+        return 0x7FE0B0;
+    case MESHCORE_KEY_INVALID:
+    case MESHCORE_KEY_QUOTA:
+        return 0xFF8FB5;
+    case MESHCORE_KEY_UNAVAILABLE:
+        return 0xF0C070;
+    case MESHCORE_KEY_CHECKING:
+        return 0xC99AFF;
+    default:
+        return 0x9D8CBD;
+    }
+}
+
+static void refresh_keys(sheet_t *s)
+{
+    meshcore_keys_t *keys = meshcore_map_keys();
+    bool strict = meshcore_map_config()->offline_only;
+    for (unsigned int i = 0; i < KEYS; ++i) {
+        meshcore_key_id_t id = (meshcore_key_id_t)i;
+        const meshcore_key_info_t *info = meshcore_keys_info(keys, id);
+        bool has = meshcore_keys_has(keys, id);
+        char text[MESHCORE_KEY_MAX + 32];
+        meshcore_keys_status_text(info, text, sizeof(text));
+        set_text(s->key_status[i], text);
+        lv_obj_set_style_text_color(s->key_status[i], lv_color_hex(key_color(info)), 0);
+        if (!has && s->revealed[i])
+            hide_key(s, id);
+        if (!s->revealed[i]) {
+            meshcore_keys_masked(keys, id, text, sizeof(text));
+            set_text(s->key_masked[i], has ? text : "Aucune clé");
+        }
+        lv_obj_set_hidden(s->key_show[i], !has);
+        lv_obj_set_hidden(s->key_delete[i], !has);
+        lv_obj_set_hidden(s->key_check[i], !has);
+        button_text(s->key_show[i], s->revealed[i] ? "MASQUER" : "AFFICHER");
+        button_text(s->key_edit[i], has ? "MODIFIER" : "SAISIR");
+        button_text(s->key_delete[i], s->confirming[i] ? "CONFIRMER" : "SUPPRIMER");
+        lv_obj_set_style_border_color(s->key_delete[i], lv_color_hex(s->confirming[i] ? 0xFF8FB5 : 0x7B5BB0), 0);
+        lv_obj_set_state(s->key_check[i], LV_STATE_DISABLED,
+                         strict || !keys->test_answers || info->status == MESHCORE_KEY_CHECKING);
+    }
+    lv_obj_set_hidden(s->answer_row, !keys->test_answers);
+    for (unsigned int k = 0; k < 4; ++k)
+        lv_obj_set_state(s->answer[k], LV_STATE_CHECKED, s->answer_choice == k);
+    set_text(s->check_note, strict ? "Hors ligne strict : aucune requête Internet, donc aucune vérification."
+                           : keys->test_answers
+                               ? "Simulateur : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test "
+                                 "simulé ». Une clé n’est jamais déclarée valide sans réponse du fournisseur."
+                               : "La vérification interroge le fournisseur avec le Wi-Fi (phase 2). Une clé n’est "
+                                 "déclarée valide qu’après sa réponse.");
+    char note[256];
+    if (keys->backend.persistent)
+        snprintf(note, sizeof(note),
+                 "Clés conservées dans la %s, jamais sur la microSD ni dans les journaux ; seuls les quatre derniers "
+                 "caractères s’affichent.",
+                 keys->backend.description);
+    else
+        snprintf(note, sizeof(note),
+                 "Simulateur : clés gardées en mémoire vive uniquement, jamais écrites sur disque ni dans les "
+                 "journaux. Elles sont oubliées à la fermeture du simulateur.");
+    set_text(s->keys_note, note);
+}
+
+static meshcore_key_id_t key_of(sheet_t *s, lv_obj_t *target, lv_obj_t *const *buttons)
+{
+    (void)s;
+    for (unsigned int i = 0; i < KEYS; ++i)
+        if (buttons[i] == target)
+            return (meshcore_key_id_t)i;
+    return MESHCORE_KEY_COUNT;
+}
+
+static void reveal_done(lv_timer_t *timer)
+{
+    sheet_t *s = lv_timer_get_user_data(timer);
+    for (unsigned int i = 0; i < KEYS; ++i)
+        if (s->reveal_timer[i] == timer) {
+            s->reveal_timer[i] = NULL; /* deleted by LVGL after this call (repeat count 1) */
+            if (s->revealed[i])
+                wipe_label(s->key_masked[i]);
+            s->revealed[i] = false;
+        }
+    refresh_keys(s);
+}
+
+static void show_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    meshcore_key_id_t id = key_of(s, lv_event_get_current_target(e), s->key_show);
+    if (id >= KEYS)
+        return;
+    if (s->revealed[id]) {
+        hide_key(s, id);
+    } else {
+        char key[MESHCORE_KEY_MAX + 1];
+        if (meshcore_keys_copy(meshcore_map_keys(), id, key, sizeof(key))) {
+            lv_label_set_text(s->key_masked[id], key);
+            s->revealed[id] = true;
+            s->reveal_timer[id] = lv_timer_create(reveal_done, REVEAL_MS, s);
+            if (s->reveal_timer[id] != NULL)
+                lv_timer_set_repeat_count(s->reveal_timer[id], 1);
+            else
+                hide_key(s, id); /* no timer: never left on screen */
+        }
+        meshcore_keys_wipe(key, sizeof(key));
+    }
+    refresh_keys(s);
+}
+
+static void confirm_done(lv_timer_t *timer)
+{
+    sheet_t *s = lv_timer_get_user_data(timer);
+    for (unsigned int i = 0; i < KEYS; ++i)
+        if (s->confirm_timer[i] == timer) {
+            s->confirm_timer[i] = NULL;
+            s->confirming[i] = false;
+        }
+    refresh_keys(s);
+}
+
+static void delete_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    meshcore_key_id_t id = key_of(s, lv_event_get_current_target(e), s->key_delete);
+    if (id >= KEYS)
+        return;
+    if (!s->confirming[id]) { /* first touch: CONFIRMER for a few seconds */
+        s->confirming[id] = true;
+        s->confirm_timer[id] = lv_timer_create(confirm_done, CONFIRM_MS, s);
+        if (s->confirm_timer[id] != NULL)
+            lv_timer_set_repeat_count(s->confirm_timer[id], 1);
+    } else {
+        stop_timer(&s->confirm_timer[id]);
+        s->confirming[id] = false;
+        hide_key(s, id);
+        if (!meshcore_keys_erase(meshcore_map_keys(), id))
+            LV_LOG_WARN("API key: the store could not erase it"); /* never the key itself */
+        ++s->key_serial[id];
+    }
+    refresh_keys(s);
+}
+
+static void check_done(lv_timer_t *timer)
+{
+    sheet_t *s = lv_timer_get_user_data(timer);
+    for (unsigned int i = 0; i < KEYS; ++i)
+        if (s->check_timer[i] == timer) {
+            s->check_timer[i] = NULL;
+            /* Only for the key that was checked: a new or erased key keeps
+             * its own state. */
+            if (s->check_serial[i] == s->key_serial[i])
+                meshcore_keys_answer(meshcore_map_keys(), (meshcore_key_id_t)i, answers[s->answer_choice], true);
+        }
+    refresh_keys(s);
+}
+
+static void check_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    meshcore_key_id_t id = key_of(s, lv_event_get_current_target(e), s->key_check);
+    meshcore_keys_t *keys = meshcore_map_keys();
+    if (id >= KEYS || !keys->test_answers || meshcore_map_config()->offline_only || !meshcore_keys_has(keys, id))
+        return;
+    /* Phase 2 sends a small tile request with the key; here a test double
+     * answers after a short delay. */
+    stop_timer(&s->check_timer[id]);
+    meshcore_keys_checking(keys, id);
+    s->check_serial[id] = s->key_serial[id];
+    s->check_timer[id] = lv_timer_create(check_done, CHECK_MS, s);
+    if (s->check_timer[id] != NULL)
+        lv_timer_set_repeat_count(s->check_timer[id], 1);
+    else
+        meshcore_keys_answer(keys, id, MESHCORE_KEY_ANSWER_UNAVAILABLE, true);
+    refresh_keys(s);
+}
+
+static void answer_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    for (unsigned int k = 0; k < 4; ++k)
+        if (s->answer[k] == lv_event_get_current_target(e))
+            s->answer_choice = k;
+    refresh_keys(s);
+}
+
+/* ---- Key editor ----------------------------------------------------------------------- */
+
+static void editor_status(sheet_t *s, const char *text, bool failed)
+{
+    s->editor_failed = failed;
+    set_text(s->editor_status, text);
+    lv_obj_set_style_text_color(s->editor_status, lv_color_hex(failed ? 0xFF8FB5 : 0x8A82A0), 0);
+}
+
+static void editor_place(sheet_t *s)
+{
+    /* Over the body, clear of the navigation's bottom line (as the name sheet). */
+    lv_obj_t *body = meshcore_workspace_body(s->workspace);
+    lv_obj_update_layout(s->editor);
+    lv_area_t b, w;
+    lv_obj_get_coords(body, &b);
+    lv_obj_get_coords(s->editor, &w);
+    lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
+    lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
+    lv_obj_align(s->editor_panel, LV_ALIGN_TOP_MID, 0, s->compact ? 4 : 10);
+}
+
+static void close_editor(sheet_t *s)
+{
+    wipe_field(s->field);
+    lv_textarea_set_password_mode(s->field, true);
+    lv_keyboard_set_textarea(s->keyboard, NULL);
+    meshcore_keyboard_set_target(s->keyboard, NULL);
+    lv_obj_set_hidden(s->editor, true);
+}
+
+static void open_editor(sheet_t *s, meshcore_key_id_t id)
+{
+    char title[48];
+    s->editing = id;
+    snprintf(title, sizeof(title), "CLÉ %s", id == MESHCORE_KEY_CARTO ? "CARTO" : "GEOAPIFY");
+    set_text(s->editor_title, title);
+    wipe_field(s->field); /* never prefilled: a new key is typed whole */
+    lv_textarea_set_password_mode(s->field, true);
+    button_text(s->editor_reveal, "AFFICHER");
+    editor_status(s,
+                  meshcore_map_keys()->backend.persistent
+                      ? "Ta clé personnelle, telle que le fournisseur te l’a donnée."
+                      : "Simulateur : gardée en mémoire vive, oubliée à la fermeture.",
+                  false);
+    lv_obj_set_hidden(s->editor, false);
+    lv_obj_move_foreground(s->editor);
+    lv_obj_set_hidden(s->keyboard, false);
+    lv_keyboard_set_textarea(s->keyboard, s->field);
+    meshcore_keyboard_set_target(s->keyboard, s->field);
+    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
+    lv_obj_move_foreground(s->keyboard);
+    lv_obj_add_state(s->field, LV_STATE_FOCUSED);
+    editor_place(s);
+}
+
+static void editor_save(sheet_t *s)
+{
+    meshcore_key_save_t r = meshcore_keys_save(meshcore_map_keys(), s->editing, lv_textarea_get_text(s->field));
+    if (r != MESHCORE_KEY_SAVED) {
+        editor_status(s, meshcore_keys_save_text(r), true);
+        return;
+    }
+    hide_key(s, s->editing);
+    ++s->key_serial[s->editing]; /* a check under way is for the old key */
+    stop_timer(&s->check_timer[s->editing]);
+    close_editor(s);
+    refresh_keys(s);
+}
+
+static void edit_key_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    meshcore_key_id_t id = key_of(s, lv_event_get_current_target(e), s->key_edit);
+    if (id < KEYS)
+        open_editor(s, id);
+}
+
+static void editor_save_clicked(lv_event_t *e) { editor_save(lv_event_get_user_data(e)); }
+static void editor_cancel_clicked(lv_event_t *e) { close_editor(lv_event_get_user_data(e)); }
+
+static void editor_reveal_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    bool hidden = lv_textarea_get_password_mode(s->field);
+    lv_textarea_set_password_mode(s->field, !hidden);
+    button_text(s->editor_reveal, hidden ? "MASQUER" : "AFFICHER");
+}
+
+static void field_event(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED && s->editor_failed)
+        editor_status(s, "", false);
+}
+
+static void editor_keyboard(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user_data)
+{
+    (void)keyboard;
+    sheet_t *s = user_data;
+    if (action == MESHCORE_KEYBOARD_ENTER)
+        editor_save(s);
+    else
+        close_editor(s);
+}
+
+static bool build_editor(sheet_t *s)
+{
+    bool c = s->compact;
+    s->editor = box(s->workspace, true);
+    s->editor_panel = s->editor ? box(s->editor, false) : NULL;
+    s->editor_title = s->editor_panel ? text(s->editor_panel, "", meshcore_typography_controls(), 0xE2CCFF, false) : NULL;
+    s->field = s->editor_title ? lv_textarea_create(s->editor_panel) : NULL;
+    s->editor_status = s->field ? text(s->editor_panel, "", small(s), 0x8A82A0, true) : NULL;
+    lv_obj_t *row = s->editor_status ? row_of(s->editor_panel, c) : NULL;
+    s->editor_reveal = row ? button(s, row, "AFFICHER", false, editor_reveal_clicked) : NULL;
+    s->editor_cancel = s->editor_reveal ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;
+    s->editor_save = s->editor_cancel ? button(s, row, "ENREGISTRER", true, editor_save_clicked) : NULL;
+    s->keyboard = s->editor_save ? meshcore_keyboard_create(s->editor, c, editor_keyboard, s) : NULL;
+    if (s->keyboard == NULL || lv_obj_add_event_cb(s->field, field_event, LV_EVENT_VALUE_CHANGED, s) == NULL ||
+        lv_obj_add_event_cb(s->field, wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL)
+        return false;
+    lv_obj_set_floating(s->editor, true);
+    lv_obj_set_size(s->editor, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(s->editor, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s->editor, 200, 0);
+    lv_obj_set_size(s->editor_panel, c ? lv_pct(96) : 720, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s->editor_panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(s->editor_panel, c ? 8 : 18, 0);
+    lv_obj_set_style_pad_row(s->editor_panel, c ? 4 : 8, 0);
+    lv_obj_set_style_radius(s->editor_panel, 16, 0);
+    lv_obj_set_style_border_width(s->editor_panel, 1, 0);
+    lv_obj_set_style_border_color(s->editor_panel, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_style_bg_color(s->editor_panel, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(s->editor_panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_letter_space(s->editor_title, 2, 0);
+    lv_textarea_set_one_line(s->field, true);
+    lv_textarea_set_password_mode(s->field, true);
+    lv_textarea_set_password_show_time(s->field, 0); /* no last character shown */
+    lv_textarea_set_max_length(s->field, MESHCORE_KEY_MAX + 8U);
+    lv_textarea_set_placeholder_text(s->field, "clé personnelle");
+    lv_obj_set_size(s->field, lv_pct(100), c ? 32 : 44);
+    lv_obj_set_scroll_on_focus(s->field, false);
+    lv_obj_set_style_text_font(s->field, c ? meshcore_typography_mono() : meshcore_typography_terminal(), 0);
+    lv_obj_set_style_text_color(s->field, lv_color_hex(0xF0E8FF), 0);
+    lv_obj_set_style_text_color(s->field, lv_color_hex(0x7F7598), LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_set_style_bg_color(s->field, lv_color_hex(0x0E0A18), 0);
+    lv_obj_set_style_bg_opa(s->field, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s->field, 1, 0);
+    lv_obj_set_style_border_color(s->field, lv_color_hex(0xB58CF0), 0);
+    lv_obj_set_style_radius(s->field, 10, 0);
+    lv_obj_set_style_pad_hor(s->field, c ? 6 : 14, 0);
+    lv_obj_set_style_pad_ver(s->field, c ? 5 : 10, 0);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_hidden(s->editor, true);
+    return true;
+}
+
+static bool build_keys(sheet_t *s)
+{
+    bool c = s->compact;
+    if (heading(s, "CLÉS API") == NULL)
+        return false;
+    for (unsigned int i = 0; i < KEYS; ++i) {
+        lv_obj_t *head = row_of(s->content, c);
+        lv_obj_t *name = head ? text(head, meshcore_keys_name((meshcore_key_id_t)i),
+                                     c ? meshcore_typography_mono() : meshcore_typography_controls(), 0xF0E8FF, false)
+                              : NULL;
+        s->key_status[i] = name ? text(head, "", small(s), 0x9D8CBD, false) : NULL;
+        lv_obj_t *row = s->key_status[i] ? row_of(s->content, c) : NULL;
+        s->key_masked[i] = row ? text(row, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xCBB8EA, false)
+                               : NULL;
+        s->key_show[i] = s->key_masked[i] ? button(s, row, "AFFICHER", false, show_clicked) : NULL;
+        s->key_edit[i] = s->key_show[i] ? button(s, row, "SAISIR", true, edit_key_clicked) : NULL;
+        s->key_delete[i] = s->key_edit[i] ? button(s, row, "SUPPRIMER", false, delete_clicked) : NULL;
+        s->key_check[i] = s->key_delete[i] ? button(s, row, "VÉRIFIER", false, check_clicked) : NULL;
+        if (s->key_check[i] == NULL || lv_obj_add_event_cb(s->key_masked[i], wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL)
+            return false;
+        lv_obj_set_style_pad_top(head, c ? 2 : 6, 0);
+        lv_label_set_long_mode(s->key_masked[i], LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_width(s->key_masked[i], lv_pct(100)); /* a revealed key wraps on its own line */
+    }
+    s->answer_row = row_of(s->content, c);
+    if (s->answer_row == NULL || text(s->answer_row, "Réponse de test", small(s), 0xE6DCF7, false) == NULL)
+        return false;
+    static const char *labels[4] = {"ACCEPTÉE", "REFUSÉE", "QUOTA", "INDISPONIBLE"};
+    for (unsigned int k = 0; k < 4; ++k)
+        if ((s->answer[k] = button(s, s->answer_row, labels[k], false, answer_clicked)) == NULL)
+            return false;
+    s->check_note = text(s->content, "", small(s), 0x81758E, true);
+    s->keys_note = s->check_note ? text(s->content, "", small(s), 0xCBB8EA, true) : NULL;
+    return s->keys_note != NULL;
 }
 
 /* ---- Lists (made again each time the sheet opens) ---------------------------------- */
@@ -297,6 +772,7 @@ static void refresh(sheet_t *s)
     const meshcore_basemap_t *b = meshcore_map_current_basemap();
     char line[256], a[32], z[32];
     meshcore_map_settings_update(s->section);
+    refresh_keys(s);
     for (unsigned int i = 0; i < s->rows; ++i)
         lv_obj_set_state(s->row[i], LV_STATE_CHECKED, b != NULL && strcmp(s->ids[i], b->id) == 0);
     snprintf(line, sizeof(line), "%s • Wi-Fi, clés et téléchargements arrivent en phase 2 ; la microSD suffit hors ligne.",
@@ -424,21 +900,7 @@ static bool build_sheet(sheet_t *s)
         return false;
 
     /* CLÉS API */
-    if (heading(s, "CLÉS API") == NULL)
-        return false;
-    static const char *keys[] = {"CARTO : non renseignée", "Geoapify : non renseignée"};
-    for (size_t i = 0; i < 2; ++i) {
-        lv_obj_t *r = row_of(s->content, c);
-        lv_obj_t *l = r ? text(r, keys[i], small(s), 0xE6DCF7, false) : NULL;
-        lv_obj_t *b = l ? button(s, r, "SAISIR", false, nothing_clicked) : NULL;
-        if (b == NULL)
-            return false;
-        lv_obj_set_state(b, LV_STATE_DISABLED, true);
-    }
-    if (text(s->content,
-             "Ta clé personnelle se saisit avec le Wi-Fi (phase 2) et reste chiffrée dans la Tab5 : jamais sur la "
-             "microSD, jamais dans les journaux. Hors ligne, aucune clé n’est nécessaire.",
-             small(s), 0x81758E, true) == NULL)
+    if (!build_keys(s))
         return false;
 
     /* CACHE TEMPORAIRE */
@@ -505,6 +967,13 @@ static void workspace_deleted(lv_event_t *e)
     if (lv_event_get_target(e) != lv_event_get_current_target(e))
         return;
     sheet_t *s = lv_event_get_user_data(e);
+    /* Widgets may be gone already: their own DELETE handlers wiped any
+     * key text (wipe_on_delete). */
+    for (unsigned int i = 0; i < KEYS; ++i) {
+        stop_timer(&s->reveal_timer[i]);
+        stop_timer(&s->confirm_timer[i]);
+        stop_timer(&s->check_timer[i]);
+    }
     if (s->section != NULL)
         lv_obj_set_user_data(s->section, NULL);
     lv_free(s);
@@ -537,11 +1006,13 @@ lv_obj_t *meshcore_map_settings_create(lv_obj_t *column, lv_obj_t *workspace)
     s->name = row ? text(row, "", meshcore_typography_navigation(c ? 320 : 1280), 0xF0E8FF, false) : NULL;
     s->configure = s->name ? button(s, row, c ? LV_SYMBOL_SETTINGS : "RÉGLER", true, configure_clicked) : NULL;
     s->summary = s->configure ? text(s->section, "", small(s), 0x81758E, true) : NULL;
-    if (s->summary == NULL || !build_sheet(s)) {
+    if (s->summary == NULL || !build_sheet(s) || !build_editor(s)) {
         LV_LOG_ERROR("Cannot assemble Options > Carte");
         if (s->scrim != NULL)
             lv_obj_delete(s->scrim);
-        s->scrim = NULL;
+        if (s->editor != NULL)
+            lv_obj_delete(s->editor);
+        s->scrim = s->editor = NULL;
         lv_obj_set_user_data(s->section, NULL);
         lv_obj_delete(s->section);
         s->section = NULL;
@@ -628,5 +1099,26 @@ bool meshcore_map_settings_snapshot(lv_obj_t *section, meshcore_map_settings_sna
     memcpy(out->row, s->row, sizeof(out->row));
     out->sheet = s->panel;
     out->content = s->content;
+    for (unsigned int i = 0; i < KEYS; ++i) {
+        snprintf(out->key_status[i], sizeof(out->key_status[i]), "%s", lv_label_get_text(s->key_status[i]));
+        snprintf(out->key_shown[i], sizeof(out->key_shown[i]), "%s", lv_label_get_text(s->key_masked[i]));
+        out->key_show[i] = s->key_show[i];
+        out->key_edit[i] = s->key_edit[i];
+        out->key_delete[i] = s->key_delete[i];
+        out->key_check[i] = s->key_check[i];
+        out->key_revealed[i] = s->revealed[i];
+    }
+    memcpy(out->answer, s->answer, sizeof(out->answer));
+    out->answer_row = s->answer_row;
+    snprintf(out->keys_note, sizeof(out->keys_note), "%s", lv_label_get_text(s->keys_note));
+    snprintf(out->check_note, sizeof(out->check_note), "%s", lv_label_get_text(s->check_note));
+    out->editor_open = !lv_obj_is_hidden(s->editor);
+    out->editor = s->editor_panel;
+    out->field = s->field;
+    out->editor_save = s->editor_save;
+    out->editor_cancel = s->editor_cancel;
+    out->editor_reveal = s->editor_reveal;
+    out->keyboard = s->keyboard;
+    snprintf(out->editor_status, sizeof(out->editor_status), "%s", lv_label_get_text(s->editor_status));
     return true;
 }

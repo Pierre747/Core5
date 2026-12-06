@@ -783,3 +783,26 @@ void meshcore_map_set_network(bool online)
     if (shared.live != NULL)
         update_note(shared.live);
 }
+
+/* ---- API keys ----------------------------------------------------------------------------- */
+
+static meshcore_keys_t *keys_store;
+
+void meshcore_map_set_keys(meshcore_keys_t *keys) { keys_store = keys; }
+
+meshcore_keys_t *meshcore_map_keys(void)
+{
+    /* Without a platform store: RAM only, checks answered by test doubles
+     * (simulator, tests). */
+    static meshcore_keys_memory_t memory;
+    static meshcore_keys_t fallback;
+    static bool ready;
+    if (keys_store != NULL)
+        return keys_store;
+    if (!ready) {
+        meshcore_key_backend_t ram = meshcore_keys_memory_backend(&memory);
+        meshcore_keys_init(&fallback, &ram, true);
+        ready = true;
+    }
+    return &fallback;
+}

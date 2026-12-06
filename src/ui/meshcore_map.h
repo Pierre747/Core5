@@ -21,6 +21,7 @@
 #include "lvgl/lvgl.h"
 #include "app/meshcore_basemap.h"
 #include "app/meshcore_geo.h"
+#include "app/meshcore_keys.h"
 #include "app/meshcore_map_config.h"
 #include "app/meshcore_tiles.h"
 
@@ -75,4 +76,9 @@ bool meshcore_map_clear_cache(void);
 meshcore_geo_point_t meshcore_map_centre(void);
 /* Phase 2: Wi-Fi with Internet available. */
 void meshcore_map_set_network(bool online);
+/* API keys (borrowed, outlives the screens): the platform store, e.g. the
+ * encrypted NVS of the Tab5. NULL: a RAM store whose checks are answered by
+ * test doubles (simulator, tests). */
+void meshcore_map_set_keys(meshcore_keys_t *keys);
+meshcore_keys_t *meshcore_map_keys(void);
 #endif

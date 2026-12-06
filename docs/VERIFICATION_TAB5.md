@@ -66,8 +66,16 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       fluide pendant la lecture ; retrait et insertion de la carte (relue en
       une seconde) ; `utime()` et `rename()` sur FAT ; zoom au pincement avec
       `LV_USE_GESTURE_RECOGNITION` (désactivé dans le simulateur).
-- [ ] Carte, phase 2 : Wi-Fi, NTP, clés CARTO et Geoapify en NVS chiffrée
-      (jamais dans un journal), tuiles en ligne, cache, quota, préchargement
+- [ ] Clés API : partition `core5_keys` dans `partitions.csv`, schéma HMAC
+      (`CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC`, bloc eFuse choisi),
+      `meshcore_keys_nvs_backend()` appelé avant `meshcore_map_set_keys()` ;
+      clé relue après redémarrage (état « Renseignée • non vérifiée ») ;
+      suppression effective ; aucune clé dans les journaux série ; repli en
+      mémoire vive signalé si la partition manque ; signature de
+      `nvs_flash_generate_keys_v2` vérifiée avec la version d'ESP-IDF.
+- [ ] Carte, phase 2 : Wi-Fi, NTP, vérification réelle des clés (200 →
+      valide, 401/403 → invalide, 429 → quota, pas de réponse →
+      indisponible), tuiles en ligne, cache, quota, préchargement
       GPS, bascule hors ligne à la perte de connexion, clé refusée.
 - [ ] Fiche d'un nœud : `CMD_SEND_STATUS_REQ` vers un répéteur (réponse
       RepeaterStats décodée : batterie, temps de service, paquets, bruit) et

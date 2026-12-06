@@ -1924,8 +1924,7 @@ function renderMapSheet() {
   const sw = (id, on, off, label) => `<label class="maprow"><input type="checkbox" class="mswitch" id="${id}"${on ? ' checked' : ''}${off ? ' disabled' : ''}>${label}</label>`;
   el('mapbody').innerHTML = `<h4>FOND DE CARTE</h4>` + BASEMAPS.map(x => `<button type="button" class="basemap${x.id === b.id ? ' on' : ''}" data-basemap="${x.id}">${x.name}<small>${tag(x)}</small></button>`).join('') +
     `<h4>CONNEXION</h4><div class="line">${mapWord()} • Wi-Fi, clés et téléchargements arrivent en phase 2 ; la microSD suffit hors ligne.</div>` + sw('mapStrict', c.strict, false, 'Hors ligne strict : aucune requête Internet') +
-    `<h4>CLÉS API</h4><div class="maprow">CARTO : non renseignée <button type="button" class="chbtn" disabled>SAISIR</button></div><div class="maprow">Geoapify : non renseignée <button type="button" class="chbtn" disabled>SAISIR</button></div>` +
-    `<div class="note">Ta clé personnelle se saisit avec le Wi-Fi (phase 2) et reste chiffrée dans la Tab5 : jamais sur la microSD, jamais dans les journaux. Hors ligne, aucune clé n’est nécessaire.</div>` +
+    `<h4>CLÉS API</h4>` + keysHtml() +
     `<h4>CACHE TEMPORAIRE</h4>` + sw('mapKeep', c.keep, c.strict, 'Garder les tuiles vues en ligne') +
     `<div class="maprow">Taille maximale <button type="button" class="chbtn" data-step="cache:-1"${c.cache <= 128 ? ' disabled' : ''}>−</button><b>${mib(c.cache)}</b><button type="button" class="chbtn" data-step="cache:1"${c.cache >= 4096 ? ' disabled' : ''}>+</button></div>` +
     `<div class="note">Utilisé : 0 o. Les cartes permanentes (core5/maps) ne sont jamais effacées seules.</div><div class="maprow"><button type="button" class="chbtn">VIDER LE CACHE</button></div>` +
@@ -1938,10 +1937,58 @@ function renderMapSheet() {
     `<div class="mbar"><i></i></div><div class="note">Aucun téléchargement en cours.</div><div class="maprow"><button type="button" class="chbtn" disabled>PAUSE</button><button type="button" class="chbtn" disabled>REPRENDRE</button><button type="button" class="chbtn" disabled>ANNULER</button></div>` +
     `<h4>CARTES PERMANENTES</h4><div class="note">microSD absente.</div>`;
 }
+/* API keys, as src/app/meshcore_keys.c: RAM only, last four characters,
+ * shown 10 s on demand, CONFIRMER before deletion, test answers marked. */
+const APIKEYS = {carto:{name:'CARTO', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}, geoapify:{name:'Geoapify', key:'', status:'absent', sim:false, reveal:0, confirm:0, serial:0}};
+const KEYSTATE = {absent:'Absente', set:'Renseignée • non vérifiée', checking:'Vérification…', valid:'Valide', invalid:'Invalide : refusée par le fournisseur', quota:'Quota atteint', unavailable:'Service indisponible'};
+const KEYCOLOR = {valid:'#7fe0b0', invalid:'#ff8fb5', quota:'#ff8fb5', unavailable:'#f0c070', checking:'#c99aff'};
+const KEYEDIT = {id:null, shown:false, error:''}; let keyAnswer = 'valid';
+function keyStatusText(k) { return k.sim && ['valid','invalid','quota','unavailable'].includes(k.status) ? `${k.status === 'invalid' ? 'Invalide' : KEYSTATE[k.status]} (test simulé)` : KEYSTATE[k.status]; }
+function keysHtml() {
+  const strict = MAPCFG.strict;
+  return Object.entries(APIKEYS).map(([id, k]) => {
+    const has = !!k.key;
+    if (KEYEDIT.id === id) return `<div class="maprow"><b style="min-width:0">Clé ${k.name}</b></div>` +
+      `<div class="maprow"><input id="keyField" type="${KEYEDIT.shown ? 'text' : 'password'}" autocomplete="off" spellcheck="false" placeholder="clé personnelle" style="flex:1;min-width:20cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace"></div>` +
+      `<div class="note" style="color:${KEYEDIT.error ? '#ff8fb5' : ''}">${KEYEDIT.error || 'Simulateur : gardée en mémoire vive, oubliée à la fermeture.'}</div>` +
+      `<div class="maprow"><button type="button" class="chbtn" data-key="toggle">${KEYEDIT.shown ? 'MASQUER' : 'AFFICHER'}</button><button type="button" class="chbtn" data-key="cancel">ANNULER</button><button type="button" class="chbtn primary" data-key="save">ENREGISTRER</button></div>`;
+    return `<div class="maprow"><b style="min-width:0">${k.name}</b><span style="color:${KEYCOLOR[k.status] || '#9d8cbd'}">${keyStatusText(k)}</span></div>` +
+      `<div class="maprow"><span style="width:100%;word-break:break-all;color:#cbb8ea">${has ? (k.reveal ? k.key : '•••• ' + k.key.slice(-4)) : 'Aucune clé'}</span>` +
+      (has ? `<button type="button" class="chbtn" data-key="show:${id}">${k.reveal ? 'MASQUER' : 'AFFICHER'}</button>` : '') +
+      `<button type="button" class="chbtn primary" data-key="edit:${id}">${has ? 'MODIFIER' : 'SAISIR'}</button>` +
+      (has ? `<button type="button" class="chbtn" data-key="delete:${id}" style="${k.confirm ? 'border-color:#ff8fb5' : ''}">${k.confirm ? 'CONFIRMER' : 'SUPPRIMER'}</button>` +
+             `<button type="button" class="chbtn" data-key="check:${id}"${strict || k.status === 'checking' ? ' disabled' : ''}>VÉRIFIER</button>` : '') + `</div>`;
+  }).join('') +
+  `<div class="maprow">Réponse de test ${[['valid','ACCEPTÉE'],['invalid','REFUSÉE'],['quota','QUOTA'],['unavailable','INDISPONIBLE']].map(([v, l]) => `<button type="button" class="chbtn${keyAnswer === v ? ' on' : ''}" data-key="answer:${v}">${l}</button>`).join('')}</div>` +
+  `<div class="note">${strict ? 'Hors ligne strict : aucune requête Internet, donc aucune vérification.' : 'Simulateur : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test simulé ». Une clé n’est jamais déclarée valide sans réponse du fournisseur.'}</div>` +
+  `<div class="line">Simulateur : clés gardées en mémoire vive uniquement, jamais écrites sur disque ni dans les journaux. Elles sont oubliées à la fermeture du simulateur.</div>`;
+}
+function keyAction(action) {
+  const [verb, id] = action.split(':'), k = APIKEYS[id];
+  if (verb === 'edit') { KEYEDIT.id = id; KEYEDIT.shown = false; KEYEDIT.error = ''; }
+  else if (verb === 'cancel') KEYEDIT.id = null;
+  else if (verb === 'toggle') { const v = el('keyField').value; KEYEDIT.shown = !KEYEDIT.shown; renderMapSheet(); el('keyField').value = v; return; }
+  else if (verb === 'save') {
+    const v = el('keyField').value.trim();
+    KEYEDIT.error = !v ? 'Saisis la clé, ou SUPPRIMER pour l’effacer.' : v.length < 16 ? 'Clé trop courte : 16 caractères au moins.' : v.length > 256 ? 'Clé trop longue : 256 caractères au plus.'
+      : /[^A-Za-z0-9._-]/.test(v) ? 'Caractère refusé : lettres, chiffres, point, tiret et soulignement seulement.' : '';
+    if (!KEYEDIT.error) { const t = APIKEYS[KEYEDIT.id]; t.key = v; t.status = 'set'; t.sim = false; t.reveal = 0; t.serial++; KEYEDIT.id = null; }
+  } else if (verb === 'show') { clearTimeout(k.reveal); k.reveal = k.reveal ? 0 : setTimeout(() => { k.reveal = 0; renderMapSheet(); }, 10000); }
+  else if (verb === 'delete') {
+    if (!k.confirm) k.confirm = setTimeout(() => { k.confirm = 0; renderMapSheet(); }, 4000);
+    else { clearTimeout(k.confirm); clearTimeout(k.reveal); Object.assign(k, {key:'', status:'absent', sim:false, reveal:0, confirm:0}); k.serial++; }
+  } else if (verb === 'check') {
+    const serial = k.serial; k.status = 'checking'; k.sim = false;
+    setTimeout(() => { if (k.serial === serial && k.key) { k.status = keyAnswer; k.sim = true; } renderMapSheet(); }, 700);
+  } else if (verb === 'answer') keyAnswer = id;
+  renderMapSheet();
+  if (verb === 'edit' || (verb === 'save' && KEYEDIT.id)) el('keyField')?.focus();
+}
 function openMapSheet() { renderMapSheet(); el('mapbody').scrollTop = 0; el('mapsheet').classList.add('open'); }
 function mapChanged() { renderMapSheet(); if (active === 'options') renderOptions(); if (active === 'map') drawMap(); }
 el('mapbody').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || t.disabled) return;
+  if (t.dataset.key) return keyAction(t.dataset.key);
   if (t.dataset.basemap) MAPCFG.basemap = t.dataset.basemap;
   else if (t.dataset.radius) MAPCFG.radius = +t.dataset.radius;
   else if (t.dataset.step) {
@@ -1956,8 +2003,9 @@ el('mapbody').addEventListener('change', e => {
   const id = e.target.id; if (id === 'mapStrict') MAPCFG.strict = e.target.checked; else if (id === 'mapKeep') MAPCFG.keep = e.target.checked; else if (id === 'mapPrefetch') MAPCFG.prefetch = e.target.checked; else return;
   mapChanged();
 });
-el('mapClose').addEventListener('click', () => el('mapsheet').classList.remove('open'));
-el('mapsheet').addEventListener('click', e => { if (e.target === el('mapsheet')) el('mapsheet').classList.remove('open'); });
+function closeMapSheet() { Object.values(APIKEYS).forEach(k => { clearTimeout(k.reveal); k.reveal = 0; }); KEYEDIT.id = null; el('mapsheet').classList.remove('open'); }
+el('mapClose').addEventListener('click', closeMapSheet);
+el('mapsheet').addEventListener('click', e => { if (e.target === el('mapsheet')) closeMapSheet(); });
 function nameKeyboard(open) {
   el('namesheet').classList.toggle('typing', open); el('namekbd').classList.toggle('open', open);
   naming.shift = naming.digits = false; if (open) renderNameKeyboard();
@@ -2103,7 +2151,7 @@ el('mapOut').addEventListener('click', () => zoomMap(-1));
 el('mapHome').addEventListener('click', mapHome);
 new ResizeObserver(() => { if (active === 'map') sizeMap(); }).observe(el('mapview'));
 [MAP.cx, MAP.cy] = toPixel(MAP.home.lat, MAP.home.lon, MAP.z);
-window.core5Map = {view: () => ({...fromPixel(MAP.cx, MAP.cy, MAP.z), z: MAP.z, drawn: MAP.drawn}), pan: panMap, zoom: d => zoomMap(d), config: MAPCFG, open: openMapSheet};
+window.core5Map = {view: () => ({...fromPixel(MAP.cx, MAP.cy, MAP.z), z: MAP.z, drawn: MAP.drawn}), pan: panMap, zoom: d => zoomMap(d), config: MAPCFG, open: openMapSheet, keys: () => Object.fromEntries(Object.entries(APIKEYS).map(([id, k]) => [id, {status: k.status, simulated: k.sim, last4: k.key.slice(-4)}]))};
 /* ---- Contacts: touched node → conversation (client, room) or sheet ---- */
 const node = {current:null, waiting:false};
 const fmtThousands = v => v >= 1000 ? `${Math.floor(v / 1000)} ${String(v % 1000).padStart(3, '0')}` : String(v);

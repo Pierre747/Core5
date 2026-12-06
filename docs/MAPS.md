@@ -24,7 +24,9 @@ nécessaire pour utiliser la carte.
 | Retrait ou insertion de la microSD, tuiles corrompues | 1 | simulateur (Tab5 : détection de carte à brancher) |
 | Téléchargement de zone reprenable, quota journalier | 1 (moteur) / 2 (réseau) | simulateur, avec un faux serveur |
 | Options > Carte | 1 | simulateur (1280 × 720 et 320 × 480) |
-| Wi-Fi, clés chiffrées (NVS), CARTO, Geoapify | 2 | — (Tab5 réelle) |
+| Saisie, masquage, suppression des clés ; états avec réponses de test | 1 | simulateur (mémoire vive) |
+| Clés en NVS chiffrée | 2 | — (code prêt, Tab5 réelle) |
+| Wi-Fi, vraie vérification des clés, CARTO, Geoapify | 2 | — (Tab5 réelle) |
 | Préchargement GPS, bascule automatique hors ligne | 2 | — (Tab5 réelle) |
 
 ### Ce que l'on voit
@@ -102,11 +104,69 @@ Sources :
 
 ### Clés API
 
-- Saisie dans **Options > Carte > Clés API**, avec le Wi-Fi (phase 2).
-- Stockage dans la **NVS chiffrée** de l'ESP32-P4 (NVS encryption
-  d'ESP-IDF), jamais dans le dépôt, sur la microSD ou dans un journal : seuls
-  les 4 derniers caractères peuvent apparaître.
+Dans **Options > Carte > Clés API**, pour CARTO et pour Geoapify :
+
+- **SAISIR** puis **MODIFIER** ouvrent un éditeur au clavier CORE5. Le
+  champ est masqué ; AFFICHER le montre pendant la frappe. Une nouvelle clé
+  se tape en entier : le champ n'est jamais prérempli.
+- **Format accepté** : 16 à 256 caractères, lettres, chiffres, point, tiret
+  et soulignement. Les espaces autour sont retirés.
+- Une clé enregistrée n'apparaît que par ses **quatre derniers caractères**
+  (« •••• 4f2c »). **AFFICHER** la montre en entier pendant 10 secondes,
+  puis elle se masque toute seule ; fermer la fenêtre la masque aussi.
+- **SUPPRIMER** demande **CONFIRMER** (4 secondes), puis efface la clé de la
+  mémoire et du stockage.
 - Le mode hors ligne **n'a jamais besoin de clé**.
+
+**États** (`src/app/meshcore_keys.h`) :
+
+| État | Sens |
+| --- | --- |
+| Absente | aucune clé |
+| Renseignée • non vérifiée | saisie, ou relue au démarrage, jamais confirmée par le fournisseur |
+| Vérification… | une requête de contrôle est en cours |
+| Valide | **le fournisseur a accepté la clé** |
+| Invalide | le fournisseur l'a refusée (401, 403) |
+| Quota atteint | acceptée mais au-delà de son quota (429) |
+| Service indisponible | pas de réponse : hors connexion, erreur serveur, délai dépassé |
+
+Une clé n'est **jamais affichée valide sans réponse du fournisseur**.
+Modifier une clé efface le verdict précédent. Une réponse qui arrive pour
+une clé changée entre-temps est ignorée. En hors ligne strict, aucune
+vérification n'est possible.
+
+**Simulateur** :
+- Les clés restent **en mémoire vive uniquement** : rien n'est écrit sur
+  disque ni dans les journaux. Elles sont **oubliées à la fermeture du
+  simulateur**, et l'écran le dit.
+- VÉRIFIER ne contacte personne : un **double de test** répond, après
+  0,7 s, la « Réponse de test » choisie (ACCEPTÉE, REFUSÉE, QUOTA,
+  INDISPONIBLE). L'état l'affiche avec la mention **« (test simulé) »**.
+- Les tests vérifient qu'aucune clé n'apparaît ni sur la microSD simulée ni
+  dans le journal LVGL.
+
+**Tab5** (`src/platform/esp32/meshcore_keys_nvs.c`, **à valider sur le
+matériel**, rien n'est compilé ici) :
+- partition NVS dédiée `core5_keys`, chiffrée avec le schéma HMAC
+  d'ESP-IDF. Les clés XTS de la NVS dérivent d'un secret gravé en eFuse,
+  illisible par le logiciel : une copie de la flash ne suffit pas ;
+- réglages : `CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y`,
+  `CONFIG_NVS_SEC_HMAC_EFUSE_KEY_ID` (bloc 0 à 5, -1 par défaut à changer),
+  et `CONFIG_NVS_ENCRYPTION=y` pour chiffrer aussi la NVS par défaut, qui
+  contient les identifiants Wi-Fi ;
+- pour un appareil qui quitte tes mains : **chiffrement de la flash** (mode
+  release) et **démarrage sécurisé**. Sans eux, un firmware non signé
+  pourrait demander les mêmes clés au périphérique HMAC ;
+- les journaux ne citent jamais une clé : seulement le nom de l'erreur
+  ESP-IDF. Si la partition ou le secret HMAC manque, les clés restent en
+  mémoire vive et l'écran l'indique ;
+- la vraie vérification (phase 2) enverra une petite requête de tuile avec
+  la clé, puis notera la réponse : 200, 401 ou 403, 429, ou pas de réponse.
+
+**Risque résiduel** : LVGL libère sans les effacer certains tampons de
+texte du champ, par exemple au passage du mode masqué au mode visible. CORE5
+efface ceux qu'il contrôle, à l'enregistrement, à l'annulation, à la
+fermeture et à la destruction.
 
 ### Organisation de la microSD
 
@@ -318,7 +378,9 @@ Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
 | Card removal or insertion, corrupt tiles | 1 | simulator (Tab5: card detect to wire) |
 | Resumable area download, daily quota | 1 (engine) / 2 (network) | simulator, fake server |
 | Options > Carte | 1 | simulator (1280 × 720 and 320 × 480) |
-| Wi-Fi, encrypted keys (NVS), CARTO, Geoapify | 2 | — (real Tab5) |
+| Key entry, masking, deletion; states with test answers | 1 | simulator (RAM) |
+| Keys in encrypted NVS | 2 | — (code ready, real Tab5) |
+| Wi-Fi, real key checks, CARTO, Geoapify | 2 | — (real Tab5) |
 | GPS prefetch, automatic offline fallback | 2 | — (real Tab5) |
 
 ### On screen
@@ -394,12 +456,65 @@ Sources:
 
 ### API keys
 
-- Entered in **Options > Carte > Clés API** once Wi-Fi is available
-  (phase 2).
-- Kept in the ESP32-P4's **encrypted NVS** (ESP-IDF NVS encryption). Never in
-  the repository, on the card or in a log: only the last 4 characters may be
-  shown.
+In **Options > Carte > Clés API**, for CARTO and Geoapify:
+
+- **SAISIR**, then **MODIFIER**, open an editor with the CORE5 keyboard.
+  The field is masked; AFFICHER shows it while typing. A new key is typed
+  whole: the field is never prefilled.
+- **Accepted format**: 16 to 256 characters, letters, digits, dot, dash and
+  underscore. Spaces around it are removed.
+- A saved key shows only its **last four characters**. **AFFICHER** shows
+  it whole for 10 seconds, then it masks itself; closing the sheet masks it
+  too.
+- **SUPPRIMER** asks **CONFIRMER** (4 seconds), then erases the key from
+  memory and storage.
 - Offline use **never needs a key**.
+
+**States** (`src/app/meshcore_keys.h`):
+
+| State | Meaning |
+| --- | --- |
+| Absente | no key |
+| Renseignée • non vérifiée | entered, or read back at start-up, never confirmed by the provider |
+| Vérification… | a check request is under way |
+| Valide | **the provider accepted the key** |
+| Invalide | the provider refused it (401, 403) |
+| Quota atteint | accepted but over its quota (429) |
+| Service indisponible | no answer: offline, server error, timeout |
+
+A key is **never shown as valid without an answer from the provider**.
+Changing a key clears the previous verdict. An answer that arrives for a
+key changed in the meantime is ignored. In strict offline mode no check is
+possible.
+
+**Simulator**:
+- Keys stay **in RAM only**: nothing is written to disk or to the logs.
+  They are **forgotten when the simulator closes**, and the screen says so.
+- VÉRIFIER contacts nobody: a **test double** answers after 0.7 s with the
+  chosen "Réponse de test" (accepted, refused, quota, unavailable). The
+  state shows it with **"(test simulé)"** (simulated test).
+- The tests check that no key reaches the simulated card or the LVGL log.
+
+**Tab5** (`src/platform/esp32/meshcore_keys_nvs.c`, **to be validated on the
+hardware**, nothing is built here):
+- dedicated NVS partition `core5_keys`, encrypted with ESP-IDF's HMAC
+  scheme. The NVS XTS keys derive from an eFuse secret that software cannot
+  read: a flash dump is not enough;
+- settings: `CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y`,
+  `CONFIG_NVS_SEC_HMAC_EFUSE_KEY_ID` (block 0 to 5; the default -1 must be
+  changed), and `CONFIG_NVS_ENCRYPTION=y` to also encrypt the default NVS,
+  which holds the Wi-Fi credentials;
+- for a device that leaves your hands: **flash encryption** (release mode)
+  and **secure boot**. Without them, unsigned firmware could ask the HMAC
+  peripheral for the same keys;
+- logs never print a key, only the ESP-IDF error name. If the partition or
+  the HMAC secret is missing, keys stay in RAM and the screen says so;
+- the real check (phase 2) will send a small tile request with the key and
+  record the answer: 200, 401 or 403, 429, or no answer.
+
+**Residual risk**: LVGL frees some text buffers of the field without
+wiping them, for example when switching between masked and shown. CORE5
+wipes the ones it controls: on save, cancel, close and deletion.
 
 ### microSD layout
 

@@ -6,8 +6,15 @@
  * - FOND DE CARTE: the basemaps of meshcore_map_basemaps(); a refused
  *   layer.json is listed, disabled, with its reason.
  * - CONNEXION: indicator; "hors ligne strict" forbids every Internet request.
- * - CLÉS API (CARTO, Geoapify): entered with the Wi-Fi, phase 2, kept
- *   encrypted in the NVS of the Tab5; never on the card, never in a log.
+ * - CLÉS API (CARTO, Geoapify): SAISIR / MODIFIER opens an editor (masked
+ *   field, AFFICHER while typing, CORE5 keyboard); a saved key shows its
+ *   last four characters, AFFICHER shows it whole for 10 s, SUPPRIMER asks
+ *   CONFIRMER. States: absente, renseignée, vérification, valide, invalide,
+ *   quota atteint, service indisponible (meshcore_keys.h). VÉRIFIER asks
+ *   the provider (phase 2); in the simulator a test double answers with the
+ *   "Réponse de test" chosen, and the state says "test simulé". Keys live in
+ *   meshcore_map_keys(): RAM in the simulator (forgotten when it closes),
+ *   encrypted NVS on the Tab5; never on the card, never in a log.
  * - CACHE TEMPORAIRE: keep the tiles seen, size budget (512 Mio by
  *   default), space used, VIDER (core5/cache only).
  * - PRÉCHARGEMENT ET ZONES: GPS prefetch (off by default), radius 5 / 10 /
@@ -43,6 +50,11 @@ typedef struct {
     lv_obj_t *radius[4];
     lv_obj_t *row[MESHCORE_MAP_SETTINGS_ROWS];
     lv_obj_t *sheet, *content; /* for layout checks */
+    /* API keys */
+    char key_status[2][96], key_shown[2][300], keys_note[256], check_note[256], editor_status[128];
+    bool key_revealed[2], editor_open;
+    lv_obj_t *key_show[2], *key_edit[2], *key_delete[2], *key_check[2], *answer[4], *answer_row;
+    lv_obj_t *editor, *field, *editor_save, *editor_cancel, *editor_reveal, *keyboard;
 } meshcore_map_settings_snapshot_t;
 bool meshcore_map_settings_snapshot(lv_obj_t *section, meshcore_map_settings_snapshot_t *output);
 #endif

@@ -1,3 +1,4 @@
+#define _GNU_SOURCE /* memmem */
 /* Options screen: node name (CMD_SET_ADVERT_NAME through the model), its
  * sheet and keyboard, failure without radio, ANNONCER, lifetime. */
 #include "ui_test_helpers.h"
@@ -8,7 +9,9 @@
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
 #include "app/meshcore_sim.h"
+#include <dirent.h>
 #include <stdint.h>
+#include <sys/stat.h>
 
 static uint32_t now;
 static uint32_t clock_now(void) { return now; }
@@ -33,6 +36,160 @@ static void type(lv_obj_t *field, const char *text)
 }
 
 static char card[64];
+static const char *const SECRET = "6dc7fb95a3b246cfa0f3bcef5ce9ed9a";
+static char logged[65536];
+static size_t logged_size;
+
+static void capture_log(lv_log_level_t level, const char *line)
+{
+    (void)level;
+    size_t n = strlen(line);
+    if (logged_size + n < sizeof(logged)) {
+        memcpy(logged + logged_size, line, n);
+        logged_size += n;
+        logged[logged_size] = '\0';
+    }
+}
+
+/* Whether any file under dir contains needle. */
+static bool tree_contains(const char *dir, const char *needle)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL)
+        return false;
+    bool found = false;
+    struct dirent *e;
+    while (!found && (e = readdir(d)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+            continue;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (stat(path, &st) != 0)
+            continue;
+        if (S_ISDIR(st.st_mode)) {
+            found = tree_contains(path, needle);
+        } else if (S_ISREG(st.st_mode) && st.st_size < 1000000) {
+            static char data[1000001];
+            FILE *f = fopen(path, "rb");
+            size_t n = f ? fread(data, 1, sizeof(data) - 1, f) : 0;
+            if (f)
+                fclose(f);
+            data[n] = '\0';
+            found = memmem(data, n, needle, strlen(needle)) != NULL;
+        }
+    }
+    closedir(d);
+    return found;
+}
+
+/* Options > Carte > CLÉS API: entry, masking, temporary display, simulated
+ * checks, change during a check, strict offline, deletion; nothing on disk
+ * nor in the log. */
+static void test_keys(lv_obj_t *nav, lv_obj_t *section, lv_obj_t *workspace)
+{
+    meshcore_map_settings_snapshot_t ms;
+    CHECK(meshcore_map_settings_open(section) && meshcore_map_settings_snapshot(section, &ms));
+    CHECK(strstr(ms.keys_note, "mémoire vive uniquement") != NULL && strstr(ms.keys_note, "oubliées à la fermeture du simulateur") != NULL);
+    for (int i = 0; i < 2; ++i) {
+        CHECK(strcmp(ms.key_status[i], "Absente") == 0 && strcmp(ms.key_shown[i], "Aucune clé") == 0);
+        CHECK(lv_obj_is_hidden(ms.key_show[i]) && lv_obj_is_hidden(ms.key_delete[i]) && lv_obj_is_hidden(ms.key_check[i]));
+        CHECK(find_text(ms.key_edit[i], "SAISIR") != NULL);
+    }
+    CHECK(!lv_obj_is_hidden(ms.answer_row) && lv_obj_has_state(ms.answer[0], LV_STATE_CHECKED));
+    /* SAISIR Geoapify: masked field, keyboard; a short key is refused. */
+    lv_obj_send_event(ms.key_edit[1], LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(nav);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.editor_open && !lv_obj_is_hidden(ms.keyboard));
+    CHECK(lv_textarea_get_password_mode(ms.field) && strcmp(lv_textarea_get_text(ms.field), "") == 0);
+    check_inside(ms.editor, workspace);
+    check_tree(ms.editor);
+    lv_textarea_set_text(ms.field, "trop-court");
+    lv_obj_send_event(ms.editor_save, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.editor_open);
+    CHECK(strcmp(ms.editor_status, "Clé trop courte : 16 caractères au moins.") == 0);
+    lv_textarea_set_text(ms.field, SECRET);
+    lv_obj_send_event(ms.editor_reveal, LV_EVENT_CLICKED, NULL); /* shown while typing */
+    CHECK(!lv_textarea_get_password_mode(ms.field) && find_text(ms.editor_reveal, "MASQUER") != NULL);
+    lv_obj_send_event(ms.editor_save, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.editor_open);
+    CHECK(strcmp(lv_textarea_get_text(ms.field), "") == 0 && lv_textarea_get_password_mode(ms.field));
+    CHECK(strcmp(ms.key_status[1], "Renseignée • non vérifiée") == 0 && strcmp(ms.key_shown[1], "•••• ed9a") == 0);
+    CHECK(find_text(ms.key_edit[1], "MODIFIER") != NULL && !lv_obj_is_hidden(ms.key_delete[1]));
+    CHECK(strcmp(ms.key_status[0], "Absente") == 0);
+    /* AFFICHER: whole key for 10 s, then masked again. */
+    lv_obj_send_event(ms.key_show[1], LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.key_revealed[1] && strcmp(ms.key_shown[1], SECRET) == 0);
+    lv_obj_update_layout(nav);
+    check_tree(ms.sheet);
+    run(10100);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.key_revealed[1] && strcmp(ms.key_shown[1], "•••• ed9a") == 0);
+    /* VÉRIFIER with each test answer: never valid without "test simulé". */
+    static const char *const expected[4] = {"Valide (test simulé)", "Invalide (test simulé)", "Quota atteint (test simulé)",
+                                            "Service indisponible (test simulé)"};
+    for (int k = 0; k < 4; ++k) {
+        lv_obj_send_event(ms.answer[k], LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(ms.key_check[1], LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_map_settings_snapshot(section, &ms) && strcmp(ms.key_status[1], "Vérification…") == 0);
+        CHECK(lv_obj_has_state(ms.key_check[1], LV_STATE_DISABLED));
+        run(800);
+        CHECK(meshcore_map_settings_snapshot(section, &ms) && strcmp(ms.key_status[1], expected[k]) == 0);
+    }
+    /* A key changed during a check keeps its own state. */
+    lv_obj_send_event(ms.answer[0], LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(ms.key_check[1], LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(ms.key_edit[1], LV_EVENT_CLICKED, NULL);
+    meshcore_map_settings_snapshot(section, &ms);
+    lv_textarea_set_text(ms.field, "abcdefghijklmnop1234");
+    lv_obj_send_event(ms.editor_save, LV_EVENT_CLICKED, NULL);
+    run(800);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && strcmp(ms.key_status[1], "Renseignée • non vérifiée") == 0);
+    CHECK(strcmp(ms.key_shown[1], "•••• 1234") == 0);
+    lv_obj_send_event(ms.key_edit[1], LV_EVENT_CLICKED, NULL); /* back to the first key */
+    meshcore_map_settings_snapshot(section, &ms);
+    lv_textarea_set_text(ms.field, SECRET);
+    lv_obj_send_event(ms.editor_save, LV_EVENT_CLICKED, NULL);
+    /* Strict offline: no check at all. */
+    meshcore_map_config_t c = *meshcore_map_config();
+    c.offline_only = true;
+    meshcore_map_set_config(&c);
+    meshcore_map_settings_open(section);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && lv_obj_has_state(ms.key_check[1], LV_STATE_DISABLED));
+    CHECK(strncmp(ms.check_note, "Hors ligne strict", 17) == 0);
+    c.offline_only = false;
+    meshcore_map_set_config(&c);
+    /* CARTO too, then closing the sheet hides a revealed key. */
+    lv_obj_send_event(ms.key_edit[0], LV_EVENT_CLICKED, NULL);
+    meshcore_map_settings_snapshot(section, &ms);
+    lv_textarea_set_text(ms.field, "carto_key-0123456789.abcd");
+    lv_obj_send_event(ms.editor_save, LV_EVENT_CLICKED, NULL);
+    meshcore_map_settings_open(section);
+    lv_obj_send_event(ms.key_show[0], LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.key_revealed[0]);
+    lv_obj_send_event(ms.close, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.key_revealed[0] && strcmp(ms.key_shown[0], "•••• abcd") == 0);
+    /* Nothing written: neither the card nor the log saw a key. */
+    CHECK(!tree_contains(card, SECRET) && !tree_contains(card, "carto_key-0123456789"));
+    CHECK(strstr(logged, SECRET) == NULL && strstr(logged, "carto_key") == NULL);
+    /* SUPPRIMER: CONFIRMER first, which expires; then erased. */
+    meshcore_map_settings_open(section);
+    lv_obj_send_event(ms.key_delete[1], LV_EVENT_CLICKED, NULL);
+    CHECK(find_text(ms.key_delete[1], "CONFIRMER") != NULL);
+    run(4100);
+    CHECK(find_text(ms.key_delete[1], "SUPPRIMER") != NULL && meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY));
+    for (int i = 0; i < 2; ++i) {
+        lv_obj_send_event(ms.key_delete[i], LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(ms.key_delete[i], LV_EVENT_CLICKED, NULL);
+    }
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && strcmp(ms.key_status[0], "Absente") == 0 && strcmp(ms.key_status[1], "Absente") == 0);
+    CHECK(!meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_CARTO));
+    /* Leaving with a key half typed and a key shown: both dropped. */
+    lv_obj_send_event(ms.key_edit[0], LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(ms.field, "half-typed-secret-0000");
+    meshcore_map_settings_dismiss(section);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.open && !ms.editor_open && strcmp(lv_textarea_get_text(ms.field), "") == 0);
+    CHECK(!meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_CARTO));
+}
 
 static void flip(lv_obj_t *sw)
 {
@@ -115,6 +272,7 @@ static void test_map_section(lv_obj_t *nav, lv_obj_t *settings, lv_obj_t *worksp
     meshcore_map_config_t defaults;
     meshcore_map_config_defaults(&defaults);
     meshcore_map_set_config(&defaults);
+    test_keys(nav, section, workspace);
 }
 
 static void test_screen(int32_t width, int32_t height)
@@ -210,6 +368,7 @@ int main(void)
 {
     lv_init();
     lv_tick_set_cb(clock_now);
+    lv_log_register_print_cb(capture_log);
     /* A card with one prepared map and one without its layer.json. */
     snprintf(card, sizeof(card), "/tmp/meshcore-options-XXXXXX");
     CHECK(mkdtemp(card) != NULL);
@@ -230,6 +389,6 @@ int main(void)
     CHECK(meshcore_storage_remove_tree(card));
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_deinit();
-    puts("Options: node name sheet, CMD_SET_ADVERT_NAME, failure, ANNONCER, Carte sheet and lifetime passed");
+    puts("Options: node name sheet, CMD_SET_ADVERT_NAME, failure, ANNONCER, Carte sheet, API keys and lifetime passed");
     return EXIT_SUCCESS;
 }

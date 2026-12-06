@@ -80,6 +80,16 @@ int main(int argc, char **argv)
     const char * sd = getenv("MESHCORE_SD");
     meshcore_map_set_storage(sd != NULL && sd[0] != '\0' ? sd : "sdcard");
   }
+  /* API keys of the simulator: RAM only, never on disk nor in a log,
+   * forgotten when it closes; key checks get simulated answers. The Tab5
+   * gives the encrypted NVS store (src/platform/esp32/meshcore_keys_nvs.c). */
+  static meshcore_keys_memory_t key_memory;
+  static meshcore_keys_t keys;
+  {
+    meshcore_key_backend_t ram = meshcore_keys_memory_backend(&key_memory);
+    meshcore_keys_init(&keys, &ram, true);
+    meshcore_map_set_keys(&keys);
+  }
   lv_obj_t * navigation = meshcore_navigation_create(lv_screen_active());
   if(navigation == NULL) {
     fprintf(stderr, "Failed to initialize MeshCore T5 screen\n");
