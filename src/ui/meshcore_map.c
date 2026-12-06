@@ -1,5 +1,8 @@
 #include "meshcore_map.h"
+#include "app/meshcore_storage.h"
+#include "app/meshcore_tile_cache.h"
 #include "app/meshcore_tiles.h"
+#include "meshcore_tile_jpeg.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
@@ -13,32 +16,67 @@
 void lv_image_cache_drop(const void *src);
 
 #define PAGE_COLOR 0x080810   /* page ground: the map fades into it */
-#define TILE_SLOTS 32U        /* more than the tiles of one 1280 × 720 view */
+#define TILE_SLOTS 32U        /* more than the 24 tiles of one 1280 × 720 view */
 #define DOUBLE_TAP_MS 350U
 #define DEFAULT_ZOOM 12U
+#define POLL_MS 40U           /* finished tiles are picked up this often */
+#define CARD_TICKS 25U        /* card presence looked at every 25 polls (1 s) */
 
 typedef struct {
     lv_obj_t *workspace, *map, *zoom_in, *zoom_out, *recentre, *status, *note;
-    meshcore_tiles_t tiles;
-    bool has_tiles;
+    lv_timer_t *timer;
+    meshcore_tiles_t *tiles;           /* NULL: no memory, graticule only */
     lv_image_dsc_t images[TILE_SLOTS]; /* one descriptor per tile drawn in a frame */
     double cx, cy;                     /* centre, world pixels at zoom */
     unsigned int zoom, home_zoom;
     meshcore_geo_point_t home;
     char label[48];
-    unsigned int drawn, missing, last_loads;
-    uint32_t last_tap;
+    unsigned int drawn, from_cache, from_parent, missing, pending;
+    uint32_t last_tap, ticks;
     bool compact;
 } map_t;
 
-static char storage_root[MESHCORE_TILES_ROOT_SIZE];
+/* Shared by the map and Options > Carte: the card, the settings, the
+ * basemaps found and the one shown. */
+static struct {
+    char root[MESHCORE_STORAGE_PATH_SIZE]; /* card root, "" for none */
+    meshcore_storage_t card;
+    meshcore_map_config_t config;
+    bool config_ready;
+    meshcore_basemap_list_t basemaps;
+    meshcore_basemap_t current;
+    bool has_current;
+    bool network;     /* phase 2: Wi-Fi with Internet */
+    map_t *live;      /* the map on screen */
+} shared;
+
+static void ensure_config(void)
+{
+    if (!shared.config_ready) {
+        meshcore_map_config_defaults(&shared.config);
+        shared.config_ready = true;
+    }
+}
+
+/* Scans the card and picks the basemap of the settings (else the default). */
+static void select_basemap(void)
+{
+    ensure_config();
+    meshcore_basemap_scan(shared.root[0] && shared.card.present ? shared.root : NULL, &shared.basemaps);
+    const meshcore_basemap_t *b = meshcore_basemap_find(&shared.basemaps, shared.config.basemap);
+    if (b == NULL || !b->usable)
+        b = meshcore_basemap_default(&shared.basemaps);
+    shared.has_current = b != NULL;
+    if (b != NULL)
+        shared.current = *b;
+}
 
 void meshcore_map_set_storage(const char *root)
 {
-    if (root == NULL || strlen(root) >= sizeof(storage_root))
-        storage_root[0] = '\0';
-    else
-        memcpy(storage_root, root, strlen(root) + 1U);
+    if (root == NULL || !meshcore_storage_init(&shared.card, root))
+        memset(&shared.card, 0, sizeof(shared.card));
+    snprintf(shared.root, sizeof(shared.root), "%s", root != NULL && shared.card.root[0] ? root : "");
+    select_basemap();
 }
 
 static map_t *state(lv_obj_t *map) { return map ? lv_obj_get_user_data(map) : NULL; }
@@ -221,41 +259,46 @@ static void draw_map(lv_event_t *e)
     ground.bg_color = lv_color_hex(0x06060B);
     lv_draw_rect(layer, &ground, &a);
 
-    /* Tiles of the view; the cache keeps them all for this frame. */
-    s->drawn = s->missing = 0;
+    /* Tiles of the view, centre first (asked first, read first); none is
+     * read here: the worker does, and the timer redraws when it is done. */
+    s->drawn = s->from_cache = s->from_parent = s->missing = s->pending = 0;
     long tx0 = (long)floor(left / MESHCORE_TILE_SIDE), ty0 = (long)floor(top / MESHCORE_TILE_SIDE);
     long tx1 = (long)floor((left + w - 1) / MESHCORE_TILE_SIDE), ty1 = (long)floor((top + h - 1) / MESHCORE_TILE_SIDE);
     long n = (long)(world / MESHCORE_TILE_SIDE);
-    const uint16_t *found[TILE_SLOTS];
-    lv_area_t where[TILE_SLOTS];
-    unsigned int count = 0;
+    struct {
+        long tx, ty;
+        double d;
+    } order[TILE_SLOTS];
+    unsigned int wanted = 0;
     for (long ty = ty0; ty <= ty1; ++ty)
-        for (long tx = tx0; tx <= tx1; ++tx) {
-            if (ty < 0 || ty >= n) {
+        for (long tx = tx0; tx <= tx1 && wanted < TILE_SLOTS; ++tx) {
+            if (ty < 0 || ty >= n)
                 continue; /* beyond the poles: ground only */
+            double dx = (tx + 0.5) * MESHCORE_TILE_SIDE - s->cx, dy = (ty + 0.5) * MESHCORE_TILE_SIDE - s->cy;
+            unsigned int k = wanted++;
+            while (k > 0 && order[k - 1].d > dx * dx + dy * dy) { /* insertion by distance */
+                order[k] = order[k - 1];
+                --k;
             }
-            long wx = ((tx % n) + n) % n; /* wraps around the antimeridian */
-            const uint16_t *pixels =
-                s->has_tiles && count < TILE_SLOTS ? meshcore_tiles_get(&s->tiles, s->zoom, (uint32_t)wx, (uint32_t)ty)
-                                                   : NULL;
-            if (pixels == NULL) {
-                ++s->missing;
-                continue;
-            }
-            found[count] = pixels;
-            int32_t x = a.x1 + (int32_t)lround(tx * (double)MESHCORE_TILE_SIDE - left);
-            int32_t y = a.y1 + (int32_t)lround(ty * (double)MESHCORE_TILE_SIDE - top);
-            where[count] = (lv_area_t){x, y, x + MESHCORE_TILE_SIDE - 1, y + MESHCORE_TILE_SIDE - 1};
-            ++count;
+            order[k].tx = tx;
+            order[k].ty = ty;
+            order[k].d = dx * dx + dy * dy;
         }
-    /* A slot refilled since the last frame holds new pixels at the same
-     * address: drop LVGL's cached copies before drawing. */
-    if (s->has_tiles && s->tiles.loads != s->last_loads) {
-        lv_image_cache_drop(NULL);
-        s->last_loads = s->tiles.loads;
-    }
-    for (unsigned int i = 0; i < count; ++i) {
-        lv_image_dsc_t *img = &s->images[i];
+    if (s->tiles != NULL)
+        meshcore_tiles_begin_frame(s->tiles);
+    for (unsigned int i = 0; i < wanted; ++i) {
+        long tx = order[i].tx, ty = order[i].ty, wx = ((tx % n) + n) % n; /* wraps around the antimeridian */
+        meshcore_tile_info_t info = {MESHCORE_TILE_STATE_NONE, MESHCORE_TILE_SOURCE_NONE, MESHCORE_TILE_SOURCE_NONE, 0};
+        const uint16_t *pixels =
+            s->tiles != NULL ? meshcore_tiles_get(s->tiles, s->zoom, (uint32_t)wx, (uint32_t)ty, &info) : NULL;
+        if (pixels == NULL) {
+            if (info.state == MESHCORE_TILE_STATE_PENDING)
+                ++s->pending;
+            else
+                ++s->missing;
+            continue;
+        }
+        lv_image_dsc_t *img = &s->images[s->drawn++];
         memset(img, 0, sizeof(*img));
         img->header.magic = LV_IMAGE_HEADER_MAGIC;
         img->header.cf = LV_COLOR_FORMAT_RGB565;
@@ -263,13 +306,22 @@ static void draw_map(lv_event_t *e)
         img->header.h = MESHCORE_TILE_SIDE;
         img->header.stride = MESHCORE_TILE_SIDE * 2;
         img->data_size = MESHCORE_TILE_BYTES;
-        img->data = (const uint8_t *)found[i];
+        img->data = (const uint8_t *)pixels;
+        if (info.source == MESHCORE_TILE_SOURCE_CACHE ||
+            (info.source == MESHCORE_TILE_SOURCE_PARENT && info.parent_source == MESHCORE_TILE_SOURCE_CACHE))
+            ++s->from_cache;
+        if (info.source == MESHCORE_TILE_SOURCE_PARENT)
+            ++s->from_parent;
+        int32_t x = a.x1 + (int32_t)lround(tx * (double)MESHCORE_TILE_SIDE - left);
+        int32_t y = a.y1 + (int32_t)lround(ty * (double)MESHCORE_TILE_SIDE - top);
+        lv_area_t where = {x, y, x + MESHCORE_TILE_SIDE - 1, y + MESHCORE_TILE_SIDE - 1};
         lv_draw_image_dsc_t d;
         lv_draw_image_dsc_init(&d);
         d.src = img;
-        lv_draw_image(layer, &d, &where[i]);
-        ++s->drawn;
+        lv_draw_image(layer, &d, &where);
     }
+    if (s->tiles != NULL)
+        meshcore_tiles_end_frame(s->tiles);
     graticule(s, layer, &a, left, top);
     fade(s, layer, &a);
     reticle(s, layer, a.x1 + w / 2, a.y1 + h / 2);
@@ -278,44 +330,111 @@ static void draw_map(lv_event_t *e)
 
 /* ---- Texts and view ------------------------------------------------------------- */
 
+/* Where the tiles come from, in one word. */
+static const char *indicator(const map_t *s)
+{
+    ensure_config();
+    if (shared.config.offline_only)
+        return "HORS LIGNE STRICT";
+    if (shared.network && shared.current.online)
+        return "EN LIGNE";
+    return s != NULL && s->from_cache > 0 ? "CACHE" : "HORS LIGNE";
+}
+
 static void refresh(map_t *s)
 {
     meshcore_geo_point_t c = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
-    char where[MESHCORE_GEO_TEXT_SIZE], text[96];
+    char where[MESHCORE_GEO_TEXT_SIZE], text[128];
     meshcore_geo_format(c, where);
     if (s->label[0] != '\0' && !s->compact) /* compact: the coordinates only */
-        snprintf(text, sizeof(text), "%s  •  Z%u  •  %s", where, s->zoom, s->label);
+        snprintf(text, sizeof(text), "%s  •  %s  •  Z%u  •  %s", indicator(s), where, s->zoom, s->label);
     else
-        snprintf(text, sizeof(text), "%s  •  Z%u", where, s->zoom);
-    lv_label_set_text(s->status, text);
+        snprintf(text, sizeof(text), "%s  •  %s  •  Z%u", indicator(s), where, s->zoom);
+    if (strcmp(lv_label_get_text(s->status), text) != 0)
+        lv_label_set_text(s->status, text);
     lv_obj_set_state(s->zoom_in, LV_STATE_DISABLED, s->zoom >= MESHCORE_GEO_MAX_ZOOM);
     lv_obj_set_state(s->zoom_out, LV_STATE_DISABLED, s->zoom <= MESHCORE_GEO_MIN_ZOOM);
     lv_obj_invalidate(s->map);
 }
 
-/* Attribution with tiles, otherwise where they go. */
-static const char *note_for(const map_t *s)
+/* "©" is not in the interface fonts yet: "(c)" stands in. */
+static void plain_copyright(const char *in, char *out, size_t size)
 {
-    return s->drawn > 0              ? "(c) OpenStreetMap • données ODbL"
-           : storage_root[0] == '\0' ? "Carte hors ligne absente • tuiles à copier dans /core5/maps de la microSD"
-                                     : "Pas de tuile ici sur la microSD • quadrillage de repli (docs/MAPS.md)";
+    size_t n = 0;
+    while (*in != '\0' && n + 4 < size) {
+        if ((unsigned char)in[0] == 0xC2 && (unsigned char)in[1] == 0xA9) {
+            memcpy(out + n, "(c)", 3);
+            n += 3;
+            in += 2;
+        } else {
+            out[n++] = *in++;
+        }
+    }
+    out[n] = '\0';
+}
+
+/* The attribution of the basemap while its tiles are shown (its terms
+ * require it), otherwise why there is nothing. */
+static void note_for(const map_t *s, char *out, size_t size)
+{
+    if (!shared.has_current)
+        snprintf(out, size, "Aucun fond de carte");
+    else if (s->drawn > 0)
+        plain_copyright(shared.current.attribution, out, size);
+    else if (s->pending > 0)
+        snprintf(out, size, "%s • lecture de la microSD…", shared.current.name);
+    else if (shared.root[0] == '\0' || !shared.card.present)
+        snprintf(out, size, "microSD absente • quadrillage de repli");
+    else if (shared.current.online && !shared.current.local)
+        snprintf(out, size, "%s : rien sur la microSD ici • en ligne avec le Wi-Fi (phase 2)", shared.current.name);
+    else
+        snprintf(out, size, "%s : pas de tuile ici • quadrillage de repli", shared.current.name);
 }
 
 static void update_note(void *user_data)
 {
     map_t *s = user_data;
-    const char *note = note_for(s);
+    char note[192];
+    note_for(s, note, sizeof(note));
     if (strcmp(lv_label_get_text(s->note), note) != 0)
         lv_label_set_text(s->note, note);
+    refresh(s); /* the indicator follows the tiles drawn */
 }
 
-/* After a frame: the note follows, but not from inside the rendering. */
+/* After a frame: the texts follow, but not from inside the rendering. */
 static void draw_done(lv_event_t *e)
 {
     map_t *s = lv_event_get_user_data(e);
-    if (strcmp(lv_label_get_text(s->note), note_for(s)) != 0) {
+    char note[192];
+    note_for(s, note, sizeof(note));
+    if (strcmp(lv_label_get_text(s->note), note) != 0 || strstr(lv_label_get_text(s->status), indicator(s)) == NULL) {
         lv_async_call_cancel(update_note, s);
         lv_async_call(update_note, s);
+    }
+}
+
+/* Basemap of the settings onto the tile store. */
+static void apply_basemap(map_t *s)
+{
+    if (s->tiles != NULL)
+        meshcore_tiles_set_basemap(s->tiles, shared.has_current ? &shared.current : NULL);
+    lv_obj_invalidate(s->map);
+}
+
+/* Finished tiles in, card watched. */
+static void poll_timer(lv_timer_t *timer)
+{
+    map_t *s = lv_timer_get_user_data(timer);
+    if (++s->ticks % CARD_TICKS == 0 && shared.root[0] != '\0' && meshcore_storage_poll(&shared.card)) {
+        select_basemap(); /* card removed or inserted: everything read again */
+        if (s->tiles != NULL)
+            meshcore_tiles_forget(s->tiles);
+        apply_basemap(s);
+    }
+    if (s->tiles != NULL && meshcore_tiles_poll(s->tiles)) {
+        /* Slots refilled hold new pixels at the same addresses. */
+        lv_image_cache_drop(NULL);
+        lv_obj_invalidate(s->map);
     }
 }
 
@@ -429,8 +548,12 @@ static void map_deleted(lv_event_t *e)
     lv_obj_set_user_data(map, NULL);
     if (s != NULL) {
         lv_async_call_cancel(update_note, s);
-        meshcore_tiles_free(&s->tiles);
-        lv_image_cache_drop(NULL); /* no cached copy of freed pixels */
+        if (s->timer != NULL)
+            lv_timer_delete(s->timer);
+        meshcore_tiles_destroy(s->tiles); /* joins the worker */
+        lv_image_cache_drop(NULL);        /* no cached copy of freed pixels */
+        if (shared.live == s)
+            shared.live = NULL;
         lv_free(s);
     }
 }
@@ -486,10 +609,15 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
     /* A drag moves the map, never the tabs. */
     lv_obj_set_scroll_chain_hor(s->map, false);
     lv_obj_set_scroll_chain_ver(s->map, false);
-    if (storage_root[0] != '\0')
-        s->has_tiles = meshcore_tiles_init(&s->tiles, storage_root, TILE_SLOTS);
-    if (storage_root[0] != '\0' && !s->has_tiles)
+    if (!shared.has_current)
+        select_basemap(); /* no card given: the built-in basemaps */
+    s->tiles = meshcore_tiles_create(TILE_SLOTS, true);
+    if (s->tiles == NULL)
         LV_LOG_WARN("Map tiles: no memory for the cache, graticule only");
+    meshcore_tiles_set_decoder(s->tiles, meshcore_tile_jpeg_decode);
+    s->timer = lv_timer_create(poll_timer, POLL_MS, s);
+    if (s->timer == NULL)
+        goto fail;
     s->zoom_in = control(s, LV_SYMBOL_PLUS, zoom_in_clicked);
     s->zoom_out = s->zoom_in ? control(s, LV_SYMBOL_MINUS, zoom_out_clicked) : NULL;
     s->recentre = s->zoom_out ? control(s, LV_SYMBOL_GPS, recentre_clicked) : NULL;
@@ -512,7 +640,7 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
     lv_obj_align(s->status, LV_ALIGN_BOTTOM_LEFT, s->compact ? 14 : 52, s->compact ? -8 : -14);
     lv_obj_set_style_text_font(s->note, small, 0);
     lv_obj_set_style_text_color(s->note, lv_color_hex(0x8A7FA3), 0);
-    lv_label_set_long_mode(s->note, LV_LABEL_LONG_MODE_DOTS);
+    lv_label_set_long_mode(s->note, LV_LABEL_LONG_MODE_WRAP); /* the attribution is never cut */
     if (s->compact) { /* stacked over the coordinates */
         lv_obj_set_width(s->note, lv_pct(90));
         lv_obj_align(s->note, LV_ALIGN_BOTTOM_LEFT, 14, -22);
@@ -530,6 +658,8 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
         if (*p >= 'a' && *p <= 'z')
             *p = (char)(*p - 'a' + 'A');
     meshcore_map_set_view(s->map, home, DEFAULT_ZOOM, label);
+    shared.live = s;
+    apply_basemap(s);
     update_note(s); /* until the first frame */
     return s->map;
 fail:
@@ -546,13 +676,108 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     memset(out, 0, sizeof(*out));
     out->centre = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
     out->zoom = s->zoom;
-    out->storage = s->has_tiles;
+    out->storage = shared.root[0] != '\0' && shared.card.present;
     out->tiles_drawn = s->drawn;
     out->tiles_missing = s->missing;
+    out->tiles_pending = s->pending;
+    out->tiles_cache = s->from_cache;
+    out->tiles_parent = s->from_parent;
+    snprintf(out->basemap, sizeof(out->basemap), "%s", shared.has_current ? shared.current.id : "");
+    snprintf(out->indicator, sizeof(out->indicator), "%s", indicator(s));
     snprintf(out->status, sizeof(out->status), "%s", lv_label_get_text(s->status));
     snprintf(out->note, sizeof(out->note), "%s", lv_label_get_text(s->note));
+    out->tiles = s->tiles;
     out->zoom_in = s->zoom_in;
     out->zoom_out = s->zoom_out;
     out->recentre = s->recentre;
     return true;
+}
+
+/* ---- Settings shared with Options > Carte --------------------------------------------- */
+
+const meshcore_map_config_t *meshcore_map_config(void)
+{
+    ensure_config();
+    return &shared.config;
+}
+
+void meshcore_map_set_config(const meshcore_map_config_t *config)
+{
+    if (config == NULL)
+        return;
+    ensure_config();
+    bool basemap_changed = strcmp(config->basemap, shared.config.basemap) != 0;
+    shared.config = *config;
+    meshcore_map_config_sanitize(&shared.config);
+    if (basemap_changed)
+        select_basemap();
+    if (shared.live != NULL) {
+        if (basemap_changed)
+            apply_basemap(shared.live);
+        update_note(shared.live);
+    }
+}
+
+const meshcore_basemap_list_t *meshcore_map_basemaps(void)
+{
+    select_basemap(); /* the card may have changed */
+    if (shared.live != NULL)
+        apply_basemap(shared.live);
+    return &shared.basemaps;
+}
+
+const meshcore_basemap_t *meshcore_map_current_basemap(void)
+{
+    if (!shared.has_current)
+        select_basemap();
+    return shared.has_current ? &shared.current : NULL;
+}
+
+bool meshcore_map_card_present(void)
+{
+    return shared.root[0] != '\0' && meshcore_storage_is_dir(shared.root);
+}
+
+static bool cache_dir(char *out, size_t size)
+{
+    int n = snprintf(out, size, "%s/core5/cache", shared.root);
+    return shared.root[0] != '\0' && n > 0 && (size_t)n < size;
+}
+
+uint64_t meshcore_map_cache_used(void)
+{
+    char dir[MESHCORE_STORAGE_PATH_SIZE + 16];
+    return cache_dir(dir, sizeof(dir)) ? meshcore_tile_cache_bytes(dir) : 0;
+}
+
+bool meshcore_map_clear_cache(void)
+{
+    char dir[MESHCORE_STORAGE_PATH_SIZE + 32];
+    bool ok = shared.root[0] != '\0';
+    /* Only the provider folders: core5/maps (permanent) is never touched. */
+    static const char *providers[] = {"carto", "geoapify"};
+    for (size_t i = 0; ok && i < 2; ++i) {
+        int n = snprintf(dir, sizeof(dir), "%s/core5/cache/%s", shared.root, providers[i]);
+        ok = n > 0 && (size_t)n < sizeof(dir) && meshcore_storage_remove_tree(dir);
+    }
+    if (shared.live != NULL && shared.live->tiles != NULL) {
+        meshcore_tiles_forget(shared.live->tiles);
+        lv_obj_invalidate(shared.live->map);
+    }
+    return ok;
+}
+
+meshcore_geo_point_t meshcore_map_centre(void)
+{
+    if (shared.live != NULL)
+        return meshcore_geo_from_pixel(shared.live->cx, shared.live->cy, shared.live->zoom);
+    const char *city = NULL;
+    return meshcore_geo_capital("fr", &city);
+}
+
+void meshcore_map_set_network(bool online)
+{
+    shared.network = online;
+    if (shared.live != NULL)
+        update_note(shared.live);
 }

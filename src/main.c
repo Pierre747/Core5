@@ -74,12 +74,11 @@ int main(int argc, char **argv)
   }
 
   /* The microSD card of the Tab5 is a folder here: MESHCORE_SD, else
-   * ./sdcard (run from the repository). Offline map tiles in core5/maps. */
+   * ./sdcard (run from the repository). Maps in core5/maps and core5/cache
+   * (docs/MAPS.md); removing the folder acts as removing the card. */
   {
     const char * sd = getenv("MESHCORE_SD");
-    char maps[256];
-    snprintf(maps, sizeof(maps), "%s/core5/maps", sd != NULL && sd[0] != '\0' ? sd : "sdcard");
-    meshcore_map_set_storage(maps);
+    meshcore_map_set_storage(sd != NULL && sd[0] != '\0' ? sd : "sdcard");
   }
   lv_obj_t * navigation = meshcore_navigation_create(lv_screen_active());
   if(navigation == NULL) {

@@ -10,7 +10,7 @@
 
 #define MESHCORE_GEO_TILE_SIZE 256
 #define MESHCORE_GEO_MIN_ZOOM 2
-#define MESHCORE_GEO_MAX_ZOOM 17
+#define MESHCORE_GEO_MAX_ZOOM 19
 #define MESHCORE_GEO_MAX_LATITUDE 85.0511287798 /* Mercator square */
 
 typedef struct {

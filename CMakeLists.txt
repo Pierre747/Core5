@@ -154,15 +154,18 @@ endif()
 add_executable(main ${MAIN_SOURCES})
 # Application state and simulation provider: plain C, independent of LVGL.
 add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c src/app/meshcore_channel.c
-    src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_tiles.c)
-target_link_libraries(meshcore_app PUBLIC m)
+    src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_tiles.c
+    src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
+    src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c)
+find_package(Threads REQUIRED)
+target_link_libraries(meshcore_app PUBLIC m Threads::Threads)
 target_include_directories(meshcore_app PUBLIC ${PROJECT_SOURCE_DIR}/src)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(meshcore_app PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
-    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_settings.c src/ui/meshcore_ui_common.c
+    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_ui_common.c
     src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
     src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
@@ -196,6 +199,15 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_geo PRIVATE meshcore_app)
     set_target_properties(test_meshcore_geo PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_geo COMMAND test_meshcore_geo)
+    find_package(ZLIB)
+    if(ZLIB_FOUND) # zlib only makes the test PNG files; the firmware decodes without it
+        add_executable(test_meshcore_tiles tests/test_meshcore_tiles.c)
+        target_link_libraries(test_meshcore_tiles PRIVATE meshcore_app ZLIB::ZLIB)
+        set_target_properties(test_meshcore_tiles PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+        target_compile_options(test_meshcore_tiles PRIVATE -Wall -Wextra -Wpedantic)
+        add_test(NAME meshcore_tiles COMMAND test_meshcore_tiles)
+        set_tests_properties(meshcore_tiles PROPERTIES TIMEOUT 60)
+    endif()
     set_tests_properties(meshcore_model PROPERTIES TIMEOUT 30)
     add_executable(test_meshcore_statusbar tests/test_meshcore_statusbar.c)
     target_link_libraries(test_meshcore_statusbar PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)

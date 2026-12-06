@@ -4,24 +4,29 @@
  * titles and the module state (workspace backdrop), fading out towards the
  * edges of the page.
  *
- * - Offline tiles from the microSD card (meshcore_tiles.h, docs/MAPS.md):
- *   OpenStreetMap data in a dark CORE5 style with hill shading, made on a
- *   computer by tools/maps/. "(c) OpenStreetMap" is shown with them (ODbL;
- *   the © glyph is not in the mono font yet).
- *   Without tiles for the view, a graticule (lines of latitude and
- *   longitude) stands in, and a line says where the tiles go.
+ * - Tiles of the selected basemap (meshcore_basemap.h, docs/MAPS.md) read
+ *   and decoded by a worker thread (meshcore_tiles.h): the drawing never
+ *   waits for the microSD card. Missing tiles show a lower zoom enlarged,
+ *   else the graticule (lines of latitude and longitude). The attribution
+ *   of the basemap stays visible while its tiles are shown.
+ * - Status line: where the tiles come from (HORS LIGNE, CACHE, EN LIGNE,
+ *   HORS LIGNE STRICT), coordinates of the centre, zoom (2 to 19).
  * - Drag to move, + and − (or a double tap) to zoom, ⌖ to come back to the
  *   centre. The centre starts on the default position: for now the capital
  *   of the interface language (meshcore_geo_capital); the GPS and a position
  *   set in Options will take over. A default position is never announced.
- * - Reticle at the centre, scale bar, coordinates of the centre and zoom.
+ * - The card is watched: removed or inserted, everything is read again.
  *
- * UI thread only. Tile files are read while drawing (see meshcore_tiles.h). */
+ * UI thread only (the worker is internal). */
 #include "lvgl/lvgl.h"
+#include "app/meshcore_basemap.h"
 #include "app/meshcore_geo.h"
+#include "app/meshcore_map_config.h"
+#include "app/meshcore_tiles.h"
 
-/* Folder of the tiles for every map made afterwards (copied); NULL: none.
- * Simulator: <MESHCORE_SD or ./sdcard>/core5/maps; Tab5: /sdcard/core5/maps. */
+/* Root of the microSD card (copied); NULL: none. Maps live in core5/maps
+ * and core5/cache under it. Simulator: MESHCORE_SD or ./sdcard; Tab5:
+ * /sdcard. */
 void meshcore_map_set_storage(const char *root);
 
 /* Turns the workspace into a backdrop page and fills it; the handle is the
@@ -38,12 +43,36 @@ void meshcore_map_pan(lv_obj_t *map, int32_t dx, int32_t dy);
 typedef struct {
     meshcore_geo_point_t centre;
     unsigned int zoom;
-    bool storage;            /* a tile folder is set */
-    unsigned int tiles_drawn; /* last frame: tiles from the card ... */
-    unsigned int tiles_missing; /* ... and places drawn as graticule */
-    char status[96];         /* coordinates line */
-    char note[128];          /* attribution or where the tiles go */
+    bool storage;              /* the card is there */
+    unsigned int tiles_drawn;  /* last frame: tiles drawn (of which ...) */
+    unsigned int tiles_cache;  /* ... from the temporary cache */
+    unsigned int tiles_parent; /* ... enlarged from a lower zoom */
+    unsigned int tiles_pending; /* being read */
+    unsigned int tiles_missing; /* places drawn as graticule */
+    char basemap[48];          /* id of the basemap shown */
+    char indicator[24];        /* HORS LIGNE, CACHE, EN LIGNE, HORS LIGNE STRICT */
+    char status[128];          /* indicator, coordinates, zoom */
+    char note[192];            /* attribution or why nothing is shown */
+    meshcore_tiles_t *tiles;   /* for tests: meshcore_tiles_stats */
     lv_obj_t *zoom_in, *zoom_out, *recentre; /* for tests */
 } meshcore_map_snapshot_t;
 bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *output);
+
+/* ---- Shared with Options > Carte ---------------------------------------------------- */
+
+const meshcore_map_config_t *meshcore_map_config(void);
+/* Copies (sanitized) and applies: a new basemap is shown at once. */
+void meshcore_map_set_config(const meshcore_map_config_t *config);
+/* Basemaps on the card now (scanned again) and the one shown. */
+const meshcore_basemap_list_t *meshcore_map_basemaps(void);
+const meshcore_basemap_t *meshcore_map_current_basemap(void);
+bool meshcore_map_card_present(void);
+/* Temporary tiles: bytes used, removal (core5/cache only, never the
+ * permanent maps). */
+uint64_t meshcore_map_cache_used(void);
+bool meshcore_map_clear_cache(void);
+/* Centre of the map on screen (else the default position). */
+meshcore_geo_point_t meshcore_map_centre(void);
+/* Phase 2: Wi-Fi with Internet available. */
+void meshcore_map_set_network(bool online);
 #endif

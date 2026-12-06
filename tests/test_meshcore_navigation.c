@@ -26,7 +26,7 @@ static void check_navigation(int32_t width, int32_t height)
         CHECK(lv_tabview_get_tab_count(navigation) == 5);
         CHECK(lv_tabview_get_tab_bar_position(navigation) == LV_DIR_LEFT);
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
-        CHECK(timer_count() == timers + 12); /* + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner */
+        CHECK(timer_count() == timers + 13); /* + Carte: tiles picked up from the worker; + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner */
         CHECK(!meshcore_navigation_select(navigation, MESHCORE_TAB_COUNT));
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
         lv_obj_t * content = lv_tabview_get_content(navigation);
@@ -91,7 +91,7 @@ static void check_navigation(int32_t width, int32_t height)
             check_tree(page);
             if(selected == MESHCORE_TAB_MAP) {
                 CHECK(find_text(page, "CARTE") != NULL); /* the title, over the map */
-                CHECK(find_text(page, "Carte hors ligne absente • tuiles à copier dans /core5/maps de la microSD") != NULL);
+                CHECK(find_text(page, "microSD absente • quadrillage de repli") != NULL);
             }
             if(selected == MESHCORE_TAB_SETTINGS) {
                 CHECK(find_text(page, "Identité du nœud") != NULL && find_text(page, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER") != NULL);

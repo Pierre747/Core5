@@ -4,8 +4,12 @@
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
+#include "app/meshcore_png.h"
 #include "app/meshcore_tiles.h"
+#include "tile_fixtures.h"
+#include "ui/meshcore_tile_jpeg.h"
 #include <math.h>
+#include <time.h>
 #include <stdint.h>
 #include <sys/stat.h>
 
@@ -31,11 +35,15 @@ static void run(uint32_t elapsed)
 static void tile(const char *root, unsigned int x, unsigned int y, uint16_t colour)
 {
     char path[512];
-    snprintf(path, sizeof(path), "%s/12", root);
+    snprintf(path, sizeof(path), "%s/core5", root);
     mkdir(path, 0700);
-    snprintf(path, sizeof(path), "%s/12/%u", root, x);
+    snprintf(path, sizeof(path), "%s/core5/maps", root);
     mkdir(path, 0700);
-    snprintf(path, sizeof(path), "%s/12/%u/%u.bin", root, x, y);
+    snprintf(path, sizeof(path), "%s/core5/maps/12", root);
+    mkdir(path, 0700);
+    snprintf(path, sizeof(path), "%s/core5/maps/12/%u", root, x);
+    mkdir(path, 0700);
+    snprintf(path, sizeof(path), "%s/core5/maps/12/%u/%u.bin", root, x, y);
     FILE *f = fopen(path, "wb");
     CHECK(f);
     static const uint8_t header[12] = {'C', '5', 'T', '1', 0x00, 0x01, 0x00, 0x01, 1, 0, 0, 0};
@@ -48,6 +56,24 @@ static void tile(const char *root, unsigned int x, unsigned int y, uint16_t colo
     for (int r = 0; r < MESHCORE_TILE_SIDE; ++r)
         CHECK(fwrite(row, 1, sizeof(row), f) == sizeof(row));
     fclose(f);
+}
+
+/* Draws until the worker has read every tile of the view (real time: it is
+ * a thread), the timer has taken them, and the map is drawn again. */
+static void settle(lv_display_t *display, lv_obj_t *map)
+{
+    meshcore_map_snapshot_t snap;
+    for (int i = 0; i < 400; ++i) {
+        lv_refr_now(display);
+        run(40);
+        CHECK(meshcore_map_snapshot(map, &snap));
+        if (snap.tiles_pending == 0 && !meshcore_tiles_busy(snap.tiles))
+            break;
+        struct timespec ms = {0, 2000000};
+        nanosleep(&ms, NULL);
+    }
+    lv_refr_now(display);
+    run(40);
 }
 
 static void test_screen(int32_t width, int32_t height, const char *root)
@@ -79,12 +105,12 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     CHECK(lv_obj_is_hidden(meshcore_workspace_card(workspace, 0))); /* the card slot */
     CHECK(find_text(workspace, "CARTE") && !lv_obj_is_hidden(find_text(workspace, "CARTE")));
     check_tree(map);
-    lv_refr_now(display);
-    run(40);
+    settle(display, map);
     CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn == 0 && snap.tiles_missing > 0);
-    CHECK(strcmp(snap.note, "Carte hors ligne absente • tuiles à copier dans /core5/maps de la microSD") == 0);
-    CHECK(width < 640 ? strcmp(snap.status, "48.8566 N  2.3522 E  •  Z12") == 0
-                      : strcmp(snap.status, "48.8566 N  2.3522 E  •  Z12  •  PARIS • POSITION PAR DÉFAUT") == 0);
+    CHECK(strcmp(snap.note, "microSD absente • quadrillage de repli") == 0);
+    CHECK(strcmp(snap.indicator, "HORS LIGNE") == 0 && strcmp(snap.basemap, "geoapify/dark-matter") == 0);
+    CHECK(width < 640 ? strcmp(snap.status, "HORS LIGNE  •  48.8566 N  2.3522 E  •  Z12") == 0
+                      : strcmp(snap.status, "HORS LIGNE  •  48.8566 N  2.3522 E  •  Z12  •  PARIS • POSITION PAR DÉFAUT") == 0);
     lv_obj_delete(nav);
     CHECK(timer_count() == timers);
 
@@ -96,10 +122,10 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     page = lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MAP);
     workspace = lv_obj_get_child(page, 0);
     map = lv_obj_get_child(meshcore_workspace_body(workspace), 0);
-    lv_refr_now(display);
-    run(40);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.storage && snap.tiles_drawn > 0);
-    CHECK(strcmp(snap.note, "(c) OpenStreetMap • données ODbL") == 0);
+    settle(display, map);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.storage && snap.tiles_drawn > 0 && snap.tiles_parent == 0);
+    CHECK(strcmp(snap.basemap, "legacy") == 0); /* the only map on the card */
+    CHECK(strcmp(snap.note, "(c) OpenStreetMap contributors") == 0);
     unsigned int drawn = snap.tiles_drawn;
     /* Pan east by a tile: the centre moves east; zoom; limits; recentre. */
     meshcore_map_pan(map, -256, 0);
@@ -110,13 +136,12 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     CHECK(meshcore_map_snapshot(map, &snap) && fabs(snap.centre.latitude - 48.8566) < 1e-6 && snap.zoom == 12);
     lv_obj_send_event(snap.zoom_in, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == 13 && fabs(snap.centre.longitude - 2.3522) < 1e-6);
-    lv_refr_now(display);
-    run(40);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn == 0); /* no zoom 13 on the card */
-    CHECK(strcmp(snap.note, "Pas de tuile ici sur la microSD • quadrillage de repli (docs/MAPS.md)") == 0);
+    settle(display, map);
+    /* No zoom 13 on the card: zoom 12 enlarged, attribution still shown. */
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn > 0 && snap.tiles_parent == snap.tiles_drawn);
+    CHECK(strcmp(snap.note, "(c) OpenStreetMap contributors") == 0);
     lv_obj_send_event(snap.zoom_out, LV_EVENT_CLICKED, NULL);
-    lv_refr_now(display);
-    run(40);
+    settle(display, map);
     CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == 12 && snap.tiles_drawn == drawn);
     while (meshcore_map_zoom(map, -1)) {
     }
@@ -125,12 +150,14 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){44.4985, 0.1660}, 99, "MARMANDE"));
     CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == MESHCORE_GEO_MAX_ZOOM && lv_obj_has_state(snap.zoom_in, LV_STATE_DISABLED));
     CHECK(!meshcore_map_set_view(map, (meshcore_geo_point_t){95, 0}, 12, NULL));
-    lv_refr_now(display); /* far from the tiles: graticule only, no crash */
+    settle(display, map); /* far from the tiles: graticule only, no crash */
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn == 0);
+    CHECK(strcmp(snap.note, "Carte CORE5 (BIN) : pas de tuile ici • quadrillage de repli") == 0);
     lv_obj_update_layout(nav);
     check_tree(map);
     if (getenv("MESHCORE_MAP_DUMP") != NULL && width == 1280) {
         CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){48.8566, 2.3522}, 12, "PARIS"));
-        lv_refr_now(display);
+        settle(display, map);
         FILE *f = fopen(getenv("MESHCORE_MAP_DUMP"), "wb");
         CHECK(f);
         fprintf(f, "P6\n%d %d\n255\n", 1280, 720);
@@ -158,6 +185,18 @@ int main(void)
     for (unsigned int x = 2070; x <= 2078; ++x)
         for (unsigned int y = 1406; y <= 1412; ++y)
             tile(root, x, y, ((x + y) & 1) ? 0x10A6 : 0x2128);
+    /* JPEG tiles through TJpgDec: colours kept, damaged files refused. */
+    static uint16_t px[MESHCORE_TILE_PIXELS];
+    CHECK(meshcore_tile_jpeg_decode(tile_jpeg, sizeof(tile_jpeg), px));
+    unsigned int r = px[64 * 256 + 40] >> 11, g = (px[64 * 256 + 40] >> 5) & 63, b = px[64 * 256 + 40] & 31;
+    CHECK(abs((int)r - 200 / 8) <= 1 && abs((int)g - 40 / 4) <= 2 && abs((int)b - 120 / 8) <= 1);
+    g = (px[64 * 256 + 200] >> 5) & 63;
+    CHECK(abs((int)g - 180 / 4) <= 2);
+    CHECK(!meshcore_tile_jpeg_decode(tile_jpeg, 100, px) && !meshcore_tile_jpeg_decode(NULL, 0, px));
+    static uint16_t through[MESHCORE_TILE_PIXELS];
+    static uint8_t work[MESHCORE_PNG_WORK_SIZE(256, 256)];
+    CHECK(meshcore_tiles_decode_any(tile_jpeg, sizeof(tile_jpeg), through, work, sizeof(work), meshcore_tile_jpeg_decode));
+    CHECK(memcmp(px, through, sizeof(px)) == 0);
     test_screen(1280, 720, root);
     test_screen(320, 480, root);
     char cmd[256];

@@ -1,13 +1,11 @@
-/* Web Mercator, default centre by language, offline tile store (files,
- * header, cache, misses). */
+/* Web Mercator, default centre by language, first tile format (.bin).
+ * The tile store itself: test_meshcore_tiles.c. */
 #include "app/meshcore_geo.h"
 #include "app/meshcore_tiles.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #define CHECK(condition)                                                                                   \
     do {                                                                                                   \
@@ -16,29 +14,6 @@
             exit(EXIT_FAILURE);                                                                            \
         }                                                                                                  \
     } while (0)
-
-static void write_tile(const char *root, unsigned int z, unsigned int x, unsigned int y, bool header, uint16_t value,
-                       size_t size_override)
-{
-    char path[512];
-    snprintf(path, sizeof(path), "%s/%u", root, z);
-    mkdir(path, 0700);
-    snprintf(path, sizeof(path), "%s/%u/%u", root, z, x);
-    mkdir(path, 0700);
-    snprintf(path, sizeof(path), "%s/%u/%u/%u.bin", root, z, x, y);
-    FILE *f = fopen(path, "wb");
-    CHECK(f);
-    if (header) {
-        static const uint8_t h[12] = {'C', '5', 'T', '1', 0x00, 0x01, 0x00, 0x01, 1, 0, 0, 0};
-        CHECK(fwrite(h, 1, sizeof(h), f) == sizeof(h));
-    }
-    size_t pixels = size_override ? size_override / 2 : MESHCORE_TILE_PIXELS;
-    for (size_t i = 0; i < pixels; ++i) {
-        uint8_t b[2] = {(uint8_t)(value & 0xFF), (uint8_t)(value >> 8)};
-        CHECK(fwrite(b, 1, 2, f) == 2);
-    }
-    fclose(f);
-}
 
 int main(void)
 {
@@ -94,45 +69,6 @@ int main(void)
     file[5] = 0x01;
     CHECK(!meshcore_tiles_decode(file, sizeof(file) - 1, pixels) && !meshcore_tiles_decode(NULL, 0, pixels));
 
-    /* Store over a folder: hits, misses remembered, LRU eviction. */
-    char root[] = "/tmp/meshcore-tiles-XXXXXX";
-    CHECK(mkdtemp(root) != NULL);
-    write_tile(root, 12, 2074, 1409, true, 0xF800, 0);
-    write_tile(root, 12, 2075, 1409, false, 0x07E0, 0);
-    write_tile(root, 12, 2076, 1409, true, 0x001F, 1000); /* truncated */
-    write_tile(root, 12, 2077, 1409, false, 0xFFFF, 0);
-    meshcore_tiles_t tiles;
-    CHECK(!meshcore_tiles_init(&tiles, root, 0));
-    CHECK(meshcore_tiles_init(&tiles, root, 2));
-    CHECK(meshcore_tiles_has_zoom(&tiles, 12) && !meshcore_tiles_has_zoom(&tiles, 13));
-    const uint16_t *a = meshcore_tiles_get(&tiles, 12, 2074, 1409);
-    CHECK(a != NULL && a[0] == 0xF800 && a[MESHCORE_TILE_PIXELS - 1] == 0xF800 && tiles.loads == 1);
-    CHECK(meshcore_tiles_get(&tiles, 12, 2074, 1409) == a && tiles.loads == 1); /* cached */
-    const uint16_t *b = meshcore_tiles_get(&tiles, 12, 2075, 1409);
-    CHECK(b != NULL && b[123] == 0x07E0 && tiles.loads == 2);
-    CHECK(meshcore_tiles_get(&tiles, 12, 2076, 1409) == NULL && tiles.failures == 1); /* truncated: refused */
-    CHECK(meshcore_tiles_get(&tiles, 12, 2076, 1409) == NULL && tiles.loads == 3);   /* miss remembered */
-    CHECK(meshcore_tiles_get(&tiles, 12, 9, 9) == NULL && meshcore_tiles_get(&tiles, 12, 4096, 0) == NULL);
-    CHECK(meshcore_tiles_get(&tiles, 18, 0, 0) == NULL);
-    CHECK(meshcore_tiles_get(&tiles, 12, 2074, 1409) == a); /* a used last: b is the oldest */
-    const uint16_t *d = meshcore_tiles_get(&tiles, 12, 2077, 1409);
-    CHECK(d != NULL && d[0] == 0xFFFF && d == b);           /* took b's slot */
-    CHECK(meshcore_tiles_get(&tiles, 12, 2074, 1409) == a && a[0] == 0xF800);
-    write_tile(root, 12, 2076, 1409, false, 0x001F, 0);       /* repaired on the card */
-    CHECK(meshcore_tiles_get(&tiles, 12, 2076, 1409) == NULL); /* still a known miss */
-    meshcore_tiles_forget(&tiles);
-    const uint16_t *c = meshcore_tiles_get(&tiles, 12, 2076, 1409);
-    CHECK(c != NULL && c[0] == 0x001F);
-    meshcore_tiles_free(&tiles);
-    meshcore_tiles_free(&tiles); /* twice: harmless */
-    CHECK(meshcore_tiles_get(&tiles, 12, 2074, 1409) == NULL);
-    char long_root[400];
-    memset(long_root, 'a', sizeof(long_root) - 1);
-    long_root[sizeof(long_root) - 1] = '\0';
-    CHECK(!meshcore_tiles_init(&tiles, long_root, 1));
-    char cmd[300];
-    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
-    CHECK(system(cmd) == 0);
-    puts("Geo: Mercator, capitals, coordinates; tiles: decoding, store, cache and misses passed");
+    puts("Geo: Mercator, capitals, coordinates; BIN tile decoding passed");
     return EXIT_SUCCESS;
 }
