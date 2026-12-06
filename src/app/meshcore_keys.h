@@ -1,6 +1,7 @@
 #ifndef MESHCORE_KEYS_H
 #define MESHCORE_KEYS_H
-/* Personal API keys of the map providers (CARTO, Geoapify), whatever the
+/* Personal API keys of the map providers (CARTO, Geoapify) and of
+ * what3words (addresses of places), whatever the
  * platform: the store keeps each key and its state, a backend keeps the
  * keys themselves.
  *
@@ -25,11 +26,13 @@
 #include <stdint.h>
 
 #define MESHCORE_KEY_MAX 256    /* bytes of a key, terminator excluded */
-#define MESHCORE_KEY_MIN 16
+#define MESHCORE_KEY_MIN 16     /* CARTO, Geoapify */
+#define MESHCORE_KEY_MIN_W3W 8  /* what3words keys are 8 characters */
 
 typedef enum {
     MESHCORE_KEY_CARTO = 0,
     MESHCORE_KEY_GEOAPIFY,
+    MESHCORE_KEY_W3W, /* what3words: not a basemap, addresses only */
     MESHCORE_KEY_COUNT,
 } meshcore_key_id_t;
 
@@ -114,8 +117,10 @@ bool meshcore_keys_copy(const meshcore_keys_t *keys, meshcore_key_id_t id, char 
 void meshcore_keys_checking(meshcore_keys_t *keys, meshcore_key_id_t id);
 void meshcore_keys_answer(meshcore_keys_t *keys, meshcore_key_id_t id, meshcore_key_answer_t answer, bool simulated);
 
-/* "CARTO", "Geoapify". */
+/* "CARTO", "Geoapify", "what3words". */
 const char *meshcore_keys_name(meshcore_key_id_t id);
+/* Shortest key accepted for that provider. */
+size_t meshcore_keys_min_length(meshcore_key_id_t id);
 /* State in a few words, "(test simulé)" added for simulated answers. */
 void meshcore_keys_status_text(const meshcore_key_info_t *info, char *out, size_t size);
 

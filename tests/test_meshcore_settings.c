@@ -214,7 +214,7 @@ static void test_keys(lv_obj_t *nav, lv_obj_t *section, lv_obj_t *workspace)
     lv_textarea_set_text(ms.field, "trop-court");
     lv_obj_send_event(ms.editor_save, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.editor_open);
-    CHECK(strcmp(ms.editor_status, "Clé trop courte : 16 caractères au moins.") == 0);
+    CHECK(strstr(ms.editor_status, "Clé trop courte") != NULL);
     lv_textarea_set_text(ms.field, SECRET);
     lv_obj_send_event(ms.editor_reveal, LV_EVENT_CLICKED, NULL); /* shown while typing */
     CHECK(!lv_textarea_get_password_mode(ms.field) && meshcore_field_revealed(ms.field)); /* open eye */

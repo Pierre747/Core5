@@ -1,5 +1,7 @@
 #include "meshcore_map_config.h"
 #include "meshcore_basemap.h"
+#include "meshcore_w3w.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -16,6 +18,7 @@ void meshcore_map_config_defaults(meshcore_map_config_t *c)
     c->radius_km = 10;
     c->zoom_min = 8; /* zooms 8 to 14 suit large areas (docs/MAPS.md) */
     c->zoom_max = 14;
+    c->gps_enabled = true;
 }
 
 static unsigned int step(const unsigned int *steps, size_t n, unsigned int value, int dir)
@@ -56,6 +59,16 @@ void meshcore_map_config_sanitize(meshcore_map_config_t *c)
         c->zoom_min = 2;
     if (c->zoom_min > c->zoom_max)
         c->zoom_min = c->zoom_max;
+    c->fixed_words[sizeof(c->fixed_words) - 1] = '\0';
+    char words[sizeof(c->fixed_words)];
+    if (!c->fixed_set || !meshcore_geo_valid(c->fixed) || fabs(c->fixed.latitude) > MESHCORE_GEO_MAX_LATITUDE) {
+        c->fixed_set = false;
+        c->fixed.latitude = c->fixed.longitude = 0;
+        c->fixed_words[0] = '\0';
+    } else if (c->fixed_words[0] != '\0') {
+        bool ok = meshcore_w3w_normalize(c->fixed_words, words, sizeof(words));
+        snprintf(c->fixed_words, sizeof(c->fixed_words), "%s", ok ? words : "");
+    }
 }
 
 void meshcore_map_format_bytes(uint64_t bytes, char *out, size_t size)

@@ -26,6 +26,7 @@
 #include "app/meshcore_map_config.h"
 #include "app/meshcore_tiles.h"
 #include "app/meshcore_tile_fetch.h"
+#include "app/meshcore_w3w.h"
 
 /* Root of the microSD card (copied); NULL: none. Maps live in core5/maps
  * and core5/cache under it. Simulator: MESHCORE_SD or ./sdcard; Tab5:
@@ -50,6 +51,7 @@ typedef struct {
     unsigned int tiles_drawn;  /* last frame: tiles drawn (of which ...) */
     unsigned int tiles_cache;  /* ... from the temporary cache (microSD) */
     unsigned int tiles_memory; /* ... downloaded in this session (RAM) */
+    int acquisition;           /* meshcore_acquire_phase_t of the loading sequence */
     unsigned int tiles_parent; /* ... enlarged from a lower zoom */
     unsigned int tiles_pending; /* being read */
     unsigned int tiles_missing; /* places drawn as graticule */
@@ -59,6 +61,17 @@ typedef struct {
     char note[192];            /* attribution or why nothing is shown */
     meshcore_tiles_t *tiles;   /* for tests: meshcore_tiles_stats */
     lv_obj_t *zoom_in, *zoom_out, *recentre; /* for tests */
+    /* Position and reticle. */
+    int position;              /* meshcore_map_position_source_t shown by the reticle */
+    meshcore_geo_point_t position_point;
+    bool reticle_locking;      /* lock-on running */
+    bool tap_pending;          /* a single tap waits for a possible second one */
+    /* what3words card (long press). */
+    bool w3w_open, w3w_waiting;
+    meshcore_geo_point_t w3w_point;
+    char w3w_words[MESHCORE_W3W_WORDS_SIZE]; /* "" until an answer */
+    char w3w_line[160];                      /* what the card says under the words */
+    lv_obj_t *w3w_card, *w3w_copy, *w3w_use, *w3w_close;
 } meshcore_map_snapshot_t;
 bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *output);
 
@@ -98,8 +111,53 @@ void meshcore_map_zone_pause(void);
 bool meshcore_map_zone_continue(void);
 void meshcore_map_zone_cancel(void);
 void meshcore_map_zone_status(meshcore_fetch_job_t *status);
-/* A position: from the GPS, it may start the prefetch (setting on, Geoapify,
- * after moving half the radius). A default position never does. */
+/* ---- Position ------------------------------------------------------------------------
+ * Where "I am", shown by the tactical reticle (meshcore_map_reticle.h); no
+ * reticle while there is none:
+ * - GPS: a fix from the module, used while Options > Carte > GPS is on;
+ * - FIXED: the fixed position of Options (what3words address or
+ *   coordinates), kept in the settings;
+ * - POINTED: a point touched on the map (session only).
+ * With the GPS on and a fix, the GPS wins; otherwise the latest of FIXED
+ * and POINTED. A touch on the map recentres on the point; without a GPS
+ * fix it also becomes the POINTED position and the reticle locks on it.
+ * Nothing here is sent on the mesh: positions stay on the device. */
+typedef enum {
+    MESHCORE_MAP_POSITION_NONE = 0,
+    MESHCORE_MAP_POSITION_GPS,
+    MESHCORE_MAP_POSITION_FIXED,
+    MESHCORE_MAP_POSITION_POINTED,
+} meshcore_map_position_source_t;
+typedef struct {
+    meshcore_map_position_source_t source;
+    meshcore_geo_point_t point;
+    char words[MESHCORE_W3W_WORDS_SIZE]; /* what3words address when known, "" otherwise */
+    bool gps_fix;                        /* the GPS has a fix (used or not) */
+    uint32_t serial;                     /* changes with the position or its source */
+} meshcore_map_position_t;
+void meshcore_map_position(meshcore_map_position_t *out);
+/* A point touched on the map (or chosen on the what3words card). words: its
+ * address when known, else NULL. */
+bool meshcore_map_point_at(meshcore_geo_point_t point, const char *words);
+/* The GPS lost its fix (or the module went away). */
+void meshcore_map_gps_lost(void);
+
+/* ---- what3words ---------------------------------------------------------------------
+ * Requests go through the map's network transport, with the what3words key
+ * of meshcore_map_keys(). NULL when one can go now, else why not in plain
+ * words (offline, no key, strict offline mode...). */
+const char *meshcore_map_w3w_refusal(void);
+/* Words of a position (long press) / position of words (fixed position).
+ * The serial of the request, 0 when refused. */
+uint32_t meshcore_map_w3w_name(meshcore_geo_point_t point);
+uint32_t meshcore_map_w3w_locate(const char *words);
+/* The answer of that request, once; false while it has not come. */
+bool meshcore_map_w3w_answer(uint32_t serial, meshcore_w3w_result_t *out);
+
+/* A position: from the GPS (from_gps), it becomes the GPS fix shown by the
+ * reticle while the GPS is on, and may start the prefetch (setting on,
+ * Geoapify, after moving half the radius). Not from the GPS: a pointed
+ * position (as meshcore_map_point_at). A default position never prefetches. */
 void meshcore_map_set_position(meshcore_geo_point_t position, bool from_gps);
 /* Stops the downloads (end of program, tests), after the screens. */
 void meshcore_map_shutdown(void);

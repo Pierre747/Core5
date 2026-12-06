@@ -125,6 +125,15 @@ int main(void)
     CHECK(meshcore_keys_save(&failing, MESHCORE_KEY_CARTO, "abcdefghijklmnopqrst") == MESHCORE_KEY_STORE_FAILED);
     CHECK(!meshcore_keys_has(&failing, MESHCORE_KEY_CARTO));
     CHECK(meshcore_keys_info(&keys, MESHCORE_KEY_COUNT) == NULL && !meshcore_keys_erase(NULL, MESHCORE_KEY_CARTO));
+    /* what3words keys are 8 characters: accepted there, not for the maps. */
+    CHECK(meshcore_keys_save(&keys, MESHCORE_KEY_W3W, "ABCD1234") == MESHCORE_KEY_SAVED);
+    CHECK(meshcore_keys_save(&keys, MESHCORE_KEY_CARTO, "ABCD1234") == MESHCORE_KEY_TOO_SHORT);
+    CHECK(meshcore_keys_save(&keys, MESHCORE_KEY_W3W, "ABC123") == MESHCORE_KEY_TOO_SHORT);
+    CHECK(strcmp(meshcore_keys_name(MESHCORE_KEY_W3W), "what3words") == 0 && meshcore_keys_min_length(MESHCORE_KEY_W3W) == 8);
+    static meshcore_keys_t reload;
+    meshcore_keys_init(&reload, &ram, false);
+    CHECK(meshcore_keys_has(&reload, MESHCORE_KEY_W3W)); /* a short key reloads too */
+    meshcore_keys_deinit(&reload);
     meshcore_keys_deinit(&keys);
     puts("Keys: format, masking, copies, states, simulated answers, erase, wiping and backends passed");
     return EXIT_SUCCESS;

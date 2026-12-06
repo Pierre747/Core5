@@ -134,6 +134,8 @@ static meshcore_http_outcome_t fake_get(void *context, const meshcore_http_reque
     (void)cancel;
     (void)user;
     __atomic_add_fetch(&calls, 1U, __ATOMIC_SEQ_CST);
+    if (getenv("MESHCORE_ACQ_DUMP") != NULL)
+        pause_ms(90); /* captures: tiles arrive one by one, as over a real link */
     bool geo = strcmp(rq->host, "maps.geoapify.com") == 0, carto = strcmp(rq->host, "basemaps.cartocdn.com") == 0;
     /* URL construction: style in the path, key in the query, PNG 256. */
     bool url_ok = (geo && strncmp(rq->path, "/v1/tile/dark-matter-purple-roads/", 34) == 0 &&
@@ -218,9 +220,18 @@ static bool until(bool (*done)(const meshcore_map_snapshot_t *))
     return false;
 }
 
+/* Every tile drawn, and the acquisition sequence over (it covers the centre). */
 static bool all_drawn(const meshcore_map_snapshot_t *s)
 {
-    return s->tiles_drawn >= 12 && s->tiles_parent == 0 && s->tiles_missing == 0 && s->tiles_pending == 0;
+    return s->tiles_drawn >= 12 && s->tiles_parent == 0 && s->tiles_missing == 0 && s->tiles_pending == 0 &&
+           s->acquisition == 0;
+}
+
+static int seen_phases;
+static bool watch_phases(const meshcore_map_snapshot_t *s)
+{
+    seen_phases |= 1 << s->acquisition;
+    return all_drawn(s);
 }
 
 /* Share of points of the centre of the map showing colour (graticule
@@ -297,14 +308,37 @@ int main(void)
 
     lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
     CHECK(nav && meshcore_navigation_select(nav, MESHCORE_TAB_MAP));
-    run(1400);
     map = meshcore_navigation_get_map(nav);
     CHECK(map != NULL);
+    seen_phases = 0;
+    const char *dump = getenv("MESHCORE_ACQ_DUMP"); /* frames of the sequence, for review */
+    for (int i = 0; i < (dump ? 200 : 70); ++i) { /* the page appears; the sequence may already start */
+        lv_refr_now(display);
+        run(20);
+        seen_phases |= 1 << snapshot().acquisition;
+        if (dump != NULL && i % 8 == 0) {
+            char path[512];
+            snprintf(path, sizeof(path), "%s/acq_%03d.ppm", dump, i);
+            FILE *f = fopen(path, "wb");
+            CHECK(f);
+            fprintf(f, "P6\n1280 720\n255\n");
+            for (int p = 0; p < 1280 * 720; ++p) {
+                uint16_t v = frame[p];
+                uint8_t rgb[3] = {(uint8_t)((v >> 11) << 3), (uint8_t)(((v >> 5) & 63) << 2), (uint8_t)((v & 31) << 3)};
+                fwrite(rgb, 1, 3, f);
+            }
+            fclose(f);
+        }
+        if (dump != NULL)
+            pause_ms(15);
+    }
 
     /* No GPS: the default position (Paris), zoom 12; tiles come by themselves. */
     meshcore_map_snapshot_t s = snapshot();
     CHECK(!s.storage && s.zoom == 12 && fabs(s.centre.latitude - 48.8566) < 1e-6);
-    CHECK(until(all_drawn));
+    /* The tactical sequence: search while the tiles come, lock, then gone. */
+    CHECK(until(watch_phases));
+    CHECK((seen_phases & (1 << 1)) && (seen_phases & (1 << 2)) && !(seen_phases & (1 << 3)));
     s = snapshot();
     CHECK(s.tiles_memory == s.tiles_drawn && s.tiles_cache == 0); /* from RAM, no card */
     CHECK(strcmp(s.basemap, "geoapify/dark-matter-purple-roads") == 0 && strcmp(s.indicator, "EN LIGNE") == 0);
@@ -321,6 +355,10 @@ int main(void)
     /* Same view again: from RAM, nothing asked. */
     run(400);
     CHECK(__atomic_load_n(&calls, __ATOMIC_SEQ_CST) == asked);
+    /* A small pan (a few tiles): no sequence. */
+    meshcore_map_pan(map, -200, 0);
+    seen_phases = 0;
+    CHECK(until(watch_phases) && seen_phases == 1);
     /* Panning east by four tiles: new tiles fetched and drawn. */
     meshcore_map_pan(map, -1024, 0);
     CHECK(until(all_drawn));
@@ -356,6 +394,12 @@ int main(void)
     /* The pause over, the tiles are asked again by themselves; they do not decode. */
     CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){45.75, 4.85}, 12, "LYON"));
     CHECK(note_is("CARTO Dark Matter : erreur de décodage des tuiles"));
+    for (int i = 0; i < 300 && snapshot().acquisition != 3; ++i) { /* nothing came: ACQUISITION IMPOSSIBLE */
+        lv_refr_now(display);
+        run(40);
+        pause_ms(5);
+    }
+    CHECK(snapshot().acquisition == 3);
     __atomic_store_n(&serve, SERVE_TILE, __ATOMIC_SEQ_CST);
     meshcore_map_set_network(false);
     CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){47.2, -1.55}, 12, "NANTES"));

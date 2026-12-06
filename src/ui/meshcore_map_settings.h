@@ -6,7 +6,11 @@
  * - FOND DE CARTE: the basemaps of meshcore_map_basemaps(); a refused
  *   layer.json is listed, disabled, with its reason.
  * - CONNEXION: indicator; "hors ligne strict" forbids every Internet request.
- * - CLÉS API (CARTO, Geoapify): SAISIR / MODIFIER opens an editor (masked
+ * - POSITION: GPS on or off; fixed position typed as a what3words address
+ *   (///mot.mot.mot, resolved online with the what3words key) or as
+ *   decimal coordinates (no connection needed); what the map does with a
+ *   touch and a long press.
+ * - CLÉS API (CARTO, Geoapify, what3words): SAISIR / MODIFIER opens an editor (masked
  *   field, AFFICHER while typing, CORE5 keyboard); a saved key shows its
  *   last four characters, AFFICHER shows it whole for 10 s, SUPPRIMER asks
  *   CONFIRMER. States: absente, renseignée, vérification, valide, invalide,
@@ -26,6 +30,7 @@
  *
  * UI thread only. Settings go through meshcore_map_set_config(). */
 #include "lvgl/lvgl.h"
+#include "app/meshcore_keys.h"
 
 /* Adds the section at the end of column (the Options screen) and its sheet
  * over workspace. Returns the section or NULL. */
@@ -51,10 +56,17 @@ typedef struct {
     lv_obj_t *row[MESHCORE_MAP_SETTINGS_ROWS];
     lv_obj_t *sheet, *content; /* for layout checks */
     /* API keys */
-    char key_status[2][96], key_shown[2][300], keys_note[256], check_note[256], editor_status[128];
-    bool key_revealed[2], editor_open;
-    lv_obj_t *key_show[2], *key_edit[2], *key_delete[2], *key_check[2], *answer[4], *answer_row;
+    char key_status[MESHCORE_KEY_COUNT][96], key_shown[MESHCORE_KEY_COUNT][300], keys_note[256], check_note[256],
+        editor_status[160];
+    bool key_revealed[MESHCORE_KEY_COUNT], editor_open;
+    lv_obj_t *key_show[MESHCORE_KEY_COUNT], *key_edit[MESHCORE_KEY_COUNT], *key_delete[MESHCORE_KEY_COUNT],
+        *key_check[MESHCORE_KEY_COUNT], *answer[4], *answer_row;
     lv_obj_t *editor, *field, *editor_save, *editor_cancel, *editor_reveal, *keyboard;
+    char editor_title[48];
+    /* Position */
+    bool editing_position, locating;
+    char gps_note[256], fixed_text[200];
+    lv_obj_t *gps, *fixed_edit, *fixed_clear;
 } meshcore_map_settings_snapshot_t;
 bool meshcore_map_settings_snapshot(lv_obj_t *section, meshcore_map_settings_snapshot_t *output);
 #endif

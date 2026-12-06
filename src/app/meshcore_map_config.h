@@ -2,6 +2,7 @@
 #define MESHCORE_MAP_CONFIG_H
 /* Map settings (Options > Carte) and the small computations behind them:
  * steps of the controls, size texts, download estimates. No LVGL. */
+#include "meshcore_geo.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -14,6 +15,11 @@ typedef struct {
     bool prefetch;             /* GPS prefetch, off by default */
     unsigned int radius_km;    /* prefetch and zone download */
     unsigned int zoom_min, zoom_max;
+    /* Position (Options > Carte > POSITION). */
+    bool gps_enabled;           /* use the GPS module when there is one (on by default) */
+    bool fixed_set;             /* a fixed position was typed */
+    meshcore_geo_point_t fixed; /* ... here */
+    char fixed_words[96];       /* its what3words address ("" when typed as coordinates) */
 } meshcore_map_config_t;
 
 void meshcore_map_config_defaults(meshcore_map_config_t *config);

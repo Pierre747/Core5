@@ -3,6 +3,7 @@
 #include "meshcore_field.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_map.h"
+#include "app/meshcore_w3w.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
@@ -29,6 +30,11 @@ typedef struct {
     lv_obj_t *prefetch, *prefetch_note, *radius[4], *zoom_value, *zoom_max_value, *zoom_min_less, *zoom_min_more, *zoom_max_less,
         *zoom_max_more, *estimate, *download, *download_note, *progress, *progress_note, *pause, *resume, *cancel;
     lv_obj_t *permanent;
+    /* Position: GPS switch, fixed position (edited in the editor below). */
+    lv_obj_t *gps, *gps_note, *fixed_text, *fixed_edit, *fixed_clear, *position_note;
+    bool editing_position;           /* the editor holds a position, not a key */
+    uint32_t locate_serial;          /* what3words request under way, 0 none */
+    char position_initial[MESHCORE_W3W_WORDS_SIZE + 8]; /* text the editor opened with */
     /* API keys: one block per key, the simulated answer, the editor. */
     lv_obj_t *key_status[KEYS], *key_masked[KEYS], *key_show[KEYS], *key_edit[KEYS], *key_delete[KEYS],
         *key_check[KEYS], *keys_note, *answer_row, *answer[4], *check_note;
@@ -183,6 +189,8 @@ static void edit_switches(meshcore_map_config_t *c, sheet_t *s, lv_obj_t *t)
         c->auto_cache = on;
     else if (t == s->prefetch)
         c->prefetch = on;
+    else if (t == s->gps)
+        c->gps_enabled = on;
 }
 
 static void edit_steps(meshcore_map_config_t *c, sheet_t *s, lv_obj_t *t)
@@ -364,8 +372,8 @@ static void refresh_keys(sheet_t *s)
                  ? "Mode test : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test simulé ». Une "
                    "clé n’est jamais déclarée valide sans réponse du fournisseur."
              : !meshcore_map_online() ? "Pas d’accès Internet : vérification impossible pour l’instant."
-                                      : "VÉRIFIER demande une vraie tuile au fournisseur ; la clé n’est déclarée valide "
-                                        "qu’après sa réponse.");
+                                      : "VÉRIFIER demande une vraie tuile au fournisseur (what3words : l’adresse d’un "
+                                        "point, hors quota compté) ; la clé n’est déclarée valide qu’après sa réponse.");
     char note[256];
     if (keys->backend.persistent)
         snprintf(note, sizeof(note),
@@ -532,6 +540,8 @@ static void editor_place(sheet_t *s)
 
 static void close_editor(sheet_t *s)
 {
+    s->locate_serial = 0; /* a late what3words answer is dropped */
+    lv_obj_set_state(s->editor_save, LV_STATE_DISABLED, false);
     wipe_field(s->field);
     meshcore_field_mask(s->field); /* masked again for next time */
     lv_keyboard_set_textarea(s->keyboard, NULL);
@@ -541,8 +551,13 @@ static void close_editor(sheet_t *s)
 }
 
 static void close_editor_overlay(void *user) { close_editor(user); }
-/* A key typed and not saved: closing would lose it. */
-static bool editor_unsaved(void *user) { return lv_textarea_get_text(((sheet_t *)user)->field)[0] != '\0'; }
+/* A key typed and not saved, or a position changed: closing would lose it. */
+static bool editor_unsaved(void *user)
+{
+    sheet_t *s = user;
+    const char *t = lv_textarea_get_text(s->field);
+    return s->editing_position ? strcmp(t, s->position_initial) != 0 : t[0] != '\0';
+}
 static const meshcore_overlay_ops_t editor_ops = {close_editor_overlay, editor_unsaved};
 
 static void editor_backdrop_clicked(lv_event_t *e)
@@ -555,9 +570,14 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
 {
     char title[48];
     s->editing = id;
-    snprintf(title, sizeof(title), "CLÉ %s", id == MESHCORE_KEY_CARTO ? "CARTO" : "GEOAPIFY");
+    snprintf(title, sizeof(title), "CLÉ %s",
+             id == MESHCORE_KEY_CARTO ? "CARTO" : id == MESHCORE_KEY_GEOAPIFY ? "GEOAPIFY" : "WHAT3WORDS");
     set_text(s->editor_title, title);
+    s->editing_position = false;
     wipe_field(s->field); /* never prefilled: a new key is typed whole */
+    meshcore_field_set_sensitive(s->field, true);
+    s->editor_reveal = meshcore_field_eye(s->field);
+    lv_textarea_set_placeholder_text(s->field, "clé personnelle");
     meshcore_field_mask(s->field);
     editor_status(s,
                   meshcore_map_keys()->backend.persistent
@@ -576,8 +596,14 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
     editor_place(s);
 }
 
+static void position_save(sheet_t *s);
+
 static void editor_save(sheet_t *s)
 {
+    if (s->editing_position) {
+        position_save(s);
+        return;
+    }
     meshcore_key_save_t r = meshcore_keys_save(meshcore_map_keys(), s->editing, lv_textarea_get_text(s->field));
     if (r != MESHCORE_KEY_SAVED) {
         editor_status(s, meshcore_keys_save_text(r), true);
@@ -711,6 +737,179 @@ static bool build_keys(sheet_t *s)
     return s->keys_note != NULL;
 }
 
+/* ---- Position ---------------------------------------------------------------------------- */
+
+static void set_fixed(meshcore_geo_point_t p, const char *words)
+{
+    meshcore_map_config_t c = *meshcore_map_config();
+    c.fixed_set = true;
+    c.fixed = p;
+    snprintf(c.fixed_words, sizeof(c.fixed_words), "%s", words != NULL ? words : "");
+    meshcore_map_set_config(&c);
+}
+
+static void refresh_position(sheet_t *s)
+{
+    const meshcore_map_config_t *c = meshcore_map_config();
+    meshcore_map_position_t pos;
+    meshcore_map_position(&pos);
+    char line[256], where[MESHCORE_GEO_TEXT_SIZE];
+    lv_obj_set_state(s->gps, LV_STATE_CHECKED, c->gps_enabled);
+    if (!c->gps_enabled)
+        snprintf(line, sizeof(line), "GPS désactivé : ta position est la position fixe ci-dessous, ou un point touché sur "
+                                     "la carte (le plus récent des deux).");
+    else if (pos.gps_fix) {
+        meshcore_geo_format(pos.point, where);
+        snprintf(line, sizeof(line), "GPS actif : position reçue (%s). Elle passe avant la position fixe.", where);
+    } else
+        snprintf(line, sizeof(line), "GPS actif, aucune position reçue (module absent ou pas encore de fix) : en attendant, "
+                                     "la position fixe ou un point touché sur la carte sert de position.");
+    set_text(s->gps_note, line);
+    if (!c->fixed_set) {
+        snprintf(line, sizeof(line), "Aucune position fixe.");
+    } else {
+        meshcore_geo_format(c->fixed, where);
+        if (c->fixed_words[0] != '\0')
+            snprintf(line, sizeof(line), "///%s  •  %s", c->fixed_words, where);
+        else
+            snprintf(line, sizeof(line), "%s", where);
+    }
+    set_text(s->fixed_text, line);
+    button_text(s->fixed_edit, c->fixed_set ? "MODIFIER" : "SAISIR");
+    lv_obj_set_hidden(s->fixed_clear, !c->fixed_set);
+}
+
+static void position_status(sheet_t *s)
+{
+    const char *why = meshcore_map_w3w_refusal();
+    char line[256];
+    if (why == NULL)
+        snprintf(line, sizeof(line), "///mot.mot.mot : adresse what3words, retrouvée en ligne (100 conversions par mois "
+                                     "sur l’offre gratuite). Ou des coordonnées : 48.8566, 2.3522.");
+    else
+        snprintf(line, sizeof(line), "what3words indisponible (%s). Les coordonnées décimales marchent sans connexion : "
+                                     "48.8566, 2.3522.", why);
+    editor_status(s, line, false);
+}
+
+static void open_position_editor(sheet_t *s)
+{
+    const meshcore_map_config_t *c = meshcore_map_config();
+    s->editing_position = true;
+    s->locate_serial = 0;
+    set_text(s->editor_title, "POSITION FIXE");
+    wipe_field(s->field);
+    meshcore_field_set_sensitive(s->field, false); /* an address, copied and pasted freely */
+    s->editor_reveal = meshcore_field_eye(s->field);
+    lv_textarea_set_placeholder_text(s->field, "///mot.mot.mot ou 48.8566, 2.3522");
+    s->position_initial[0] = '\0';
+    if (c->fixed_set && c->fixed_words[0] != '\0')
+        snprintf(s->position_initial, sizeof(s->position_initial), "///%s", c->fixed_words);
+    else if (c->fixed_set)
+        snprintf(s->position_initial, sizeof(s->position_initial), "%.5f, %.5f", c->fixed.latitude, c->fixed.longitude);
+    lv_textarea_set_text(s->field, s->position_initial);
+    position_status(s);
+    lv_obj_set_state(s->editor_save, LV_STATE_DISABLED, false);
+    lv_obj_set_hidden(s->editor, false);
+    lv_obj_move_foreground(s->editor);
+    meshcore_overlay_shown(s->editor, &editor_ops, s);
+    lv_obj_set_hidden(s->keyboard, false);
+    lv_keyboard_set_textarea(s->keyboard, s->field);
+    meshcore_keyboard_set_target(s->keyboard, s->field);
+    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
+    lv_obj_move_foreground(s->keyboard);
+    lv_obj_add_state(s->field, LV_STATE_FOCUSED);
+    editor_place(s);
+}
+
+static void position_save(sheet_t *s)
+{
+    const char *t = lv_textarea_get_text(s->field);
+    meshcore_geo_point_t p;
+    char words[MESHCORE_W3W_WORDS_SIZE], line[200];
+    if (s->locate_serial != 0)
+        return; /* one request at a time */
+    if (meshcore_w3w_parse_point(t, &p)) {
+        set_fixed(p, NULL);
+        close_editor(s);
+        refresh(s);
+        return;
+    }
+    if (!meshcore_w3w_normalize(t, words, sizeof(words))) {
+        editor_status(s, "Format : ///mot.mot.mot (what3words) ou 48.8566, 2.3522 (latitude, longitude).", true);
+        return;
+    }
+    const meshcore_map_config_t *c = meshcore_map_config();
+    if (c->fixed_set && strcmp(words, c->fixed_words) == 0) { /* nothing changed: no request spent */
+        close_editor(s);
+        return;
+    }
+    const char *why = meshcore_map_w3w_refusal();
+    s->locate_serial = why == NULL ? meshcore_map_w3w_locate(words) : 0;
+    if (s->locate_serial == 0) {
+        snprintf(line, sizeof(line), "what3words : %s. Les coordonnées décimales marchent sans connexion.",
+                 why != NULL ? why : "demande impossible");
+        editor_status(s, line, true);
+        return;
+    }
+    snprintf(line, sizeof(line), "Recherche de ///%s…", words);
+    editor_status(s, line, false);
+    lv_obj_set_state(s->editor_save, LV_STATE_DISABLED, true);
+}
+
+/* The what3words answer of a fixed position (polled while the sheet is open). */
+static void position_answer(sheet_t *s)
+{
+    meshcore_w3w_result_t r;
+    if (s->locate_serial == 0 || !meshcore_map_w3w_answer(s->locate_serial, &r))
+        return;
+    s->locate_serial = 0;
+    lv_obj_set_state(s->editor_save, LV_STATE_DISABLED, false);
+    if (r.status == MESHCORE_W3W_OK) {
+        set_fixed(r.point, r.words);
+        close_editor(s);
+        refresh(s);
+        return;
+    }
+    char line[200];
+    snprintf(line, sizeof(line), "what3words : %s.", meshcore_w3w_status_text(r.status));
+    editor_status(s, line, true);
+}
+
+static void fixed_edit_clicked(lv_event_t *e) { open_position_editor(lv_event_get_user_data(e)); }
+
+static void fixed_clear_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    meshcore_map_config_t c = *meshcore_map_config();
+    c.fixed_set = false;
+    c.fixed_words[0] = '\0';
+    meshcore_map_set_config(&c);
+    refresh(s);
+}
+
+static bool build_position(sheet_t *s)
+{
+    bool c = s->compact;
+    lv_obj_t *row;
+    if (heading(s, "POSITION") == NULL ||
+        (s->gps = toggle(s, s->content, "GPS : utiliser le module GPS quand il y en a un", switch_changed)) == NULL ||
+        (s->gps_note = text(s->content, "", small(s), 0x81758E, true)) == NULL || (row = row_of(s->content, c)) == NULL ||
+        text(row, "Position fixe", small(s), 0xE6DCF7, false) == NULL ||
+        (s->fixed_edit = button(s, row, "SAISIR", true, fixed_edit_clicked)) == NULL ||
+        (s->fixed_clear = button(s, row, "EFFACER", false, fixed_clear_clicked)) == NULL ||
+        (s->fixed_text = text(s->content, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xCBB8EA,
+                              true)) == NULL ||
+        (s->position_note = text(s->content,
+                                 "Sur la carte : une touche recentre ; sans position GPS, elle pointe aussi ta position et "
+                                 "le viseur s’y verrouille. Un appui long donne l’adresse what3words du lieu (connexion "
+                                 "et clé what3words). Ta position reste sur l’appareil : rien n’est envoyé sur le "
+                                 "réseau maillé.",
+                                 small(s), 0x81758E, true)) == NULL)
+        return false;
+    return true;
+}
+
 /* ---- Lists (made again each time the sheet opens) ---------------------------------- */
 
 static void basemap_tag(const meshcore_basemap_t *b, char *out, size_t size)
@@ -798,6 +997,7 @@ static void refresh(sheet_t *s)
     char line[256], a[32], z[32];
     meshcore_map_settings_update(s->section);
     refresh_keys(s);
+    refresh_position(s);
     for (unsigned int i = 0; i < s->rows; ++i)
         lv_obj_set_state(s->row[i], LV_STATE_CHECKED, b != NULL && strcmp(s->ids[i], b->id) == 0);
     snprintf(line, sizeof(line), "%s • %s", indicator_word(),
@@ -974,6 +1174,10 @@ static bool build_sheet(sheet_t *s)
         (s->strict = toggle(s, s->content, "Hors ligne strict : aucune requête Internet", switch_changed)) == NULL)
         return false;
 
+    /* POSITION */
+    if (!build_position(s))
+        return false;
+
     /* CLÉS API */
     if (!build_keys(s))
         return false;
@@ -1035,6 +1239,8 @@ static bool build_sheet(sheet_t *s)
 /* While the sheet is open, answers of real checks come in. */
 static void live_tick(lv_timer_t *timer)
 {
+    position_answer(lv_timer_get_user_data(timer));
+    refresh_position(lv_timer_get_user_data(timer));
     refresh_keys(lv_timer_get_user_data(timer));
     refresh_zone(lv_timer_get_user_data(timer));
 }
@@ -1203,5 +1409,13 @@ bool meshcore_map_settings_snapshot(lv_obj_t *section, meshcore_map_settings_sna
     out->editor_reveal = s->editor_reveal;
     out->keyboard = s->keyboard;
     snprintf(out->editor_status, sizeof(out->editor_status), "%s", lv_label_get_text(s->editor_status));
+    snprintf(out->editor_title, sizeof(out->editor_title), "%s", lv_label_get_text(s->editor_title));
+    out->editing_position = s->editing_position;
+    out->locating = s->locate_serial != 0;
+    snprintf(out->gps_note, sizeof(out->gps_note), "%s", lv_label_get_text(s->gps_note));
+    snprintf(out->fixed_text, sizeof(out->fixed_text), "%s", lv_label_get_text(s->fixed_text));
+    out->gps = s->gps;
+    out->fixed_edit = s->fixed_edit;
+    out->fixed_clear = s->fixed_clear;
     return true;
 }

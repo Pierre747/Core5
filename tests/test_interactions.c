@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
+#include <math.h>
 #include "simulator.h"
 #include "simulator_input.h"
 #include "app/meshcore_keys.h"
@@ -904,6 +905,122 @@ static void test_map_wheel(void)
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
 }
 
+/* A press held still at p for ms milliseconds. */
+static void hold(lv_point_t p, unsigned int ms)
+{
+    move(p);
+    button(p, true);
+    pump(ms / 10U);
+    button(p, false);
+    pump(8);
+}
+
+/* World pixel (at the snapshot's zoom) of a screen point of the map. */
+static void world_of(lv_obj_t *map, const meshcore_map_snapshot_t *snap, lv_point_t p, double *x, double *y)
+{
+    lv_area_t a;
+    lv_obj_get_coords(map, &a);
+    meshcore_geo_to_pixel(snap->centre, snap->zoom, x, y);
+    *x += p.x - (a.x1 + lv_area_get_width(&a) / 2);
+    *y += p.y - (a.y1 + lv_area_get_height(&a) / 2);
+}
+
+static bool near_world(meshcore_geo_point_t g, unsigned int z, double x, double y, double tolerance)
+{
+    double gx, gy;
+    meshcore_geo_to_pixel(g, z, &gx, &gy);
+    return fabs(gx - x) <= tolerance && fabs(gy - y) <= tolerance;
+}
+
+/* Touches on the map with real SDL events: a drag pans and points nothing,
+ * a tap waits for a possible second one then recentres and points the
+ * position (reticle locking), a double tap zooms and points nothing, a long
+ * press opens the what3words card (offline here: the coordinates and why),
+ * COPIER, a touch beside the card, Escape, POSITIONNER ICI, page change. */
+static void test_map_touch(void)
+{
+    select_tab(MESHCORE_TAB_MAP);
+    lv_obj_t *map = meshcore_navigation_get_map(nav);
+    meshcore_map_snapshot_t snap, before;
+    CHECK(map != NULL && meshcore_map_snapshot(map, &snap));
+    CHECK(snap.position == MESHCORE_MAP_POSITION_NONE && !snap.w3w_open); /* no reticle before a position */
+    lv_area_t a;
+    lv_obj_update_layout(map);
+    lv_obj_get_coords(map, &a);
+    lv_point_t c = centre(map);
+    lv_point_t p = {c.x - lv_area_get_width(&a) / 6, c.y + lv_area_get_height(&a) / 10};
+    CHECK(hit(p) == map);
+    double tol = zoom < 1.0f ? 3.0 : 1.5;
+
+    /* A drag: the map moves, no position. */
+    CHECK(meshcore_map_snapshot(map, &before));
+    drag(p, (lv_point_t){p.x + 60, p.y + 30});
+    pump(50);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.position == MESHCORE_MAP_POSITION_NONE && !snap.tap_pending);
+    CHECK(fabs(snap.centre.longitude - before.centre.longitude) > 1e-6);
+
+    /* A tap: nothing until the double tap delay is over, then the point. */
+    CHECK(meshcore_map_snapshot(map, &before));
+    double tx, ty;
+    world_of(map, &before, p, &tx, &ty);
+    hold(p, 30);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.tap_pending && snap.position == MESHCORE_MAP_POSITION_NONE);
+    pump(45);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.tap_pending);
+    CHECK(snap.position == MESHCORE_MAP_POSITION_POINTED && snap.reticle_locking);
+    CHECK(near_world(snap.position_point, before.zoom, tx, ty, tol));
+    pump(60); /* the glide */
+    CHECK(meshcore_map_snapshot(map, &snap) && near_world(snap.centre, snap.zoom, tx, ty, tol));
+    CHECK(strstr(snap.status, "POSITION POINTÉE") != NULL || a.x2 - a.x1 < 640);
+    meshcore_geo_point_t pointed = snap.position_point;
+
+    /* A double tap elsewhere: one zoom step, the position stays. */
+    lv_point_t q = {c.x + lv_area_get_width(&a) / 8, c.y - lv_area_get_height(&a) / 12};
+    CHECK(hit(q) == map && meshcore_map_snapshot(map, &before));
+    hold(q, 30);
+    hold(q, 30);
+    pump(50);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == before.zoom + 1 && !snap.tap_pending);
+    CHECK(snap.position_point.latitude == pointed.latitude && snap.position_point.longitude == pointed.longitude);
+
+    /* Long press: the what3words card, offline here. */
+    hold(p, 800);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open && !snap.w3w_waiting && snap.w3w_words[0] == '\0');
+    CHECK(strstr(snap.w3w_line, " N ") != NULL && strstr(snap.w3w_line, "Internet") != NULL); /* the place, and why no address */
+    CHECK(snap.position_point.latitude == pointed.latitude); /* a long press points nothing */
+    meshcore_geo_point_t pressed = snap.w3w_point;
+    click(snap.w3w_copy);
+    char copied[64], expected[64];
+    snprintf(expected, sizeof(expected), "%.5f, %.5f", pressed.latitude, pressed.longitude);
+    CHECK(meshcore_clipboard_get(copied, sizeof(copied)) > 0 && strcmp(copied, expected) == 0);
+    /* A touch beside the card closes it, and does nothing else. */
+    CHECK(meshcore_map_snapshot(map, &before));
+    hold(q, 30);
+    pump(50);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open && !snap.tap_pending && snap.zoom == before.zoom);
+    CHECK(snap.position_point.latitude == pointed.latitude);
+    /* Escape closes it too. */
+    hold(p, 800);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open && meshcore_overlay_count() == 1);
+    key(SDLK_ESCAPE);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open);
+    nothing_left_open();
+    /* POSITIONNER ICI: that point becomes the position. */
+    hold(q, 800);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open);
+    pressed = snap.w3w_point;
+    click(snap.w3w_use);
+    pump(10);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open && snap.position == MESHCORE_MAP_POSITION_POINTED);
+    CHECK(snap.position_point.latitude == pressed.latitude && snap.position_point.longitude == pressed.longitude);
+    /* A page change closes an open card. */
+    hold(p, 800);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.w3w_open);
+    select_tab(MESHCORE_TAB_HOME);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.w3w_open);
+    nothing_left_open();
+}
+
 int main(int argc, char **argv)
 {
     int32_t width = 1280, height = 720;
@@ -958,6 +1075,7 @@ int main(int argc, char **argv)
     test_map_sheet();
     test_messages_and_contacts();
     test_map_wheel();
+    test_map_touch();
     test_rapid_changes();
 
     /* The Tab5's clipboard: in RAM, never a cut piece. */

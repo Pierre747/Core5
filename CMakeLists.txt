@@ -158,7 +158,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_net_probe.c
-    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c)
+    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_w3w.c)
 find_package(Threads REQUIRED)
 target_link_libraries(meshcore_app PUBLIC m Threads::Threads)
 target_include_directories(meshcore_app PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -179,7 +179,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
-    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c
+    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c
     src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
     src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
@@ -229,6 +229,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_keys PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_keys PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_keys COMMAND test_meshcore_keys)
+    add_executable(test_meshcore_w3w tests/test_meshcore_w3w.c)
+    target_link_libraries(test_meshcore_w3w PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_w3w PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_w3w PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_w3w COMMAND test_meshcore_w3w)
     add_executable(test_meshcore_wifi tests/test_meshcore_wifi.c)
     target_link_libraries(test_meshcore_wifi PRIVATE meshcore_app)
     set_target_properties(test_meshcore_wifi PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

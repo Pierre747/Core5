@@ -19,7 +19,7 @@ static bool ready;
 
 static const char *slot(meshcore_key_id_t id)
 {
-    return id == MESHCORE_KEY_CARTO ? "carto" : id == MESHCORE_KEY_GEOAPIFY ? "geoapify" : NULL;
+    return id == MESHCORE_KEY_CARTO ? "carto" : id == MESHCORE_KEY_GEOAPIFY ? "geoapify" : id == MESHCORE_KEY_W3W ? "w3w" : NULL;
 }
 
 static bool nvs_load(void *context, meshcore_key_id_t id, char *out, size_t capacity)
