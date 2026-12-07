@@ -343,6 +343,23 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .optrow .chbtn svg{width:1.3cqw;height:1.3cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .optnote{font-size:.82cqw;color:#81758e;line-height:1.5}
 .mappanel{width:60cqw;height:86%;gap:.8cqw}
+/* Options families (src/ui/meshcore_form.c look): steppers, chips, the CONFIRMER moment. */
+.optsec .note{font-size:.82cqw;color:#81758e;line-height:1.5}.optsec .line{font-size:.85cqw;color:#cbb8ea;line-height:1.5}
+.optsec .maprow b{font:500 1.3cqw "Rajdhani","Arial Narrow",sans-serif;color:#f0e8ff;min-width:5cqw;text-align:center}
+.optsec .chbtn.on{border-color:#e2ccff;background:#4a2c80}.optsec .chbtn.warn{border-color:#ff8fb5}
+.optsec input[type=range]{accent-color:#a855f7;width:22cqw}
+.optsec .sub{font-size:.75cqw;letter-spacing:.2em;color:#9d8cbd}
+.optsec .ok{color:#7fe0b0}
+.radioed{border:1px solid #7b4fd0;border-radius:12px;background:#120c1e;padding:1cqw;display:flex;flex-direction:column;gap:.6cqw}
+.radioed input{width:11cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace}
+/* Display effects (src/ui/meshcore_device.c): veil, night filter, lock and sleep screens. */
+.dveil,.dnight,.dlock,.dsleep{position:absolute;inset:0;display:none}
+.dveil{background:#000;pointer-events:none;z-index:40}.dnight{background:#ff3c3c;mix-blend-mode:multiply;pointer-events:none;z-index:41}
+.dlock{background:#07060c;z-index:39;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqw;cursor:pointer}
+.dlock .w{font:600 1.6cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.3em;color:#c4a1ff}.dlock .t{font:600 7cqw "Rajdhani","Arial Narrow",sans-serif;color:#f0e8ff}
+.dlock .d{font:1.1cqw "JetBrains Mono",monospace;letter-spacing:.2em;color:#cbb8ea}.dlock .h{position:absolute;bottom:4cqw;font:.95cqw "JetBrains Mono",monospace;color:#8a7fa3}
+.dsleep{background:#000;z-index:42;cursor:pointer}
+.dveil.on,.dnight.on,.dsleep.on{display:block}.dlock.on{display:flex}
 .mapbody{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:.6cqw;padding-right:1.2cqw}
 .mapbody h4{margin:.8cqw 0 0;font:500 1.25cqw "Rajdhani","Arial Narrow",sans-serif;letter-spacing:.2em;color:#c4a1ff}
 .mapbody .note{font-size:.82cqw;color:#81758e;line-height:1.5}.mapbody .line{font-size:.85cqw;color:#cbb8ea;line-height:1.5}
@@ -403,6 +420,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 <body>
 <div class="container">
   <div id="panel" class="panel">
+    <div class="dveil" id="dveil"></div><div class="dlock" id="dlock" role="button" aria-label="Écran verrouillé"><span class="w">CORE5 • VERROUILLÉ</span><span class="t" id="dlockTime"></span><span class="d" id="dlockDate"></span><span class="h">Touche deux fois pour déverrouiller</span></div><div class="dnight" id="dnight"></div><div class="dsleep" id="dsleep" aria-label="Veille"></div>
     <canvas id="dotfield" aria-hidden="true"></canvas>
     <div class="ambient"></div><div class="grid-lines"></div><div class="vignette"></div>
     <div class="interface">
@@ -429,7 +447,7 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
           <div id="mapui"><div class="mapctl"><button type="button" id="mapIn" aria-label="Zoomer">+</button><button type="button" id="mapOut" aria-label="Dézoomer">−</button><button type="button" id="mapHome" aria-label="Revenir au centre"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></button></div>
             <div class="mapscale mono" id="mapScale"></div><div class="mapstatus mono" id="mapStatus"></div><div class="mapnote mono" id="mapNote"></div>
             <div id="coordcard" class="mono" role="dialog" aria-label="Coordonnées du point"><div class="cohead"><span>COORDONNÉES DU POINT • WGS84</span><button type="button" class="chbtn" id="coordClose" aria-label="Fermer">✕</button></div>
-              <div class="coval" id="coordValue"></div><div class="coline">COPIER, puis colle-les dans Options > Carte > POSITION pour fixer ta position ici.</div>
+              <div class="coval" id="coordValue"></div><div class="coline">COPIER, puis colle-les dans Options > Système > GPS pour fixer ta position ici.</div>
               <div class="chbuttons"><button type="button" class="chbtn" id="coordCopy">COPIER</button><button type="button" class="chbtn primary" id="coordUse">POSITIONNER ICI</button></div></div></div>
           <div class="eyebrow"><span class="left" id="section">01 / SYSTEM BOARD</span><span class="divider-line"></span><span id="identity">T5 Démo • MESHCORE</span></div>
           <div class="typed-wrap"><span id="typed"></span><span class="cursor" aria-hidden="true"></span></div>
@@ -1772,8 +1790,8 @@ const pages = {
     desc:'DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY',
     cards:[['LINK TYPE','MESH'],['MAP LAYER','OFFLINE'],['DISPLAY MODE','VECTOR']], placeholder:'Espace cartographique • simulation'},
   options: {section:'05 / DEVICE CONTROL', breadcrumb:'SYSTEM / SETTINGS', title:'OPTIONS',
-    desc:'INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES',
-    cards:[['COLOR PROFILE','PURPLE'],['ANIMATION','AMBIENT'],['UI PROFILE','INDUSTRIAL']], placeholder:'Réseau • Radio • Interface • Appareil'}
+    desc:'DEVICE CONFIGURATION // DISPLAY, SYSTEM AND UPDATE',
+    cards:null, options:true}
 };
 const panel = el('panel'), workspace = el('workspace'), typed = el('typed');
 let active = 'home', typing = null, paused = false;
@@ -1889,28 +1907,262 @@ function shareChannel(c) {
 const naming = {waiting:false, renamed:false, shift:false, digits:false};
 const NAME_HINT = 'Visible par les autres nœuds dans tes annonces. 31 octets au plus (un accent en compte deux).';
 function nameStatus(text, error) { el('namestatus').textContent = text || NAME_HINT; el('namestatus').classList.toggle('error', !!error); }
-function renderOptions() {
-  const lower = el('lower');
-  lower.className = 'bottom-grid single';
+/* ---- Options: three families, as src/ui/meshcore_settings.c ---- */
+const CORE5_VERSION = '0.3.0';
+const PREFS = {theme:'violet', sound:true, volume:60, touch:false, layout:'AZERTY', lang:'fr', h24:true, zone:0, auto:true,
+  hour:12, minute:0, backlight:80, sleep:0, lock:0, bt:false, updAuto:true, updBeta:false};
+const ZONES = ['Paris, Bruxelles, Berlin (CET/CEST)', 'Londres, Dublin (GMT/BST)', 'Lisbonne, Canaries (WET/WEST)', 'UTC (temps universel)',
+  'Montréal, New York (EST/EDT)', 'Martinique, Guadeloupe (AST)', 'Guyane (UTC−3)', 'La Réunion (UTC+4)', 'Nouméa (UTC+11)', 'Tahiti (UTC−10)'];
+const SLEEP_STEPS = [0, 30, 60, 120, 300, 600], LOCK_STEPS = [0, 60, 300, 900], CONFIRM_MS = 4000;
+const RADIO = {f:869618000, bw:62500, sf:8, cr:8, p:14};
+const BWS = [31250, 62500, 125000, 250000, 500000];
+const RE = {open:false, cfg:null, field:'', confirm:0, waiting:false, status:'', bad:false, timer:0};
+const AUTOADD = {manual:false, types:{chat:true, repeater:true, room:true, sensor:true}, hops:0, overwrite:false};
+const PURGE = {age:7, confirm:0, status:''};
+const BTS = {scanning:false, found:[], paired:[], pairing:null, timers:[], message:''};
+const BT_PRETEND = [['Logitech K380', 'keyboard', -58], ['MX Anywhere 3S', 'mouse', -64], ['Rapoo E9270P', 'keyboard', -77], ['JBL Flip 6', 'other', -70]];
+const TOOLS = {reset:0, restore:0, backups:[], logs:0, status:'', logStatus:''};
+const UPD = {checking:false, status:'Dernière vérification : jamais.'};
+let OPTFAM = 0;
+const armed = t => t && performance.now() - t < CONFIRM_MS;
+const durText = v => v === 0 ? 'jamais' : v < 60 ? `${v} s` : `${v / 60} min`;
+const stepOf = (steps, v, d) => steps[Math.max(0, Math.min(steps.length - 1, steps.indexOf(v) + d))];
+const mhzText = hz => (hz / 1e6).toFixed(3).replace('.', ',');
+const bwText = hz => String(hz / 1000).replace('.', ',');
+const radioLine = r => `${mhzText(r.f)} MHz • ${bwText(r.bw)} kHz • SF${r.sf} • CR 4/${r.cr} • ${r.p} dBm`;
+function optionCards() {
+  const links = (WIFI.on && WIFI.link === 'connected' ? 1 : 0) + (BTS.paired.some(d => d.state === 'connecté') ? 1 : 0) + (MAPCFG.gps ? 1 : 0);
+  return [['AFFICHAGE ET VERROUILLAGE', String(PREFS.backlight), '%'], ['SYSTÈME', `${links}/3`, 'liaisons'], ['MISE À JOUR', CORE5_VERSION, 'à jour']];
+}
+function refreshOptionCards() {
+  if (active !== 'options') return;
+  el('cards').querySelectorAll('.metric').forEach((m, i) => {
+    const [, v, u] = optionCards()[i]; m.querySelector('.num').innerHTML = `${v}<em>${u}</em>`; m.classList.toggle('selected', i === OPTFAM);
+  });
+}
+function showFamily(i) { OPTFAM = i; RE.open = false; POSEDIT.open = false; renderOptions(); refreshOptionCards(); const o = el('lower').querySelector('.opts'); if (o) o.scrollTop = 0; }
+const sec = (title, body, id) => `<div class="optsec"${id ? ` id="${id}"` : ''}><h3>${title}</h3>${body}</div>`;
+const chip = (o, label, on, off) => `<button type="button" class="chbtn${on ? ' on' : ''}" data-o="${o}"${off ? ' disabled' : ''}>${label}</button>`;
+const swt = (o, on, label, off) => `<label class="maprow"><input type="checkbox" class="mswitch" data-o="${o}"${on ? ' checked' : ''}${off ? ' disabled' : ''}>${label}</label>`;
+const stepper = (label, o, value, lessOff, moreOff) => `<div class="maprow">${label} ${chip(o + ':-1', '−', false, lessOff)}<b>${value}</b>${chip(o + ':1', '+', false, moreOff)}</div>`;
+function familyDisplay() {
+  const p = PREFS;
+  return sec('Thème', `<div class="maprow">${chip('theme:violet', 'VIOLET', p.theme === 'violet')}${chip('theme:night', 'VISION NOCTURNE', p.theme === 'night')}</div><div class="note mono">Vision nocturne : un filtre rouge sur tout l’écran garde ta vision de nuit.</div>`) +
+    sec('Son', swt('sound', p.sound, 'Sons') + `<div class="maprow">Volume <input type="range" min="0" max="100" step="10" value="${p.volume}" data-o="volume"${p.sound ? '' : ' disabled'}><b>${p.volume} %</b></div>` +
+      swt('touch', p.touch, 'Clic à chaque toucher', !p.sound) + `<div class="note mono">Haut-parleur de la Tab5 (à valider sur le matériel) ; la maquette reste muette.</div>`) +
+    sec('Clavier', `<div class="maprow">${['AZERTY', 'QWERTY', 'QWERTZ'].map(l => chip('layout:' + l, l, p.layout === l)).join('')}</div><div class="note mono">Disposition du clavier CORE5 à l’écran et des claviers Bluetooth.</div>`) +
+    sec('Langue', `<div class="maprow">${chip('lang:fr', 'FRANÇAIS', p.lang === 'fr')}${chip('lang:en', 'ENGLISH', p.lang === 'en')}</div><div class="note mono">${p.lang === 'fr' ? 'Langue de l’interface. L’anglais complet arrive avec l’étape suivante.' : 'Interface language: the full English version comes with the next step.'}</div>`) +
+    sec('Horloge et heure', swt('h24', p.h24, 'Format 24 heures') + stepper('Fuseau', 'zone', ZONES[p.zone], p.zone === 0, p.zone === ZONES.length - 1) +
+      swt('auto', p.auto, 'Heure automatique (Internet ou réseau maillé)') +
+      (p.auto ? '' : `<div class="maprow">Heure ${chip('hour:-1', '−')}<b>${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}</b>${chip('hour:1', '+')}${chip('minute:-1', '− MIN')}${chip('minute:1', '+ MIN')}<button type="button" class="chbtn primary" data-o="settime">RÉGLER</button></div>`)) +
+    sec('Affichage', `<div class="maprow">Rétroéclairage <input type="range" min="10" max="100" step="5" value="${p.backlight}" data-o="backlight"><b>${p.backlight} %</b></div>`) +
+    sec('Veille et verrouillage', stepper('Mise en veille après', 'sleep', durText(p.sleep), p.sleep === 0, p.sleep === 600) +
+      stepper('Verrouillage après', 'lock', durText(p.lock), p.lock === 0, p.lock === 900) +
+      `<div class="note mono">Veille : écran éteint, le premier toucher le rallume sans rien déclencher. Verrouillage : touche deux fois l’écran pour le déverrouiller.</div>`);
+}
+function radioEditor() {
+  const c = RE.cfg, ok = !RE.waiting;
+  const conf = armed(RE.confirm);
+  return `<div class="radioed"><div class="sub">RADIO LORA</div>` +
+    `<div class="maprow">Fréquence (MHz) <input id="reFreq" inputmode="decimal" maxlength="12" value="${esc(RE.field)}"${ok ? '' : ' disabled'}>${chip('re:preset', 'EU/UK ÉTROIT', false, !ok)}</div>` +
+    `<div class="maprow">Bande (kHz) ${BWS.map(b => chip('re:bw:' + b, bwText(b), c.bw === b, !ok)).join('')}</div>` +
+    stepper('Facteur d’étalement', 're:sf', 'SF' + c.sf, !ok || c.sf <= 5, !ok || c.sf >= 12) +
+    stepper('Taux de codage', 're:cr', '4/' + c.cr, !ok || c.cr <= 5, !ok || c.cr >= 8) +
+    stepper('Puissance d’émission', 're:p', c.p + ' dBm', !ok || c.p <= -9, !ok || c.p >= 22) +
+    `<div class="note mono" style="color:${RE.bad ? '#ff8fb5' : ''}">${RE.status || 'Tous les nœuds d’un réseau doivent avoir la même fréquence, la même bande, le même SF et le même CR, sinon ils ne s’entendent plus. Respecte la réglementation de ta région (863–870 MHz en Europe).'}</div>` +
+    `<div class="maprow" style="justify-content:flex-end">${chip('re:cancel', 'ANNULER', false, !ok)}<button type="button" class="chbtn primary${conf ? ' warn' : ''}" data-o="re:apply"${ok ? '' : ' disabled'}>${RE.waiting ? 'ENVOI…' : conf ? 'CONFIRMER' : 'APPLIQUER'}</button></div></div>`;
+}
+function familySystem() {
   const off = moduleState !== 'connected';
   const note = off ? 'Aucun module radio : nom indisponible.' : naming.renamed ? 'Nom enregistré : les autres le verront à ta prochaine annonce.'
     : advert.state === 'running' ? 'Annonce en cours…' : 'Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME).';
-  lower.innerHTML = `<section class="module"><div class="opts"><div class="optsec"><h3>Identité du nœud</h3>` +
+  const a = AUTOADD, mode = !a.manual ? 0 : Object.values(a.types).some(Boolean) ? 1 : 2;
+  const count = 0; /* every pretend node was heard minutes ago */
+  const conf = armed(PURGE.confirm);
+  const bt = PREFS.bt;
+  const btStatus = !bt ? 'Bluetooth désactivé.' : BTS.message || 'Bluetooth activé : lance une recherche.';
+  return `<div class="optsec"><h3>Profil Mesh</h3>` +
     `<div class="optrow"><span class="cap mono">NOM</span><span class="val" id="optName">${esc(off ? '—' : SELF.name)}</span>` +
     (naming.renamed ? `<button type="button" class="chbtn" id="optAdvert"${advert.state === 'running' ? ' disabled' : ''}>${SMALL_ANTENNA}ANNONCER</button>` : '') +
     `<button type="button" class="chbtn primary" id="optEdit"${off ? ' disabled' : ''}>MODIFIER</button></div>` +
     `<div class="optnote mono">${note}</div></div>` +
+    sec('Radio LoRa (MeshCore)', `<div class="optrow"><span class="val">${off ? '—' : radioLine(RADIO)}</span><button type="button" class="chbtn primary" data-o="re:open"${off || RE.open ? ' disabled' : ''}>MODIFIER</button></div>` +
+      (RE.open ? radioEditor() : '') + `<div class="optnote mono">${off ? 'Aucun module radio : réglages indisponibles.' : RE.applied ? 'Réglages radio appliqués par le module.' : 'Fréquence, bande, facteur d’étalement, taux de codage et puissance du module radio (CMD_SET_RADIO_PARAMS).'}</div>`) +
+    sec('Contacts', `<div class="note mono" style="color:#e6dcf7">Ajout automatique des nœuds entendus</div><div class="maprow">${chip('aa:0', 'TOUS', mode === 0, off)}${chip('aa:1', 'CHOISIS', mode === 1, off)}${chip('aa:2', 'AUCUN', mode === 2, off)}</div>` +
+      (mode === 1 ? `<div class="maprow">${[['chat', 'CLIENTS'], ['repeater', 'RÉPÉTEURS'], ['room', 'ROOMS'], ['sensor', 'CAPTEURS']].map(([k, l]) => chip('aat:' + k, l, a.types[k], off)).join('')}</div>` : '') +
+      stepper('Sauts au plus', 'hops', a.hops ? String(a.hops) : 'sans limite', off || a.hops === 0, off || a.hops >= 64) +
+      swt('overwrite', a.overwrite, 'Liste pleine : remplacer le plus ancien (sauf favoris)', off) +
+      `<div class="note mono">Réglage gardé par le module radio (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG).</div>` +
+      `<div class="note mono" style="color:#e6dcf7">Supprimer les contacts inactifs depuis</div><div class="maprow">${[7, 30, 90].map(d => chip('age:' + d, d + ' JOURS', PURGE.age === d, off)).join('')}` +
+      `<button type="button" class="chbtn${conf ? ' warn' : ''}" data-o="purge"${off || count === 0 ? ' disabled' : ''}>${conf ? 'CONFIRMER' : 'SUPPRIMER'}</button></div>` +
+      `<div class="line">${count ? `${count} contacts inactifs depuis ce délai, sans conversation.` : 'Aucun contact inactif depuis ce délai (ceux d’une conversation restent).'}</div>${PURGE.status ? `<div class="note mono">${PURGE.status}</div>` : ''}`) +
     `<div class="optsec"><h3>Wi-Fi</h3><div class="optrow"><label class="maprow" style="flex:1;min-width:0"><input type="checkbox" class="mswitch" id="optWifi"${WIFI.on ? ' checked' : ''}><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(wifiText())}</span></label>` +
     `<button type="button" class="chbtn primary" id="optWifiOpen">RÉSEAUX</button></div></div>` +
+    sec('Bluetooth', swt('bt', bt, 'Bluetooth : clavier et souris') + `<div class="line">${esc(btStatus)}</div>` +
+      `<div class="maprow"><button type="button" class="chbtn primary" data-o="btscan"${!bt || BTS.scanning ? ' disabled' : ''}>${BTS.scanning ? 'RECHERCHE…' : 'RECHERCHER'}</button></div>` +
+      (BTS.paired.length ? `<div class="sub">APPAIRÉS</div>` + BTS.paired.map((d, i) => `<div class="maprow"><span class="${d.state === 'connecté' ? 'ok' : ''}" style="flex:1">${esc(d.name)} • ${d.kind === 'keyboard' ? 'Clavier' : 'Souris'} • ${d.state}</span>${chip('btforget:' + i, 'OUBLIER')}</div>`).join('') : '') +
+      (bt && (BTS.found.length || BTS.scanning) ? `<div class="sub">À PROXIMITÉ</div>` + (BTS.found.length ? BTS.found.map((d, i) => `<div class="maprow"><span style="flex:1;color:${d.kind === 'other' ? '#81758e' : ''}">${esc(d.name)} • ${{keyboard:'Clavier', mouse:'Souris', other:'Autre appareil'}[d.kind]} • ${d.rssi} dBm${d.state ? ' • ' + d.state : ''}</span>` +
+        `<button type="button" class="chbtn primary" data-o="btpair:${i}"${d.kind === 'other' || d.state || BTS.pairing ? ' disabled' : ''}>APPAIRER</button></div>`).join('') : `<div class="note mono">Recherche en cours…</div>`) : '') +
+      `<div class="note mono">Claviers et souris Bluetooth basse consommation (HID), par le module ESP32-C6. Le clavier suit la disposition choisie dans Affichage. Maquette : appareils fictifs.</div>`) +
+    `<div class="optsec" id="optGps"><h3>GPS</h3>${positionHtml().replace('<h4>POSITION</h4>', '')}</div>` +
     `<div class="optsec"><h3>Carte</h3><div class="optrow"><span class="val">${esc(currentBasemap().name)}</span>` +
     `<button type="button" class="chbtn primary" id="optMap">RÉGLER</button></div><div class="optnote mono">${esc(mapSummary())}</div></div>` +
-    `<div class="optsec"><h3>Réseau</h3><div class="optnote mono">À venir : configuration MeshCore, paramètres LoRa, informations de connexion.</div></div></div></section>`;
-  el('optEdit').addEventListener('click', openNameSheet);
-  el('optMap').addEventListener('click', openMapSheet);
-  el('optWifiOpen').addEventListener('click', openWifiSheet);
-  el('optWifi').addEventListener('change', e => wifiEnable(e.target.checked));
-  el('optAdvert')?.addEventListener('click', () => { naming.renamed = false; startAdvert('zero'); renderOptions(); });
+    sec('Outils', `<div class="line">CORE5 ${CORE5_VERSION} • LVGL 10.0 • maquette HTML</div><div class="maprow"><button type="button" class="chbtn${armed(TOOLS.reset) ? ' warn' : ''}" data-o="reset">${armed(TOOLS.reset) ? 'CONFIRMER' : 'RÉINITIALISER LES RÉGLAGES'}</button></div>`) +
+    sec('Sauvegardes', `<div class="note mono">Réglages de CORE5, de la carte et de l’ajout automatique, dans core5/backup sur la microSD. Jamais de clé API, de mot de passe Wi-Fi ni de clé de canal.</div>` +
+      `<div class="maprow"><button type="button" class="chbtn primary" data-o="export">EXPORTER</button><button type="button" class="chbtn${armed(TOOLS.restore) ? ' warn' : ''}" data-o="restore"${TOOLS.backups.length ? '' : ' disabled'}>${armed(TOOLS.restore) ? 'CONFIRMER' : 'RESTAURER'}</button></div>` +
+      (TOOLS.status ? `<div class="line">${esc(TOOLS.status)}</div>` : '')) +
+    sec('Journaux', `<div class="note mono">Les derniers événements (carte, réseau, réglages) dans core5/logs sur la microSD, pour un signalement de bug. Clés et mots de passe effacés de chaque ligne.</div>` +
+      `<div class="maprow"><button type="button" class="chbtn primary" data-o="logs">GÉNÉRER LES JOURNAUX</button></div>` + (TOOLS.logStatus ? `<div class="line">${esc(TOOLS.logStatus)}</div>` : ''));
 }
+function familyUpdate() {
+  return sec('Mise à jour', `<div class="optrow"><span class="val">Version installée : CORE5 ${CORE5_VERSION}</span></div><div class="line">${esc(UPD.status)}</div>` +
+    `<div class="maprow"><button type="button" class="chbtn primary" data-o="updcheck"${UPD.checking ? ' disabled' : ''}>${UPD.checking ? 'RECHERCHE…' : 'RECHERCHER'}</button></div>` +
+    swt('updauto', PREFS.updAuto, 'Rechercher les mises à jour automatiquement') + swt('updbeta', PREFS.updBeta, 'Proposer aussi les versions bêta') +
+    `<div class="note mono">Les nouvelles versions viennent des « Releases » GitHub de Pierre747/MeshCore-T5. Connectée à Internet, la Tab5 vérifiera au démarrage puis toutes les 6 heures, proposera la mise à jour en un geste, vérifiera sa signature et reviendra à la version précédente si le démarrage échoue (étape 2).</div>`);
+}
+function renderOptions() {
+  const lower = el('lower');
+  lower.className = 'bottom-grid single';
+  const old = lower.querySelector('.opts'), keep = old ? old.scrollTop : 0;
+  const field = el('reFreq'); if (field) RE.field = field.value;
+  lower.innerHTML = `<section class="module"><div class="opts">${[familyDisplay, familySystem, familyUpdate][OPTFAM]()}</div></section>`;
+  lower.querySelector('.opts').scrollTop = keep;
+  el('optEdit')?.addEventListener('click', openNameSheet);
+  el('optMap')?.addEventListener('click', openMapSheet);
+  el('optWifiOpen')?.addEventListener('click', openWifiSheet);
+  el('optWifi')?.addEventListener('change', e => wifiEnable(e.target.checked));
+  el('optAdvert')?.addEventListener('click', () => { naming.renamed = false; startAdvert('zero'); renderOptions(); });
+  refreshOptionCards();
+}
+function setPrefs(change) { Object.assign(PREFS, change); applyPrefs(); renderOptions(); }
+function applyPrefs() {
+  el('dnight').classList.toggle('on', PREFS.theme === 'night');
+  const veil = (100 - PREFS.backlight) * 200 / 90 / 255;
+  el('dveil').style.opacity = veil.toFixed(3); el('dveil').classList.toggle('on', veil > 0);
+  applyLetters(PREFS.layout); tick();
+}
+/* The same pretend devices as meshcore_bt.c's simulation: found one by one, pairing takes a moment, a speaker is refused. */
+function btClear() { BTS.timers.forEach(clearTimeout); BTS.timers = []; BTS.scanning = false; BTS.pairing = null; }
+function btScan() {
+  btClear(); BTS.found = []; BTS.scanning = true; BTS.message = 'Recherche des claviers et souris à proximité…';
+  BT_PRETEND.forEach(([name, kind, rssi], i) => BTS.timers.push(setTimeout(() => { BTS.found.push({name, kind, rssi, state:''}); renderOptions(); }, 600 * (i + 1))));
+  BTS.timers.push(setTimeout(() => { BTS.scanning = false; BTS.message = `${BTS.found.length} appareils trouvés.`; renderOptions(); }, 4000));
+}
+function btPair(i) {
+  const d = BTS.found[i]; if (!d || d.kind === 'other') return;
+  d.state = 'appairage…'; BTS.pairing = d.name; BTS.message = `Appairage de ${d.name}…`;
+  BTS.timers.push(setTimeout(() => {
+    BTS.pairing = null; d.state = 'connecté'; BTS.found.splice(BTS.found.indexOf(d), 1);
+    if (BTS.paired.length < 4) BTS.paired.push({name:d.name, kind:d.kind, state:'connecté'});
+    BTS.message = `${d.name} appairé et connecté.`; renderOptions();
+  }, 1200));
+}
+function radioValid(c) { return c.f >= 150e6 && c.f <= 960e6 && BWS.includes(c.bw) && c.sf >= 5 && c.sf <= 12 && c.cr >= 5 && c.cr <= 8 && c.p >= -9 && c.p <= 22; }
+function radioAction(a, v) {
+  const c = RE.cfg;
+  if (a === 'open') { RE.cfg = {...RADIO}; RE.field = mhzText(RADIO.f); RE.open = true; RE.confirm = 0; RE.status = ''; RE.bad = false; RE.applied = false; return; }
+  if (a === 'cancel') { RE.open = false; return; }
+  if (a === 'apply') {
+    const t = (el('reFreq')?.value || '').replace(/\s/g, '').replace(',', '.');
+    const f = /^\d+(\.\d+)?$/.test(t) ? Math.round(parseFloat(t) * 1000) * 1000 : NaN;
+    if (!(f > 0)) { RE.status = 'Fréquence illisible : en MHz, par exemple 869,618.'; RE.bad = true; return; }
+    const next = {...c, f};
+    if (!radioValid(next)) { RE.status = 'Réglages refusés : fréquence de 150 à 960 MHz, SF 5 à 12, CR 4/5 à 4/8, puissance −9 à 22 dBm.'; RE.bad = true; return; }
+    if (!armed(RE.confirm)) { RE.confirm = performance.now(); RE.status = 'Touche CONFIRMER pour envoyer ces réglages au module radio.'; RE.bad = false;
+      clearTimeout(RE.timer); RE.timer = setTimeout(() => { if (active === 'options') renderOptions(); }, CONFIRM_MS + 50); return; }
+    RE.confirm = 0; RE.cfg = next; RE.waiting = true; RE.status = 'Envoi au module radio (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…'; RE.bad = false;
+    setTimeout(() => { Object.assign(RADIO, next); RE.waiting = false; RE.open = false; RE.applied = true;
+      pages.home.cards = [['OPERATING FREQUENCY', (RADIO.f / 1e6).toFixed(3), 'MHz'], ['SPREADING FACTOR', 'SF' + RADIO.sf], ['CODING RATE', '4/' + RADIO.cr], ['BANDWIDTH', String(RADIO.bw / 1000), 'kHz']];
+      if (active === 'options') renderOptions(); }, 400);
+    return;
+  }
+  if (a === 'preset') { RE.field = '869,618'; const f = el('reFreq'); if (f) f.value = RE.field; Object.assign(c, {bw:62500, sf:8, cr:8}); }
+  else if (a === 'bw') c.bw = +v;
+  else if (a === 'sf') c.sf = Math.max(5, Math.min(12, c.sf + +v));
+  else if (a === 'cr') c.cr = Math.max(5, Math.min(8, c.cr + +v));
+  else if (a === 'p') c.p = Math.max(-9, Math.min(22, c.p + +v));
+  RE.confirm = 0; RE.status = ''; RE.bad = false;
+}
+function confirmLater(fn) { setTimeout(() => { if (active === 'options') fn(); }, CONFIRM_MS + 50); }
+function optionAction(o) {
+  const [k, v, w] = o.split(':'), p = PREFS;
+  if (k === 're') { radioAction(v, w); return renderOptions(); }
+  if (k === 'theme') return setPrefs({theme:v});
+  if (k === 'layout') return setPrefs({layout:v});
+  if (k === 'lang') return setPrefs({lang:v});
+  if (k === 'zone') return setPrefs({zone:Math.max(0, Math.min(ZONES.length - 1, p.zone + +v))});
+  if (k === 'hour') return setPrefs({hour:(p.hour + +v + 24) % 24});
+  if (k === 'minute') return setPrefs({minute:(p.minute + +v + 60) % 60});
+  if (k === 'settime') return;
+  if (k === 'sleep') return setPrefs({sleep:stepOf(SLEEP_STEPS, p.sleep, +v)});
+  if (k === 'lock') return setPrefs({lock:stepOf(LOCK_STEPS, p.lock, +v)});
+  if (k === 'aa') { AUTOADD.manual = v !== '0'; if (v === '1' && !Object.values(AUTOADD.types).some(Boolean)) Object.keys(AUTOADD.types).forEach(t => AUTOADD.types[t] = true);
+    if (v === '2') Object.keys(AUTOADD.types).forEach(t => AUTOADD.types[t] = false); }
+  else if (k === 'aat') AUTOADD.types[v] = !AUTOADD.types[v];
+  else if (k === 'hops') AUTOADD.hops = Math.max(0, Math.min(64, AUTOADD.hops + +v));
+  else if (k === 'age') { PURGE.age = +v; PURGE.confirm = 0; }
+  else if (k === 'btscan') btScan();
+  else if (k === 'btpair') btPair(+v);
+  else if (k === 'btforget') { BTS.paired.splice(+v, 1); BTS.message = 'Appareil oublié.'; }
+  else if (k === 'reset') {
+    if (!armed(TOOLS.reset)) { TOOLS.reset = performance.now(); confirmLater(renderOptions); }
+    else { TOOLS.reset = 0; Object.assign(PREFS, {theme:'violet', sound:true, volume:60, touch:false, layout:'AZERTY', lang:'fr', h24:true, zone:0, auto:true, backlight:80, sleep:0, lock:0, bt:false, updAuto:true, updBeta:false});
+      btClear(); applyPrefs(); TOOLS.status = 'Réglages d’affichage et du système remis par défaut.'; }
+  } else if (k === 'export') {
+    const n = String(TOOLS.backups.length + 1).padStart(3, '0'); TOOLS.backups.push({...PREFS}); TOOLS.status = `Sauvegarde écrite : core5-sauvegarde-${n}.txt`;
+  } else if (k === 'restore') {
+    if (!armed(TOOLS.restore)) { TOOLS.restore = performance.now(); confirmLater(renderOptions); }
+    else { TOOLS.restore = 0; Object.assign(PREFS, TOOLS.backups.at(-1)); applyPrefs();
+      TOOLS.status = `Restaurée depuis core5-sauvegarde-${String(TOOLS.backups.length).padStart(3, '0')}.txt (3 parties). Clés et mots de passe restent à saisir.`; }
+  } else if (k === 'logs') { TOOLS.logs++; TOOLS.logStatus = `Journal écrit : core5-journal-${String(TOOLS.logs).padStart(3, '0')}.txt (42 lignes).`; }
+  else if (k === 'updcheck') { UPD.checking = true; UPD.status = 'Recherche d’une nouvelle version…';
+    setTimeout(() => { UPD.checking = false; UPD.status = online() ? `CORE5 ${CORE5_VERSION} est à jour (vérification simulée : le canal GitHub arrive à l’étape 2).` : 'Pas d’accès Internet : vérification impossible pour l’instant.'; if (active === 'options') renderOptions(); }, 900); }
+  else return;
+  renderOptions();
+}
+el('lower').addEventListener('click', e => {
+  if (active !== 'options') return;
+  const t = e.target.closest('button'); if (!t || t.disabled) return;
+  if (t.dataset.pos) return positionAction(t.dataset.pos);
+  if (t.dataset.o) optionAction(t.dataset.o);
+});
+el('lower').addEventListener('change', e => {
+  if (active !== 'options') return;
+  const t = e.target, o = t.dataset.o;
+  if (t.id === 'mapGps') { MAPCFG.gps = t.checked; positionChanged(true); return mapChanged(); }
+  const map = {sound:'sound', touch:'touch', h24:'h24', auto:'auto', updauto:'updAuto', updbeta:'updBeta'};
+  if (map[o]) return setPrefs({[map[o]]:t.checked});
+  if (o === 'volume' || o === 'backlight') return setPrefs({[o]:+t.value});
+  if (o === 'overwrite') { AUTOADD.overwrite = t.checked; return renderOptions(); }
+  if (o === 'bt') { if (!t.checked) { btClear(); BTS.found = []; BTS.paired.forEach(d => d.state = 'absent'); BTS.message = ''; }
+    else { BTS.paired.forEach(d => d.state = 'connecté'); } return setPrefs({bt:t.checked}); }
+});
+el('lower').addEventListener('input', e => {
+  if (active !== 'options') return;
+  const o = e.target.dataset.o; if (o !== 'backlight' && o !== 'volume') return;
+  PREFS[o] = +e.target.value; e.target.nextElementSibling.textContent = `${PREFS[o]} %`; applyPrefs(); refreshOptionCards();
+});
+/* Sleep and lock after a time without a touch (lv_display_get_inactive_time). */
+const IDLE = {last:performance.now(), asleep:false, locked:false, tap:0};
+el('panel').addEventListener('pointerdown', () => { IDLE.last = performance.now(); }, true);
+el('panel').addEventListener('keydown', () => { IDLE.last = performance.now(); }, true);
+function lockTime() { const d = new Date(); el('dlockTime').textContent = clockText(d.getHours(), d.getMinutes());
+  el('dlockDate').textContent = `${['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'][d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; }
+function setLocked(on) { IDLE.locked = on; if (on) lockTime(); el('dlock').classList.toggle('on', on); }
+function setAsleep(on) { IDLE.asleep = on; el('dsleep').classList.toggle('on', on); }
+setInterval(() => {
+  const idle = (performance.now() - IDLE.last) / 1000;
+  if (PREFS.lock && !IDLE.locked && idle >= PREFS.lock) setLocked(true);
+  if (PREFS.sleep && !IDLE.asleep && idle >= PREFS.sleep) setAsleep(true);
+  if (IDLE.locked) lockTime();
+}, 250);
+/* For the tests of the mockup, as core5Map. */
+window.core5Options = {prefs:PREFS, idle:IDLE, radio:RADIO, letters:() => ({text:CH_ROWS.text, keyboard:rowsKb})};
+el('dsleep').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); setAsleep(false); }); /* the touch only wakes */
+el('dlock').addEventListener('click', e => {
+  e.stopPropagation(); const t = performance.now();
+  if (IDLE.tap && t - IDLE.tap <= 450) { IDLE.tap = 0; setLocked(false); } else IDLE.tap = t;
+});
 /* Options > Carte, as in src/ui/meshcore_map_settings.c. The mockup has no
  * card: the built-in basemaps only, nothing local, everything offline. */
 const BASEMAPS = [
@@ -1947,7 +2199,6 @@ function renderMapSheet() {
   const sw = (id, on, off, label) => `<label class="maprow"><input type="checkbox" class="mswitch" id="${id}"${on ? ' checked' : ''}${off ? ' disabled' : ''}>${label}</label>`;
   el('mapbody').innerHTML = `<h4>FOND DE CARTE</h4>` + BASEMAPS.map(x => `<button type="button" class="basemap${x.id === b.id ? ' on' : ''}" data-basemap="${x.id}">${x.name}<small>${tag(x)}</small></button>`).join('') +
     `<h4>CONNEXION</h4><div class="line">${mapWord()} • Wi-Fi, clés et téléchargements arrivent en phase 2 ; la microSD suffit hors ligne.</div>` + sw('mapStrict', c.strict, false, 'Hors ligne strict : aucune requête Internet') +
-    positionHtml() +
     `<h4>CLÉS API</h4>` + keysHtml() +
     `<h4>CACHE TEMPORAIRE</h4>` + sw('mapKeep', c.keep, c.strict, 'Garder les tuiles vues en ligne') +
     `<div class="maprow">Taille maximale <button type="button" class="chbtn" data-step="cache:-1"${c.cache <= 128 ? ' disabled' : ''}>−</button><b>${mib(c.cache)}</b><button type="button" class="chbtn" data-step="cache:1"${c.cache >= 4096 ? ' disabled' : ''}>+</button></div>` +
@@ -2297,6 +2548,7 @@ function positionChanged(go) {
   if (sig === POS.last) return; POS.last = sig; POS.serial++;
   if (p.source) { RET.start = performance.now(); if (go) glideTo(p.lat, p.lon, p.source === 'pointed' ? 0 : 14); }
   if (el('mapsheet').classList.contains('open')) renderMapSheet();
+  if (active === 'options' && !POSEDIT.open) renderOptions();
   animateMap();
 }
 function pointAt(lat, lon) { POS.pointed = {lat, lon}; POS.pointedOrder = ++POS.order; positionChanged(true); }
@@ -2410,7 +2662,7 @@ function openCoords(at) {
   el('coordcard').classList.add('open'); animateMap();
 }
 function closeCoords() { el('coordcard').classList.remove('open'); drawMap(); }
-/* Options > Carte > POSITION. */
+/* Options > Système > GPS. */
 const POSEDIT = {open:false, error:''};
 /* As meshcore_geo_parse(): "44.49850 N, 0.16600 E", "44.4985, 0.166",
  * "44,4985; 0,166", "44,4985 0,166", "N 44.4985 E 0.166", "33.5 S 70.25 W". */
@@ -2460,6 +2712,7 @@ function positionAction(a) {
     POSEDIT.error = 'Coordonnées illisibles. Exemple : 44.49850 N, 0.16600 E (latitude puis longitude).';
   }
   renderMapSheet();
+  if (active === 'options') renderOptions();
   if (POSEDIT.open) el('posField')?.focus();
 }
 /* ---- Contacts: touched node → conversation (client, room) or sheet ---- */
@@ -2990,7 +3243,15 @@ document.querySelectorAll('[data-ack]').forEach(b => b.addEventListener('click',
   document.querySelectorAll('[data-ack]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
 }));
 /* Touch keyboard, AZERTY */
-const rowsKb = [['a','z','e','r','t','y','u','i','o','p'],['q','s','d','f','g','h','j','k','l','m'],['⇧','w','x','c','v','b','n','é','’','⌫'],['?123',',','espace','.','↵']];
+/* Letters as meshcore_keyboard.c: AZERTY, QWERTY, QWERTZ (Options > Clavier). */
+const LETTERS = {
+  AZERTY: [['a','z','e','r','t','y','u','i','o','p'],['q','s','d','f','g','h','j','k','l','m'],['⇧','w','x','c','v','b','n','é','’','⌫']],
+  QWERTY: [['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l','é'],['⇧','z','x','c','v','b','n','m','’','⌫']],
+  QWERTZ: [['q','w','e','r','t','z','u','i','o','p'],['a','s','d','f','g','h','j','k','l','é'],['⇧','y','x','c','v','b','n','m','’','⌫']]};
+const rowsKb = [...LETTERS.AZERTY.map(r => [...r]), ['?123',',','espace','.','↵']];
+function applyLetters(layout) {
+  LETTERS[layout].forEach((r, i) => { rowsKb[i] = [...r]; CH_ROWS.text[i] = [...r]; });
+}
 let shift = false;
 function renderKeyboard() {
   el('keyboard').innerHTML = rowsKb.map(r => `<div class="krow">` + r.map(k => {
@@ -3419,7 +3680,7 @@ function show(page) {
   active = page;
   if (openId) leaveChat();
   const d = pages[page];
-  const cardsData = d.list ? messagesCards() : d.contacts ? contactCards() : d.cards;
+  const cardsData = d.list ? messagesCards() : d.contacts ? contactCards() : d.options ? optionCards() : d.cards;
   el('section').textContent = d.section;
   el('title').textContent = d.title;
   decipher(d.desc);
@@ -3430,7 +3691,7 @@ function show(page) {
   const cards = el('cards');
   cards.style.setProperty('--count', cardsData.length);
   cards.innerHTML = cardsData.map(([label, value, unit], i) =>
-    `<div class="metric${d.centred ? ' centred' : ''}${d.list || d.contacts ? ' filter' : ''}" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
+    `<div class="metric${d.centred ? ' centred' : ''}${d.list || d.contacts || d.options ? ' filter' : ''}${d.options && i === OPTFAM ? ' selected' : ''}" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
     `<span class="num">${value}${unit ? `<em>${unit}</em>` : ''}</span><span class="corner">0${i + 1}</span><span class="sweep"></span></div>`).join('');
   const lower = el('lower');
   if (page === 'home') {
@@ -3459,6 +3720,7 @@ function show(page) {
     lower.className = 'bottom-grid single'; lower.innerHTML = '';
   } else if (page === 'options') {
     renderOptions();
+    cards.querySelectorAll('.metric').forEach((m, i) => m.addEventListener('click', () => showFamily(i)));
   } else {
     lower.className = 'bottom-grid single';
     lower.innerHTML = `<section class="module"><div class="placeholder"><strong>${d.title}</strong><span>${d.placeholder}</span></div></section>`;
@@ -3587,7 +3849,8 @@ function setBattery(spec) {
   document.querySelectorAll('[data-battery]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.battery === spec)));
 }
 
-function tick() { const d = new Date(); el('clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function clockText(h, m) { return PREFS.h24 ? String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') : `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+function tick() { const d = new Date(); el('clock').textContent = clockText(d.getHours(), d.getMinutes()); }
 setInterval(tick, 1000); tick();
 
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {

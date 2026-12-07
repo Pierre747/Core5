@@ -34,10 +34,10 @@ static const page_t pages[] = {
      {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
      {"MESH", "OFFLINE", "VECTOR"},
      {NULL}},
-    {"05 / DEVICE CONTROL", "SYSTEM / SETTINGS", "OPTIONS", "INTERFACE CONFIGURATION // ANIMATION AND DISPLAY PROFILES", 3,
-     {"COLOR PROFILE", "ANIMATION", "UI PROFILE"},
-     {"PURPLE", "AMBIENT", "INDUSTRIAL"},
-     {NULL}}};
+    {"05 / DEVICE CONTROL", "SYSTEM / SETTINGS", "OPTIONS", "DEVICE CONFIGURATION // DISPLAY, SYSTEM AND UPDATE", 3,
+     {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"},
+     {"—", "—", "—"},
+     {"%", "liaisons", "à jour"}}};
 #define RADIO_PAGE 0U
 #define MESSAGES_PAGE 1U
 #define CONTACTS_PAGE 2U
@@ -935,6 +935,23 @@ void meshcore_workspace_set_radio(lv_obj_t *root, const meshcore_radio_config_t 
     } else {
         for (unsigned int i = 0; i < MAX_CARDS; ++i)
             snprintf(text[i], sizeof(text[i]), "—");
+    }
+    set_card_texts(s, text);
+}
+void meshcore_workspace_set_card_value(lv_obj_t *root, unsigned int index, const char *value, const char *unit)
+{
+    workspace_t *s = state(root);
+    if (!s || index >= s->card_count || value == NULL)
+        return;
+    char text[MAX_CARDS][12];
+    for (unsigned int i = 0; i < s->card_count; ++i)
+        snprintf(text[i], sizeof(text[i]), "%s", lv_label_get_text(lv_obj_get_child(s->cards[i], 1)));
+    snprintf(text[index], sizeof(text[index]), "%s", value);
+    lv_obj_t *u = lv_obj_get_child_count(s->cards[index]) > 3 ? lv_obj_get_child(s->cards[index], 3) : NULL;
+    if (u != NULL && unit != NULL && strcmp(lv_label_get_text(u), unit) != 0) {
+        lv_label_set_text(u, unit);
+        if (lv_obj_get_width(s->root) > 0)
+            layout(s);
     }
     set_card_texts(s, text);
 }

@@ -128,6 +128,28 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       flood relayé par les répéteurs ; « Dernière annonce » à jour.
 - [ ] Animations des boutons Discover / Advertise fluides, sans ralentir le reste.
 
+## Options
+
+- [ ] Rétroéclairage : brancher `meshcore_device_set_backlight_hook()` sur le
+      pilote de la Tab5 (10 à 100 %, 0 en veille) à la place du voile noir du
+      simulateur.
+- [ ] Son : haut-parleur de la Tab5 (volume, clic au toucher).
+- [ ] Heure : `meshcore_device_set_time_hook()` sur le RTC et le fuseau POSIX ;
+      heure automatique depuis Internet (SNTP) ou le réseau maillé.
+- [ ] Réglages enregistrés sur la microSD (`core5/config/prefs.txt`) et relus
+      au démarrage ; sans microSD, garder une copie en NVS.
+- [ ] Bluetooth : clavier et souris BLE HID par l'ESP32-C6 via esp_hosted
+      (`meshcore_bt_found`, `meshcore_bt_pair_result`,
+      `meshcore_bt_set_connected`) ; disposition du clavier appliquée ;
+      reconnexion au réveil.
+- [ ] Radio : `CMD_SET_RADIO_PARAMS` et `CMD_SET_RADIO_TX_POWER` appliqués par
+      le C6L et relus ; refus du module affiché dans l'éditeur.
+- [ ] Contacts inactifs : un `CMD_REMOVE_CONTACT` par clé, liste relue ensuite.
+- [ ] Filtre de nuit (`LV_BLEND_MODE_MULTIPLY`) : coût du rendu plein écran
+      acceptable sur l'ESP32-P4.
+- [ ] Veille et verrouillage : le toucher qui réveille ne déclenche rien
+      dessous.
+
 ## Mémoire
 
 - [ ] Place du modèle (10 conversations × 20 messages, environ 42 Ko) : en PSRAM

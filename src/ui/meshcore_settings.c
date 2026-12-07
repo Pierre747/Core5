@@ -1,5 +1,10 @@
 #include "meshcore_settings.h"
+#include "app/meshcore_version.h"
+#include "meshcore_device.h"
+#include "meshcore_device_settings.h"
 #include "meshcore_field.h"
+#include "meshcore_map.h"
+#include "meshcore_mesh_settings.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_map_settings.h"
 #include "meshcore_wifi_settings.h"
@@ -10,8 +15,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#define FAMILIES 3
+
 typedef struct {
-    lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *map, *wifi;
+    lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *key, *map, *wifi;
+    lv_obj_t *family[FAMILIES]; /* Affichage et verrouillage, Système, Mise à jour */
+    lv_obj_t *display, *mesh, *bluetooth, *gps, *tools, *update;
+    unsigned int shown;
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
     meshcore_model_t *model; /* borrowed */
     bool compact, waiting, failed, renamed;
@@ -316,11 +326,11 @@ static lv_obj_t *section(lv_obj_t *parent, bool compact)
     return p;
 }
 
-static bool build_identity(settings_t *s, const lv_font_t *small)
+static bool build_identity(settings_t *s, lv_obj_t *column, const lv_font_t *small)
 {
     bool c = s->compact;
-    lv_obj_t *identity = section(s->frame, c);
-    lv_obj_t *head = identity ? meshcore_ui_label(identity, "Identité du nœud", meshcore_typography_brand(), 0xC4A1FF)
+    lv_obj_t *identity = section(column, c);
+    lv_obj_t *head = identity ? meshcore_ui_label(identity, "Profil Mesh", meshcore_typography_brand(), 0xC4A1FF)
                               : NULL;
     lv_obj_t *row = head ? box(identity, false) : NULL;
     lv_obj_t *caption = row ? meshcore_ui_label(row, "NOM", small, 0x9D8CBD) : NULL;
@@ -330,7 +340,8 @@ static bool build_identity(settings_t *s, const lv_font_t *small)
                            : NULL;
     s->edit = s->advertise ? button(s, row, c ? LV_SYMBOL_EDIT : "MODIFIER", true, edit_clicked) : NULL;
     s->note = s->edit ? meshcore_ui_label(identity, "", small, 0x81758E) : NULL;
-    if (s->note == NULL)
+    s->key = s->note ? meshcore_ui_label(identity, "", small, 0xCBB8EA) : NULL;
+    if (s->key == NULL)
         return false;
     lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
@@ -345,16 +356,60 @@ static bool build_identity(settings_t *s, const lv_font_t *small)
     lv_label_set_long_mode(s->name, LV_LABEL_LONG_MODE_DOTS);
     lv_label_set_long_mode(s->note, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(s->note, lv_pct(100));
+    lv_label_set_long_mode(s->key, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->key, lv_pct(100));
     return true;
 }
 
-static bool build_network(settings_t *s, const lv_font_t *small)
+/* ---- Families ------------------------------------------------------------------------- */
+
+static lv_obj_t *family(settings_t *s)
 {
-    lv_obj_t *network = section(s->frame, s->compact);
-    return network != NULL && meshcore_ui_label(network, "Réseau", meshcore_typography_brand(), 0xC4A1FF) != NULL &&
-           meshcore_ui_label(network,
-                             "À venir : configuration MeshCore, paramètres LoRa, informations de connexion.", small,
-                             0x81758E) != NULL;
+    lv_obj_t *f = lv_obj_create(s->frame);
+    if (f == NULL)
+        return NULL;
+    meshcore_ui_surface(f);
+    lv_obj_set_size(f, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(f, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(f, s->compact ? 3 : 10, 0);
+    return f;
+}
+
+static void show_family(settings_t *s, unsigned int index)
+{
+    if (index >= FAMILIES)
+        return;
+    meshcore_settings_dismiss(s->frame); /* nothing of the other family stays open */
+    s->shown = index;
+    for (unsigned int i = 0; i < FAMILIES; ++i)
+        lv_obj_set_hidden(s->family[i], i != index);
+    meshcore_workspace_set_card_selected(s->workspace, (int)index);
+    lv_obj_scroll_to_y(s->frame, 0, LV_ANIM_OFF);
+    meshcore_settings_update(s->frame);
+}
+
+static void card_clicked(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    lv_obj_t *card = lv_event_get_current_target(e);
+    for (unsigned int i = 0; i < FAMILIES; ++i)
+        if (meshcore_workspace_card(s->workspace, i) == card)
+            show_family(s, i);
+}
+
+/* Card values: backlight, links on, version. */
+static void refresh_cards(settings_t *s)
+{
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    char v[12];
+    snprintf(v, sizeof(v), "%u", p->backlight);
+    meshcore_workspace_set_card_value(s->workspace, 0, v, "%");
+    const meshcore_device_status_t *d = s->model ? meshcore_model_device(s->model) : NULL;
+    unsigned int links = (d != NULL && d->wifi == MESHCORE_WIFI_CONNECTED ? 1U : 0U) + (p->bluetooth ? 1U : 0U) +
+                         (meshcore_map_config()->gps_enabled ? 1U : 0U);
+    snprintf(v, sizeof(v), "%u/3", links);
+    meshcore_workspace_set_card_value(s->workspace, 1, v, links == 1 ? "liaison" : "liaisons");
+    meshcore_workspace_set_card_value(s->workspace, 2, MESHCORE_CORE5_VERSION, "à jour");
 }
 
 static void workspace_deleted(lv_event_t *e)
@@ -388,12 +443,33 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
     lv_obj_set_style_pad_all(s->frame, s->compact ? 4 : 12, 0);
     lv_obj_set_style_pad_row(s->frame, s->compact ? 3 : 10, 0);
     lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
-    if (!meshcore_ui_scroller(s->frame) || !build_identity(s, small) ||
-        (s->wifi = meshcore_wifi_settings_create(s->frame, workspace)) == NULL ||
-        (s->map = meshcore_map_settings_create(s->frame, workspace)) == NULL || !build_network(s, small) ||
-        !build_sheet(s))
+    bool c = s->compact;
+    for (unsigned int i = 0; i < FAMILIES; ++i)
+        if ((s->family[i] = family(s)) == NULL)
+            goto fail;
+    if (!meshcore_ui_scroller(s->frame) ||
+        /* Affichage et verrouillage */
+        (s->display = meshcore_display_settings_create(s->family[0], c)) == NULL ||
+        /* Système */
+        !build_identity(s, s->family[1], small) ||
+        (s->mesh = meshcore_mesh_settings_create(s->family[1], workspace, c)) == NULL ||
+        (s->wifi = meshcore_wifi_settings_create(s->family[1], workspace)) == NULL ||
+        (s->bluetooth = meshcore_bluetooth_settings_create(s->family[1], c)) == NULL ||
+        (s->map = meshcore_map_settings_create(s->family[1], workspace)) == NULL ||
+        (s->gps = meshcore_map_settings_gps(s->map, s->family[1])) == NULL ||
+        (s->tools = meshcore_tools_settings_create(s->family[1], c)) == NULL ||
+        /* Mise à jour */
+        (s->update = meshcore_update_settings_create(s->family[2], c)) == NULL || !build_sheet(s))
         goto fail;
-    meshcore_settings_update(s->frame);
+    /* GPS right after Bluetooth, the map section after it. */
+    lv_obj_move_to_index(s->gps, lv_obj_get_index(s->bluetooth) + 1);
+    for (unsigned int i = 0; i < FAMILIES; ++i) {
+        lv_obj_t *card = meshcore_workspace_card(workspace, i);
+        if (card == NULL || lv_obj_add_event_cb(card, card_clicked, LV_EVENT_CLICKED, s) == NULL)
+            goto fail;
+        lv_obj_set_clickable(card, true);
+    }
+    show_family(s, 0);
     return s->frame;
 fail:
     LV_LOG_ERROR("Cannot assemble the Options screen");
@@ -416,6 +492,8 @@ void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model)
     close_sheet(s);
     s->model = model;
     s->waiting = s->renamed = false;
+    meshcore_mesh_settings_bind_model(s->mesh, model);
+    meshcore_tools_settings_bind_model(s->tools, model);
     meshcore_settings_update(settings);
 }
 
@@ -449,9 +527,22 @@ void meshcore_settings_update(lv_obj_t *settings)
                                         : "Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME).";
     if (strcmp(lv_label_get_text(s->note), note) != 0)
         lv_label_set_text(s->note, note);
+    const uint8_t *key = s->model ? meshcore_model_self_key(s->model) : NULL;
+    char text[96] = "Clé publique : inconnue (aucun module radio).";
+    if (key != NULL)
+        snprintf(text, sizeof(text), "Clé publique : %02X%02X%02X%02X%02X%02X%02X%02X… (partagée par le QR de Contacts)",
+                 key[0], key[1], key[2], key[3], key[4], key[5], key[6], key[7]);
+    if (strcmp(lv_label_get_text(s->key), text) != 0)
+        lv_label_set_text(s->key, text);
     refresh_sheet(s);
     meshcore_map_settings_update(s->map);
     meshcore_wifi_settings_update(s->wifi);
+    meshcore_mesh_settings_update(s->mesh);
+    meshcore_device_settings_update(s->display);
+    meshcore_device_settings_update(s->bluetooth);
+    meshcore_device_settings_update(s->tools);
+    meshcore_device_settings_update(s->update);
+    refresh_cards(s);
 }
 
 void meshcore_settings_dismiss(lv_obj_t *settings)
@@ -461,6 +552,7 @@ void meshcore_settings_dismiss(lv_obj_t *settings)
         close_sheet(s);
         meshcore_map_settings_dismiss(s->map);
         meshcore_wifi_settings_dismiss(s->wifi);
+        meshcore_mesh_settings_dismiss(s->mesh);
     }
 }
 
@@ -468,6 +560,37 @@ lv_obj_t *meshcore_settings_wifi(lv_obj_t *settings)
 {
     settings_t *s = state(settings);
     return s ? s->wifi : NULL;
+}
+
+bool meshcore_settings_show_family(lv_obj_t *settings, unsigned int index)
+{
+    settings_t *s = state(settings);
+    if (s == NULL || index >= FAMILIES)
+        return false;
+    show_family(s, index);
+    return true;
+}
+
+lv_obj_t *meshcore_settings_part(lv_obj_t *settings, meshcore_settings_part_t part)
+{
+    settings_t *s = state(settings);
+    if (s == NULL)
+        return NULL;
+    switch (part) {
+    case MESHCORE_SETTINGS_DISPLAY:
+        return s->display;
+    case MESHCORE_SETTINGS_MESH:
+        return s->mesh;
+    case MESHCORE_SETTINGS_BLUETOOTH:
+        return s->bluetooth;
+    case MESHCORE_SETTINGS_GPS:
+        return s->gps;
+    case MESHCORE_SETTINGS_TOOLS:
+        return s->tools;
+    case MESHCORE_SETTINGS_UPDATE:
+        return s->update;
+    }
+    return NULL;
 }
 
 lv_obj_t *meshcore_settings_map(lv_obj_t *settings)
@@ -494,5 +617,8 @@ bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t
     out->save = s->save;
     out->cancel = s->cancel;
     out->advertise = s->advertise;
+    out->family = s->shown;
+    for (unsigned int i = 0; i < FAMILIES; ++i)
+        out->families[i] = s->family[i];
     return true;
 }

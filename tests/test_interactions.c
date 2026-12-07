@@ -179,20 +179,25 @@ static lv_obj_t *hit(lv_point_t p)
     return NULL;
 }
 
+static int call_line; /* the test line of the last click/reachable, for the report */
+
 /* No invisible object takes the press meant for obj. */
-static void reachable(lv_obj_t *obj)
+static void reachable_at(lv_obj_t *obj)
 {
     lv_obj_t *found = hit(centre(obj));
     if (!inside(found, obj)) {
         lv_point_t p = centre(obj);
-        fprintf(stderr, "press at %d,%d reaches %p, not %p\n", (int)p.x, (int)p.y, (void *)found, (void *)obj);
+        fprintf(stderr, "press at %d,%d reaches %p, not %p (line %d)\n", (int)p.x, (int)p.y, (void *)found, (void *)obj,
+                call_line);
     }
     CHECK(inside(found, obj));
 }
 
-static void click(lv_obj_t *obj)
+#define reachable(obj) (call_line = __LINE__, reachable_at(obj))
+
+static void click_at(lv_obj_t *obj)
 {
-    reachable(obj);
+    reachable_at(obj);
     lv_point_t p = centre(obj);
     move(p);
     button(p, true);
@@ -200,6 +205,7 @@ static void click(lv_obj_t *obj)
     button(p, false);
     pump(8);
 }
+#define click(obj) (call_line = __LINE__, click_at(obj))
 
 static void drag(lv_point_t from, lv_point_t to)
 {
@@ -869,6 +875,43 @@ static void test_rapid_changes(void)
     CHECK(lv_mem_test() == LV_RESULT_OK);
 }
 
+/* The three Options cards are the families: a press on one shows it alone,
+ * from the top. The tests after this one work in Système. */
+static void test_families(void)
+{
+    select_tab(MESHCORE_TAB_SETTINGS);
+    lv_obj_t *settings = meshcore_navigation_get_settings(nav);
+    lv_obj_t *ws = page(MESHCORE_TAB_SETTINGS);
+    meshcore_settings_snapshot_t snap;
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 0);
+    CHECK(meshcore_workspace_card_selected(ws) == 0);
+    static const unsigned int order[] = {1, 2, 0, 2, 1};
+    for (unsigned int i = 0; i < sizeof(order) / sizeof(order[0]); ++i) {
+        lv_obj_t *frame = scroller(ws);
+        if (frame != NULL) { /* the family opens from its top whatever the scroll before */
+            lv_obj_scroll_to_y(frame, lv_obj_get_scroll_bottom(frame), LV_ANIM_OFF);
+            pump(2);
+        }
+        lv_obj_t *card = meshcore_workspace_card(ws, order[i]);
+        CHECK(card != NULL && lv_obj_is_clickable(card));
+        click(card);
+        pump(4);
+        CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == order[i]);
+        CHECK(meshcore_workspace_card_selected(ws) == (int)order[i]);
+        for (unsigned int f = 0; f < 3; ++f)
+            CHECK(lv_obj_is_hidden(snap.families[f]) == (f != order[i]));
+        frame = scroller(ws);
+        CHECK(frame == NULL || lv_obj_get_scroll_y(frame) == 0);
+        check_page_shown(MESHCORE_TAB_SETTINGS);
+        check_nav_still(MESHCORE_TAB_SETTINGS);
+        nothing_left_open();
+    }
+    /* Another tab and back: the family stays. */
+    select_tab(MESHCORE_TAB_HOME);
+    select_tab(MESHCORE_TAB_SETTINGS);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 1);
+}
+
 static void test_every_page(void)
 {
     for (unsigned int t = 0; t < MESHCORE_TAB_COUNT; ++t) {
@@ -1022,11 +1065,15 @@ static void test_map_touch(void)
     select_tab(MESHCORE_TAB_HOME);
     CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open);
     nothing_left_open();
-    /* Pasted into Options as the fixed position, with Ctrl+V. */
+    /* Pasted into Options > Système > GPS as the fixed position, with Ctrl+V:
+     * the section is on the page itself, no sheet opens. */
     select_tab(MESHCORE_TAB_SETTINGS);
-    lv_obj_t *section = meshcore_settings_map(meshcore_navigation_get_settings(nav));
+    lv_obj_t *settings = meshcore_navigation_get_settings(nav);
+    CHECK(meshcore_settings_show_family(settings, 1));
+    lv_obj_t *section = meshcore_settings_map(settings);
     meshcore_map_settings_snapshot_t ms;
-    CHECK(meshcore_map_settings_open(section) && meshcore_map_settings_snapshot(section, &ms));
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.open);
+    CHECK(inside(ms.fixed_edit, meshcore_settings_part(settings, MESHCORE_SETTINGS_GPS)));
     pump(10);
     lv_obj_scroll_to_view_recursive(ms.fixed_edit, LV_ANIM_OFF);
     pump(5);
@@ -1047,7 +1094,6 @@ static void test_map_touch(void)
     meshcore_map_config_t back = *mc; /* left as it was for the next tests */
     back.fixed_set = false;
     meshcore_map_set_config(&back);
-    key(SDLK_ESCAPE);
     nothing_left_open();
 }
 
@@ -1100,6 +1146,7 @@ int main(int argc, char **argv)
     check_page_shown(MESHCORE_TAB_HOME);
 
     test_every_page();
+    test_families();
     test_fields();
     test_wheel_and_drag();
     test_map_sheet();

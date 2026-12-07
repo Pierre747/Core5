@@ -1,0 +1,57 @@
+#ifndef MESHCORE_DEVICE_H
+#define MESHCORE_DEVICE_H
+/* CORE5 device settings in force (meshcore_prefs) and what they do on the
+ * screen, whatever page is shown:
+ * - theme: Vision nocturne puts a red multiply filter over the whole
+ *   screen (system layer), dark-adapted eyes keep their night vision;
+ * - backlight: the platform hook (Tab5 PWM); without one (simulator) a
+ *   black veil of the same strength;
+ * - sleep: after the delay untouched, the screen goes black (hook at 0 %),
+ *   the first touch only wakes it;
+ * - lock: after the delay untouched, a lock screen (time, date); a double
+ *   touch unlocks it;
+ * - keyboard letters (meshcore_keyboard_set_letters), clock format
+ *   (meshcore_statusbar_set_24h), time and time zone (platform hook);
+ * - Bluetooth: the shared meshcore_bt_t, advanced by the module's timer.
+ * Settings are kept in core5/config/prefs.txt on the microSD when there is
+ * one (nothing secret in it).
+ *
+ * UI thread only. */
+#include "lvgl/lvgl.h"
+#include "app/meshcore_bt.h"
+#include "app/meshcore_prefs.h"
+
+/* Microsd root (copied, NULL none): prefs read from core5/config/prefs.txt
+ * now and written there at each change. */
+void meshcore_device_set_storage(const char *root);
+const char *meshcore_device_storage(void); /* "" none */
+const meshcore_prefs_t *meshcore_device_prefs(void);
+/* Sanitized, applied, saved. */
+void meshcore_device_set_prefs(const meshcore_prefs_t *prefs);
+
+/* Overlays and timer on that display (once; again after the display
+ * changes). */
+bool meshcore_device_attach(lv_display_t *display);
+void meshcore_device_detach(void);
+
+/* Platform hooks: backlight 0..100 % (NULL: veil); time: automatic (zone
+ * POSIX string) or set by hand (hour, minute). */
+void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent));
+void meshcore_device_set_time_hook(void (*hook)(bool automatic, const char *posix_zone, int hour, int minute));
+/* A time set by hand (Options > Horloge et heure). */
+void meshcore_device_set_time(int hour, int minute);
+
+/* Shared Bluetooth state (simulated unless meshcore_device_set_bt_simulated(false)). */
+meshcore_bt_t *meshcore_device_bt(void);
+
+typedef struct {
+    bool night;           /* red filter shown */
+    unsigned int veil;    /* opacity of the backlight veil, 0 none */
+    bool asleep, locked;
+    lv_obj_t *sleep, *lock; /* for tests: touch them to wake / unlock */
+} meshcore_device_snapshot_t;
+bool meshcore_device_snapshot(meshcore_device_snapshot_t *out);
+/* Tests: go to sleep or lock now. */
+void meshcore_device_sleep_now(void);
+void meshcore_device_lock_now(void);
+#endif

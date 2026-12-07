@@ -269,6 +269,11 @@ struct meshcore_model {
     uint8_t channel_slot;
     meshcore_action_state_t contact_state; /* contact being added (scanned QR) */
     meshcore_action_state_t name_state;    /* new name of this node, being set */
+    meshcore_action_state_t radio_state;   /* radio settings, being set */
+    meshcore_radio_config_t radio_request;
+    meshcore_action_state_t purge_state;   /* inactive contacts, being removed */
+    uint8_t purge_keys[MESHCORE_MODEL_MAX_NODES][MESHCORE_MODEL_KEY_PREFIX];
+    size_t purge_count;
     meshcore_action_state_t remove_state;  /* conversation being deleted */
     meshcore_action_state_t status_state;  /* status / telemetry asked to a node */
     uint8_t status_key[MESHCORE_MODEL_KEY_PREFIX];
@@ -400,6 +405,29 @@ bool meshcore_model_request_name(meshcore_model_t *model, const char *name);
 bool meshcore_model_take_name(meshcore_model_t *model, char name[MESHCORE_MODEL_NAME_SIZE]);
 bool meshcore_model_name_result(meshcore_model_t *model, bool stored);
 meshcore_action_state_t meshcore_model_name_state(const meshcore_model_t *model);
+/* Radio settings from Options > Système > Radio et MeshCore, as the
+ * companion protocol sends them: CMD_SET_RADIO_PARAMS (11: frequency,
+ * bandwidth, spreading factor, coding rate) then CMD_SET_RADIO_TX_POWER
+ * (12) when has_tx_power. Refused while one is queued or running, or for a
+ * configuration meshcore_model_radio_valid() refuses. On success the
+ * model's radio becomes it (home cards, Options). Every node of a mesh must
+ * share frequency, bandwidth, SF and CR to hear each other. */
+bool meshcore_model_request_radio(meshcore_model_t *model, const meshcore_radio_config_t *radio);
+bool meshcore_model_take_radio(meshcore_model_t *model, meshcore_radio_config_t *radio);
+bool meshcore_model_radio_result(meshcore_model_t *model, bool stored);
+meshcore_action_state_t meshcore_model_radio_state(const meshcore_model_t *model);
+/* Contacts not heard for at least age_ms: radio contacts (not pending)
+ * without a conversation (a DM or a room keeps its contact). count: how
+ * many now; request: the provider removes each one from the radio
+ * (CMD_REMOVE_CONTACT), then the result takes them out of the list.
+ * Refused while one is queued or running, or when there is none. */
+size_t meshcore_model_purge_count(const meshcore_model_t *model, uint32_t age_ms, uint32_t now_ms);
+bool meshcore_model_request_purge(meshcore_model_t *model, uint32_t age_ms, uint32_t now_ms);
+/* Provider side: the key prefixes to remove (at most max), their count. */
+bool meshcore_model_take_purge(meshcore_model_t *model, uint8_t keys[][MESHCORE_MODEL_KEY_PREFIX], size_t max,
+                               size_t *count);
+bool meshcore_model_purge_result(meshcore_model_t *model, bool removed);
+meshcore_action_state_t meshcore_model_purge_state(const meshcore_model_t *model);
 /* Status of a repeater (CMD_SEND_STATUS_REQ) or telemetry of a sensor
  * (CMD_SEND_TELEMETRY_REQ), asked from its node sheet. Refused while one is
  * queued or running, or for a node that is neither. The answer replaces the

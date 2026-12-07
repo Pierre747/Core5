@@ -322,8 +322,10 @@ format MeshCore (`meshcore_autoadd_t` : `manual`, bits `autoadd_config`
 0x02 client, 0x04 répéteur, 0x08 room, 0x10 capteur, 0x01 remplacer le plus
 ancien quand la liste est pleine, `autoadd_max_hops`). Il le met en file pour
 le fournisseur, qui l'envoie à la radio à la connexion (`CMD_SET_OTHER_PARAMS`
-puis `CMD_SET_AUTOADD_CONFIG`, code 58). L'écran Options pourra le modifier
-(`meshcore_model_set_autoadd`).
+puis `CMD_SET_AUTOADD_CONFIG`, code 58). Options > Système > Contacts le
+modifie (`meshcore_model_set_autoadd`) : TOUS (`manual = 0`), CHOISIS (types
+cochés), AUCUN (`manual = 1`, aucun type), sauts au plus et remplacement du
+plus ancien.
 
 - Annonce entendue : la radio ajoute le nœud selon ce réglage ; sinon il
   reste « NON AJOUTÉ » dans la liste (`pending`).
@@ -430,7 +432,7 @@ annonce le nœud toutes les 15 minutes tant que la liaison est établie.
 
 ### Nom du nœud (Options)
 
-Options s'ouvre sur **Identité du nœud** : le nom actuel et **MODIFIER**
+Options > Système s'ouvre sur **Profil Mesh** : le nom actuel et **MODIFIER**
 (crayon seul en 320 × 480). La feuille « NOM DU NŒUD » propose le nom actuel
 au clavier CORE5 ; le champ refuse au-delà de 31 octets UTF-8, comme le module
 (`node_name` de MeshCore). **ENREGISTRER** retire les espaces autour, refuse un
@@ -444,7 +446,28 @@ sur place (sans module), se ferme sur un succès.
 Les autres nœuds ne voient le nouveau nom qu'à la prochaine annonce : la ligne
 le dit et offre **ANNONCER** (annonce 0 saut) jusqu'à ce qu'elle parte.
 Quitter l'onglet ferme la feuille. Le simulateur enregistre le nom en 250 ms.
-Le bloc **Réseau** reste un emplacement pour les réglages radio à venir.
+
+### Radio LoRa et contacts inactifs (Options > Système)
+
+**Radio LoRa (MeshCore)** affiche fréquence, bande, SF, CR et puissance du
+module. **MODIFIER** ouvre l'éditeur : fréquence au clavier CORE5 (virgule ou
+point), préréglage **EU/UK ÉTROIT** (869,618 MHz, 62,5 kHz, SF8, CR 4/8),
+bandes 31,25 à 500 kHz, SF 5 à 12, CR 4/5 à 4/8, puissance −9 à 22 dBm.
+**APPLIQUER** vérifie (`meshcore_model_radio_valid`, 150 à 960 MHz) puis
+demande **CONFIRMER** pendant 4 s : un réglage différent des autres nœuds
+coupe la liaison. Le modèle met la demande en file
+(`meshcore_model_request_radio`) ; le fournisseur envoie
+`CMD_SET_RADIO_PARAMS` (11) puis `CMD_SET_RADIO_TX_POWER` (12) et répond par
+`meshcore_model_radio_result`. L'éditeur attend la réponse, se ferme sur un
+succès, dit l'échec sur place. Le simulateur applique en 400 ms.
+
+**Supprimer les contacts inactifs depuis** 7, 30 ou 90 jours : seuls les
+contacts de la radio (pas « NON AJOUTÉ »), pas entendus depuis ce délai et
+**sans conversation** (message direct ou salon). Le nombre s'affiche avant ;
+**SUPPRIMER** puis **CONFIRMER** (4 s) met les clés en file
+(`meshcore_model_request_purge`) ; le fournisseur envoie un
+`CMD_REMOVE_CONTACT` par clé et répond par `meshcore_model_purge_result`
+(simulateur : 500 ms).
 
 ## Carte
 

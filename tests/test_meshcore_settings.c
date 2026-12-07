@@ -318,6 +318,8 @@ static void test_map_section(lv_obj_t *nav, lv_obj_t *settings, lv_obj_t *worksp
     CHECK(strstr(ms.summary, "HORS LIGNE") != NULL && strstr(ms.summary, "/ 512 Mio") != NULL);
     lv_obj_scroll_to_view_recursive(ms.configure, LV_ANIM_OFF); /* below Wi-Fi: scrolled to */
     lv_obj_update_layout(nav);
+    lv_obj_scroll_to_view_recursive(ms.configure, LV_ANIM_OFF);
+    lv_obj_update_layout(nav);
     check_inside(ms.configure, settings);
     char path[256];
     snprintf(path, sizeof(path), "%s/core5/cache/geoapify/dark-matter/3/1/1.png", card);
@@ -405,11 +407,17 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
     run(1400);
     lv_obj_update_layout(nav);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 0); /* Affichage et verrouillage first */
+    check_tree(settings);
+    CHECK(meshcore_settings_show_family(settings, 1)); /* Système */
+    lv_obj_update_layout(nav);
     check_tree(settings);
     CHECK(meshcore_settings_snapshot(settings, &snap) && strcmp(snap.name, "T5 Démo") == 0);
     CHECK(find_text(settings, "T5 Démo") && !lv_obj_has_state(snap.edit, LV_STATE_DISABLED));
     CHECK(find_text(settings, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER"));
     CHECK(lv_obj_is_hidden(snap.advertise));
+    lv_obj_scroll_to_view_recursive(snap.edit, LV_ANIM_OFF);
+    lv_obj_update_layout(nav);
     check_inside(snap.edit, settings);
     test_wifi(nav, settings, workspace);
     test_map_section(nav, settings, workspace);

@@ -38,6 +38,8 @@ typedef enum {
 #define MESHCORE_SIM_CONTACT_MS 300U    /* until a contact added by hand is stored by the radio */
 #define MESHCORE_SIM_NAME_MS 250U       /* until a new node name is stored by the radio */
 #define MESHCORE_SIM_REMOVE_MS 300U     /* until a deleted channel or contact leaves the radio */
+#define MESHCORE_SIM_RADIO_MS 400U      /* until new radio settings are applied */
+#define MESHCORE_SIM_PURGE_MS 500U      /* until inactive contacts leave the radio */
 #define MESHCORE_SIM_STATUS_MS 700U     /* until a repeater or sensor answers its status request */
 #define MESHCORE_SIM_LOGIN_MS 400U      /* until a room server answers a login */
 #define MESHCORE_SIM_STRANGER_ADVERT_MS 4000U /* after a discovery, the advert of the unknown repeater */
@@ -70,6 +72,8 @@ typedef struct {
     uint32_t contact_due_ms;
     bool name_pending; /* new node name taken from the model */
     uint32_t name_due_ms;
+    bool radio_pending, purge_pending; /* radio settings, contact purge */
+    uint32_t radio_due_ms, purge_due_ms;
     bool remove_pending; /* deleted conversation taken from the model */
     uint32_t remove_due_ms;
     bool status_pending, login_pending; /* status request, room login */

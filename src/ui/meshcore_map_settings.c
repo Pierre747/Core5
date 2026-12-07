@@ -1,6 +1,7 @@
 #include "meshcore_map_settings.h"
 #include "app/meshcore_tile_job.h"
 #include "meshcore_field.h"
+#include "meshcore_form.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_map.h"
 #include "meshcore_typography.h"
@@ -30,7 +31,7 @@ typedef struct {
         *zoom_max_more, *estimate, *download, *download_note, *progress, *progress_note, *pause, *resume, *cancel;
     lv_obj_t *permanent;
     /* Position: GPS switch, fixed position (edited in the editor below). */
-    lv_obj_t *gps, *gps_note, *fixed_text, *fixed_edit, *fixed_clear, *position_note;
+    lv_obj_t *gps_section, *gps, *gps_note, *fixed_text, *fixed_edit, *fixed_clear, *position_note;
     bool editing_position;           /* the editor holds a position, not a key */
     char position_initial[MESHCORE_GEO_TEXT_SIZE]; /* text the editor opened with */
     /* API keys: one block per key, the simulated answer, the editor. */
@@ -825,26 +826,42 @@ static void fixed_clear_clicked(lv_event_t *e)
     refresh(s);
 }
 
-static bool build_position(sheet_t *s)
+/* The GPS section of Options > Système (built in another column, the
+ * position editor stays this sheet's). */
+static bool build_position(sheet_t *s, lv_obj_t *column)
 {
     bool c = s->compact;
-    lv_obj_t *row;
-    if (heading(s, "POSITION") == NULL ||
-        (s->gps = toggle(s, s->content, "GPS : utiliser le module GPS quand il y en a un", switch_changed)) == NULL ||
-        (s->gps_note = text(s->content, "", small(s), 0x81758E, true)) == NULL || (row = row_of(s->content, c)) == NULL ||
+    lv_obj_t *row, *p = meshcore_form_section(column, "GPS", c);
+    if (p == NULL ||
+        (s->gps = toggle(s, p, "GPS : utiliser le module GPS quand il y en a un", switch_changed)) == NULL ||
+        (s->gps_note = text(p, "", small(s), 0x81758E, true)) == NULL || (row = row_of(p, c)) == NULL ||
         text(row, "Position fixe", small(s), 0xE6DCF7, false) == NULL ||
         (s->fixed_edit = button(s, row, "SAISIR", true, fixed_edit_clicked)) == NULL ||
         (s->fixed_clear = button(s, row, "EFFACER", false, fixed_clear_clicked)) == NULL ||
-        (s->fixed_text = text(s->content, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xCBB8EA,
+        (s->fixed_text = text(p, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xCBB8EA,
                               true)) == NULL ||
-        (s->position_note = text(s->content,
+        (s->position_note = text(p,
                                  "Sur la carte : une touche recentre ; sans position GPS, elle pointe aussi ta position et "
                                  "le viseur s’y verrouille. Un appui long donne les coordonnées du lieu, à copier puis "
                                  "coller ici. Ta position reste sur l’appareil : rien n’est envoyé sur le réseau "
                                  "maillé.",
                                  small(s), 0x81758E, true)) == NULL)
         return false;
+    s->gps_section = p;
+    refresh_position(s);
     return true;
+}
+
+lv_obj_t *meshcore_map_settings_gps(lv_obj_t *section, lv_obj_t *column)
+{
+    sheet_t *s = state(section);
+    if (s == NULL || column == NULL || s->gps_section != NULL)
+        return NULL;
+    if (!build_position(s, column)) {
+        LV_LOG_ERROR("Cannot assemble Options > Système > GPS");
+        return NULL;
+    }
+    return s->gps_section;
 }
 
 /* ---- Lists (made again each time the sheet opens) ---------------------------------- */
@@ -934,7 +951,8 @@ static void refresh(sheet_t *s)
     char line[256], a[32], z[32];
     meshcore_map_settings_update(s->section);
     refresh_keys(s);
-    refresh_position(s);
+    if (s->gps != NULL)
+        refresh_position(s);
     for (unsigned int i = 0; i < s->rows; ++i)
         lv_obj_set_state(s->row[i], LV_STATE_CHECKED, b != NULL && strcmp(s->ids[i], b->id) == 0);
     snprintf(line, sizeof(line), "%s • %s", indicator_word(),
@@ -1111,10 +1129,6 @@ static bool build_sheet(sheet_t *s)
         (s->strict = toggle(s, s->content, "Hors ligne strict : aucune requête Internet", switch_changed)) == NULL)
         return false;
 
-    /* POSITION */
-    if (!build_position(s))
-        return false;
-
     /* CLÉS API */
     if (!build_keys(s))
         return false;
@@ -1176,7 +1190,8 @@ static bool build_sheet(sheet_t *s)
 /* While the sheet is open, answers of real checks come in. */
 static void live_tick(lv_timer_t *timer)
 {
-    refresh_position(lv_timer_get_user_data(timer));
+    if (((sheet_t *)lv_timer_get_user_data(timer))->gps != NULL)
+        refresh_position(lv_timer_get_user_data(timer));
     refresh_keys(lv_timer_get_user_data(timer));
     refresh_zone(lv_timer_get_user_data(timer));
 }
@@ -1261,6 +1276,8 @@ void meshcore_map_settings_update(lv_obj_t *section)
     set_text(s->name, b != NULL ? b->name : "—");
     summary_text(line, sizeof(line));
     set_text(s->summary, line);
+    if (s->gps != NULL)
+        refresh_position(s);
 }
 
 bool meshcore_map_settings_open(lv_obj_t *section)
@@ -1347,8 +1364,10 @@ bool meshcore_map_settings_snapshot(lv_obj_t *section, meshcore_map_settings_sna
     snprintf(out->editor_status, sizeof(out->editor_status), "%s", lv_label_get_text(s->editor_status));
     snprintf(out->editor_title, sizeof(out->editor_title), "%s", lv_label_get_text(s->editor_title));
     out->editing_position = s->editing_position;
-    snprintf(out->gps_note, sizeof(out->gps_note), "%s", lv_label_get_text(s->gps_note));
-    snprintf(out->fixed_text, sizeof(out->fixed_text), "%s", lv_label_get_text(s->fixed_text));
+    if (s->gps != NULL) {
+        snprintf(out->gps_note, sizeof(out->gps_note), "%s", lv_label_get_text(s->gps_note));
+        snprintf(out->fixed_text, sizeof(out->fixed_text), "%s", lv_label_get_text(s->fixed_text));
+    }
     out->gps = s->gps;
     out->fixed_edit = s->fixed_edit;
     out->fixed_clear = s->fixed_clear;

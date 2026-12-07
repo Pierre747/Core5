@@ -1,16 +1,23 @@
 #ifndef MESHCORE_SETTINGS_H
 #define MESHCORE_SETTINGS_H
-/* Options screen, inside the Options workspace:
- * - IDENTITÉ DU NŒUD: the name of this node, as the others see it in its
+/* Options screen, inside the Options workspace. The three cards of the
+ * page choose a family of settings, shown under them:
+ * - AFFICHAGE ET VERROUILLAGE: theme, sound, keyboard, language, clock,
+ *   backlight, sleep and lock (meshcore_device_settings.h);
+ * - SYSTÈME: Profil Mesh (below), radio LoRa and contacts
+ *   (meshcore_mesh_settings.h), Wi-Fi, Bluetooth, GPS and fixed position,
+ *   map, tools, backups and logs;
+ * - MISE À JOUR: version and checks.
+ * - PROFIL MESH: the name of this node, as the others see it in its
  *   adverts. MODIFIER opens a small sheet (name field, CORE5 keyboard, 31
  *   bytes at most) whose ENREGISTRER sends CMD_SET_ADVERT_NAME through the
  *   model (meshcore_model_request_name). The sheet waits for the radio,
  *   shows a failure in place, closes on success; the row then offers
  *   ANNONCER, the new name being heard at the next advert only.
+ *   Its public key prefix is shown under it.
  * - Wi-Fi: link, Internet, networks (meshcore_wifi_settings.h).
  * - Carte: basemap, connection, cache, prefetch and zones
  *   (meshcore_map_settings.h).
- * - Réseau: radio settings still to come (placeholder).
  *
  * UI thread only. The model is borrowed: bind NULL before it goes away.
  * meshcore_settings_update() only reads the model. */
@@ -24,6 +31,18 @@ void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model);
 void meshcore_settings_update(lv_obj_t *settings);
 /* Leaving the tab: closes the sheets and the keyboard. */
 void meshcore_settings_dismiss(lv_obj_t *settings);
+/* Shows family 0 (Affichage et verrouillage), 1 (Système), 2 (Mise à jour). */
+bool meshcore_settings_show_family(lv_obj_t *settings, unsigned int index);
+typedef enum {
+    MESHCORE_SETTINGS_DISPLAY = 0,
+    MESHCORE_SETTINGS_MESH,
+    MESHCORE_SETTINGS_BLUETOOTH,
+    MESHCORE_SETTINGS_GPS,
+    MESHCORE_SETTINGS_TOOLS,
+    MESHCORE_SETTINGS_UPDATE,
+} meshcore_settings_part_t;
+/* Holders of the parts, for their snapshots (tests). */
+lv_obj_t *meshcore_settings_part(lv_obj_t *settings, meshcore_settings_part_t part);
 /* The Carte section (meshcore_map_settings.h). */
 lv_obj_t *meshcore_settings_map(lv_obj_t *settings);
 /* The Wi-Fi section (meshcore_wifi_settings.h). */
@@ -37,6 +56,8 @@ typedef struct {
     bool renamed;                        /* stored: ANNONCER offered */
     char error[128];                     /* failure in the sheet, "" if none */
     lv_obj_t *edit, *field, *save, *cancel, *advertise; /* for tests */
+    unsigned int family;                                 /* shown */
+    lv_obj_t *families[3];
 } meshcore_settings_snapshot_t;
 bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t *output);
 #endif

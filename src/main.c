@@ -31,6 +31,8 @@
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_connectivity.h"
+#include "ui/meshcore_device.h"
+#include "app/meshcore_logbook.h"
 #include "app/meshcore_net_probe.h"
 #ifdef MESHCORE_HAVE_OPENSSL
 #include "platform/posix/meshcore_http_openssl.h"
@@ -63,6 +65,39 @@
 
 #if LV_USE_OS != LV_OS_FREERTOS
 
+static meshcore_sim_t *time_sim;
+
+/* Options > Horloge et heure in the simulator: the zone moves the host's
+ * local time, a time set by hand moves the simulated clock. */
+static void apply_time(bool automatic, const char *zone, int hour, int minute)
+{
+  if(time_sim == NULL) return;
+  if(automatic) {
+    setenv("TZ", zone, 1);
+    tzset();
+    time_t now = time(NULL);
+    struct tm local;
+    if(localtime_r(&now, &local) != NULL)
+      meshcore_sim_set_wall_clock(time_sim, (uint16_t)(local.tm_hour * 60 + local.tm_min));
+  } else {
+    meshcore_sim_set_wall_clock(time_sim, (uint16_t)(hour * 60 + minute));
+  }
+}
+
+/* LVGL logs on the terminal and in the logbook of Options > Journaux. */
+static void log_line(lv_log_level_t level, const char * line)
+{
+  (void)level;
+  fputs(line, stdout);
+  char clean[MESHCORE_LOGBOOK_LINE_SIZE];
+  snprintf(clean, sizeof(clean), "%s", line);
+  size_t n = strlen(clean);
+  while(n > 0 && (clean[n - 1] == '\n' || clean[n - 1] == '\r')) clean[--n] = '\0';
+  meshcore_logbook_add("lvgl", clean);
+}
+
+static uint32_t uptime_ms(void) { return lv_tick_get(); }
+
 int main(int argc, char **argv)
 {
   (void)argc; /*Unused*/
@@ -70,6 +105,8 @@ int main(int argc, char **argv)
 
   /*Initialize LVGL*/
   lv_init();
+  lv_log_register_print_cb(log_line);
+  meshcore_logbook_set_clock(uptime_ms);
 
   /*Initialize the HAL (display, input devices, tick) for LVGL*/
   /* MESHCORE_SIMULATOR_SIZE=320x480 tries the compact layout and
@@ -98,6 +135,10 @@ int main(int argc, char **argv)
   {
     const char * sd = getenv("MESHCORE_SD");
     meshcore_map_set_storage(sd != NULL && sd[0] != '\0' ? sd : "sdcard");
+    /* Options (core5/config/prefs.txt) and their effects on the screen:
+     * night filter, backlight veil, sleep, lock screen. */
+    meshcore_device_set_storage(sd != NULL && sd[0] != '\0' ? sd : "sdcard");
+    meshcore_device_attach(display);
   }
   /* API keys of the simulator: RAM only, never on disk nor in a log,
    * forgotten when it closes; key checks get simulated answers. The Tab5
@@ -161,6 +202,8 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
   meshcore_connectivity_set_model(&model); /* status bar: the real Wi-Fi state */
+  time_sim = &sim;
+  meshcore_device_set_time_hook(apply_time);
   /* Align minute changes with the host clock. */
   if(local != NULL) meshcore_sim_advance(&sim, (uint32_t)local->tm_sec * 1000U);
   /* F2: lost acknowledgements for direct messages, to try "Renvoyer".

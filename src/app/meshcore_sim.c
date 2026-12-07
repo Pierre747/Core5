@@ -365,6 +365,14 @@ static void take_actions(meshcore_sim_t *s)
         s->name_pending = true;
         s->name_due_ms = s->clock_ms + MESHCORE_SIM_NAME_MS;
     }
+    if (!s->radio_pending && meshcore_model_take_radio(s->model, NULL)) { /* CMD_SET_RADIO_PARAMS, _TX_POWER */
+        s->radio_pending = true;
+        s->radio_due_ms = s->clock_ms + MESHCORE_SIM_RADIO_MS;
+    }
+    if (!s->purge_pending && meshcore_model_take_purge(s->model, NULL, 0, NULL)) { /* CMD_REMOVE_CONTACT each */
+        s->purge_pending = true;
+        s->purge_due_ms = s->clock_ms + MESHCORE_SIM_PURGE_MS;
+    }
     if (!s->contact_pending && meshcore_model_take_contact(s->model, NULL, NULL, NULL)) {
         s->contact_pending = true;
         s->contact_due_ms = s->clock_ms + MESHCORE_SIM_CONTACT_MS;
@@ -446,6 +454,14 @@ static void process_actions(meshcore_sim_t *s)
     if (s->remove_pending && due(s->clock_ms, s->remove_due_ms)) {
         s->remove_pending = false;
         meshcore_model_remove_result(s->model, connected(s));
+    }
+    if (s->radio_pending && due(s->clock_ms, s->radio_due_ms)) {
+        s->radio_pending = false;
+        meshcore_model_radio_result(s->model, connected(s));
+    }
+    if (s->purge_pending && due(s->clock_ms, s->purge_due_ms)) {
+        s->purge_pending = false;
+        meshcore_model_purge_result(s->model, connected(s));
     }
     if (s->name_pending && due(s->clock_ms, s->name_due_ms)) {
         s->name_pending = false;
@@ -761,6 +777,10 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
             step = SIM_MIN(step, until(s->clock_ms, s->contact_due_ms));
         if (s->name_pending)
             step = SIM_MIN(step, until(s->clock_ms, s->name_due_ms));
+        if (s->radio_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->radio_due_ms));
+        if (s->purge_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->purge_due_ms));
         if (s->remove_pending)
             step = SIM_MIN(step, until(s->clock_ms, s->remove_due_ms));
         if (s->status_pending)

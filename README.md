@@ -20,8 +20,8 @@ fonctionnel sur Tab5 : aucune communication radio n’est implémentée.**
 - Détection simulée : points presque invisibles au repos, illumination au passage du rayon, onde circulaire puis extinction progressive.
 - Habillage terminal épuré : quatre indicateurs, dots et micro-séparateurs, sans encart technique lourd.
 - Balayage suspendu hors de l’Accueil, puis repris sans saut au retour ; aucune mesure radio réelle.
-- Page Carte : carte tactique sombre en plein cadre, fonds multiples sur microSD (PNG, JPEG, BIN, `layer.json`), lecture en tâche de fond, repli sur un zoom inférieur, cache temporaire séparé, Options > Carte ; CARTO Dark Matter et Geoapify en ligne (clé personnelle, cache, zones Geoapify), Wi-Fi et accès Internet vérifié ; voir `docs/MAPS.md`.
-- Section **Réseau dans Réglages**, avec fonctions radio/MeshCore/LoRa explicitement indisponibles.
+- Page Carte : carte tactique sombre en plein cadre, fonds multiples sur microSD (PNG, JPEG, BIN, `layer.json`), lecture en tâche de fond, repli sur un zoom inférieur, cache temporaire séparé, Options > Système > Carte ; CARTO Dark Matter et Geoapify en ligne (clé personnelle, cache, zones Geoapify), Wi-Fi et accès Internet vérifié ; voir `docs/MAPS.md`.
+- **Options** en trois familles : **Affichage et verrouillage** (thème violet ou vision nocturne, son, clavier AZERTY/QWERTY/QWERTZ, langue, horloge 12/24 h et fuseau, rétroéclairage, veille et verrouillage), **Système** (profil Mesh, radio LoRa MeshCore, ajout automatique et suppression des contacts inactifs, Wi-Fi, Bluetooth clavier et souris, GPS et position fixe, carte, sauvegardes et journaux sur microSD) et **Mise à jour** (vérification simulée, Releases GitHub à l’étape 2).
 - Repères numérotés et sélection violette dans la navigation inférieure.
 - Fond `#0B0B10`, violet `#A855F7`, esthétique minimaliste archéofuturiste.
 - **Oxanium SemiBold** pour les titres ; **Rajdhani Regular/Medium** pour les textes et menus.
@@ -153,8 +153,8 @@ no radio communication has been implemented.**
 - Simulated detection: almost invisible resting nodes, a bright echo on sweep passage, an expanding ring and gradual fading.
 - Minimal terminal styling: four status lines, dots and fine separators, without a boxed technical panel.
 - Sweep pauses outside Home and resumes without a time jump; it never represents real radio measurements.
-- Map page: full-page dark tactical map, several basemaps on microSD (PNG, JPEG, BIN, `layer.json`), background loading, lower-zoom fallback, separate temporary cache, Options > Carte; CARTO Dark Matter and Geoapify online (personal key, cache, Geoapify areas), Wi-Fi and checked Internet access; see `docs/MAPS.md`.
-- **Network section inside Settings**, with radio/MeshCore/LoRa features clearly marked unavailable.
+- Map page: full-page dark tactical map, several basemaps on microSD (PNG, JPEG, BIN, `layer.json`), background loading, lower-zoom fallback, separate temporary cache, Options > Système > Carte; CARTO Dark Matter and Geoapify online (personal key, cache, Geoapify areas), Wi-Fi and checked Internet access; see `docs/MAPS.md`.
+- **Options** in three families: **Affichage et verrouillage** (violet or night-vision theme, sound, AZERTY/QWERTY/QWERTZ keyboard, language, 12/24 h clock and time zone, backlight, sleep and lock), **Système** (Mesh profile, MeshCore LoRa radio, auto-add and removal of inactive contacts, Wi-Fi, Bluetooth keyboard and mouse, GPS and fixed position, map, backups and logs on microSD) and **Mise à jour** (simulated check, GitHub Releases in phase 2).
 - Numbered markers and purple selection in the bottom navigation bar.
 - `#0B0B10` background, `#A855F7` accent and a minimal archaeofuturist style.
 - **Oxanium SemiBold** headings; **Rajdhani Regular/Medium** text and menus.

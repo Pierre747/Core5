@@ -23,7 +23,7 @@ nécessaire pour utiliser la carte.
 | Cache temporaire séparé, expiration, taille maximale | 1 | simulateur |
 | Retrait ou insertion de la microSD, tuiles corrompues | 1 | simulateur (Tab5 : détection de carte à brancher) |
 | Téléchargement de zone reprenable, quota journalier | 1 (moteur) / 2 (réseau) | simulateur, avec un faux serveur |
-| Options > Carte | 1 | simulateur (1280 × 720 et 320 × 480) |
+| Options > Système > Carte | 1 | simulateur (1280 × 720 et 320 × 480) |
 | Saisie, masquage, suppression des clés | 1 | simulateur (mémoire vive) |
 | Client HTTPS, téléchargement CARTO et Geoapify, cache, vérification réelle des clés | 2 | voir *Validation de la phase 2* |
 | Gestionnaire Wi-Fi, accès Internet, barre d'état | 2 | voir *Validation de la phase 2* |
@@ -55,7 +55,7 @@ nécessaire pour utiliser la carte.
   `core5-demo`. « Core5-Atelier » est mémorisé au démarrage, donc le
   simulateur s'y connecte tout seul. L'accès à Internet, lui, est vérifié
   pour de vrai.
-- Pour voir une vraie carte : Options > Carte > Clés API, saisir la clé
+- Pour voir une vraie carte : Options > Système > Carte > Clés API, saisir la clé
   CARTO ou Geoapify, choisir le fond, puis ouvrir la page Carte.
 - Une clé CARTO limitée à certains sites web renvoie 403 (« Accès
   restreint ») : crée une clé sans restriction de site.
@@ -86,7 +86,7 @@ nécessaire pour utiliser la carte.
   les cartes permanentes restent affichés ; le GPS et MeshCore ne dépendent
   pas du réseau.
 
-**Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Wi-Fi) :
+**Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Système > Wi-Fi) :
 - Interrupteur, recherche des réseaux (les plus forts en premier),
   connexion aux réseaux ouverts et WPA2 (8 à 63 caractères).
 - Mot de passe saisi au clavier CORE5 (ou collé), masqué, avec l’œil à droite du champ.
@@ -163,7 +163,7 @@ Jamais de carte vide sans explication, en une ligne discrète en bas à droite :
 | Pas d'accès Internet | « Connexion indisponible • aucune carte locale » |
 | Erreur du fournisseur | « <fond> : HTTP 503 » (le détail réel) |
 | Pause du fournisseur | « Geoapify en pause 8 s : HTTP 429 » |
-| Clé absente, invalide, restreinte, quota | « <fond> : clé API absente (Options > Carte) »… |
+| Clé absente, invalide, restreinte, quota | « <fond> : clé API absente (Options > Système > Carte) »… |
 | Tuiles illisibles | « <fond> : erreur de décodage des tuiles » |
 | Hors ligne strict | « Hors ligne strict • aucune carte locale » |
 | Fond local sans carte | « microSD absente • aucune carte locale » |
@@ -252,8 +252,8 @@ Le centre de départ est la **capitale du pays de la langue de l'interface**
 
 **D'où vient ta position** (`meshcore_map_position()`), par priorité :
 
-1. **GPS** : une position reçue du module, tant que **Options > Carte >
-   POSITION > GPS** est activé (activé par défaut). Sa première position
+1. **GPS** : une position reçue du module, tant que **Options > Système >
+   GPS** est activé (activé par défaut). Sa première position
    recentre la carte ; les suivantes déplacent le viseur sans bouger la vue.
 2. Sinon la **plus récente** de :
    - la **position fixe** saisie ou collée dans Options (coordonnées) ;
@@ -286,7 +286,7 @@ MeshCore est inchangée).
   main). Aucune connexion, aucun service extérieur. La fiche se ferme par ✕,
   Échap, un toucher à côté ou un changement d'onglet.
 
-**Options > Carte > POSITION** :
+**Options > Système > GPS** :
 - **GPS** : interrupteur. La note dit si une position est reçue.
 - **Position fixe** : **SAISIR / MODIFIER** ouvre l'éditeur (champ non
   sensible : copier-coller libre, Ctrl+V ou icône de collage). Accepté
@@ -350,7 +350,7 @@ Sources :
 
 ### Clés API
 
-Dans **Options > Carte > Clés API**, pour CARTO et pour Geoapify :
+Dans **Options > Système > Carte > Clés API**, pour CARTO et pour Geoapify :
 
 - **SAISIR** puis **MODIFIER** ouvrent un éditeur au clavier CORE5. Le
   champ est masqué ; l’œil à droite du champ le montre pendant la frappe.
@@ -469,7 +469,7 @@ Règles de lecture :
   (`EPSG:3857`), `minzoom`, `maxzoom`, `attribution`.
 - **Champs facultatifs** : `name`, `bounds` (ouest, sud, est, nord en
   degrés), `license`, `style`, `scheme` (seul `xyz` est accepté).
-- Un fichier refusé apparaît, grisé, dans Options > Carte avec la raison
+- Un fichier refusé apparaît, grisé, dans Options > Système > Carte avec la raison
   (« layer.json absent », « projection autre que EPSG:3857 »…).
 
 **Ordre de recherche d'une tuile** (jamais d'emprunt à un autre fond) :
@@ -554,7 +554,7 @@ Geoapify en phase 2 ; quota de 12 000 tuiles par jour) :
 | France entière | 2–12 | 36 510 | 0,5 Gio | 3 jours |
 | France entière | 2–14 | 575 655 | 7,7 Gio | 48 jours |
 
-Options > Carte affiche l'estimation de la zone choisie avant tout
+Options > Système > Carte affiche l'estimation de la zone choisie avant tout
 téléchargement.
 
 ### Préparer une carte sur ton ordinateur
@@ -580,7 +580,7 @@ téléchargement.
    Ajoute `--format bin` pour le premier format CORE5, ou
    `--minzoom` / `--maxzoom` pour limiter les zooms.
 3. **Copier** `core5/` à la racine de la microSD.
-4. Dans **Options > Carte**, choisir le fond. Insérée ou retirée, la carte
+4. Dans **Options > Système > Carte**, choisir le fond. Insérée ou retirée, la carte
    est relue toute seule.
 
 Le **Core5 Map Manager** (application de bureau, plus tard) fera tout cela
@@ -630,7 +630,7 @@ Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
 | Separate temporary cache, expiry, size budget | 1 | simulator |
 | Card removal or insertion, corrupt tiles | 1 | simulator (Tab5: card detect to wire) |
 | Resumable area download, daily quota | 1 (engine) / 2 (network) | simulator, fake server |
-| Options > Carte | 1 | simulator (1280 × 720 and 320 × 480) |
+| Options > Système > Carte | 1 | simulator (1280 × 720 and 320 × 480) |
 | Key entry, masking, deletion | 1 | simulator (RAM) |
 | HTTPS client, CARTO and Geoapify downloads, cache, real key checks | 2 | see *Phase 2 validation* |
 | Wi-Fi manager, Internet access, status bar | 2 | see *Phase 2 validation* |
@@ -660,7 +660,7 @@ Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
 - Wi-Fi is simulated: four pretend networks, demo password `core5-demo`.
   "Core5-Atelier" is remembered at start, so the simulator joins it by
   itself. Internet access itself is checked for real.
-- To see a real map: Options > Carte > Clés API, enter the CARTO or
+- To see a real map: Options > Système > Carte > Clés API, enter the CARTO or
   Geoapify key, pick the basemap, then open the Carte page.
 - A CARTO key limited to some websites answers 403 ("Accès restreint"):
   create a key without website restriction.
@@ -689,7 +689,7 @@ Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
   and permanent maps stay on screen; GPS and MeshCore do not depend on the
   network.
 
-**Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Wi-Fi):
+**Wi-Fi** (`src/app/meshcore_wifi.c`, Options > Système > Wi-Fi):
 - Switch, network scan (strongest first), joining open and WPA2 networks
   (8 to 63 characters).
 - Password typed on the CORE5 keyboard (or pasted), masked, with the eye on the right of the field.
@@ -821,7 +821,7 @@ in French) until the M003-V21 GPS or a position you enter takes over.
 
 **Where your position comes from** (`meshcore_map_position()`), by priority:
 
-1. **GPS**: a fix from the module, while **Options > Carte > POSITION > GPS**
+1. **GPS**: a fix from the module, while **Options > Système > GPS**
    is on (on by default). The first fix recentres the map; later ones move
    the reticle without moving the view.
 2. Otherwise the **latest** of:
@@ -851,7 +851,7 @@ device: **nothing is sent on the mesh** (MeshCore compatibility unchanged).
   position (hidden while the GPS leads). No connection, no outside service.
   ✕, Escape, a tap beside it or a page change closes it.
 
-**Options > Carte > POSITION**:
+**Options > Système > GPS**:
 - **GPS**: switch. The note says whether a fix is received.
 - **Fixed position**: **SAISIR / MODIFIER** opens the editor (not a
   sensitive field: copy and paste freely, Ctrl+V or the paste icon).
@@ -914,7 +914,7 @@ Sources:
 
 ### API keys
 
-In **Options > Carte > Clés API**, for CARTO and Geoapify:
+In **Options > Système > Carte > Clés API**, for CARTO and Geoapify:
 
 - **SAISIR**, then **MODIFIER**, open an editor with the CORE5 keyboard.
   The field is masked; the eye on the right of the field shows it while
@@ -1011,7 +1011,7 @@ Common rules:
   (`EPSG:3857`), `minzoom`, `maxzoom`, `attribution`.
 - **Optional fields**: `name`, `bounds` (west, south, east, north in
   degrees), `license`, `style`, `scheme` (only `xyz`).
-- A refused file is listed, greyed out, in Options > Carte with the reason.
+- A refused file is listed, greyed out, in Options > Système > Carte with the reason.
 
 **Tile lookup order** (never from another basemap):
 
@@ -1067,7 +1067,7 @@ count by four.
 156,543 m × cos(latitude) / 2^zoom. See the scale and volume tables in the
 French part: the numbers are the same. The size estimate (about 14 KiB per
 dark tile) is to be confirmed on real Geoapify tiles in phase 2.
-Options > Carte shows the estimate for the chosen area before any download.
+Options > Système > Carte shows the estimate for the chosen area before any download.
 
 ### Preparing a map on your computer
 
@@ -1083,7 +1083,7 @@ Options > Carte shows the estimate for the chosen area before any download.
    - fixes interlaced PNGs and progressive JPEGs;
    - writes `layer.json`.
 3. **Copy** `core5/` to the root of the microSD card.
-4. Pick the basemap in **Options > Carte**. Inserted or removed, the card is
+4. Pick the basemap in **Options > Système > Carte**. Inserted or removed, the card is
    read again by itself.
 
 The **Core5 Map Manager** (desktop app, later) will do all this in one

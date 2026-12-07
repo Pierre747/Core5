@@ -6,11 +6,13 @@
 #include "lvgl/lvgl.h"
 #include "app/meshcore_model.h"
 
-#define MESHCORE_STATUSBAR_CLOCK_SIZE 6U   /* "23:59" + NUL */
+#define MESHCORE_STATUSBAR_CLOCK_SIZE 10U  /* "23:59" or "11:59 PM" + NUL */
 #define MESHCORE_STATUSBAR_BATTERY_SIZE 8U /* "100 %" or "—" + NUL */
 
 /* "14:32", or "--:--" when the time is unknown. */
 void meshcore_statusbar_clock_text(const meshcore_device_status_t *device, char output[MESHCORE_STATUSBAR_CLOCK_SIZE]);
+/* 24-hour clock (default) or 12-hour with AM/PM (Options > Affichage). */
+void meshcore_statusbar_set_24h(bool twenty_four);
 /* "78 %", or "—" when the battery level is unknown. */
 void meshcore_statusbar_battery_text(const meshcore_device_status_t *device,
                                      char output[MESHCORE_STATUSBAR_BATTERY_SIZE]);

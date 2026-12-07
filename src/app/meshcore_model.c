@@ -1070,6 +1070,122 @@ bool meshcore_model_name_result(meshcore_model_t *m, bool stored)
     return true;
 }
 
+bool meshcore_model_request_radio(meshcore_model_t *m, const meshcore_radio_config_t *radio)
+{
+    if (!writable(m) || busy(m->radio_state) || !meshcore_model_radio_valid(radio))
+        return false;
+    m->radio_request = *radio;
+    m->radio_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_radio(meshcore_model_t *m, meshcore_radio_config_t *radio)
+{
+    if (!writable(m) || m->radio_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->radio_state = MESHCORE_ACTION_RUNNING;
+    if (radio != NULL)
+        *radio = m->radio_request;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_radio_result(meshcore_model_t *m, bool stored)
+{
+    if (!writable(m) || m->radio_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    if (stored) {
+        m->radio = m->radio_request;
+        m->has_radio = true;
+    }
+    m->radio_state = stored ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_radio_state(const meshcore_model_t *m)
+{
+    return m != NULL ? m->radio_state : MESHCORE_ACTION_IDLE;
+}
+
+static bool has_conversation(const meshcore_model_t *m, const uint8_t *key)
+{
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        const meshcore_conversation_t *c = &m->conversations[i];
+        if (c->type != MESHCORE_CONVERSATION_CHANNEL && memcmp(c->key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return true;
+    }
+    return false;
+}
+
+static bool purgeable(const meshcore_model_t *m, const meshcore_node_t *n, uint32_t age_ms, uint32_t now_ms)
+{
+    return !n->pending && (uint32_t)(now_ms - n->last_heard_ms) >= age_ms && !has_conversation(m, n->key);
+}
+
+size_t meshcore_model_purge_count(const meshcore_model_t *m, uint32_t age_ms, uint32_t now_ms)
+{
+    size_t n = 0;
+    for (size_t i = 0; m != NULL && i < m->node_count; ++i)
+        n += purgeable(m, &m->nodes[i], age_ms, now_ms) ? 1U : 0U;
+    return n;
+}
+
+bool meshcore_model_request_purge(meshcore_model_t *m, uint32_t age_ms, uint32_t now_ms)
+{
+    if (!writable(m) || busy(m->purge_state))
+        return false;
+    m->purge_count = 0;
+    for (size_t i = 0; i < m->node_count; ++i)
+        if (purgeable(m, &m->nodes[i], age_ms, now_ms))
+            memcpy(m->purge_keys[m->purge_count++], m->nodes[i].key, MESHCORE_MODEL_KEY_PREFIX);
+    if (m->purge_count == 0)
+        return false;
+    m->purge_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_purge(meshcore_model_t *m, uint8_t keys[][MESHCORE_MODEL_KEY_PREFIX], size_t max, size_t *count)
+{
+    if (!writable(m) || m->purge_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->purge_state = MESHCORE_ACTION_RUNNING;
+    size_t n = m->purge_count < max ? m->purge_count : max;
+    if (keys != NULL)
+        memcpy(keys, m->purge_keys, n * MESHCORE_MODEL_KEY_PREFIX);
+    if (count != NULL)
+        *count = keys != NULL ? n : m->purge_count;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_purge_result(meshcore_model_t *m, bool removed)
+{
+    if (!writable(m) || m->purge_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    m->purge_state = removed ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    for (size_t k = 0; removed && k < m->purge_count; ++k) {
+        size_t n = node_index(m, m->purge_keys[k]);
+        if (n >= m->node_count)
+            continue;
+        memmove(&m->nodes[n], &m->nodes[n + 1], (m->node_count - n - 1U) * sizeof(m->nodes[0]));
+        memmove(&m->heard_order[n], &m->heard_order[n + 1], (m->node_count - n - 1U) * sizeof(m->heard_order[0]));
+        --m->node_count;
+        memset(&m->nodes[m->node_count], 0, sizeof(m->nodes[0]));
+        m->heard_order[m->node_count] = 0;
+    }
+    m->purge_count = 0;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_purge_state(const meshcore_model_t *m)
+{
+    return m != NULL ? m->purge_state : MESHCORE_ACTION_IDLE;
+}
+
 bool meshcore_model_request_remove(meshcore_model_t *m, size_t conversation)
 {
     if (!writable(m) || busy(m->remove_state) || conversation >= m->conversation_count)

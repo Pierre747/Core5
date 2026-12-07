@@ -8,6 +8,7 @@
  * its LV_EVENT_INSERT filters (byte limit...) apply. Hide and enter are
  * reported to the owner. The state is freed with the keyboard. */
 #include "lvgl/lvgl.h"
+#include "app/meshcore_prefs.h"
 
 typedef enum { MESHCORE_KEYBOARD_TEXT, MESHCORE_KEYBOARD_HEX } meshcore_keyboard_layout_t;
 typedef enum { MESHCORE_KEYBOARD_HIDE, MESHCORE_KEYBOARD_ENTER } meshcore_keyboard_action_t;
@@ -21,6 +22,10 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
 void meshcore_keyboard_set_target(lv_obj_t *keyboard, lv_obj_t *textarea);
 lv_obj_t *meshcore_keyboard_target(lv_obj_t *keyboard);
 void meshcore_keyboard_set_layout(lv_obj_t *keyboard, meshcore_keyboard_layout_t layout);
+/* Letters of every CORE5 keyboard (AZERTY by default, QWERTY, QWERTZ),
+ * used from the next meshcore_keyboard_set_layout() of each keyboard. */
+void meshcore_keyboard_set_letters(meshcore_layout_t layout);
+meshcore_layout_t meshcore_keyboard_letters(void);
 /* Keyboard focus of its group for textarea (NULL: nothing). */
 void meshcore_keyboard_focus(lv_obj_t *textarea);
 #endif

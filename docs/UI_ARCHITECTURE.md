@@ -16,9 +16,41 @@ ou BLE n’est implémentée. La Carte et les fonctions matérielles sont indisp
 | `meshcore_map_acquire.c/.h` | Séquence d'acquisition tactique pendant l'arrivée des tuiles |
 | `meshcore_map_reticle.c/.h` | Viseur tactique de la position (verrouillage, pulsation, plaque) et carré de l'appui long |
 | `meshcore_map_draw.c/.h` | Petites primitives de dessin partagées par la séquence et le viseur |
-| `meshcore_settings.c/.h` | Section Réseau et quatre rubriques non interactives de préparation du module C6L |
+| `meshcore_settings.c/.h` | Options : trois familles (cartes du haut) et leurs sections |
+| `meshcore_form.c/.h` | Briques des sections d'Options : section, ligne, texte, bouton, interrupteur, curseur, pas à pas, confirmation en deux touchers |
+| `meshcore_device.c/.h` | Réglages CORE5 en vigueur (`meshcore_prefs`), enregistrés sur la microSD, et leurs effets : filtre de nuit, voile ou rétroéclairage, veille, verrouillage, Bluetooth |
+| `meshcore_device_settings.c/.h` | Sections Affichage et verrouillage, Bluetooth, Outils (sauvegardes, journaux), Mise à jour |
+| `meshcore_mesh_settings.c/.h` | Sections Radio LoRa (éditeur) et Contacts (ajout automatique, suppression des inactifs) |
 | `meshcore_ui_common.c/.h` | Création contrôlée des surfaces, panneaux et libellés |
 | `meshcore_typography.c/.h` | Sélection centralisée des polices existantes, sans nouvelle ressource |
+
+### Options
+
+Les trois cartes du haut sont les familles ; un toucher en montre une seule,
+depuis son début (la famille reste choisie d'un onglet à l'autre) :
+
+- **AFFICHAGE ET VERROUILLAGE** (valeur : rétroéclairage) : thème (violet ou
+  vision nocturne, un filtre rouge `LV_BLEND_MODE_MULTIPLY` sur la couche
+  système), son, clavier AZERTY / QWERTY / QWERTZ (tous les claviers créés
+  ensuite), langue, horloge 24 h ou 12 h, fuseau, heure automatique ou
+  manuelle, rétroéclairage 10 à 100 %, veille et verrouillage après un temps
+  sans toucher (`lv_display_get_inactive_time`). Veille : écran noir, le
+  premier toucher réveille sans rien déclencher ; verrouillage : deux touchers
+  en moins de 450 ms.
+- **SYSTÈME** (valeur : liaisons Wi-Fi, Bluetooth, GPS) : Profil Mesh, Radio
+  LoRa, Contacts, Wi-Fi, Bluetooth (clavier et souris BLE HID), GPS et
+  position fixe, Carte, Outils, Sauvegardes, Journaux.
+- **MISE À JOUR** (valeur : version) : version installée, recherche simulée ;
+  les Releases GitHub et l'OTA arrivent à l'étape 2.
+
+Les réglages vont dans `core5/config/prefs.txt` (`clé=valeur`), les
+sauvegardes dans `core5/backup/core5-sauvegarde-NNN.txt`, les journaux dans
+`core5/logs/core5-journal-NNN.txt`. Ni sauvegarde ni journal ne contient de
+clé API, de mot de passe Wi-Fi ou de clé de canal : `meshcore_logbook` efface
+la valeur de `key=`, `apikey=`, `password=`, `psk=`, `secret=` et `token=`
+dans chaque ligne. Les actions qui effacent ou envoient à la radio
+(RÉINITIALISER, RESTAURER, APPLIQUER, SUPPRIMER) demandent **CONFIRMER**
+dans les 4 s.
 
 La navigation est **Accueil / Messages / Contacts / Carte / Réglages**.
 `MESHCORE_TAB_MAP` remplace `MESHCORE_TAB_NETWORK`, sans alias obsolète.

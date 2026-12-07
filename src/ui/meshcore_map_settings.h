@@ -6,9 +6,6 @@
  * - FOND DE CARTE: the basemaps of meshcore_map_basemaps(); a refused
  *   layer.json is listed, disabled, with its reason.
  * - CONNEXION: indicator; "hors ligne strict" forbids every Internet request.
- * - POSITION: GPS on or off; fixed position typed or pasted as
- *   coordinates (no connection needed); what the map does with a touch and
- *   a long press.
  * - CLÉS API (CARTO, Geoapify): SAISIR / MODIFIER opens an editor (masked
  *   field, AFFICHER while typing, CORE5 keyboard); a saved key shows its
  *   last four characters, AFFICHER shows it whole for 10 s, SUPPRIMER asks
@@ -37,6 +34,11 @@ lv_obj_t *meshcore_map_settings_create(lv_obj_t *column, lv_obj_t *workspace);
 /* Summary of the section (basemap, indicator, cache). */
 void meshcore_map_settings_update(lv_obj_t *section);
 bool meshcore_map_settings_open(lv_obj_t *section);
+/* The GPS section of Options > Système, in column (once): GPS on or off,
+ * fixed position typed or pasted as coordinates (no connection needed),
+ * what the map does with a touch and a long press. Its editor is the
+ * sheet's. Returns the section or NULL. */
+lv_obj_t *meshcore_map_settings_gps(lv_obj_t *section, lv_obj_t *column);
 void meshcore_map_settings_dismiss(lv_obj_t *section);
 
 #define MESHCORE_MAP_SETTINGS_ROWS 16

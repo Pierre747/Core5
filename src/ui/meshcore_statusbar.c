@@ -8,10 +8,17 @@
 #define SECONDARY 0xB4A7C8U
 #define LOW 0xFF7A8AU
 
+static bool clock_24h = true;
+
+void meshcore_statusbar_set_24h(bool twenty_four) { clock_24h = twenty_four; }
+
 void meshcore_statusbar_clock_text(const meshcore_device_status_t *d, char out[MESHCORE_STATUSBAR_CLOCK_SIZE])
 {
-    if (d != NULL && d->has_clock && d->hour < 24 && d->minute < 60)
+    if (d != NULL && d->has_clock && d->hour < 24 && d->minute < 60 && clock_24h)
         snprintf(out, MESHCORE_STATUSBAR_CLOCK_SIZE, "%02u:%02u", (unsigned int)d->hour, (unsigned int)d->minute);
+    else if (d != NULL && d->has_clock && d->hour < 24 && d->minute < 60)
+        snprintf(out, MESHCORE_STATUSBAR_CLOCK_SIZE, "%u:%02u %s", (unsigned int)(d->hour % 12U == 0 ? 12U : d->hour % 12U),
+                 (unsigned int)d->minute, d->hour < 12 ? "AM" : "PM");
     else
         snprintf(out, MESHCORE_STATUSBAR_CLOCK_SIZE, "--:--");
 }

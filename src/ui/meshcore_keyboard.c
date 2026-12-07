@@ -31,6 +31,39 @@ static const char *const map_upper[] = {
     "Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "\n",
     KEY_SHIFT, "W", "X", "C", "V", "B", "N", "É", "’", KEY_BACK, "\n",
     KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+/* QWERTY and QWERTZ: same rows and widths as AZERTY (é moves to the
+ * middle row, m to the bottom one). */
+static const char *const qwerty_lower[] = {
+    "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
+    "a", "s", "d", "f", "g", "h", "j", "k", "l", "é", "\n",
+    KEY_SHIFT, "z", "x", "c", "v", "b", "n", "m", "’", KEY_BACK, "\n",
+    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+static const char *const qwerty_upper[] = {
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
+    "A", "S", "D", "F", "G", "H", "J", "K", "L", "É", "\n",
+    KEY_SHIFT, "Z", "X", "C", "V", "B", "N", "M", "’", KEY_BACK, "\n",
+    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+static const char *const qwertz_lower[] = {
+    "q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "\n",
+    "a", "s", "d", "f", "g", "h", "j", "k", "l", "é", "\n",
+    KEY_SHIFT, "y", "x", "c", "v", "b", "n", "m", "’", KEY_BACK, "\n",
+    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+static const char *const qwertz_upper[] = {
+    "Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "\n",
+    "A", "S", "D", "F", "G", "H", "J", "K", "L", "É", "\n",
+    KEY_SHIFT, "Y", "X", "C", "V", "B", "N", "M", "’", KEY_BACK, "\n",
+    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+static meshcore_layout_t letters = MESHCORE_LAYOUT_AZERTY;
+
+static const char *const *lower_map(void)
+{
+    return letters == MESHCORE_LAYOUT_QWERTY ? qwerty_lower : letters == MESHCORE_LAYOUT_QWERTZ ? qwertz_lower : map_lower;
+}
+static const char *const *upper_map(void)
+{
+    return letters == MESHCORE_LAYOUT_QWERTY ? qwerty_upper : letters == MESHCORE_LAYOUT_QWERTZ ? qwertz_upper : map_upper;
+}
+
 static const char *const map_digits[] = {
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
     "à", "â", "ç", "è", "ê", "ë", "î", "ï", "ô", "ù", "\n",
@@ -132,8 +165,8 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
     k->user_data = user_data;
     /* Keys are handled here: one-shot capital, layouts, hide and enter. */
     lv_obj_remove_event_cb(kb, lv_keyboard_def_event_cb);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, map_lower, ctrl_letters);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_2, map_upper, ctrl_letters);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, lower_map(), ctrl_letters);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_2, upper_map(), ctrl_letters);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_3, map_digits, ctrl_digits);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_4, map_hex, ctrl_hex);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
@@ -195,5 +228,15 @@ void meshcore_keyboard_set_layout(lv_obj_t *keyboard, meshcore_keyboard_layout_t
         return;
     k->layout = layout;
     k->upper = false;
+    /* The letters of Options > Affichage, taken each time a keyboard opens. */
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_USER_1, lower_map(), ctrl_letters);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_USER_2, upper_map(), ctrl_letters);
     lv_keyboard_set_mode(keyboard, layout == MESHCORE_KEYBOARD_HEX ? LV_KEYBOARD_MODE_USER_4 : LV_KEYBOARD_MODE_USER_1);
 }
+
+void meshcore_keyboard_set_letters(meshcore_layout_t layout)
+{
+    letters = (unsigned int)layout < MESHCORE_LAYOUT_COUNT ? layout : MESHCORE_LAYOUT_AZERTY;
+}
+
+meshcore_layout_t meshcore_keyboard_letters(void) { return letters; }

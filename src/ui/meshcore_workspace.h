@@ -23,6 +23,8 @@ bool meshcore_workspace_is_staged(lv_obj_t *workspace);
 lv_obj_t *meshcore_workspace_card(lv_obj_t *workspace, unsigned int index);
 /* Highlights one card (-1 for none), as a selected filter. */
 void meshcore_workspace_set_card_selected(lv_obj_t *workspace, int index);
+/* Value (11 bytes at most) and unit (NULL: unchanged) of a card. */
+void meshcore_workspace_set_card_value(lv_obj_t *workspace, unsigned int index, const char *value, const char *unit);
 int meshcore_workspace_card_selected(lv_obj_t *workspace);
 void meshcore_workspace_set_active(lv_obj_t *workspace, bool active);
 void meshcore_workspace_replay(lv_obj_t *workspace);
