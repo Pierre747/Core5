@@ -17,6 +17,7 @@ ou BLE n’est implémentée. La Carte et les fonctions matérielles sont indisp
 | `meshcore_map_reticle.c/.h` | Viseur tactique de la position (verrouillage, pulsation, plaque) et carré de l'appui long |
 | `meshcore_map_draw.c/.h` | Petites primitives de dessin partagées par la séquence et le viseur |
 | `meshcore_settings.c/.h` | Options : trois familles (cartes du haut) et leurs sections |
+| `meshcore_options_icons.c/.h` | Icônes des trois familles d'Options, en traits, à toute taille |
 | `meshcore_form.c/.h` | Briques des sections d'Options : section, ligne, texte, bouton, interrupteur, curseur, pas à pas, confirmation en deux touchers |
 | `meshcore_device.c/.h` | Réglages CORE5 en vigueur (`meshcore_prefs`), enregistrés sur la microSD, et leurs effets : filtre de nuit, voile ou rétroéclairage, veille, verrouillage, Bluetooth |
 | `meshcore_device_settings.c/.h` | Sections Affichage et verrouillage, Bluetooth, Outils (sauvegardes, journaux), Mise à jour |
@@ -26,10 +27,15 @@ ou BLE n’est implémentée. La Carte et les fonctions matérielles sont indisp
 
 ### Options
 
-Les trois cartes du haut sont les familles ; un toucher en montre une seule,
-depuis son début (la famille reste choisie d'un onglet à l'autre) :
+Les trois tuiles du haut sont les familles : une icône dessinée
+(`meshcore_options_icons.c` : écran et cadenas, engrenage, flèche circulaire)
+et un nom, sans valeur (ÉCRAN, SYSTÈME, MISE À JOUR en 320 × 480). Un toucher
+montre une famille seule, depuis son début ; sa tuile se remplit de violet
+avec un bord clair. Sous les tuiles, un bandeau fixe (il ne défile pas avec la
+liste) répète l'icône, le nom et le contenu de la famille, avec une pointe
+sous sa tuile. La famille reste choisie d'un onglet à l'autre.
 
-- **AFFICHAGE ET VERROUILLAGE** (valeur : rétroéclairage) : thème (violet ou
+- **AFFICHAGE ET VERROUILLAGE** : thème (violet ou
   vision nocturne, un filtre rouge `LV_BLEND_MODE_MULTIPLY` sur la couche
   système), son, clavier AZERTY / QWERTY / QWERTZ (tous les claviers créés
   ensuite), langue, horloge 24 h ou 12 h, fuseau, heure automatique ou
@@ -37,10 +43,10 @@ depuis son début (la famille reste choisie d'un onglet à l'autre) :
   sans toucher (`lv_display_get_inactive_time`). Veille : écran noir, le
   premier toucher réveille sans rien déclencher ; verrouillage : deux touchers
   en moins de 450 ms.
-- **SYSTÈME** (valeur : liaisons Wi-Fi, Bluetooth, GPS) : Profil Mesh, Radio
+- **SYSTÈME** : Profil Mesh, Radio
   LoRa, Contacts, Wi-Fi, Bluetooth (clavier et souris BLE HID), GPS et
   position fixe, Carte, Outils, Sauvegardes, Journaux.
-- **MISE À JOUR** (valeur : version) : version installée, recherche simulée ;
+- **MISE À JOUR** : version installée, recherche simulée ;
   les Releases GitHub et l'OTA arrivent à l'étape 2.
 
 Les réglages vont dans `core5/config/prefs.txt` (`clé=valeur`), les

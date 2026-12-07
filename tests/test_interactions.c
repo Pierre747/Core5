@@ -950,6 +950,9 @@ static void test_families(void)
         CHECK(meshcore_workspace_card_selected(ws) == (int)order[i]);
         for (unsigned int f = 0; f < 3; ++f)
             CHECK(lv_obj_is_hidden(snap.families[f]) == (f != order[i]));
+        static const char *const titles[] = {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"};
+        CHECK(strcmp(snap.band_title, titles[order[i]]) == 0 && snap.band_summary[0] != '\0');
+        CHECK(!lv_obj_is_hidden(snap.band));
         frame = scroller(ws);
         CHECK(frame == NULL || lv_obj_get_scroll_y(frame) == 0);
         check_page_shown(MESHCORE_TAB_SETTINGS);

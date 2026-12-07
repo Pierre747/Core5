@@ -1,4 +1,5 @@
 #include "meshcore_settings.h"
+#include "meshcore_options_icons.h"
 #include "app/meshcore_version.h"
 #include "meshcore_device.h"
 #include "meshcore_device_settings.h"
@@ -21,6 +22,7 @@ typedef struct {
     lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *key, *map, *wifi;
     lv_obj_t *family[FAMILIES]; /* Affichage et verrouillage, Système, Mise à jour */
     lv_obj_t *display, *mesh, *bluetooth, *gps, *tools, *update;
+    lv_obj_t *band, *band_title, *band_summary; /* fixed over the list */
     unsigned int shown;
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
     meshcore_model_t *model; /* borrowed */
@@ -363,6 +365,70 @@ static bool build_identity(settings_t *s, lv_obj_t *column, const lv_font_t *sma
 
 /* ---- Families ------------------------------------------------------------------------- */
 
+static const char *const family_titles[FAMILIES] = {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"};
+static const char *const family_summaries[FAMILIES] = {
+    "thème, son, clavier, langue, heure, rétroéclairage, veille",
+    "profil Mesh, radio, contacts, Wi-Fi, Bluetooth, GPS, carte, outils",
+    "version installée, nouvelles versions"};
+
+static int32_t notch(const settings_t *s) { return s->compact ? 6 : 8; }
+
+/* The band's top line, with a notch under the tile of the family shown, and
+ * the family's icon. */
+static void draw_band(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (layer == NULL || s->workspace == NULL)
+        return;
+    lv_area_t a, t;
+    lv_obj_get_coords(s->band, &a);
+    int32_t n = notch(s), y = a.y1 + n, cx = (a.x1 + a.x2) / 2;
+    lv_obj_t *tile = meshcore_workspace_card(s->workspace, s->shown);
+    if (tile != NULL) {
+        lv_obj_get_coords(tile, &t);
+        cx = LV_CLAMP(a.x1 + n, (t.x1 + t.x2) / 2, a.x2 - n);
+    }
+    lv_draw_line_dsc_t d;
+    lv_draw_line_dsc_init(&d);
+    d.color = lv_color_hex(0xC99AFF);
+    d.width = 1;
+    const lv_point_t pts[5] = {{a.x1, y}, {cx - n, y}, {cx, a.y1}, {cx + n, y}, {a.x2, y}};
+    for (int i = 0; i < 4; ++i) {
+        d.p1.x = pts[i].x;
+        d.p1.y = pts[i].y;
+        d.p2.x = pts[i + 1].x;
+        d.p2.y = pts[i + 1].y;
+        lv_draw_line(layer, &d);
+    }
+    int32_t size = s->compact ? 14 : 20;
+    meshcore_options_icon_draw(layer, (meshcore_options_icon_t)s->shown, a.x1 + (s->compact ? 9 : 14),
+                               (y + a.y2) / 2 + 1, size, 2, 0xD9C4FF);
+}
+
+static bool build_band(settings_t *s, lv_obj_t *body)
+{
+    bool c = s->compact;
+    s->band = meshcore_ui_panel(body);
+    s->band_title = s->band ? text(s->band, family_titles[0], c ? meshcore_typography_micro() : meshcore_typography_mono(),
+                                   0xD9C4FF)
+                            : NULL;
+    s->band_summary = s->band_title ? text(s->band, family_summaries[0], meshcore_typography_micro(), 0x81758E) : NULL;
+    if (s->band_summary == NULL || lv_obj_add_event_cb(s->band, draw_band, LV_EVENT_DRAW_POST, s) == NULL)
+        return false;
+    lv_obj_set_size(s->band, lv_pct(100), c ? 28 : 40);
+    lv_obj_set_flex_flow(s->band, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(s->band, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_top(s->band, notch(s) + 1, 0);
+    lv_obj_set_style_pad_left(s->band, c ? 20 : 32, 0);
+    lv_obj_set_style_pad_column(s->band, c ? 6 : 14, 0);
+    lv_obj_set_style_text_letter_space(s->band_title, c ? 1 : 3, 0);
+    lv_label_set_long_mode(s->band_summary, LV_LABEL_LONG_MODE_DOTS); /* one line, "…" when narrow */
+    lv_obj_set_size(s->band_summary, 1, lv_font_get_line_height(meshcore_typography_micro()));
+    lv_obj_set_flex_grow(s->band_summary, 1);
+    return true;
+}
+
 static lv_obj_t *family(settings_t *s)
 {
     lv_obj_t *f = lv_obj_create(s->frame);
@@ -384,6 +450,9 @@ static void show_family(settings_t *s, unsigned int index)
     for (unsigned int i = 0; i < FAMILIES; ++i)
         lv_obj_set_hidden(s->family[i], i != index);
     meshcore_workspace_set_card_selected(s->workspace, (int)index);
+    lv_label_set_text_static(s->band_title, family_titles[index]);
+    lv_label_set_text_static(s->band_summary, family_summaries[index]);
+    lv_obj_invalidate(s->band); /* the notch and the icon */
     lv_obj_scroll_to_y(s->frame, 0, LV_ANIM_OFF);
     meshcore_settings_update(s->frame);
 }
@@ -395,21 +464,6 @@ static void card_clicked(lv_event_t *e)
     for (unsigned int i = 0; i < FAMILIES; ++i)
         if (meshcore_workspace_card(s->workspace, i) == card)
             show_family(s, i);
-}
-
-/* Card values: backlight, links on, version. */
-static void refresh_cards(settings_t *s)
-{
-    const meshcore_prefs_t *p = meshcore_device_prefs();
-    char v[12];
-    snprintf(v, sizeof(v), "%u", p->backlight);
-    meshcore_workspace_set_card_value(s->workspace, 0, v, "%");
-    const meshcore_device_status_t *d = s->model ? meshcore_model_device(s->model) : NULL;
-    unsigned int links = (d != NULL && d->wifi == MESHCORE_WIFI_CONNECTED ? 1U : 0U) + (p->bluetooth ? 1U : 0U) +
-                         (meshcore_map_config()->gps_enabled ? 1U : 0U);
-    snprintf(v, sizeof(v), "%u/3", links);
-    meshcore_workspace_set_card_value(s->workspace, 1, v, links == 1 ? "liaison" : "liaisons");
-    meshcore_workspace_set_card_value(s->workspace, 2, MESHCORE_CORE5_VERSION, "à jour");
 }
 
 static void workspace_deleted(lv_event_t *e)
@@ -435,11 +489,17 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
     s->workspace = workspace;
     s->compact = meshcore_ui_compact(workspace);
     const lv_font_t *small = s->compact ? meshcore_typography_micro() : meshcore_typography_mono();
+    /* The band stays put over the list, which scrolls under it. */
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(body, s->compact ? 2 : 6, 0);
+    if (!build_band(s, body))
+        goto fail;
     s->frame = meshcore_ui_panel(body);
     if (s->frame == NULL)
         goto fail;
     lv_obj_set_user_data(s->frame, s);
-    lv_obj_set_size(s->frame, lv_pct(100), lv_pct(100));
+    lv_obj_set_width(s->frame, lv_pct(100));
+    lv_obj_set_flex_grow(s->frame, 1);
     lv_obj_set_style_pad_all(s->frame, s->compact ? 4 : 12, 0);
     lv_obj_set_style_pad_row(s->frame, s->compact ? 3 : 10, 0);
     lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
@@ -542,7 +602,6 @@ void meshcore_settings_update(lv_obj_t *settings)
     meshcore_device_settings_update(s->bluetooth);
     meshcore_device_settings_update(s->tools);
     meshcore_device_settings_update(s->update);
-    refresh_cards(s);
 }
 
 void meshcore_settings_dismiss(lv_obj_t *settings)
@@ -618,6 +677,9 @@ bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t
     out->cancel = s->cancel;
     out->advertise = s->advertise;
     out->family = s->shown;
+    out->band = s->band;
+    snprintf(out->band_title, sizeof(out->band_title), "%s", lv_label_get_text(s->band_title));
+    snprintf(out->band_summary, sizeof(out->band_summary), "%s", lv_label_get_text(s->band_summary));
     for (unsigned int i = 0; i < FAMILIES; ++i)
         out->families[i] = s->family[i];
     return true;

@@ -58,6 +58,8 @@ typedef struct {
     lv_obj_t *edit, *field, *save, *cancel, *advertise; /* for tests */
     unsigned int family;                                 /* shown */
     lv_obj_t *families[3];
+    lv_obj_t *band;                                      /* over the list: where you are */
+    char band_title[48], band_summary[96];
 } meshcore_settings_snapshot_t;
 bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t *output);
 #endif

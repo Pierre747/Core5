@@ -350,6 +350,18 @@ body {display:flex;align-items:center;justify-content:center;min-height:100vh;pa
 .optsec input[type=range]{accent-color:#a855f7;width:22cqw}
 .optsec .sub{font-size:.75cqw;letter-spacing:.2em;color:#9d8cbd}
 .optsec .ok{color:#7fe0b0}
+/* Options tiles (meshcore_options_icons.c): an icon and a name, the family shown filled. */
+.metric.tile{align-items:center;justify-content:center;gap:.8cqw;padding:1cqw;color:#8f82a9}
+.metric.tile svg{width:3.1cqw;height:3.1cqw;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.metric.tile .label{color:inherit;text-align:center;order:2}.metric.tile svg{order:1}
+.metric.tile.selected{background:linear-gradient(180deg,#4a2a80,#2a1650);border:2px solid #c99aff;color:#f0e8ff;box-shadow:none}
+.metric.tile.selected .label{color:#f0e8ff}
+.optband{position:absolute;left:0;right:0;top:0;height:3.2cqw;display:flex;align-items:center;gap:1cqw;padding:.7cqw 0 0 .3cqw;color:#d9c4ff}
+.optband:before{content:"";position:absolute;left:0;right:0;top:.6cqw;border-top:1px solid #c99aff}
+.optband:after{content:"";position:absolute;top:.15cqw;left:var(--nx,50%);width:.9cqw;height:.9cqw;transform:translateX(-50%) rotate(45deg);background:#080811;border-left:1px solid #c99aff;border-top:1px solid #c99aff}
+.optband svg{width:1.5cqw;height:1.5cqw;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.optband b{font:500 1cqw "JetBrains Mono",monospace;letter-spacing:.3em;font-weight:500;white-space:nowrap}
+.optband span{font-size:.8cqw;color:#81758e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .radioed{border:1px solid #7b4fd0;border-radius:12px;background:#120c1e;padding:1cqw;display:flex;flex-direction:column;gap:.6cqw}
 .radioed input{width:11cqw;height:3cqw;border-radius:8px;border:1px solid #b58cf0;background:#0e0a18;color:#f0e8ff;padding:0 1cqw;font:1.1cqw 'JetBrains Mono',monospace}
 /* Display effects (src/ui/meshcore_device.c): veil, night filter, lock and sleep screens. */
@@ -1930,15 +1942,19 @@ const stepOf = (steps, v, d) => steps[Math.max(0, Math.min(steps.length - 1, ste
 const mhzText = hz => (hz / 1e6).toFixed(3).replace('.', ',');
 const bwText = hz => String(hz / 1000).replace('.', ',');
 const radioLine = r => `${mhzText(r.f)} MHz • ${bwText(r.bw)} kHz • SF${r.sf} • CR 4/${r.cr} • ${r.p} dBm`;
-function optionCards() {
-  const links = (WIFI.on && WIFI.link === 'connected' ? 1 : 0) + (BTS.paired.some(d => d.state === 'connecté') ? 1 : 0) + (MAPCFG.gps ? 1 : 0);
-  return [['AFFICHAGE ET VERROUILLAGE', String(PREFS.backlight), '%'], ['SYSTÈME', `${links}/3`, 'liaisons'], ['MISE À JOUR', CORE5_VERSION, 'à jour']];
-}
+/* The family icons, as meshcore_options_icons.c: screen and padlock, gear, circular arrow. */
+const OPT_ICONS = [
+  '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="6" width="32" height="21" rx="3"/><path d="M14 33h12M20 27v6"/><rect x="15.5" y="15" width="9" height="7.5" rx="1.5"/><path d="M17.4 15v-2a2.6 2.6 0 0 1 5.2 0v2"/></svg>',
+  '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="5.5"/><circle cx="20" cy="20" r="11"/><path d="M31 20h5M27.8 27.8l3.5 3.5M20 31v5M12.2 27.8l-3.5 3.5M9 20H4M12.2 12.2 8.7 8.7M20 9V4M27.8 12.2l3.5-3.5"/></svg>',
+  '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M33 20a13 13 0 1 1-4-9.4"/><path d="M33 6v7h-7"/><path d="M20 13v12.5M15 20.5l5 5 5-5"/></svg>'];
+const FAMILY_TITLES = ['AFFICHAGE ET VERROUILLAGE', 'SYSTÈME', 'MISE À JOUR'];
+const FAMILY_SUMMARIES = ['thème, son, clavier, langue, heure, rétroéclairage, veille', 'profil Mesh, radio, contacts, Wi-Fi, Bluetooth, GPS, carte, outils', 'version installée, nouvelles versions'];
+function optionCards() { return FAMILY_TITLES.map(t => [t, '']); }
 function refreshOptionCards() {
   if (active !== 'options') return;
-  el('cards').querySelectorAll('.metric').forEach((m, i) => {
-    const [, v, u] = optionCards()[i]; m.querySelector('.num').innerHTML = `${v}<em>${u}</em>`; m.classList.toggle('selected', i === OPTFAM);
-  });
+  el('cards').querySelectorAll('.metric').forEach((m, i) => m.classList.toggle('selected', i === OPTFAM));
+  const band = el('lower').querySelector('.optband'), tile = el('cards').querySelectorAll('.metric')[OPTFAM];
+  if (band && tile) { const b = band.getBoundingClientRect(), t = tile.getBoundingClientRect(); band.style.setProperty('--nx', `${t.left + t.width / 2 - b.left}px`); }
 }
 function showFamily(i) { OPTFAM = i; RE.open = false; POSEDIT.open = false; renderOptions(); refreshOptionCards(); const o = el('lower').querySelector('.opts'); if (o) o.scrollTop = 0; }
 const sec = (title, body, id) => `<div class="optsec"${id ? ` id="${id}"` : ''}><h3>${title}</h3>${body}</div>`;
@@ -2025,7 +2041,8 @@ function renderOptions() {
   lower.className = 'bottom-grid single';
   const old = lower.querySelector('.opts'), keep = old ? old.scrollTop : 0;
   const field = el('reFreq'); if (field) RE.field = field.value;
-  lower.innerHTML = `<section class="module"><div class="opts">${[familyDisplay, familySystem, familyUpdate][OPTFAM]()}</div></section>`;
+  lower.innerHTML = `<section class="module"><div class="optband" id="optBand">${OPT_ICONS[OPTFAM]}<b>${FAMILY_TITLES[OPTFAM]}</b><span>${FAMILY_SUMMARIES[OPTFAM]}</span></div>` +
+    `<div class="opts" style="top:3.6cqw">${[familyDisplay, familySystem, familyUpdate][OPTFAM]()}</div></section>`;
   lower.querySelector('.opts').scrollTop = keep;
   el('optEdit')?.addEventListener('click', openNameSheet);
   el('optMap')?.addEventListener('click', openMapSheet);
@@ -3691,8 +3708,8 @@ function show(page) {
   const cards = el('cards');
   cards.style.setProperty('--count', cardsData.length);
   cards.innerHTML = cardsData.map(([label, value, unit], i) =>
-    `<div class="metric${d.centred ? ' centred' : ''}${d.list || d.contacts || d.options ? ' filter' : ''}${d.options && i === OPTFAM ? ' selected' : ''}" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
-    `<span class="num">${value}${unit ? `<em>${unit}</em>` : ''}</span><span class="corner">0${i + 1}</span><span class="sweep"></span></div>`).join('');
+    `<div class="metric${d.centred ? ' centred' : ''}${d.list || d.contacts || d.options ? ' filter' : ''}${d.options ? ' tile' : ''}${d.options && i === OPTFAM ? ' selected' : ''}" style="--delay:${(0.10 + 0.17 * i).toFixed(2)}s"><span class="label">${label}</span>` +
+    (d.options ? `${OPT_ICONS[i]}` : `<span class="num">${value}${unit ? `<em>${unit}</em>` : ''}</span><span class="corner">0${i + 1}</span>`) + `<span class="sweep"></span></div>`).join('');
   const lower = el('lower');
   if (page === 'home') {
     lower.className = 'bottom-grid';

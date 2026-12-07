@@ -1,4 +1,5 @@
 #include "meshcore_workspace.h"
+#include "meshcore_options_icons.h"
 #include "meshcore_radar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
@@ -13,6 +14,10 @@ typedef struct {
     const char *labels[MAX_CARDS];
     const char *values[MAX_CARDS]; /* initial text; radio cards follow the model */
     const char *units[MAX_CARDS];
+    /* Tiles (Options): an icon and a name per card, no value; the short
+     * names on 320 × 480. */
+    bool tiles;
+    const char *short_labels[MAX_CARDS];
 } page_t;
 /* The Home cards show the radio configuration from the model, which the
  * Options screen will set; "—" until it is known. */
@@ -21,23 +26,25 @@ static const page_t pages[] = {
      "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA", 4,
      {"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE", "BANDWIDTH"},
      {"—", "—", "—", "—"},
-     {"MHz", NULL, NULL, "kHz"}},
+     {"MHz", NULL, NULL, "kHz"}, false, {NULL}},
     {"02 / MESSAGES", "NETWORK / MESSAGES", "MESSAGES", "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED", 3,
      {"CHANNELS", "DM", "ROOMS"},
      {"—", "—", "—"},
-     {NULL, "non lus", NULL}},
+     {NULL, "non lus", NULL}, false, {NULL}},
     {"03 / CONTACTS", "NETWORK / CONTACTS", "CONTACTS", "MESH CONTACTS // SIMULATION // NO DEVICE CONNECTED", 3,
      {"CLIENTS", "RÉPÉTEURS", "ROOMS"},
      {"—", "—", "—"},
-     {NULL}},
+     {NULL}, false, {NULL}},
     {"04 / TOPOLOGY SYSTEM", "NETWORK / MAP", "CARTE", "DYNAMIC MESH TOPOLOGY // HYPOTHETICAL NODE DISPLAY", 3,
      {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
      {"MESH", "OFFLINE", "VECTOR"},
-     {NULL}},
+     {NULL}, false, {NULL}},
     {"05 / DEVICE CONTROL", "SYSTEM / SETTINGS", "OPTIONS", "DEVICE CONFIGURATION // DISPLAY, SYSTEM AND UPDATE", 3,
      {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"},
-     {"—", "—", "—"},
-     {"%", "liaisons", "à jour"}}};
+     {"", "", ""},
+     {NULL},
+     true,
+     {"ÉCRAN", "SYSTÈME", "MISE À JOUR"}}};
 #define RADIO_PAGE 0U
 #define MESSAGES_PAGE 1U
 #define CONTACTS_PAGE 2U
@@ -170,6 +177,13 @@ static void layout(workspace_t *s)
         box(s->cards[i], 0, 0, s->card_width, card_h);
         box(s->clips[i], 0, 0, s->card_width, card_h);
         lv_obj_t *lab = lv_obj_get_child(s->cards[i], 0), *val = lv_obj_get_child(s->cards[i], 1);
+        if (pages[s->page].tiles) { /* icon drawn above (draw_card), name centred under it */
+            lv_obj_set_width(lab, s->card_width - 8);
+            lv_obj_set_pos(lab, 4, card_h - (s->compact ? 20 : 31));
+            lv_obj_set_hidden(val, true);
+            lv_obj_set_hidden(lv_obj_get_child(s->cards[i], 2), true);
+            continue;
+        }
         lv_obj_set_pos(lab, s->compact ? 5 : 27, s->compact ? 8 : 24);
         lv_obj_set_width(lab, s->card_width - (s->compact ? 9 : 48));
         lv_obj_set_pos(val, s->compact ? 5 : 27, s->compact ? 46 : 33);
@@ -625,6 +639,11 @@ static void draw_card(lv_event_t *e)
     d.bg_grad.stops[1].frac = 255;
     lv_area_t line = {a.x1, a.y1, a.x1 + lv_area_get_width(&a) * 3 / 4, a.y1};
     lv_draw_rect(layer, &d, &line);
+    if (pages[s->page].tiles && i < MESHCORE_OPTIONS_ICON_COUNT) {
+        bool on = s->selected == (int)i;
+        meshcore_options_icon_draw(layer, (meshcore_options_icon_t)i, (a.x1 + a.x2) / 2, a.y1 + (s->compact ? 28 : 38),
+                                   s->compact ? 26 : 40, 2, on ? 0xF0E8FF : 0x8F82A9);
+    }
     uint32_t delay = 100 + 170 * i;
     if (s->elapsed > delay && s->elapsed < delay + 670) {
         uint32_t p = s->elapsed - delay;
@@ -741,8 +760,15 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
         lv_obj_set_style_bg_grad_stop(c, 255, 0);
         lv_obj_set_style_border_width(c, 1, 0);
         lv_obj_set_style_border_color(c, lv_color_hex(0x40334F), 0);
-        if (label(c, pages[page].labels[i], s->compact ? meshcore_typography_micro() : mono, 0x998DA9,
-                  s->compact ? 0 : 1) == NULL ||
+        bool tiles = pages[page].tiles;
+        const char *name = tiles && s->compact ? pages[page].short_labels[i] : pages[page].labels[i];
+        lv_obj_t *lab = label(c, name, s->compact ? meshcore_typography_micro() : mono, tiles ? 0x8F82A9 : 0x998DA9,
+                              s->compact ? 0 : 1);
+        if (lab != NULL && tiles) {
+            lv_obj_set_style_text_align(lab, LV_TEXT_ALIGN_CENTER, 0);
+            lv_label_set_long_mode(lab, LV_LABEL_LONG_MODE_CLIP);
+        }
+        if (lab == NULL ||
             label(c, pages[page].values[i],
                   s->compact ? meshcore_typography_navigation(320) : meshcore_typography_value(false),
                   0xE9DDFF, s->compact ? 0 : 2) == NULL ||
@@ -830,6 +856,15 @@ void meshcore_workspace_set_card_selected(lv_obj_t *root, int index)
             continue;
         bool on = changed[k] == index;
         lv_obj_t *card = s->cards[changed[k]];
+        if (pages[s->page].tiles) { /* filled violet, bright: where you are */
+            lv_obj_set_style_border_color(card, lv_color_hex(on ? 0xC99AFF : 0x40334F), 0);
+            lv_obj_set_style_border_width(card, on ? 2 : 1, 0);
+            lv_obj_set_style_bg_color(card, lv_color_hex(on ? 0x4A2A80 : 0x191123), 0);
+            lv_obj_set_style_bg_grad_color(card, lv_color_hex(on ? 0x2A1650 : 0x0A0A13), 0);
+            lv_obj_set_style_text_color(lv_obj_get_child(card, 0), lv_color_hex(on ? 0xF0E8FF : 0x8F82A9), 0);
+            lv_obj_invalidate(card); /* the icon's colour */
+            continue;
+        }
         lv_obj_set_style_border_color(card, lv_color_hex(on ? 0xB58CF0 : 0x40334F), 0);
         lv_obj_set_style_border_width(card, on ? 2 : 1, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(card, 0), lv_color_hex(on ? 0xD9C4FF : 0x998DA9), 0);

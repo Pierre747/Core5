@@ -94,7 +94,10 @@ static void check_navigation(int32_t width, int32_t height)
                 CHECK(find_text(page, "Connexion indisponible • aucune carte locale") != NULL);
             }
             if(selected == MESHCORE_TAB_SETTINGS) {
-                CHECK(find_text(page, "AFFICHAGE ET VERROUILLAGE") != NULL && find_text(page, "SYSTÈME") != NULL && find_text(page, "MISE À JOUR") != NULL);
+                CHECK(find_text(page, width < 640 ? "ÉCRAN" : "AFFICHAGE ET VERROUILLAGE") != NULL && find_text(page, "SYSTÈME") != NULL &&
+                      find_text(page, "MISE À JOUR") != NULL);
+                /* Tiles: an icon and a name, no value under it. */
+                CHECK(find_text(page, "liaisons") == NULL && find_text(page, "à jour") == NULL && find_text(page, "%") == NULL);
                 CHECK(find_text(page, "Profil Mesh") != NULL && find_text(page, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER") != NULL);
                 CHECK(find_text(page, "Thème") != NULL && find_text(page, "Radio LoRa (MeshCore)") != NULL);
                 CHECK(find_text(page, "À venir : configuration MeshCore, paramètres LoRa, informations de connexion.") == NULL);
