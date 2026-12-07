@@ -22,9 +22,17 @@ static struct {
 } commands[16];
 static unsigned int command_count;
 static SDL_Keycode shortcut; /* Ctrl held on this key: its text input is dropped */
+static meshcore_simulator_input_stats_t stats;
+
+void meshcore_simulator_input_stats(meshcore_simulator_input_stats_t *out)
+{
+    if (out != NULL)
+        *out = stats;
+}
 
 static void queue(meshcore_field_command_t command, bool extend)
 {
+    ++stats.commands_queued;
     if (command_count < sizeof(commands) / sizeof(commands[0])) {
         commands[command_count].command = command;
         commands[command_count].extend = extend;
@@ -159,6 +167,12 @@ int meshcore_simulator_input_filter(void *user, SDL_Event *event)
     }
     case SDL_KEYDOWN:
     case SDL_KEYUP:
+        if (event->type == SDL_KEYDOWN) {
+            ++stats.keys_seen;
+            stats.last_sym = event->key.keysym.sym;
+            stats.last_scancode = event->key.keysym.scancode;
+            stats.last_mod = event->key.keysym.mod;
+        }
         if (event->key.keysym.sym == SDLK_ESCAPE) {
             if (event->type == SDL_KEYDOWN && event->key.repeat == 0)
                 escape = true;
@@ -195,6 +209,7 @@ void meshcore_simulator_input_service(void)
         lv_obj_t *field = meshcore_field_focused();
         if (field != NULL)
             meshcore_field_command(field, commands[i].command, commands[i].extend);
+        ++*(field != NULL ? &stats.commands_applied : &stats.commands_unfocused);
     }
     command_count = 0;
     if (clipboard_changed) {

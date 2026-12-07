@@ -31,4 +31,16 @@ void meshcore_simulator_input_service(void);
  * (wheel, Escape, Tab, editing keys), 1 to let LVGL see it. */
 int meshcore_simulator_input_filter(void *user, SDL_Event *event);
 
+/* What the filter saw and did, for diagnostics (tests, bug reports). */
+typedef struct {
+    unsigned int keys_seen;           /* SDL_KEYDOWN reaching the filter */
+    SDL_Keycode last_sym;             /* of the last one */
+    SDL_Scancode last_scancode;
+    Uint16 last_mod;
+    unsigned int commands_queued;     /* editing commands (Ctrl+A...) */
+    unsigned int commands_applied;    /* given to a focused field */
+    unsigned int commands_unfocused;  /* dropped: no field focused */
+} meshcore_simulator_input_stats_t;
+void meshcore_simulator_input_stats(meshcore_simulator_input_stats_t *out);
+
 #endif

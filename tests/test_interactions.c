@@ -122,6 +122,36 @@ static void key_mod(SDL_Keycode code, Uint16 mod)
     pump(3);
 }
 
+/* When a shortcut did nothing: what the simulator's filter received, and
+ * whether giving it the same event directly works (then the SDL event
+ * path is what differs, e.g. SDL3 through sdl2-compat). */
+static void report_shortcut(const char *what, SDL_Keycode code, Uint16 mod, bool (*done)(void))
+{
+    meshcore_simulator_input_stats_t st;
+    meshcore_simulator_input_stats(&st);
+    SDL_version linked;
+    SDL_GetVersion(&linked);
+    fprintf(stderr, "%s did nothing [%s]. SDL %d.%d.%d (built with %d.%d.%d), video %s.\n", what, config, linked.major,
+            linked.minor, linked.patch, SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL,
+            SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?");
+    fprintf(stderr, "  filter: %u keys seen, last sym 0x%x scancode %d mod 0x%x; commands %u queued, %u applied, %u without focus\n",
+            st.keys_seen, (unsigned int)st.last_sym, (int)st.last_scancode, (unsigned int)st.last_mod, st.commands_queued,
+            st.commands_applied, st.commands_unfocused);
+    fprintf(stderr, "  sent: sym 0x%x scancode %d mod 0x%x\n", (unsigned int)code, (int)SDL_GetScancodeFromKey(code),
+            (unsigned int)mod);
+    SDL_Event e = {0};
+    e.type = SDL_KEYDOWN;
+    e.key.windowID = window;
+    e.key.state = SDL_PRESSED;
+    keysym(&e, code, mod);
+    meshcore_simulator_input_filter(NULL, &e);
+    e.type = SDL_KEYUP;
+    e.key.state = SDL_RELEASED;
+    meshcore_simulator_input_filter(NULL, &e);
+    pump(3);
+    fprintf(stderr, "  the same event given to the filter directly: %s\n", done() ? "works" : "does nothing either");
+}
+
 static void key(SDL_Keycode code)
 {
     SDL_Event e = {0};
@@ -663,6 +693,14 @@ static bool selected(lv_obj_t *field, uint32_t start, uint32_t end)
 
 static const char *text_of(lv_obj_t *field) { return lv_textarea_get_text(field); }
 
+static lv_obj_t *diag_field; /* the field report_shortcut() checks */
+static bool all_selected(void)
+{
+    uint32_t s = 0, t = 0;
+    return meshcore_field_selection(diag_field, &s, &t) && s == 0 && t == lv_textarea_get_cursor_pos(diag_field) &&
+           t > 0;
+}
+
 /* Every text field of the app goes through meshcore_field. */
 static void fields_in(lv_obj_t *root, unsigned int *all, unsigned int *sensitive)
 {
@@ -700,6 +738,9 @@ static void test_fields(void)
     CHECK(strcmp(text_of(name), "T5 Démo") == 0);
     uint32_t n = 7; /* characters, "é" counts one */
     key_mod(SDLK_a, KMOD_LCTRL);
+    diag_field = name;
+    if (!selected(name, 0, n))
+        report_shortcut("Ctrl+A", SDLK_a, KMOD_LCTRL, all_selected);
     CHECK(selected(name, 0, n));
     key_mod(SDLK_c, KMOD_LCTRL);
     CHECK(clipboard_is("T5 Démo"));
