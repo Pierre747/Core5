@@ -98,14 +98,23 @@ static void wheel(lv_point_t p, int notches)
     pump(3);
 }
 
+/* As a real keyboard: the key and its physical position. SDL3 (and SDL2
+ * through sdl2-compat, as on Arch and CachyOS) works the key out of the
+ * scancode, so an event without one would arrive as SDLK_UNKNOWN. */
+static void keysym(SDL_Event *e, SDL_Keycode code, Uint16 mod)
+{
+    e->key.keysym.sym = code;
+    e->key.keysym.scancode = SDL_GetScancodeFromKey(code);
+    e->key.keysym.mod = mod;
+}
+
 static void key_mod(SDL_Keycode code, Uint16 mod)
 {
     SDL_Event e = {0};
     e.type = SDL_KEYDOWN;
     e.key.windowID = window;
     e.key.state = SDL_PRESSED;
-    e.key.keysym.sym = code;
-    e.key.keysym.mod = mod;
+    keysym(&e, code, mod);
     push(&e);
     e.type = SDL_KEYUP;
     e.key.state = SDL_RELEASED;
@@ -119,7 +128,7 @@ static void key(SDL_Keycode code)
     e.type = SDL_KEYDOWN;
     e.key.windowID = window;
     e.key.state = SDL_PRESSED;
-    e.key.keysym.sym = code;
+    keysym(&e, code, KMOD_NONE);
     push(&e);
     e.type = SDL_KEYUP;
     e.key.state = SDL_RELEASED;
