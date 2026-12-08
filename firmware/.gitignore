@@ -1,0 +1,6 @@
+# ESP-IDF build output, local configuration and downloaded components
+/build/
+/sdkconfig
+/sdkconfig.old
+/managed_components/
+/dependencies.lock

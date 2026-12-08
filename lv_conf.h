@@ -12,6 +12,11 @@
  */
 
 /* clang-format off */
+/* CORE5 on the M5Stack Tab5 (ESP-IDF): this file with the device's changes,
+ * firmware/lv_conf_tab5.h. The simulator never takes this branch. */
+#if defined(ESP_PLATFORM) && !defined(MESHCORE_LV_CONF_BASE)
+#include "firmware/lv_conf_tab5.h"
+#else
 #if 1 /* Enable content */
 #ifndef LV_CONF_H
 #define LV_CONF_H
@@ -2596,3 +2601,4 @@
 #endif /*LV_CONF_H*/
 
 #endif /*End of "Content enable"*/
+#endif /* ESP_PLATFORM */

@@ -128,6 +128,34 @@ sur le M5Stack Tab5 avec le module M5Stack Unit C6L (SX1262 + ESP32-C6).
       flood relayé par les répéteurs ; « Dernière annonce » à jour.
 - [ ] Animations des boutons Discover / Advertise fluides, sans ralentir le reste.
 
+## Firmware bêta écran
+
+Construction et flash : [FIRMWARE_TAB5.md](FIRMWARE_TAB5.md). Vérifié ici :
+le firmware compile et se lie avec ESP-IDF v5.5.6 (sans avertissement dans le
+code de CORE5) ; **rien n’a encore tourné sur une vraie Tab5**.
+
+- [ ] Écran reconnu au démarrage (ILI9881C + GT911, ST7123 ou ST7121) et image
+      stable, dans le bon sens (rotation 90°, `ROTATION` dans
+      `firmware/main/tab5_display.c`), couleurs justes (RGB565).
+- [ ] Tactile aligné sur l’image dans les quatre coins (LVGL tourne les points).
+- [ ] Fluidité du rendu partiel avec rotation logicielle ; sinon passer à la
+      rotation par le PPA de l’ESP32-P4.
+- [ ] microSD montée (FAT32), réglages relus au redémarrage.
+- [ ] Pas de débordement de pile dans les fils de la carte (24 Kio par défaut,
+      `CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT`).
+
+## Module GPS (M5Stack GPS v2.1, M5-Bus)
+
+- [ ] Interrupteurs 2 et 7 sur ON ; 5 V du M5-Bus allumé (journal
+      « M5-Bus 5 V on ») ; trames reçues sur G7 à 115 200 bauds (« first bytes
+      from the GPS module »).
+- [ ] Options › Système › GPS : « cherche les satellites », puis position avec
+      nombre de satellites et HDOP ; la carte se recentre au premier fix.
+- [ ] Perte du fix (module masqué) dite après 5 s ; retour du fix repris.
+- [ ] Heure automatique : l’horloge prend l’heure UTC du GPS dans le fuseau.
+- [ ] Trames NMEA 4.1 réelles du module (talker GN, champs RMC/GGA) acceptées ;
+      compteurs de trames refusées faibles.
+
 ## Options
 
 - [ ] Rétroéclairage : brancher `meshcore_device_set_backlight_hook()` sur le

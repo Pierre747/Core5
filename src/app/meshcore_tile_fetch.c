@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <time.h>
 
 #ifndef MESHCORE_TILES_ALLOC
@@ -987,8 +988,12 @@ static void job_idle(meshcore_fetcher_t *f)
         pthread_mutex_unlock(&f->lock);
         if (!busy)
             return;
+#ifdef ESP_PLATFORM
+        usleep(2000); /* ESP-IDF has no nanosleep */
+#else
         struct timespec t = {0, 2000000};
         nanosleep(&t, NULL);
+#endif
     }
 }
 

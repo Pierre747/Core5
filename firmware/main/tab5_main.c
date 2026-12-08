@@ -1,0 +1,211 @@
+/* CORE5 on the M5Stack Tab5, "screen beta" (bêta écran).
+ *
+ * The same screens as the simulator (src/ui, src/app) on the real panel and
+ * touch, with the same simulated mesh data: no radio link yet (the Unit C6L
+ * comes in the next step), no Wi-Fi (the Tab5's ESP32-C6 neither). What is
+ * real: screen, touch, backlight, microSD (Options, backups, logs, map
+ * tiles already on the card), and the GPS module on the M5-Bus.
+ *
+ * Everything LVGL runs in this task (app_main); the GPS task only feeds the
+ * receiver, read by the screens through meshcore_gps_link. */
+#include "tab5_board.h"
+#include "tab5_display.h"
+#include "tab5_gps.h"
+#include "app/meshcore_keys.h"
+#include "app/meshcore_logbook.h"
+#include "app/meshcore_model.h"
+#include "app/meshcore_prefs.h"
+#include "app/meshcore_sim.h"
+#include "app/meshcore_storage.h"
+#include "app/meshcore_version.h"
+#include "ui/meshcore_device.h"
+#include "ui/meshcore_gps_link.h"
+#include "ui/meshcore_map.h"
+#include "ui/meshcore_navigation.h"
+#include "ui/meshcore_sim_driver.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_vfs_fat.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lvgl/lvgl.h"
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+#include <time.h>
+
+static const char *TAG = "core5";
+#define SD_MOUNT "/sdcard"
+#define VALID_EPOCH 1735689600LL /* 2025-01-01: before it, the clock was never set */
+
+static meshcore_sim_t *time_sim;
+static bool time_set; /* the system clock holds a real time */
+
+static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+
+static void log_line(lv_log_level_t level, const char *line)
+{
+    char clean[192];
+    size_t n = strlen(line);
+    if (n >= sizeof(clean))
+        n = sizeof(clean) - 1;
+    memcpy(clean, line, n);
+    while (n > 0 && (clean[n - 1] == '\n' || clean[n - 1] == '\r'))
+        --n;
+    clean[n] = '\0';
+    if (level >= LV_LOG_LEVEL_ERROR)
+        ESP_LOGE("lvgl", "%s", clean);
+    else
+        ESP_LOGW("lvgl", "%s", clean);
+    meshcore_logbook_add("lvgl", clean);
+}
+
+/* The status bar clock (the simulated device's) follows the system clock. */
+static void follow_clock(void)
+{
+    if (time_sim == NULL || !time_set)
+        return;
+    time_t now = time(NULL);
+    struct tm local;
+    if (localtime_r(&now, &local) != NULL)
+        meshcore_sim_set_wall_clock(time_sim, (uint16_t)(local.tm_hour * 60 + local.tm_min));
+}
+
+/* Options > Horloge et heure: the zone always; a time set by hand when the
+ * time is not automatic (then the GPS does not move it). */
+static void apply_time(bool automatic, const char *zone, int hour, int minute)
+{
+    if (zone != NULL && zone[0] != '\0') {
+        setenv("TZ", zone, 1);
+        tzset();
+    }
+    if (!automatic) {
+        time_t now = time(NULL);
+        struct tm local;
+        localtime_r(&now, &local);
+        if (!time_set) { /* a date as good as any: the GPS or the user gives a real one */
+            local.tm_year = 2026 - 1900;
+            local.tm_mon = 0;
+            local.tm_mday = 1;
+        }
+        local.tm_hour = hour;
+        local.tm_min = minute;
+        local.tm_sec = 0;
+        local.tm_isdst = -1;
+        struct timeval tv = {.tv_sec = mktime(&local), .tv_usec = 0};
+        settimeofday(&tv, NULL);
+        time_set = true;
+    }
+    follow_clock();
+}
+
+/* UTC from the GPS module, at most once a minute. */
+static void gps_time(int64_t epoch)
+{
+    if (epoch < VALID_EPOCH || !meshcore_device_prefs()->time_auto)
+        return;
+    struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
+    settimeofday(&tv, NULL);
+    if (!time_set)
+        ESP_LOGI(TAG, "time from the GPS module");
+    time_set = true;
+    follow_clock();
+}
+
+static void clock_tick(lv_timer_t *t)
+{
+    (void)t;
+    follow_clock();
+}
+
+static void backlight(unsigned int percent) { tab5_board_backlight(percent); }
+
+/* Free space on the microSD (FAT has no statvfs here). */
+static uint64_t card_free(const char *path)
+{
+    (void)path;
+    uint64_t total = 0, free_bytes = 0;
+    return esp_vfs_fat_info(SD_MOUNT, &total, &free_bytes) == ESP_OK ? free_bytes : 0;
+}
+
+static void halt(const char *why)
+{
+    ESP_LOGE(TAG, "%s", why);
+    for (;;)
+        vTaskDelay(pdMS_TO_TICKS(1000));
+}
+
+void app_main(void)
+{
+    ESP_LOGI(TAG, "CORE5 %s, bêta écran (données simulées)", MESHCORE_CORE5_VERSION);
+    if (tab5_board_init() != ESP_OK)
+        halt("board: I2C, I/O expanders or screen not found");
+    esp_lcd_panel_handle_t panel = NULL;
+    esp_lcd_touch_handle_t touch = NULL;
+    if (tab5_board_display(&panel) != ESP_OK)
+        halt("screen: the panel did not start");
+    if (tab5_board_touch(&touch) != ESP_OK) {
+        ESP_LOGW(TAG, "touch: not started, the screen will not answer fingers");
+        touch = NULL;
+    }
+    bool card = tab5_board_sdcard(SD_MOUNT) == ESP_OK;
+
+    lv_init();
+    lv_tick_set_cb(uptime_ms);
+    lv_log_register_print_cb(log_line);
+    meshcore_logbook_set_clock(uptime_ms);
+    lv_display_t *display = tab5_display_start(panel, touch);
+    if (display == NULL)
+        halt("LVGL: no memory for the display");
+
+    /* microSD: Options (core5/config/prefs.txt), backups, logs, map tiles. */
+    if (card)
+        meshcore_storage_set_free_hook(card_free);
+    meshcore_map_set_storage(card ? SD_MOUNT : NULL);
+    meshcore_device_set_storage(card ? SD_MOUNT : NULL);
+    meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
+    meshcore_device_attach(display);
+
+    /* API keys in RAM only for this beta (the encrypted NVS store comes with
+     * Wi-Fi), and no pretend answers to key checks: there is no network. */
+    static meshcore_keys_memory_t key_memory;
+    static meshcore_keys_t keys;
+    meshcore_key_backend_t ram = meshcore_keys_memory_backend(&key_memory);
+    meshcore_keys_init(&keys, &ram, false);
+    meshcore_map_set_keys(&keys);
+
+    lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
+    if (navigation == NULL)
+        halt("screens: not enough memory");
+
+    /* The mesh is simulated until the Unit C6L link exists. */
+    static meshcore_model_t model;
+    static meshcore_sim_t sim;
+    static meshcore_sim_driver_t driver;
+    meshcore_model_init(&model);
+    if (!meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 1) || !meshcore_sim_driver_start(&driver, &sim) ||
+        !meshcore_navigation_bind_model(navigation, &model))
+        halt("simulation: did not start");
+    time_sim = &sim;
+    meshcore_device_set_time_hook(apply_time);
+    lv_timer_create(clock_tick, 30000, NULL);
+
+    /* GPS module on the M5-Bus (5 V on since tab5_board_init). */
+    meshcore_gps_link_set_hint("Vérifie le module : interrupteurs 2 et 7 sur ON, Tab5 RX = G7, TX = G6, "
+                               "115 200 bauds, 5 V du M5-Bus.");
+    meshcore_gps_link_set_time_hook(gps_time);
+    if (tab5_gps_start() != ESP_OK)
+        ESP_LOGW(TAG, "GPS: serial port not started");
+    meshcore_gps_link_start();
+
+    lv_refr_now(display); /* a first frame before the light comes on */
+    tab5_board_backlight(meshcore_device_prefs()->backlight);
+    ESP_LOGI(TAG, "ready: %s, microSD %s", tab5_board_screen_name(), card ? "mounted" : "absent");
+
+    for (;;) {
+        uint32_t wait = lv_timer_handler();
+        if (wait == LV_NO_TIMER_READY || wait > 33)
+            wait = 33;
+        vTaskDelay(pdMS_TO_TICKS(wait > 0 ? wait : 1));
+    }
+}

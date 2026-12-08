@@ -54,7 +54,7 @@ lv_obj_t *meshcore_navigation_get_messages(lv_obj_t *navigation)
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
     return s ? s->messages : NULL;
 }
-static void sync(lv_obj_t *navigation);
+static void sync_pages(lv_obj_t *navigation);
 /* ABANDONNER on a page change: the typed text goes, the page changes. */
 static void leave_anyway(void *user)
 {
@@ -65,7 +65,7 @@ static void leave_anyway(void *user)
     meshcore_overlay_close_outside(s->pages[s->wanted]);
     meshcore_navigation_select(navigation, s->wanted);
 }
-static void sync(lv_obj_t *navigation)
+static void sync_pages(lv_obj_t *navigation)
 {
     navigation_t *s = lv_obj_get_user_data(navigation);
     if (!s)
@@ -173,7 +173,7 @@ static void nav_event(lv_event_t *e)
         lv_free(s);
     } else if (code == LV_EVENT_VALUE_CHANGED || code == LV_EVENT_LAYOUT_CHANGED ||
                code == LV_EVENT_SIZE_CHANGED)
-        sync(nav);
+        sync_pages(nav);
 }
 static void content_event(lv_event_t *e)
 {
@@ -182,7 +182,7 @@ static void content_event(lv_event_t *e)
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_SCROLL || code == LV_EVENT_SCROLL_BEGIN || code == LV_EVENT_SCROLL_END ||
         code == LV_EVENT_LAYOUT_CHANGED)
-        sync(lv_event_get_user_data(e));
+        sync_pages(lv_event_get_user_data(e));
 }
 bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *model)
 {
@@ -217,7 +217,7 @@ bool meshcore_navigation_select(lv_obj_t *navigation, unsigned int index)
     if (!navigation || index >= MESHCORE_TAB_COUNT)
         return false;
     lv_tabview_set_active(navigation, index, LV_ANIM_OFF);
-    sync(navigation);
+    sync_pages(navigation);
     return true;
 }
 static void surface(lv_obj_t *obj)
@@ -364,7 +364,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     }
     lv_tabview_set_active(nav, 0, LV_ANIM_OFF);
     lv_obj_update_layout(nav);
-    sync(nav);
+    sync_pages(nav);
     bubble_presses(nav);
     return nav;
 fail:

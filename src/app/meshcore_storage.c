@@ -5,7 +5,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/statvfs.h>
+#ifndef ESP_PLATFORM
+#include <sys/statvfs.h> /* ESP-IDF has none: the firmware sets the free-space hook */
+#endif
 #include <unistd.h>
 
 static meshcore_storage_free_hook_t free_hook;
@@ -53,10 +55,14 @@ uint64_t meshcore_storage_free_bytes(const char *path)
         return 0;
     if (free_hook != NULL)
         return free_hook(path);
+#ifdef ESP_PLATFORM
+    return 0; /* unknown without the hook */
+#else
     struct statvfs st;
     if (statvfs(path, &st) != 0)
         return 0;
     return (uint64_t)st.f_bavail * (uint64_t)st.f_frsize;
+#endif
 }
 
 bool meshcore_storage_make_dirs(const char *dir)

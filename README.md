@@ -11,6 +11,9 @@ simulateur natif en C, avec LVGL et SDL2, validé sous CachyOS Linux.
 Le matériel cible est le M5Stack Tab5 avec un module radio M5Stack Unit C6L
 compatible MeshCore. **Le projet n’est pas encore un firmware MeshCore
 fonctionnel sur Tab5 : aucune communication radio n’est implémentée.**
+Un firmware « bêta écran » tourne déjà sur la Tab5 avec les données simulées
+(écran, tactile, rétroéclairage, microSD, module GPS) :
+[docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
 ### Disponible aujourd’hui
 
@@ -143,7 +146,9 @@ C simulator using LVGL and SDL2, validated on CachyOS Linux.
 
 The target hardware is the M5Stack Tab5 with a MeshCore-compatible M5Stack
 Unit C6L radio module. **This is not yet working MeshCore firmware for Tab5:
-no radio communication has been implemented.**
+no radio communication has been implemented.** A "screen beta" firmware
+already runs on the Tab5 with the simulated data (screen, touch, backlight,
+microSD, GPS module): [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
 ### Available today
 

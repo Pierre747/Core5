@@ -1,0 +1,21 @@
+set(repo ${CMAKE_CURRENT_LIST_DIR}/../..)
+# The application and its screens, shared with the simulator (same sources).
+file(GLOB core5_app ${repo}/src/app/*.c)
+file(GLOB core5_ui ${repo}/src/ui/*.c ${repo}/src/ui/fonts/*.c)
+
+# Board drivers: from the IDF component manager (main/idf_component.yml).
+# Offline builds (IDF_COMPONENT_MANAGER=0) give them as EXTRA_COMPONENT_DIRS
+# under their plain names instead (docs/FIRMWARE_TAB5.md).
+if("$ENV{IDF_COMPONENT_MANAGER}" STREQUAL "0")
+    set(board_drivers esp_lcd_ili9881c esp_lcd_st7123 esp_lcd_touch esp_lcd_touch_gt911 esp_lcd_touch_st7123
+        esp_io_expander esp_io_expander_pi4ioe5v6408)
+endif()
+
+idf_component_register(
+    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c ${core5_app} ${core5_ui}
+    INCLUDE_DIRS . ${repo} ${repo}/src
+    PRIV_REQUIRES lvgl esp_lcd esp_driver_i2c esp_driver_ledc esp_driver_gpio esp_driver_uart esp_driver_sdmmc
+                  sdmmc fatfs vfs esp_timer esp_psram esp_mm ${board_drivers})
+
+# The shared sources are C99 like the simulator; warnings as there.
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)

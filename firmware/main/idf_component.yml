@@ -1,0 +1,9 @@
+## Drivers of the Tab5 screens, touch and I/O expanders (Espressif, Apache-2.0).
+## The three screen variants are detected at start (tab5_board.c).
+dependencies:
+  idf: ">=5.5"
+  espressif/esp_lcd_ili9881c: "^1"
+  espressif/esp_lcd_st7123: "^1"
+  espressif/esp_lcd_touch_gt911: "^1"
+  espressif/esp_lcd_touch_st7123: "^1"
+  espressif/esp_io_expander_pi4ioe5v6408: "^1"

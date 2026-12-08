@@ -68,6 +68,28 @@ Les options FFmpeg, libpng, libjpeg-turbo, FreeType et le moteur SDL additionnel
 ne sont pas activées dans la construction vérifiée. Les activer exige de revoir
 les dépendances et obligations correspondant à la version réellement distribuée.
 
+## Firmware Tab5 (`firmware/`)
+
+- **Initialisation de la carte M5Stack Tab5** (`firmware/main/tab5_board.c`) :
+  adaptée du BSP `espressif/m5stack_tab5` d’Espressif
+  ([esp-bsp](https://github.com/espressif/esp-bsp/tree/master/bsp/m5stack_tab5),
+  fichiers `bsp_display.c`, `bsp_feature_en.c`, `bsp_i2c.c`, `bsp_storage.c`),
+  Apache-2.0, copyright Espressif Systems (Shanghai) CO LTD. Les séquences
+  d’initialisation des trois écrans (`firmware/main/tab5_init_*.h`) en sont
+  copiées sans changement, avec leur en-tête SPDX d’origine.
+- **Commande du 5 V du M5-Bus** (extenseur 0x43, broche P2) : relevée dans
+  [M5Tab5-UserDemo](https://github.com/m5stack/M5Tab5-UserDemo) de M5Stack
+  (`bsp_set_ext_5v_en`), dont le fichier porte l’en-tête Apache-2.0
+  d’Espressif. Seule la broche est reprise, pas le code.
+- **Pilotes téléchargés à la compilation** par le gestionnaire de composants
+  d’ESP-IDF, non copiés dans le dépôt (`firmware/main/idf_component.yml`) :
+  `esp_lcd_ili9881c`, `esp_lcd_st7123`, `esp_lcd_touch_gt911`,
+  `esp_lcd_touch_st7123`, `esp_io_expander_pi4ioe5v6408` et leurs dépendances
+  (`esp_lcd_touch`, `esp_io_expander`, `cmake_utilities`), Apache-2.0,
+  Espressif.
+- **ESP-IDF** lui-même : Apache-2.0, avec composants sous d’autres licences ;
+  il n’est pas inclus dans le dépôt.
+
 ## SDL et bibliothèques système
 
 SDL2 est une dépendance de construction/exécution, sans copie de sa bibliothèque
