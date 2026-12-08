@@ -32,6 +32,7 @@
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_connectivity.h"
 #include "ui/meshcore_device.h"
+#include "ui/meshcore_gps_link.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_net_probe.h"
 #ifdef MESHCORE_HAVE_OPENSSL
@@ -209,6 +210,9 @@ int main(int argc, char **argv)
   /* F2: lost acknowledgements for direct messages, to try "Renvoyer".
    * F3: a demo QR code for the scanner, the simulator having no camera. */
   meshcore_simulator_keys_attach(&sim);
+  /* No GPS module here: Options > Système > GPS says so (the Tab5 reads one
+   * on its M5-Bus, firmware/main/tab5_gps.c). */
+  meshcore_gps_link_start();
   meshcore_scanner_set_source_note("Simulateur sans caméra : appuie sur F3 pour présenter un QR de démo.");
 
   while(1) {

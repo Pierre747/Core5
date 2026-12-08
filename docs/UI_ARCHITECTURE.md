@@ -17,6 +17,7 @@ ou BLE n’est implémentée. La Carte et les fonctions matérielles sont indisp
 | `meshcore_map_reticle.c/.h` | Viseur tactique de la position (verrouillage, pulsation, plaque) et carré de l'appui long |
 | `meshcore_map_draw.c/.h` | Petites primitives de dessin partagées par la séquence et le viseur |
 | `meshcore_settings.c/.h` | Options : trois familles (cartes du haut) et leurs sections |
+| `meshcore_gps_link.c/.h` | Relie le récepteur GPS (`app/meshcore_gps`, trames NMEA lues par `app/meshcore_nmea`) à la carte : position, perte du fix, heure UTC |
 | `meshcore_options_icons.c/.h` | Icônes des trois familles d'Options, en traits, à toute taille |
 | `meshcore_form.c/.h` | Briques des sections d'Options : section, ligne, texte, bouton, interrupteur, curseur, pas à pas, confirmation en deux touchers |
 | `meshcore_device.c/.h` | Réglages CORE5 en vigueur (`meshcore_prefs`), enregistrés sur la microSD, et leurs effets : filtre de nuit, voile ou rétroéclairage, veille, verrouillage, Bluetooth |

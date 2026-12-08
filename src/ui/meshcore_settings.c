@@ -451,7 +451,7 @@ static void show_family(settings_t *s, unsigned int index)
         lv_obj_set_hidden(s->family[i], i != index);
     meshcore_workspace_set_card_selected(s->workspace, (int)index);
     lv_label_set_text_static(s->band_title, family_titles[index]);
-    lv_label_set_text_static(s->band_summary, family_summaries[index]);
+    lv_label_set_text(s->band_summary, family_summaries[index]); /* a copy: "…" needs one */
     lv_obj_invalidate(s->band); /* the notch and the icon */
     lv_obj_scroll_to_y(s->frame, 0, LV_ANIM_OFF);
     meshcore_settings_update(s->frame);

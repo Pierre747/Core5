@@ -11,12 +11,17 @@
 #include "app/meshcore_version.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_device_settings.h"
+#include "ui/meshcore_gps_link.h"
+#include "ui/meshcore_map.h"
+#include "ui/meshcore_map_settings.h"
+#include "app/meshcore_gps.h"
 #include "ui/meshcore_keyboard.h"
 #include "ui/meshcore_mesh_settings.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_overlay.h"
 #include "ui/meshcore_settings.h"
 #include "ui/meshcore_statusbar.h"
+#include <math.h>
 #include <stdint.h>
 
 static uint32_t now = 1000;
@@ -530,6 +535,67 @@ static void test_tools(void)
     CHECK(!lv_obj_has_state(t.export_backup, LV_STATE_DISABLED));
 }
 
+/* ---- Système: the GPS module ------------------------------------------------------------- */
+
+static int64_t gps_time;
+static void gps_time_hook(int64_t epoch) { gps_time = epoch; }
+
+static void feed(const char *body)
+{
+    unsigned int sum = 0;
+    for (const char *c = body; *c; ++c)
+        sum ^= (unsigned char)*c;
+    char line[160];
+    snprintf(line, sizeof(line), "$%s*%02X\r\n", body, sum);
+    meshcore_gps_feed((const uint8_t *)line, strlen(line), lv_tick_get());
+}
+
+static void test_gps(void)
+{
+    CHECK(meshcore_settings_show_family(settings, 1));
+    lv_obj_t *section = meshcore_settings_map(settings);
+    meshcore_map_settings_snapshot_t ms;
+    meshcore_map_position_t pos;
+    meshcore_gps_reset();
+    meshcore_gps_link_set_hint("Câblage : Tab5 RX = G7, TX = G6, 115 200 bauds.");
+    meshcore_gps_link_set_time_hook(gps_time_hook);
+    CHECK(meshcore_gps_link_start() && meshcore_gps_link_start());
+    run(600);
+    meshcore_settings_update(settings);
+    /* No module: said, with the wiring. */
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && strstr(ms.gps_note, "aucun module GPS ne répond") != NULL);
+    CHECK(strstr(ms.gps_note, "G7") != NULL);
+    /* The module talks, no fix yet. */
+    feed("GNGGA,214510.00,,,,,0,02,,,,,,,");
+    run(600);
+    meshcore_settings_update(settings);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && strstr(ms.gps_note, "cherche les satellites") != NULL);
+    meshcore_map_position(&pos);
+    CHECK(!pos.gps_fix);
+    /* A fix: the map takes it, Options says how good; the clock gets UTC. */
+    feed("GNRMC,214512.00,A,4429.9100,N,00009.9600,E,0.00,,081226,,,A,V");
+    feed("GNGGA,214512.00,4429.9100,N,00009.9600,E,1,07,1.8,42.0,M,49.6,M,,");
+    run(600);
+    meshcore_settings_update(settings);
+    meshcore_map_position(&pos);
+    CHECK(pos.gps_fix && fabs(pos.point.latitude - (44.0 + 29.91 / 60.0)) < 1e-6);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && strstr(ms.gps_note, "7 satellites, HDOP 1.8") != NULL);
+    CHECK(gps_time == 1796766312LL);
+    meshcore_gps_link_status_t st;
+    meshcore_gps_link_status(&st);
+    CHECK(st.state == MESHCORE_GPS_LINK_FIX && st.satellites == 7);
+    /* The module goes quiet: the map is told after a few seconds. */
+    run(MESHCORE_GPS_LINK_LOST_MS + 1000);
+    meshcore_map_position(&pos);
+    CHECK(!pos.gps_fix);
+    meshcore_settings_update(settings);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && strstr(ms.gps_note, "ne dit plus rien") != NULL);
+    meshcore_gps_link_stop();
+    meshcore_gps_link_set_time_hook(NULL);
+    meshcore_gps_link_set_hint(NULL);
+    meshcore_gps_reset();
+}
+
 /* ---- Mise à jour --------------------------------------------------------------------------- */
 
 static void test_update(void)
@@ -577,6 +643,7 @@ static void test_screen(int32_t width, int32_t height)
     test_mesh();
     test_bluetooth();
     test_tools();
+    test_gps();
     test_update();
     lv_obj_update_layout(nav);
     for (unsigned int f = 0; f < 3; ++f) { /* every family fits, whatever was changed */

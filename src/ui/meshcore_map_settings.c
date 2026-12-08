@@ -1,4 +1,5 @@
 #include "meshcore_map_settings.h"
+#include "meshcore_gps_link.h"
 #include "app/meshcore_tile_job.h"
 #include "meshcore_field.h"
 #include "meshcore_form.h"
@@ -752,15 +753,29 @@ static void refresh_position(sheet_t *s)
     meshcore_map_position(&pos);
     char line[256], where[MESHCORE_GEO_TEXT_SIZE];
     lv_obj_set_state(s->gps, LV_STATE_CHECKED, c->gps_enabled);
+    meshcore_gps_link_status_t gps;
+    meshcore_gps_link_status(&gps);
+    char detail[96] = "";
+    if (gps.satellites > 0 && gps.hdop > 0.0f)
+        snprintf(detail, sizeof(detail), " %u satellites, HDOP %.1f.", gps.satellites, (double)gps.hdop);
+    else if (gps.satellites > 0)
+        snprintf(detail, sizeof(detail), " %u satellites.", gps.satellites);
+    const char *hint = meshcore_gps_link_hint();
     if (!c->gps_enabled)
         snprintf(line, sizeof(line), "GPS désactivé : ta position est la position fixe ci-dessous, ou un point touché sur "
                                      "la carte (le plus récent des deux).");
     else if (pos.gps_fix) {
         meshcore_geo_format(pos.point, where);
-        snprintf(line, sizeof(line), "GPS actif : position reçue (%s). Elle passe avant la position fixe.", where);
-    } else
-        snprintf(line, sizeof(line), "GPS actif, aucune position reçue (module absent ou pas encore de fix) : en attendant, "
-                                     "la position fixe ou un point touché sur la carte sert de position.");
+        snprintf(line, sizeof(line), "GPS actif : position reçue (%s).%s Elle passe avant la position fixe.", where, detail);
+    } else if (gps.state == MESHCORE_GPS_LINK_SEARCHING)
+        snprintf(line, sizeof(line), "GPS actif : le module répond et cherche les satellites.%s En attendant, la position "
+                                     "fixe ou un point touché sur la carte sert de position.", detail);
+    else if (gps.state == MESHCORE_GPS_LINK_SILENT)
+        snprintf(line, sizeof(line), "GPS actif, mais le module ne dit plus rien depuis quelques secondes.%s%s", hint ? " " : "",
+                 hint ? hint : "");
+    else
+        snprintf(line, sizeof(line), "GPS actif, aucun module GPS ne répond : en attendant, la position fixe ou un point "
+                                     "touché sur la carte sert de position.%s%s", hint ? " " : "", hint ? hint : "");
     set_text(s->gps_note, line);
     if (!c->fixed_set) {
         snprintf(line, sizeof(line), "Aucune position fixe.");
