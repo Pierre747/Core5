@@ -63,7 +63,8 @@ static void push(SDL_Event *e)
 
 static void move(lv_point_t p)
 {
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = SDL_MOUSEMOTION;
     e.motion.windowID = window;
     e.motion.x = wx(p.x);
@@ -73,7 +74,8 @@ static void move(lv_point_t p)
 
 static void button(lv_point_t p, bool down)
 {
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
     e.button.windowID = window;
     e.button.button = SDL_BUTTON_LEFT;
@@ -86,7 +88,8 @@ static void button(lv_point_t p, bool down)
 static void wheel(lv_point_t p, int notches)
 {
     move(p);
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = SDL_MOUSEWHEEL;
     e.wheel.windowID = window;
     e.wheel.y = notches;
@@ -110,7 +113,8 @@ static void keysym(SDL_Event *e, SDL_Keycode code, Uint16 mod)
 
 static void key_mod(SDL_Keycode code, Uint16 mod)
 {
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = SDL_KEYDOWN;
     e.key.windowID = window;
     e.key.state = SDL_PRESSED;
@@ -153,7 +157,8 @@ static void report_shortcut(const char *what, SDL_Keycode code, Uint16 mod, bool
     lv_obj_t *focused = meshcore_field_focused();
     fprintf(stderr, "  focused field: %s\n",
             focused == NULL ? "none" : focused == diag_field ? "the one tested" : "another one");
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = SDL_KEYDOWN;
     e.key.windowID = window;
     e.key.state = SDL_PRESSED;
@@ -169,7 +174,8 @@ static void report_shortcut(const char *what, SDL_Keycode code, Uint16 mod, bool
 
 static void key(SDL_Keycode code)
 {
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = SDL_KEYDOWN;
     e.key.windowID = window;
     e.key.state = SDL_PRESSED;
@@ -183,7 +189,8 @@ static void key(SDL_Keycode code)
 
 static void type_text(const char *text)
 {
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = SDL_TEXTINPUT;
     e.text.windowID = window;
     snprintf(e.text.text, sizeof(e.text.text), "%s", text);
@@ -694,7 +701,8 @@ static bool clipboard_is(const char *text)
 static void set_clipboard(const char *text)
 {
     CHECK(SDL_SetClipboardText(text) == 0);
-    SDL_Event e = {0};
+    SDL_Event e;
+    memset(&e, 0, sizeof(e)); /* {0} would clear only the first member (GCC 15) */
     e.type = SDL_CLIPBOARDUPDATE;
     push(&e);
     pump(3);

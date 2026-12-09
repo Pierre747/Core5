@@ -10,6 +10,15 @@ set(LVGL_PRO_PROJECT_DIR
 
 option(USE_FREERTOS "Enable FreeRTOS" OFF) # Turn this on to enable FreeRTOS
 
+# Since GCC 15, "= {0}" on a local union clears only its first member (the
+# rest keeps stack garbage); older GCC and Clang cleared it all. Keep the old
+# behaviour everywhere (LVGL included) when the compiler knows the option.
+include(CheckCCompilerFlag)
+check_c_compiler_flag(-fzero-init-padding-bits=all MESHCORE_HAS_ZERO_INIT_PADDING)
+if(MESHCORE_HAS_ZERO_INIT_PADDING)
+    add_compile_options($<$<COMPILE_LANGUAGE:C>:-fzero-init-padding-bits=all>)
+endif()
+
 set(MESHCORE_SIMULATOR_ZOOM "1.0" CACHE STRING "SDL window scale (logical resolution stays 1280x720)")
 set_property(CACHE MESHCORE_SIMULATOR_ZOOM PROPERTY STRINGS 1.0 0.75 0.5)
 if(NOT MESHCORE_SIMULATOR_ZOOM MATCHES "^(1\\.0|0\\.75|0\\.5)$")

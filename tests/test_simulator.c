@@ -169,7 +169,8 @@ static void click_button(SDL_Window * window, lv_obj_t * button, float zoom)
 {
     lv_area_t area;
     lv_obj_get_coords(button, &area);
-    SDL_Event event = {0};
+    SDL_Event event;
+    memset(&event, 0, sizeof(event)); /* {0} would clear only the first member (GCC 15) */
     event.type = SDL_MOUSEBUTTONDOWN;
     event.button.windowID = SDL_GetWindowID(window);
     event.button.button = SDL_BUTTON_LEFT;
