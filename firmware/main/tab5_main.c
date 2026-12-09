@@ -21,6 +21,7 @@
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_gps_link.h"
 #include "ui/meshcore_map.h"
+#include "ui/meshcore_motion.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_sim_driver.h"
 #include "esp_log.h"
@@ -174,6 +175,10 @@ void app_main(void)
     meshcore_keys_init(&keys, &ram, false);
     meshcore_map_set_keys(&keys);
 
+    /* The moving Vector field repaints the whole screen 25 times a second:
+     * too much for software rendering at 1280 x 720. Still on the Tab5; the
+     * touch rings remain. */
+    meshcore_motion_set_animated(false);
     lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
     if (navigation == NULL)
         halt("screens: not enough memory");
@@ -202,8 +207,29 @@ void app_main(void)
     tab5_board_backlight(meshcore_device_prefs()->backlight);
     ESP_LOGI(TAG, "ready: %s, microSD %s", tab5_board_screen_name(), card ? "mounted" : "absent");
 
+    /* Every 10 s in the serial log: refreshes per second, pixels drawn, how
+     * busy LVGL is, and the touch counters (beta measurements). */
+    uint32_t window_start = uptime_ms(), busy_ms = 0;
+    tab5_display_stats_t before;
+    tab5_display_stats(&before);
     for (;;) {
+        uint32_t t0 = uptime_ms();
         uint32_t wait = lv_timer_handler();
+        uint32_t t1 = uptime_ms();
+        busy_ms += t1 - t0;
+        if (t1 - window_start >= 10000) {
+            tab5_display_stats_t st;
+            tab5_display_stats(&st);
+            uint32_t span = t1 - window_start;
+            ESP_LOGI(TAG, "perf: %u.%u frames/s, %u kpx/s, LVGL busy %u %%, touch: %u presses, %u read errors",
+                     (unsigned)((st.frames - before.frames) * 1000 / span),
+                     (unsigned)((st.frames - before.frames) * 10000 / span % 10),
+                     (unsigned)((st.pixels - before.pixels) / span), (unsigned)(busy_ms * 100 / span),
+                     (unsigned)st.presses, (unsigned)st.touch_errors);
+            before = st;
+            busy_ms = 0;
+            window_start = t1;
+        }
         if (wait == LV_NO_TIMER_READY || wait > 33)
             wait = 33;
         vTaskDelay(pdMS_TO_TICKS(wait > 0 ? wait : 1));

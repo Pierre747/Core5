@@ -331,6 +331,10 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_messages PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_messages COMMAND test_meshcore_messages)
 
+    # Not a test: rendering cost of each page (tools/render_profile.c).
+    add_executable(render_profile tools/render_profile.c)
+    target_link_libraries(render_profile PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(render_profile PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tools")
     add_executable(test_meshcore_navigation tests/test_meshcore_navigation.c)
     target_link_libraries(test_meshcore_navigation PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_navigation PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

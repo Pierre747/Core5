@@ -5,7 +5,7 @@
  * "v<major>.<minor>.<patch>"). Raise it with each release. */
 #define MESHCORE_CORE5_VERSION_MAJOR 0
 #define MESHCORE_CORE5_VERSION_MINOR 3
-#define MESHCORE_CORE5_VERSION_PATCH 0
-#define MESHCORE_CORE5_VERSION "0.3.0"
+#define MESHCORE_CORE5_VERSION_PATCH 1
+#define MESHCORE_CORE5_VERSION "0.3.1"
 #define MESHCORE_CORE5_REPOSITORY "Pierre747/MeshCore-T5"
 #endif

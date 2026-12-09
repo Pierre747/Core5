@@ -1,9 +1,11 @@
 /* LVGL 10 display and touch for the Tab5.
  *
- * Partial rendering into two screen-sized buffers in PSRAM; each area LVGL
- * draws is turned 90° (lv_draw_rotate) into a third buffer and copied to the
- * panel's frame buffer by esp_lcd (DMA2D). The copy being asynchronous, the
- * panel's "colour transfer done" event tells LVGL the area is flushed.
+ * Partial rendering into two bands of the screen in internal RAM (much
+ * faster to draw into than the PSRAM; screen-sized PSRAM buffers if the
+ * internal RAM is short); each area LVGL draws is turned 90°
+ * (lv_draw_rotate) into a third buffer and copied to the panel's frame
+ * buffer by esp_lcd (DMA2D). The copy being asynchronous, the panel's
+ * "colour transfer done" event tells LVGL the area is flushed.
  * Pattern of Espressif's esp_lvgl_port (software rotation, MIPI-DSI). */
 #include "tab5_display.h"
 #include "tab5_board.h"
@@ -21,6 +23,7 @@ static const char *TAG = "tab5-lvgl";
 
 #define ROTATION LV_ROTATION_90
 #define BUFFER_ALIGN 64 /* cache line of the PSRAM; DMA2D reads it */
+#define BAND_LINES 32    /* of the 720 landscape lines: 80 KB a buffer */
 
 typedef struct {
     esp_lcd_panel_handle_t panel;
@@ -29,6 +32,13 @@ typedef struct {
 } glue_t;
 
 static glue_t glue;
+static tab5_display_stats_t stats;
+
+void tab5_display_stats(tab5_display_stats_t *out)
+{
+    if (out != NULL)
+        *out = stats;
+}
 
 static bool copied(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *user)
 {
@@ -47,6 +57,9 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     uint32_t h_stride = lv_draw_buf_width_to_stride((uint32_t)h, cf);
     lv_draw_rotate(pixels, glue.turned, w, h, (int32_t)w_stride, (int32_t)h_stride, ROTATION, cf);
     lv_display_rotate_area(display, &a);
+    stats.pixels += (uint32_t)(w * h);
+    if (lv_display_flush_is_last(display))
+        ++stats.frames;
     esp_err_t err = esp_lcd_panel_draw_bitmap(glue.panel, a.x1, a.y1, a.x2 + 1, a.y2 + 1, glue.turned);
     if (err != ESP_OK) { /* no transfer: no event coming either */
         ESP_LOGW(TAG, "draw_bitmap: %s", esp_err_to_name(err));
@@ -60,37 +73,76 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
     esp_lcd_touch_point_data_t point = {0};
     uint8_t count = 0;
     data->state = LV_INDEV_STATE_RELEASED;
-    if (glue.touch == NULL || esp_lcd_touch_read_data(glue.touch) != ESP_OK)
+    if (glue.touch == NULL)
         return;
+    esp_err_t err = esp_lcd_touch_read_data(glue.touch);
+    if (err != ESP_OK) {
+        if (stats.touch_errors++ == 0)
+            ESP_LOGW(TAG, "touch: read failed (%s)", esp_err_to_name(err));
+        return;
+    }
     if (esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0) {
         data->point.x = point.x; /* panel coordinates: LVGL applies the rotation */
         data->point.y = point.y;
         data->state = LV_INDEV_STATE_PRESSED;
+        if (!stats.pressed) {
+            stats.pressed = true;
+            if (stats.presses++ < 5) /* the first ones: is the finger where it should be? */
+                ESP_LOGI(TAG, "touch: finger at panel %u,%u", (unsigned)point.x, (unsigned)point.y);
+        }
+    } else {
+        stats.pressed = false;
     }
 }
 
-static void *buffer(size_t size)
+static void *buffer(size_t size, bool internal)
 {
+    if (internal)
+        return heap_caps_aligned_calloc(BUFFER_ALIGN, 1, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
     void *p = heap_caps_aligned_calloc(BUFFER_ALIGN, 1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
     if (p == NULL)
         p = heap_caps_aligned_calloc(BUFFER_ALIGN, 1, size, MALLOC_CAP_SPIRAM);
     return p;
 }
 
+/* Three buffers of size bytes, all in the same memory; false if one fails. */
+static bool buffers(size_t size, bool internal, void **a, void **b, void **turned)
+{
+    *a = buffer(size, internal);
+    *b = buffer(size, internal);
+    *turned = buffer(size, internal);
+    if (*a != NULL && *b != NULL && *turned != NULL)
+        return true;
+    heap_caps_free(*a);
+    heap_caps_free(*b);
+    heap_caps_free(*turned);
+    *a = *b = *turned = NULL;
+    return false;
+}
+
 lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_handle_t touch)
 {
-    const size_t pixels = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT;
-    const size_t bytes = pixels * 2; /* RGB565 */
+    /* RGB565; the landscape lines are the panel's height. */
+    size_t bytes = (size_t)TAB5_PANEL_HEIGHT * BAND_LINES * 2;
+    bool internal = true;
+    void *a = NULL, *b = NULL, *turned = NULL;
+    if (!buffers(bytes, true, &a, &b, &turned)) {
+        internal = false;
+        bytes = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT * 2;
+        if (!buffers(bytes, false, &a, &b, &turned)) {
+            ESP_LOGE(TAG, "no memory for the display buffers");
+            return NULL;
+        }
+    }
     glue.panel = panel;
     glue.touch = touch;
-    glue.turned = buffer(bytes);
-    void *a = buffer(bytes), *b = buffer(bytes);
-    lv_display_t *display = glue.turned && a && b ? lv_display_create(TAB5_PANEL_WIDTH, TAB5_PANEL_HEIGHT) : NULL;
+    glue.turned = turned;
+    lv_display_t *display = lv_display_create(TAB5_PANEL_WIDTH, TAB5_PANEL_HEIGHT);
     if (display == NULL) {
-        ESP_LOGE(TAG, "no memory for the display buffers");
+        ESP_LOGE(TAG, "no memory for the display");
         heap_caps_free(a);
         heap_caps_free(b);
-        heap_caps_free(glue.turned);
+        heap_caps_free(turned);
         glue.turned = NULL;
         return NULL;
     }
@@ -109,7 +161,13 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
             lv_indev_set_display(indev, display);
         }
     }
-    ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), buffers in PSRAM", (int)lv_display_get_horizontal_resolution(display),
-             (int)lv_display_get_vertical_resolution(display));
+    ESP_LOGI(TAG, "internal RAM left: %u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    if (internal)
+        ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), buffers in internal RAM: bands of %d lines, %u KB each",
+                 (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display),
+                 BAND_LINES, (unsigned)(bytes / 1024));
+    else
+        ESP_LOGW(TAG, "LVGL %dx%d (turned 90°), internal RAM short: whole-screen buffers in PSRAM (slower)",
+                 (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display));
     return display;
 }

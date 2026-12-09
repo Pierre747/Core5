@@ -27,6 +27,18 @@ typedef struct {
     unsigned int next_pulse;
 } motion_t;
 
+static bool animated = true;
+
+void meshcore_motion_set_animated(bool on)
+{
+    animated = on;
+}
+
+bool meshcore_motion_animated(void)
+{
+    return animated;
+}
+
 static void field(motion_t *s, int32_t w, int32_t h)
 {
     memset(s->pixels, 0, FIELD_WIDTH * FIELD_HEIGHT);
@@ -73,7 +85,7 @@ static void draw(lv_event_t *e)
     if (w <= 0 || h <= 0)
         return;
     uint32_t now = lv_tick_get();
-    if (w != s->rendered_width || h != s->rendered_height || now - s->last_render >= 33) {
+    if (w != s->rendered_width || h != s->rendered_height || (animated && now - s->last_render >= 33)) {
         field(s, w, h);
         s->rendered_width = w;
         s->rendered_height = h;
@@ -129,8 +141,28 @@ static void draw(lv_event_t *e)
 static void tick(lv_timer_t *timer)
 {
     motion_t *s = lv_timer_get_user_data(timer);
-    if (lv_obj_is_visible(s->object))
+    if (!lv_obj_is_visible(s->object))
+        return;
+    if (animated) {
         lv_obj_invalidate(s->object);
+        return;
+    }
+    /* Still field: only the rings, until the last one has faded, and one
+     * more time to erase it. */
+    lv_area_t a;
+    lv_obj_get_coords(s->object, &a);
+    for (unsigned int i = 0; i < PULSE_COUNT; ++i) {
+        pulse_t *p = &s->pulses[i];
+        if (!p->used)
+            continue;
+        uint32_t age = lv_tick_get() - p->start;
+        if (age >= 1500 + 80)
+            p->used = false;
+        int32_t r = 10 + (int32_t)LV_MIN(age, 1500U) / 8 + 2;
+        lv_area_t ring = {a.x1 + p->point.x - r, a.y1 + p->point.y - r, a.x1 + p->point.x + r,
+                          a.y1 + p->point.y + r};
+        lv_obj_invalidate_area(s->object, &ring);
+    }
 }
 static void event(lv_event_t *e)
 {
