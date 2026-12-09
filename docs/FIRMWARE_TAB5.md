@@ -120,6 +120,36 @@ priorité :
 Renvoie-moi les lignes du moniteur (surtout celles en `W` et `E`) et une photo
 de l’écran si quelque chose cloche.
 
+## Décisions de sécurité (adoptées le 9 décembre 2026)
+
+Elles guident les étapes à venir ; rien de tout cela n’est encore en place dans
+la bêta écran.
+
+1. **Secrets dans la NVS chiffrée par HMAC** (clés CARTO et Geoapify, mot de
+   passe Wi-Fi, clés de canaux). Le schéma HMAC d’ESP-IDF chiffre la NVS sans
+   chiffrement de la flash ; il grave un seul bloc eFuse, de façon
+   irréversible mais sans verrouiller la Tab5, qui reste reflashable par USB.
+   Ce bloc n’est gravé qu’avec l’accord explicite du propriétaire, au moment
+   de l’activer, avec la commande documentée ici.
+2. **La carte microSD par défaut pour tout le reste** : tuiles et cache,
+   réglages non sensibles, journaux, historique, images de mise à jour. Les
+   secrets n’y vont qu’en sauvegarde chiffrée par une phrase de passe tapée à
+   l’export et à l’import ; jamais en clair.
+3. **Mises à jour signées en RSA-3072, sans secure boot matériel**
+   (`CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT`) : la Tab5 refuse toute image
+   non signée par la clé du projet, et revient à l’ancienne version si la
+   nouvelle ne démarre pas (rollback d’ESP-IDF, sans eFuse). ECDSA est écarté :
+   Espressif le déconseille sur le P4 (erratum ECDSA_DS-837 sur les révisions
+   1.x). La clé privée est générée et gardée hors ligne par le propriétaire,
+   avec une copie de secours ; elle n’entre jamais dans le dépôt ni dans la
+   machine de compilation, et la signature se fait à part
+   (`idf.py secure-sign-data`).
+4. **Pas de secure boot ni de chiffrement de la flash** pour l’instant. À
+   reconsidérer seulement si CORE5 était installé sur des appareils confiés à
+   d’autres personnes.
+
+Dans tous les cas, aucune clé n’apparaît dans les journaux, même partiellement.
+
 ## Construction hors ligne (sans le registre de composants)
 
 Là où `components.espressif.com` n’est pas joignable, les pilotes peuvent être
