@@ -1,4 +1,5 @@
 #include "meshcore_radar.h"
+#include "meshcore_motion.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <string.h>
@@ -14,6 +15,7 @@ typedef struct {
 typedef struct {
     lv_obj_t * object;
     lv_timer_t * timer;
+    uint32_t period; /* of timer, which LVGL does not report */
     meshcore_radar_node_t nodes[MESHCORE_RADAR_MAX_NODES];
     radar_echo_t echoes[MESHCORE_RADAR_MAX_NODES];
     size_t count;
@@ -379,6 +381,11 @@ static void tick(lv_timer_t * timer)
         lv_timer_pause(timer);
         return;
     }
+    uint32_t period = meshcore_motion_animated() ? MESHCORE_RADAR_PERIOD_MS : MESHCORE_RADAR_STILL_PERIOD_MS;
+    if(state->period != period) {
+        lv_timer_set_period(timer, period);
+        state->period = period;
+    }
     uint32_t now = lv_tick_get();
     uint32_t elapsed = now - state->last_tick;
     state->last_tick = now;
@@ -435,6 +442,7 @@ lv_obj_t * meshcore_radar_create(lv_obj_t * parent)
         return NULL;
     }
     state->timer = lv_timer_create(tick, MESHCORE_RADAR_PERIOD_MS, state);
+    state->period = MESHCORE_RADAR_PERIOD_MS;
     if(state->timer == NULL) {
         LV_LOG_ERROR("Cannot allocate radar timer");
         lv_obj_delete(object);

@@ -5,11 +5,12 @@
  * Does not reserve object user_data.
  * Call only on the LVGL thread. Deletion cancels its timer. */
 bool meshcore_motion_attach(lv_obj_t * object);
-/* Whether the Vector field moves (default) or stays still. Still, the field
- * is drawn once and only the touch rings are redrawn, in their own area:
- * for software renderers such as the Tab5's, where moving it repaints the
- * whole screen 25 times a second. Applies to fields attached later and to
- * those already attached. */
+/* Whether the interface moves (default) or stays still, for software
+ * renderers such as the Tab5's where full-screen effects cost seconds.
+ * Still: the Vector field is drawn once and only the touch rings are
+ * redrawn, in their own area; workspace pages appear in their final state
+ * without their opening, and their subtitle does not glitch. Applies at
+ * once to what exists and to what is created later. */
 void meshcore_motion_set_animated(bool animated);
 bool meshcore_motion_animated(void);
 /* Restartable native entrance effects. Deletion cancels LVGL animations. */

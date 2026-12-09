@@ -1,4 +1,5 @@
 #include "meshcore_workspace.h"
+#include "meshcore_motion.h"
 #include "meshcore_options_icons.h"
 #include "meshcore_radar.h"
 #include "meshcore_typography.h"
@@ -304,7 +305,8 @@ static void update(workspace_t *s)
      * perpetual effects and leave the rest of the page untouched. */
     if (s->settled) {
         blink(s, false);
-        glitch(s);
+        if (meshcore_motion_animated())
+            glitch(s);
         if (signal_animated(s))
             lv_obj_invalidate(s->signal);
         return;
@@ -904,7 +906,11 @@ void meshcore_workspace_replay(lv_obj_t *root)
     if (!s)
         return;
     s->epoch = lv_tick_get();
-    s->elapsed = 0;
+    /* Still motion (the Tab5): the page appears in its final state at once;
+     * its opening would repaint it whole for more than a second. */
+    if (!meshcore_motion_animated())
+        s->epoch -= opening_end(s);
+    s->elapsed = lv_tick_get() - s->epoch;
     s->settled = false;
     s->glitching = false;
     s->noise = 0x9E3779B9U ^ (s->page * 0x85EBCA6BU) ^ s->epoch; /* never 0: odd constant */

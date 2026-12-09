@@ -92,6 +92,15 @@ int main(int argc, char **argv)
     if (navigation == NULL)
         return EXIT_FAILURE;
     static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
+    printf("Page change (the first second after selecting the page):\n");
+    for (unsigned int tab = 0; tab < MESHCORE_TAB_COUNT; ++tab) {
+        meshcore_navigation_select(navigation, (tab + 1) % MESHCORE_TAB_COUNT);
+        now += 2000;
+        lv_timer_handler();
+        meshcore_navigation_select(navigation, tab);
+        run(names[tab], 1.0);
+    }
+    printf("Page left alone (%.0f s):\n", duration);
     for (unsigned int tab = 0; tab < MESHCORE_TAB_COUNT; ++tab) {
         meshcore_navigation_select(navigation, tab);
         now += 2000; /* the page change settles */

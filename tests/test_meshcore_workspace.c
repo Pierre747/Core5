@@ -1,3 +1,4 @@
+#include "ui/meshcore_motion.h"
 #include "ui/meshcore_workspace.h"
 #include "ui/meshcore_radar.h"
 #include "ui_test_helpers.h"
@@ -88,6 +89,32 @@ static void check_subtitle(lv_obj_t *parent)
     advance(300);
     CHECK(meshcore_workspace_snapshot(w, &s) && strcmp(s.description, text) != 0);
     lv_obj_delete(w);
+}
+
+/* Still motion (the Tab5): the page appears in its final state at once,
+ * and the subtitle never glitches. */
+static void check_still(lv_obj_t *parent)
+{
+    meshcore_motion_set_animated(false);
+    lv_obj_t *w = meshcore_workspace_create(parent, 0);
+    CHECK(w);
+    meshcore_workspace_set_active(w, true);
+    meshcore_workspace_snapshot_t s;
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.running);
+    CHECK(s.cards[0] == 1000 && s.cards[1] == 1000 && s.cards[2] == 1000 && s.cards[3] == 1000);
+    CHECK(s.typed_characters == 18);
+    CHECK(lv_obj_get_style_opa(meshcore_workspace_body(w), 0) == 255);
+    advance(16);
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.settled);
+    for (unsigned int i = 0; i < 300; ++i) { /* 10 s: bursts come every 0.6-1.8 s when moving */
+        advance(33);
+        CHECK(meshcore_workspace_snapshot(w, &s) && !s.glitching);
+    }
+    meshcore_workspace_set_active(w, false);
+    meshcore_workspace_set_active(w, true); /* returning: final state again */
+    CHECK(meshcore_workspace_snapshot(w, &s) && s.cards[3] == 1000 && s.typed_characters == 18);
+    lv_obj_delete(w);
+    meshcore_motion_set_animated(true);
 }
 
 static void check_settled(lv_display_t *display, lv_obj_t *parent)
@@ -401,10 +428,11 @@ int main(void)
     check_subtitle(parent);
     check_radio(parent);
     check_identity(parent);
+    check_still(parent);
     CHECK(timer_count() == timers);
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_display_delete(d);
     lv_deinit();
-    puts("Workspace: terminal, staggered reveals, restart, tick wrap and deletion passed");
+    puts("Workspace: terminal, staggered reveals, restart, tick wrap, deletion and still motion passed");
     return EXIT_SUCCESS;
 }
