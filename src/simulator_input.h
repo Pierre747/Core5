@@ -37,6 +37,9 @@ typedef struct {
     SDL_Keycode last_sym;             /* of the last one */
     SDL_Scancode last_scancode;
     Uint16 last_mod;
+    Uint8 last_repeat;                /* its repeat flag */
+    unsigned int shortcuts_seen;      /* key presses taken as Ctrl+A/C/X/V */
+    unsigned int shortcuts_repeated;  /* of those, ignored as key repeats */
     unsigned int commands_queued;     /* editing commands (Ctrl+A...) */
     unsigned int commands_applied;    /* given to a focused field */
     unsigned int commands_unfocused;  /* dropped: no field focused */

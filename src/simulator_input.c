@@ -90,6 +90,9 @@ static int editing_key(const SDL_Event *event)
     if (ctrl && (sym == SDLK_a || sym == SDLK_c || sym == SDLK_x || sym == SDLK_v)) {
         if (down) {
             shortcut = sym;
+            ++stats.shortcuts_seen;
+            if (event->key.repeat != 0 && sym != SDLK_v)
+                ++stats.shortcuts_repeated;
             if (event->key.repeat == 0 || sym == SDLK_v)
                 queue(sym == SDLK_a   ? MESHCORE_FIELD_SELECT_ALL
                       : sym == SDLK_c ? MESHCORE_FIELD_COPY
@@ -172,6 +175,7 @@ int meshcore_simulator_input_filter(void *user, SDL_Event *event)
             stats.last_sym = event->key.keysym.sym;
             stats.last_scancode = event->key.keysym.scancode;
             stats.last_mod = event->key.keysym.mod;
+            stats.last_repeat = event->key.repeat;
         }
         if (event->key.keysym.sym == SDLK_ESCAPE) {
             if (event->type == SDL_KEYDOWN && event->key.repeat == 0)

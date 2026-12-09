@@ -125,20 +125,34 @@ static void key_mod(SDL_Keycode code, Uint16 mod)
 /* When a shortcut did nothing: what the simulator's filter received, and
  * whether giving it the same event directly works (then the SDL event
  * path is what differs, e.g. SDL3 through sdl2-compat). */
-static void report_shortcut(const char *what, SDL_Keycode code, Uint16 mod, bool (*done)(void))
+static lv_obj_t *diag_field; /* the field report_shortcut() checks */
+
+static void print_stats(const char *when)
 {
     meshcore_simulator_input_stats_t st;
     meshcore_simulator_input_stats(&st);
+    fprintf(stderr,
+            "  %s: %u keys seen, last sym 0x%x scancode %d mod 0x%x repeat %u; shortcuts %u seen, %u ignored as "
+            "repeats; commands %u queued, %u applied, %u without focus\n",
+            when, st.keys_seen, (unsigned int)st.last_sym, (int)st.last_scancode, (unsigned int)st.last_mod,
+            (unsigned int)st.last_repeat, st.shortcuts_seen, st.shortcuts_repeated, st.commands_queued,
+            st.commands_applied, st.commands_unfocused);
+}
+
+static void report_shortcut(const char *what, SDL_Keycode code, Uint16 mod, bool (*done)(void))
+{
     SDL_version linked;
     SDL_GetVersion(&linked);
     fprintf(stderr, "%s did nothing [%s]. SDL %d.%d.%d (built with %d.%d.%d), video %s.\n", what, config, linked.major,
             linked.minor, linked.patch, SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL,
             SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?");
-    fprintf(stderr, "  filter: %u keys seen, last sym 0x%x scancode %d mod 0x%x; commands %u queued, %u applied, %u without focus\n",
-            st.keys_seen, (unsigned int)st.last_sym, (int)st.last_scancode, (unsigned int)st.last_mod, st.commands_queued,
-            st.commands_applied, st.commands_unfocused);
-    fprintf(stderr, "  sent: sym 0x%x scancode %d mod 0x%x\n", (unsigned int)code, (int)SDL_GetScancodeFromKey(code),
-            (unsigned int)mod);
+    fprintf(stderr, "  sent: sym 0x%x scancode %d mod 0x%x; headers: KMOD_CTRL 0x%x SDLK_a 0x%x SDL_KEYDOWN 0x%x\n",
+            (unsigned int)code, (int)SDL_GetScancodeFromKey(code), (unsigned int)mod, (unsigned int)KMOD_CTRL,
+            (unsigned int)SDLK_a, (unsigned int)SDL_KEYDOWN);
+    print_stats("through SDL");
+    lv_obj_t *focused = meshcore_field_focused();
+    fprintf(stderr, "  focused field: %s\n",
+            focused == NULL ? "none" : focused == diag_field ? "the one tested" : "another one");
     SDL_Event e = {0};
     e.type = SDL_KEYDOWN;
     e.key.windowID = window;
@@ -149,6 +163,7 @@ static void report_shortcut(const char *what, SDL_Keycode code, Uint16 mod, bool
     e.key.state = SDL_RELEASED;
     meshcore_simulator_input_filter(NULL, &e);
     pump(3);
+    print_stats("given directly");
     fprintf(stderr, "  the same event given to the filter directly: %s\n", done() ? "works" : "does nothing either");
 }
 
@@ -693,7 +708,6 @@ static bool selected(lv_obj_t *field, uint32_t start, uint32_t end)
 
 static const char *text_of(lv_obj_t *field) { return lv_textarea_get_text(field); }
 
-static lv_obj_t *diag_field; /* the field report_shortcut() checks */
 static bool all_selected(void)
 {
     uint32_t s = 0, t = 0;
