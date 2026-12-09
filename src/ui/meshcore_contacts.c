@@ -1,4 +1,5 @@
 #include "meshcore_contacts.h"
+#include "meshcore_motion.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_home.h"
 #include "meshcore_node_sheet.h"
@@ -445,7 +446,7 @@ static void tick(lv_timer_t *t)
         }
     }
     /* Idle breathing: a few frames per second, icon area only. */
-    if (!moving && lv_tick_elaps(s->last_breath) >= BREATH_MS) {
+    if (!moving && meshcore_motion_animated() && lv_tick_elaps(s->last_breath) >= BREATH_MS) {
         s->last_breath = lv_tick_get();
         for (int i = 0; i < BUTTONS; ++i)
             if (lv_obj_is_visible(s->actions[i].button)) {

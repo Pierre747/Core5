@@ -5,9 +5,9 @@
 
 #define MESHCORE_RADAR_MAX_NODES 8
 #define MESHCORE_RADAR_PERIOD_MS 40U
-/* With still motion (meshcore_motion_set_animated(false), the Tab5): 12.5
+/* Without animations (meshcore_motion_set_animated(false), the Tab5): two
  * images a second; the sweep follows the clock either way. */
-#define MESHCORE_RADAR_STILL_PERIOD_MS 80U
+#define MESHCORE_RADAR_STILL_PERIOD_MS 500U
 #define MESHCORE_RADAR_REVOLUTION_MS 12000U
 #define MESHCORE_RADAR_ECHO_MS 1800U
 #define MESHCORE_RADAR_WAVE_MS 1200U

@@ -5,12 +5,14 @@
  * Does not reserve object user_data.
  * Call only on the LVGL thread. Deletion cancels its timer. */
 bool meshcore_motion_attach(lv_obj_t * object);
-/* Whether the interface moves (default) or stays still, for software
- * renderers such as the Tab5's where full-screen effects cost seconds.
- * Still: the Vector field is drawn once and only the touch rings are
- * redrawn, in their own area; workspace pages appear in their final state
- * without their opening, and their subtitle does not glitch. Applies at
- * once to what exists and to what is created later. */
+/* Whether the interface animates (default) or not, for software renderers
+ * such as the Tab5's where every effect costs whole repaints. Without
+ * animations: no Vector field (the plain background) and no rings under the
+ * finger; workspace pages appear in their final state, no subtitle glitch,
+ * steady cursor, no signal waves; the radar draws two images a second; the
+ * map jumps instead of gliding and its reticle stays at rest; contact action
+ * icons do not breathe. Applies at once to what exists and to what is
+ * created later. */
 void meshcore_motion_set_animated(bool animated);
 bool meshcore_motion_animated(void);
 /* Restartable native entrance effects. Deletion cancels LVGL animations. */

@@ -31,7 +31,7 @@ static void run(uint32_t ms)
     }
 }
 
-/* Still field (the Tab5): drawn once, then only the touch rings, locally. */
+/* No animations (the Tab5): the plain background, no rings under the finger. */
 static void check_still(void)
 {
     const uint32_t screen = 1280 * 720;
@@ -68,13 +68,11 @@ static void check_still(void)
     finger = true;
     run(100);
     finger = false;
+    run(1000);
+    CHECK(frame_max < screen / 4); /* a touch repaints no full screen... */
     flushed = 0;
     run(1000);
-    CHECK(flushed > 0 && frame_max < screen / 4); /* the ring, in its own area */
-    run(1000);
-    flushed = 0;
-    run(1000);
-    CHECK(flushed == 0); /* faded and erased: quiet again */
+    CHECK(flushed == 0); /* ...and leaves no ring behind */
 
     meshcore_motion_set_animated(true);
     lv_obj_delete(field);

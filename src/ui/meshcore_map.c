@@ -1,4 +1,5 @@
 #include "meshcore_map.h"
+#include "meshcore_motion.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_tile_fetch.h"
 #include "app/meshcore_tile_cache.h"
@@ -408,7 +409,8 @@ static void glide_to(map_t *s, meshcore_geo_point_t g, unsigned int zoom)
     lv_anim_set_duration(&a, GLIDE_MS);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_set_completed_cb(&a, glide_done);
-    if (lv_anim_start(&a) == NULL) { /* no memory: jump */
+    /* Without animations (the Tab5), or no memory: jump. */
+    if (!meshcore_motion_animated() || lv_anim_start(&a) == NULL) {
         s->cx = tx;
         s->cy = ty;
         glide_done(&a);

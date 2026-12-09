@@ -268,7 +268,7 @@ static uint32_t opening_end(const workspace_t *s)
 }
 static void blink(workspace_t *s, bool force)
 {
-    bool on = s->elapsed % 1050 < 525;
+    bool on = !meshcore_motion_animated() || s->elapsed % 1050 < 525; /* still: steady */
     if (force || on != s->cursor_on) {
         s->cursor_on = on;
         lv_obj_set_style_bg_opa(s->cursor, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
@@ -307,7 +307,7 @@ static void update(workspace_t *s)
         blink(s, false);
         if (meshcore_motion_animated())
             glitch(s);
-        if (signal_animated(s))
+        if (signal_animated(s) && meshcore_motion_animated())
             lv_obj_invalidate(s->signal);
         return;
     }

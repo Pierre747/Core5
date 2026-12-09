@@ -214,7 +214,7 @@ int main(void)
         meshcore_radar_set_active(radar, true);
         advance(40); /* Verify unsigned millisecond-clock wrap. */
         CHECK(meshcore_radar_snapshot(radar, &state) && state.angle_tenths == 36);
-        if(cycle == 0) { /* still motion (the Tab5): half the images, same sweep */
+        if(cycle == 0) { /* no animations (the Tab5): two images a second, same sweep */
             meshcore_motion_set_animated(false);
             advance(MESHCORE_RADAR_PERIOD_MS); /* this image switches the period */
             CHECK(meshcore_radar_snapshot(radar, &previous));
@@ -222,7 +222,7 @@ int main(void)
             CHECK(meshcore_radar_snapshot(radar, &state) && state.updates == previous.updates);
             advance(MESHCORE_RADAR_STILL_PERIOD_MS - MESHCORE_RADAR_PERIOD_MS);
             CHECK(meshcore_radar_snapshot(radar, &state) && state.updates == previous.updates + 1);
-            CHECK(state.angle_tenths == (previous.angle_tenths + 24) % 3600); /* 80 ms of sweep */
+            CHECK(state.angle_tenths == (previous.angle_tenths + MESHCORE_RADAR_STILL_PERIOD_MS * 3U / 10U) % 3600); /* same sweep speed: 0.3 tenth of a degree per ms */
             meshcore_motion_set_animated(true);
             advance(MESHCORE_RADAR_STILL_PERIOD_MS); /* back to 40 ms */
         }

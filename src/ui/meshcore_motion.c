@@ -77,7 +77,7 @@ static void draw(lv_event_t *e)
 {
     motion_t *s = lv_event_get_user_data(e);
     lv_layer_t *layer = lv_event_get_layer(e);
-    if (!s || !layer)
+    if (!s || !layer || !animated) /* still: the plain background only */
         return;
     lv_area_t a;
     lv_obj_get_coords(s->object, &a);
@@ -141,28 +141,8 @@ static void draw(lv_event_t *e)
 static void tick(lv_timer_t *timer)
 {
     motion_t *s = lv_timer_get_user_data(timer);
-    if (!lv_obj_is_visible(s->object))
-        return;
-    if (animated) {
+    if (animated && lv_obj_is_visible(s->object))
         lv_obj_invalidate(s->object);
-        return;
-    }
-    /* Still field: only the rings, until the last one has faded, and one
-     * more time to erase it. */
-    lv_area_t a;
-    lv_obj_get_coords(s->object, &a);
-    for (unsigned int i = 0; i < PULSE_COUNT; ++i) {
-        pulse_t *p = &s->pulses[i];
-        if (!p->used)
-            continue;
-        uint32_t age = lv_tick_get() - p->start;
-        if (age >= 1500 + 80)
-            p->used = false;
-        int32_t r = 10 + (int32_t)LV_MIN(age, 1500U) / 8 + 2;
-        lv_area_t ring = {a.x1 + p->point.x - r, a.y1 + p->point.y - r, a.x1 + p->point.x + r,
-                          a.y1 + p->point.y + r};
-        lv_obj_invalidate_area(s->object, &ring);
-    }
 }
 static void event(lv_event_t *e)
 {
@@ -179,7 +159,7 @@ static void event(lv_event_t *e)
         lv_free(s);
     } else if (lv_event_get_code(e) == LV_EVENT_DRAW_MAIN)
         draw(e);
-    else if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+    else if (lv_event_get_code(e) == LV_EVENT_PRESSED && animated) { /* still: no ring */
         lv_indev_t *input = lv_indev_active();
         if (!input)
             return;

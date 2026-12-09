@@ -1,4 +1,5 @@
 #include "meshcore_map_reticle.h"
+#include "meshcore_motion.h"
 #include "meshcore_map_draw.h"
 #include "meshcore_typography.h"
 #include <math.h>
@@ -24,7 +25,7 @@ bool meshcore_reticle_locking(const meshcore_reticle_t *r, uint32_t now)
 
 bool meshcore_reticle_animating(const meshcore_reticle_t *r, uint32_t now)
 {
-    if (r == NULL || !r->locked_once)
+    if (r == NULL || !r->locked_once || !meshcore_motion_animated())
         return false;
     if (meshcore_reticle_locking(r, now))
         return true;
@@ -89,6 +90,10 @@ static void diamond(lv_layer_t *layer, int32_t x, int32_t y, int32_t r, uint32_t
 void meshcore_reticle_draw(const meshcore_reticle_t *r, lv_layer_t *layer, int32_t x, int32_t y, bool compact,
                            meshcore_reticle_kind_t kind, const char *coordinates, const lv_area_t *free, uint32_t now)
 {
+    /* Without animations: always the reticle at rest (locked, plate typed,
+     * between two pulses). */
+    if (r != NULL && !meshcore_motion_animated())
+        now = r->lock_start + MESHCORE_RETICLE_LOCK_MS + MESHCORE_RETICLE_PULSE_MS + 200U;
     if (r == NULL || layer == NULL || !r->locked_once)
         return;
     float k = scale(compact);
