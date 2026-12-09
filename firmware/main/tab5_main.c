@@ -29,6 +29,7 @@
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_heap_caps.h"
 #include "lvgl/lvgl.h"
 #include <stdlib.h>
 #include <string.h>
@@ -206,6 +207,10 @@ void app_main(void)
     lv_refr_now(display); /* a first frame before the light comes on */
     tab5_board_backlight(meshcore_device_prefs()->backlight);
     ESP_LOGI(TAG, "ready: %s, microSD %s", tab5_board_screen_name(), card ? "mounted" : "absent");
+    ESP_LOGI(TAG, "memory left: internal %u KB (largest block %u KB), PSRAM %u KB",
+             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+             (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
+             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
 
     /* Every 10 s in the serial log: refreshes per second, pixels drawn, how
      * busy LVGL is, and the touch counters (beta measurements). */

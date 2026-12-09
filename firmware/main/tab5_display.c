@@ -1,8 +1,10 @@
 /* LVGL 10 display and touch for the Tab5.
  *
- * Partial rendering into two bands of the screen in internal RAM (much
- * faster to draw into than the PSRAM; screen-sized PSRAM buffers if the
- * internal RAM is short); each area LVGL draws is turned 90°
+ * Partial rendering into two screen-sized buffers in PSRAM. (Bands in
+ * internal RAM, faster to draw into, are built only with
+ * TAB5_INTERNAL_BANDS=1: in 0.3.1 they left too little internal RAM, where
+ * every allocation under 4 KB goes, and the Tab5 restarted in a loop.)
+ * Each area LVGL draws is turned 90°
  * (lv_draw_rotate) into a third buffer and copied to the panel's frame
  * buffer by esp_lcd (DMA2D). The copy being asynchronous, the panel's
  * "colour transfer done" event tells LVGL the area is flushed.
@@ -23,6 +25,9 @@ static const char *TAG = "tab5-lvgl";
 
 #define ROTATION LV_ROTATION_90
 #define BUFFER_ALIGN 64 /* cache line of the PSRAM; DMA2D reads it */
+#ifndef TAB5_INTERNAL_BANDS
+#define TAB5_INTERNAL_BANDS 0
+#endif
 #define BAND_LINES 32    /* of the 720 landscape lines: 80 KB a buffer */
 
 typedef struct {
@@ -124,9 +129,9 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
 {
     /* RGB565; the landscape lines are the panel's height. */
     size_t bytes = (size_t)TAB5_PANEL_HEIGHT * BAND_LINES * 2;
-    bool internal = true;
+    bool internal = TAB5_INTERNAL_BANDS;
     void *a = NULL, *b = NULL, *turned = NULL;
-    if (!buffers(bytes, true, &a, &b, &turned)) {
+    if (!internal || !buffers(bytes, true, &a, &b, &turned)) {
         internal = false;
         bytes = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT * 2;
         if (!buffers(bytes, false, &a, &b, &turned)) {
@@ -167,7 +172,7 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display),
                  BAND_LINES, (unsigned)(bytes / 1024));
     else
-        ESP_LOGW(TAG, "LVGL %dx%d (turned 90°), internal RAM short: whole-screen buffers in PSRAM (slower)",
+        ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), whole-screen buffers in PSRAM",
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display));
     return display;
 }
