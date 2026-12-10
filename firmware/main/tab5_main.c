@@ -15,7 +15,6 @@
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
 #include "app/meshcore_prefs.h"
-#include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_version.h"
 #include "ui/meshcore_device.h"
@@ -23,7 +22,6 @@
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_motion.h"
 #include "ui/meshcore_navigation.h"
-#include "ui/meshcore_sim_driver.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
@@ -42,7 +40,6 @@ static const char *TAG = "core5";
 #define SD_MOUNT "/sdcard"
 #define VALID_EPOCH 1735689600LL /* 2025-01-01: before it, the clock was never set */
 
-static meshcore_sim_t *time_sim;
 static bool time_set; /* the system clock holds a real time */
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
@@ -64,15 +61,21 @@ static void log_line(lv_log_level_t level, const char *line)
     meshcore_logbook_add("lvgl", clean);
 }
 
-/* The status bar clock (the simulated device's) follows the system clock. */
+/* The status bar clock follows the system clock (set by the GPS or by hand). */
+static meshcore_model_t *clock_model;
 static void follow_clock(void)
 {
-    if (time_sim == NULL || !time_set)
+    if (clock_model == NULL || !time_set)
         return;
     time_t now = time(NULL);
     struct tm local;
-    if (localtime_r(&now, &local) != NULL)
-        meshcore_sim_set_wall_clock(time_sim, (uint16_t)(local.tm_hour * 60 + local.tm_min));
+    if (localtime_r(&now, &local) == NULL)
+        return;
+    meshcore_device_status_t d = *meshcore_model_device(clock_model);
+    d.has_clock = true;
+    d.hour = (uint8_t)local.tm_hour;
+    d.minute = (uint8_t)local.tm_min;
+    meshcore_model_set_device(clock_model, &d);
 }
 
 /* Options > Horloge et heure: the zone always; a time set by hand when the
@@ -258,15 +261,14 @@ void app_main(void)
     if (navigation == NULL)
         halt("screens: not enough memory");
 
-    /* The mesh is simulated until the Unit C6L link exists. */
+    /* Real data only: no simulated mesh on the Tab5. Until the Unit C6L
+     * link exists the model stays empty and disconnected ("AUCUN MODULE"),
+     * and nothing that goes on air can be started. */
     static meshcore_model_t model;
-    static meshcore_sim_t sim;
-    static meshcore_sim_driver_t driver;
     meshcore_model_init(&model);
-    if (!meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 1) || !meshcore_sim_driver_start(&driver, &sim) ||
-        !meshcore_navigation_bind_model(navigation, &model))
-        halt("simulation: did not start");
-    time_sim = &sim;
+    if (!meshcore_navigation_bind_model(navigation, &model))
+        halt("model: could not bind the screens");
+    clock_model = &model;
     meshcore_device_set_time_hook(apply_time);
     lv_timer_create(clock_tick, 30000, NULL);
 
@@ -302,11 +304,13 @@ void app_main(void)
             uint32_t span = t1 - window_start;
             uint32_t frames = st.frames - before.frames;
             ESP_LOGI(TAG,
-                     "perf: %u.%u frames/s, %u kpx/s, LVGL busy %u %% (refresh %u ms/s, turning %u ms/s, "
-                     "%u ms per frame), touch: %u presses, %u read errors",
+                     "perf: %u.%u frames/s, %u kpx/s, LVGL busy %u %% (refresh %u ms/s: layout %u, drawing %u, "
+                     "turning %u; %u ms per frame), touch: %u presses, %u read errors",
                      (unsigned)(frames * 1000 / span), (unsigned)(frames * 10000 / span % 10),
                      (unsigned)((st.pixels - before.pixels) / span), (unsigned)(busy_ms * 100 / span),
                      (unsigned)((st.refresh_us - before.refresh_us) / span),
+                     (unsigned)((st.layout_us - before.layout_us) / span),
+                     (unsigned)((st.render_us - before.render_us) / span),
                      (unsigned)((st.flush_us - before.flush_us) / span),
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors);

@@ -1122,7 +1122,9 @@ void meshcore_contacts_update(lv_obj_t *contacts)
             lv_obj_set_style_shadow_width(s->dots[i], live ? 10 : 0, 0);
         }
         style_button(s, i);
-        lv_obj_set_state(s->actions[i].button, LV_STATE_DISABLED, s->model == NULL);
+        /* Discover and advertise go on air: only with the radio module connected. */
+        lv_obj_set_state(s->actions[i].button, LV_STATE_DISABLED,
+                         s->model == NULL || meshcore_model_link(s->model) != MESHCORE_LINK_CONNECTED);
     }
     char url[MESHCORE_SHARE_URL_SIZE];
     lv_obj_set_state(s->qr_button, LV_STATE_DISABLED, s->model == NULL || !own_link(s, url));

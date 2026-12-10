@@ -445,6 +445,12 @@ static void test_screen(int32_t width, int32_t height)
     static meshcore_model_t slow;
     meshcore_model_init(&slow);
     CHECK(meshcore_navigation_bind_model(nav, &slow));
+    run(50);
+    /* No radio module connected: nothing goes on air, the buttons say so. */
+    CHECK(lv_obj_has_state(discover, LV_STATE_DISABLED) && lv_obj_has_state(advertise, LV_STATE_DISABLED));
+    CHECK(meshcore_model_set_link(&slow, MESHCORE_LINK_CONNECTED, 0));
+    run(50);
+    CHECK(!lv_obj_has_state(discover, LV_STATE_DISABLED) && !lv_obj_has_state(advertise, LV_STATE_DISABLED));
     lv_obj_send_event(discover, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_model_take_discovery(&slow, 0));
     run(5000);

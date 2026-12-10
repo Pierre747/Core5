@@ -53,6 +53,14 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *map)
     lv_display_flush_ready(display);
 }
 
+static uint32_t count_objects(lv_obj_t *obj)
+{
+    uint32_t n = 1;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i)
+        n += count_objects(lv_obj_get_child(obj, (int32_t)i));
+    return n;
+}
+
 static void run(const char *name, double duration)
 {
     pixels = frames_with_pixels = areas = 0;
@@ -108,6 +116,11 @@ int main(int argc, char **argv)
             return EXIT_FAILURE;
     }
     static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
+    lv_obj_t *content = lv_tabview_get_content(navigation);
+    printf("Objects: %u in the whole interface", (unsigned)count_objects(lv_display_get_screen_active(display)));
+    for (unsigned int tab = 0; tab < MESHCORE_TAB_COUNT && tab < lv_obj_get_child_count(content); ++tab)
+        printf(", %s %u", names[tab], (unsigned)count_objects(lv_obj_get_child(content, (int32_t)tab)));
+    printf("\n");
     printf("Page change (the first second after selecting the page):\n");
     for (unsigned int tab = 0; tab < MESHCORE_TAB_COUNT; ++tab) {
         meshcore_navigation_select(navigation, (tab + 1) % MESHCORE_TAB_COUNT);

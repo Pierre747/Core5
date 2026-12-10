@@ -108,9 +108,19 @@ static bool ppa_turn(const uint8_t *pixels, int32_t w, int32_t h, uint32_t strid
 static void refresh_event(lv_event_t *e)
 {
     static uint32_t pixels_at_start;
-    if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
+    static int64_t render_start;
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_REFR_START) {
         glue.refr_start = esp_timer_get_time();
         pixels_at_start = stats.pixels;
+    } else if (code == LV_EVENT_RENDER_START) { /* layouts done, drawing begins */
+        render_start = esp_timer_get_time();
+        if (glue.refr_start != 0)
+            stats.layout_us += (uint32_t)(render_start - glue.refr_start);
+    } else if (code == LV_EVENT_RENDER_READY) {
+        if (render_start != 0)
+            stats.render_us += (uint32_t)(esp_timer_get_time() - render_start);
+        render_start = 0;
     } else if (glue.refr_start != 0) {
         stats.refresh_us += (uint32_t)(esp_timer_get_time() - glue.refr_start);
         glue.refr_start = 0;
@@ -239,6 +249,8 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     lv_display_set_rotation(display, ROTATION);
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_START, NULL);
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_READY, NULL);
+    lv_display_add_event_cb(display, refresh_event, LV_EVENT_RENDER_START, NULL);
+    lv_display_add_event_cb(display, refresh_event, LV_EVENT_RENDER_READY, NULL);
 
     /* The PPA writes the turned areas straight into the frame buffer; a
      * shorter burst than its maximum leaves PSRAM bandwidth to the panel. */

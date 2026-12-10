@@ -38,6 +38,11 @@ typedef struct {
     /* tools */
     lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status;
     uint32_t reset_at, restore_at;
+    /* What needs the microSD or a heap walk is read when the section comes
+     * into view, after an action, and the memory line every 10 s: on the
+     * Tab5 each read blocks the interface (0.3.7: Options sluggish). */
+    uint32_t info_at; /* 0: due */
+    bool card_known, card, backup_any, was_visible;
     /* update */
     lv_obj_t *check, *update_status, *auto_check, *beta;
     uint32_t check_due;
@@ -368,14 +373,22 @@ static void bt_switched(lv_event_t *e)
     refresh_bt(h);
 }
 
+static void update_holder(holder_t *h);
+
 static void tick(lv_timer_t *timer)
 {
     holder_t *h = lv_timer_get_user_data(timer);
-    if (!lv_obj_is_visible(h->holder))
+    bool visible = lv_obj_is_visible(h->holder);
+    if (visible && !h->was_visible) { /* coming into view: read the card again */
+        h->card_known = false;
+        h->info_at = 0;
+    }
+    h->was_visible = visible;
+    if (!visible)
         return;
     if (h->kind == BLUETOOTH)
         refresh_bt(h);
-    meshcore_device_settings_update(h->holder);
+    update_holder(h); /* the cached reads stay cached */
 }
 
 lv_obj_t *meshcore_bluetooth_settings_create(lv_obj_t *column, bool compact)
@@ -416,14 +429,17 @@ static bool card_dir(const char *sub, char *out, size_t size)
 
 static void refresh_tools(holder_t *h)
 {
-    lv_mem_monitor_t mem;
-    lv_mem_monitor(&mem);
-    uint32_t up = lv_tick_get() / 1000U;
-    char info[160];
-    snprintf(info, sizeof(info), "CORE5 %s • LVGL %d.%d • mémoire libre %lu Kio • en marche depuis %lu h %02lu min",
-             MESHCORE_CORE5_VERSION, LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, (unsigned long)(mem.free_size / 1024U),
-             (unsigned long)(up / 3600U), (unsigned long)(up / 60U % 60U));
-    meshcore_form_set(h->info, info);
+    if (h->info_at == 0 || lv_tick_elaps(h->info_at) >= 10000U) {
+        h->info_at = lv_tick_get() | 1U;
+        lv_mem_monitor_t mem;
+        lv_mem_monitor(&mem);
+        uint32_t up = lv_tick_get() / 1000U;
+        char info[160];
+        snprintf(info, sizeof(info), "CORE5 %s • LVGL %d.%d • mémoire libre %lu Kio • en marche depuis %lu h %02lu min",
+                 MESHCORE_CORE5_VERSION, LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, (unsigned long)(mem.free_size / 1024U),
+                 (unsigned long)(up / 3600U), (unsigned long)(up / 60U % 60U));
+        meshcore_form_set(h->info, info);
+    }
     bool resetting = meshcore_form_armed(h->reset_at, CONFIRM_MS);
     bool restoring = meshcore_form_armed(h->restore_at, CONFIRM_MS);
     if (!resetting)
@@ -432,12 +448,16 @@ static void refresh_tools(holder_t *h)
         h->restore_at = 0;
     meshcore_form_set_button(h->reset, resetting ? "CONFIRMER" : "RÉINITIALISER LES RÉGLAGES");
     meshcore_form_set_button(h->restore, restoring ? "CONFIRMER" : "RESTAURER");
-    char dir[MESHCORE_STORAGE_PATH_SIZE + 32];
-    bool card = card_dir("backup", dir, sizeof(dir));
-    lv_obj_set_state(h->export_backup, LV_STATE_DISABLED, !card);
-    lv_obj_set_state(h->logs, LV_STATE_DISABLED, !card);
-    char latest[MESHCORE_STORAGE_PATH_SIZE + 64];
-    lv_obj_set_state(h->restore, LV_STATE_DISABLED, !card || !meshcore_backup_latest_path(dir, latest, sizeof(latest)));
+    if (!h->card_known) {
+        char dir[MESHCORE_STORAGE_PATH_SIZE + 32];
+        char latest[MESHCORE_STORAGE_PATH_SIZE + 64];
+        h->card = card_dir("backup", dir, sizeof(dir));
+        h->backup_any = h->card && meshcore_backup_latest_path(dir, latest, sizeof(latest));
+        h->card_known = true;
+    }
+    lv_obj_set_state(h->export_backup, LV_STATE_DISABLED, !h->card);
+    lv_obj_set_state(h->logs, LV_STATE_DISABLED, !h->card);
+    lv_obj_set_state(h->restore, LV_STATE_DISABLED, !h->card || !h->backup_any);
 }
 
 static void backup_now(holder_t *h)
@@ -550,6 +570,7 @@ static void tools_clicked(lv_event_t *e)
     } else if (t == h->logs) {
         logs_now(h);
     }
+    h->card_known = false; /* an export may have added a backup, a card may have gone */
     refresh_tools(h);
 }
 
@@ -665,11 +686,19 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
 
 /* ---- Common ------------------------------------------------------------------------------ */
 
+/* Asked from outside (a card inserted, a test): read everything again. */
 void meshcore_device_settings_update(lv_obj_t *holder)
 {
     holder_t *h = state(holder);
     if (h == NULL)
         return;
+    h->card_known = false;
+    h->info_at = 0;
+    update_holder(h);
+}
+
+static void update_holder(holder_t *h)
+{
     switch (h->kind) {
     case DISPLAY:
         refresh_display(h);

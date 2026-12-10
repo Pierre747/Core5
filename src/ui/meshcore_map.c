@@ -567,7 +567,8 @@ static void draw_map(lv_event_t *e)
         meshcore_fetcher_want(shared.fetcher, shared.current.id, keys, wanted);
     }
     graticule(s, layer, &a, left, top);
-    fade(s, layer, &a);
+    if (meshcore_motion_animated()) /* four gradient bands on every redraw: not on the Tab5 */
+        fade(s, layer, &a);
     position_marks(s, layer, &a);
     scale_bar(s, layer, a.x1 + (s->compact ? 14 : 52), a.y2 - (s->compact ? 42 : 50));
     /* Tiles still arriving: the acquisition sequence over everything. */
@@ -588,8 +589,10 @@ static void draw_map(lv_event_t *e)
                                    : shared.root[0] != '\0' && shared.card.present ? "MICROSD"
                                                                                      : "MÉMOIRE",
                                    sector};
-    meshcore_acquire_update(&s->acquire, &in, lv_tick_get());
-    meshcore_acquire_draw(&s->acquire, layer, &a, s->compact, lv_tick_get());
+    if (meshcore_motion_animated()) { /* the acquisition sequence: none without animations */
+        meshcore_acquire_update(&s->acquire, &in, lv_tick_get());
+        meshcore_acquire_draw(&s->acquire, layer, &a, s->compact, lv_tick_get());
+    }
 }
 
 /* ---- Texts and view ------------------------------------------------------------- */
@@ -807,7 +810,7 @@ static void poll_timer(lv_timer_t *timer)
         meshcore_tiles_forget_missing(s->tiles); /* failed downloads get another go */
     if (notes)
         update_note(s);
-    if (meshcore_acquire_active(&s->acquire))
+    if (meshcore_motion_animated() && meshcore_acquire_active(&s->acquire))
         lv_obj_invalidate(s->map); /* the sequence moves (25 images a second) */
     if (s->tiles != NULL && meshcore_tiles_poll(s->tiles)) {
         /* Slots refilled hold new pixels at the same addresses. */

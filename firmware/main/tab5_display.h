@@ -15,6 +15,8 @@ typedef struct {
     uint32_t touch_errors; /* failed reads of the touch controller */
     uint32_t refresh_us;   /* spent in LVGL refreshes (layout, rendering, flushing) */
     uint32_t flush_us;     /* of which turning and writing to the panel */
+    uint32_t layout_us;    /* of which updating layouts (before drawing) */
+    uint32_t render_us;    /* of which drawing (all the areas) */
     bool pressed;
 } tab5_display_stats_t;
 void tab5_display_stats(tab5_display_stats_t *out);

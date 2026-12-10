@@ -217,7 +217,8 @@ void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
                                                              : busy      ? LV_SYMBOL_WIFI " EN COURS…"
                                                                          : LV_SYMBOL_WIFI " ANNONCER");
     }
-    lv_obj_set_state(p->advertise, LV_STATE_DISABLED, model == NULL || p->model == NULL);
+    lv_obj_set_state(p->advertise, LV_STATE_DISABLED, /* on air: only with the module connected */
+                     model == NULL || p->model == NULL || meshcore_model_link(model) != MESHCORE_LINK_CONNECTED);
 }
 
 bool meshcore_home_bind_model(lv_obj_t *home, meshcore_model_t *model)
