@@ -387,6 +387,78 @@ static void test_map_section(lv_obj_t *nav, lv_obj_t *settings, lv_obj_t *worksp
     test_keys(nav, section, workspace);
 }
 
+/* Tab5 whose Wi-Fi chip has not answered: the reason instead of simulator
+ * texts, a switch that retries, then a real backend's password note. */
+static unsigned int retries;
+static void retry_wifi(void *user)
+{
+    CHECK(user == &retries);
+    ++retries;
+    meshcore_connectivity_set_absent("Nouvel essai du Wi-Fi (ESP32-C6)…", NULL, NULL);
+}
+
+static void test_wifi_absent(void)
+{
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    unsigned int timers = timer_count();
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    lv_obj_t *settings = nav ? meshcore_navigation_get_settings(nav) : NULL;
+    lv_obj_t *section = settings ? meshcore_settings_wifi(settings) : NULL;
+    CHECK(section && meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
+    meshcore_wifi_settings_snapshot_t w;
+    CHECK(!meshcore_connectivity_retry() && !meshcore_connectivity_can_retry());
+
+    /* Starting: its words, switch locked, no password note. */
+    meshcore_connectivity_set_absent("Démarrage du Wi-Fi (ESP32-C6)…", NULL, NULL);
+    CHECK(meshcore_wifi_settings_open(section) && meshcore_wifi_settings_snapshot(section, &w));
+    CHECK(strcmp(w.status, "Démarrage du Wi-Fi (ESP32-C6)…") == 0 && w.store_note[0] == '\0');
+    CHECK(lv_obj_has_state(w.sheet_switch, LV_STATE_DISABLED) && find_text(section, "Démarrage du Wi-Fi (ESP32-C6)…"));
+    CHECK(!find_text(section, "Simulateur") && strstr(w.store_note, "fictifs") == NULL);
+
+    /* Failed: the switch stays usable and turning it on retries once. */
+    meshcore_connectivity_set_absent("Le module Wi-Fi ESP32-C6 ne répond pas.", retry_wifi, &retries);
+    run(400);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && strcmp(w.status, "Wi-Fi indisponible • active-le pour réessayer") == 0);
+    CHECK(!lv_obj_has_state(w.sheet_switch, LV_STATE_DISABLED) && !lv_obj_has_state(w.sheet_switch, LV_STATE_CHECKED));
+    flip(w.sheet_switch);
+    CHECK(retries == 1 && meshcore_wifi_settings_snapshot(section, &w));
+    CHECK(strcmp(w.status, "Nouvel essai du Wi-Fi (ESP32-C6)…") == 0 && !lv_obj_has_state(w.sheet_switch, LV_STATE_CHECKED));
+    CHECK(lv_obj_has_state(w.sheet_switch, LV_STATE_DISABLED) && !meshcore_connectivity_retry() && retries == 1);
+    char long_reason[400];
+    memset(long_reason, 'x', sizeof(long_reason) - 1U);
+    long_reason[sizeof(long_reason) - 1U] = '\0';
+    meshcore_connectivity_set_absent(long_reason, NULL, NULL); /* cut, never overflows */
+    CHECK(strlen(meshcore_connectivity_absent_reason()) == 159U);
+    meshcore_connectivity_set_absent(meshcore_connectivity_absent_reason(), NULL, NULL); /* onto itself */
+    CHECK(strlen(meshcore_connectivity_absent_reason()) == 159U);
+
+    /* The chip answered: a real backend (not "simulateur"), passwords in RAM. */
+    static meshcore_wifi_sim_t chip_sim;
+    static meshcore_wifi_memory_t chip_memory;
+    static meshcore_wifi_t chip;
+    meshcore_wifi_backend_t backend = meshcore_wifi_sim_backend(&chip_sim);
+    backend.name = "esp_wifi";
+    meshcore_wifi_store_t store = meshcore_wifi_memory_store(&chip_memory);
+    meshcore_wifi_init(&chip, &backend, &store, NULL);
+    CHECK(meshcore_wifi_enable(&chip, true));
+    CHECK(meshcore_connectivity_start(&chip, NULL) && !meshcore_connectivity_can_retry());
+    run(400);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w) && !lv_obj_has_state(w.sheet_switch, LV_STATE_DISABLED));
+    CHECK(strstr(w.store_note, "à ressaisir après un redémarrage") != NULL && strstr(w.store_note, "Simulateur") == NULL);
+    meshcore_wifi_settings_dismiss(section);
+    meshcore_wifi_settings_open(section); /* opening scans */
+    CHECK(meshcore_wifi_status(&chip)->scanning);
+    meshcore_wifi_settings_dismiss(section);
+    meshcore_connectivity_stop();
+    CHECK(meshcore_connectivity_absent_reason() == NULL);
+    meshcore_wifi_deinit(&chip);
+    lv_obj_delete(nav);
+    CHECK(timer_count() == timers);
+    lv_display_delete(display);
+}
+
 static void test_screen(int32_t width, int32_t height)
 {
     lv_display_t *display = lv_display_create(width, height);
@@ -505,6 +577,7 @@ int main(void)
     meshcore_wifi_backend_t backend = meshcore_wifi_sim_backend(&wifi_sim);
     meshcore_wifi_store_t store = meshcore_wifi_memory_store(&wifi_memory);
     meshcore_wifi_probe_t probe = {probe_start, probe_result, NULL};
+    test_wifi_absent();
     meshcore_wifi_init(&wifi, &backend, &store, &probe);
     CHECK(meshcore_connectivity_start(&wifi, &model) && !meshcore_connectivity_start(&wifi, &model));
     test_screen(1280, 720);

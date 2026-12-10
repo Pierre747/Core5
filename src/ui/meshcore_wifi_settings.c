@@ -137,9 +137,15 @@ static void refresh(wifi_ui_t *s, bool force);
 static void switch_changed(lv_event_t *e)
 {
     wifi_ui_t *s = lv_event_get_user_data(e);
-    if (s->updating || wifi() == NULL)
+    if (s->updating)
         return;
     bool on = lv_obj_has_state(lv_event_get_current_target(e), LV_STATE_CHECKED);
+    if (wifi() == NULL) { /* the Wi-Fi chip did not answer: turning on tries it again */
+        if (on)
+            meshcore_connectivity_retry();
+        refresh(s, true);
+        return;
+    }
     meshcore_wifi_enable(wifi(), on);
     if (on)
         meshcore_wifi_scan(wifi());
@@ -360,7 +366,8 @@ static void build_rows(wifi_ui_t *s)
     meshcore_wifi_t *w = wifi();
     const meshcore_wifi_status_t *st = w ? meshcore_wifi_status(w) : NULL;
     if (st == NULL || !st->enabled) {
-        text(s->list, st == NULL ? "Wi-Fi indisponible sur cet appareil." : "Active le Wi-Fi pour voir les réseaux.",
+        const char *why = meshcore_connectivity_absent_reason();
+        text(s->list, st != NULL ? "Active le Wi-Fi pour voir les réseaux." : why != NULL ? why : "Wi-Fi indisponible sur cet appareil.",
              small(s), 0x81758E, true);
         return;
     }
@@ -383,6 +390,20 @@ static void build_rows(wifi_ui_t *s)
         text(s->list, st->scanning ? "Recherche…" : "Aucun réseau : RECHERCHER.", small(s), 0x81758E, true);
 }
 
+/* Where passwords go, for the backend really in use (no simulator text on the Tab5). */
+static const char *store_note(const meshcore_wifi_t *w)
+{
+    if (w == NULL)
+        return "";
+    if (w->backend.name != NULL && strcmp(w->backend.name, "simulateur") == 0)
+        return "Simulateur : réseaux fictifs (mot de passe de démo « core5-demo ») ; mots de passe en mémoire vive "
+               "uniquement, oubliés à la fermeture du simulateur.";
+    if (w->store.persistent)
+        return "Mots de passe chiffrés dans la NVS de la Tab5, jamais sur la microSD ni dans les journaux.";
+    return "Mots de passe gardés en mémoire vive dans cette bêta, jamais sur la microSD ni dans les journaux : "
+           "à ressaisir après un redémarrage.";
+}
+
 static void refresh(wifi_ui_t *s, bool force)
 {
     meshcore_wifi_t *w = wifi();
@@ -390,25 +411,28 @@ static void refresh(wifi_ui_t *s, bool force)
     char line[160];
     meshcore_wifi_status_text(st, line, sizeof(line));
     if (st == NULL)
-        snprintf(line, sizeof(line), "Wi-Fi indisponible");
+    {
+        const char *why = meshcore_connectivity_absent_reason();
+        snprintf(line, sizeof(line), "%s", meshcore_connectivity_can_retry() ? "Wi-Fi indisponible • active-le pour réessayer"
+                                           : why != NULL                     ? why
+                                                                             : "Wi-Fi indisponible");
+    }
     set_text(s->summary, line);
     set_text(s->status, line);
     s->updating = true;
     lv_obj_set_state(s->section_switch, LV_STATE_CHECKED, st != NULL && st->enabled);
     lv_obj_set_state(s->sheet_switch, LV_STATE_CHECKED, st != NULL && st->enabled);
     s->updating = false;
-    lv_obj_set_state(s->section_switch, LV_STATE_DISABLED, st == NULL);
-    lv_obj_set_state(s->sheet_switch, LV_STATE_DISABLED, st == NULL);
+    bool usable = st != NULL || meshcore_connectivity_can_retry();
+    lv_obj_set_state(s->section_switch, LV_STATE_DISABLED, !usable);
+    lv_obj_set_state(s->sheet_switch, LV_STATE_DISABLED, !usable);
     lv_obj_set_state(s->scan, LV_STATE_DISABLED, st == NULL || !st->enabled || st->scanning);
     lv_obj_set_hidden(s->disconnect, st == NULL || st->link == MESHCORE_WIFI_LINK_OFF || st->link == MESHCORE_WIFI_LINK_IDLE);
     if (!lv_obj_is_hidden(s->scrim) && (force || st == NULL || st->generation != s->shown_generation)) {
         s->shown_generation = st ? st->generation : 0;
         build_rows(s);
     }
-    bool persistent = w != NULL && w->store.persistent;
-    set_text(s->store_note, persistent ? "Mots de passe chiffrés dans la NVS de la Tab5, jamais sur la microSD ni dans les journaux."
-                                       : "Simulateur : réseaux fictifs (mot de passe de démo « core5-demo ») ; mots de "
-                                         "passe en mémoire vive uniquement, oubliés à la fermeture du simulateur.");
+    set_text(s->store_note, store_note(w));
 }
 
 static void live_tick(lv_timer_t *timer) { refresh(lv_timer_get_user_data(timer), false); }
@@ -620,6 +644,8 @@ bool meshcore_wifi_settings_open(lv_obj_t *section)
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_move_foreground(s->scrim);
     meshcore_overlay_shown(s->scrim, &sheet_ops, s);
+    if (wifi() != NULL)
+        meshcore_wifi_scan(wifi()); /* fresh list on opening; ignored when off or already scanning */
     refresh(s, true);
     if (s->live == NULL)
         s->live = lv_timer_create(live_tick, 300, s);

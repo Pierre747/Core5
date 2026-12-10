@@ -28,3 +28,7 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parame
 # LVGL calls its allocator (tab5_lv_mem.c) from liblvgl.a, linked after this
 # component: keep that object file in.
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-u lv_mem_init")
+
+# ESP-Hosted 3.0.9+ parks the C6 reset line HIGH, which holds the Tab5's C6 in
+# reset (its GPIO15 is inverted). tab5_wifi.c replaces that reset at link time.
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=eh_host_port_reset_slave")

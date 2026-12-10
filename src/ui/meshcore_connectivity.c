@@ -1,5 +1,6 @@
 #include "meshcore_connectivity.h"
 #include "meshcore_map.h"
+#include <stdio.h>
 
 #define STEP_MS 200U
 
@@ -9,6 +10,9 @@ static struct {
     lv_timer_t *timer;
     uint32_t generation;
     bool online, primed;
+    char absent[160];
+    void (*retry)(void *user);
+    void *retry_user;
 } c;
 
 void meshcore_connectivity_step(void)
@@ -69,6 +73,29 @@ void meshcore_connectivity_stop(void)
     c.wifi = NULL;
     c.model = NULL;
     c.primed = false;
+    c.absent[0] = '\0';
+    c.retry = NULL;
+    c.retry_user = NULL;
 }
 
 meshcore_wifi_t *meshcore_connectivity_wifi(void) { return c.wifi; }
+
+void meshcore_connectivity_set_absent(const char *reason, void (*retry)(void *user), void *user)
+{
+    if (reason != c.absent) /* never copy onto itself */
+        snprintf(c.absent, sizeof(c.absent), "%s", reason != NULL ? reason : "");
+    c.retry = retry;
+    c.retry_user = user;
+}
+
+const char *meshcore_connectivity_absent_reason(void) { return c.absent[0] != '\0' ? c.absent : NULL; }
+
+bool meshcore_connectivity_can_retry(void) { return c.wifi == NULL && c.retry != NULL; }
+
+bool meshcore_connectivity_retry(void)
+{
+    if (!meshcore_connectivity_can_retry())
+        return false;
+    c.retry(c.retry_user);
+    return true;
+}

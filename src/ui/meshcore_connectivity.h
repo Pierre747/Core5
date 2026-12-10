@@ -16,4 +16,15 @@ void meshcore_connectivity_stop(void);
 meshcore_wifi_t *meshcore_connectivity_wifi(void);
 /* One step now (also what the timer does). */
 void meshcore_connectivity_step(void);
+
+/* While no manager runs (the Wi-Fi chip did not answer, or is starting):
+ * the reason shown to the user (copied, cut to 159 bytes; NULL clears it) and
+ * an optional retry, run in the UI thread when the user turns Wi-Fi on. */
+void meshcore_connectivity_set_absent(const char *reason, void (*retry)(void *user), void *user);
+/* The reason, or NULL when none was given. */
+const char *meshcore_connectivity_absent_reason(void);
+/* True when a retry exists (the Wi-Fi switch stays usable). */
+bool meshcore_connectivity_can_retry(void);
+/* Runs the retry once; false when there is none or a manager already runs. */
+bool meshcore_connectivity_retry(void);
 #endif
