@@ -339,6 +339,12 @@ void app_main(void)
             ESP_LOGI(TAG, "battery: %s; time in the loop: C6L link %u ms/s, touch reads %u ms/s", power,
                      (unsigned)((mesh_us - mesh_before) / span), (unsigned)((st.touch_us - before.touch_us) / span));
             mesh_before = mesh_us;
+            uint32_t polls = st.int_polls - before.int_polls;
+            if (polls > 0)
+                ESP_LOGI(TAG, "touch INT: low in %u %% of polls; polls with a finger: %u with INT low, %u with INT high",
+                         (unsigned)((st.int_low - before.int_low) * 100U / polls),
+                         (unsigned)(st.touch_int_low - before.touch_int_low),
+                         (unsigned)(st.touch_int_high - before.touch_int_high));
             log_tasks();
             before = st;
             busy_ms = 0;

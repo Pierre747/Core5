@@ -127,6 +127,8 @@ esp_err_t tab5_board_init(void)
 
 tab5_screen_t tab5_board_screen(void) { return screen; }
 
+int tab5_board_touch_int_level(void) { return gpio_get_level(TOUCH_INT_GPIO); }
+
 const char *tab5_board_screen_name(void)
 {
     switch (screen) {
@@ -368,6 +370,10 @@ esp_err_t tab5_board_touch(esp_lcd_touch_handle_t *touch)
         return esp_lcd_touch_new_i2c_gt911(io, &config, touch);
     }
     esp_lcd_panel_io_i2c_config_t io_config = ESP_LCD_TOUCH_IO_I2C_ST7123_CONFIG();
+    /* 400 kHz as the expanders and the INA226 on this bus (the driver's
+     * default is 100 kHz): the panel must be read in full (70 bytes) on
+     * every poll, about 180 ms of every second at 100 kHz (0.4.3). */
+    io_config.scl_speed_hz = 400000;
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_i2c(i2c, &io_config, &io), TAG, "ST712x touch IO");
     return esp_lcd_touch_new_i2c_st7123(io, &config, touch);
 }

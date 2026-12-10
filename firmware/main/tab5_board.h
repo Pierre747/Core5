@@ -39,6 +39,8 @@ const char *tab5_board_screen_name(void);
 /* The MIPI-DSI panel, RGB565, initialised and on (backlight still off). */
 esp_err_t tab5_board_display(esp_lcd_panel_handle_t *panel);
 esp_err_t tab5_board_touch(esp_lcd_touch_handle_t *touch);
+/* Level of the touch controller's interrupt line (diagnostic). */
+int tab5_board_touch_int_level(void);
 /* Backlight 0..100 %. */
 esp_err_t tab5_board_backlight(unsigned int percent);
 /* 5 V on the M5-Bus (EXT 5V): the GPS module and others take power there. */

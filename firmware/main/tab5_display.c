@@ -327,8 +327,17 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
     bool touched;
     int slot = -1;
     if (glue.short_touch) {
+        /* Diagnostic: does the interrupt line say when a finger is there?
+         * If so, a later version reads the panel only then. */
+        int level = tab5_board_touch_int_level();
         err = st712x_point(&point, &touched, &slot); /* stuck slots handled there */
         count = touched ? 1 : 0;
+        ++stats.int_polls;
+        stats.int_low += level == 0;
+        if (touched && level == 0)
+            ++stats.touch_int_low;
+        else if (touched)
+            ++stats.touch_int_high;
     } else {
         err = esp_lcd_touch_read_data(glue.touch);
         touched = err == ESP_OK && esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0;

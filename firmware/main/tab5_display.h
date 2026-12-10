@@ -19,6 +19,8 @@ typedef struct {
     uint32_t layout_us;    /* of which updating layouts (before drawing) */
     uint32_t render_us;    /* of which drawing (all the areas) */
     uint32_t touch_us;     /* reading the touch controller (I2C) */
+    uint32_t int_polls, int_low;              /* polls, and those with the INT line low */
+    uint32_t touch_int_low, touch_int_high;   /* polls with a finger, by INT level */
     uint32_t lost;         /* transfers whose end never came (given up) */
     bool pressed;
 } tab5_display_stats_t;
