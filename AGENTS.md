@@ -14,6 +14,7 @@ Communiquer en français et tutoyer l’interlocuteur avec chaleur et simplicit�
 - Créer directement les fichiers au bon emplacement et adapter CMake lorsque nécessaire.
 - Préserver les configurations de compilation et de débogage fonctionnelles : `build/`, `bin/main`, `simulator.code-workspace` et F5. La résolution logique native est 1280 × 720 paysage ; le zoom CMake `MESHCORE_SIMULATOR_ZOOM` change uniquement la taille de fenêtre. Conserver les tests de compatibilité UI à 320 × 480.
 - Réaliser des changements progressifs et faciles à vérifier, sans dépendances superflues.
+- Confronter toute proposition aux garde-fous matériels de la Tab5 (`docs/CONTRAINTES_TAB5.md`) : rendu logiciel, RAM interne rare, débit PSRAM partagé avec l'écran, lisibilité à 294 ppp.
 - Ne jamais modifier inutilement les fichiers tiers de LVGL ou FreeRTOS.
 
 ## Gestion mémoire et sécurité
