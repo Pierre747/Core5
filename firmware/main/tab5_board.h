@@ -43,6 +43,12 @@ esp_err_t tab5_board_touch(esp_lcd_touch_handle_t *touch);
 esp_err_t tab5_board_backlight(unsigned int percent);
 /* 5 V on the M5-Bus (EXT 5V): the GPS module and others take power there. */
 esp_err_t tab5_board_ext_5v(bool on);
+/* Power: enables battery charging (expander 0x44, as M5Stack's firmware)
+ * and the INA226 monitor of the NP-F550 pack. */
+esp_err_t tab5_board_power_init(void);
+/* Pack voltage (mV), shunt voltage (µV, 5 mΩ: 1 mA per 5 µV, positive
+ * while the pack discharges) and USB-C power present. */
+esp_err_t tab5_board_power_read(uint32_t *pack_mv, int32_t *shunt_uv, bool *usb_c);
 /* The microSD card (SDMMC, 4 bits), FAT, at mount_point. */
 esp_err_t tab5_board_sdcard(const char *mount_point);
 #endif

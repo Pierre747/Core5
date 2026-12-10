@@ -18,6 +18,7 @@ typedef struct {
     uint32_t flush_us;     /* of which turning and writing to the panel */
     uint32_t layout_us;    /* of which updating layouts (before drawing) */
     uint32_t render_us;    /* of which drawing (all the areas) */
+    uint32_t touch_us;     /* reading the touch controller (I2C) */
     uint32_t lost;         /* transfers whose end never came (given up) */
     bool pressed;
 } tab5_display_stats_t;

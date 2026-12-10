@@ -1,0 +1,85 @@
+#include "meshcore_battery.h"
+
+#include <string.h>
+
+/* Open-circuit voltage of one Li-ion cell (mV) and its charge (%). */
+static const struct {
+    uint16_t mv;
+    uint8_t percent;
+} curve[] = {
+    {3000, 0}, {3300, 1}, {3400, 4}, {3500, 9}, {3600, 18}, {3700, 32},
+    {3800, 50}, {3900, 65}, {4000, 78}, {4100, 90}, {4200, 100},
+};
+
+uint8_t meshcore_battery_percent_2s(uint32_t pack_mv)
+{
+    uint32_t cell = pack_mv / 2U;
+    const size_t n = sizeof(curve) / sizeof(curve[0]);
+    if (cell <= curve[0].mv)
+        return 0;
+    if (cell >= curve[n - 1].mv)
+        return 100;
+    for (size_t i = 1; i < n; ++i) {
+        if (cell <= curve[i].mv) {
+            uint32_t span_mv = curve[i].mv - curve[i - 1].mv;
+            uint32_t span_pc = curve[i].percent - curve[i - 1].percent;
+            return (uint8_t)(curve[i - 1].percent + (cell - curve[i - 1].mv) * span_pc / span_mv);
+        }
+    }
+    return 100;
+}
+
+void meshcore_battery_init(meshcore_battery_t *b)
+{
+    if (b != NULL)
+        memset(b, 0, sizeof(*b));
+}
+
+void meshcore_battery_feed(meshcore_battery_t *b, uint32_t pack_mv, int32_t current_ma, bool external)
+{
+    if (b == NULL)
+        return;
+    b->external = external;
+    b->current_ma = current_ma;
+    bool present = pack_mv >= MESHCORE_BATTERY_ABSENT_MV;
+    if (!present) {
+        b->present = false;
+        b->has_reading = false;
+        b->has_shown = false;
+        b->charging = false;
+        return;
+    }
+    /* A pack just inserted, or the first reading: no history to filter. */
+    if (!b->has_reading || !b->present)
+        b->filtered_mv = pack_mv;
+    else /* exponential filter, 1/4 of each new reading */
+        b->filtered_mv = (b->filtered_mv * 3U + pack_mv + 2U) / 4U;
+    b->has_reading = true;
+    b->present = true;
+    bool full = external && b->filtered_mv >= MESHCORE_BATTERY_FULL_MV && current_ma < MESHCORE_BATTERY_CHARGE_MA;
+    b->charging = external && !full;
+    uint8_t level = full ? 100 : meshcore_battery_percent_2s(b->filtered_mv);
+    if (b->charging && level > 99)
+        level = 99; /* the voltage reads high on charge: 100 % only when it stops */
+    if (!b->has_shown) {
+        b->shown = level;
+        b->has_shown = true;
+    } else if (b->charging) {
+        if (level > b->shown) /* on charge, never down */
+            b->shown = level;
+    } else if (level < b->shown || level >= b->shown + 2U || level == 100) {
+        /* Off charge a drop shows at once (the 15 % alert never lags);
+         * a rise needs 2 % (the pack recovers a little at rest). */
+        b->shown = level;
+    }
+}
+
+void meshcore_battery_apply(const meshcore_battery_t *b, meshcore_device_status_t *device)
+{
+    if (b == NULL || device == NULL)
+        return;
+    device->external_power = b->external;
+    device->has_battery = b->present && b->has_shown;
+    device->battery_percent = device->has_battery ? b->shown : 0;
+    device->charging = device->has_battery && b->charging;
+}

@@ -14,6 +14,7 @@
 #include "tab5_display.h"
 #include "tab5_gps.h"
 #include "tab5_mesh.h"
+#include "tab5_power.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
@@ -273,6 +274,12 @@ void app_main(void)
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
     meshcore_navigation_set_deferred(navigation, 100); /* one refresh per burst of radio frames */
+    /* No Wi-Fi yet: the status bar shows it off (crossed out) instead of an
+     * unknown state that looked like full signal. */
+    meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
+    /* Battery: charging enabled, level and cable in the status bar. */
+    if (tab5_power_start(&model) != ESP_OK)
+        ESP_LOGW(TAG, "battery: power monitor not started, level unknown");
     clock_model = &model;
     meshcore_device_set_time_hook(apply_time);
     lv_timer_create(clock_tick, 30000, NULL);
@@ -325,6 +332,13 @@ void app_main(void)
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
                      (unsigned)st.lost);
+            char power[96];
+            tab5_power_describe(power, sizeof(power));
+            static uint32_t mesh_before;
+            uint32_t mesh_us = tab5_mesh_busy_us();
+            ESP_LOGI(TAG, "battery: %s; time in the loop: C6L link %u ms/s, touch reads %u ms/s", power,
+                     (unsigned)((mesh_us - mesh_before) / span), (unsigned)((st.touch_us - before.touch_us) / span));
+            mesh_before = mesh_us;
             log_tasks();
             before = st;
             busy_ms = 0;

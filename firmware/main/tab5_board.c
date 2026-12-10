@@ -40,6 +40,15 @@ static const char *TAG = "tab5";
 #define TOUCH_INT_GPIO  GPIO_NUM_23
 /* Expander 0x43 */
 #define PIN_EXT_5V      IO_EXPANDER_PIN_NUM_2
+/* Expander 0x44 (M5Tab5-UserDemo, bsp_io_expander_pi4ioe_init). Not driven
+ * before 0.4.1: charging stayed disabled (the IP2326 only charges once the
+ * Tab5 enables it). */
+#define PIN_QC_EN_N     IO_EXPANDER_PIN_NUM_5 /* quick charge, active low */
+#define PIN_USB_C_DET   IO_EXPANDER_PIN_NUM_6 /* input: USB-C power present */
+#define PIN_CHG_EN      IO_EXPANDER_PIN_NUM_7 /* battery charging enabled */
+/* INA226 power monitor on the pack (5 mΩ shunt). */
+#define INA226_ADDR     0x41
+#define INA226_CONFIG   0x4527 /* 16 averages, 1.1 ms bus and shunt, continuous */
 #define PIN_LCD_EN      IO_EXPANDER_PIN_NUM_4
 #define PIN_TOUCH_EN    IO_EXPANDER_PIN_NUM_5
 /* MIPI-DSI */
@@ -53,6 +62,8 @@ static const char *TAG = "tab5";
 
 static i2c_master_bus_handle_t i2c;
 static esp_io_expander_handle_t expander;
+static esp_io_expander_handle_t expander2;   /* 0x44: charge and USB-C */
+static i2c_master_dev_handle_t ina226;
 static esp_ldo_channel_handle_t dsi_phy_ldo;
 static tab5_screen_t screen = TAB5_SCREEN_UNKNOWN;
 
@@ -135,6 +146,77 @@ esp_err_t tab5_board_ext_5v(bool on)
     if (err == ESP_OK)
         ESP_LOGI(TAG, "M5-Bus 5 V %s", on ? "on" : "off");
     return err;
+}
+
+static esp_err_t ina226_write(uint8_t reg, uint16_t value)
+{
+    uint8_t data[3] = {reg, (uint8_t)(value >> 8), (uint8_t)value};
+    return i2c_master_transmit(ina226, data, sizeof(data), 50);
+}
+
+static esp_err_t ina226_read(uint8_t reg, uint16_t *value)
+{
+    uint8_t data[2];
+    esp_err_t err = i2c_master_transmit_receive(ina226, &reg, 1, data, sizeof(data), 50);
+    if (err == ESP_OK)
+        *value = (uint16_t)((data[0] << 8) | data[1]);
+    return err;
+}
+
+esp_err_t tab5_board_power_init(void)
+{
+    ESP_RETURN_ON_FALSE(i2c != NULL, ESP_ERR_INVALID_STATE, TAG, "board not initialised");
+    if (expander2 == NULL) {
+        ESP_RETURN_ON_ERROR(esp_io_expander_new_i2c_pi4ioe5v6408(i2c, ESP_IO_EXPANDER_I2C_PI4IOE5V6408_ADDRESS_HIGH,
+                                                                 &expander2),
+                            TAG, "I/O expander 0x44");
+        esp_err_t err = ESP_OK;
+        err |= esp_io_expander_set_pullupdown(expander2, PIN_USB_C_DET, IO_EXPANDER_PULL_DOWN);
+        err |= esp_io_expander_set_dir(expander2, PIN_USB_C_DET, IO_EXPANDER_INPUT);
+        /* As M5Stack's own firmware: quick charge allowed, charging on. The
+         * IP2326 manages the pack itself (trickle, current, end of charge). */
+        err |= esp_io_expander_set_dir(expander2, PIN_QC_EN_N, IO_EXPANDER_OUTPUT);
+        err |= esp_io_expander_set_output_mode(expander2, PIN_QC_EN_N, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
+        err |= esp_io_expander_set_level(expander2, PIN_QC_EN_N, 0);
+        vTaskDelay(pdMS_TO_TICKS(50));
+        err |= esp_io_expander_set_dir(expander2, PIN_CHG_EN, IO_EXPANDER_OUTPUT);
+        err |= esp_io_expander_set_output_mode(expander2, PIN_CHG_EN, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
+        err |= esp_io_expander_set_level(expander2, PIN_CHG_EN, 1);
+        ESP_RETURN_ON_ERROR(err, TAG, "charge control");
+        ESP_LOGI(TAG, "battery charging enabled (quick charge allowed)");
+    }
+    if (ina226 == NULL) {
+        const i2c_device_config_t dev = {
+            .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+            .device_address = INA226_ADDR,
+            .scl_speed_hz = 400000,
+        };
+        ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(i2c, &dev, &ina226), TAG, "INA226");
+        esp_err_t err = ina226_write(0x00, INA226_CONFIG);
+        if (err != ESP_OK) {
+            i2c_master_bus_rm_device(ina226);
+            ina226 = NULL;
+            ESP_RETURN_ON_ERROR(err, TAG, "INA226 not answering");
+        }
+    }
+    return ESP_OK;
+}
+
+esp_err_t tab5_board_power_read(uint32_t *pack_mv, int32_t *shunt_uv, bool *usb_c)
+{
+    ESP_RETURN_ON_FALSE(ina226 != NULL && expander2 != NULL, ESP_ERR_INVALID_STATE, TAG, "power not initialised");
+    uint16_t bus = 0, shunt = 0;
+    ESP_RETURN_ON_ERROR(ina226_read(0x02, &bus), TAG, "INA226 bus voltage");
+    ESP_RETURN_ON_ERROR(ina226_read(0x01, &shunt), TAG, "INA226 shunt voltage");
+    uint32_t levels = 0;
+    ESP_RETURN_ON_ERROR(esp_io_expander_get_level(expander2, PIN_USB_C_DET, &levels), TAG, "USB-C detect");
+    if (pack_mv != NULL)
+        *pack_mv = (uint32_t)bus * 125U / 100U; /* 1.25 mV per bit */
+    if (shunt_uv != NULL)
+        *shunt_uv = (int32_t)(int16_t)shunt * 5 / 2; /* 2.5 µV per bit, signed */
+    if (usb_c != NULL)
+        *usb_c = (levels & PIN_USB_C_DET) != 0;
+    return ESP_OK;
 }
 
 static esp_err_t backlight_init(void)

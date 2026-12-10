@@ -132,6 +132,13 @@ def summary(lines):
     tasks = [l for l in lines if "core5: tasks:" in l]
     if tasks:
         out.append("Tasks     " + tasks[-1].split("tasks: ", 1)[1])
+    battery = [l for l in lines if "core5: battery:" in l]
+    if battery:
+        out.append("Battery   " + battery[-1].split("battery: ", 1)[1])
+    c6l = [l.split("c6l: ", 1)[1] for l in lines if "c6l: " in l]
+    if c6l:
+        out.append(f"C6L       {len(c6l)} lines, the first ones:")
+        out += ["  " + l for l in c6l[:6]]
     problems = {}
     for l in lines:
         m = LINE.match(l)

@@ -20,6 +20,7 @@ static bool swapped;              /* RX on the white wire */
 static unsigned int silent_seen;  /* silent start-ups already handled */
 static int64_t gps_epoch;         /* last GPS time, and when */
 static uint32_t gps_epoch_ms;
+static uint32_t busy_us;          /* time spent in tick(), for the perf line */
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -45,9 +46,20 @@ static esp_err_t set_pins(void)
     return ESP_OK;
 }
 
+static void tick_body(void);
+
 static void tick(lv_timer_t *t)
 {
     (void)t;
+    int64_t t0 = esp_timer_get_time();
+    tick_body();
+    busy_us += (uint32_t)(esp_timer_get_time() - t0);
+}
+
+uint32_t tab5_mesh_busy_us(void) { return busy_us; }
+
+static void tick_body(void)
+{
     uint32_t now = uptime_ms();
     if (gps_epoch != 0)
         meshcore_companion_set_host_time(&companion, (uint32_t)(gps_epoch + (now - gps_epoch_ms) / 1000U), now);

@@ -1,0 +1,74 @@
+#include "tab5_power.h"
+#include "app/meshcore_battery.h"
+#include "tab5_board.h"
+#include "esp_log.h"
+#include "lvgl/lvgl.h"
+#include <stdio.h>
+
+static const char *TAG = "battery";
+
+#define PERIOD_MS 2000
+#define SHUNT_UV_PER_MA 5 /* 5 mΩ */
+
+static meshcore_model_t *model;
+static meshcore_battery_t battery;
+static uint32_t last_mv;
+static int32_t last_ma; /* positive into the pack */
+static unsigned int errors;
+
+static void read_once(void)
+{
+    uint32_t mv = 0;
+    int32_t shunt_uv = 0;
+    bool usb = false;
+    if (tab5_board_power_read(&mv, &shunt_uv, &usb) != ESP_OK) {
+        if (errors++ == 0)
+            ESP_LOGW(TAG, "power monitor not answering");
+        return;
+    }
+    /* The INA226 reads positive while the pack discharges (ESPHome's Tab5
+     * description); CORE5 counts current into the pack as positive. */
+    int32_t ma = -shunt_uv / SHUNT_UV_PER_MA;
+    bool was_present = battery.present, was_external = battery.external, was_charging = battery.charging;
+    meshcore_battery_feed(&battery, mv, ma, usb);
+    last_mv = mv;
+    last_ma = ma;
+    if (battery.present != was_present || battery.external != was_external || battery.charging != was_charging)
+        ESP_LOGI(TAG, "%s, USB-C %s, %s: %lu.%02lu V, %+ld mA, level %u %%",
+                 battery.present ? "pack present" : "no pack", usb ? "connected" : "not connected",
+                 battery.charging ? "charging" : "not charging", (unsigned long)(mv / 1000U),
+                 (unsigned long)(mv / 10U % 100U), (long)ma, (unsigned)battery.shown);
+    meshcore_device_status_t d = *meshcore_model_device(model);
+    meshcore_battery_apply(&battery, &d);
+    meshcore_model_set_device(model, &d); /* notifies only when the bar changes */
+}
+
+static void tick(lv_timer_t *t)
+{
+    (void)t;
+    read_once();
+}
+
+esp_err_t tab5_power_start(meshcore_model_t *m)
+{
+    if (m == NULL)
+        return ESP_ERR_INVALID_ARG;
+    model = m;
+    meshcore_battery_init(&battery);
+    esp_err_t err = tab5_board_power_init();
+    if (err != ESP_OK)
+        return err;
+    read_once();
+    return lv_timer_create(tick, PERIOD_MS, NULL) != NULL ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+void tab5_power_describe(char *out, size_t size)
+{
+    if (out == NULL || size == 0)
+        return;
+    if (!battery.present)
+        snprintf(out, size, "no pack (%lu mV), USB-C %s", (unsigned long)last_mv, battery.external ? "yes" : "no");
+    else
+        snprintf(out, size, "%lu mV, %+ld mA, %u %%%s%s", (unsigned long)last_mv, (long)last_ma, (unsigned)battery.shown,
+                 battery.external ? ", USB-C" : "", battery.charging ? ", charging" : "");
+}

@@ -248,7 +248,16 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     }
 }
 
+static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data);
+
 static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    int64_t t0 = esp_timer_get_time();
+    touch_read_body(indev, data);
+    stats.touch_us += (uint32_t)(esp_timer_get_time() - t0);
+}
+
+static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
     esp_lcd_touch_point_data_t point = {0};
