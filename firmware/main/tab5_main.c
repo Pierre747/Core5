@@ -1,16 +1,19 @@
-/* CORE5 on the M5Stack Tab5, "screen beta" (bêta écran).
+/* CORE5 on the M5Stack Tab5 (beta).
  *
  * The same screens as the simulator (src/ui, src/app) on the real panel and
- * touch, with the same simulated mesh data: no radio link yet (the Unit C6L
- * comes in the next step), no Wi-Fi (the Tab5's ESP32-C6 neither). What is
- * real: screen, touch, backlight, microSD (Options, backups, logs, map
- * tiles already on the card), and the GPS module on the M5-Bus.
+ * touch, with real data only: the mesh comes from the Unit C6L on the Grove
+ * port (MeshCore companion protocol, tab5_mesh); no Wi-Fi yet (the Tab5's
+ * ESP32-C6 is not used). Also real: screen, touch, backlight, microSD
+ * (Options, backups, logs, map tiles already on the card), and the GPS
+ * module on the M5-Bus.
  *
- * Everything LVGL runs in this task (app_main); the GPS task only feeds the
- * receiver, read by the screens through meshcore_gps_link. */
+ * Everything LVGL runs in this task (app_main), the C6L link included; the
+ * GPS task only feeds the receiver, read by the screens through
+ * meshcore_gps_link. */
 #include "tab5_board.h"
 #include "tab5_display.h"
 #include "tab5_gps.h"
+#include "tab5_mesh.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
@@ -113,6 +116,7 @@ static void gps_time(int64_t epoch)
         return;
     struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
     settimeofday(&tv, NULL);
+    tab5_mesh_set_time(epoch); /* the radio gets real time only, never a time set by hand */
     if (!time_set)
         ESP_LOGI(TAG, "time from the GPS module");
     time_set = true;
@@ -215,7 +219,7 @@ static void log_tasks(void)
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "CORE5 %s, bêta écran (sans liaison MeshCore pour l'instant)", MESHCORE_CORE5_VERSION);
+    ESP_LOGI(TAG, "CORE5 %s, bêta (liaison MeshCore par le Unit C6L sur le port Grove)", MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
@@ -261,13 +265,14 @@ void app_main(void)
     if (navigation == NULL)
         halt("screens: not enough memory");
 
-    /* Real data only: no simulated mesh on the Tab5. Until the Unit C6L
-     * link exists the model stays empty and disconnected ("AUCUN MODULE"),
-     * and nothing that goes on air can be started. */
+    /* Real data only: no simulated mesh on the Tab5. The model is filled by
+     * the Unit C6L on the Grove port (tab5_mesh, started below); without it
+     * the screens stay empty ("AUCUN MODULE") and nothing goes on air. */
     static meshcore_model_t model;
     meshcore_model_init(&model);
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
+    meshcore_navigation_set_deferred(navigation, 100); /* one refresh per burst of radio frames */
     clock_model = &model;
     meshcore_device_set_time_hook(apply_time);
     lv_timer_create(clock_tick, 30000, NULL);
@@ -279,6 +284,11 @@ void app_main(void)
     if (tab5_gps_start() != ESP_OK)
         ESP_LOGW(TAG, "GPS: serial port not started");
     meshcore_gps_link_start();
+
+    /* Unit C6L (MeshCore companion) on the Grove port: start-up check, then
+     * contacts, channels, messages and the actions of the screens. */
+    if (tab5_mesh_start(&model) != ESP_OK)
+        ESP_LOGW(TAG, "C6L: Grove serial port not started");
 
     lv_refr_now(display); /* a first frame before the light comes on */
     tab5_board_backlight(meshcore_device_prefs()->backlight);
@@ -305,7 +315,7 @@ void app_main(void)
             uint32_t frames = st.frames - before.frames;
             ESP_LOGI(TAG,
                      "perf: %u.%u frames/s, %u kpx/s, LVGL busy %u %% (refresh %u ms/s: layout %u, drawing %u, "
-                     "turning %u; %u ms per frame), touch: %u presses, %u read errors, lost transfers %u",
+                     "turning %u; %u ms per frame), touch: %u presses, %u read errors, %u stuck, lost transfers %u",
                      (unsigned)(frames * 1000 / span), (unsigned)(frames * 10000 / span % 10),
                      (unsigned)((st.pixels - before.pixels) / span), (unsigned)(busy_ms * 100 / span),
                      (unsigned)((st.refresh_us - before.refresh_us) / span),
@@ -313,7 +323,8 @@ void app_main(void)
                      (unsigned)((st.render_us - before.render_us) / span),
                      (unsigned)((st.flush_us - before.flush_us) / span),
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
-                     (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.lost);
+                     (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
+                     (unsigned)st.lost);
             log_tasks();
             before = st;
             busy_ms = 0;

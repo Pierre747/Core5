@@ -48,6 +48,7 @@ static const char *TAG = "tab5-lvgl";
 #define BAND_LINES 24                  /* of the 720 landscape lines: 60 KB a buffer */
 #define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
 #define FLUSH_TIMEOUT_MS 100           /* a band takes a few ms: 100 ms means lost */
+#define STUCK_TOUCH_MS 1500            /* bit-identical touch reports: a stuck controller */
 
 typedef struct {
     esp_lcd_panel_handle_t panel;
@@ -261,7 +262,34 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
             ESP_LOGW(TAG, "touch: read failed (%s)", esp_err_to_name(err));
         return;
     }
-    if (esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0) {
+    /* 0.3.9 on Pierre's Tab5: after two taps the ST7123 kept reporting the
+     * same point (I2C reads of the full report every poll, no new press for
+     * 75 s): LVGL saw a finger held on "Accueil" and ignored everything else.
+     * A real finger never gives bit-identical reports for long (position and
+     * area jitter), so a report unchanged for STUCK_TOUCH_MS counts as a
+     * release until it changes or disappears. */
+    static esp_lcd_touch_point_data_t last;
+    static int64_t same_since;
+    static bool stuck;
+    bool touched = esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0;
+    if (touched) {
+        int64_t now = esp_timer_get_time();
+        if (point.x != last.x || point.y != last.y || point.strength != last.strength) {
+            last = point;
+            same_since = now;
+            stuck = false;
+        } else if (!stuck && now - same_since > (int64_t)STUCK_TOUCH_MS * 1000) {
+            stuck = true;
+            ++stats.touch_stuck;
+            ESP_LOGW(TAG, "touch: same report for %d ms at panel %u,%u (strength %u): treated as released",
+                     STUCK_TOUCH_MS, (unsigned)point.x, (unsigned)point.y, (unsigned)point.strength);
+        }
+        touched = !stuck;
+    } else {
+        stuck = false;
+        last.strength = 0xFFFF; /* the next report starts a new run */
+    }
+    if (touched) {
         data->point.x = point.x; /* panel coordinates: LVGL applies the rotation */
         data->point.y = point.y;
         data->state = LV_INDEV_STATE_PRESSED;

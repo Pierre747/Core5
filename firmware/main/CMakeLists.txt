@@ -12,7 +12,7 @@ if("$ENV{IDF_COMPONENT_MANAGER}" STREQUAL "0")
 endif()
 
 idf_component_register(
-    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_lv_mem.c ${core5_app} ${core5_ui}
+    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_mesh.c tab5_lv_mem.c ${core5_app} ${core5_ui}
     INCLUDE_DIRS . ${repo} ${repo}/src
     PRIV_REQUIRES lvgl esp_lcd esp_driver_i2c esp_driver_ledc esp_driver_gpio esp_driver_uart esp_driver_sdmmc
                   sdmmc fatfs vfs esp_timer esp_psram esp_mm esp_driver_ppa ${board_drivers})

@@ -4,6 +4,7 @@
 #include "ui/meshcore_radar.h"
 #include "ui/meshcore_typography.h"
 #include "ui/meshcore_workspace.h"
+#include "app/meshcore_model.h"
 
 static uint32_t now;
 static uint32_t clock_now(void) { return now; }
@@ -155,6 +156,42 @@ static void check_navigation(int32_t width, int32_t height)
     advance(1000);
 }
 
+/* Tab5 mode: a burst of model changes costs one deferred refresh; a
+ * pending refresh dies with the navigation. */
+static void check_deferred(void)
+{
+    lv_display_t * display = lv_display_create(1280, 720);
+    CHECK(display != NULL);
+    lv_display_delete_refr_timer(display);
+    lv_obj_t * screen = lv_display_get_screen_active(display);
+    static meshcore_model_t model;
+    meshcore_model_init(&model);
+    for(int round = 0; round < 2; ++round) {
+        lv_obj_t * navigation = meshcore_navigation_create(screen);
+        CHECK(navigation != NULL);
+        CHECK(meshcore_navigation_bind_model(navigation, &model));
+        meshcore_navigation_set_deferred(navigation, 100);
+        unsigned int timers = timer_count();
+        char name[24];
+        for(int i = 0; i < 50; ++i) {
+            snprintf(name, sizeof(name), "Nœud %d", round * 100 + i);
+            CHECK(meshcore_model_set_self_name(&model, name));
+        }
+        CHECK(timer_count() == timers + 1);
+        if(round == 0) {
+            advance(120);
+            CHECK(timer_count() == timers);
+            lv_obj_update_layout(navigation);
+            CHECK(find_text(navigation, name) != NULL);
+            CHECK(meshcore_navigation_bind_model(navigation, NULL));
+        }
+        lv_obj_delete(navigation); /* round 1: with its refresh pending */
+        CHECK(timer_count() <= timers);
+        advance(200);
+    }
+    lv_display_delete(display);
+}
+
 int main(void)
 {
     lv_init();
@@ -164,6 +201,7 @@ int main(void)
     unsigned int timers = timer_count();
     check_navigation(1280, 720);
     check_navigation(320, 480);
+    check_deferred();
     CHECK(timer_count() == timers);
     lv_deinit();
     puts("Navigation: map/settings, bounds, rapid changes, pause/resume and timer lifetime passed");

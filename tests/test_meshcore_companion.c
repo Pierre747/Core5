@@ -1,0 +1,711 @@
+/* MeshCore companion protocol against a fake radio whose frames follow
+ * examples/companion_radio/MyMesh.cpp byte for byte. */
+#include "app/meshcore_companion.h"
+#include "app/meshcore_model.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(expr) do { if(!(expr)) { \
+    fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #expr); \
+    exit(EXIT_FAILURE); \
+} } while(0)
+
+/* ---- Fake radio ---------------------------------------------------------- */
+
+typedef struct {
+    uint8_t key[32];
+    uint8_t type;
+    const char *name;
+    int32_t lat, lon;
+    uint32_t lastmod;
+} contact_t;
+
+typedef struct {
+    bool silent;            /* answers nothing */
+    bool deaf_after_ready;  /* stops answering once synchronised */
+    bool ready_seen;
+    uint8_t in[512];        /* bytes written by the companion, not yet parsed */
+    size_t in_len;
+    uint8_t out[8192];      /* bytes the radio will send */
+    size_t out_len;
+    uint8_t last_cmd[200];  /* last command frame */
+    size_t last_len;
+    unsigned int commands[80]; /* count per command code */
+    contact_t contacts[4];
+    size_t contact_count;
+    const char *channels[8];
+    uint8_t secrets[8][16];
+    int offline;            /* waiting messages left */
+    uint32_t time;
+    uint32_t next_ack;
+    bool time_set;
+} radio_t;
+
+static radio_t radio;
+static meshcore_model_t model;
+static meshcore_companion_t comp;
+static uint32_t clock_ms;
+static char logs[64][160];
+static size_t log_count;
+
+static void logger(const char *line, void *user)
+{
+    (void)user;
+    if (log_count < 64)
+        snprintf(logs[log_count++], sizeof(logs[0]), "%s", line);
+}
+
+static bool logged(const char *part)
+{
+    for (size_t i = 0; i < log_count; ++i)
+        if (strstr(logs[i], part) != NULL)
+            return true;
+    return false;
+}
+
+static void put32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
+
+static uint32_t get32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static void reply(const uint8_t *f, size_t n)
+{
+    CHECK(radio.out_len + n + 3 <= sizeof(radio.out));
+    radio.out[radio.out_len++] = '>';
+    radio.out[radio.out_len++] = (uint8_t)n;
+    radio.out[radio.out_len++] = (uint8_t)(n >> 8);
+    memcpy(radio.out + radio.out_len, f, n);
+    radio.out_len += n;
+}
+
+static void ok(void)
+{
+    uint8_t f = 0;
+    reply(&f, 1);
+}
+
+static void err(uint8_t code)
+{
+    uint8_t f[2] = {1, code};
+    reply(f, 2);
+}
+
+static size_t contact_bytes(uint8_t code, const contact_t *c, uint8_t *f)
+{
+    size_t i = 0;
+    memset(f, 0, 148);
+    f[i++] = code;
+    memcpy(f + i, c->key, 32);
+    i += 32;
+    f[i++] = c->type;
+    f[i++] = 0;    /* flags */
+    f[i++] = 0xFF; /* out path length */
+    i += 64;
+    memcpy(f + i, c->name, strlen(c->name));
+    i += 32;
+    put32(f + i, c->lastmod - 5); /* last advert, sender clock */
+    i += 4;
+    put32(f + i, (uint32_t)c->lat);
+    i += 4;
+    put32(f + i, (uint32_t)c->lon);
+    i += 4;
+    put32(f + i, c->lastmod);
+    i += 4;
+    return i;
+}
+
+static void channel_message(uint8_t slot, const char *text)
+{
+    uint8_t f[200];
+    size_t i = 0;
+    f[i++] = 17; /* CHANNEL_MSG_RECV_V3 */
+    f[i++] = (uint8_t)(int8_t)(6 * 4);
+    f[i++] = 0;
+    f[i++] = 0;
+    f[i++] = slot;
+    f[i++] = 2; /* path length: 2 hops */
+    f[i++] = 0; /* plain */
+    put32(f + i, radio.time);
+    i += 4;
+    memcpy(f + i, text, strlen(text));
+    i += strlen(text);
+    reply(f, i);
+}
+
+static void direct_message(const uint8_t *key, const char *text)
+{
+    uint8_t f[200];
+    size_t i = 0;
+    f[i++] = 16; /* CONTACT_MSG_RECV_V3 */
+    f[i++] = 20;
+    f[i++] = 0;
+    f[i++] = 0;
+    memcpy(f + i, key, 6);
+    i += 6;
+    f[i++] = 0xFF; /* direct route */
+    f[i++] = 0;
+    put32(f + i, radio.time);
+    i += 4;
+    memcpy(f + i, text, strlen(text));
+    i += strlen(text);
+    reply(f, i);
+}
+
+static void handle(const uint8_t *f, size_t n)
+{
+    memcpy(radio.last_cmd, f, n);
+    radio.last_len = n;
+    if (f[0] < 80)
+        ++radio.commands[f[0]];
+    if (radio.silent || (radio.deaf_after_ready && radio.ready_seen))
+        return;
+    uint8_t o[200];
+    size_t i = 0;
+    switch (f[0]) {
+    case 22: /* DEVICE_QUERY */
+        CHECK(n >= 2 && f[1] == 3);
+        memset(o, 0, sizeof(o));
+        o[i++] = 13;
+        o[i++] = 9;       /* firmware code */
+        o[i++] = 350 / 2; /* max contacts / 2 */
+        o[i++] = 8;       /* max channels */
+        put32(o + i, 123456);
+        i += 4;
+        memcpy(o + i, "10-Dec-2026", 11);
+        i += 12;
+        memcpy(o + i, "M5Stack Unit C6L", 16);
+        i += 40;
+        memcpy(o + i, "v1.11.0-grove", 13);
+        i += 20;
+        o[i++] = 0;
+        o[i++] = 0;
+        reply(o, i);
+        return;
+    case 1: { /* APP_START */
+        CHECK(n >= 8 && memcmp(f + 8, "CORE5", 5) == 0);
+        o[i++] = 5;
+        o[i++] = 1;  /* chat */
+        o[i++] = 22; /* tx power */
+        o[i++] = 22; /* max */
+        for (int k = 0; k < 32; ++k)
+            o[i++] = (uint8_t)(0xA0 + k);
+        put32(o + i, 44500000);
+        i += 4;
+        put32(o + i, 166000);
+        i += 4;
+        o[i++] = 0; /* multi acks */
+        o[i++] = 1; /* loc policy */
+        o[i++] = 0; /* telemetry */
+        o[i++] = 1; /* manual add */
+        /* freq, bw as the firmware computes them from floats */
+        float freq = 869618.0f / 1000.0f, bw = 62.5f;
+        volatile float pf = freq * 1000, pb = bw * 1000;
+        put32(o + i, (uint32_t)pf);
+        i += 4;
+        put32(o + i, (uint32_t)pb);
+        i += 4;
+        o[i++] = 8;
+        o[i++] = 8;
+        memcpy(o + i, "Pierre C6L", 10);
+        i += 10;
+        reply(o, i);
+        return;
+    }
+    case 6: /* SET_DEVICE_TIME */
+        if (get32(f + 1) >= radio.time) {
+            radio.time = get32(f + 1);
+            radio.time_set = true;
+            ok();
+        } else {
+            err(6);
+        }
+        return;
+    case 5: /* GET_DEVICE_TIME */
+        o[0] = 9;
+        put32(o + 1, radio.time);
+        reply(o, 5);
+        return;
+    case 59: /* GET_AUTOADD_CONFIG */
+        o[0] = 25;
+        o[1] = 0x04 | 0x10; /* repeaters and sensors */
+        o[2] = 3;
+        reply(o, 3);
+        return;
+    case 4: { /* GET_CONTACTS */
+        o[0] = 2;
+        put32(o + 1, (uint32_t)radio.contact_count);
+        reply(o, 5);
+        uint32_t most = 0;
+        for (size_t k = 0; k < radio.contact_count; ++k) {
+            uint8_t c[148];
+            reply(c, contact_bytes(3, &radio.contacts[k], c));
+            if (radio.contacts[k].lastmod > most)
+                most = radio.contacts[k].lastmod;
+        }
+        o[0] = 4;
+        put32(o + 1, most);
+        reply(o, 5);
+        return;
+    }
+    case 31: /* GET_CHANNEL */
+        if (f[1] >= 8) {
+            err(2);
+            return;
+        }
+        memset(o, 0, sizeof(o));
+        o[0] = 18;
+        o[1] = f[1];
+        if (radio.channels[f[1]] != NULL) {
+            memcpy(o + 2, radio.channels[f[1]], strlen(radio.channels[f[1]]));
+            memcpy(o + 34, radio.secrets[f[1]], 16);
+        }
+        reply(o, 50);
+        return;
+    case 10: /* SYNC_NEXT_MESSAGE */
+        if (radio.offline == 3) {
+            channel_message(7, "X: nobody listens");
+        } else if (radio.offline == 2) {
+            channel_message(1, "Bob: salut la compagnie");
+        } else if (radio.offline == 1) {
+            direct_message(radio.contacts[1].key, "Tu es là ?");
+        } else {
+            o[0] = 10;
+            reply(o, 1);
+            radio.ready_seen = true;
+        }
+        if (radio.offline > 0)
+            --radio.offline;
+        return;
+    case 7: /* SEND_SELF_ADVERT */
+    case 8: /* SET_ADVERT_NAME */
+    case 9: /* ADD_UPDATE_CONTACT */
+    case 11: /* SET_RADIO_PARAMS */
+    case 12: /* SET_RADIO_TX_POWER */
+    case 15: /* REMOVE_CONTACT */
+    case 32: /* SET_CHANNEL */
+    case 38: /* SET_OTHER_PARAMS */
+    case 55: /* SEND_CONTROL_DATA */
+    case 58: /* SET_AUTOADD_CONFIG */
+    case 3:  /* SEND_CHANNEL_TXT_MSG */
+        ok();
+        return;
+    case 2: /* SEND_TXT_MSG */
+        o[0] = 6;
+        o[1] = 0;
+        put32(o + 2, radio.next_ack);
+        put32(o + 6, 4000);
+        reply(o, 10);
+        return;
+    default:
+        err(1);
+        return;
+    }
+}
+
+static size_t radio_write(const uint8_t *data, size_t length, void *user)
+{
+    (void)user;
+    CHECK(radio.in_len + length <= sizeof(radio.in));
+    memcpy(radio.in + radio.in_len, data, length);
+    radio.in_len += length;
+    /* Parse complete '<' frames. */
+    for (;;) {
+        if (radio.in_len < 3)
+            break;
+        CHECK(radio.in[0] == '<');
+        size_t n = (size_t)radio.in[1] | ((size_t)radio.in[2] << 8);
+        CHECK(n > 0 && n <= 176);
+        if (radio.in_len < 3 + n)
+            break;
+        uint8_t f[200];
+        memcpy(f, radio.in + 3, n);
+        memmove(radio.in, radio.in + 3 + n, radio.in_len - 3 - n);
+        radio.in_len -= 3 + n;
+        handle(f, n);
+    }
+    return length;
+}
+
+/* Delivers what the radio sent, in pieces of chunk bytes (0: all at once). */
+static void deliver(size_t chunk)
+{
+    while (radio.out_len > 0) {
+        uint8_t buf[sizeof(radio.out)];
+        size_t n = radio.out_len;
+        memcpy(buf, radio.out, n);
+        radio.out_len = 0;
+        if (chunk == 0) {
+            meshcore_companion_feed(&comp, buf, n, clock_ms);
+        } else {
+            for (size_t i = 0; i < n; i += chunk)
+                meshcore_companion_feed(&comp, buf + i, i + chunk <= n ? chunk : n - i, clock_ms);
+        }
+    }
+}
+
+static void run(uint32_t ms, size_t chunk)
+{
+    for (uint32_t t = 0; t < ms; t += 10) {
+        clock_ms += 10;
+        meshcore_companion_tick(&comp, clock_ms);
+        deliver(chunk);
+    }
+}
+
+static void setup_radio(void)
+{
+    memset(&radio, 0, sizeof(radio));
+    radio.time = 1797000000U;
+    radio.next_ack = 0x11223344U;
+    contact_t relay = {{0}, 2, "Relais Meilhan", 44510000, 160000, 1797000000U - 600};
+    contact_t bob = {{0}, 1, "Bob", 0, 0, 1797000000U - 3 * 86400};
+    contact_t room = {{0}, 3, "Salon \xC3\xA9t\xC3\xA9", 0, 0, 1797000000U - 7200};
+    for (int k = 0; k < 32; ++k) {
+        relay.key[k] = (uint8_t)(0x10 + k);
+        bob.key[k] = (uint8_t)(0x40 + k);
+        room.key[k] = (uint8_t)(0x70 + k);
+    }
+    radio.contacts[0] = relay;
+    radio.contacts[1] = bob;
+    radio.contacts[2] = room;
+    radio.contact_count = 3;
+    radio.channels[0] = "Public";
+    radio.channels[1] = "#marmande";
+    for (int k = 0; k < 16; ++k) {
+        radio.secrets[0][k] = (uint8_t)(0x8b + k);
+        radio.secrets[1][k] = (uint8_t)(0x21 * k + 1);
+    }
+    radio.offline = 2;
+}
+
+static void start(size_t chunk)
+{
+    meshcore_model_init(&model);
+    CHECK(meshcore_companion_init(&comp, &model, radio_write, NULL));
+    log_count = 0;
+    meshcore_companion_set_log(&comp, logger, NULL);
+    clock_ms = 100000;
+    meshcore_companion_set_host_time(&comp, 1797000100U, clock_ms);
+    meshcore_companion_start(&comp, clock_ms);
+    CHECK(meshcore_model_link(&model) == MESHCORE_LINK_CONNECTING);
+    deliver(chunk);
+    run(500, chunk);
+}
+
+static size_t channel_conversation(uint8_t slot)
+{
+    for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i) {
+        const meshcore_conversation_t *c = meshcore_model_conversation(&model, i);
+        if (c->type == MESHCORE_CONVERSATION_CHANNEL && c->channel == slot)
+            return i;
+    }
+    return (size_t)-1;
+}
+
+static size_t direct_conversation(const uint8_t *key)
+{
+    for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i) {
+        const meshcore_conversation_t *c = meshcore_model_conversation(&model, i);
+        if (c->type != MESHCORE_CONVERSATION_CHANNEL && memcmp(c->key, key, 6) == 0)
+            return i;
+    }
+    return (size_t)-1;
+}
+
+/* ---- Tests --------------------------------------------------------------- */
+
+static void test_startup(size_t chunk)
+{
+    setup_radio();
+    start(chunk);
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+    CHECK(meshcore_model_link(&model) == MESHCORE_LINK_CONNECTED);
+    CHECK(strcmp(meshcore_model_self_name(&model), "Pierre C6L") == 0);
+    const meshcore_radio_config_t *r = meshcore_model_radio(&model);
+    CHECK(r != NULL);
+    CHECK(r->frequency_hz == 869618000UL && r->bandwidth_hz == 62500UL);
+    CHECK(r->spreading_factor == 8 && r->coding_rate == 8 && r->has_tx_power && r->tx_power_dbm == 22);
+    CHECK(meshcore_model_self_key(&model) != NULL && meshcore_model_self_key(&model)[0] == 0xA0);
+    /* Clock given to the radio (it was behind). */
+    CHECK(radio.time_set && radio.time >= 1797000100U);
+    /* Auto-add read from the radio, not overwritten by CORE5's default. */
+    CHECK(radio.commands[58] == 0 && radio.commands[38] == 0);
+    const meshcore_autoadd_t *a = meshcore_model_autoadd(&model);
+    CHECK(a->manual && a->config == (0x04 | 0x10) && a->max_hops == 3);
+    /* Contacts. */
+    CHECK(meshcore_model_node_count(&model) == 3);
+    const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
+    CHECK(relay != NULL && strcmp(relay->name, "Relais Meilhan") == 0 && relay->type == MESHCORE_NODE_REPEATER);
+    CHECK(relay->has_location && relay->latitude_e6 == 44510000 && relay->longitude_e6 == 160000);
+    CHECK(meshcore_model_freshness(relay, clock_ms) == MESHCORE_FRESHNESS_RECENT);
+    const meshcore_node_t *bob = meshcore_model_find_node(&model, radio.contacts[1].key);
+    CHECK(bob != NULL && bob->type == MESHCORE_NODE_CHAT && !bob->has_location);
+    CHECK(meshcore_model_freshness(bob, clock_ms) == MESHCORE_FRESHNESS_STALE);
+    const meshcore_node_t *room = meshcore_model_find_node(&model, radio.contacts[2].key);
+    CHECK(room != NULL && strcmp(room->name, "Salon \xC3\xA9t\xC3\xA9") == 0);
+    CHECK(meshcore_model_freshness(room, clock_ms) == MESHCORE_FRESHNESS_IDLE);
+    /* Channels with their keys; empty slots ignored. */
+    unsigned int channels = 0;
+    CHECK(meshcore_model_channel_count(&model, &channels) && channels == 2);
+    size_t pub = channel_conversation(0), local = channel_conversation(1);
+    CHECK(pub != (size_t)-1 && local != (size_t)-1);
+    const meshcore_conversation_t *lc = meshcore_model_conversation(&model, local);
+    CHECK(strcmp(lc->name, "#marmande") == 0 && lc->has_secret && memcmp(lc->secret, radio.secrets[1], 16) == 0);
+    CHECK(radio.commands[31] == 8);
+    /* Waiting messages. */
+    CHECK(lc->count == 1);
+    const meshcore_message_t *m = meshcore_model_message(&model, local, 0);
+    CHECK(m != NULL && strcmp(m->sender, "Bob") == 0 && strcmp(m->text, "salut la compagnie") == 0);
+    CHECK(m->has_hops && m->hops == 2);
+    size_t dm = direct_conversation(radio.contacts[1].key);
+    CHECK(dm != (size_t)-1);
+    m = meshcore_model_message(&model, dm, 0);
+    CHECK(m != NULL && strcmp(m->text, "Tu es là ?") == 0 && !m->has_hops);
+    const meshcore_companion_info_t *info = meshcore_companion_info(&comp);
+    CHECK(info->contacts == 3 && info->contacts_kept == 3 && info->channels == 2 && info->messages == 2);
+    CHECK(info->max_channels == 8 && info->max_contacts == 350 && strcmp(info->firmware, "v1.11.0-grove") == 0);
+    CHECK(strcmp(info->manufacturer, "M5Stack Unit C6L") == 0 && info->clock_set);
+    CHECK(logged("radio found: M5Stack Unit C6L") && logged("869.618 MHz, BW 62.5 kHz, SF8, CR 4/8, 22 dBm"));
+    CHECK(logged("ready, 3 contacts"));
+}
+
+static void test_actions(void)
+{
+    setup_radio();
+    start(0);
+    /* Advert, flood. */
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_FLOOD));
+    run(50, 0);
+    CHECK(radio.commands[7] == 1 && radio.last_cmd[1] == 1);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    uint32_t when = 0;
+    CHECK(meshcore_model_self_advert(&model, &when));
+
+    /* Discovery: request, two replies (one with a stale tag), then the end. */
+    CHECK(meshcore_model_request_discovery(&model));
+    run(50, 0);
+    CHECK(radio.commands[55] == 1 && radio.last_len == 7 && radio.last_cmd[1] == 0x81);
+    CHECK(radio.last_cmd[2] == ((1 << 2) | (1 << 4)));
+    uint32_t tag = get32(radio.last_cmd + 3);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING);
+    uint8_t push[4 + 6 + 8];
+    push[0] = 0x8E;
+    push[1] = (uint8_t)(int8_t)(-6 * 4); /* -6 dB */
+    push[2] = (uint8_t)(int8_t)-110;
+    push[3] = 0;
+    push[4] = 0x90 | 2; /* repeater */
+    push[5] = 20;
+    put32(push + 6, tag);
+    for (int k = 0; k < 8; ++k)
+        push[10 + k] = (uint8_t)(0xC0 + k);
+    reply(push, sizeof(push));
+    put32(push + 6, tag ^ 1U); /* someone else's discovery */
+    push[10] = 0xD0;
+    reply(push, sizeof(push));
+    run(100, 0);
+    CHECK(meshcore_model_discovered_count(&model) == 1);
+    const meshcore_discovered_t *d = meshcore_model_discovered(&model, 0);
+    CHECK(d->key[0] == 0xC0 && d->type == MESHCORE_NODE_REPEATER && d->snr_tenth_db == -60);
+    run(MESHCORE_COMPANION_DISCOVERY_MS, 0);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_model_discovery_done(&model, NULL));
+
+    /* Direct message: sent, then acknowledged. */
+    size_t dm = direct_conversation(radio.contacts[1].key);
+    uint32_t id = 0;
+    CHECK(meshcore_model_send_message(&model, dm, "Bonsoir", clock_ms, &id));
+    run(50, 0);
+    CHECK(radio.commands[2] == 1 && memcmp(radio.last_cmd + 7, radio.contacts[1].key, 6) == 0);
+    CHECK(radio.last_len == 13 + 7 && memcmp(radio.last_cmd + 13, "Bonsoir", 7) == 0);
+    CHECK(get32(radio.last_cmd + 3) >= 1797000100U); /* timestamp from the radio clock */
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_SENT);
+    uint8_t conf[9] = {0x82};
+    put32(conf + 1, 0x11223344U);
+    put32(conf + 5, 900);
+    reply(conf, sizeof(conf));
+    run(20, 0);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_DELIVERED);
+    /* Another one never acknowledged: failed after the radio's timeout. */
+    radio.next_ack = 0x55667788U;
+    CHECK(meshcore_model_send_message(&model, dm, "Allô", clock_ms, &id));
+    run(50, 0);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_SENT);
+    run(4000 + MESHCORE_COMPANION_ACK_MARGIN_MS + 100, 0);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
+
+    /* Channel message: one tick. */
+    size_t local = channel_conversation(1);
+    CHECK(meshcore_model_send_message(&model, local, "Salut Marmande", clock_ms, &id));
+    run(50, 0);
+    CHECK(radio.commands[3] == 1 && radio.last_cmd[2] == 1 && memcmp(radio.last_cmd + 7, "Salut Marmande", 14) == 0);
+    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_SENT);
+
+    /* A new node heard (push), then a message waiting (push -> sync). */
+    contact_t eve = {{0}, 1, "Eve", 0, 0, radio.time};
+    for (int k = 0; k < 32; ++k)
+        eve.key[k] = (uint8_t)(0xE0 + k);
+    uint8_t cf[148];
+    reply(cf, contact_bytes(0x8A, &eve, cf));
+    radio.offline = 1;
+    uint8_t waiting = 0x83;
+    reply(&waiting, 1);
+    run(100, 0);
+    CHECK(meshcore_model_find_node(&model, eve.key) != NULL);
+    CHECK(meshcore_model_freshness(meshcore_model_find_node(&model, eve.key), clock_ms) == MESHCORE_FRESHNESS_RECENT);
+    CHECK(meshcore_model_conversation(&model, dm)->count == 4); /* received, 2 sent, received */
+
+    /* Radio settings: parameters then power. */
+    meshcore_radio_config_t want = *meshcore_model_radio(&model);
+    want.spreading_factor = 9;
+    want.tx_power_dbm = 14;
+    unsigned int before = radio.commands[12];
+    CHECK(meshcore_model_request_radio(&model, &want));
+    run(100, 0);
+    CHECK(radio.commands[11] == 1 && radio.commands[12] == before + 1 && radio.last_cmd[1] == 14);
+    CHECK(meshcore_model_radio_state(&model) == MESHCORE_ACTION_IDLE);
+
+    /* Name. */
+    CHECK(meshcore_model_request_name(&model, "Pierrot"));
+    run(50, 0);
+    CHECK(radio.commands[8] == 1 && radio.last_len == 8 && memcmp(radio.last_cmd + 1, "Pierrot", 7) == 0);
+    CHECK(meshcore_model_name_state(&model) == MESHCORE_ACTION_IDLE);
+
+    /* Auto-add changed by the user: manual mode then types. */
+    meshcore_autoadd_t aa = {.manual = false, .config = 0x1F, .max_hops = 0};
+    CHECK(meshcore_model_set_autoadd(&model, &aa));
+    run(100, 0);
+    CHECK(radio.commands[38] == 1 && radio.commands[58] == 1);
+
+    /* Removing the room's conversation removes the contact with its full key. */
+    size_t room_conv = 0;
+    const meshcore_node_t *room = meshcore_model_find_node(&model, radio.contacts[2].key);
+    CHECK(meshcore_model_contact_conversation(&model, room, &room_conv));
+    CHECK(meshcore_model_request_remove(&model, room_conv));
+    run(50, 0);
+    CHECK(radio.commands[15] == 1 && memcmp(radio.last_cmd + 1, radio.contacts[2].key, 32) == 0);
+    CHECK(meshcore_model_remove_state(&model) == MESHCORE_ACTION_IDLE);
+
+    /* Not written yet: refused at once. */
+    const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
+    CHECK(meshcore_model_request_status(&model, relay->key));
+    run(20, 0);
+    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_FAILED);
+}
+
+static void test_no_radio(void)
+{
+    setup_radio();
+    radio.silent = true;
+    start(0);
+    run(MESHCORE_COMPANION_REPLY_MS, 0);
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_WAITING);
+    CHECK(meshcore_model_link(&model) == MESHCORE_LINK_DISCONNECTED);
+    CHECK(meshcore_companion_silent_starts(&comp) == 1);
+    CHECK(logged("no answer from the radio module"));
+    /* Actions fail at once instead of waiting. */
+    CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_ZERO_HOP));
+    run(20, 0);
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_FAILED);
+    /* It keeps trying; the radio comes back. */
+    run(MESHCORE_COMPANION_RETRY_MS + MESHCORE_COMPANION_REPLY_MS + 100, 0);
+    CHECK(meshcore_companion_silent_starts(&comp) == 2);
+    radio.silent = false;
+    run(MESHCORE_COMPANION_RETRY_MS + 1000, 0);
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+    CHECK(meshcore_model_link(&model) == MESHCORE_LINK_CONNECTED);
+}
+
+static void test_lost_after_ready(void)
+{
+    setup_radio();
+    radio.deaf_after_ready = true;
+    start(0);
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+    run(MESHCORE_COMPANION_KEEPALIVE_MS + MESHCORE_COMPANION_REPLY_MS + 100, 0);
+    CHECK(meshcore_model_link(&model) == MESHCORE_LINK_DISCONNECTED);
+    CHECK(logged("radio module lost"));
+    CHECK(meshcore_companion_silent_starts(&comp) == 0);
+}
+
+static void test_garbage(void)
+{
+    setup_radio();
+    start(0);
+    size_t nodes = meshcore_model_node_count(&model);
+    /* Noise, an impossible length, then truncated and hostile frames. */
+    uint8_t noise[300];
+    for (size_t i = 0; i < sizeof(noise); ++i)
+        noise[i] = (uint8_t)(i * 37U + 11U);
+    meshcore_companion_feed(&comp, noise, sizeof(noise), clock_ms);
+    uint8_t huge[3] = {'>', 0xFF, 0xFF};
+    meshcore_companion_feed(&comp, huge, sizeof(huge), clock_ms);
+    uint8_t short_contact[40] = {0x8A};
+    reply(short_contact, sizeof(short_contact));
+    uint8_t short_msg[5] = {17, 0, 0, 0, 1};
+    reply(short_msg, sizeof(short_msg));
+    uint8_t short_ctrl[6] = {0x8E, 1, 2, 3, 0x92, 0};
+    reply(short_ctrl, sizeof(short_ctrl));
+    /* A contact whose name is invalid UTF-8 with control characters. */
+    contact_t bad = {{0}, 9, "", 99999999, 0, 0};
+    for (int k = 0; k < 32; ++k)
+        bad.key[k] = (uint8_t)(0x30 + k);
+    uint8_t cf[148];
+    contact_bytes(0x8A, &bad, cf);
+    memcpy(cf + 1 + 32 + 3 + 64, "Ab\xC3\x28\tz\xF0\x9F\x98", 9);
+    reply(cf, 148);
+    /* A channel message for a slot that does not exist (offline queue). */
+    radio.offline = 3;
+    uint8_t waiting = 0x83;
+    reply(&waiting, 1);
+    deliver(0);
+    run(50, 0);
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+    CHECK(meshcore_model_node_count(&model) == nodes + 1);
+    const meshcore_node_t *n = meshcore_model_find_node(&model, bad.key);
+    CHECK(n != NULL && meshcore_model_name_valid(n->name) && strcmp(n->name, "Ab?( z???") == 0);
+    CHECK(n->type == MESHCORE_NODE_UNKNOWN && !n->has_location);
+    CHECK(logged("message of channel 7 dropped"));
+}
+
+static void test_clean_text(void)
+{
+    char out[16];
+    meshcore_companion_clean_text((const uint8_t *)"caf\xC3\xA9\n ok  ", 11, out, 15);
+    CHECK(strcmp(out, "caf\xC3\xA9  ok") == 0);
+    /* Never cut a character: 4 bytes allowed, "é" would end at byte 5. */
+    meshcore_companion_clean_text((const uint8_t *)"abc\xC3\xA9", 5, out, 4);
+    CHECK(strcmp(out, "abc") == 0);
+    /* Overlong and surrogate encodings are refused. */
+    meshcore_companion_clean_text((const uint8_t *)"\xC0\xAF\xED\xA0\x80", 5, out, 15);
+    CHECK(strcmp(out, "?????") == 0);
+    meshcore_companion_clean_text(NULL, 0, out, 15);
+    CHECK(out[0] == '\0');
+    uint8_t enc[8];
+    CHECK(meshcore_companion_encode((const uint8_t *)"\x16\x03", 2, enc, sizeof(enc)) == 5);
+    CHECK(enc[0] == '<' && enc[1] == 2 && enc[2] == 0 && enc[3] == 0x16);
+    CHECK(meshcore_companion_encode((const uint8_t *)"x", 1, enc, 3) == 0);
+}
+
+int main(void)
+{
+    test_clean_text();
+    test_startup(0);
+    test_startup(1); /* every frame split byte by byte */
+    test_startup(7);
+    test_actions();
+    test_no_radio();
+    test_lost_after_ready();
+    test_garbage();
+    puts("meshcore_companion: ok");
+    return 0;
+}

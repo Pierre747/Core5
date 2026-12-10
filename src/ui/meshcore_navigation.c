@@ -21,6 +21,8 @@ typedef struct {
     lv_obj_t *map;             /* Carte map handle, inside its workspace */
     unsigned int shown;        /* page synced last */
     unsigned int wanted;       /* page asked while typed text waits for a choice */
+    uint32_t defer_ms;         /* 0: refresh on every model change; else at most this often */
+    lv_timer_t *refresh;       /* pending deferred refresh */
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -108,11 +110,8 @@ static void forward_messages(navigation_t *s, const meshcore_model_t *model)
         model ? (int)meshcore_model_conversation_count_of(model, MESHCORE_CONVERSATION_ROOM) : -1);
 }
 /* One listener for the whole navigation: status bar and page indicators. */
-static void model_changed(const meshcore_model_t *model, void *user_data)
+static void refresh_pages(navigation_t *s, const meshcore_model_t *model)
 {
-    navigation_t *s = lv_obj_get_user_data(user_data);
-    if (!s)
-        return;
     meshcore_chrome_refresh(s->chrome);
     for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
         meshcore_workspace_set_link(s->pages[i], meshcore_model_link(model));
@@ -124,6 +123,41 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
     meshcore_messages_update(s->messages);
     meshcore_contacts_update(s->contacts);
     meshcore_settings_update(s->settings);
+}
+static void deferred_refresh(lv_timer_t *t)
+{
+    navigation_t *s = lv_obj_get_user_data(lv_timer_get_user_data(t));
+    if (s == NULL)
+        return;
+    s->refresh = NULL; /* one-shot: LVGL deletes it after this call */
+    if (s->model != NULL)
+        refresh_pages(s, s->model);
+}
+static void model_changed(const meshcore_model_t *model, void *user_data)
+{
+    navigation_t *s = lv_obj_get_user_data(user_data);
+    if (!s)
+        return;
+    if (s->defer_ms == 0) {
+        refresh_pages(s, model);
+        return;
+    }
+    /* A burst of changes (hundreds of contacts read from the radio at
+     * start-up) costs one refresh, not one per change. */
+    if (s->refresh == NULL) {
+        s->refresh = lv_timer_create(deferred_refresh, s->defer_ms, user_data);
+        if (s->refresh == NULL) {
+            refresh_pages(s, model);
+            return;
+        }
+        lv_timer_set_repeat_count(s->refresh, 1);
+    }
+}
+void meshcore_navigation_set_deferred(lv_obj_t *navigation, uint32_t period_ms)
+{
+    navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
+    if (s != NULL)
+        s->defer_ms = period_ms;
 }
 /* A client or a room touched in Contacts: its conversation in Messages. */
 static void open_from_contacts(size_t conversation, void *user_data)
@@ -167,6 +201,8 @@ static void nav_event(lv_event_t *e)
     if (code == LV_EVENT_DELETE) {
         if (s->model)
             meshcore_model_unsubscribe(s->model, model_changed, nav);
+        if (s->refresh != NULL)
+            lv_timer_delete(s->refresh);
         lv_obj_set_user_data(nav, NULL);
         for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
             meshcore_workspace_set_active(s->pages[i], false);

@@ -169,7 +169,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
-    src/app/meshcore_nmea.c src/app/meshcore_gps.c)
+    src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c)
 find_package(Threads REQUIRED)
 target_link_libraries(meshcore_app PUBLIC m Threads::Threads)
 target_include_directories(meshcore_app PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -231,6 +231,10 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_model PRIVATE meshcore_app)
     set_target_properties(test_meshcore_model PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_model COMMAND test_meshcore_model)
+    add_executable(test_meshcore_companion tests/test_meshcore_companion.c)
+    target_link_libraries(test_meshcore_companion PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_companion PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_companion COMMAND test_meshcore_companion)
     add_executable(test_meshcore_geo tests/test_meshcore_geo.c)
     target_link_libraries(test_meshcore_geo PRIVATE meshcore_app)
     set_target_properties(test_meshcore_geo PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

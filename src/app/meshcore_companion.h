@@ -1,0 +1,140 @@
+#ifndef MESHCORE_COMPANION_H
+#define MESHCORE_COMPANION_H
+/* MeshCore companion protocol: the link between CORE5 and a radio running
+ * the MeshCore companion_radio firmware (the Unit C6L on the Tab5's Grove
+ * port, built with SERIAL_RX/SERIAL_TX; the same frames over USB).
+ *
+ * Framing (helpers/ArduinoSerialInterface): app -> radio '<' + length (16
+ * bits, little endian) + frame; radio -> app '>' + length + frame. Frame
+ * contents follow examples/companion_radio/MyMesh.cpp (protocol v3+).
+ *
+ * Transport-agnostic and single-threaded, like the model: the host feeds
+ * received bytes, calls tick() regularly and gives a write callback; every
+ * call must come from the thread that owns the model. No allocation.
+ *
+ * Start-up check, one command at a time, each with a timeout:
+ *   DEVICE_QUERY (firmware, limits) -> APP_START (name, radio, own key)
+ *   -> SET_DEVICE_TIME (when the host knows the time) -> GET_DEVICE_TIME
+ *   -> GET_AUTOADD_CONFIG -> GET_CONTACTS -> GET_CHANNEL 0..n-1
+ *   -> SYNC_NEXT_MESSAGE until none is left -> ready (link connected).
+ * Then: pushed adverts and messages, the user's actions taken from the
+ * model (advert, discovery, messages, channels, contacts, name, radio,
+ * auto-add, removals), and a keep-alive (GET_DEVICE_TIME every 20 s) that
+ * notices a lost radio. Status, telemetry and room login are not written
+ * yet: they are refused at once rather than left waiting. */
+#include "meshcore_model.h"
+
+#define MESHCORE_COMPANION_FRAME_MAX 176U   /* MAX_FRAME_SIZE of the firmware */
+#define MESHCORE_COMPANION_REPLY_MS 2000U   /* a command without answer is lost */
+#define MESHCORE_COMPANION_RETRY_MS 3000U   /* between two start-up attempts */
+#define MESHCORE_COMPANION_KEEPALIVE_MS 20000U
+#define MESHCORE_COMPANION_DISCOVERY_MS 8000U /* repeaters answer after a random delay */
+#define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
+#define MESHCORE_COMPANION_MAX_KEYS 64U     /* full keys kept for removals */
+#define MESHCORE_COMPANION_MAX_ACKS 8U
+#define MESHCORE_COMPANION_PROTOCOL 3U      /* version asked in DEVICE_QUERY */
+
+typedef size_t (*meshcore_companion_write_t)(const uint8_t *data, size_t length, void *user);
+typedef void (*meshcore_companion_log_t)(const char *line, void *user);
+
+typedef enum {
+    MESHCORE_COMPANION_IDLE,     /* not started */
+    MESHCORE_COMPANION_STARTING, /* start-up check running */
+    MESHCORE_COMPANION_READY,    /* connected, synchronised */
+    MESHCORE_COMPANION_WAITING   /* no answer: start-up again after RETRY_MS */
+} meshcore_companion_state_t;
+
+/* What the start-up check read from the radio. */
+typedef struct {
+    uint8_t firmware_code;          /* FIRMWARE_VER_CODE */
+    char firmware[21];              /* e.g. "v1.11.0" */
+    char build_date[13];
+    char manufacturer[41];
+    unsigned int max_contacts, max_channels;
+    unsigned int contacts;          /* on the radio */
+    unsigned int contacts_kept;     /* in the model (it keeps the most recent) */
+    unsigned int channels;          /* configured (named) channels */
+    unsigned int messages;          /* waiting messages read at start-up */
+    bool clock_set;                 /* SET_DEVICE_TIME accepted */
+} meshcore_companion_info_t;
+
+typedef struct {
+    meshcore_model_t *model;
+    meshcore_companion_write_t write;
+    void *write_user;
+    meshcore_companion_log_t log;
+    void *log_user;
+    meshcore_companion_state_t state;
+    unsigned int step;              /* start-up step, see the .c */
+    uint32_t now_ms;
+    /* Receiving. */
+    uint8_t rx[MESHCORE_COMPANION_FRAME_MAX];
+    uint16_t rx_want, rx_got;
+    uint8_t rx_state;
+    /* Command in flight: one at a time. */
+    uint8_t pending;                /* command code, 0 for none */
+    unsigned int pending_kind;      /* why it was sent, see the .c */
+    uint32_t pending_ms;
+    uint32_t retry_ms;
+    uint32_t keepalive_ms;
+    unsigned int answered;          /* frames received since the last start */
+    unsigned int silent_starts;     /* start-ups that got no answer at all */
+    /* Clocks: the radio's (epoch seconds at a host time) and the host's. */
+    uint32_t radio_epoch, radio_epoch_ms;
+    bool has_radio_epoch;
+    uint32_t host_epoch, host_epoch_ms;
+    bool has_host_epoch;
+    /* Start-up data. */
+    meshcore_companion_info_t info;
+    uint8_t manual_add;             /* from SELF_INFO, for SET_OTHER_PARAMS */
+    uint8_t telemetry_modes, advert_loc_policy, multi_acks;
+    uint8_t channel_next;
+    bool sync_wanted;               /* PUSH_CODE_MSG_WAITING seen */
+    /* Actions. */
+    uint32_t message_id;            /* outgoing message being sent */
+    meshcore_radio_config_t radio_request;
+    uint8_t purge_keys[MESHCORE_MODEL_MAX_NODES][MESHCORE_MODEL_KEY_PREFIX];
+    size_t purge_count, purge_next;
+    bool purge_failed;
+    bool discovery_running;
+    uint32_t discovery_tag, discovery_end_ms;
+    struct {
+        uint32_t ack, message_id, deadline_ms;
+        bool used;
+    } acks[MESHCORE_COMPANION_MAX_ACKS];
+    struct {
+        uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+        bool used;
+    } keys[MESHCORE_COMPANION_MAX_KEYS];
+    size_t key_next;
+    uint32_t random_state;
+} meshcore_companion_t;
+
+/* model must outlive the companion; write sends bytes to the radio. */
+bool meshcore_companion_init(meshcore_companion_t *c, meshcore_model_t *model, meshcore_companion_write_t write,
+                             void *write_user);
+/* Optional: one line per step of the start-up check, errors and losses. */
+void meshcore_companion_set_log(meshcore_companion_t *c, meshcore_companion_log_t log, void *user);
+/* Wall clock of the host (GPS, NTP), Unix seconds at now_ms; 0 = unknown.
+ * Given to the radio at start-up (it refuses to go back in time). */
+void meshcore_companion_set_host_time(meshcore_companion_t *c, uint32_t epoch_s, uint32_t now_ms);
+/* Starts (or restarts) the start-up check; the link becomes "connecting". */
+void meshcore_companion_start(meshcore_companion_t *c, uint32_t now_ms);
+/* Bytes from the radio, any split. */
+void meshcore_companion_feed(meshcore_companion_t *c, const uint8_t *data, size_t length, uint32_t now_ms);
+/* Timeouts, keep-alive and the user's actions: call every few tens of ms. */
+void meshcore_companion_tick(meshcore_companion_t *c, uint32_t now_ms);
+
+meshcore_companion_state_t meshcore_companion_state(const meshcore_companion_t *c);
+const meshcore_companion_info_t *meshcore_companion_info(const meshcore_companion_t *c);
+/* Start-ups that ended without a single frame from the radio: the host may
+ * try another wiring (the Tab5 swaps the Grove pins). */
+unsigned int meshcore_companion_silent_starts(const meshcore_companion_t *c);
+
+/* Frame helpers, exposed for the tests. */
+size_t meshcore_companion_encode(const uint8_t *frame, size_t length, uint8_t *out, size_t out_size);
+/* Strict UTF-8 copy of at most max bytes (NUL not counted) from raw bytes:
+ * control characters become spaces, invalid sequences '?', trailing spaces
+ * removed; out holds max + 1 bytes. */
+void meshcore_companion_clean_text(const uint8_t *raw, size_t raw_length, char *out, size_t max);
+#endif

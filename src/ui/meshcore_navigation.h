@@ -34,5 +34,9 @@ lv_obj_t * meshcore_navigation_get_settings(lv_obj_t * navigation);
  * The model is borrowed and must outlive the navigation, or be unbound with
  * NULL first. Without a model, values are shown as unknown. */
 bool meshcore_navigation_bind_model(lv_obj_t * navigation, meshcore_model_t * model);
+/* 0 (default): the screens follow every model change at once. Otherwise
+ * changes are gathered and the screens refreshed once, period_ms after the
+ * first one (the Tab5: hundreds of contacts arrive at start-up). */
+void meshcore_navigation_set_deferred(lv_obj_t * navigation, uint32_t period_ms);
 
 #endif
