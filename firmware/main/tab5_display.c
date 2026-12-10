@@ -27,7 +27,7 @@
 static const char *TAG = "tab5-lvgl";
 
 /* ../lv_conf.h must have loaded lv_conf_tab5.h (not the simulator's values). */
-#if LV_COLOR_DEPTH != 16 || LV_USE_SDL || LV_USE_STDLIB_MALLOC != LV_STDLIB_CLIB
+#if LV_COLOR_DEPTH != 16 || LV_USE_SDL || LV_USE_STDLIB_MALLOC != LV_STDLIB_CUSTOM
 #error "LVGL is not configured for the Tab5: check ../lv_conf.h and lv_conf_tab5.h"
 #endif
 
@@ -227,16 +227,17 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_START, NULL);
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_READY, NULL);
 
-    /* The PPA writes the turned areas straight into the frame buffer. Its
-     * output must start and end on a cache line (128 bytes covers L1 and L2);
-     * a shorter burst than its maximum leaves PSRAM bandwidth to the panel. */
+    /* The PPA writes the turned areas straight into the frame buffer; a
+     * shorter burst than its maximum leaves PSRAM bandwidth to the panel. */
     glue.fb_size = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT * 2;
     const ppa_client_config_t ppa = {.oper_type = PPA_OPERATION_SRM,
                                      .max_pending_trans_num = 1,
                                      .data_burst_length = PPA_DATA_BURST_LENGTH_64};
+    /* The PPA checks the frame buffer's alignment itself (cache line); in
+     * 0.3.5 a stricter check of ours (128 bytes) refused it. */
     esp_err_t ppa_err = esp_lcd_dpi_panel_get_frame_buffer(panel, 1, &glue.fb);
-    if (ppa_err == ESP_OK && (glue.fb == NULL || ((uintptr_t)glue.fb & 127U) != 0 || (glue.fb_size & 127U) != 0))
-        ppa_err = ESP_ERR_INVALID_SIZE;
+    if (ppa_err == ESP_OK && glue.fb == NULL)
+        ppa_err = ESP_ERR_INVALID_STATE;
     if (ppa_err == ESP_OK)
         ppa_err = ppa_register_client(&ppa, &glue.ppa);
     if (ppa_err != ESP_OK) {
@@ -256,7 +257,8 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
         }
     }
     ESP_LOGI(TAG, "internal RAM left: %u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
-    ESP_LOGI(TAG, "rotation: %s", glue.ppa != NULL ? "PPA, straight into the frame buffer" : "CPU, then DMA2D copy");
+    ESP_LOGI(TAG, "rotation: %s (frame buffer at %p)",
+             glue.ppa != NULL ? "PPA, straight into the frame buffer" : "CPU, then DMA2D copy", glue.fb);
     if (internal)
         ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), buffers in internal RAM: bands of %d lines, %u KB each",
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display),

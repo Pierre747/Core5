@@ -27,8 +27,14 @@ static void check_layout(int32_t width, int32_t height)
         CHECK(title);
         CHECK(lv_obj_get_style_text_font(title, 0) == meshcore_typography_hero(width < 640));
         CHECK(lv_color_eq(lv_obj_get_style_text_color(title, 0), lv_color_hex(0xF3EFFF)));
-        CHECK(find_text(home, "AUCUN MODULE") && find_text(home, "OPERATING FREQUENCY"));
-        CHECK(find_text(home, "SPREADING FACTOR") && find_text(home, "CODING RATE") && find_text(home, "BANDWIDTH"));
+        CHECK(find_text(home, "AUCUN MODULE"));
+        if(width < 640) { /* compact cards: the full names */
+            CHECK(find_text(home, "OPERATING FREQUENCY") && find_text(home, "SPREADING FACTOR"));
+            CHECK(find_text(home, "CODING RATE") && find_text(home, "BANDWIDTH"));
+        } else { /* the 32 px strip: the short names beside the values */
+            CHECK(find_text(home, "FRÉQUENCE") && find_text(home, "SF") && find_text(home, "CR") && find_text(home, "BW"));
+            CHECK(!find_text(home, "OPERATING FREQUENCY"));
+        }
         CHECK(find_text(home, "RÉSEAU") && find_text(home, "NŒUDS ENTENDUS · 1 H") && find_text(home, "DERNIER SIGNAL"));
         CHECK(find_text(home, "MESSAGES NON LUS") && find_text(home, "DERNIÈRE ANNONCE") && !find_text(home, "LoRa / MESH"));
         lv_obj_t *radar = meshcore_home_get_radar(home);

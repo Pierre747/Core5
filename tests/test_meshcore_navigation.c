@@ -60,11 +60,11 @@ static void check_navigation(int32_t width, int32_t height)
         if(width==1280) {
             lv_area_t module, card;
             lv_obj_get_coords(meshcore_workspace_body(home),&module);
-            CHECK(abs(module.x1-161)<=1 && abs(module.y1-423)<=1);
-            CHECK(abs(lv_area_get_width(&module)-1067)<=1 && abs(lv_area_get_height(&module)-262)<=1);
-            lv_obj_get_coords(lv_obj_get_parent(find_text(home,"OPERATING FREQUENCY")),&card);
+            CHECK(abs(module.x1-161)<=1 && abs(module.y1-345)<=1); /* under the 32 px strip */
+            CHECK(abs(lv_area_get_width(&module)-1067)<=1 && abs(lv_area_get_height(&module)-340)<=1);
+            lv_obj_get_coords(lv_obj_get_parent(find_text(home,"FRÉQUENCE")),&card);
             CHECK(abs(card.x1-161)<=1 && abs(card.y1-299)<=1);
-            CHECK(abs(lv_area_get_width(&card)-250)<=1 && abs(lv_area_get_height(&card)-97)<=1);
+            CHECK(abs(lv_area_get_width(&card)-256)<=1 && abs(lv_area_get_height(&card)-32)<=1);
             lv_area_t rail;lv_obj_get_coords(bar,&rail);
             CHECK(rail.x1==0 && abs(rail.y1-73)<=1 && abs(lv_area_get_width(&rail)-109)<=1);
         }

@@ -134,10 +134,10 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     quiet_count = 0;
     watch(find_text(w, "ACCUEIL"));
     watch(meshcore_workspace_body(w));
-    watch(lv_obj_get_parent(find_text(w, "OPERATING FREQUENCY")));
-    watch(lv_obj_get_parent(find_text(w, "SPREADING FACTOR")));
-    watch(lv_obj_get_parent(find_text(w, "CODING RATE")));
-    watch(lv_obj_get_parent(find_text(w, "BANDWIDTH")));
+    watch(lv_obj_get_parent(find_text(w, "FRÉQUENCE")));
+    watch(lv_obj_get_parent(find_text(w, "SF")));
+    watch(lv_obj_get_parent(find_text(w, "CR")));
+    watch(lv_obj_get_parent(find_text(w, "BW")));
     lv_obj_t *line = find_text(w, "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA");
     CHECK(line != NULL);
     lv_obj_get_coords(line, &subtitle);
@@ -218,12 +218,12 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     CHECK(meshcore_workspace_snapshot(w, &s) && s.cursor_visible != phase);
 
     /* A resize re-lays out clips and cursor; the final state is reapplied. */
-    lv_obj_t *clip = lv_obj_get_parent(lv_obj_get_parent(find_text(w, "CODING RATE")));
+    lv_obj_t *clip = lv_obj_get_parent(lv_obj_get_parent(find_text(w, "CR")));
     lv_obj_set_width(w, 1000);
     lv_obj_update_layout(w);
     advance(16);
     CHECK(meshcore_workspace_snapshot(w, &s) && s.settled && s.cards[2] == 1000);
-    lv_obj_t *card = lv_obj_get_parent(find_text(w, "CODING RATE"));
+    lv_obj_t *card = lv_obj_get_parent(find_text(w, "CR"));
     CHECK(lv_obj_get_width(clip) == lv_obj_get_width(card) && lv_obj_get_width(card) < 341);
     CHECK(lv_obj_get_style_opa(clip, 0) == 255);
 
@@ -285,7 +285,7 @@ static void check_radio(lv_obj_t *parent)
     lv_obj_update_layout(w);
     meshcore_workspace_set_messages(w, 1, 2, 3); /* not the Messages page: ignored */
     CHECK(!find_text(w, "CHANNELS"));
-    lv_obj_t *card = lv_obj_get_parent(find_text(w, "BANDWIDTH"));
+    lv_obj_t *card = lv_obj_get_parent(find_text(w, "BW"));
     lv_obj_t *value = lv_obj_get_child(card, 1), *unit = lv_obj_get_child(card, 3);
     CHECK(strcmp(lv_label_get_text(value), "—") == 0 && strcmp(lv_label_get_text(unit), "kHz") == 0);
     meshcore_radio_config_t radio = {869618000UL, 62500UL, 8, 8, 14, true, "EU/UK Narrow"};
@@ -316,7 +316,7 @@ static void check_radio(lv_obj_t *parent)
     meshcore_workspace_set_radio(w, &radio);
     CHECK(strcmp(lv_label_get_text(value), "—") == 0);
     meshcore_workspace_set_radio(w, NULL);
-    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(w, "OPERATING FREQUENCY")), 1)),
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(w, "FRÉQUENCE")), 1)),
                  "—") == 0);
     lv_obj_delete(w);
 
@@ -339,21 +339,22 @@ static void check_radio(lv_obj_t *parent)
     lv_obj_update_layout(other);
     for (uint32_t k = 0; k < lv_obj_get_child_count(dm); ++k)
         check_inside(lv_obj_get_child(dm, (int32_t)k), dm);
-    /* Number and unit centred across the card; unit raised to the middle of
-     * the digits (well above the old baseline position). */
-    lv_area_t card_box, value_box, unit_box;
+    /* 32 px strip: name on the left, number and unit right-aligned on one
+     * line, the unit on the number's baseline, all inside the strip. */
+    lv_area_t card_box, value_box, unit_box, name_box;
     lv_obj_get_coords(dm, &card_box);
     lv_obj_get_coords(dm_value, &value_box);
     lv_obj_get_coords(dm_unit, &unit_box);
-    int32_t group_mid = (value_box.x1 + unit_box.x2) / 2, card_mid = (card_box.x1 + card_box.x2) / 2;
-    CHECK(group_mid >= card_mid - 3 && group_mid <= card_mid + 3);
-    CHECK(unit_box.y1 > value_box.y1 && unit_box.y2 < value_box.y2 && unit_box.y1 - card_box.y1 < 50);
+    lv_obj_get_coords(find_text(other, "DM"), &name_box);
+    CHECK(lv_area_get_height(&card_box) == 32);
+    CHECK(abs(unit_box.x2 - (card_box.x2 - 12)) <= 2 && unit_box.x1 > value_box.x2);
+    CHECK(unit_box.y1 > value_box.y1 && unit_box.y2 <= value_box.y2);
+    CHECK(abs(name_box.x1 - (card_box.x1 + 12)) <= 1 && name_box.x2 < value_box.x1); /* + the border */
     lv_obj_t *channels_card = lv_obj_get_parent(find_text(other, "CHANNELS"));
     lv_area_t cc, cv;
     lv_obj_get_coords(channels_card, &cc);
     lv_obj_get_coords(lv_obj_get_child(channels_card, 1), &cv);
-    CHECK(lv_area_get_width(&cv) > 0 && (cv.x1 + cv.x2) / 2 >= (cc.x1 + cc.x2) / 2 - 3 &&
-          (cv.x1 + cv.x2) / 2 <= (cc.x1 + cc.x2) / 2 + 3);
+    CHECK(lv_area_get_width(&cv) > 0 && abs(cv.x2 - (cc.x2 - 12)) <= 2); /* no unit: the number at the right */
     meshcore_workspace_set_messages(other, -1, 123456, -1);
     CHECK(strcmp(lv_label_get_text(dm_value), "99999") == 0);
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "ROOMS")), 1)), "—") == 0);

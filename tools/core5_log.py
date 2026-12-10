@@ -30,8 +30,10 @@ except ImportError:
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 LINE = re.compile(r"^([EWID]) \((\d+)\) ([^:]+): (.*)$")
-CRASH = ("Guru Meditation", "abort()", "Backtrace:", "panic", "Rebooting...", "assert failed", "Stack canary",
-         "LoadProhibited", "StoreProhibited", "IllegalInstruction", "Watchdog", "ESP-ROM:", "rst:")
+# Crash reports; a plain restart (the ROM's "rst:" banner) is not one: the
+# firmware's "start:" line says why it started.
+CRASH = ("Guru Meditation", "abort()", "Backtrace:", "panic'ed", "assert failed", "Stack canary", "LoadProhibited",
+         "StoreProhibited", "IllegalInstruction", "Task watchdog", "Interrupt wdt", "Brownout")
 
 
 def find_port():
@@ -146,6 +148,9 @@ def summary(lines):
     else:
         out.append("Problems  none")
     crash = [i for i, l in enumerate(lines) if any(c in l for c in CRASH) and "core5: start:" not in l]
+    start = first.get("Start", "")
+    if "CRASH" in start or "BROWN-OUT" in start:
+        out.append(f"Warning   the previous run ended badly: {start}")
     if crash:
         out.append("Crash     a crash report or a restart is in the log:")
         start = max(0, crash[0] - 3)

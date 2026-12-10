@@ -9,15 +9,18 @@
 #include <string.h>
 
 #define MAX_CARDS 4U
+#define STRIP_H 32    /* the cards under the title, wide layout: one line */
+#define STRIP_ICON 20 /* Options tile icon in the strip */
 typedef struct {
     const char *section, *breadcrumb, *title, *description;
     unsigned int count; /* cards on this page */
     const char *labels[MAX_CARDS];
     const char *values[MAX_CARDS]; /* initial text; radio cards follow the model */
     const char *units[MAX_CARDS];
-    /* Tiles (Options): an icon and a name per card, no value; the short
-     * names on 320 × 480. */
+    /* Tiles (Options): an icon and a name per card, no value. */
     bool tiles;
+    /* Names in the 32 px strip under the title (wide layout), when the full
+     * one does not fit beside the value; tiles use them on every layout. */
     const char *short_labels[MAX_CARDS];
 } page_t;
 /* The Home cards show the radio configuration from the model, which the
@@ -27,7 +30,7 @@ static const page_t pages[] = {
      "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA", 4,
      {"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE", "BANDWIDTH"},
      {"—", "—", "—", "—"},
-     {"MHz", NULL, NULL, "kHz"}, false, {NULL}},
+     {"MHz", NULL, NULL, "kHz"}, false, {"FRÉQUENCE", "SF", "CR", "BW"}},
     {"02 / MESSAGES", "NETWORK / MESSAGES", "MESSAGES", "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED", 3,
      {"CHANNELS", "DM", "ROOMS"},
      {"—", "—", "—"},
@@ -116,14 +119,10 @@ static int32_t text_width(lv_obj_t *label)
                      lv_obj_get_style_text_letter_space(label, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     return size.x;
 }
-/* Vertical middle of a glyph, measured from the top of its label's line. */
-static int32_t glyph_middle(const lv_font_t *font, uint32_t letter)
+/* Baseline, measured from the top of a label's line. */
+static int32_t baseline(const lv_font_t *font)
 {
-    lv_font_glyph_dsc_t g;
-    if (font == NULL || !lv_font_get_glyph_dsc(font, &g, letter, 0))
-        return font ? font->line_height / 2 : 0;
-    int32_t top = (font->line_height - font->base_line) - (int32_t)g.box_h - g.ofs_y;
-    return top + (int32_t)g.box_h / 2;
+    return font ? font->line_height - font->base_line : 0;
 }
 static void layout(workspace_t *s)
 {
@@ -169,8 +168,8 @@ static void layout(workspace_t *s)
     lv_obj_set_pos(s->description, x - GLITCH_REACH, y + 136);
     lv_obj_set_hidden(s->description, s->compact || staged);
     int32_t cards_y = s->compact ? y + 108 : y + 185;
-    int32_t card_h = s->compact ? 78 : 97;
-    int32_t gap = s->compact ? 5 : 22;
+    int32_t card_h = s->compact ? 78 : STRIP_H;
+    int32_t gap = s->compact ? 5 : 14;
     int32_t n = (int32_t)s->card_count;
     s->card_width = (cw - (n - 1) * gap) / n;
     for (unsigned int i = 0; i < s->card_count; ++i) {
@@ -178,40 +177,49 @@ static void layout(workspace_t *s)
         box(s->cards[i], 0, 0, s->card_width, card_h);
         box(s->clips[i], 0, 0, s->card_width, card_h);
         lv_obj_t *lab = lv_obj_get_child(s->cards[i], 0), *val = lv_obj_get_child(s->cards[i], 1);
-        if (pages[s->page].tiles) { /* icon drawn above (draw_card), name centred under it */
-            lv_obj_set_width(lab, s->card_width - 8);
-            lv_obj_set_pos(lab, 4, card_h - (s->compact ? 20 : 31));
+        lv_obj_t *corner = lv_obj_get_child(s->cards[i], 2);
+        lv_obj_t *unit = lv_obj_get_child_count(s->cards[i]) > 3 ? lv_obj_get_child(s->cards[i], 3) : NULL;
+        lv_obj_set_hidden(corner, true); /* the card number: no room on either layout now */
+        if (pages[s->page].tiles) {
             lv_obj_set_hidden(val, true);
-            lv_obj_set_hidden(lv_obj_get_child(s->cards[i], 2), true);
+            if (s->compact) { /* icon drawn above (draw_card), name centred under it */
+                lv_obj_set_width(lab, s->card_width - 8);
+                lv_obj_set_pos(lab, 4, card_h - 20);
+            } else { /* strip: icon then name, centred together (draw_card) */
+                lv_obj_set_width(lab, LV_SIZE_CONTENT);
+                int32_t text_w = LV_MIN(text_width(lab), s->card_width - 16 - STRIP_ICON - 8);
+                lv_obj_set_width(lab, text_w);
+                int32_t group = STRIP_ICON + 8 + text_w;
+                lv_obj_set_pos(lab, (s->card_width - group) / 2 + STRIP_ICON + 8, (card_h - 16) / 2);
+            }
             continue;
         }
-        lv_obj_set_pos(lab, s->compact ? 5 : 27, s->compact ? 8 : 24);
-        lv_obj_set_width(lab, s->card_width - (s->compact ? 9 : 48));
-        lv_obj_set_pos(val, s->compact ? 5 : 27, s->compact ? 46 : 33);
-        lv_obj_t *corner = lv_obj_get_child(s->cards[i], 2);
-        lv_obj_set_pos(corner, s->card_width - 39, 10);
-        lv_obj_set_hidden(corner, s->compact);
-        lv_obj_t *unit = lv_obj_get_child_count(s->cards[i]) > 3 ? lv_obj_get_child(s->cards[i], 3) : NULL;
-        /* No unit after an unknown value, nor on narrow compact cards. */
-        bool unit_shown = unit != NULL && !s->compact && strcmp(lv_label_get_text(val), "—") != 0;
+        if (s->compact) {
+            lv_obj_set_pos(lab, 5, 8);
+            lv_obj_set_width(lab, s->card_width - 9);
+            lv_obj_set_pos(val, 5, 46);
+            if (unit)
+                lv_obj_set_hidden(unit, true); /* no unit on narrow compact cards */
+            continue;
+        }
+        /* Strip: name on the left, value (and unit) on the right, on one
+         * line; the name is clipped if the value needs the room. No unit
+         * after an unknown value. */
+        bool unit_shown = unit != NULL && strcmp(lv_label_get_text(val), "—") != 0;
         if (unit)
             lv_obj_set_hidden(unit, !unit_shown);
         int32_t value_w = text_width(val);
-        if ((s->page == MESSAGES_PAGE || s->page == CONTACTS_PAGE) && !s->compact) {
-            /* Counts: number (and unit) centred across the card, the unit
-             * centred on the height of the digits. */
-            int32_t group = value_w + (unit_shown ? 8 + text_width(unit) : 0);
-            int32_t vx = (s->card_width - group) / 2;
-            lv_obj_set_pos(val, vx, 33);
-            if (unit_shown)
-                lv_obj_set_pos(unit, vx + value_w + 8,
-                               33 + glyph_middle(lv_obj_get_style_text_font(val, 0), '0') -
-                                   glyph_middle(lv_obj_get_style_text_font(unit, 0), 'n'));
-        } else if (unit_shown) {
-            lv_obj_set_pos(unit, 27 + value_w + 8, 55); /* measurement unit, on the baseline */
-        }
+        int32_t group = value_w + (unit_shown ? 6 + text_width(unit) : 0);
+        int32_t vx = s->card_width - 12 - group;
+        lv_obj_set_pos(val, vx, (card_h - lv_font_get_line_height(lv_obj_get_style_text_font(val, 0))) / 2);
+        if (unit_shown) /* on the value's baseline */
+            lv_obj_set_pos(unit, vx + value_w + 6,
+                           lv_obj_get_y(val) + baseline(lv_obj_get_style_text_font(val, 0)) -
+                               baseline(lv_obj_get_style_text_font(unit, 0)));
+        lv_obj_set_pos(lab, 12, (card_h - 16) / 2);
+        lv_obj_set_width(lab, LV_MAX(8, vx - 12 - 10));
     }
-    int32_t body_y = cards_y + card_h + (s->compact ? 14 : 27);
+    int32_t body_y = cards_y + card_h + 14;
     if (s->backdrop) /* the whole page, down to the navigation's bottom line */
         box(s->body, 0, 0, w, h - (s->compact ? 30 : 35));
     else
@@ -643,8 +651,13 @@ static void draw_card(lv_event_t *e)
     lv_draw_rect(layer, &d, &line);
     if (pages[s->page].tiles && i < MESHCORE_OPTIONS_ICON_COUNT) {
         bool on = s->selected == (int)i;
-        meshcore_options_icon_draw(layer, (meshcore_options_icon_t)i, (a.x1 + a.x2) / 2, a.y1 + (s->compact ? 28 : 38),
-                                   s->compact ? 26 : 40, 2, on ? 0xF0E8FF : 0x8F82A9);
+        uint32_t colour = on ? 0xF0E8FF : 0x8F82A9;
+        if (s->compact)
+            meshcore_options_icon_draw(layer, (meshcore_options_icon_t)i, (a.x1 + a.x2) / 2, a.y1 + 28, 26, 2, colour);
+        else /* left of the name (layout) */
+            meshcore_options_icon_draw(layer, (meshcore_options_icon_t)i,
+                                       a.x1 + lv_obj_get_x(lv_obj_get_child(card, 0)) - 8 - STRIP_ICON / 2,
+                                       (a.y1 + a.y2) / 2, STRIP_ICON, 2, colour);
     }
     uint32_t delay = 100 + 170 * i;
     if (s->elapsed > delay && s->elapsed < delay + 670) {
@@ -763,17 +776,21 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
         lv_obj_set_style_border_width(c, 1, 0);
         lv_obj_set_style_border_color(c, lv_color_hex(0x40334F), 0);
         bool tiles = pages[page].tiles;
-        const char *name = tiles && s->compact ? pages[page].short_labels[i] : pages[page].labels[i];
-        lv_obj_t *lab = label(c, name, s->compact ? meshcore_typography_micro() : mono, tiles ? 0x8F82A9 : 0x998DA9,
-                              s->compact ? 0 : 1);
-        if (lab != NULL && tiles) {
-            lv_obj_set_style_text_align(lab, LV_TEXT_ALIGN_CENTER, 0);
-            lv_label_set_long_mode(lab, LV_LABEL_LONG_MODE_CLIP);
+        /* Wide layout: a 32 px strip, name and value on one line. */
+        const char *name = (tiles || !s->compact) && pages[page].short_labels[i] != NULL ? pages[page].short_labels[i]
+                                                                                           : pages[page].labels[i];
+        lv_obj_t *lab = label(c, name, s->compact ? meshcore_typography_micro() : meshcore_typography_terminal(),
+                              tiles ? 0x8F82A9 : 0x998DA9, s->compact ? 0 : 1);
+        if (lab != NULL) {
+            if (tiles && s->compact)
+                lv_obj_set_style_text_align(lab, LV_TEXT_ALIGN_CENTER, 0);
+            if (tiles || !s->compact)
+                lv_label_set_long_mode(lab, LV_LABEL_LONG_MODE_CLIP);
         }
         if (lab == NULL ||
             label(c, pages[page].values[i],
-                  s->compact ? meshcore_typography_navigation(320) : meshcore_typography_value(false),
-                  0xE9DDFF, s->compact ? 0 : 2) == NULL ||
+                  s->compact ? meshcore_typography_navigation(320) : meshcore_typography_value(true), 0xE9DDFF,
+                  0) == NULL ||
             label(c, numbers[i], mono, 0x77539E, 0) == NULL)
             goto fail;
         if (pages[page].units[i] != NULL &&
