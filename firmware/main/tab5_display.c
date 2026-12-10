@@ -251,28 +251,63 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 
 static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data);
 
-/* ST7121/ST7123 touch, one finger: the status byte, then the first report
- * only (7 bytes). The driver reads all ten reports (70 bytes at 100 kHz)
- * on every poll: 200 to 220 ms of every second in 0.4.1, even with no
- * finger. Layout of esp_lcd_touch_st7123.c: status 0x0010 (bit 3: reports
- * present), first report 0x0014 (bit 7: valid; x 14 bits, y 16 bits, area). */
-static esp_err_t st712x_point(esp_lcd_touch_point_data_t *point, bool *touched)
+/* ST7121/ST7123 touch. Layout of esp_lcd_touch_st7123.c: status 0x0010
+ * (bit 3: reports present), then 10 reports of 7 bytes from 0x0014 (bit 7
+ * of the first byte: valid; x 14 bits, y 16 bits, area).
+ *
+ * The driver reads the 10 reports on every poll, even when the status says
+ * there are none: 200 to 220 ms of every second at 100 kHz in 0.4.1. CORE5
+ * reads the status byte first and the reports only when there are some.
+ * 0.4.2 read the first report only and saw no finger at all: the panel puts
+ * a new contact in another slot. And a slot can stay "valid" with the same
+ * bytes after the finger left (0.3.9: a finger held on "Accueil" for 75 s):
+ * a slot unchanged for STUCK_TOUCH_MS is skipped, and the first valid slot
+ * that still moves is the finger. */
+#define ST712X_SLOTS 10
+static esp_err_t st712x_point(esp_lcd_touch_point_data_t *point, bool *touched, int *slot_used)
 {
-    uint8_t status = 0, report[7];
+    static uint8_t last[ST712X_SLOTS][5];
+    static int64_t since[ST712X_SLOTS];
+    static bool stale[ST712X_SLOTS];
+    uint8_t status = 0, reports[ST712X_SLOTS][7];
     *touched = false;
+    *slot_used = -1;
     esp_err_t err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0010, &status, 1);
     if (err != ESP_OK || (status & 0x08) == 0)
         return err;
-    err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0014, report, sizeof(report));
-    if (err != ESP_OK || (report[0] & 0x80) == 0)
+    err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0014, reports, sizeof(reports));
+    if (err != ESP_OK)
         return err;
-    point->x = (uint16_t)(((report[0] & 0x3F) << 8) | report[1]);
-    point->y = (uint16_t)((report[2] << 8) | report[3]);
-    point->strength = report[4];
-    *touched = point->x < TAB5_PANEL_WIDTH && point->y < TAB5_PANEL_HEIGHT;
+    int64_t now = esp_timer_get_time();
+    for (int i = 0; i < ST712X_SLOTS; ++i) {
+        const uint8_t *r = reports[i];
+        if ((r[0] & 0x80) == 0) {
+            stale[i] = false;
+            last[i][4] = 0xFF; /* the next valid report starts a new run */
+            continue;
+        }
+        if (memcmp(last[i], r, 5) != 0) {
+            memcpy(last[i], r, 5);
+            since[i] = now;
+            stale[i] = false;
+        } else if (!stale[i] && now - since[i] > (int64_t)STUCK_TOUCH_MS * 1000) {
+            stale[i] = true;
+            ++stats.touch_stuck;
+            ESP_LOGW(TAG, "touch: slot %d unchanged for %d ms: skipped until it changes", i, STUCK_TOUCH_MS);
+        }
+        if (stale[i] || *touched)
+            continue;
+        uint16_t x = (uint16_t)(((r[0] & 0x3F) << 8) | r[1]), y = (uint16_t)((r[2] << 8) | r[3]);
+        if (x >= TAB5_PANEL_WIDTH || y >= TAB5_PANEL_HEIGHT)
+            continue;
+        point->x = x;
+        point->y = y;
+        point->strength = r[4];
+        *touched = true;
+        *slot_used = i;
+    }
     return ESP_OK;
 }
-
 static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     int64_t t0 = esp_timer_get_time();
@@ -290,8 +325,9 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
         return;
     esp_err_t err;
     bool touched;
+    int slot = -1;
     if (glue.short_touch) {
-        err = st712x_point(&point, &touched);
+        err = st712x_point(&point, &touched, &slot); /* stuck slots handled there */
         count = touched ? 1 : 0;
     } else {
         err = esp_lcd_touch_read_data(glue.touch);
@@ -311,7 +347,9 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
     static esp_lcd_touch_point_data_t last;
     static int64_t same_since;
     static bool stuck;
-    if (touched) {
+    if (glue.short_touch) {
+        /* nothing more: st712x_point skips frozen slots itself */
+    } else if (touched) {
         int64_t now = esp_timer_get_time();
         if (point.x != last.x || point.y != last.y || point.strength != last.strength) {
             last = point;
@@ -328,6 +366,7 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
         stuck = false;
         last.strength = 0xFFFF; /* the next report starts a new run */
     }
+    (void)count;
     if (touched) {
         data->point.x = point.x; /* panel coordinates: LVGL applies the rotation */
         data->point.y = point.y;
@@ -335,7 +374,7 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
         if (!stats.pressed) {
             stats.pressed = true;
             if (stats.presses++ < 5) /* the first ones: is the finger where it should be? */
-                ESP_LOGI(TAG, "touch: finger at panel %u,%u", (unsigned)point.x, (unsigned)point.y);
+                ESP_LOGI(TAG, "touch: finger at panel %u,%u (slot %d)", (unsigned)point.x, (unsigned)point.y, slot);
         }
     } else {
         stats.pressed = false;
