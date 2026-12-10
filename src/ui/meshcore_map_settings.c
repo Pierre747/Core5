@@ -532,9 +532,11 @@ static void editor_place(sheet_t *s)
     lv_area_t b, w;
     lv_obj_get_coords(body, &b);
     lv_obj_get_coords(s->editor, &w);
-    lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
-    lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT);
-    lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
+    if (!meshcore_keyboard_docked(s->keyboard)) { /* docked: across the screen's bottom already */
+        lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
+        lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT);
+        lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
+    }
     lv_obj_align(s->editor_panel, LV_ALIGN_TOP_MID, 0, s->compact ? 4 : 10);
 }
 
@@ -586,7 +588,7 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
     lv_obj_set_hidden(s->editor, false);
     lv_obj_move_foreground(s->editor);
     meshcore_overlay_shown(s->editor, &editor_ops, s);
-    lv_obj_set_hidden(s->keyboard, false);
+    meshcore_keyboard_show(s->keyboard, true);
     lv_keyboard_set_textarea(s->keyboard, s->field);
     meshcore_keyboard_set_target(s->keyboard, s->field);
     meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
@@ -809,7 +811,7 @@ static void open_position_editor(sheet_t *s)
     lv_obj_set_hidden(s->editor, false);
     lv_obj_move_foreground(s->editor);
     meshcore_overlay_shown(s->editor, &editor_ops, s);
-    lv_obj_set_hidden(s->keyboard, false);
+    meshcore_keyboard_show(s->keyboard, true);
     lv_keyboard_set_textarea(s->keyboard, s->field);
     meshcore_keyboard_set_target(s->keyboard, s->field);
     meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);

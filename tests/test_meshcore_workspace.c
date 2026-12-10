@@ -339,22 +339,22 @@ static void check_radio(lv_obj_t *parent)
     lv_obj_update_layout(other);
     for (uint32_t k = 0; k < lv_obj_get_child_count(dm); ++k)
         check_inside(lv_obj_get_child(dm, (int32_t)k), dm);
-    /* 32 px strip: name on the left, number and unit right-aligned on one
+    /* 64 px strip: name on the left, number and unit right-aligned on one
      * line, the unit on the number's baseline, all inside the strip. */
     lv_area_t card_box, value_box, unit_box, name_box;
     lv_obj_get_coords(dm, &card_box);
     lv_obj_get_coords(dm_value, &value_box);
     lv_obj_get_coords(dm_unit, &unit_box);
     lv_obj_get_coords(find_text(other, "DM"), &name_box);
-    CHECK(lv_area_get_height(&card_box) == 32);
-    CHECK(abs(unit_box.x2 - (card_box.x2 - 12)) <= 2 && unit_box.x1 > value_box.x2);
+    CHECK(lv_area_get_height(&card_box) == 64);
+    CHECK(abs(unit_box.x2 - (card_box.x2 - 16)) <= 2 && unit_box.x1 > value_box.x2);
     CHECK(unit_box.y1 > value_box.y1 && unit_box.y2 <= value_box.y2);
-    CHECK(abs(name_box.x1 - (card_box.x1 + 12)) <= 1 && name_box.x2 < value_box.x1); /* + the border */
+    CHECK(abs(name_box.x1 - (card_box.x1 + 16)) <= 1 && name_box.x2 < value_box.x1); /* + the border */
     lv_obj_t *channels_card = lv_obj_get_parent(find_text(other, "CHANNELS"));
     lv_area_t cc, cv;
     lv_obj_get_coords(channels_card, &cc);
     lv_obj_get_coords(lv_obj_get_child(channels_card, 1), &cv);
-    CHECK(lv_area_get_width(&cv) > 0 && abs(cv.x2 - (cc.x2 - 12)) <= 2); /* no unit: the number at the right */
+    CHECK(lv_area_get_width(&cv) > 0 && abs(cv.x2 - (cc.x2 - 16)) <= 2); /* no unit: the number at the right */
     meshcore_workspace_set_messages(other, -1, 123456, -1);
     CHECK(strcmp(lv_label_get_text(dm_value), "99999") == 0);
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "ROOMS")), 1)), "—") == 0);

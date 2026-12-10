@@ -615,7 +615,7 @@ static void show_keyboard(messages_t *s, bool shown)
 {
     if (s->keyboard == NULL || lv_obj_is_hidden(s->keyboard) != shown)
         return;
-    lv_obj_set_hidden(s->keyboard, !shown);
+    meshcore_keyboard_show(s->keyboard, shown);
     /* The input shows its cursor and focus only while the keyboard is up. */
     lv_keyboard_set_textarea(s->keyboard, shown ? s->input : NULL);
     if (shown) {

@@ -115,16 +115,18 @@ static void place(mesh_t *s)
     lv_obj_get_coords(s->scrim, &w);
     bool typing = !lv_obj_is_hidden(s->keyboard);
     if (typing) {
-        lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
-        lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT);
-        lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
+        if (!meshcore_keyboard_docked(s->keyboard)) { /* docked: across the screen's bottom already */
+            lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
+            lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT);
+            lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
+        }
     }
     lv_obj_align(s->panel, typing ? LV_ALIGN_TOP_MID : LV_ALIGN_CENTER, 0, typing ? (s->compact ? 2 : 8) : 0);
 }
 
 static void show_keyboard(mesh_t *s, bool shown)
 {
-    lv_obj_set_hidden(s->keyboard, !shown);
+    meshcore_keyboard_show(s->keyboard, shown);
     lv_keyboard_set_textarea(s->keyboard, shown ? s->field : NULL);
     meshcore_keyboard_set_target(s->keyboard, shown ? s->field : NULL);
     if (shown) {
@@ -394,7 +396,7 @@ static bool build_editor(mesh_t *s)
     lv_obj_set_style_pad_ver(s->field, c ? 4 : 8, 0);
     if (!meshcore_field_setup(s->field, false))
         return false;
-    lv_obj_set_hidden(s->keyboard, true);
+    meshcore_keyboard_show(s->keyboard, false);
     lv_obj_set_hidden(s->scrim, true);
     return true;
 }

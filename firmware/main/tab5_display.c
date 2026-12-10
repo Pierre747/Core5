@@ -1,9 +1,10 @@
 /* LVGL 10 display and touch for the Tab5.
  *
- * Partial rendering into two screen-sized buffers in PSRAM. (Bands in
- * internal RAM, faster to draw into, are built only with
- * TAB5_INTERNAL_BANDS=1: in 0.3.1 they left too little internal RAM, where
- * every allocation under 4 KB goes, and the Tab5 restarted in a loop.)
+ * Partial rendering into two bands of 24 lines in internal RAM, much faster
+ * to draw into than the PSRAM, if that leaves at least INTERNAL_MARGIN of
+ * it (0.3.1 took internal RAM for granted and restarted in a loop; since
+ * 0.3.6 LVGL's own heap is in PSRAM); otherwise two screen-sized buffers in
+ * PSRAM.
  * Each area LVGL draws is turned 90° and written into the panel's frame
  * buffer by the PPA (the P4's 2D accelerator) in one hardware pass. Before
  * 0.3.5 the CPU turned it into a third buffer that DMA2D then copied: many
@@ -33,10 +34,8 @@ static const char *TAG = "tab5-lvgl";
 
 #define ROTATION LV_ROTATION_90
 #define BUFFER_ALIGN 64 /* cache line of the PSRAM; DMA2D reads it */
-#ifndef TAB5_INTERNAL_BANDS
-#define TAB5_INTERNAL_BANDS 0
-#endif
-#define BAND_LINES 32    /* of the 720 landscape lines: 80 KB a buffer */
+#define BAND_LINES 24                  /* of the 720 landscape lines: 60 KB a buffer */
+#define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
 
 typedef struct {
     esp_lcd_panel_handle_t panel;
@@ -44,8 +43,11 @@ typedef struct {
     uint8_t *turned; /* fallback: the area turned to the panel's orientation */
     ppa_client_handle_t ppa; /* NULL: CPU rotation and DMA2D copy */
     void *fb;                /* the panel's frame buffer, which the PPA writes */
+    lv_display_t *display;   /* for the PPA's end-of-transfer interrupt */
+    int64_t ppa_start;       /* when the pending PPA transfer was started */
     size_t fb_size;
     int64_t refr_start;
+    size_t buffer_size;      /* of each LVGL buffer, for the fallback buffer */
 } glue_t;
 
 static glue_t glue;
@@ -88,8 +90,12 @@ static bool ppa_turn(const uint8_t *pixels, int32_t w, int32_t h, uint32_t strid
         .rotation_angle = PPA_SRM_ROTATION_ANGLE_90,
         .scale_x = 1.0f,
         .scale_y = 1.0f,
-        .mode = PPA_TRANS_MODE_BLOCKING,
+        /* Asynchronous: LVGL draws the next band into its other buffer while
+         * the PPA turns this one; ppa_done() tells LVGL the area is out. The
+         * PPA writes the input's cache back before it starts. */
+        .mode = PPA_TRANS_MODE_NON_BLOCKING,
     };
+    glue.ppa_start = esp_timer_get_time();
     esp_err_t err = ppa_do_scale_rotate_mirror(glue.ppa, &op);
     if (err == ESP_OK)
         return true;
@@ -113,6 +119,17 @@ static void refresh_event(lv_event_t *e)
     }
 }
 
+/* PPA transfer finished (interrupt): the buffer is free again. */
+static bool ppa_done(ppa_client_handle_t client, ppa_event_data_t *event, void *user_data)
+{
+    (void)client;
+    (void)event;
+    (void)user_data;
+    stats.flush_us += (uint32_t)(esp_timer_get_time() - glue.ppa_start);
+    lv_display_flush_ready(glue.display);
+    return false;
+}
+
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
     int64_t t0 = esp_timer_get_time();
@@ -123,12 +140,11 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     uint32_t h_stride = lv_draw_buf_width_to_stride((uint32_t)h, cf);
     lv_display_rotate_area(display, &a);
     stats.pixels += (uint32_t)(w * h);
-    if (glue.ppa != NULL && ppa_turn(pixels, w, h, w_stride, &a)) {
-        stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
-        lv_display_flush_ready(display);
-        return;
-    }
-    if (glue.turned == NULL) { /* PPA gone and no fallback buffer: drop the area */
+    if (glue.ppa != NULL && ppa_turn(pixels, w, h, w_stride, &a))
+        return; /* ppa_done() calls lv_display_flush_ready() */
+    if (glue.turned == NULL) /* CPU fallback: its buffer, on first need */
+        glue.turned = heap_caps_aligned_calloc(BUFFER_ALIGN, 1, glue.buffer_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
+    if (glue.turned == NULL) { /* no memory: drop the area rather than stall */
         lv_display_flush_ready(display);
         return;
     }
@@ -180,17 +196,15 @@ static void *buffer(size_t size, bool internal)
 }
 
 /* Three buffers of size bytes, all in the same memory; false if one fails. */
-static bool buffers(size_t size, bool internal, void **a, void **b, void **turned)
+static bool buffers(size_t size, bool internal, void **a, void **b)
 {
     *a = buffer(size, internal);
     *b = buffer(size, internal);
-    *turned = buffer(size, internal);
-    if (*a != NULL && *b != NULL && *turned != NULL)
+    if (*a != NULL && *b != NULL)
         return true;
     heap_caps_free(*a);
     heap_caps_free(*b);
-    heap_caps_free(*turned);
-    *a = *b = *turned = NULL;
+    *a = *b = NULL;
     return false;
 }
 
@@ -198,28 +212,27 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
 {
     /* RGB565; the landscape lines are the panel's height. */
     size_t bytes = (size_t)TAB5_PANEL_HEIGHT * BAND_LINES * 2;
-    bool internal = TAB5_INTERNAL_BANDS;
-    void *a = NULL, *b = NULL, *turned = NULL;
-    if (!internal || !buffers(bytes, true, &a, &b, &turned)) {
+    bool internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= 2 * bytes + INTERNAL_MARGIN;
+    void *a = NULL, *b = NULL;
+    if (!internal || !buffers(bytes, true, &a, &b)) {
         internal = false;
         bytes = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT * 2;
-        if (!buffers(bytes, false, &a, &b, &turned)) {
+        if (!buffers(bytes, false, &a, &b)) {
             ESP_LOGE(TAG, "no memory for the display buffers");
             return NULL;
         }
     }
     glue.panel = panel;
     glue.touch = touch;
-    glue.turned = turned;
+    glue.buffer_size = bytes;
     lv_display_t *display = lv_display_create(TAB5_PANEL_WIDTH, TAB5_PANEL_HEIGHT);
     if (display == NULL) {
         ESP_LOGE(TAG, "no memory for the display");
         heap_caps_free(a);
         heap_caps_free(b);
-        heap_caps_free(turned);
-        glue.turned = NULL;
         return NULL;
     }
+    glue.display = display;
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(display, a, b, (uint32_t)bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
@@ -240,6 +253,14 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
         ppa_err = ESP_ERR_INVALID_STATE;
     if (ppa_err == ESP_OK)
         ppa_err = ppa_register_client(&ppa, &glue.ppa);
+    if (ppa_err == ESP_OK) {
+        const ppa_event_callbacks_t ppa_events = {.on_trans_done = ppa_done};
+        ppa_err = ppa_client_register_event_callbacks(glue.ppa, &ppa_events);
+        if (ppa_err != ESP_OK) {
+            ppa_unregister_client(glue.ppa);
+            glue.ppa = NULL;
+        }
+    }
     if (ppa_err != ESP_OK) {
         glue.ppa = NULL;
         ESP_LOGW(TAG, "PPA unavailable (%s): rotation by the CPU (slower)", esp_err_to_name(ppa_err));
@@ -260,11 +281,11 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     ESP_LOGI(TAG, "rotation: %s (frame buffer at %p)",
              glue.ppa != NULL ? "PPA, straight into the frame buffer" : "CPU, then DMA2D copy", glue.fb);
     if (internal)
-        ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), buffers in internal RAM: bands of %d lines, %u KB each",
+        ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), buffers in internal RAM: two bands of %d lines, %u KB each",
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display),
                  BAND_LINES, (unsigned)(bytes / 1024));
     else
-        ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), whole-screen buffers in PSRAM",
+        ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), whole-screen buffers in PSRAM (internal RAM short)",
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display));
     return display;
 }

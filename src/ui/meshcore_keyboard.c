@@ -18,6 +18,14 @@ typedef struct {
     void *user_data;
     meshcore_keyboard_layout_t layout;
     bool upper;
+    /* Docked (wide layout): the keyboard is a child of the screen, across
+     * its whole bottom; the placeholder keeps its room
+     * in the owner's layout, under the part of the keyboard that covers the
+     * owner. NULL on the compact layout: the keyboard is in its parent. */
+    lv_obj_t *placeholder;
+    /* Docked and shown: checks the owner is still on screen (it can be
+     * hidden or scrolled away without telling the keyboard). */
+    lv_timer_t *watch;
 } keyboard_t;
 
 /* AZERTY maps: lower case, one capital, digits and accents; hexadecimal. */
@@ -140,8 +148,33 @@ static void keyboard_deleted(lv_event_t *e)
     lv_obj_t *kb = lv_event_get_current_target(e);
     if (lv_event_get_target(e) != kb)
         return;
-    lv_free(lv_obj_get_user_data(kb));
+    keyboard_t *k = lv_obj_get_user_data(kb);
     lv_obj_set_user_data(kb, NULL);
+    if (k != NULL && k->watch != NULL) {
+        lv_timer_delete(k->watch);
+        k->watch = NULL;
+    }
+    if (k != NULL && k->placeholder != NULL) { /* deleted first: its room goes too */
+        lv_obj_t *placeholder = k->placeholder;
+        k->placeholder = NULL;
+        lv_obj_set_user_data(placeholder, NULL);
+        lv_obj_delete(placeholder);
+    }
+    lv_free(k);
+}
+
+/* The owner is being deleted (with the placeholder): the docked keyboard,
+ * which is not its child, goes with it. */
+static void placeholder_deleted(lv_event_t *e)
+{
+    lv_obj_t *placeholder = lv_event_get_current_target(e);
+    lv_obj_t *kb = lv_obj_get_user_data(placeholder);
+    if (lv_event_get_target(e) != placeholder || kb == NULL)
+        return;
+    keyboard_t *k = state(kb);
+    if (k != NULL)
+        k->placeholder = NULL;
+    lv_obj_delete(kb);
 }
 
 lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyboard_cb_t callback, void *user_data)
@@ -149,7 +182,10 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
     keyboard_t *k = lv_zalloc(sizeof(*k));
     if (k == NULL)
         return NULL;
-    lv_obj_t *kb = lv_keyboard_create(parent);
+    /* Docked: last child of the screen, over the pages and their sheets but
+     * under the confirmations of the top layer. */
+    lv_obj_t *top = compact || parent == NULL ? NULL : lv_obj_get_screen(parent);
+    lv_obj_t *kb = lv_keyboard_create(top != NULL ? top : parent);
     if (kb == NULL) {
         lv_free(k);
         return NULL;
@@ -170,15 +206,35 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_3, map_digits, ctrl_digits);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_4, map_hex, ctrl_hex);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
-    lv_obj_set_size(kb, lv_pct(100), compact ? 150 : 236);
+    if (top != NULL) {
+        lv_obj_set_size(kb, lv_pct(100), MESHCORE_KEYBOARD_DOCKED_HEIGHT);
+        lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+        k->placeholder = lv_obj_create(parent);
+        if (k->placeholder == NULL) {
+            lv_obj_delete(kb); /* frees k */
+            return NULL;
+        }
+        lv_obj_remove_style_all(k->placeholder);
+        lv_obj_set_size(k->placeholder, lv_pct(100), 0);
+        lv_obj_set_clickable(k->placeholder, false);
+        lv_obj_set_scrollable(k->placeholder, false);
+        lv_obj_set_hidden(k->placeholder, true);
+        lv_obj_set_user_data(k->placeholder, kb);
+        if (lv_obj_add_event_cb(k->placeholder, placeholder_deleted, LV_EVENT_DELETE, NULL) == NULL) {
+            lv_obj_delete(kb); /* frees k and the placeholder */
+            return NULL;
+        }
+    } else {
+        lv_obj_set_size(kb, lv_pct(100), compact ? 150 : 236);
+    }
     lv_obj_set_style_bg_color(kb, lv_color_hex(0x0A0812), 0);
     lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
     lv_obj_set_style_border_side(kb, LV_BORDER_SIDE_TOP, 0);
     lv_obj_set_style_border_width(kb, 1, 0);
     lv_obj_set_style_border_color(kb, lv_color_hex(0x2F2540), 0);
     lv_obj_set_style_radius(kb, 0, 0);
-    lv_obj_set_style_pad_all(kb, compact ? 4 : 8, 0);
-    lv_obj_set_style_pad_gap(kb, compact ? 4 : 7, 0);
+    lv_obj_set_style_pad_all(kb, compact ? 4 : 10, 0);
+    lv_obj_set_style_pad_gap(kb, compact ? 4 : 8, 0);
     lv_obj_set_style_text_font(kb, meshcore_typography_controls(), LV_PART_ITEMS);
     lv_obj_set_style_text_color(kb, lv_color_hex(0xECE4FB), LV_PART_ITEMS);
     lv_obj_set_style_bg_color(kb, lv_color_hex(0x1A1326), LV_PART_ITEMS);
@@ -240,3 +296,84 @@ void meshcore_keyboard_set_letters(meshcore_layout_t layout)
 }
 
 meshcore_layout_t meshcore_keyboard_letters(void) { return letters; }
+
+/* The owner is shown and on screen: no hidden ancestor, inside the display. */
+static bool owner_on_screen(lv_obj_t *owner)
+{
+    for (lv_obj_t *o = owner; o != NULL; o = lv_obj_get_parent(o))
+        if (lv_obj_is_hidden(o))
+            return false;
+    lv_area_t a;
+    lv_obj_get_coords(owner, &a);
+    lv_display_t *d = lv_obj_get_display(owner);
+    return a.x2 >= 0 && a.y2 >= 0 && a.x1 < lv_display_get_horizontal_resolution(d) &&
+           a.y1 < lv_display_get_vertical_resolution(d);
+}
+
+static void watch_owner(lv_timer_t *timer)
+{
+    lv_obj_t *kb = lv_timer_get_user_data(timer);
+    keyboard_t *k = state(kb);
+    if (k != NULL && k->placeholder != NULL && !owner_on_screen(lv_obj_get_parent(k->placeholder)))
+        meshcore_keyboard_show(kb, false); /* deletes this timer */
+}
+
+void meshcore_keyboard_show(lv_obj_t *keyboard, bool shown)
+{
+    keyboard_t *k = state(keyboard);
+    if (keyboard == NULL)
+        return;
+    if (k != NULL && k->placeholder != NULL) {
+        /* Room for the part of the keyboard over the owner: from the
+         * keyboard's top edge down to the owner's bottom edge. */
+        lv_obj_t *owner = lv_obj_get_parent(k->placeholder);
+        lv_area_t a;
+        lv_obj_get_coords(owner, &a);
+        int32_t screen_h = lv_display_get_vertical_resolution(lv_obj_get_display(keyboard));
+        int32_t covered = a.y2 + 1 - (screen_h - MESHCORE_KEYBOARD_DOCKED_HEIGHT);
+        lv_obj_set_height(k->placeholder, LV_CLAMP(0, covered, MESHCORE_KEYBOARD_DOCKED_HEIGHT));
+        lv_obj_set_hidden(k->placeholder, !shown);
+        if (shown)
+            lv_obj_move_foreground(keyboard); /* over sheets opened since */
+        if (shown && k->watch == NULL)
+            k->watch = lv_timer_create(watch_owner, 50, keyboard);
+        else if (!shown && k->watch != NULL) {
+            lv_timer_delete(k->watch);
+            k->watch = NULL;
+        }
+    }
+    lv_obj_set_hidden(keyboard, !shown);
+}
+
+bool meshcore_keyboard_shown(lv_obj_t *keyboard)
+{
+    return keyboard != NULL && !lv_obj_is_hidden(keyboard);
+}
+
+bool meshcore_keyboard_docked(lv_obj_t *keyboard)
+{
+    keyboard_t *k = state(keyboard);
+    return k != NULL && k->placeholder != NULL;
+}
+
+/* The keyboard of root: inside it (compact), or docked, through the
+ * placeholder root contains. */
+static lv_obj_t *find_in(lv_obj_t *obj)
+{
+    if (lv_obj_check_type(obj, &lv_keyboard_class))
+        return obj;
+    for (uint32_t i = 0; i < lv_obj_get_event_count(obj); ++i)
+        if (lv_event_dsc_get_cb(lv_obj_get_event_dsc(obj, i)) == placeholder_deleted)
+            return lv_obj_get_user_data(obj);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        lv_obj_t *found = find_in(lv_obj_get_child(obj, (int32_t)i));
+        if (found != NULL)
+            return found;
+    }
+    return NULL;
+}
+
+lv_obj_t *meshcore_keyboard_find(lv_obj_t *root)
+{
+    return root != NULL ? find_in(root) : NULL;
+}

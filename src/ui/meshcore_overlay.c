@@ -1,4 +1,5 @@
 #include "meshcore_overlay.h"
+#include "meshcore_keyboard.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <string.h>
@@ -15,6 +16,9 @@ static size_t count;
 /* One confirmation at a time, a child of the overlay it protects. */
 static struct {
     lv_obj_t *card, *owner, *keep, *discard;
+    /* A docked keyboard (child of the screen) would cover the card, which
+     * lies inside the overlay: hidden while it asks, back if kept. */
+    lv_obj_t *keyboard;
     void (*on_discard)(void *user);
     void *user;
 } ask;
@@ -232,7 +236,10 @@ lv_obj_t *meshcore_overlay_unsaved_outside(lv_obj_t *keep)
 static void keep_clicked(lv_event_t *e)
 {
     (void)e;
+    lv_obj_t *keyboard = ask.keyboard; /* the editor stays open: so does its keyboard */
     drop_ask();
+    if (keyboard != NULL)
+        meshcore_keyboard_show(keyboard, true);
 }
 
 static void discard_clicked(lv_event_t *e)
@@ -346,6 +353,11 @@ bool meshcore_overlay_confirm(lv_obj_t *root, void (*discard)(void *user), void 
     lv_obj_move_foreground(card);
     ask.card = card;
     ask.owner = root;
+    ask.keyboard = meshcore_keyboard_find(root);
+    if (ask.keyboard != NULL && (!meshcore_keyboard_docked(ask.keyboard) || !meshcore_keyboard_shown(ask.keyboard)))
+        ask.keyboard = NULL;
+    if (ask.keyboard != NULL)
+        lv_obj_set_hidden(ask.keyboard, true); /* its room stays: the editor does not move */
     ask.keep = keep;
     ask.discard = drop;
     ask.on_discard = discard;

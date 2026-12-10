@@ -120,9 +120,11 @@ static void place_panel(sheet_t *s)
         lv_area_t b, w;
         lv_obj_get_coords(body, &b);
         lv_obj_get_coords(s->scrim, &w);
-        lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
-        lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT); /* lv_keyboard starts bottom-aligned */
-        lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
+        if (!meshcore_keyboard_docked(s->keyboard)) { /* docked: across the screen's bottom already */
+            lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
+            lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT); /* lv_keyboard starts bottom-aligned */
+            lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
+        }
     }
     lv_obj_align(s->panel, typing ? LV_ALIGN_TOP_MID : LV_ALIGN_CENTER, 0, typing ? (s->compact ? 4 : 10) : 0);
 }
@@ -130,14 +132,14 @@ static void place_panel(sheet_t *s)
 static void show_keyboard(sheet_t *s, lv_obj_t *field)
 {
     if (field == NULL) {
-        lv_obj_set_hidden(s->keyboard, true);
+        meshcore_keyboard_show(s->keyboard, false);
         lv_keyboard_set_textarea(s->keyboard, NULL);
         meshcore_keyboard_set_target(s->keyboard, NULL);
         lv_obj_remove_state(s->name, LV_STATE_FOCUSED);
         lv_obj_remove_state(s->key, LV_STATE_FOCUSED);
     } else {
         lv_obj_remove_state(field == s->name ? s->key : s->name, LV_STATE_FOCUSED);
-        lv_obj_set_hidden(s->keyboard, false);
+        meshcore_keyboard_show(s->keyboard, true);
         lv_keyboard_set_textarea(s->keyboard, field); /* cursor and focus */
         meshcore_keyboard_set_target(s->keyboard, field);
         meshcore_keyboard_set_layout(s->keyboard, field == s->key ? MESHCORE_KEYBOARD_HEX : MESHCORE_KEYBOARD_TEXT);

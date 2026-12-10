@@ -4,8 +4,8 @@
  *
  * Kept from the simulator: rendering (software, complex gradients), the
  * QR code (contact sharing) and TJPGD (map tiles, decoded to RGB565).
- * Changed: 16-bit colour (the panel's RGB565), memory from the C library
- * (PSRAM above 4 KiB), no SDL, no demos or examples, no slow checks, only
+ * Changed: 16-bit colour (the panel's RGB565), memory in PSRAM
+ * (tab5_lv_mem.c), two drawing threads on FreeRTOS, no SDL, no demos or examples, no slow checks, only
  * the fonts and libraries the screens use. */
 #ifndef CORE5_LV_CONF_TAB5_H
 #define CORE5_LV_CONF_TAB5_H
@@ -22,6 +22,16 @@
 #define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
 #undef LV_USE_STDLIB_SPRINTF
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
+
+/* Two drawing threads on FreeRTOS: the P4's second core was idle (0.3.6
+ * log: IDLE1 100 %). Only the LVGL task calls LVGL; the GPS and tile
+ * threads hand their data over through mailboxes. */
+#undef LV_USE_OS
+#define LV_USE_OS LV_OS_FREERTOS
+#undef LV_DRAW_SW_DRAW_UNIT_CNT
+#define LV_DRAW_SW_DRAW_UNIT_CNT 2
+#undef LV_DRAW_THREAD_STACK_SIZE
+#define LV_DRAW_THREAD_STACK_SIZE (24 * 1024)
 
 /* The PSRAM's cache line, which DMA2D reads from. */
 #undef LV_DRAW_BUF_ALIGN

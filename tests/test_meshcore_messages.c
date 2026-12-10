@@ -1,3 +1,4 @@
+#include "ui/meshcore_keyboard.h"
 /* Messages screen: filters, conversation view, MeshCore byte limits,
  * keyboard, send, acknowledgement, resend by long press, lifetime. */
 #include "ui_test_helpers.h"
@@ -335,7 +336,7 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(snap.text_limit == MESHCORE_MODEL_DIRECT_TEXT_MAX);
 
     /* Input: MeshCore counts bytes; an insertion past the limit is refused. */
-    lv_obj_t *input = find_class(stage, &lv_textarea_class), *keyboard = find_class(stage, &lv_keyboard_class);
+    lv_obj_t *input = find_class(stage, &lv_textarea_class), *keyboard = meshcore_keyboard_find(stage);
     CHECK(input && keyboard && lv_obj_is_hidden(keyboard));
     char text[200];
     memset(text, 'a', 150);
@@ -357,6 +358,19 @@ static void test_screen(int32_t width, int32_t height)
     /* Keyboard: one capital, letters, send. */
     lv_obj_send_event(input, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.keyboard && !lv_obj_is_hidden(keyboard));
+    if(width >= 640) {
+        /* Docked across the whole bottom of the screen, keys finger-sized;
+         * the input stays above it. */
+        lv_obj_update_layout(lv_obj_get_screen(keyboard));
+        lv_area_t kb, in;
+        lv_obj_get_coords(keyboard, &kb);
+        lv_obj_get_coords(input, &in);
+        CHECK(meshcore_keyboard_docked(keyboard) && lv_obj_get_parent(keyboard) == lv_obj_get_screen(stage));
+        CHECK(kb.x1 == 0 && kb.x2 == width - 1 && kb.y2 == height - 1);
+        CHECK(lv_area_get_height(&kb) == MESHCORE_KEYBOARD_DOCKED_HEIGHT && in.y2 < kb.y1);
+    } else {
+        CHECK(!meshcore_keyboard_docked(keyboard));
+    }
     press_key(keyboard, LV_SYMBOL_UP);
     press_key(keyboard, "O");
     press_key(keyboard, "k");
@@ -535,7 +549,7 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(name != NULL && field_of(sheet, 1) == NULL); /* no key field */
     click(name);
     CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && cs.keyboard);
-    lv_obj_t *keyboard = find_class(sheet, &lv_keyboard_class);
+    lv_obj_t *keyboard = meshcore_keyboard_find(sheet);
     lv_obj_update_layout(nav);
     check_tree(sheet); /* the form stays above the keyboard */
     lv_area_t panel_area, keyboard_area;
@@ -631,7 +645,7 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(name && key && name != key);
     lv_textarea_set_text(name, "Club");
     click(name);
-    press_key(find_class(sheet, &lv_keyboard_class), LV_SYMBOL_NEW_LINE); /* enter: next field, hex keys */
+    press_key(meshcore_keyboard_find(sheet), LV_SYMBOL_NEW_LINE); /* enter: next field, hex keys */
     CHECK(lv_obj_has_state(key, LV_STATE_FOCUSED) && meshcore_channel_sheet_snapshot(sheet, &cs) && cs.keyboard);
     press_key(keyboard, "a");
     press_key(keyboard, "f");

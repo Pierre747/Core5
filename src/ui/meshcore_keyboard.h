@@ -14,8 +14,22 @@ typedef enum { MESHCORE_KEYBOARD_TEXT, MESHCORE_KEYBOARD_HEX } meshcore_keyboard
 typedef enum { MESHCORE_KEYBOARD_HIDE, MESHCORE_KEYBOARD_ENTER } meshcore_keyboard_action_t;
 typedef void (*meshcore_keyboard_cb_t)(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user_data);
 
-/* Full width, hidden at start; NULL on failure. */
+/* Wide layout: docked across the whole bottom of the screen (the display's
+ * top layer), keys about 70 px high, with a placeholder in parent keeping
+ * the owner's content above it; deleted with parent. The screen's last
+ * child: over the pages and sheets, under the top layer's confirmations. Compact: full width of
+ * parent, inside it. Hidden at start; NULL on failure. */
+#define MESHCORE_KEYBOARD_DOCKED_HEIGHT 320
 lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyboard_cb_t callback, void *user_data);
+/* Shows or hides the keyboard (and its room in the owner's layout). */
+void meshcore_keyboard_show(lv_obj_t *keyboard, bool shown);
+bool meshcore_keyboard_shown(lv_obj_t *keyboard);
+/* Docked across the screen's bottom (wide layout): owners leave its place
+ * and size alone. */
+bool meshcore_keyboard_docked(lv_obj_t *keyboard);
+/* The keyboard created with parent root or one of its descendants (docked
+ * or not); NULL if none. */
+lv_obj_t *meshcore_keyboard_find(lv_obj_t *root);
 /* Text area receiving the keys (NULL: none). */
 /* Also gives the field the keyboard focus of its group (if it has one), so
  * a physical keyboard types into it too. */

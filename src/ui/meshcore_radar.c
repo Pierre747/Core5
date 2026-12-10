@@ -327,6 +327,17 @@ static void draw_radar(lv_obj_t * object, radar_state_t * state, lv_layer_t * la
     line(layer, state,polar(center,radius,0),polar(center,radius,180),38,1);
     line(layer, state,polar(center,radius,90),polar(center,radius,270),38,1);
 
+    if(!meshcore_motion_animated()) {
+        /* Without animations (the Tab5): a still scope, no sweep, the nodes
+         * as plain dots; nothing to redraw until they change. */
+        for(size_t i = 0; i < state->count; ++i) {
+            lv_point_t point = {center.x + state->nodes[i].x * radius / 1000,
+                                center.y + state->nodes[i].y * radius / 1000};
+            dot(layer, state, point, 3, 200);
+        }
+        dot(layer, state, center, 2, 100);
+        return;
+    }
     /* Discrete decay behind a brighter leading ray, without textures or shadows. */
     static const lv_opa_t trail[] = {60, 48, 36, 26, 18, 12, 7, 4};
     for(size_t slice = 0; slice < sizeof(trail) / sizeof(trail[0]); ++slice) {
@@ -394,8 +405,9 @@ static void tick(lv_timer_t * timer)
     state->phase_ms = (state->phase_ms + elapsed % MESHCORE_RADAR_REVOLUTION_MS) %
                       MESHCORE_RADAR_REVOLUTION_MS;
     ++state->updates;
-    /* Only the radar's bounds are invalidated, not the header, sidebar or tabs. */
-    lv_obj_invalidate(state->object);
+    /* Only the radar's bounds are invalidated, not the header, sidebar or
+     * tabs; without animations the still scope needs no redraw. */
+    if(meshcore_motion_animated()) lv_obj_invalidate(state->object);
 }
 
 static void radar_event(lv_event_t * event)
