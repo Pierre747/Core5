@@ -3,6 +3,7 @@
 #include "meshcore_home.h"
 #include "meshcore_map.h"
 #include "meshcore_messages.h"
+#include "meshcore_notify.h"
 #include "meshcore_contacts.h"
 #include "meshcore_motion.h"
 #include "meshcore_settings.h"
@@ -23,6 +24,7 @@ typedef struct {
     unsigned int wanted;       /* page asked while typed text waits for a choice */
     uint32_t defer_ms;         /* 0: refresh on every model change; else at most this often */
     lv_timer_t *refresh;       /* pending deferred refresh */
+    lv_obj_t *notify;          /* new message banner, on the display's top layer */
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -123,6 +125,7 @@ static void refresh_pages(navigation_t *s, const meshcore_model_t *model)
     meshcore_messages_update(s->messages);
     meshcore_contacts_update(s->contacts);
     meshcore_settings_update(s->settings);
+    meshcore_notify_update(s->notify);
 }
 static void deferred_refresh(lv_timer_t *t)
 {
@@ -169,6 +172,32 @@ static void open_from_contacts(size_t conversation, void *user_data)
     meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES);
     meshcore_messages_open(s->messages, conversation);
 }
+/* New message banner: tapping it opens the conversation. */
+static void notify_open(void *user, size_t conversation)
+{
+    lv_obj_t *nav = user;
+    navigation_t *s = lv_obj_get_user_data(nav);
+    if (s == NULL || s->messages == NULL)
+        return;
+    meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES);
+    meshcore_messages_open(s->messages, conversation);
+}
+/* The banner can go first (its layer is deleted with the display). */
+static void notify_deleted(lv_event_t *e)
+{
+    navigation_t *s = lv_obj_get_user_data(lv_event_get_user_data(e));
+    if (s != NULL && s->notify == lv_event_get_current_target(e))
+        s->notify = NULL;
+}
+/* No banner for the conversation on screen. */
+static bool notify_reading(void *user, size_t conversation)
+{
+    lv_obj_t *nav = user;
+    navigation_t *s = lv_obj_get_user_data(nav);
+    meshcore_messages_snapshot_t m;
+    return s != NULL && s->messages != NULL && lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MESSAGES &&
+           meshcore_messages_snapshot(s->messages, &m) && m.open && m.conversation == conversation;
+}
 static void page_deleted(lv_event_t *e)
 {
     if(lv_event_get_target(e) != lv_event_get_current_target(e)) return;
@@ -203,6 +232,11 @@ static void nav_event(lv_event_t *e)
             meshcore_model_unsubscribe(s->model, model_changed, nav);
         if (s->refresh != NULL)
             lv_timer_delete(s->refresh);
+        if (s->notify != NULL) {
+            lv_obj_t *notify = s->notify;
+            s->notify = NULL;
+            lv_obj_delete(notify);
+        }
         lv_obj_set_user_data(nav, NULL);
         for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)
             meshcore_workspace_set_active(s->pages[i], false);
@@ -246,7 +280,14 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     meshcore_contacts_bind_model(s->contacts, model);
     meshcore_settings_bind_model(s->settings, model);
     meshcore_home_bind_model(s->pages[MESHCORE_TAB_HOME], model);
+    meshcore_notify_bind_model(s->notify, model);
     return true;
+}
+
+lv_obj_t *meshcore_navigation_get_notify(lv_obj_t *navigation)
+{
+    navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
+    return s ? s->notify : NULL;
 }
 bool meshcore_navigation_select(lv_obj_t *navigation, unsigned int index)
 {
@@ -396,6 +437,13 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, -7);
         lv_obj_set_hidden(label, compact);
         if (!meshcore_chrome_style_button(button, i))
+            goto fail;
+    }
+    {
+        const meshcore_notify_ops_t ops = {notify_open, notify_reading, nav};
+        lv_display_t *display = lv_obj_get_display(nav);
+        s->notify = display ? meshcore_notify_create(lv_display_get_layer_top(display), &ops) : NULL;
+        if (!s->notify || lv_obj_add_event_cb(s->notify, notify_deleted, LV_EVENT_DELETE, nav) == NULL)
             goto fail;
     }
     lv_tabview_set_active(nav, 0, LV_ANIM_OFF);

@@ -186,6 +186,14 @@ esp_err_t tab5_board_wifi_power(bool on)
     return err;
 }
 
+int tab5_board_wifi_power_level(void)
+{
+    uint32_t levels = 0;
+    if (expander2_ready() != ESP_OK || esp_io_expander_get_level(expander2, PIN_WLAN_PWR, &levels) != ESP_OK)
+        return -1;
+    return (levels & PIN_WLAN_PWR) != 0;
+}
+
 esp_err_t tab5_board_power_init(void)
 {
     ESP_RETURN_ON_FALSE(i2c != NULL, ESP_ERR_INVALID_STATE, TAG, "board not initialised");

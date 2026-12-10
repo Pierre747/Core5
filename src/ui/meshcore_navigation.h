@@ -38,5 +38,7 @@ bool meshcore_navigation_bind_model(lv_obj_t * navigation, meshcore_model_t * mo
  * changes are gathered and the screens refreshed once, period_ms after the
  * first one (the Tab5: hundreds of contacts arrive at start-up). */
 void meshcore_navigation_set_deferred(lv_obj_t * navigation, uint32_t period_ms);
+/* The new message banner (meshcore_notify.h), for tests. */
+lv_obj_t * meshcore_navigation_get_notify(lv_obj_t * navigation);
 
 #endif

@@ -47,6 +47,8 @@ esp_err_t tab5_board_backlight(unsigned int percent);
 esp_err_t tab5_board_ext_5v(bool on);
 /* Power of the ESP32-C6 that carries the Wi-Fi (expander 0x44, P0). */
 esp_err_t tab5_board_wifi_power(bool on);
+/* Level read back on the C6 power pin (expander 0x44, P0): 1 on, 0 off, -1 unreadable. */
+int tab5_board_wifi_power_level(void);
 /* Power: enables battery charging (expander 0x44, as M5Stack's firmware)
  * and the INA226 monitor of the NP-F550 pack. */
 esp_err_t tab5_board_power_init(void);

@@ -1,0 +1,108 @@
+/* New message banner: shown over any page, history ignored, counts,
+ * several conversations, tap opens, not while reading, hides by itself,
+ * cleared data, lifetime. */
+#include "ui_test_helpers.h"
+#include "ui/meshcore_messages.h"
+#include "ui/meshcore_navigation.h"
+#include "ui/meshcore_notify.h"
+#include <string.h>
+
+static uint32_t now;
+static uint32_t clock_now(void) { return now; }
+
+static void run(uint32_t elapsed)
+{
+    for (uint32_t done = 0; done < elapsed; done += 50U) {
+        now += 50U;
+        lv_timer_handler();
+    }
+}
+
+static meshcore_model_t model;
+
+int main(void)
+{
+    lv_init();
+    lv_tick_set_cb(clock_now);
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    unsigned int timers = timer_count();
+
+    meshcore_model_init(&model);
+    size_t pub = 0, ana = 0;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &pub));
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX] = {1, 2, 3, 4, 5, 6};
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Ana", key, 0, &ana));
+    CHECK(meshcore_model_receive_message(&model, pub, "Bob", "déjà là", 1, 10)); /* history */
+
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav && meshcore_navigation_bind_model(nav, &model));
+    lv_obj_t *notify = meshcore_navigation_get_notify(nav);
+    CHECK(notify && lv_obj_get_parent(notify) == lv_display_get_layer_top(display));
+    meshcore_notify_snapshot_t n;
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible); /* nothing for history */
+
+    /* One message in a channel, seen from Options. */
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
+    CHECK(meshcore_model_receive_message(&model, pub, "Bob", "Salut la compagnie", 2, 20));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && n.count == 1 && n.conversation == pub);
+    CHECK(strcmp(n.title, "Nouveau message • Public") == 0 && strcmp(n.text, "Bob : Salut la compagnie") == 0);
+    /* A second one there adds up; then one from Ana mixes places. */
+    CHECK(meshcore_model_receive_message(&model, pub, "Eve", "Re", 2, 30));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.count == 2 && strcmp(n.title, "2 nouveaux messages • Public") == 0);
+    CHECK(meshcore_model_receive_message(&model, ana, NULL, "Tu es là ?", 0, 40));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.count == 3 && n.conversation == ana);
+    CHECK(strcmp(n.title, "3 nouveaux messages • dernier : Ana") == 0 && strcmp(n.text, "Tu es là ?") == 0);
+    /* Hides by itself. */
+    run(MESHCORE_NOTIFY_SHOW_MS + 100U);
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible && n.count == 0);
+
+    /* Tap: opens the conversation; then no banner for it while it is read. */
+    CHECK(meshcore_model_receive_message(&model, ana, NULL, "Allô", 0, 50));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && strcmp(n.title, "Nouveau message • Ana") == 0);
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    meshcore_messages_snapshot_t m;
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MESSAGES);
+    CHECK(meshcore_messages_snapshot(meshcore_navigation_get_messages(nav), &m) && m.open && m.conversation == ana);
+    CHECK(meshcore_model_receive_message(&model, ana, NULL, "Je t'attends", 0, 60));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    /* ... but a message elsewhere still shows. */
+    CHECK(meshcore_model_receive_message(&model, pub, "Bob", "Et ici", 1, 70));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && n.conversation == pub && n.count == 1);
+    meshcore_notify_hide(notify);
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+
+    /* Outgoing messages never show; cleared data starts again quietly. */
+    uint32_t id = 0;
+    CHECK(meshcore_model_send_message(&model, pub, "Moi", 80, &id));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    CHECK(meshcore_model_clear_conversation(&model, pub) && meshcore_model_clear_conversation(&model, ana));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    CHECK(meshcore_model_receive_message(&model, pub, "Bob", "Nouveau départ", 1, 90));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && strcmp(n.text, "Bob : Nouveau départ") == 0);
+    /* A long text stays on one line. */
+    char text[MESHCORE_MODEL_TEXT_SIZE];
+    memset(text, 'a', sizeof(text) - 1U);
+    text[sizeof(text) - 1U] = '\0';
+    CHECK(meshcore_model_receive_message(&model, pub, "Bob", text, 1, 100));
+    lv_obj_update_layout(notify);
+    CHECK(lv_obj_get_height(notify) < 120);
+
+    /* Unbinding hides; deleting the navigation deletes the banner and its timer. */
+    CHECK(meshcore_navigation_bind_model(nav, NULL));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    CHECK(meshcore_navigation_bind_model(nav, &model));
+    CHECK(meshcore_model_receive_message(&model, pub, "Bob", "Dernier", 1, 110));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible);
+    uint32_t children = lv_obj_get_child_count(lv_display_get_layer_top(display));
+    lv_obj_delete(nav);
+    CHECK(lv_obj_get_child_count(lv_display_get_layer_top(display)) == children - 1U);
+    CHECK(timer_count() == timers);
+    lv_display_delete(display);
+    CHECK(lv_mem_test() == LV_RESULT_OK);
+    lv_deinit();
+    puts("New message banner: history, counts, places, tap, reading, timeout, clear, lifetime passed");
+    return EXIT_SUCCESS;
+}

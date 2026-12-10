@@ -233,6 +233,10 @@ void app_main(void)
         ESP_LOGW(TAG, "touch: not started, the screen will not answer fingers");
         touch = NULL;
     }
+    /* The ESP32-C6 (Wi-Fi) powered from the start, as M5Stack's firmware
+     * does: it has booted long before ESP-Hosted looks for it. */
+    if (tab5_board_wifi_power(true) != ESP_OK)
+        ESP_LOGW(TAG, "ESP32-C6 (Wi-Fi): could not be powered");
     bool card = tab5_board_sdcard(SD_MOUNT) == ESP_OK;
 
     lv_init();

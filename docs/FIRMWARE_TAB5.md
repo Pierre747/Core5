@@ -171,13 +171,15 @@ reset sur GPIO 15), démarrage par CORE5 une fois le C6 alimenté (expandeur
 0x44, P0), tampons lwIP/Wi-Fi et contextes TLS en PSRAM. Un `sdkconfig` déjà
 généré garde ses anciennes valeurs : le supprimer pour qu’elles s’appliquent.
 
-Ligne de reset du C6 : sur la Tab5, GPIO 15 passe par un inverseur (niveau
-haut = C6 maintenu en reset, bas = C6 en marche ; le firmware d’usine de
-M5Stack compile ESP-Hosted avec `ESP_HOSTED_SDIO_RESET_ACTIVE_LOW`).
-ESP-Hosted 3.0.9 a retiré ce choix et laisse toujours la ligne haute : CORE5
-remplace donc sa fonction de reset à l’édition de liens
-(`-Wl,--wrap=eh_host_port_reset_slave`, voir `firmware/main/CMakeLists.txt`
-et `tab5_wifi.c`), sans modifier le composant. Si une future version
+Ligne de reset du C6 : GPIO 15 est l’EN du C6, niveau haut = C6 en
+marche, bas = C6 en reset (ESPHome : `active_high: true` ; ESP-Hosted 1.4.0
+du firmware d’usine laisse aussi la ligne haute, son option
+`RESET_ACTIVE_LOW` étant sans effet à cause d’un `#ifdef`). La 0.5.1 l’avait
+inversée à tort. CORE5 garde sa propre fonction de reset à l’édition de
+liens (`-Wl,--wrap=eh_host_port_reset_slave`, voir
+`firmware/main/CMakeLists.txt` et `tab5_wifi.c`) pour journaliser le niveau
+lu sur l’alimentation du C6 (expandeur 0x44, P0) et sur les lignes SDIO
+avant, pendant et après le reset (`wifi: C6 check …`). Si une future version
 d’ESP-Hosted renomme cette fonction, le remplacement ne s’applique plus sans
-erreur de compilation : le journal doit toujours montrer
-`wifi: ESP32-C6 reset (GPIO 15 high 50 ms, then low…)`.
+erreur de compilation : ces lignes disparaîtraient alors du journal. Le C6
+est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
