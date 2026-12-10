@@ -15,7 +15,7 @@ idf_component_register(
     SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c ${core5_app} ${core5_ui}
     INCLUDE_DIRS . ${repo} ${repo}/src
     PRIV_REQUIRES lvgl esp_lcd esp_driver_i2c esp_driver_ledc esp_driver_gpio esp_driver_uart esp_driver_sdmmc
-                  sdmmc fatfs vfs esp_timer esp_psram esp_mm ${board_drivers})
+                  sdmmc fatfs vfs esp_timer esp_psram esp_mm esp_driver_ppa ${board_drivers})
 
 # The shared sources are C99 like the simulator; warnings as there.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)

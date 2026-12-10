@@ -10,14 +10,18 @@
  * The Tab5 renders in software, many times slower than a desktop: the pixel
  * counts are what to compare between versions.
  *
- * Usage: render_profile [seconds per page] [still]
- * "still": the Vector field stays still, as on the Tab5. */
+ * Usage: render_profile [seconds per page] [still] [app]
+ * "still": no animations, as on the Tab5.
+ * "app": also what the Tab5 firmware starts around the pages (device
+ * settings, simulated mesh bound to the pages), to see their CPU cost. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 #include "lvgl/lvgl.h"
 #include "ui/meshcore_motion.h"
 #include "ui/meshcore_navigation.h"
+#include "ui/meshcore_device.h"
+#include "ui/meshcore_sim_driver.h"
 #include <string.h>
 
 #define WIDTH 1280
@@ -88,9 +92,21 @@ int main(int argc, char **argv)
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(display, a, b, (uint32_t)bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
+    bool app = argc > 3 && strcmp(argv[3], "app") == 0;
+    if (app)
+        meshcore_device_attach(display);
     lv_obj_t *navigation = meshcore_navigation_create(lv_display_get_screen_active(display));
     if (navigation == NULL)
         return EXIT_FAILURE;
+    static meshcore_model_t model;
+    static meshcore_sim_t sim;
+    static meshcore_sim_driver_t driver;
+    if (app) {
+        meshcore_model_init(&model);
+        if (!meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 1) || !meshcore_sim_driver_start(&driver, &sim) ||
+            !meshcore_navigation_bind_model(navigation, &model))
+            return EXIT_FAILURE;
+    }
     static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
     printf("Page change (the first second after selecting the page):\n");
     for (unsigned int tab = 0; tab < MESHCORE_TAB_COUNT; ++tab) {

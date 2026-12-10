@@ -4,7 +4,13 @@
  * internal RAM, faster to draw into, are built only with
  * TAB5_INTERNAL_BANDS=1: in 0.3.1 they left too little internal RAM, where
  * every allocation under 4 KB goes, and the Tab5 restarted in a loop.)
- * Each area LVGL draws is turned 90°
+ * Each area LVGL draws is turned 90° and written into the panel's frame
+ * buffer by the PPA (the P4's 2D accelerator) in one hardware pass. Before
+ * 0.3.5 the CPU turned it into a third buffer that DMA2D then copied: many
+ * strided PSRAM accesses per pixel, the main cost of a refresh, and enough
+ * PSRAM traffic for the panel to run short of data and flash cyan. If the
+ * PPA is unavailable, that older path stays as a fallback:
+ * each area LVGL draws is turned 90°
  * (lv_draw_rotate) into a third buffer and copied to the panel's frame
  * buffer by esp_lcd (DMA2D). The copy being asynchronous, the panel's
  * "colour transfer done" event tells LVGL the area is flushed.
@@ -13,6 +19,8 @@
 #include "tab5_board.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_mipi_dsi.h"
+#include "driver/ppa.h"
+#include "esp_timer.h"
 #include "esp_log.h"
 #include <string.h>
 
@@ -33,7 +41,11 @@ static const char *TAG = "tab5-lvgl";
 typedef struct {
     esp_lcd_panel_handle_t panel;
     esp_lcd_touch_handle_t touch;
-    uint8_t *turned; /* the area turned to the panel's orientation */
+    uint8_t *turned; /* fallback: the area turned to the panel's orientation */
+    ppa_client_handle_t ppa; /* NULL: CPU rotation and DMA2D copy */
+    void *fb;                /* the panel's frame buffer, which the PPA writes */
+    size_t fb_size;
+    int64_t refr_start;
 } glue_t;
 
 static glue_t glue;
@@ -53,18 +65,75 @@ static bool copied(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t 
     return false;
 }
 
+/* The area (logical, w x h, rows of stride bytes) turned 90° counter-
+ * clockwise into the frame buffer at the rotated area a: LVGL's
+ * LV_ROTATION_90 sends the logical pixel (x, y) to the panel's
+ * (y, 1279 - x), so the block's top row becomes its left column. */
+static bool ppa_turn(const uint8_t *pixels, int32_t w, int32_t h, uint32_t stride, const lv_area_t *a)
+{
+    ppa_srm_oper_config_t op = {
+        .in = {.buffer = pixels,
+               .pic_w = stride / 2,
+               .pic_h = (uint32_t)h,
+               .block_w = (uint32_t)w,
+               .block_h = (uint32_t)h,
+               .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+        .out = {.buffer = glue.fb,
+                .buffer_size = glue.fb_size,
+                .pic_w = TAB5_PANEL_WIDTH,
+                .pic_h = TAB5_PANEL_HEIGHT,
+                .block_offset_x = (uint32_t)a->x1,
+                .block_offset_y = (uint32_t)a->y1,
+                .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+        .rotation_angle = PPA_SRM_ROTATION_ANGLE_90,
+        .scale_x = 1.0f,
+        .scale_y = 1.0f,
+        .mode = PPA_TRANS_MODE_BLOCKING,
+    };
+    esp_err_t err = ppa_do_scale_rotate_mirror(glue.ppa, &op);
+    if (err == ESP_OK)
+        return true;
+    ESP_LOGW(TAG, "PPA rotation failed (%s): back to the CPU", esp_err_to_name(err));
+    glue.ppa = NULL; /* the client stays registered: harmless */
+    return false;
+}
+
+/* Time LVGL spends on each refresh (layout, rendering, flushing). */
+static void refresh_event(lv_event_t *e)
+{
+    static uint32_t pixels_at_start;
+    if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
+        glue.refr_start = esp_timer_get_time();
+        pixels_at_start = stats.pixels;
+    } else if (glue.refr_start != 0) {
+        stats.refresh_us += (uint32_t)(esp_timer_get_time() - glue.refr_start);
+        glue.refr_start = 0;
+        if (stats.pixels != pixels_at_start) /* a refresh that drew something */
+            ++stats.frames;
+    }
+}
+
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
+    int64_t t0 = esp_timer_get_time();
     lv_area_t a = *area;
     int32_t w = lv_area_get_width(&a), h = lv_area_get_height(&a);
     lv_color_format_t cf = lv_display_get_color_format(display);
     uint32_t w_stride = lv_draw_buf_width_to_stride((uint32_t)w, cf);
     uint32_t h_stride = lv_draw_buf_width_to_stride((uint32_t)h, cf);
-    lv_draw_rotate(pixels, glue.turned, w, h, (int32_t)w_stride, (int32_t)h_stride, ROTATION, cf);
     lv_display_rotate_area(display, &a);
     stats.pixels += (uint32_t)(w * h);
-    if (lv_display_flush_is_last(display))
-        ++stats.frames;
+    if (glue.ppa != NULL && ppa_turn(pixels, w, h, w_stride, &a)) {
+        stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
+        lv_display_flush_ready(display);
+        return;
+    }
+    if (glue.turned == NULL) { /* PPA gone and no fallback buffer: drop the area */
+        lv_display_flush_ready(display);
+        return;
+    }
+    lv_draw_rotate(pixels, glue.turned, w, h, (int32_t)w_stride, (int32_t)h_stride, ROTATION, cf);
+    stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
     esp_err_t err = esp_lcd_panel_draw_bitmap(glue.panel, a.x1, a.y1, a.x2 + 1, a.y2 + 1, glue.turned);
     if (err != ESP_OK) { /* no transfer: no event coming either */
         ESP_LOGW(TAG, "draw_bitmap: %s", esp_err_to_name(err));
@@ -155,6 +224,26 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     lv_display_set_buffers(display, a, b, (uint32_t)bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
     lv_display_set_rotation(display, ROTATION);
+    lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_START, NULL);
+    lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_READY, NULL);
+
+    /* The PPA writes the turned areas straight into the frame buffer. Its
+     * output must start and end on a cache line (128 bytes covers L1 and L2);
+     * a shorter burst than its maximum leaves PSRAM bandwidth to the panel. */
+    glue.fb_size = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT * 2;
+    const ppa_client_config_t ppa = {.oper_type = PPA_OPERATION_SRM,
+                                     .max_pending_trans_num = 1,
+                                     .data_burst_length = PPA_DATA_BURST_LENGTH_64};
+    esp_err_t ppa_err = esp_lcd_dpi_panel_get_frame_buffer(panel, 1, &glue.fb);
+    if (ppa_err == ESP_OK && (glue.fb == NULL || ((uintptr_t)glue.fb & 127U) != 0 || (glue.fb_size & 127U) != 0))
+        ppa_err = ESP_ERR_INVALID_SIZE;
+    if (ppa_err == ESP_OK)
+        ppa_err = ppa_register_client(&ppa, &glue.ppa);
+    if (ppa_err != ESP_OK) {
+        glue.ppa = NULL;
+        ESP_LOGW(TAG, "PPA unavailable (%s): rotation by the CPU (slower)", esp_err_to_name(ppa_err));
+    }
+
     const esp_lcd_dpi_panel_event_callbacks_t events = {.on_color_trans_done = copied};
     if (esp_lcd_dpi_panel_register_event_callbacks(panel, &events, display) != ESP_OK)
         ESP_LOGW(TAG, "no transfer event: flushes may stall");
@@ -167,6 +256,7 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
         }
     }
     ESP_LOGI(TAG, "internal RAM left: %u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+    ESP_LOGI(TAG, "rotation: %s", glue.ppa != NULL ? "PPA, straight into the frame buffer" : "CPU, then DMA2D copy");
     if (internal)
         ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), buffers in internal RAM: bands of %d lines, %u KB each",
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display),

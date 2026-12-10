@@ -30,6 +30,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_heap_caps.h"
+#include "esp_system.h"
+#include <stdio.h>
 #include "lvgl/lvgl.h"
 #include <stdlib.h>
 #include <string.h>
@@ -137,9 +139,81 @@ static void halt(const char *why)
         vTaskDelay(pdMS_TO_TICKS(1000));
 }
 
+/* Why the chip started: a crash or a brown-out shows here after the fact. */
+static const char *reset_reason(void)
+{
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_SW: return "software restart";
+    case ESP_RST_PANIC: return "CRASH (panic) - the previous run ended on an error";
+    case ESP_RST_INT_WDT: return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT: return "CRASH (task watchdog)";
+    case ESP_RST_WDT: return "CRASH (watchdog)";
+    case ESP_RST_BROWNOUT: return "BROWN-OUT (supply voltage dropped)";
+    case ESP_RST_DEEPSLEEP: return "wake from deep sleep";
+    case ESP_RST_EXT: return "reset pin";
+    case ESP_RST_USB: return "USB";
+    case ESP_RST_JTAG: return "JTAG";
+    default: return "other";
+    }
+}
+
+/* CPU share of the busiest tasks since the last call (FreeRTOS run-time
+ * stats): a task that hogs a core shows here. */
+static void log_tasks(void)
+{
+#if CONFIG_FREERTOS_USE_TRACE_FACILITY && CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
+    enum { MAX_TASKS = 32 };
+    static TaskStatus_t now[MAX_TASKS];
+    static struct { TaskHandle_t handle; configRUN_TIME_COUNTER_TYPE runtime; } last[MAX_TASKS];
+    static unsigned int last_count;
+    static configRUN_TIME_COUNTER_TYPE last_total;
+    configRUN_TIME_COUNTER_TYPE total = 0;
+    UBaseType_t n = uxTaskGetSystemState(now, MAX_TASKS, &total);
+    configRUN_TIME_COUNTER_TYPE span = total - last_total;
+    char line[200];
+    int used = 0;
+    if (last_total != 0 && span != 0) {
+        /* the five busiest, CPU % of one core (two cores: up to 200 %) */
+        bool shown[MAX_TASKS] = {false};
+        for (int k = 0; k < 5; ++k) {
+            int best = -1;
+            configRUN_TIME_COUNTER_TYPE best_delta = 0;
+            for (UBaseType_t i = 0; i < n; ++i) {
+                configRUN_TIME_COUNTER_TYPE before = 0;
+                for (unsigned int j = 0; j < last_count; ++j)
+                    if (last[j].handle == now[i].xHandle)
+                        before = last[j].runtime;
+                configRUN_TIME_COUNTER_TYPE delta = now[i].ulRunTimeCounter - before;
+                if (!shown[i] && (best < 0 || delta > best_delta)) {
+                    best = (int)i;
+                    best_delta = delta;
+                }
+            }
+            if (best < 0)
+                break;
+            shown[best] = true;
+            used += snprintf(line + used, sizeof(line) - (size_t)used, "%s%s %u%%", k ? ", " : "",
+                             now[best].pcTaskName, (unsigned)((uint64_t)best_delta * 100 / span));
+            if (used >= (int)sizeof(line))
+                break;
+        }
+        ESP_LOGI(TAG, "tasks: %s", line);
+    }
+    last_count = 0;
+    for (UBaseType_t i = 0; i < n && i < MAX_TASKS; ++i) {
+        last[i].handle = now[i].xHandle;
+        last[i].runtime = now[i].ulRunTimeCounter;
+        last_count = (unsigned int)i + 1;
+    }
+    last_total = total;
+#endif
+}
+
 void app_main(void)
 {
     ESP_LOGI(TAG, "CORE5 %s, bêta écran (données simulées)", MESHCORE_CORE5_VERSION);
+    ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
     esp_lcd_panel_handle_t panel = NULL;
@@ -226,11 +300,17 @@ void app_main(void)
             tab5_display_stats_t st;
             tab5_display_stats(&st);
             uint32_t span = t1 - window_start;
-            ESP_LOGI(TAG, "perf: %u.%u frames/s, %u kpx/s, LVGL busy %u %%, touch: %u presses, %u read errors",
-                     (unsigned)((st.frames - before.frames) * 1000 / span),
-                     (unsigned)((st.frames - before.frames) * 10000 / span % 10),
+            uint32_t frames = st.frames - before.frames;
+            ESP_LOGI(TAG,
+                     "perf: %u.%u frames/s, %u kpx/s, LVGL busy %u %% (refresh %u ms/s, turning %u ms/s, "
+                     "%u ms per frame), touch: %u presses, %u read errors",
+                     (unsigned)(frames * 1000 / span), (unsigned)(frames * 10000 / span % 10),
                      (unsigned)((st.pixels - before.pixels) / span), (unsigned)(busy_ms * 100 / span),
+                     (unsigned)((st.refresh_us - before.refresh_us) / span),
+                     (unsigned)((st.flush_us - before.flush_us) / span),
+                     (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors);
+            log_tasks();
             before = st;
             busy_ms = 0;
             window_start = t1;

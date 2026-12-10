@@ -9,10 +9,12 @@
 
 /* What the display and touch did since start, for the serial log. */
 typedef struct {
-    uint32_t frames;       /* complete refreshes sent to the panel */
+    uint32_t frames;       /* refreshes that drew something */
     uint32_t pixels;       /* drawn, turned and copied */
     uint32_t presses;      /* finger put down */
     uint32_t touch_errors; /* failed reads of the touch controller */
+    uint32_t refresh_us;   /* spent in LVGL refreshes (layout, rendering, flushing) */
+    uint32_t flush_us;     /* of which turning and writing to the panel */
     bool pressed;
 } tab5_display_stats_t;
 void tab5_display_stats(tab5_display_stats_t *out);
