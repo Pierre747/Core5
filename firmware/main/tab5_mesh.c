@@ -17,6 +17,7 @@ static const char *TAG = "c6l";
 
 static meshcore_companion_t companion;
 static bool swapped;              /* RX on the white wire */
+static bool wiring_known;         /* the C6L answered on this wiring: keep it */
 static unsigned int silent_seen;  /* silent start-ups already handled */
 static int64_t gps_epoch;         /* last GPS time, and when */
 static uint32_t gps_epoch_ms;
@@ -71,8 +72,15 @@ static void tick_body(void)
         meshcore_companion_feed(&companion, chunk, (size_t)got, now);
     }
     meshcore_companion_tick(&companion, now);
+    if (!wiring_known && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY) {
+        wiring_known = true; /* 0.4.2: after an unplug it swapped pins for nothing */
+        ESP_LOGI(TAG, "wiring found: RX G%d, TX G%d (kept from now on)", swapped ? GROVE_WHITE : GROVE_YELLOW,
+                 swapped ? GROVE_YELLOW : GROVE_WHITE);
+    }
     unsigned int silent = meshcore_companion_silent_starts(&companion);
-    if (silent != silent_seen) { /* not a word: maybe the wires are the other way */
+    if (silent != silent_seen && wiring_known) {
+        silent_seen = silent; /* unplugged: wait on the wiring that worked */
+    } else if (silent != silent_seen) { /* not a word: maybe the wires are the other way */
         silent_seen = silent;
         swapped = !swapped;
         if (silent == 1)
