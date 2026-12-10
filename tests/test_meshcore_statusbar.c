@@ -5,6 +5,8 @@
 #include "ui/meshcore_sim_driver.h"
 #include "ui/meshcore_workspace.h"
 #include "app/meshcore_sim.h"
+#include "lvgl/src/draw/lv_draw_private.h"
+#include "lvgl/src/draw/lv_draw_label_private.h"
 
 static uint32_t now;
 static uint32_t clock_now(void) { return now; }
@@ -231,6 +233,40 @@ static void test_driver(void)
     lv_display_delete(display);
 }
 
+/* Every text the bar hands to LVGL is copied: its buffers live on the
+ * stack, and the Tab5's draw threads render after the call returns. */
+static void test_draw_copies_text(void)
+{
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display != NULL);
+    lv_display_delete_refr_timer(display);
+    static uint8_t pixels[LV_CANVAS_BUF_SIZE(1280, 80, 16, LV_DRAW_BUF_STRIDE_ALIGN)];
+    lv_obj_t *canvas = lv_canvas_create(lv_display_get_screen_active(display));
+    CHECK(canvas != NULL);
+    lv_canvas_set_buffer(canvas, pixels, 1280, 80, LV_COLOR_FORMAT_RGB565);
+    meshcore_device_status_t d = device(23, 5);
+    d.has_battery = true;
+    d.battery_percent = 40;
+    for (int compact = 0; compact < 2; ++compact) {
+        lv_layer_t layer;
+        lv_canvas_init_layer(canvas, &layer);
+        lv_area_t a = {0, 0, compact ? 319 : 1279, 72};
+        meshcore_statusbar_draw(&layer, &a, &d, compact != 0);
+        unsigned int labels = 0;
+        for (lv_draw_task_t *t = layer.draw_task_head; t != NULL; t = t->next) {
+            if (t->type != LV_DRAW_DSC_TYPE_LABEL)
+                continue;
+            const lv_draw_label_dsc_t *l = t->draw_dsc;
+            CHECK(l->text_local == 1);
+            ++labels;
+        }
+        CHECK(labels == (compact ? 1U : 2U)); /* clock, and the level when wide */
+        lv_canvas_finish_layer(canvas, &layer);
+    }
+    lv_obj_delete(canvas);
+    lv_display_delete(display);
+}
+
 int main(void)
 {
     lv_init();
@@ -239,6 +275,7 @@ int main(void)
     test_binding(1280, 720);
     test_binding(320, 480);
     test_driver();
+    test_draw_copies_text();
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_deinit();
     puts("Status bar: text, binding, targeted redraws, lifetime and simulation driver passed");

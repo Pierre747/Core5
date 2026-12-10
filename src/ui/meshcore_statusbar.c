@@ -59,8 +59,10 @@ static void text(lv_layer_t *layer, const char *value, int32_t x, int32_t cy, co
     d.text = value;
     d.color = lv_color_hex(color);
     d.letter_space = spacing;
-    /* value is a stack buffer: let LVGL copy it. */
-    d.text_static = 0;
+    /* value is a stack buffer: LVGL must copy it (text_local). The Tab5
+     * draws later, in its draw threads, after this frame is gone: before
+     * 0.4.2 the clock lost its last digit and the battery its "%". */
+    d.text_local = 1;
     int32_t w = text_width(value, font, spacing);
     int32_t top = cy - font->line_height / 2;
     lv_area_t a = {x, top, x + w, top + font->line_height};

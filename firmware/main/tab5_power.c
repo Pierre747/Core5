@@ -2,6 +2,7 @@
 #include "app/meshcore_battery.h"
 #include "tab5_board.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "lvgl/lvgl.h"
 #include <stdio.h>
 
@@ -30,7 +31,7 @@ static void read_once(void)
      * description); CORE5 counts current into the pack as positive. */
     int32_t ma = -shunt_uv / SHUNT_UV_PER_MA;
     bool was_present = battery.present, was_external = battery.external, was_charging = battery.charging;
-    meshcore_battery_feed(&battery, mv, ma, usb);
+    meshcore_battery_feed(&battery, mv, ma, usb, (uint32_t)(esp_timer_get_time() / 1000));
     last_mv = mv;
     last_ma = ma;
     if (battery.present != was_present || battery.external != was_external || battery.charging != was_charging)

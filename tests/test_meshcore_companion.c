@@ -631,9 +631,12 @@ static void test_lost_after_ready(void)
     radio.deaf_after_ready = true;
     start(0);
     CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+    CHECK(meshcore_model_radio(&model) != NULL);
     run(MESHCORE_COMPANION_KEEPALIVE_MS + MESHCORE_COMPANION_REPLY_MS + 100, 0);
     CHECK(meshcore_model_link(&model) == MESHCORE_LINK_DISCONNECTED);
     CHECK(logged("radio module lost"));
+    CHECK(meshcore_model_radio(&model) == NULL);       /* no stale settings */
+    CHECK(meshcore_model_node_count(&model) == 3);     /* contacts kept, they age */
     CHECK(meshcore_companion_silent_starts(&comp) == 0);
 }
 

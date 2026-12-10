@@ -19,15 +19,17 @@
  *   -> SYNC_NEXT_MESSAGE until none is left -> ready (link connected).
  * Then: pushed adverts and messages, the user's actions taken from the
  * model (advert, discovery, messages, channels, contacts, name, radio,
- * auto-add, removals), and a keep-alive (GET_DEVICE_TIME every 20 s) that
- * notices a lost radio. Status, telemetry and room login are not written
+ * auto-add, removals), and a keep-alive (GET_DEVICE_TIME every 5 s) that
+ * notices a lost radio; its profile (name kept, radio settings) is then
+ * cleared so no stale value stays on screen. Contacts and conversations stay
+ * (they age), and come back up to date at the next start-up. Status, telemetry and room login are not written
  * yet: they are refused at once rather than left waiting. */
 #include "meshcore_model.h"
 
 #define MESHCORE_COMPANION_FRAME_MAX 176U   /* MAX_FRAME_SIZE of the firmware */
 #define MESHCORE_COMPANION_REPLY_MS 2000U   /* a command without answer is lost */
 #define MESHCORE_COMPANION_RETRY_MS 3000U   /* between two start-up attempts */
-#define MESHCORE_COMPANION_KEEPALIVE_MS 20000U
+#define MESHCORE_COMPANION_KEEPALIVE_MS 5000U  /* unplugged C6L noticed within 7 s */
 #define MESHCORE_COMPANION_DISCOVERY_MS 8000U /* repeaters answer after a random delay */
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
 #define MESHCORE_COMPANION_MAX_KEYS 64U     /* full keys kept for removals */

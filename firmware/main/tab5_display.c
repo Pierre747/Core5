@@ -53,6 +53,7 @@ static const char *TAG = "tab5-lvgl";
 typedef struct {
     esp_lcd_panel_handle_t panel;
     esp_lcd_touch_handle_t touch;
+    bool short_touch;        /* ST7121/ST7123: our short read (st712x_point) */
     uint8_t *turned; /* fallback: the area turned to the panel's orientation */
     ppa_client_handle_t ppa; /* NULL: CPU rotation and DMA2D copy */
     void *fb;                /* the panel's frame buffer, which the PPA writes */
@@ -250,6 +251,28 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 
 static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data);
 
+/* ST7121/ST7123 touch, one finger: the status byte, then the first report
+ * only (7 bytes). The driver reads all ten reports (70 bytes at 100 kHz)
+ * on every poll: 200 to 220 ms of every second in 0.4.1, even with no
+ * finger. Layout of esp_lcd_touch_st7123.c: status 0x0010 (bit 3: reports
+ * present), first report 0x0014 (bit 7: valid; x 14 bits, y 16 bits, area). */
+static esp_err_t st712x_point(esp_lcd_touch_point_data_t *point, bool *touched)
+{
+    uint8_t status = 0, report[7];
+    *touched = false;
+    esp_err_t err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0010, &status, 1);
+    if (err != ESP_OK || (status & 0x08) == 0)
+        return err;
+    err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0014, report, sizeof(report));
+    if (err != ESP_OK || (report[0] & 0x80) == 0)
+        return err;
+    point->x = (uint16_t)(((report[0] & 0x3F) << 8) | report[1]);
+    point->y = (uint16_t)((report[2] << 8) | report[3]);
+    point->strength = report[4];
+    *touched = point->x < TAB5_PANEL_WIDTH && point->y < TAB5_PANEL_HEIGHT;
+    return ESP_OK;
+}
+
 static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     int64_t t0 = esp_timer_get_time();
@@ -265,7 +288,15 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
     data->state = LV_INDEV_STATE_RELEASED;
     if (glue.touch == NULL)
         return;
-    esp_err_t err = esp_lcd_touch_read_data(glue.touch);
+    esp_err_t err;
+    bool touched;
+    if (glue.short_touch) {
+        err = st712x_point(&point, &touched);
+        count = touched ? 1 : 0;
+    } else {
+        err = esp_lcd_touch_read_data(glue.touch);
+        touched = err == ESP_OK && esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0;
+    }
     if (err != ESP_OK) {
         if (stats.touch_errors++ == 0)
             ESP_LOGW(TAG, "touch: read failed (%s)", esp_err_to_name(err));
@@ -280,7 +311,6 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
     static esp_lcd_touch_point_data_t last;
     static int64_t same_since;
     static bool stuck;
-    bool touched = esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0;
     if (touched) {
         int64_t now = esp_timer_get_time();
         if (point.x != last.x || point.y != last.y || point.strength != last.strength) {
@@ -351,6 +381,7 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     }
     glue.panel = panel;
     glue.touch = touch;
+    glue.short_touch = touch != NULL && tab5_board_screen() != TAB5_SCREEN_ILI9881C;
     glue.buffer_size = bytes;
     glue.done = xSemaphoreCreateBinary();
     if (glue.done == NULL) {

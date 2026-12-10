@@ -35,10 +35,16 @@ void meshcore_battery_init(meshcore_battery_t *b)
         memset(b, 0, sizeof(*b));
 }
 
-void meshcore_battery_feed(meshcore_battery_t *b, uint32_t pack_mv, int32_t current_ma, bool external)
+void meshcore_battery_feed(meshcore_battery_t *b, uint32_t pack_mv, int32_t current_ma, bool external,
+                           uint32_t now_ms)
 {
     if (b == NULL)
         return;
+    uint32_t step_ms = b->has_time ? now_ms - b->last_ms : 0;
+    if (step_ms > MESHCORE_BATTERY_MAX_STEP_MS)
+        step_ms = MESHCORE_BATTERY_MAX_STEP_MS;
+    b->last_ms = now_ms;
+    b->has_time = true;
     b->external = external;
     b->current_ma = current_ma;
     bool present = pack_mv >= MESHCORE_BATTERY_ABSENT_MV;
@@ -49,24 +55,36 @@ void meshcore_battery_feed(meshcore_battery_t *b, uint32_t pack_mv, int32_t curr
         b->charging = false;
         return;
     }
+    /* Voltage at rest: remove the drop (or rise) across the resistance. */
+    int64_t rest = (int64_t)pack_mv - (int64_t)current_ma * MESHCORE_BATTERY_RESISTANCE_MOHM / 1000;
+    uint32_t rest_mv = rest < 0 ? 0U : (uint32_t)rest;
     /* A pack just inserted, or the first reading: no history to filter. */
     if (!b->has_reading || !b->present)
-        b->filtered_mv = pack_mv;
+        b->filtered_mv = rest_mv;
     else /* exponential filter, 1/4 of each new reading */
-        b->filtered_mv = (b->filtered_mv * 3U + pack_mv + 2U) / 4U;
+        b->filtered_mv = (b->filtered_mv * 3U + rest_mv + 2U) / 4U;
     b->has_reading = true;
     b->present = true;
-    bool full = external && b->filtered_mv >= MESHCORE_BATTERY_FULL_MV && current_ma < MESHCORE_BATTERY_CHARGE_MA;
+    bool was_charging = b->charging;
+    bool full = external && pack_mv >= MESHCORE_BATTERY_FULL_MV && current_ma < MESHCORE_BATTERY_CHARGE_MA;
     b->charging = external && !full;
     uint8_t level = full ? 100 : meshcore_battery_percent_2s(b->filtered_mv);
-    if (b->charging && level > 99)
-        level = 99; /* the voltage reads high on charge: 100 % only when it stops */
     if (!b->has_shown) {
         b->shown = level;
         b->has_shown = true;
-    } else if (b->charging) {
-        if (level > b->shown) /* on charge, never down */
-            b->shown = level;
+    }
+    if (b->charging) {
+        if (!was_charging) /* plugged in: count from what was shown */
+            b->counted = (uint32_t)b->shown * 1000U;
+        if (current_ma > 0) {
+            /* thousandths of a percent = mA × ms × 100000 / (3 600 000 × mAh), × 95 % */
+            uint64_t add = (uint64_t)current_ma * step_ms * 95U / (36U * MESHCORE_BATTERY_CAPACITY_MAH * 100U);
+            b->counted += (uint32_t)(add > 100000U ? 100000U : add);
+        }
+        if (b->counted > 99000U)
+            b->counted = 99000U;
+        if (b->counted / 1000U > b->shown) /* on charge, never down */
+            b->shown = (uint8_t)(b->counted / 1000U);
     } else if (level < b->shown || level >= b->shown + 2U || level == 100) {
         /* Off charge a drop shows at once (the 15 % alert never lags);
          * a rise needs 2 % (the pack recovers a little at rest). */

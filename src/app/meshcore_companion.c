@@ -418,6 +418,8 @@ static void lose(meshcore_companion_t *c, const char *why)
             c->acks[i].used = false;
             meshcore_model_message_result(m, c->acks[i].message_id, MESHCORE_MESSAGE_FAILED, c->now_ms);
         }
+    /* The radio's settings are no longer known: no stale frequency, SF... */
+    meshcore_model_clear_radio(m);
     meshcore_model_set_link(m, MESHCORE_LINK_DISCONNECTED, c->now_ms);
 }
 
