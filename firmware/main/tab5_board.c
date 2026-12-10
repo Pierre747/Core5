@@ -43,6 +43,7 @@ static const char *TAG = "tab5";
 /* Expander 0x44 (M5Tab5-UserDemo, bsp_io_expander_pi4ioe_init). Not driven
  * before 0.4.1: charging stayed disabled (the IP2326 only charges once the
  * Tab5 enables it). */
+#define PIN_WLAN_PWR    IO_EXPANDER_PIN_NUM_0 /* power of the ESP32-C6 (Wi-Fi) */
 #define PIN_QC_EN_N     IO_EXPANDER_PIN_NUM_5 /* quick charge, active low */
 #define PIN_USB_C_DET   IO_EXPANDER_PIN_NUM_6 /* input: USB-C power present */
 #define PIN_CHG_EN      IO_EXPANDER_PIN_NUM_7 /* battery charging enabled */
@@ -165,13 +166,33 @@ static esp_err_t ina226_read(uint8_t reg, uint16_t *value)
     return err;
 }
 
+/* The second expander (0x44), made once: charge, USB-C, power of the C6. */
+static esp_err_t expander2_ready(void)
+{
+    ESP_RETURN_ON_FALSE(i2c != NULL, ESP_ERR_INVALID_STATE, TAG, "board not initialised");
+    if (expander2 != NULL)
+        return ESP_OK;
+    return esp_io_expander_new_i2c_pi4ioe5v6408(i2c, ESP_IO_EXPANDER_I2C_PI4IOE5V6408_ADDRESS_HIGH, &expander2);
+}
+
+esp_err_t tab5_board_wifi_power(bool on)
+{
+    ESP_RETURN_ON_ERROR(expander2_ready(), TAG, "I/O expander 0x44");
+    esp_err_t err = esp_io_expander_set_dir(expander2, PIN_WLAN_PWR, IO_EXPANDER_OUTPUT);
+    err |= esp_io_expander_set_output_mode(expander2, PIN_WLAN_PWR, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
+    err |= esp_io_expander_set_level(expander2, PIN_WLAN_PWR, on ? 1 : 0);
+    if (err == ESP_OK)
+        ESP_LOGI(TAG, "ESP32-C6 (Wi-Fi) power %s", on ? "on" : "off");
+    return err;
+}
+
 esp_err_t tab5_board_power_init(void)
 {
     ESP_RETURN_ON_FALSE(i2c != NULL, ESP_ERR_INVALID_STATE, TAG, "board not initialised");
-    if (expander2 == NULL) {
-        ESP_RETURN_ON_ERROR(esp_io_expander_new_i2c_pi4ioe5v6408(i2c, ESP_IO_EXPANDER_I2C_PI4IOE5V6408_ADDRESS_HIGH,
-                                                                 &expander2),
-                            TAG, "I/O expander 0x44");
+    static bool charge_set;
+    if (!charge_set) {
+        ESP_RETURN_ON_ERROR(expander2_ready(), TAG, "I/O expander 0x44");
+        charge_set = true;
         esp_err_t err = ESP_OK;
         err |= esp_io_expander_set_pullupdown(expander2, PIN_USB_C_DET, IO_EXPANDER_PULL_DOWN);
         err |= esp_io_expander_set_dir(expander2, PIN_USB_C_DET, IO_EXPANDER_INPUT);

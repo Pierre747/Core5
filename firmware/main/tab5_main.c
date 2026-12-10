@@ -15,6 +15,7 @@
 #include "tab5_gps.h"
 #include "tab5_mesh.h"
 #include "tab5_power.h"
+#include "tab5_wifi.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
@@ -220,7 +221,7 @@ static void log_tasks(void)
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "CORE5 %s, bêta (liaison MeshCore par le Unit C6L sur le port Grove)", MESHCORE_CORE5_VERSION);
+    ESP_LOGI(TAG, "CORE5 %s, bêta (MeshCore par le Unit C6L, Wi-Fi par l'ESP32-C6)", MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
@@ -274,9 +275,11 @@ void app_main(void)
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
     meshcore_navigation_set_deferred(navigation, 100); /* one refresh per burst of radio frames */
-    /* No Wi-Fi yet: the status bar shows it off (crossed out) instead of an
-     * unknown state that looked like full signal. */
+    /* Wi-Fi off until the C6 answers (crossed out, not an unknown state
+     * that looked like full signal); the Wi-Fi manager then takes over. */
     meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
+    if (tab5_wifi_start(&model) != ESP_OK)
+        ESP_LOGW(TAG, "Wi-Fi: not started");
     /* Battery: charging enabled, level and cable in the status bar. */
     if (tab5_power_start(&model) != ESP_OK)
         ESP_LOGW(TAG, "battery: power monitor not started, level unknown");

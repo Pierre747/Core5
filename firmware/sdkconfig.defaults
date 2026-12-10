@@ -33,3 +33,16 @@ CONFIG_LV_CONF_SKIP=n
 # The map's worker threads (pthread_create without attributes: tile reading
 # and decoding) need more than ESP-IDF's 3 KiB default.
 CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=24576
+
+# Wi-Fi through the ESP32-C6 (ESP-Hosted over SDIO, Tab5 pins and reset),
+# started by CORE5 once the C6 is powered (expander 0x44), not before
+# app_main. lwIP/Wi-Fi buffers and TLS contexts in PSRAM: internal RAM is
+# short (docs/CONTRAINTES_TAB5.md).
+CONFIG_SLAVE_IDF_TARGET_ESP32C6=y
+CONFIG_ESP_WIFI_REMOTE_LIBRARY_HOSTED=y
+CONFIG_ESP_HOSTED_HOST_TRANSPORT_BUS_SDIO=y
+CONFIG_ESP32P4_TAB5_C6_BOARD=y
+CONFIG_ESP_HOSTED_AUTO_CALL_INIT_BEFORE_APP_MAIN=n
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y

@@ -162,3 +162,11 @@ gestionnaire, il faut ajouter `esp_lcd_touch` aux `REQUIRES` de
 `esp_lcd_touch_st7123` et `esp_io_expander` à ceux de
 `esp_io_expander_pi4ioe5v6408`. C’est ainsi que la construction a été vérifiée
 (ESP-IDF v5.5.6).
+
+Depuis la 0.5.0 (Wi-Fi par l’ESP32-C6), le même dossier contient aussi
+`esp_hosted` (3.0.10) et `esp_wifi_remote` (1.6.5), copiés depuis le registre
+sous ces noms simples. Les options du Wi-Fi sont dans `sdkconfig.defaults` :
+cible C6, bus SDIO, préréglage « M5Stack Tab5 » d’ESP-Hosted (broches 8 à 13,
+reset sur GPIO 15), démarrage par CORE5 une fois le C6 alimenté (expandeur
+0x44, P0), tampons lwIP/Wi-Fi et contextes TLS en PSRAM. Un `sdkconfig` déjà
+généré garde ses anciennes valeurs : le supprimer pour qu’elles s’appliquent.

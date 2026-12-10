@@ -45,6 +45,8 @@ int tab5_board_touch_int_level(void);
 esp_err_t tab5_board_backlight(unsigned int percent);
 /* 5 V on the M5-Bus (EXT 5V): the GPS module and others take power there. */
 esp_err_t tab5_board_ext_5v(bool on);
+/* Power of the ESP32-C6 that carries the Wi-Fi (expander 0x44, P0). */
+esp_err_t tab5_board_wifi_power(bool on);
 /* Power: enables battery charging (expander 0x44, as M5Stack's firmware)
  * and the INA226 monitor of the NP-F550 pack. */
 esp_err_t tab5_board_power_init(void);
