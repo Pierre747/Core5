@@ -15,13 +15,24 @@
  * (lv_draw_rotate) into a third buffer and copied to the panel's frame
  * buffer by esp_lcd (DMA2D). The copy being asynchronous, the panel's
  * "colour transfer done" event tells LVGL the area is flushed.
- * Pattern of Espressif's esp_lvgl_port (software rotation, MIPI-DSI). */
+ * Pattern of Espressif's esp_lvgl_port (software rotation, MIPI-DSI).
+ *
+ * 0.3.8 froze for good in the Options: an end-of-transfer interrupt never
+ * came and LVGL spun in wait_for_flushing() (task watchdog every 5 s).
+ * Since 0.3.9 LVGL waits on a semaphore (flush_wait), which also leaves the
+ * CPU to other tasks during a transfer; after FLUSH_TIMEOUT_MS the transfer
+ * counts as lost, it is logged with its area, and from then on the CPU turns
+ * the areas straight into the frame buffer (no PPA, no DMA2D), and the
+ * whole screen is drawn again. */
 #include "tab5_display.h"
 #include "tab5_board.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "driver/ppa.h"
 #include "esp_timer.h"
+#include "esp_cache.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "esp_log.h"
 #include <string.h>
 
@@ -36,6 +47,7 @@ static const char *TAG = "tab5-lvgl";
 #define BUFFER_ALIGN 64 /* cache line of the PSRAM; DMA2D reads it */
 #define BAND_LINES 24                  /* of the 720 landscape lines: 60 KB a buffer */
 #define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
+#define FLUSH_TIMEOUT_MS 100           /* a band takes a few ms: 100 ms means lost */
 
 typedef struct {
     esp_lcd_panel_handle_t panel;
@@ -48,6 +60,10 @@ typedef struct {
     size_t fb_size;
     int64_t refr_start;
     size_t buffer_size;      /* of each LVGL buffer, for the fallback buffer */
+    SemaphoreHandle_t done;  /* given when the pending transfer is out */
+    volatile bool pending;   /* a PPA or DMA2D transfer is out */
+    bool direct;             /* after a lost transfer: the CPU writes the frame buffer */
+    lv_area_t last;          /* panel area of the pending transfer, for the log */
 } glue_t;
 
 static glue_t glue;
@@ -59,12 +75,25 @@ void tab5_display_stats(tab5_display_stats_t *out)
         *out = stats;
 }
 
+/* End of a transfer (interrupt): LVGL may reuse the buffer. A transfer
+ * already given up as lost (flush_wait) is ignored. */
+static bool transfer_done(void)
+{
+    if (!glue.pending)
+        return false;
+    glue.pending = false;
+    lv_display_flush_ready(glue.display);
+    BaseType_t woken = pdFALSE;
+    xSemaphoreGiveFromISR(glue.done, &woken);
+    return woken == pdTRUE;
+}
+
 static bool copied(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *user)
 {
     (void)panel;
     (void)data;
-    lv_display_flush_ready((lv_display_t *)user);
-    return false;
+    (void)user;
+    return transfer_done();
 }
 
 /* The area (logical, w x h, rows of stride bytes) turned 90° counter-
@@ -96,9 +125,11 @@ static bool ppa_turn(const uint8_t *pixels, int32_t w, int32_t h, uint32_t strid
         .mode = PPA_TRANS_MODE_NON_BLOCKING,
     };
     glue.ppa_start = esp_timer_get_time();
+    glue.pending = true;
     esp_err_t err = ppa_do_scale_rotate_mirror(glue.ppa, &op);
     if (err == ESP_OK)
         return true;
+    glue.pending = false;
     ESP_LOGW(TAG, "PPA rotation failed (%s): back to the CPU", esp_err_to_name(err));
     glue.ppa = NULL; /* the client stays registered: harmless */
     return false;
@@ -135,9 +166,48 @@ static bool ppa_done(ppa_client_handle_t client, ppa_event_data_t *event, void *
     (void)client;
     (void)event;
     (void)user_data;
-    stats.flush_us += (uint32_t)(esp_timer_get_time() - glue.ppa_start);
-    lv_display_flush_ready(glue.display);
-    return false;
+    if (glue.pending)
+        stats.flush_us += (uint32_t)(esp_timer_get_time() - glue.ppa_start);
+    return transfer_done();
+}
+
+/* The area (logical, w x h, rows of stride bytes) turned by the CPU straight
+ * into the frame buffer at the panel area a, then written back from the
+ * cache: no PPA, no DMA2D, nothing to wait for. */
+static void cpu_turn(const uint8_t *pixels, int32_t w, int32_t h, uint32_t stride, const lv_area_t *a,
+                     lv_color_format_t cf)
+{
+    const uint32_t fb_stride = TAB5_PANEL_WIDTH * 2;
+    uint8_t *dest = (uint8_t *)glue.fb + (size_t)a->y1 * fb_stride + (size_t)a->x1 * 2;
+    lv_draw_rotate(pixels, dest, w, h, (int32_t)stride, (int32_t)fb_stride, ROTATION, cf);
+    uint8_t *first = (uint8_t *)glue.fb + (size_t)a->y1 * fb_stride;
+    size_t len = (size_t)lv_area_get_height(a) * fb_stride;
+    esp_cache_msync(first, len, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+}
+
+static void redraw_all(void *user)
+{
+    lv_obj_invalidate(lv_display_get_screen_active((lv_display_t *)user));
+}
+
+/* LVGL waits here, instead of spinning, for the pending transfer. */
+static void flush_wait(lv_display_t *display)
+{
+    if (xSemaphoreTake(glue.done, pdMS_TO_TICKS(FLUSH_TIMEOUT_MS)) == pdTRUE)
+        return;
+    if (!glue.pending) /* it ended just now */
+        return;
+    glue.pending = false;
+    ++stats.lost;
+    ESP_LOGE(TAG, "transfer lost: no end after %d ms (%s, panel area %d,%d %dx%d); the CPU turns the areas from now on",
+             FLUSH_TIMEOUT_MS, glue.ppa != NULL ? "PPA" : "DMA2D copy", (int)glue.last.x1, (int)glue.last.y1,
+             (int)lv_area_get_width(&glue.last), (int)lv_area_get_height(&glue.last));
+    glue.ppa = NULL;
+    if (glue.fb != NULL)
+        glue.direct = true;
+    /* The lost area may be missing: draw everything again, after this refresh
+     * (invalidating during one is not allowed). */
+    lv_async_call(redraw_all, display);
 }
 
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
@@ -150,6 +220,14 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     uint32_t h_stride = lv_draw_buf_width_to_stride((uint32_t)h, cf);
     lv_display_rotate_area(display, &a);
     stats.pixels += (uint32_t)(w * h);
+    glue.last = a;
+    xSemaphoreTake(glue.done, 0); /* no stale "done" from an earlier transfer */
+    if (glue.direct) {
+        cpu_turn(pixels, w, h, w_stride, &a, cf);
+        stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
+        lv_display_flush_ready(display);
+        return;
+    }
     if (glue.ppa != NULL && ppa_turn(pixels, w, h, w_stride, &a))
         return; /* ppa_done() calls lv_display_flush_ready() */
     if (glue.turned == NULL) /* CPU fallback: its buffer, on first need */
@@ -160,8 +238,10 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     }
     lv_draw_rotate(pixels, glue.turned, w, h, (int32_t)w_stride, (int32_t)h_stride, ROTATION, cf);
     stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
+    glue.pending = true;
     esp_err_t err = esp_lcd_panel_draw_bitmap(glue.panel, a.x1, a.y1, a.x2 + 1, a.y2 + 1, glue.turned);
     if (err != ESP_OK) { /* no transfer: no event coming either */
+        glue.pending = false;
         ESP_LOGW(TAG, "draw_bitmap: %s", esp_err_to_name(err));
         lv_display_flush_ready(display);
     }
@@ -235,6 +315,13 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     glue.panel = panel;
     glue.touch = touch;
     glue.buffer_size = bytes;
+    glue.done = xSemaphoreCreateBinary();
+    if (glue.done == NULL) {
+        ESP_LOGE(TAG, "no memory for the display semaphore");
+        heap_caps_free(a);
+        heap_caps_free(b);
+        return NULL;
+    }
     lv_display_t *display = lv_display_create(TAB5_PANEL_WIDTH, TAB5_PANEL_HEIGHT);
     if (display == NULL) {
         ESP_LOGE(TAG, "no memory for the display");
@@ -246,6 +333,7 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(display, a, b, (uint32_t)bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
+    lv_display_set_flush_wait_cb(display, flush_wait);
     lv_display_set_rotation(display, ROTATION);
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_START, NULL);
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_REFR_READY, NULL);

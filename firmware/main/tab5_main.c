@@ -215,7 +215,7 @@ static void log_tasks(void)
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "CORE5 %s, bêta écran (données simulées)", MESHCORE_CORE5_VERSION);
+    ESP_LOGI(TAG, "CORE5 %s, bêta écran (sans liaison MeshCore pour l'instant)", MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
@@ -305,7 +305,7 @@ void app_main(void)
             uint32_t frames = st.frames - before.frames;
             ESP_LOGI(TAG,
                      "perf: %u.%u frames/s, %u kpx/s, LVGL busy %u %% (refresh %u ms/s: layout %u, drawing %u, "
-                     "turning %u; %u ms per frame), touch: %u presses, %u read errors",
+                     "turning %u; %u ms per frame), touch: %u presses, %u read errors, lost transfers %u",
                      (unsigned)(frames * 1000 / span), (unsigned)(frames * 10000 / span % 10),
                      (unsigned)((st.pixels - before.pixels) / span), (unsigned)(busy_ms * 100 / span),
                      (unsigned)((st.refresh_us - before.refresh_us) / span),
@@ -313,7 +313,7 @@ void app_main(void)
                      (unsigned)((st.render_us - before.render_us) / span),
                      (unsigned)((st.flush_us - before.flush_us) / span),
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
-                     (unsigned)st.presses, (unsigned)st.touch_errors);
+                     (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.lost);
             log_tasks();
             before = st;
             busy_ms = 0;
