@@ -37,6 +37,15 @@ typedef struct {
 
 static esp_state_t st;
 
+/* Channels seen by the last scan: a join starts on the right channel rather
+ * than scanning from channel 1 (UI thread only). */
+#define SEEN_MAX 20
+static struct {
+    char ssid[MESHCORE_WIFI_SSID_SIZE];
+    uint8_t channel;
+} seen[SEEN_MAX];
+static size_t seen_count;
+
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
@@ -111,6 +120,12 @@ static size_t esp_results(void *context, meshcore_wifi_network_t *out, size_t ca
     if (esp_wifi_scan_get_ap_records(&n, records) != ESP_OK)
         return 0;
     size_t k = 0;
+    seen_count = 0;
+    for (uint16_t i = 0; i < n && seen_count < SEEN_MAX; ++i)
+        if (records[i].ssid[0] != '\0') {
+            snprintf(seen[seen_count].ssid, sizeof(seen[0].ssid), "%s", (const char *)records[i].ssid);
+            seen[seen_count++].channel = records[i].primary;
+        }
     for (uint16_t i = 0; i < n && k < capacity; ++i) {
         if (records[i].ssid[0] == '\0')
             continue; /* hidden networks are not listed */
@@ -137,6 +152,16 @@ static bool esp_connect(void *context, const char *ssid, const char *password)
     snprintf((char *)cfg.sta.password, sizeof(cfg.sta.password), "%s", password);
     cfg.sta.threshold.authmode = password[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     cfg.sta.pmf_cfg.capable = true;
+    cfg.sta.scan_method = WIFI_FAST_SCAN; /* stops at the first access point of that name */
+    for (size_t i = 0; i < seen_count; ++i)
+        if (strcmp(seen[i].ssid, ssid) == 0) { /* the strongest first: records are sorted */
+            cfg.sta.channel = seen[i].channel; /* scanned from this channel on */
+            break;
+        }
+    if (cfg.sta.channel)
+        ESP_LOGI(TAG, "join asked, channel %u from the scan", (unsigned)cfg.sta.channel);
+    else
+        ESP_LOGI(TAG, "join asked, channel unknown (the C6 looks for it)");
     esp_wifi_disconnect();
     bool ok = esp_wifi_set_config(WIFI_IF_STA, &cfg) == ESP_OK && esp_wifi_connect() == ESP_OK;
     meshcore_keys_wipe(&cfg, sizeof(cfg));

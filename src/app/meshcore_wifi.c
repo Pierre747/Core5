@@ -96,6 +96,8 @@ bool meshcore_wifi_enable(meshcore_wifi_t *w, bool on)
     w->status.auto_connect = true;
     w->auto_backoff = AUTO_FIRST_MS;
     w->next_auto = w->now; /* known networks: try at once */
+    w->direct_done = false; /* the last network joined, without a scan */
+    w->retry_pending = false;
     touch(w);
     return true;
 }
@@ -110,7 +112,14 @@ bool meshcore_wifi_scan(meshcore_wifi_t *w)
     return true;
 }
 
+static bool join(meshcore_wifi_t *w, const char *ssid, const char *password, bool retry);
+
 bool meshcore_wifi_connect(meshcore_wifi_t *w, const char *ssid, const char *password)
+{
+    return join(w, ssid, password, false);
+}
+
+static bool join(meshcore_wifi_t *w, const char *ssid, const char *password, bool retry)
 {
     if (w == NULL || ssid == NULL || !w->status.enabled || w->backend.connect == NULL)
         return false;
@@ -123,15 +132,20 @@ bool meshcore_wifi_connect(meshcore_wifi_t *w, const char *ssid, const char *pas
         if (p != 0 && (p < 8 || p >= MESHCORE_WIFI_PASSWORD_SIZE))
             return false; /* WPA2: 8 to 63 characters */
         memcpy(secret, password, p + 1U);
-    } else {
-        known_index(w, ssid, secret); /* remembered password, or open network */
     }
-    bool ok = w->backend.connect(w->backend.context, ssid, secret);
+    bool remembered = password == NULL && known_index(w, ssid, secret) >= 0; /* else an open network */
+    char name[MESHCORE_WIFI_SSID_SIZE];
+    snprintf(name, sizeof(name), "%s", ssid); /* ssid may be status.ssid itself (a retry) */
+    bool ok = w->backend.connect(w->backend.context, name, secret);
+    w->retry_pending = false;
     if (ok) {
+        w->remembered = remembered;
+        if (!retry)
+            w->quick_left = MESHCORE_WIFI_QUICK_RETRIES;
         memcpy(w->pending_password, secret, sizeof(secret));
-        w->pending_save = true;
+        w->pending_save = !remembered; /* already in the store: no write at each join */
         w->status.link = MESHCORE_WIFI_LINK_CONNECTING;
-        snprintf(w->status.ssid, sizeof(w->status.ssid), "%s", ssid);
+        snprintf(w->status.ssid, sizeof(w->status.ssid), "%s", name);
         w->status.error = MESHCORE_WIFI_ERROR_NONE;
         w->status.internet = MESHCORE_INTERNET_UNKNOWN;
         w->status.auto_connect = true;
@@ -154,6 +168,7 @@ void meshcore_wifi_disconnect(meshcore_wifi_t *w)
     w->status.error = MESHCORE_WIFI_ERROR_NONE;
     w->status.auto_connect = false; /* the user chose: no reconnection behind their back */
     w->probing = false;
+    w->retry_pending = false;
     touch(w);
 }
 
@@ -190,6 +205,28 @@ static void remember(meshcore_wifi_t *w)
             i = MESHCORE_WIFI_KNOWN - 1; /* full: the last one makes room */
     }
     w->store.save(w->store.context, (unsigned int)i, w->status.ssid, w->pending_password);
+    load_known(w);
+    mark_known(w);
+}
+
+/* The network just joined goes first in the store: the next start asks it
+ * directly. Nothing is written when it is first already. */
+static void promote(meshcore_wifi_t *w)
+{
+    int i = known_index(w, w->status.ssid, NULL);
+    if (i <= 0 || w->store.load == NULL || w->store.save == NULL)
+        return;
+    char s0[MESHCORE_WIFI_SSID_SIZE], p0[MESHCORE_WIFI_PASSWORD_SIZE] = "";
+    char si[MESHCORE_WIFI_SSID_SIZE], pi[MESHCORE_WIFI_PASSWORD_SIZE] = "";
+    bool first = w->store.load(w->store.context, 0, s0, p0);
+    if (w->store.load(w->store.context, (unsigned int)i, si, pi) && w->store.save(w->store.context, 0, si, pi)) {
+        if (first)
+            w->store.save(w->store.context, (unsigned int)i, s0, p0);
+        else if (w->store.erase != NULL)
+            w->store.erase(w->store.context, (unsigned int)i);
+    }
+    meshcore_keys_wipe(p0, sizeof(p0));
+    meshcore_keys_wipe(pi, sizeof(pi));
     load_known(w);
     mark_known(w);
 }
@@ -239,25 +276,46 @@ void meshcore_wifi_step(meshcore_wifi_t *w, uint32_t now)
 
     switch (s->link) {
     case MESHCORE_WIFI_LINK_CONNECTING:
+        if (w->retry_pending) { /* a quick retry: same network, nothing shown */
+            if (time_reached(now, w->retry_at) && !join(w, s->ssid, NULL, true)) {
+                s->link = MESHCORE_WIFI_LINK_IDLE;
+                s->error = MESHCORE_WIFI_ERROR_FAILED;
+                w->retry_pending = false;
+                schedule_auto(w);
+                touch(w);
+            }
+            break;
+        }
         if (r.link == MESHCORE_WIFI_LINK_CONNECTED) {
             s->link = MESHCORE_WIFI_LINK_CONNECTED;
             s->rssi = r.rssi;
             s->error = MESHCORE_WIFI_ERROR_NONE;
             if (w->pending_save)
                 remember(w);
+            promote(w);
             meshcore_keys_wipe(w->pending_password, sizeof(w->pending_password));
             w->pending_save = false;
             w->auto_backoff = AUTO_FIRST_MS;
+            w->direct_done = false; /* after a loss: the direct attempt first again */
             w->next_probe = now;
             if (w->probe.start == NULL)
                 s->internet = MESHCORE_INTERNET_OK; /* nothing to check with: assumed */
             touch(w);
         } else if (r.link == MESHCORE_WIFI_LINK_IDLE && r.error != MESHCORE_WIFI_ERROR_NONE) {
+            if (w->remembered && w->quick_left > 0 && r.error != MESHCORE_WIFI_ERROR_NOT_FOUND) {
+                --w->quick_left; /* a network that worked before: ask again soon */
+                w->retry_pending = true;
+                w->retry_at = now + MESHCORE_WIFI_QUICK_RETRY_MS;
+                break;
+            }
             s->link = MESHCORE_WIFI_LINK_IDLE;
             s->error = r.error;
             meshcore_keys_wipe(w->pending_password, sizeof(w->pending_password));
             w->pending_save = false;
-            schedule_auto(w);
+            if (r.error == MESHCORE_WIFI_ERROR_NOT_FOUND && w->remembered)
+                w->next_auto = now; /* not here: a scan finds the networks around, at once */
+            else
+                schedule_auto(w);
             touch(w);
         } else if (now - w->connect_started > CONNECT_TIMEOUT_MS) {
             if (w->backend.disconnect != NULL)
@@ -277,6 +335,7 @@ void meshcore_wifi_step(meshcore_wifi_t *w, uint32_t now)
             w->probing = false;
             w->next_auto = now + 3000U; /* try again soon */
             w->auto_backoff = AUTO_FIRST_MS;
+            w->direct_done = false;
             touch(w);
             break;
         }
@@ -303,9 +362,15 @@ void meshcore_wifi_step(meshcore_wifi_t *w, uint32_t now)
         }
         break;
     case MESHCORE_WIFI_LINK_IDLE:
-        if (s->auto_connect && s->known_count > 0 && !s->scanning && time_reached(now, w->next_auto))
+        if (s->auto_connect && s->known_count > 0 && !s->scanning && time_reached(now, w->next_auto)) {
+            if (!w->direct_done) { /* the last network joined, without waiting for a scan */
+                w->direct_done = true;
+                if (meshcore_wifi_connect(w, s->known[0], NULL))
+                    break;
+            }
             if (!meshcore_wifi_scan(w))
                 schedule_auto(w);
+        }
         break;
     default:
         break;

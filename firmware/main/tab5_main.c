@@ -361,23 +361,27 @@ void app_main(void)
      * too much for software rendering at 1280 x 720. Still on the Tab5; the
      * touch rings remain. */
     meshcore_motion_set_animated(false);
-    lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
-    if (navigation == NULL)
-        halt("screens: not enough memory");
 
     /* Real data only: no simulated mesh on the Tab5. The model is filled by
      * the Unit C6L on the Grove port (tab5_mesh, started below); without it
      * the screens stay empty ("AUCUN MODULE") and nothing goes on air. */
     static meshcore_model_t model MESHCORE_PSRAM_BSS; /* about 46 KB */
     meshcore_model_init(&model);
-    if (!meshcore_navigation_bind_model(navigation, &model))
-        halt("model: could not bind the screens");
-    meshcore_navigation_set_deferred(navigation, 100); /* one refresh per burst of radio frames */
     /* Wi-Fi off until the C6 answers (crossed out, not an unknown state
-     * that looked like full signal); the Wi-Fi manager then takes over. */
+     * that looked like full signal); the Wi-Fi manager then takes over.
+     * Started before the screens are built (0.6.10): waking the C6 takes
+     * about 2 s of waiting in its own task, building the screens about 4 s;
+     * the Wi-Fi manager itself starts with the first LVGL loop. */
     meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
     if (tab5_wifi_start(&model) != ESP_OK)
         ESP_LOGW(TAG, "Wi-Fi: not started");
+
+    lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
+    if (navigation == NULL)
+        halt("screens: not enough memory");
+    if (!meshcore_navigation_bind_model(navigation, &model))
+        halt("model: could not bind the screens");
+    meshcore_navigation_set_deferred(navigation, 100); /* one refresh per burst of radio frames */
     /* Battery: charging enabled, level and cable in the status bar. */
     if (tab5_power_start(&model) != ESP_OK)
         ESP_LOGW(TAG, "battery: power monitor not started, level unknown");

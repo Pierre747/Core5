@@ -2,6 +2,7 @@
  * fallback, notes, pan, zoom, recentre, compact layout and lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_map.h"
+#include "app/meshcore_storage.h"
 #include "ui/meshcore_map_nodes.h"
 #include "ui/meshcore_field.h"
 #include "ui/meshcore_map_settings.h"
@@ -684,6 +685,71 @@ static void test_nodes(void)
     lv_display_delete(display);
 }
 
+/* 0.6.10: Options > Carte kept on the microSD (core5/config/map.txt) and read
+ * again at start; with no basemap chosen, the provider whose key is entered. */
+static void test_saved_settings(void)
+{
+    char card[] = "/tmp/meshcore-mapcfg-XXXXXX";
+    CHECK(mkdtemp(card) != NULL);
+    meshcore_map_config_t c;
+    meshcore_map_config_defaults(&c);
+    meshcore_map_set_storage(card); /* empty card: no file, defaults */
+    meshcore_map_set_config(&c);
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter") == 0);
+    /* A CARTO key alone: CARTO, not a Geoapify map without key. */
+    meshcore_keys_t *keys = meshcore_map_keys();
+    CHECK(meshcore_keys_save(keys, MESHCORE_KEY_CARTO, "abcdefghijklmnop1234") == MESHCORE_KEY_SAVED);
+    meshcore_map_keys_changed();
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "carto/dark_all") == 0);
+    CHECK(meshcore_keys_save(keys, MESHCORE_KEY_GEOAPIFY, "qrstuvwxyzabcdef5678") == MESHCORE_KEY_SAVED);
+    meshcore_map_keys_changed();
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter") == 0);
+    /* A choice is written, without any key. */
+    snprintf(c.basemap, sizeof(c.basemap), "carto/dark_all");
+    c.fixed_set = true;
+    c.fixed.latitude = 44.5;
+    c.fixed.longitude = 0.166;
+    meshcore_map_set_config(&c);
+    char path[200];
+    static uint8_t text[2048];
+    size_t size = 0;
+    snprintf(path, sizeof(path), "%s/core5/config/map.txt", card);
+    CHECK(meshcore_storage_read(path, text, sizeof(text) - 1, &size));
+    text[size] = '\0';
+    CHECK(strncmp((const char *)text, MESHCORE_MAP_CONFIG_MAGIC, strlen(MESHCORE_MAP_CONFIG_MAGIC)) == 0);
+    CHECK(strstr((const char *)text, "basemap=carto/dark_all\n") != NULL);
+    CHECK(strstr((const char *)text, "fixed=44.500000,0.166000\n") != NULL);
+    CHECK(strstr((const char *)text, "abcdefghijklmnop1234") == NULL && strstr((const char *)text, "qrstuv") == NULL);
+    /* A restart: what the file says comes back before the screens. */
+    meshcore_map_config_t other;
+    meshcore_map_config_defaults(&other);
+    snprintf(other.basemap, sizeof(other.basemap), "geoapify/dark-matter-purple-roads");
+    char file[1024];
+    size_t n = meshcore_map_config_compose_file(&other, file, sizeof(file));
+    CHECK(n > 0 && meshcore_storage_write_atomic(path, file, n));
+    meshcore_map_set_storage(card);
+    CHECK(strcmp(meshcore_map_config()->basemap, "geoapify/dark-matter-purple-roads") == 0);
+    CHECK(!meshcore_map_config()->fixed_set);
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0);
+    /* An unknown basemap in the file: the default, nothing else changed. */
+    static const char odd[] = MESHCORE_MAP_CONFIG_MAGIC "\nbasemap=custom/nowhere\ncache_mib=1024\nbad line\n";
+    CHECK(meshcore_storage_write_atomic(path, odd, strlen(odd)));
+    meshcore_map_set_storage(card);
+    CHECK(meshcore_map_config()->cache_mib == 1024);
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter") == 0);
+    /* Not a map settings file: ignored. */
+    meshcore_map_config_t parsed = *meshcore_map_config();
+    CHECK(!meshcore_map_config_parse_file("basemap=carto/dark_all\n", &parsed) && parsed.cache_mib == 1024);
+    /* Clean up for the other tests. */
+    CHECK(meshcore_keys_erase(keys, MESHCORE_KEY_CARTO) && meshcore_keys_erase(keys, MESHCORE_KEY_GEOAPIFY));
+    meshcore_map_set_storage(NULL);
+    meshcore_map_config_defaults(&c);
+    meshcore_map_set_config(&c);
+    char cmd[256];
+    snprintf(cmd, sizeof(cmd), "rm -rf '%s'", card);
+    CHECK(system(cmd) == 0);
+}
+
 int main(void)
 {
     lv_init();
@@ -715,11 +781,12 @@ int main(void)
     test_touch_controls();
     test_node_texts();
     test_nodes();
+    test_saved_settings();
     char cmd[256];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
     CHECK(system(cmd) == 0);
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_deinit();
-    puts("Map: backdrop, tiles, graticule, notes, pan, zoom, recentre, compact, lifetime, positions, reticle, coordinates and control touches passed");
+    puts("Map: backdrop, tiles, graticule, notes, pan, zoom, recentre, compact, lifetime, positions, reticle, coordinates, control touches and saved settings passed");
     return EXIT_SUCCESS;
 }

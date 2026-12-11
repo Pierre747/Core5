@@ -312,8 +312,13 @@ static void wait_ready(lv_timer_t *t)
     if (lv_timer_create(clock_watch, 1000, NULL) == NULL)
         ESP_LOGW(TAG, "clock: no timer, no network time");
     bool on = meshcore_wifi_enable(&wifi, true);
-    if (on && !meshcore_wifi_scan(&wifi))
+    /* A remembered network: asked directly by the manager (0.6.10), no scan
+     * first (it took 3 s, and the C6 refuses a join while it scans). */
+    size_t known = meshcore_wifi_status(&wifi)->known_count;
+    if (on && known == 0 && !meshcore_wifi_scan(&wifi))
         ESP_LOGW(TAG, "first scan not started");
+    if (on && known > 0)
+        ESP_LOGI(TAG, "joining the last network used, without a scan first");
     if (!meshcore_connectivity_start(&wifi, model)) {
         ESP_LOGE(TAG, "Wi-Fi manager not started");
         return;

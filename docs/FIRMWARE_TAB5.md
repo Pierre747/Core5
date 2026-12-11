@@ -276,6 +276,34 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.10
+
+- **Réglages de la carte gardés** (`core5/config/map.txt`, sans aucune
+  clé) : fond choisi, cache, rayon, zooms, GPS, position fixe. Jusqu'à la
+  0.6.9 ils restaient en mémoire vive : chaque redémarrage revenait sur
+  Geoapify Dark Matter, et une clé CARTO semblait perdue (« clé API
+  absente »). Relus dès que la microSD est connue, avant les écrans : le
+  bon fournisseur et sa clé servent dès la première tuile. Écrits à chaque
+  changement, seulement s'ils ont changé. Mêmes lignes que la partie
+  `[map]` des sauvegardes (`meshcore_map_config_write`/`_set`).
+- **Fond par défaut selon la clé** : tant qu'aucun fond n'a été choisi,
+  les tuiles de la microSD d'abord, puis le fournisseur dont la clé est
+  enregistrée (une clé CARTO seule donne CARTO Dark Matter).
+- **Wi-Fi plus rapide sur un réseau connu** (journaux 0.5.3 à 0.6.8 :
+  adresse IP entre 16 s et 2 min après le démarrage) :
+  - le dernier réseau rejoint est demandé directement au démarrage et
+    après une coupure, sans balayage préalable (3 s) ; balayage aussitôt
+    s'il est introuvable ;
+  - un réseau connu qui échoue (la première tentative après le démarrage
+    du C6 échoue souvent, raisons 2 et 202) est redemandé 1,5 s plus tard,
+    deux fois, toujours affiché « Connexion… », avant l'attente habituelle
+    de 10 s et plus ; un mot de passe tapé et refusé reste dit tout de suite ;
+  - le réseau rejoint passe en tête de la liste (rien n'est écrit s'il y
+    est déjà, ni à chaque connexion) ;
+  - le canal vu au balayage est donné au C6, qui commence par lui ;
+  - le réveil du C6 (environ 2 s d'attente dans sa tâche) se fait pendant
+    la construction des écrans (environ 4 s) au lieu d'après.
+
 ## Depuis la 0.6.9
 
 - **Relais entendus pour un message de canal** (`src/app/meshcore_packet.c`,

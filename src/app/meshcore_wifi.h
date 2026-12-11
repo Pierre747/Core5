@@ -117,7 +117,23 @@ typedef struct {
     bool pending_save;
     uint32_t now, connect_started, next_auto, next_probe, auto_backoff;
     bool probing;
+    /* 0.6.10, faster joins of a remembered network:
+     * - direct: the last network joined (known[0]) is asked at once, without
+     *   a scan first, when the radio starts and after a loss; a scan follows
+     *   only if it is not found or keeps failing;
+     * - quick retries: a remembered network that fails (the first attempt
+     *   after the C6 starts often does, reasons 2 and 202 in the logs) is
+     *   asked again after MESHCORE_WIFI_QUICK_RETRY_MS, twice, still shown
+     *   as "connecting", before the usual backoff. */
+    bool direct_done;   /* the direct attempt of this round was made */
+    bool remembered;    /* the attempt uses a remembered password */
+    bool retry_pending; /* a quick retry waits for retry_at */
+    uint8_t quick_left;
+    uint32_t retry_at;
 } meshcore_wifi_t;
+
+#define MESHCORE_WIFI_QUICK_RETRIES 2
+#define MESHCORE_WIFI_QUICK_RETRY_MS 1500U
 
 void meshcore_wifi_init(meshcore_wifi_t *wifi, const meshcore_wifi_backend_t *backend,
                         const meshcore_wifi_store_t *store, const meshcore_wifi_probe_t *probe);
@@ -127,7 +143,7 @@ void meshcore_wifi_step(meshcore_wifi_t *wifi, uint32_t now_ms);
 bool meshcore_wifi_enable(meshcore_wifi_t *wifi, bool on);
 bool meshcore_wifi_scan(meshcore_wifi_t *wifi);
 /* password NULL: open network, or the remembered password. The network is
- * remembered once joined. */
+ * remembered once joined, first in the list (the next start asks it first). */
 bool meshcore_wifi_connect(meshcore_wifi_t *wifi, const char *ssid, const char *password);
 void meshcore_wifi_disconnect(meshcore_wifi_t *wifi);
 bool meshcore_wifi_forget(meshcore_wifi_t *wifi, const char *ssid);

@@ -15,19 +15,14 @@ size_t meshcore_backup_compose(const meshcore_backup_t *b, char *out, size_t siz
     char prefs[1024];
     if (meshcore_prefs_write(&b->prefs, prefs, sizeof(prefs)) == 0)
         return 0;
-    meshcore_map_config_t m = b->map;
-    meshcore_map_config_sanitize(&m);
-    char fixed[64] = "";
-    if (m.fixed_set)
-        snprintf(fixed, sizeof(fixed), "%.6f,%.6f", m.fixed.latitude, m.fixed.longitude);
+    char map[512];
+    if (meshcore_map_config_write(&b->map, map, sizeof(map)) == 0)
+        return 0;
     int n = snprintf(out, size,
                      MAGIC " (CORE5 %s)\n"
                      "# Aucune clé API, aucun mot de passe Wi-Fi, aucune clé de canal dans ce fichier.\n"
-                     "[prefs]\n%s"
-                     "[map]\nbasemap=%s\nauto_cache=%d\ncache_mib=%u\noffline_only=%d\nprefetch=%d\nradius_km=%u\n"
-                     "zoom_min=%u\nzoom_max=%u\ngps=%d\nfixed=%s\n",
-                     MESHCORE_CORE5_VERSION, prefs, m.basemap, m.auto_cache, m.cache_mib, m.offline_only, m.prefetch,
-                     m.radius_km, m.zoom_min, m.zoom_max, m.gps_enabled, fixed);
+                     "[prefs]\n%s[map]\n%s",
+                     MESHCORE_CORE5_VERSION, prefs, map);
     if (n < 0 || (size_t)n >= size)
         goto full;
     if (b->has_autoadd) {
@@ -61,39 +56,6 @@ static bool flag_value(const char *v, bool *out)
         return false;
     *out = v[0] == '1';
     return true;
-}
-
-static void map_line(meshcore_map_config_t *m, const char *k, const char *v)
-{
-    unsigned int u;
-    bool b;
-    if (strcmp(k, "basemap") == 0 && strlen(v) < sizeof(m->basemap) && strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789_-/.") == strlen(v))
-        snprintf(m->basemap, sizeof(m->basemap), "%s", v);
-    else if (strcmp(k, "auto_cache") == 0 && flag_value(v, &b))
-        m->auto_cache = b;
-    else if (strcmp(k, "offline_only") == 0 && flag_value(v, &b))
-        m->offline_only = b;
-    else if (strcmp(k, "prefetch") == 0 && flag_value(v, &b))
-        m->prefetch = b;
-    else if (strcmp(k, "gps") == 0 && flag_value(v, &b))
-        m->gps_enabled = b;
-    else if (strcmp(k, "cache_mib") == 0 && uint_value(v, 65536, &u))
-        m->cache_mib = u;
-    else if (strcmp(k, "radius_km") == 0 && uint_value(v, 1000, &u))
-        m->radius_km = u;
-    else if (strcmp(k, "zoom_min") == 0 && uint_value(v, 30, &u))
-        m->zoom_min = u;
-    else if (strcmp(k, "zoom_max") == 0 && uint_value(v, 30, &u))
-        m->zoom_max = u;
-    else if (strcmp(k, "fixed") == 0) {
-        meshcore_geo_point_t p;
-        if (v[0] == '\0') {
-            m->fixed_set = false;
-        } else if (meshcore_geo_parse(v, &p)) {
-            m->fixed_set = true;
-            m->fixed = p;
-        }
-    }
 }
 
 static void mesh_line(meshcore_backup_t *b, const char *k, const char *v)
@@ -147,7 +109,7 @@ bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int 
                 } else if (eq != NULL) {
                     *eq = '\0';
                     if (section == MAP)
-                        map_line(&b->map, line, eq + 1);
+                        (void)meshcore_map_config_set(&b->map, line, eq + 1);
                     else if (section == MESH)
                         mesh_line(b, line, eq + 1);
                 }

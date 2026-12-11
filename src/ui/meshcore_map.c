@@ -81,6 +81,7 @@ static struct {
     meshcore_storage_t card;
     meshcore_map_config_t config;
     bool config_ready;
+    char config_saved[MESHCORE_MAP_CONFIG_FILE_MAX + 1]; /* core5/config/map.txt as last read or written */
     meshcore_basemap_list_t basemaps;
     meshcore_basemap_t current;
     bool has_current;
@@ -122,6 +123,72 @@ static void ensure_config(void)
     }
 }
 
+/* ---- Settings kept on the microSD (core5/config/map.txt, 0.6.10) ----------
+ * Until 0.6.9 Options > Carte lived in RAM only: every restart went back to
+ * Geoapify Dark Matter, and a CARTO key looked lost ("clé API absente").
+ * Read when the card is known (before the screens), written when changed.
+ * No key in it: the keys stay sealed in core5/keys.bin. */
+static bool config_path(char *out, size_t size, bool folder)
+{
+    if (!shared.root[0] || !shared.card.present)
+        return false;
+    int n = snprintf(out, size, folder ? "%s/core5/config" : "%s/core5/config/map.txt", shared.root);
+    return n > 0 && (size_t)n < size;
+}
+
+static void load_config(void)
+{
+    char path[MESHCORE_STORAGE_PATH_SIZE + 32];
+    static uint8_t text[MESHCORE_MAP_CONFIG_FILE_MAX + 1];
+    size_t size = 0;
+    if (!config_path(path, sizeof(path), false) || !meshcore_storage_read(path, text, sizeof(text) - 1, &size))
+        return; /* no file yet: the settings stay as they are */
+    text[size] = '\0';
+    meshcore_map_config_t c;
+    meshcore_map_config_defaults(&c);
+    if (!meshcore_map_config_parse_file((const char *)text, &c)) {
+        meshcore_trace("carte", "réglages : core5/config/map.txt illisible, ignoré");
+        return;
+    }
+    shared.config = c;
+    shared.config_ready = true;
+    snprintf(shared.config_saved, sizeof(shared.config_saved), "%s", (const char *)text);
+    meshcore_trace("carte", "réglages relus de la microSD : fond %s", c.basemap[0] ? c.basemap : "par défaut");
+}
+
+static void save_config(void)
+{
+    char path[MESHCORE_STORAGE_PATH_SIZE + 32], dir[MESHCORE_STORAGE_PATH_SIZE + 32];
+    char text[MESHCORE_MAP_CONFIG_FILE_MAX];
+    size_t n = meshcore_map_config_compose_file(&shared.config, text, sizeof(text));
+    if (n == 0 || strcmp(text, shared.config_saved) == 0 || !config_path(path, sizeof(path), false) ||
+        !config_path(dir, sizeof(dir), true))
+        return; /* unchanged, or no card */
+    if (meshcore_storage_make_dirs(dir) && meshcore_storage_write_atomic(path, text, n)) {
+        snprintf(shared.config_saved, sizeof(shared.config_saved), "%s", text);
+        meshcore_trace("carte", "réglages enregistrés sur la microSD : fond %s",
+                       shared.config.basemap[0] ? shared.config.basemap : "par défaut");
+    } else {
+        meshcore_trace("carte", "réglages : écriture de core5/config/map.txt impossible");
+    }
+}
+
+/* No basemap chosen yet: tiles on the card first, then the provider whose key
+ * is entered (a CARTO key alone gives CARTO, not a Geoapify map without key). */
+static const meshcore_basemap_t *default_basemap(void)
+{
+    const meshcore_basemap_t *d = meshcore_basemap_default(&shared.basemaps);
+    if (d != NULL && d->local)
+        return d;
+    const meshcore_keys_t *k = meshcore_map_keys();
+    if (!meshcore_keys_has(k, MESHCORE_KEY_GEOAPIFY) && meshcore_keys_has(k, MESHCORE_KEY_CARTO)) {
+        const meshcore_basemap_t *c = meshcore_basemap_find(&shared.basemaps, "carto/dark_all");
+        if (c != NULL && c->usable)
+            return c;
+    }
+    return d;
+}
+
 /* Scans the card and picks the basemap of the settings (else the default). */
 static void select_basemap(void)
 {
@@ -129,7 +196,7 @@ static void select_basemap(void)
     meshcore_basemap_scan(shared.root[0] && shared.card.present ? shared.root : NULL, &shared.basemaps);
     const meshcore_basemap_t *b = meshcore_basemap_find(&shared.basemaps, shared.config.basemap);
     if (b == NULL || !b->usable)
-        b = meshcore_basemap_default(&shared.basemaps);
+        b = default_basemap();
     shared.has_current = b != NULL;
     if (b != NULL)
         shared.current = *b;
@@ -140,6 +207,8 @@ void meshcore_map_set_storage(const char *root)
     if (root == NULL || !meshcore_storage_init(&shared.card, root))
         memset(&shared.card, 0, sizeof(shared.card));
     snprintf(shared.root, sizeof(shared.root), "%s", root != NULL && shared.card.root[0] ? root : "");
+    ensure_config();
+    load_config(); /* the basemap of last time, before the first tile is asked */
     select_basemap();
 }
 
@@ -1545,6 +1614,7 @@ void meshcore_map_set_config(const meshcore_map_config_t *config)
         if (pos.source != MESHCORE_MAP_POSITION_NONE)
             glide_to(shared.live, pos.point, POSITION_ZOOM);
     }
+    save_config();
     update_online();
     meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
     if (basemap_changed)
@@ -1627,10 +1697,26 @@ void meshcore_map_set_network(bool online)
 
 static meshcore_keys_t *keys_store;
 
+/* Keys known or changed: with no basemap chosen, the default may follow. */
+static void reselect_default(void)
+{
+    ensure_config();
+    if (shared.config.basemap[0] != '\0')
+        return;
+    char before[sizeof(shared.current.id)];
+    snprintf(before, sizeof(before), "%s", shared.has_current ? shared.current.id : "");
+    select_basemap();
+    if (shared.live != NULL && strcmp(before, shared.has_current ? shared.current.id : "") != 0) {
+        apply_basemap(shared.live);
+        update_note(shared.live);
+    }
+}
+
 void meshcore_map_set_keys(meshcore_keys_t *keys)
 {
     keys_store = keys;
     push_keys();
+    reselect_default();
 }
 
 meshcore_keys_t *meshcore_map_keys(void)
@@ -1687,6 +1773,7 @@ static void push_keys(void)
 void meshcore_map_keys_changed(void)
 {
     push_keys();
+    reselect_default();
 }
 
 bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
