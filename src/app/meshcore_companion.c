@@ -3,6 +3,7 @@
  * the radio is external input: lengths are checked before each field is
  * read, texts are cleaned to strict UTF-8 before they reach the model. */
 #include "meshcore_companion.h"
+#include "meshcore_keys.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -24,8 +25,11 @@
 #define CMD_REMOVE_CONTACT 15
 #define CMD_DEVICE_QUERY 22
 #define CMD_GET_CHANNEL 31
+#define CMD_SEND_LOGIN 26
+#define CMD_SEND_STATUS_REQ 27
 #define CMD_SET_CHANNEL 32
 #define CMD_SET_OTHER_PARAMS 38
+#define CMD_SEND_TELEMETRY_REQ 39
 #define CMD_SEND_CONTROL_DATA 55
 #define CMD_SET_AUTOADD_CONFIG 58
 #define CMD_GET_AUTOADD_CONFIG 59
@@ -50,8 +54,12 @@
 #define PUSH_ADVERT 0x80
 #define PUSH_SEND_CONFIRMED 0x82
 #define PUSH_MSG_WAITING 0x83
+#define PUSH_LOGIN_SUCCESS 0x85
+#define PUSH_LOGIN_FAIL 0x86
+#define PUSH_STATUS_RESPONSE 0x87
 #define PUSH_LOG_RX_DATA 0x88
 #define PUSH_NEW_ADVERT 0x8A
+#define PUSH_TELEMETRY_RESPONSE 0x8B
 #define PUSH_CONTROL_DATA 0x8E
 
 #define PUB_KEY 32U
@@ -93,8 +101,14 @@ enum {
     KIND_OTHER_PARAMS,
     KIND_REMOVE,
     KIND_PURGE,
-    KIND_CLOCK
+    KIND_CLOCK,
+    KIND_LOGIN,  /* CMD_SEND_LOGIN: RESP_SENT, then PUSH_LOGIN_SUCCESS / FAIL */
+    KIND_REQUEST /* CMD_SEND_STATUS_REQ / TELEMETRY_REQ: RESP_SENT, then the answer push */
 };
+
+/* Stages of a request to a node (c->req.stage). */
+enum { REQ_NONE, REQ_LOGIN_SENT, REQ_LOGIN_WAIT, REQ_STATUS_DUE, REQ_STATUS_SENT, REQ_STATUS_WAIT };
+static void req_end(meshcore_companion_t *c, const meshcore_node_status_t *st, meshcore_status_failure_t why);
 
 enum { RX_IDLE, RX_LEN1, RX_LEN2, RX_BODY };
 
@@ -424,6 +438,9 @@ static void lose(meshcore_companion_t *c, const char *why)
         c->discovery_running = false;
         meshcore_model_end_discovery(m, false, c->now_ms);
     }
+    if (c->req.stage != REQ_NONE)
+        req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_RADIO);
+    memset(c->logged, 0, sizeof(c->logged)); /* the radio restarts: its sessions with it */
     for (size_t i = 0; i < MESHCORE_COMPANION_MAX_ACKS; ++i)
         if (c->acks[i].used) {
             c->acks[i].used = false;
@@ -747,6 +764,200 @@ static void startup_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
 }
 
 /* Reply to an action while ready. */
+
+/* ---- Requests to a node: guest login, then status or telemetry (0.6.12) ---
+ * MeshCore repeaters and sensors answer requests only from a client in their
+ * access list (simple_repeater: onPeerDataRecv). A login with an empty
+ * password adds us as a guest when the node's guest password is empty (its
+ * default); the session is remembered so the next request goes straight. A
+ * room login is the same exchange with the user's password. */
+static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | (uint16_t)p[1] << 8); }
+
+static bool is_logged(const meshcore_companion_t *c, const uint8_t *prefix)
+{
+    for (size_t i = 0; i < MESHCORE_COMPANION_MAX_LOGINS; ++i)
+        if (memcmp(c->logged[i], prefix, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return true;
+    return false;
+}
+
+static void set_logged(meshcore_companion_t *c, const uint8_t *prefix, bool on)
+{
+    static const uint8_t none[MESHCORE_MODEL_KEY_PREFIX];
+    for (size_t i = 0; i < MESHCORE_COMPANION_MAX_LOGINS; ++i)
+        if (memcmp(c->logged[i], prefix, MESHCORE_MODEL_KEY_PREFIX) == 0) {
+            if (!on)
+                memset(c->logged[i], 0, MESHCORE_MODEL_KEY_PREFIX);
+            return;
+        }
+    if (!on || memcmp(prefix, none, sizeof(none)) == 0)
+        return;
+    memcpy(c->logged[c->logged_next], prefix, MESHCORE_MODEL_KEY_PREFIX);
+    c->logged_next = (c->logged_next + 1U) % MESHCORE_COMPANION_MAX_LOGINS;
+}
+
+static const char *const why_text[] = {"answer received", "no answer in time", "guest login refused",
+                                       "not in the radio's contacts", "no radio"};
+
+static void req_end(meshcore_companion_t *c, const meshcore_node_status_t *st, meshcore_status_failure_t why)
+{
+    bool room = c->req.room;
+    c->req.stage = REQ_NONE;
+    logf_(c, "MeshCore: %s %02X%02X%02X: %s", room ? "room login" : "request to", c->req.key[0], c->req.key[1],
+          c->req.key[2], room && why == MESHCORE_STATUS_FAIL_NONE ? "accepted" : why_text[why]);
+    if (why == MESHCORE_STATUS_FAIL_NO_ANSWER || why == MESHCORE_STATUS_FAIL_LOGIN_REFUSED)
+        set_logged(c, c->req.key, false); /* the session may be gone: log in again next time */
+    if (room) {
+        meshcore_model_login_result(c->model, why == MESHCORE_STATUS_FAIL_NONE);
+        return;
+    }
+    if (st != NULL)
+        meshcore_model_status_result(c->model, st, c->now_ms);
+    else
+        meshcore_model_status_failed(c->model, why);
+}
+
+static bool send_login(meshcore_companion_t *c, const char *password)
+{
+    uint8_t f[1U + PUB_KEY + MESHCORE_MODEL_PASSWORD_SIZE];
+    size_t length = strnlen(password, MESHCORE_MODEL_PASSWORD_SIZE - 1U);
+    f[0] = CMD_SEND_LOGIN;
+    memcpy(f + 1, c->req.key, PUB_KEY);
+    memcpy(f + 1 + PUB_KEY, password, length);
+    bool ok = send(c, f, 1U + PUB_KEY + length, KIND_LOGIN);
+    meshcore_keys_wipe(f, sizeof(f));
+    if (ok)
+        c->req.stage = REQ_LOGIN_SENT;
+    return ok;
+}
+
+static bool send_request(meshcore_companion_t *c)
+{
+    uint8_t f[4U + PUB_KEY];
+    size_t n;
+    if (c->req.type == MESHCORE_NODE_SENSOR) {
+        f[0] = CMD_SEND_TELEMETRY_REQ;
+        f[1] = f[2] = f[3] = 0; /* reserved */
+        memcpy(f + 4, c->req.key, PUB_KEY);
+        n = 4U + PUB_KEY;
+    } else {
+        f[0] = CMD_SEND_STATUS_REQ;
+        memcpy(f + 1, c->req.key, PUB_KEY);
+        n = 1U + PUB_KEY;
+    }
+    if (!send(c, f, n, KIND_REQUEST))
+        return false;
+    c->req.stage = REQ_STATUS_SENT;
+    return true;
+}
+
+/* RESP_SENT of a login or a request: the node's answer comes later. */
+static void req_sent(meshcore_companion_t *c, const uint8_t *f, size_t n, bool login)
+{
+    if (f[0] != RESP_SENT || n < 10) {
+        bool unknown = f[0] == RESP_ERR && n >= 2 && f[1] == 2; /* ERR_CODE_NOT_FOUND */
+        req_end(c, NULL, unknown ? MESHCORE_STATUS_FAIL_NOT_CONTACT : MESHCORE_STATUS_FAIL_NO_ANSWER);
+        return;
+    }
+    uint32_t wait = le32(f + 6);
+    if (wait < MESHCORE_COMPANION_REQ_MIN_MS)
+        wait = MESHCORE_COMPANION_REQ_MIN_MS;
+    if (wait > MESHCORE_COMPANION_REQ_MAX_MS)
+        wait = MESHCORE_COMPANION_REQ_MAX_MS;
+    c->req.deadline_ms = c->now_ms + wait + MESHCORE_COMPANION_ACK_MARGIN_MS;
+    c->req.stage = login ? REQ_LOGIN_WAIT : REQ_STATUS_WAIT;
+    logf_(c, "MeshCore: %s %02X%02X%02X sent (%s), answer awaited within %u s",
+          login ? (c->req.room ? "room login to" : "guest login to") : "request to", c->req.key[0], c->req.key[1],
+          c->req.key[2], f[1] ? "flood" : "direct", (unsigned)((wait + MESHCORE_COMPANION_ACK_MARGIN_MS) / 1000U));
+}
+
+static bool req_from(const meshcore_companion_t *c, const uint8_t *f, size_t n)
+{
+    return n >= 8 && memcmp(f + 2, c->req.key, MESHCORE_MODEL_KEY_PREFIX) == 0;
+}
+
+static void login_push(meshcore_companion_t *c, const uint8_t *f, size_t n, bool success)
+{
+    if ((c->req.stage != REQ_LOGIN_SENT && c->req.stage != REQ_LOGIN_WAIT) || !req_from(c, f, n))
+        return;
+    if (!success) {
+        req_end(c, NULL, MESHCORE_STATUS_FAIL_LOGIN_REFUSED);
+        return;
+    }
+    set_logged(c, c->req.key, true);
+    if (c->req.room)
+        req_end(c, NULL, MESHCORE_STATUS_FAIL_NONE);
+    else
+        c->req.stage = REQ_STATUS_DUE; /* sent by take_action once the link is free */
+}
+
+/* Cayenne LPP (big-endian): the values CORE5 shows; stops at an unknown type. */
+static void lpp_decode(const uint8_t *d, size_t n, meshcore_node_status_t *st)
+{
+    size_t i = 0;
+    while (i + 2U <= n) {
+        uint8_t type = d[i + 1];
+        const uint8_t *v = d + i + 2;
+        size_t size;
+        switch (type) {
+        case 0: case 1: case 102: case 104: case 120: case 142: size = 1; break;
+        case 2: case 3: case 101: case 103: case 115: case 116: case 117: case 121: case 125: case 128: case 132:
+            size = 2;
+            break;
+        case 135: size = 3; break;
+        case 100: case 118: case 130: case 131: case 133: size = 4; break;
+        case 113: case 134: size = 6; break;
+        case 136: size = 9; break;
+        default: return;
+        }
+        if (i + 2U + size > n)
+            return;
+        uint16_t u = size >= 2 ? (uint16_t)((uint16_t)v[0] << 8 | v[1]) : v[0];
+        if (type == 103 && !st->has_temperature) {
+            st->has_temperature = true;
+            st->temperature_tenth_c = (int16_t)u;
+        } else if (type == 104 && !st->has_humidity) {
+            st->has_humidity = true;
+            st->humidity_tenth_percent = (uint16_t)(v[0] * 5U); /* 0.5 % steps */
+        } else if (type == 115 && !st->has_pressure) {
+            st->has_pressure = true;
+            st->pressure_tenth_hpa = u;
+        } else if (type == 116 && !st->has_voltage) {
+            st->has_voltage = true;
+            st->voltage_mv = (uint16_t)(u * 10U); /* 0.01 V steps */
+        }
+        i += 2U + size;
+    }
+}
+
+/* PUSH_CODE_STATUS_RESPONSE / TELEMETRY_RESPONSE: [code, 0, key prefix (6), data]. */
+static void answer_push(meshcore_companion_t *c, const uint8_t *f, size_t n, bool telemetry)
+{
+    if ((c->req.stage != REQ_STATUS_SENT && c->req.stage != REQ_STATUS_WAIT) || !req_from(c, f, n))
+        return;
+    meshcore_node_status_t st;
+    memset(&st, 0, sizeof(st));
+    const uint8_t *d = f + 8;
+    size_t len = n - 8;
+    if (telemetry) {
+        st.type = MESHCORE_NODE_SENSOR;
+        lpp_decode(d, len, &st);
+    } else {
+        if (len < 24) { /* RepeaterStats: at least up to total_up_time_secs */
+            req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_ANSWER);
+            return;
+        }
+        st.type = MESHCORE_NODE_REPEATER;
+        st.battery_mv = le16(d);
+        st.noise_floor_dbm = (int16_t)le16(d + 4);
+        st.packets_received = le32(d + 8);
+        st.packets_sent = le32(d + 12);
+        st.airtime_s = le32(d + 16);
+        st.uptime_s = le32(d + 20);
+    }
+    req_end(c, &st, MESHCORE_STATUS_FAIL_NONE);
+}
+
 static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
 {
     uint8_t code = f[0];
@@ -845,6 +1056,10 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
     case KIND_REMOVE:
         meshcore_model_remove_result(m, ok);
         break;
+    case KIND_LOGIN:
+    case KIND_REQUEST:
+        req_sent(c, f, n, kind == KIND_LOGIN);
+        break;
     case KIND_PURGE:
         c->purge_failed = c->purge_failed || !ok;
         if (ok)
@@ -892,6 +1107,14 @@ static void frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         return;
     case PUSH_LOG_RX_DATA:
         rx_log_frame(c, f, n);
+        return;
+    case PUSH_LOGIN_SUCCESS:
+    case PUSH_LOGIN_FAIL:
+        login_push(c, f, n, code == PUSH_LOGIN_SUCCESS);
+        return;
+    case PUSH_STATUS_RESPONSE:
+    case PUSH_TELEMETRY_RESPONSE:
+        answer_push(c, f, n, code == PUSH_TELEMETRY_RESPONSE);
         return;
     default:
         if (code >= 0x80)
@@ -1190,16 +1413,41 @@ static void take_action(meshcore_companion_t *c)
             meshcore_model_purge_result(m, false);
         return;
     }
-    /* Not written yet: refused now rather than left waiting. */
-    if (meshcore_model_take_status(m, NULL, NULL)) {
-        logf_(c, "MeshCore: status / telemetry requests are not supported yet");
-        meshcore_model_status_result(m, NULL, c->now_ms);
+    if (c->req.stage == REQ_STATUS_DUE) { /* logged in: the request itself */
+        if (!send_request(c))
+            req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_ANSWER);
         return;
     }
-    if (meshcore_model_take_login(m, NULL, NULL)) {
-        logf_(c, "MeshCore: room login is not supported yet");
-        meshcore_model_login_result(m, false);
-        return;
+    if (c->req.stage == REQ_NONE) { /* one request to a node at a time */
+        uint8_t prefix[MESHCORE_MODEL_KEY_PREFIX];
+        meshcore_node_type_t type = MESHCORE_NODE_UNKNOWN;
+        if (meshcore_model_take_status(m, prefix, &type)) {
+            const uint8_t *full = full_key(c, prefix);
+            c->req.room = false;
+            c->req.type = type;
+            if (full == NULL) { /* heard, but not one of the radio's contacts */
+                memcpy(c->req.key, prefix, MESHCORE_MODEL_KEY_PREFIX);
+                req_end(c, NULL, MESHCORE_STATUS_FAIL_NOT_CONTACT);
+                return;
+            }
+            memcpy(c->req.key, full, PUB_KEY);
+            if (!(is_logged(c, prefix) ? send_request(c) : send_login(c, "")))
+                req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_ANSWER);
+            return;
+        }
+        char password[MESHCORE_MODEL_PASSWORD_SIZE];
+        if (meshcore_model_take_login(m, prefix, password)) {
+            const uint8_t *full = full_key(c, prefix);
+            c->req.room = true;
+            c->req.type = MESHCORE_NODE_ROOM;
+            memcpy(c->req.key, full != NULL ? full : prefix, full != NULL ? PUB_KEY : MESHCORE_MODEL_KEY_PREFIX);
+            if (full == NULL)
+                req_end(c, NULL, MESHCORE_STATUS_FAIL_NOT_CONTACT);
+            else if (!send_login(c, password))
+                req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_ANSWER);
+            meshcore_keys_wipe(password, sizeof(password));
+            return;
+        }
     }
     if (due(c->now_ms, c->keepalive_ms)) {
         c->keepalive_ms = c->now_ms + MESHCORE_COMPANION_KEEPALIVE_MS;
@@ -1231,7 +1479,7 @@ static void refuse_actions(meshcore_companion_t *c)
     if (meshcore_model_take_purge(m, NULL, 0, NULL))
         meshcore_model_purge_result(m, false);
     if (meshcore_model_take_status(m, NULL, NULL))
-        meshcore_model_status_result(m, NULL, c->now_ms);
+        meshcore_model_status_failed(m, MESHCORE_STATUS_FAIL_NO_RADIO);
     if (meshcore_model_take_login(m, NULL, NULL))
         meshcore_model_login_result(m, false);
     /* The auto-add setting stays queued: it is sent once the radio is back. */
@@ -1251,6 +1499,9 @@ void meshcore_companion_tick(meshcore_companion_t *c, uint32_t now_ms)
             meshcore_companion_start(c, now_ms);
         return;
     }
+    if (c->state == MESHCORE_COMPANION_READY && (c->req.stage == REQ_LOGIN_WAIT || c->req.stage == REQ_STATUS_WAIT) &&
+        due(now_ms, c->req.deadline_ms))
+        req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_ANSWER); /* the node never answered */
     if (c->pending != 0 && due(now_ms, c->pending_ms + MESHCORE_COMPANION_REPLY_MS)) {
         if (c->state == MESHCORE_COMPANION_STARTING && c->step == STEP_CHANNELS) {
             ++c->channel_next; /* a slot without answer: go on */

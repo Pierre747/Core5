@@ -276,6 +276,24 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.12
+
+- **Statut d'un répéteur, mesures d'un capteur, connexion à une room** :
+  jusqu'ici ces demandes n'étaient pas branchées vers la radio (refus
+  immédiat, « pas de réponse du nœud »). Un répéteur ou un capteur MeshCore
+  ne répond qu'aux clients de sa liste d'accès : CORE5 ouvre d'abord une
+  session invité (CMD_SEND_LOGIN, mot de passe vide, accepté quand le mot de
+  passe invité du nœud est vide, son réglage par défaut), puis envoie
+  CMD_SEND_STATUS_REQ (RepeaterStats : batterie, bruit, paquets, temps
+  d'antenne, durée de fonctionnement) ou CMD_SEND_TELEMETRY_REQ (Cayenne
+  LPP : tension, température, humidité, pression). La session est gardée
+  pour les demandes suivantes. Délai d'attente : l'estimation de la radio,
+  entre 4 et 30 s, plus 3 s. La connexion à une room envoie le mot de passe
+  saisi.
+- **Raison précise d'un échec** dans la fiche du nœud : pas de réponse dans
+  le délai, connexion invité refusée (mot de passe demandé), nœud absent des
+  contacts de la radio, module radio absent.
+
 ## Depuis la 0.6.11
 
 - **La carte ne s'arrête plus de charger** (journal 0.6.10) : la mémoire

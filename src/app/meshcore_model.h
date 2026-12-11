@@ -210,6 +210,15 @@ typedef struct {
  * costs more airtime. */
 typedef enum { MESHCORE_ADVERT_ZERO_HOP, MESHCORE_ADVERT_FLOOD } meshcore_advert_scope_t;
 
+/* Why the last status / telemetry request failed (0.6.12). */
+typedef enum {
+    MESHCORE_STATUS_FAIL_NONE,
+    MESHCORE_STATUS_FAIL_NO_ANSWER,     /* sent, no answer in time (out of range) */
+    MESHCORE_STATUS_FAIL_LOGIN_REFUSED, /* the node refused the guest login (it has a guest password) */
+    MESHCORE_STATUS_FAIL_NOT_CONTACT,   /* not in the radio's contacts (heard but not added) */
+    MESHCORE_STATUS_FAIL_NO_RADIO       /* no radio module */
+} meshcore_status_failure_t;
+
 /* Life of a user action (advert, discovery). */
 typedef enum {
     MESHCORE_ACTION_IDLE,    /* nothing asked, or the last request succeeded */
@@ -298,6 +307,7 @@ struct meshcore_model {
     uint8_t status_key[MESHCORE_MODEL_KEY_PREFIX];
     meshcore_node_status_t status;          /* last answer */
     bool has_status;
+    meshcore_status_failure_t status_failure; /* why the last request failed */
     meshcore_action_state_t login_state;   /* login to a room */
     uint8_t login_key[MESHCORE_MODEL_KEY_PREFIX];
     char login_password[MESHCORE_MODEL_PASSWORD_SIZE];
@@ -456,6 +466,10 @@ bool meshcore_model_take_status(meshcore_model_t *model, uint8_t key[MESHCORE_MO
                                 meshcore_node_type_t *type);
 bool meshcore_model_status_result(meshcore_model_t *model, const meshcore_node_status_t *status, uint32_t now_ms);
 meshcore_action_state_t meshcore_model_status_state(const meshcore_model_t *model);
+/* Provider: the running request failed for this reason (status_result with
+ * NULL means MESHCORE_STATUS_FAIL_NO_ANSWER). */
+bool meshcore_model_status_failed(meshcore_model_t *model, meshcore_status_failure_t reason);
+meshcore_status_failure_t meshcore_model_status_failure(const meshcore_model_t *model);
 /* Last answer of that node, NULL if none. */
 const meshcore_node_status_t *meshcore_model_node_status(const meshcore_model_t *model,
                                                          const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);

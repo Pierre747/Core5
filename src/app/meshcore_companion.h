@@ -35,6 +35,9 @@
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
 #define MESHCORE_COMPANION_MAX_KEYS 64U     /* full keys kept for removals */
 #define MESHCORE_COMPANION_MAX_ACKS 8U
+#define MESHCORE_COMPANION_MAX_LOGINS 8U         /* nodes logged in this session */
+#define MESHCORE_COMPANION_REQ_MIN_MS 4000U      /* wait at least, whatever the radio estimates */
+#define MESHCORE_COMPANION_REQ_MAX_MS 30000U     /* ... and at most */
 #define MESHCORE_COMPANION_MAX_RELAYS 4U         /* channel messages whose relays are looked for */
 #define MESHCORE_COMPANION_RELAY_WINDOW_MS 120000U /* relays counted this long after the send */
 #define MESHCORE_COMPANION_PROTOCOL 3U      /* version asked in DEVICE_QUERY */
@@ -124,6 +127,18 @@ typedef struct {
     } relays[MESHCORE_COMPANION_MAX_RELAYS];
     size_t relay_next;
     uint32_t rx_log_frames, relays_heard; /* diagnostics */
+    /* Requests to a node (0.6.12): a repeater or a sensor answers only a
+     * client in its access list, so a guest login (empty password) comes
+     * first; a room login is the same exchange with the user's password. */
+    struct {
+        uint8_t stage; /* REQ_* in meshcore_companion.c */
+        uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+        meshcore_node_type_t type;
+        bool room;     /* a room login asked by the user, not a status */
+        uint32_t deadline_ms;
+    } req;
+    uint8_t logged[MESHCORE_COMPANION_MAX_LOGINS][MESHCORE_MODEL_KEY_PREFIX]; /* guest sessions open */
+    size_t logged_next;
 } meshcore_companion_t;
 
 /* model must outlive the companion; write sends bytes to the radio. */

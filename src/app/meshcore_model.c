@@ -1344,6 +1344,7 @@ bool meshcore_model_request_status(meshcore_model_t *m, const uint8_t key[MESHCO
         return false;
     memcpy(m->status_key, key, sizeof(m->status_key));
     m->status_state = MESHCORE_ACTION_QUEUED;
+    m->status_failure = MESHCORE_STATUS_FAIL_NONE;
     notify(m);
     return true;
 }
@@ -1373,8 +1374,23 @@ bool meshcore_model_status_result(meshcore_model_t *m, const meshcore_node_statu
         m->has_status = true;
     }
     m->status_state = status != NULL ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    m->status_failure = status != NULL ? MESHCORE_STATUS_FAIL_NONE : MESHCORE_STATUS_FAIL_NO_ANSWER;
     notify(m);
     return true;
+}
+
+bool meshcore_model_status_failed(meshcore_model_t *m, meshcore_status_failure_t reason)
+{
+    if (!meshcore_model_status_result(m, NULL, 0))
+        return false;
+    m->status_failure = reason == MESHCORE_STATUS_FAIL_NONE ? MESHCORE_STATUS_FAIL_NO_ANSWER : reason;
+    notify(m);
+    return true;
+}
+
+meshcore_status_failure_t meshcore_model_status_failure(const meshcore_model_t *m)
+{
+    return m ? m->status_failure : MESHCORE_STATUS_FAIL_NONE;
 }
 
 meshcore_action_state_t meshcore_model_status_state(const meshcore_model_t *m)

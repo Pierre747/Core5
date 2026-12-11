@@ -41,6 +41,8 @@ typedef struct {
     uint32_t time;
     uint32_t next_ack;
     bool time_set;
+    bool node_silent;   /* requests to nodes go out, nothing comes back */
+    bool login_refused; /* nodes refuse the login */
 } radio_t;
 
 static radio_t radio;
@@ -299,6 +301,58 @@ static void handle(const uint8_t *f, size_t n)
     case 3:  /* SEND_CHANNEL_TXT_MSG */
         ok();
         return;
+    case 26: /* SEND_LOGIN */
+    case 27: /* SEND_STATUS_REQ */
+    case 39: { /* SEND_TELEMETRY_REQ */
+        const uint8_t *key = f + (f[0] == 39 ? 4 : 1);
+        size_t k = 0;
+        while (k < radio.contact_count && memcmp(radio.contacts[k].key, key, 32) != 0)
+            ++k;
+        if (n < (f[0] == 39 ? 36U : 33U) || k == radio.contact_count) {
+            err(2); /* ERR_CODE_NOT_FOUND */
+            return;
+        }
+        o[0] = 6;
+        o[1] = 0;
+        memcpy(o + 2, key, 4);
+        put32(o + 6, 2000);
+        reply(o, 10);
+        if (radio.node_silent)
+            return;
+        uint8_t push[80];
+        size_t m = 0;
+        if (f[0] == 26) {
+            push[m++] = radio.login_refused ? 0x86 : 0x85;
+            push[m++] = 0;
+            memcpy(push + m, key, 6);
+            m += 6;
+            if (!radio.login_refused) {
+                memset(push + m, 0, 6);
+                m += 6;
+            }
+        } else if (f[0] == 27) {
+            push[m++] = 0x87;
+            push[m++] = 0;
+            memcpy(push + m, key, 6);
+            m += 6;
+            uint8_t st[56] = {0};
+            st[0] = 4120 & 0xFF, st[1] = 4120 >> 8;                 /* battery mV */
+            st[4] = (uint8_t)(-112 & 0xFF), st[5] = 0xFF;          /* noise floor -112 */
+            put32(st + 8, 1234), put32(st + 12, 567), put32(st + 16, 3600), put32(st + 20, 3 * 86400);
+            memcpy(push + m, st, sizeof(st));
+            m += sizeof(st);
+        } else {
+            static const uint8_t lpp[] = {1, 116, 0x01, 0x9A, 2, 103, 0x00, 0xE6, 3, 104, 97, 4, 115, 0x27, 0x9C};
+            push[m++] = 0x8B;
+            push[m++] = 0;
+            memcpy(push + m, key, 6);
+            m += 6;
+            memcpy(push + m, lpp, sizeof(lpp));
+            m += sizeof(lpp);
+        }
+        reply(push, m);
+        return;
+    }
     case 2: /* SEND_TXT_MSG */
         o[0] = 6;
         o[1] = 0;
@@ -612,11 +666,11 @@ static void test_actions(void)
     CHECK(radio.commands[15] == 1 && memcmp(radio.last_cmd + 1, radio.contacts[2].key, 32) == 0);
     CHECK(meshcore_model_remove_state(&model) == MESHCORE_ACTION_IDLE);
 
-    /* Not written yet: refused at once. */
+    /* Status of a repeater: answered since 0.6.12 (details in test_node_requests). */
     const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
     CHECK(meshcore_model_request_status(&model, relay->key));
-    run(20, 0);
-    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_FAILED);
+    run(200, 0);
+    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_IDLE);
 }
 
 static void test_no_radio(void)
@@ -716,6 +770,82 @@ static void test_clean_text(void)
     CHECK(meshcore_companion_encode((const uint8_t *)"x", 1, enc, 3) == 0);
 }
 
+/* 0.6.12: status of a repeater, telemetry of a sensor, room login: a guest
+ * login first (repeaters answer only clients in their access list). */
+static void test_node_requests(void)
+{
+    setup_radio();
+    contact_t sensor = {{0}, 4, "Capteur Serre", 0, 0, 1797000000U - 300};
+    for (int k = 0; k < 32; ++k)
+        sensor.key[k] = (uint8_t)(0xA0 + k);
+    radio.contacts[3] = sensor;
+    radio.contact_count = 4;
+    start(0);
+    const uint8_t *relay = radio.contacts[0].key;
+    CHECK(meshcore_model_find_node(&model, relay) != NULL);
+    /* First request: guest login (empty password), then the status. */
+    CHECK(meshcore_model_request_status(&model, relay));
+    run(200, 0);
+    CHECK(radio.commands[26] == 1 && radio.commands[27] == 1);
+    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_IDLE);
+    const meshcore_node_status_t *st = meshcore_model_node_status(&model, relay);
+    CHECK(st != NULL && st->battery_mv == 4120 && st->noise_floor_dbm == -112 && st->packets_received == 1234 &&
+          st->packets_sent == 567 && st->airtime_s == 3600 && st->uptime_s == 3 * 86400);
+    /* Second: the session is kept, straight to the status. */
+    CHECK(meshcore_model_request_status(&model, relay));
+    run(200, 0);
+    CHECK(radio.commands[26] == 1 && radio.commands[27] == 2 &&
+          meshcore_model_status_state(&model) == MESHCORE_ACTION_IDLE);
+    /* The node does not answer: failure after its estimate plus margin, not at once. */
+    radio.node_silent = true;
+    CHECK(meshcore_model_request_status(&model, relay));
+    run(1000, 0);
+    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_RUNNING);
+    run(MESHCORE_COMPANION_REQ_MIN_MS + MESHCORE_COMPANION_ACK_MARGIN_MS, 0);
+    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_FAILED &&
+          meshcore_model_status_failure(&model) == MESHCORE_STATUS_FAIL_NO_ANSWER);
+    /* No answer forgets the session: next time a login again, here refused. */
+    radio.node_silent = false;
+    radio.login_refused = true;
+    CHECK(meshcore_model_request_status(&model, relay));
+    run(200, 0);
+    CHECK(radio.commands[26] == 2 && radio.commands[27] == 3);
+    CHECK(meshcore_model_status_state(&model) == MESHCORE_ACTION_FAILED &&
+          meshcore_model_status_failure(&model) == MESHCORE_STATUS_FAIL_LOGIN_REFUSED);
+    radio.login_refused = false;
+    /* Sensor: login, telemetry (Cayenne LPP). */
+    const uint8_t *serre = radio.contacts[3].key;
+    CHECK(meshcore_model_request_status(&model, serre));
+    run(200, 0);
+    CHECK(radio.commands[39] == 1 && radio.last_len == 36);
+    st = meshcore_model_node_status(&model, serre);
+    CHECK(st != NULL && st->has_voltage && st->voltage_mv == 4100 && st->has_temperature &&
+          st->temperature_tenth_c == 230 && st->has_humidity && st->humidity_tenth_percent == 485 &&
+          st->has_pressure && st->pressure_tenth_hpa == 10140);
+    /* Heard but not in the radio's contacts: said so, nothing sent. */
+    meshcore_node_t stranger;
+    memset(&stranger, 0, sizeof(stranger));
+    stranger.key[0] = 0xEE;
+    stranger.type = MESHCORE_NODE_REPEATER;
+    snprintf(stranger.name, sizeof(stranger.name), "Relais inconnu");
+    stranger.last_heard_ms = clock_ms;
+    CHECK(meshcore_model_heard_node(&model, &stranger));
+    unsigned int logins = radio.commands[26];
+    CHECK(meshcore_model_request_status(&model, stranger.key));
+    run(100, 0);
+    CHECK(radio.commands[26] == logins && meshcore_model_status_state(&model) == MESHCORE_ACTION_FAILED &&
+          meshcore_model_status_failure(&model) == MESHCORE_STATUS_FAIL_NOT_CONTACT);
+    /* Room: login with the user's password, the conversation is logged in. */
+    size_t room = 0;
+    const meshcore_node_t *salon = meshcore_model_find_node(&model, radio.contacts[2].key);
+    CHECK(salon != NULL && meshcore_model_contact_conversation(&model, salon, &room));
+    CHECK(meshcore_model_request_login(&model, room, "secret"));
+    run(200, 0);
+    CHECK(radio.commands[26] == logins + 1 && radio.last_len == 33 + 6 && memcmp(radio.last_cmd + 33, "secret", 6) == 0);
+    CHECK(meshcore_model_login_state(&model) == MESHCORE_ACTION_IDLE && meshcore_model_conversation(&model, room)->logged_in);
+    CHECK(logged("request to 101112: answer received"));
+}
+
 int main(void)
 {
     test_clean_text();
@@ -723,6 +853,7 @@ int main(void)
     test_startup(1); /* every frame split byte by byte */
     test_startup(7);
     test_actions();
+    test_node_requests();
     test_no_radio();
     test_lost_after_ready();
     test_garbage();

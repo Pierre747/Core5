@@ -353,7 +353,18 @@ void meshcore_node_sheet_update(lv_obj_t *sheet)
             set_status(s, NULL, false);
         } else if (st == MESHCORE_ACTION_FAILED) {
             s->waiting = false;
-            set_status(s, "Pas de réponse du nœud : hors de portée, ou module radio absent.", true);
+            static const char *const why[] = {
+                [MESHCORE_STATUS_FAIL_NONE] = "Pas de réponse du nœud.",
+                [MESHCORE_STATUS_FAIL_NO_ANSWER] = "Pas de réponse du nœud dans le délai : hors de portée, ou "
+                                                   "message perdu. Réessaie.",
+                [MESHCORE_STATUS_FAIL_LOGIN_REFUSED] = "Le nœud refuse la connexion invité : il demande un mot de "
+                                                       "passe.",
+                [MESHCORE_STATUS_FAIL_NOT_CONTACT] = "Ce nœud n'est pas dans les contacts de la radio : ajoute-le "
+                                                     "d'abord.",
+                [MESHCORE_STATUS_FAIL_NO_RADIO] = "Module radio absent.",
+            };
+            meshcore_status_failure_t f = meshcore_model_status_failure(s->model);
+            set_status(s, why[f <= MESHCORE_STATUS_FAIL_NO_RADIO ? f : MESHCORE_STATUS_FAIL_NONE], true);
         }
     }
     fill(s);
