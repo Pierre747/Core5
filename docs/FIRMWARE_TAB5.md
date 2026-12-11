@@ -276,6 +276,18 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.8.3
+
+- **RECHERCHER dit pourquoi il ne peut pas vérifier** : il répondait « Pas
+  d'accès Internet » aussi quand le Wi-Fi marchait mais que le mode Hors
+  ligne (réglages rapides des Options, « aucune requête Internet ») était
+  actif. Il distingue maintenant : Hors ligne actif, Wi-Fi non connecté,
+  Internet qui ne répond pas, vérification d'Internet en cours. Le journal
+  série note chaque demande et la réponse de GitHub (code HTTP).
+- **Mémoire interne** : la liste des nœuds déjà annoncés (0.8.2) prenait
+  11 Ko de RAM interne en tampons fixes ; ils sont maintenant pris le temps
+  de lire ou d'écrire le fichier, dans la PSRAM.
+
 ## Depuis la 0.8.2
 
 - **Écran de veille** (modèle A « Horloge », choisi par Pierre) : à la mise en

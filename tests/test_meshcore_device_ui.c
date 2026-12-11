@@ -930,13 +930,24 @@ static void test_update(void)
     CHECK(find_text(holder, "Version installée : CORE5 " MESHCORE_CORE5_VERSION) != NULL);
     /* RECHERCHER shown again (0.8.1); the automatic check, not built yet, hidden. */
     CHECK(shown(u.check) && shown(u.beta) && !shown(u.auto_check));
-    /* No Internet: said at once. */
+    /* No Internet: said at once, with the reason (no Wi-Fi here). */
     meshcore_map_set_network(false);
     click(u.check);
     CHECK(meshcore_device_settings_snapshot(holder, &u) &&
-          strcmp(u.update_status, "Pas d’accès Internet : vérification impossible pour l’instant.") == 0);
-    /* Online: GitHub's answer read. Nothing published yet. */
+          strcmp(u.update_status, "Wi-Fi non connecté : vérification impossible pour l’instant.") == 0);
+    /* Hors ligne on (quick setting): no request, and said so (0.8.3: it
+     * read "Pas d'accès Internet" with the Wi-Fi working). */
     meshcore_map_set_network(true);
+    meshcore_map_config_t offline = *meshcore_map_config();
+    offline.offline_only = true;
+    meshcore_map_set_config(&offline);
+    click(u.check);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) &&
+          strncmp(u.update_status, "Mode Hors ligne actif", strlen("Mode Hors ligne actif")) == 0 &&
+          !lv_obj_has_state(u.check, LV_STATE_DISABLED));
+    offline.offline_only = false;
+    meshcore_map_set_config(&offline);
+    /* Online: GitHub's answer read. Nothing published yet. */
     release_answer = "[]";
     click(u.check);
     CHECK(meshcore_device_settings_snapshot(holder, &u) &&

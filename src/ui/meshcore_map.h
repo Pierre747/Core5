@@ -110,6 +110,8 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport);
 bool meshcore_map_network_real(void);
 /* Internet reachable and strict offline mode off. */
 bool meshcore_map_online(void);
+/* Internet reachable (the Wi-Fi check), whatever the Hors ligne setting. */
+bool meshcore_map_network(void);
 /* Real check of a key (asynchronous); false without transport or offline. */
 bool meshcore_map_check_key(meshcore_key_id_t id);
 /* A key was saved or erased: the downloader takes the new one. */

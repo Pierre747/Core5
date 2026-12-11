@@ -2,8 +2,10 @@
 #include "app/meshcore_backup.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_storage.h"
+#include "app/meshcore_trace.h"
 #include "app/meshcore_update.h"
 #include "app/meshcore_version.h"
+#include "meshcore_connectivity.h"
 #include "meshcore_device.h"
 #include "meshcore_form.h"
 #include "meshcore_map.h"
@@ -777,6 +779,7 @@ static void refresh_update(holder_t *h)
             if (now > 1600000000 && localtime_r(&now, &local) != NULL)
                 snprintf(clock, sizeof(clock), " (vérifié à %02d:%02d)", local.tm_hour, local.tm_min);
             result_text(&r, line, sizeof(line) - sizeof(clock));
+            meshcore_notice("mise à jour", "réponse de GitHub : HTTP %d, %s", r.http_status, line);
             strncat(line, clock, sizeof(line) - strlen(line) - 1);
             meshcore_form_set(h->update_status, line);
         }
@@ -790,9 +793,27 @@ static void update_clicked(lv_event_t *e)
     holder_t *h = lv_event_get_user_data(e);
     if (h->checking)
         return;
-    if (!updates_ready || !meshcore_map_online()) {
-        meshcore_form_set(h->update_status, updates_ready ? "Pas d’accès Internet : vérification impossible pour l’instant."
-                                                          : "Pas de connexion réseau sur cet appareil.");
+    /* Why not, said precisely (0.8.3: "Pas d'accès Internet" while the
+     * Wi-Fi worked: Hors ligne was on, or the check had not answered yet). */
+    const char *why = NULL;
+    const meshcore_wifi_t *wifi = meshcore_connectivity_wifi();
+    const meshcore_wifi_status_t *ws = wifi != NULL ? meshcore_wifi_status(wifi) : NULL;
+    if (!updates_ready)
+        why = "Pas de connexion réseau sur cet appareil.";
+    else if (meshcore_map_config()->offline_only)
+        why = "Mode Hors ligne actif (réglages rapides des Options) : aucune requête Internet. Désactive-le pour "
+              "vérifier.";
+    else if (!meshcore_map_network())
+        why = ws == NULL || ws->link != MESHCORE_WIFI_LINK_CONNECTED
+                  ? "Wi-Fi non connecté : vérification impossible pour l’instant."
+              : ws->internet == MESHCORE_INTERNET_NONE
+                  ? "Wi-Fi connecté, mais Internet ne répond pas (dernier test) : réessaie dans un instant."
+                  : "Accès Internet en cours de vérification : réessaie dans quelques secondes.";
+    meshcore_notice("mise à jour", "RECHERCHER : %s (Internet %s, Hors ligne %s, Wi-Fi %s)", why ? "refusé" : "lancé",
+                   meshcore_map_network() ? "oui" : "non", meshcore_map_config()->offline_only ? "oui" : "non",
+                   ws == NULL ? "absent" : ws->link == MESHCORE_WIFI_LINK_CONNECTED ? "connecté" : "non connecté");
+    if (why != NULL) {
+        meshcore_form_set(h->update_status, why);
         return;
     }
     if (!meshcore_update_check_start(&updates, meshcore_device_prefs()->update_beta)) {

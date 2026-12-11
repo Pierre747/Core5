@@ -1825,6 +1825,7 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
 
 bool meshcore_map_network_real(void) { return shared.fetcher != NULL && shared.transport_real; }
 bool meshcore_map_online(void) { ensure_config(); return shared.network && !shared.config.offline_only; }
+bool meshcore_map_network(void) { return shared.network; }
 
 bool meshcore_map_check_key(meshcore_key_id_t id)
 {
