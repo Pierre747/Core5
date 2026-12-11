@@ -389,9 +389,13 @@ esp_err_t tab5_board_display(esp_lcd_panel_handle_t *panel)
      * keep the default priority 0. */
     axi_icm_ll_set_dw_gdma_qos_arbiter_prio(0, 0, 15);
     axi_icm_ll_set_dw_gdma_qos_arbiter_prio(1, 0, 15);
-    /* Then the PPA and DMA2D, which write the frame buffer, before the CPU
-     * caches (0.5.3 lost one PPA transfer with DMA2D left at 0). */
-    axi_icm_ll_set_dma2d_qos_arbiter_prio(8, 8);
+    /* DMA2D (PPA) stays at the default 0, written explicitly because a
+     * software reset keeps these registers. 0.6.0 raised it to 8: with the
+     * screen at 15 the CPU caches came last, their reads timed out and the
+     * Tab5 crashed within seconds (instruction and load access faults on
+     * valid flash, ROM and PSRAM addresses). A lost PPA transfer is handled
+     * by tab5_display.c (CPU rotation, PPA tried again). */
+    axi_icm_ll_set_dma2d_qos_arbiter_prio(0, 0);
     ESP_LOGI(TAG, "panel %dx%d ready", TAB5_PANEL_WIDTH, TAB5_PANEL_HEIGHT);
     return ESP_OK;
 }

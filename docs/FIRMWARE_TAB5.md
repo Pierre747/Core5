@@ -229,5 +229,9 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   5 et 30 m). Deux sauts isolés sont ignorés, trois de suite valent un
   déplacement.
 - **Rotation de l'écran** : après un transfert PPA perdu, la rotation passe au
-  processeur puis le PPA est réessayé toutes les 15 s, 3 fois au plus. Le
-  DMA2D reçoit la priorité 8 sur le bus AXI.
+  processeur puis le PPA est réessayé toutes les 15 s, 3 fois au plus.
+- **0.6.1** : la priorité AXI 8 donnée au DMA2D en 0.6.0 faisait planter la
+  Tab5 en quelques secondes (les caches du processeur, servis en dernier,
+  dépassaient leur délai : « access fault » sur des adresses valides). Le
+  DMA2D est remis à 0, écrit explicitement car un reset logiciel garde ces
+  registres. Seul l'écran (DW-GDMA, lecture) garde la priorité 15.
