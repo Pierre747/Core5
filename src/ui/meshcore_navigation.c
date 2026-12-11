@@ -126,6 +126,7 @@ static void refresh_pages(navigation_t *s, const meshcore_model_t *model)
     meshcore_contacts_update(s->contacts);
     meshcore_settings_update(s->settings);
     meshcore_notify_update(s->notify);
+    meshcore_map_update(s->map);
 }
 static void deferred_refresh(lv_timer_t *t)
 {
@@ -281,6 +282,7 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     meshcore_settings_bind_model(s->settings, model);
     meshcore_home_bind_model(s->pages[MESHCORE_TAB_HOME], model);
     meshcore_notify_bind_model(s->notify, model);
+    meshcore_map_bind_model(s->map, model);
     return true;
 }
 

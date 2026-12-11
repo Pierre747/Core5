@@ -46,7 +46,7 @@ static void watch(lv_obj_t *object)
  * to three characters, always back to the real text. */
 static void check_subtitle(lv_obj_t *parent)
 {
-    static const char *const text = "MESH COMMUNICATION // SIMULATION // NO DEVICE CONNECTED";
+    static const char *const text = "MESH COMMUNICATION // CHANNELS // DIRECT MESSAGES";
     lv_obj_t *w = meshcore_workspace_create(parent, 1);
     CHECK(w);
     meshcore_workspace_set_active(w, true);
@@ -138,7 +138,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     watch(lv_obj_get_parent(find_text(w, "SF")));
     watch(lv_obj_get_parent(find_text(w, "CR")));
     watch(lv_obj_get_parent(find_text(w, "BW")));
-    lv_obj_t *line = find_text(w, "LIVE NETWORK TELEMETRY // INTERFACE PROTOTYPE // NOT REAL RADIO DATA");
+    lv_obj_t *line = find_text(w, "LIVE NETWORK TELEMETRY // MESHCORE RADIO // UNIT C6L");
     CHECK(line != NULL);
     lv_obj_get_coords(line, &subtitle);
     /* LVGL invalidates a label with a small margin for glyph overhang. */

@@ -21,6 +21,7 @@
 #include "lvgl/lvgl.h"
 #include "app/meshcore_basemap.h"
 #include "app/meshcore_geo.h"
+#include "app/meshcore_model.h"
 #include "app/meshcore_http.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_map_config.h"
@@ -35,6 +36,11 @@ void meshcore_map_set_storage(const char *root);
 /* Turns the workspace into a backdrop page and fills it; the handle is the
  * map, child of the workspace body. NULL on failure. */
 lv_obj_t *meshcore_map_create(lv_obj_t *workspace);
+/* MeshCore nodes with an advertised position (contacts and nodes heard),
+ * drawn over the tiles; a touch on one opens its card. NULL: none. */
+void meshcore_map_bind_model(lv_obj_t *map, meshcore_model_t *model);
+/* The model changed: redrawn when the nodes did (cheap otherwise). */
+void meshcore_map_update(lv_obj_t *map);
 /* Centre and zoom (MESHCORE_GEO_MIN_ZOOM..MESHCORE_GEO_MAX_ZOOM, clamped);
  * label names the place in the status line ("" for none). */
 bool meshcore_map_set_view(lv_obj_t *map, meshcore_geo_point_t centre, unsigned int zoom, const char *label);
@@ -70,6 +76,13 @@ typedef struct {
     meshcore_geo_point_t card_point;
     char card_coordinates[MESHCORE_GEO_TEXT_SIZE]; /* "44.49850 N, 0.16600 E", what COPIER copies */
     lv_obj_t *card, *card_copy, *card_use, *card_close;
+    char card_title[64], card_line[192];
+    /* MeshCore nodes drawn last frame (for tests: where they are). */
+    unsigned int node_markers, node_labels;
+    int node_selected; /* node index of the open card, -1 none */
+#define MESHCORE_MAP_SNAPSHOT_SPOTS 16U
+    lv_point_t spots[MESHCORE_MAP_SNAPSHOT_SPOTS];
+    unsigned int spot_nodes[MESHCORE_MAP_SNAPSHOT_SPOTS];
 } meshcore_map_snapshot_t;
 bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *output);
 

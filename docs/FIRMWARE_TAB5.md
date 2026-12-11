@@ -276,6 +276,26 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.8
+
+- **Nœuds MeshCore sur la carte** (`src/ui/meshcore_map_nodes.c`) : la
+  position annoncée par chaque nœud (contacts de la radio, nœuds entendus
+  par une annonce ou une découverte), jamais estimée. Compagnon : disque
+  cyan ; répéteur : losange ambre ; room : carré vert ; capteur : triangle
+  rose ; inconnu : disque gris. Creux : entendu mais pas dans les contacts ;
+  estompé : pas de nouvelles depuis un jour. Noms à côté, sans se
+  chevaucher (pas de noms sous le zoom 9 quand plus de 12 nœuds).
+- **Fiche d'un nœud** au toucher (la vue ne bouge pas) : type et nom,
+  coordonnées (COPIER), entendu il y a…, distance depuis ta position, SNR,
+  batterie, « pas dans tes contacts ». Elle se place au-dessus quand le nœud
+  est en bas, suit le modèle et se ferme si le nœud disparaît.
+- **Plus de textes de démonstration sur la Tab5** : le pied de page dit d'où
+  viennent les données (« DONNÉES RÉELLES • UNIT C6L CONNECTÉ », « AUCUN
+  MODULE RADIO CONNECTÉ »…) ; « SIMULATEUR PC • DONNÉES DE DÉMONSTRATION »
+  seulement dans le simulateur. Les sous-titres des pages ne parlent plus de
+  simulation. La Tab5 n'a jamais utilisé de données simulées : tout vient du
+  Unit C6L.
+
 ## Depuis la 0.6.7
 
 - **Clés API sur la microSD** : `core5/keys.bin`, scellé en AES-256-GCM

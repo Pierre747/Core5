@@ -2,6 +2,7 @@
  * fallback, notes, pan, zoom, recentre, compact layout and lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_map.h"
+#include "ui/meshcore_map_nodes.h"
 #include "ui/meshcore_field.h"
 #include "ui/meshcore_map_settings.h"
 #include "ui/meshcore_settings.h"
@@ -538,6 +539,151 @@ static void test_touch_controls(void)
     lv_display_delete(display);
 }
 
+/* 0.6.8: MeshCore nodes on the map. Texts first, then the map: markers of
+ * located nodes only, a touch on one opens its card (and leaves the view),
+ * the card follows the model and closes when the node goes. */
+static meshcore_node_t node_at(const char *name, meshcore_node_type_t type, double lat, double lon, uint8_t key)
+{
+    meshcore_node_t n;
+    memset(&n, 0, sizeof(n));
+    n.key[0] = key;
+    snprintf(n.name, sizeof(n.name), "%s", name);
+    n.type = type;
+    n.last_heard_ms = 1000;
+    n.has_location = true;
+    n.latitude_e6 = (int32_t)lround(lat * 1e6);
+    n.longitude_e6 = (int32_t)lround(lon * 1e6);
+    return n;
+}
+
+static void test_node_texts(void)
+{
+    char t[MESHCORE_MAP_NODES_TEXT];
+    CHECK(strcmp(meshcore_map_node_kind(MESHCORE_NODE_REPEATER), "RÉPÉTEUR") == 0);
+    CHECK(strcmp(meshcore_map_node_kind(MESHCORE_NODE_CHAT), "COMPAGNON") == 0);
+    CHECK(strcmp(meshcore_map_node_kind(MESHCORE_NODE_ROOM), "ROOM") == 0);
+    CHECK(strcmp(meshcore_map_node_kind((meshcore_node_type_t)99), "NŒUD") == 0);
+    CHECK(meshcore_map_node_color(MESHCORE_NODE_CHAT) != meshcore_map_node_color(MESHCORE_NODE_REPEATER));
+    /* Marmande - Meilhan-sur-Garonne: about 10 km. */
+    double d = meshcore_map_distance_m((meshcore_geo_point_t){44.4985, 0.1660}, (meshcore_geo_point_t){44.5100, 0.0330});
+    CHECK(d > 10000.0 && d < 11000.0);
+    CHECK(meshcore_map_distance_m((meshcore_geo_point_t){44.0, 0.0}, (meshcore_geo_point_t){44.0, 0.0}) == 0.0);
+    meshcore_map_distance_text(4.0, t, sizeof(t));
+    CHECK(strcmp(t, "à 4 m") == 0);
+    meshcore_map_distance_text(847.0, t, sizeof(t));
+    CHECK(strcmp(t, "à 850 m") == 0);
+    meshcore_map_distance_text(3249.0, t, sizeof(t));
+    CHECK(strcmp(t, "à 3,2 km") == 0);
+    meshcore_map_distance_text(128400.0, t, sizeof(t));
+    CHECK(strcmp(t, "à 128 km") == 0);
+    meshcore_node_t n = node_at("Relais", MESHCORE_NODE_REPEATER, 44.5100, 0.0330, 1);
+    n.has_signal = true;
+    n.snr_tenth_db = -45;
+    n.has_battery = true;
+    n.battery_percent = 80;
+    n.pending = true;
+    meshcore_geo_point_t self = {44.4985, 0.1660};
+    meshcore_map_node_details(&n, true, 1000 + 12 * 60000, &self, t, sizeof(t));
+    CHECK(strncmp(t, "Entendu il y a 12 min • à 10,", 31) == 0);
+    CHECK(strstr(t, " km de toi • SNR −4,5 dB • batterie 80 % • pas dans tes contacts") != NULL);
+    /* Unknown parts left out; nothing known: empty. */
+    meshcore_node_t bare = node_at("x", MESHCORE_NODE_CHAT, 44.5, 0.1, 2);
+    meshcore_map_node_details(&bare, false, 0, NULL, t, sizeof(t));
+    CHECK(t[0] == '\0');
+    meshcore_map_node_details(NULL, true, 0, NULL, t, sizeof(t));
+    CHECK(t[0] == '\0');
+}
+
+static void test_nodes(void)
+{
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, frame, NULL, sizeof(frame), LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(display, flush);
+    lv_indev_t *touch = lv_indev_create();
+    CHECK(touch);
+    lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(touch, finger_read);
+    lv_indev_set_display(touch, display);
+    meshcore_map_set_storage(NULL);
+    static meshcore_model_t model;
+    meshcore_model_init(&model);
+    CHECK(meshcore_model_set_time(&model, 1000 + 5 * 60000));
+    meshcore_node_t a = node_at("Relais Meilhan", MESHCORE_NODE_REPEATER, 44.5000, 0.1500, 1);
+    meshcore_node_t b = node_at("Tab Escassefort", MESHCORE_NODE_CHAT, 44.5400, 0.2400, 2);
+    meshcore_node_t c = node_at("Sans position", MESHCORE_NODE_ROOM, 0, 0, 3);
+    c.has_location = false;
+    meshcore_node_t far = node_at("Relais Toulouse", MESHCORE_NODE_REPEATER, 43.6045, 1.4440, 4);
+    CHECK(meshcore_model_heard_node(&model, &a) && meshcore_model_heard_node(&model, &b) &&
+          meshcore_model_heard_node(&model, &c) && meshcore_model_heard_node(&model, &far));
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav && meshcore_navigation_bind_model(nav, &model) && meshcore_navigation_select(nav, MESHCORE_TAB_MAP));
+    lv_obj_t *map = meshcore_navigation_get_map(nav);
+    CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){44.5100, 0.1900}, 12, ""));
+    run(600);
+    lv_refr_now(display);
+    meshcore_map_snapshot_t snap;
+    /* Two in view: the one without a position and the far one are not drawn. */
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.node_markers == 2 && snap.node_labels == 2);
+    CHECK(snap.node_selected == -1 && !snap.card_open);
+    /* A touch on a marker: its card, the view unchanged. */
+    unsigned int k = 0;
+    while (k < snap.node_markers && strcmp(meshcore_model_node(&model, snap.spot_nodes[k])->name, "Relais Meilhan") != 0)
+        ++k;
+    CHECK(k < snap.node_markers);
+    meshcore_geo_point_t centre = snap.centre;
+    finger = snap.spots[k];
+    finger.x += 6; /* a finger is never exactly on it */
+    finger_down = true;
+    run(80);
+    finger_down = false;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open && snap.node_selected == (int)snap.spot_nodes[k]);
+    CHECK(near(snap.centre, centre, 1e-9));
+    CHECK(strcmp(snap.card_title, "RÉPÉTEUR • Relais Meilhan") == 0);
+    CHECK(strcmp(snap.card_coordinates, "44.50000 N, 0.15000 E") == 0);
+    CHECK(strncmp(snap.card_line, "Entendu il y a 5 min", 20) == 0);
+    CHECK(lv_obj_is_hidden(snap.card_use)); /* no POSITIONNER ICI for a node */
+    /* The model moves on: the card follows (age). */
+    CHECK(meshcore_model_set_time(&model, 1000 + 65 * 60000));
+    run(300);
+    CHECK(meshcore_map_snapshot(map, &snap) && strncmp(snap.card_line, "Entendu il y a 1 h", 18) == 0);
+    /* Closed: no node selected; a long press gives the point's card back. */
+    tap(snap.card_close);
+    run(300);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open && snap.node_selected == -1);
+    /* A touch away from any node still recentres there. */
+    lv_area_t area;
+    lv_obj_get_coords(map, &area);
+    finger.x = area.x1 + 200;
+    finger.y = area.y1 + lv_area_get_height(&area) - 120;
+    finger_down = true;
+    run(80);
+    finger_down = false;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open && !near(snap.centre, centre, 1e-4));
+    /* A node's card closes when the node leaves the model. */
+    CHECK(meshcore_map_set_view(map, (meshcore_geo_point_t){44.5100, 0.1900}, 12, ""));
+    run(300);
+    lv_refr_now(display);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.node_markers == 2);
+    finger = snap.spots[0];
+    finger_down = true;
+    run(80);
+    finger_down = false;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open && snap.node_selected >= 0);
+    meshcore_model_clear(&model);
+    run(300);
+    lv_refr_now(display);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open && snap.node_markers == 0);
+    meshcore_map_gps_lost();
+    lv_obj_delete(nav);
+    lv_indev_delete(touch);
+    lv_display_delete(display);
+}
+
 int main(void)
 {
     lv_init();
@@ -567,6 +713,8 @@ int main(void)
     test_coordinates();
     test_position();
     test_touch_controls();
+    test_node_texts();
+    test_nodes();
     char cmd[256];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
     CHECK(system(cmd) == 0);

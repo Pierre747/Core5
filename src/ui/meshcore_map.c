@@ -9,6 +9,7 @@
 #include "meshcore_input.h"
 #include "meshcore_clipboard.h"
 #include "meshcore_map_acquire.h"
+#include "meshcore_map_nodes.h"
 #include "meshcore_map_reticle.h"
 #include "meshcore_overlay.h"
 #include "meshcore_tile_jpeg.h"
@@ -63,8 +64,14 @@ typedef struct {
     /* Recentring glide, world pixels at the current zoom. */
     double from_x, from_y, to_x, to_y;
     /* Coordinates card of a long press. */
-    lv_obj_t *card, *card_coords, *card_line, *card_copy, *card_use, *card_close;
+    lv_obj_t *card, *card_title, *card_coords, *card_line, *card_copy, *card_use, *card_close;
     meshcore_geo_point_t card_point;
+    /* MeshCore nodes with a position (meshcore_map_nodes.h). */
+    meshcore_model_t *model;
+    uint32_t model_revision;
+    meshcore_map_node_spot_t spots[MESHCORE_MAP_NODES_MAX]; /* drawn last frame, for touches */
+    unsigned int spot_count, labels;
+    int selected; /* node of the open card, -1 none */
 } map_t;
 
 /* Shared by the map and Options > Carte: the card, the settings, the
@@ -446,7 +453,7 @@ static void position_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
 {
     int32_t x, y;
     uint32_t now = lv_tick_get();
-    if (s->card != NULL && !lv_obj_is_hidden(s->card) && geo_to_screen(s, a, s->card_point, &x, &y))
+    if (s->card != NULL && !lv_obj_is_hidden(s->card) && s->selected < 0 && geo_to_screen(s, a, s->card_point, &x, &y))
         meshcore_reticle_draw_square(layer, x, y, s->compact, now);
     meshcore_map_position_t pos;
     current_position(&pos);
@@ -464,6 +471,53 @@ static void position_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
     meshcore_reticle_draw(&s->reticle, layer, x, y, s->compact, kind, coords, &room, now);
     meshcore_reticle_area(x, y, s->compact, &s->reticle_area);
     s->reticle_drawn = true;
+}
+
+/* Nodes with an advertised position, over the tiles and under the reticle:
+ * markers first, then names where they fit (no names below zoom 9 when
+ * many nodes crowd the view). */
+static void node_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
+{
+    s->spot_count = 0;
+    s->labels = 0;
+    if (s->model == NULL)
+        return;
+    uint32_t now = 0;
+    bool have_now = meshcore_model_now(s->model, &now);
+    size_t count = meshcore_model_node_count(s->model);
+    lv_area_t near = *a;
+    int32_t margin = meshcore_map_node_radius(s->compact) + 8;
+    near.x1 -= margin;
+    near.y1 -= margin;
+    near.x2 += margin;
+    near.y2 += margin;
+    for (size_t i = 0; i < count && s->spot_count < MESHCORE_MAP_NODES_MAX; ++i) {
+        const meshcore_node_t *n = meshcore_model_node(s->model, i);
+        if (n == NULL || !n->has_location)
+            continue;
+        meshcore_geo_point_t g = {n->latitude_e6 / 1e6, n->longitude_e6 / 1e6};
+        int32_t x, y;
+        if (!geo_to_screen(s, a, g, &x, &y) || x < near.x1 || x > near.x2 || y < near.y1 || y > near.y2)
+            continue;
+        bool stale = have_now && (int32_t)(now - n->last_heard_ms) > 0 &&
+                     now - n->last_heard_ms > MESHCORE_MAP_NODES_STALE_MS;
+        meshcore_map_node_marker(layer, x, y, n->type, s->compact, n->pending, stale, s->selected == (int)i);
+        s->spots[s->spot_count++] = (meshcore_map_node_spot_t){x, y, (uint16_t)i};
+    }
+    if (s->zoom < 9 && s->spot_count > 12)
+        return;
+    lv_area_t placed[MESHCORE_MAP_NODES_MAX];
+    unsigned int placed_count = 0;
+    lv_area_t clip = *a;
+    clip.x2 -= s->compact ? 48 : 110; /* clear of the zoom column */
+    for (unsigned int k = 0; k < s->spot_count; ++k) {
+        const meshcore_node_t *n = meshcore_model_node(s->model, s->spots[k].index);
+        bool stale = have_now && (int32_t)(now - n->last_heard_ms) > 0 &&
+                     now - n->last_heard_ms > MESHCORE_MAP_NODES_STALE_MS;
+        if (meshcore_map_node_label(layer, s->spots[k].x, s->spots[k].y, n->name, s->compact, stale, placed,
+                                    &placed_count, MESHCORE_MAP_NODES_MAX, &clip))
+            ++s->labels;
+    }
 }
 
 static void draw_map(lv_event_t *e)
@@ -570,6 +624,7 @@ static void draw_map(lv_event_t *e)
     graticule(s, layer, &a, left, top);
     if (meshcore_motion_animated()) /* four gradient bands on every redraw: not on the Tab5 */
         fade(s, layer, &a);
+    node_marks(s, layer, &a);
     position_marks(s, layer, &a);
     scale_bar(s, layer, a.x1 + (s->compact ? 14 : 52), a.y2 - (s->compact ? 42 : 50));
     /* Tiles still arriving: the acquisition sequence over everything. */
@@ -890,10 +945,34 @@ static void card_open(map_t *s, lv_point_t p);
 
 static bool card_open_now(const map_t *s) { return s->card != NULL && !lv_obj_is_hidden(s->card); }
 
-/* A single tap (no second one came): recentre there; without a GPS fix the
- * point also becomes the pointed position, and the reticle locks on it. */
+static void card_open_node(map_t *s, size_t index);
+
+/* The node marker nearest p within a finger's reach, or -1. */
+static int node_at(const map_t *s, lv_point_t p)
+{
+    int32_t reach = s->compact ? 22 : 32;
+    int best = -1;
+    int64_t best_d = (int64_t)reach * reach;
+    for (unsigned int k = 0; k < s->spot_count; ++k) {
+        int64_t dx = s->spots[k].x - p.x, dy = s->spots[k].y - p.y, d = dx * dx + dy * dy;
+        if (d <= best_d) {
+            best_d = d;
+            best = s->spots[k].index;
+        }
+    }
+    return best;
+}
+
+/* A single tap (no second one came): a node's card when it lands on one;
+ * else recentre there, and without a GPS fix the point also becomes the
+ * pointed position, and the reticle locks on it. */
 static void apply_tap(map_t *s, lv_point_t p)
 {
+    int node = node_at(s, p); /* a touched node: its card, the view stays */
+    if (node >= 0) {
+        card_open_node(s, (size_t)node);
+        return;
+    }
     meshcore_geo_point_t g = screen_to_geo(s, p);
     meshcore_map_position_t pos;
     meshcore_map_position(&pos);
@@ -1040,7 +1119,8 @@ static void card_close(map_t *s)
         return;
     lv_obj_set_hidden(s->card, true);
     meshcore_overlay_hidden(s->card);
-    lv_obj_invalidate(s->map); /* the square goes */
+    s->selected = -1;
+    lv_obj_invalidate(s->map); /* the square (or the node's halo) goes */
 }
 
 static void card_close_overlay(void *user) { card_close(user); }
@@ -1133,6 +1213,7 @@ static bool card_build(map_t *s)
     lv_obj_t *title = head != NULL ? lv_label_create(head) : NULL;
     if (title == NULL)
         return false;
+    s->card_title = title;
     lv_label_set_text(title, "COORDONNÉES DU POINT • WGS84");
     lv_obj_set_style_text_font(title, small, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(0xC4A1FF), 0);
@@ -1169,6 +1250,10 @@ static void card_open(map_t *s, lv_point_t p)
         return;
     }
     s->card_point = screen_to_geo(s, p);
+    s->selected = -1;
+    lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
+    card_set(s->card_title, "COORDONNÉES DU POINT • WGS84");
+    card_set(s->card_line, "COPIER, puis colle-les dans Options > Système > GPS pour fixer ta position ici.");
     char text[MESHCORE_GEO_TEXT_SIZE];
     meshcore_geo_format_copy(s->card_point, text);
     card_set(s->card_coords, text);
@@ -1180,6 +1265,89 @@ static void card_open(map_t *s, lv_point_t p)
     lv_obj_move_foreground(s->card);
     meshcore_overlay_shown(s->card, &card_ops, s);
     lv_obj_invalidate(s->map);
+}
+
+/* The card of a node: kind and name, its advertised coordinates (COPIER),
+ * when it was heard, how far, its signal; no POSITIONNER ICI. */
+static void node_card_texts(map_t *s)
+{
+    const meshcore_node_t *n =
+        s->model != NULL && s->selected >= 0 ? meshcore_model_node(s->model, (size_t)s->selected) : NULL;
+    if (n == NULL || !n->has_location)
+        return;
+    char title[MESHCORE_MODEL_NAME_SIZE + 24];
+    snprintf(title, sizeof(title), "%s • %s", meshcore_map_node_kind(n->type), n->name[0] ? n->name : "sans nom");
+    card_set(s->card_title, title);
+    s->card_point = (meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6};
+    char coords[MESHCORE_GEO_TEXT_SIZE];
+    meshcore_geo_format_copy(s->card_point, coords);
+    card_set(s->card_coords, coords);
+    uint32_t now = 0;
+    bool have_now = meshcore_model_now(s->model, &now);
+    meshcore_map_position_t pos;
+    current_position(&pos);
+    char line[MESHCORE_MAP_NODES_TEXT];
+    meshcore_map_node_details(n, have_now, now, pos.source != MESHCORE_MAP_POSITION_NONE ? &pos.point : NULL, line,
+                              sizeof(line));
+    card_set(s->card_line, line[0] ? line : "Position annoncée par le nœud.");
+}
+
+static void card_open_node(map_t *s, size_t index)
+{
+    if (s->card == NULL && !card_build(s)) {
+        LV_LOG_WARN("Map: no memory for the node card");
+        if (s->card != NULL)
+            lv_obj_delete(s->card);
+        s->card = NULL;
+        return;
+    }
+    s->selected = (int)index;
+    node_card_texts(s);
+    /* Never over the node: at the top when the node is in the lower half. */
+    lv_area_t a;
+    lv_obj_get_coords(s->map, &a);
+    int32_t x = 0, y = 0;
+    bool low = geo_to_screen(s, &a, s->card_point, &x, &y) && y > (a.y1 + a.y2) / 2;
+    if (low)
+        lv_obj_align(s->card, LV_ALIGN_TOP_MID, 0, s->compact ? 8 : 150);
+    else
+        lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
+    card_button_text(s->card_copy, "COPIER");
+    lv_obj_set_hidden(s->card_use, true);
+    lv_obj_set_hidden(s->card, false);
+    lv_obj_move_foreground(s->card);
+    meshcore_overlay_shown(s->card, &card_ops, s);
+    lv_obj_invalidate(s->map);
+}
+
+void meshcore_map_bind_model(lv_obj_t *map, meshcore_model_t *model)
+{
+    map_t *s = state(map);
+    if (s == NULL)
+        return;
+    s->model = model;
+    s->model_revision = model != NULL ? meshcore_model_revision(model) : 0;
+    s->selected = -1;
+    if (card_open_now(s))
+        card_close(s);
+    lv_obj_invalidate(s->map);
+}
+
+void meshcore_map_update(lv_obj_t *map)
+{
+    map_t *s = state(map);
+    if (s == NULL || s->model == NULL || meshcore_model_revision(s->model) == s->model_revision)
+        return;
+    s->model_revision = meshcore_model_revision(s->model);
+    if (s->selected >= 0 && card_open_now(s)) {
+        const meshcore_node_t *n = meshcore_model_node(s->model, (size_t)s->selected);
+        if (n == NULL || !n->has_location)
+            card_close(s); /* the node went (purged, model cleared) */
+        else
+            node_card_texts(s);
+    }
+    if (lv_obj_is_visible(s->map))
+        lv_obj_invalidate(s->map);
 }
 
 /* ---- Construction ------------------------------------------------------------------ */
@@ -1215,6 +1383,7 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
         return NULL;
     s->workspace = workspace;
     s->compact = meshcore_ui_compact(workspace);
+    s->selected = -1;
     s->map = lv_obj_create(body);
     if (s->map == NULL) {
         lv_free(s);
@@ -1333,6 +1502,18 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     out->card_copy = s->card_copy;
     out->card_use = s->card_use;
     out->card_close = s->card_close;
+    out->node_markers = s->spot_count;
+    out->node_labels = s->labels;
+    out->node_selected = s->selected;
+    if (s->card_title != NULL)
+        snprintf(out->card_title, sizeof(out->card_title), "%s", lv_label_get_text(s->card_title));
+    if (s->card_line != NULL)
+        snprintf(out->card_line, sizeof(out->card_line), "%s", lv_label_get_text(s->card_line));
+    for (unsigned int k = 0; k < s->spot_count && k < MESHCORE_MAP_SNAPSHOT_SPOTS; ++k) {
+        out->spots[k].x = s->spots[k].x;
+        out->spots[k].y = s->spots[k].y;
+        out->spot_nodes[k] = s->spots[k].index;
+    }
     return true;
 }
 

@@ -13,4 +13,10 @@ meshcore_chrome_t *meshcore_chrome_attach(lv_obj_t *navigation);
 bool meshcore_chrome_bind_model(meshcore_chrome_t *chrome, const meshcore_model_t *model);
 void meshcore_chrome_refresh(meshcore_chrome_t *chrome);
 bool meshcore_chrome_style_button(lv_obj_t *button, unsigned int index);
+/* The footer tells where the data comes from: the radio module's link on
+ * the Tab5 ("DONNÉES RÉELLES • UNIT C6L CONNECTÉ", "AUCUN MODULE RADIO
+ * CONNECTÉ"); in the PC simulator (set true there only) its demo data. */
+void meshcore_chrome_set_simulated(bool simulated);
+/* The footer's right-hand text for this link (tests). */
+const char *meshcore_chrome_source_text(const meshcore_model_t *model);
 #endif
