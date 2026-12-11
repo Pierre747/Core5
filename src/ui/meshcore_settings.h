@@ -1,7 +1,8 @@
 #ifndef MESHCORE_SETTINGS_H
 #define MESHCORE_SETTINGS_H
-/* Options screen, inside the Options workspace. The three cards of the
- * page choose a family of settings, shown under them:
+/* Options screen, inside the Options workspace (no cards): one scrolling
+ * list of three families, each in its own frame with a title strip, one
+ * after the other; the band over the list names the family being read:
  * - AFFICHAGE ET VERROUILLAGE: theme, sound, keyboard, language, clock,
  *   backlight, sleep and lock (meshcore_device_settings.h);
  * - SYSTÈME: Profil Mesh (below), radio LoRa and contacts
@@ -31,7 +32,8 @@ void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model);
 void meshcore_settings_update(lv_obj_t *settings);
 /* Leaving the tab: closes the sheets and the keyboard. */
 void meshcore_settings_dismiss(lv_obj_t *settings);
-/* Shows family 0 (Affichage et verrouillage), 1 (Système), 2 (Mise à jour). */
+/* Scrolls to family 0 (Affichage et verrouillage), 1 (Système) or 2 (Mise à
+ * jour): its title at the top of the list, as far as the list goes. */
 bool meshcore_settings_show_family(lv_obj_t *settings, unsigned int index);
 typedef enum {
     MESHCORE_SETTINGS_DISPLAY = 0,
@@ -56,7 +58,7 @@ typedef struct {
     bool renamed;                        /* stored: ANNONCER offered */
     char error[128];                     /* failure in the sheet, "" if none */
     lv_obj_t *edit, *field, *save, *cancel, *advertise; /* for tests */
-    unsigned int family;                                 /* shown */
+    unsigned int family;                                 /* being read (named by the band) */
     lv_obj_t *families[3];
     lv_obj_t *band;                                      /* over the list: where you are */
     char band_title[48], band_summary[96];

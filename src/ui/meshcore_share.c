@@ -79,7 +79,7 @@ lv_obj_t *meshcore_share_create(lv_obj_t *parent, bool compact)
     lv_obj_set_style_border_color(s->card, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->card, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->card, LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(s->card, 40, 0);
+    meshcore_ui_shadow(s->card, 40, 0);
     lv_obj_set_style_shadow_color(s->card, lv_color_hex(0x9A5DFF), 0);
     lv_obj_set_style_shadow_opa(s->card, 70, 0);
 

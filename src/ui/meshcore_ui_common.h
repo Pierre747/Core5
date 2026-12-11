@@ -4,6 +4,10 @@
 
 /* Public LVGL objects, parent owned. NULL return is an allocation failure. */
 void meshcore_ui_surface(lv_obj_t * object);
+/* A drop shadow, only with animations on (the PC): blurred shadows are
+ * recomputed on every redraw by the software renderer, the main cost of
+ * opening a sheet on the Tab5. */
+void meshcore_ui_shadow(lv_obj_t * object, int32_t width, lv_style_selector_t selector);
 lv_obj_t * meshcore_ui_panel(lv_obj_t * parent);
 lv_obj_t * meshcore_ui_label(lv_obj_t * parent, const char * static_text,
                             const lv_font_t * font, uint32_t color);

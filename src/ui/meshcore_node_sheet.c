@@ -270,7 +270,7 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     lv_obj_set_style_border_color(s->card, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->card, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->card, LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(s->card, 40, 0);
+    meshcore_ui_shadow(s->card, 40, 0);
     lv_obj_set_style_shadow_color(s->card, lv_color_hex(0x9A5DFF), 0);
     lv_obj_set_style_shadow_opa(s->card, 70, 0);
     const lv_font_t *small = compact ? meshcore_typography_micro() : meshcore_typography_mono();

@@ -406,13 +406,14 @@ static void test_wheel_and_drag(void)
     /* A drag starting on a button scrolls and does not press it. */
     meshcore_settings_snapshot_t snap;
     CHECK(meshcore_settings_snapshot(meshcore_navigation_get_settings(nav), &snap));
-    lv_obj_scroll_to_y(frame, 0, LV_ANIM_OFF);
+    CHECK(meshcore_settings_show_family(meshcore_navigation_get_settings(nav), 1)); /* Système: its name row */
     pump(2);
+    int32_t y0 = lv_obj_get_scroll_y(frame);
     lv_point_t on = centre(snap.edit);
     CHECK(on.y > a.y1 && on.y < a.y2);
     reachable(snap.edit);
     drag(on, (lv_point_t){on.x, on.y - h / 3});
-    CHECK(lv_obj_get_scroll_y(frame) > 0);
+    CHECK(lv_obj_get_scroll_y(frame) > y0);
     CHECK(meshcore_settings_snapshot(meshcore_navigation_get_settings(nav), &snap) && !snap.editing);
     nothing_left_open();
 
@@ -751,7 +752,7 @@ static void test_fields(void)
     lv_obj_t *frame = scroller(page(MESHCORE_TAB_SETTINGS));
     meshcore_settings_snapshot_t ns;
     CHECK(meshcore_settings_snapshot(settings, &ns));
-    lv_obj_scroll_to_y(frame, 0, LV_ANIM_OFF);
+    CHECK(frame != NULL && meshcore_settings_show_family(settings, 1)); /* Système: the name row */
     pump(2);
     click(ns.edit);
     CHECK(meshcore_settings_snapshot(settings, &ns) && ns.editing);
@@ -947,41 +948,53 @@ static void test_rapid_changes(void)
     CHECK(lv_mem_test() == LV_RESULT_OK);
 }
 
-/* The three Options cards are the families: a press on one shows it alone,
- * from the top. The tests after this one work in Système. */
+/* Options: one scrolling list, no family tiles. The three families follow
+ * one another, each in its own frame; the band names the one being read,
+ * whether reached by scrolling or by meshcore_settings_show_family(). The
+ * tests after this one work in Système. */
 static void test_families(void)
 {
     select_tab(MESHCORE_TAB_SETTINGS);
     lv_obj_t *settings = meshcore_navigation_get_settings(nav);
     lv_obj_t *ws = page(MESHCORE_TAB_SETTINGS);
+    static const char *const titles[] = {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"};
     meshcore_settings_snapshot_t snap;
     CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 0);
-    CHECK(meshcore_workspace_card_selected(ws) == 0);
+    for (unsigned int c = 0; c < 3; ++c) /* no tiles to choose from */
+        CHECK(meshcore_workspace_card(ws, c) == NULL || lv_obj_is_hidden(meshcore_workspace_card(ws, c)));
+    for (unsigned int f = 0; f < 3; ++f) /* all there, one after the other */
+        CHECK(!lv_obj_is_hidden(snap.families[f]));
+    lv_obj_update_layout(nav);
+    CHECK(lv_obj_get_y(snap.families[0]) < lv_obj_get_y(snap.families[1]) &&
+          lv_obj_get_y(snap.families[1]) < lv_obj_get_y(snap.families[2]));
+    lv_obj_t *frame = settings;
+    CHECK(lv_obj_get_scroll_bottom(frame) > 0); /* longer than the screen: it scrolls */
+    /* Scrolling: the band follows. */
+    lv_obj_scroll_to_y(frame, lv_obj_get_y(snap.families[1]), LV_ANIM_OFF);
+    pump(2);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 1 && strcmp(snap.band_title, titles[1]) == 0);
+    lv_obj_scroll_to_y(frame, lv_obj_get_scroll_y(frame) + lv_obj_get_scroll_bottom(frame), LV_ANIM_OFF);
+    pump(2);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 2 && strcmp(snap.band_title, titles[2]) == 0);
+    lv_obj_scroll_to_y(frame, 0, LV_ANIM_OFF);
+    pump(2);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 0 && strcmp(snap.band_title, titles[0]) == 0);
+    /* Jumping: the family's title comes to the top (the last as far as it goes). */
     static const unsigned int order[] = {1, 2, 0, 2, 1};
     for (unsigned int i = 0; i < sizeof(order) / sizeof(order[0]); ++i) {
-        lv_obj_t *frame = scroller(ws);
-        if (frame != NULL) { /* the family opens from its top whatever the scroll before */
-            lv_obj_scroll_to_y(frame, lv_obj_get_scroll_bottom(frame), LV_ANIM_OFF);
-            pump(2);
-        }
-        lv_obj_t *card = meshcore_workspace_card(ws, order[i]);
-        CHECK(card != NULL && lv_obj_is_clickable(card));
-        click(card);
+        CHECK(meshcore_settings_show_family(settings, order[i]));
         pump(4);
         CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == order[i]);
-        CHECK(meshcore_workspace_card_selected(ws) == (int)order[i]);
-        for (unsigned int f = 0; f < 3; ++f)
-            CHECK(lv_obj_is_hidden(snap.families[f]) == (f != order[i]));
-        static const char *const titles[] = {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"};
         CHECK(strcmp(snap.band_title, titles[order[i]]) == 0 && snap.band_summary[0] != '\0');
         CHECK(!lv_obj_is_hidden(snap.band));
-        frame = scroller(ws);
-        CHECK(frame == NULL || lv_obj_get_scroll_y(frame) == 0);
+        /* Its title at the top of the list, or the list at its end. */
+        int32_t at = order[i] == 0 ? 0 : lv_obj_get_y(snap.families[order[i]]) + lv_obj_get_style_pad_top(frame, LV_PART_MAIN);
+        CHECK(lv_obj_get_scroll_y(frame) == LV_MAX(0, at) || (order[i] == 2 && lv_obj_get_scroll_bottom(frame) <= 0));
         check_page_shown(MESHCORE_TAB_SETTINGS);
         check_nav_still(MESHCORE_TAB_SETTINGS);
         nothing_left_open();
     }
-    /* Another tab and back: the family stays. */
+    /* Another tab and back: the place stays. */
     select_tab(MESHCORE_TAB_HOME);
     select_tab(MESHCORE_TAB_SETTINGS);
     CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 1);

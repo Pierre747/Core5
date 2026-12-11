@@ -253,3 +253,25 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
 - **Carte** : les appuis sur ses boutons (recentrer, zoom, fiche) ne
   remontent plus jusqu'à elle comme un toucher sur le fond (qui la
   recentrait 0,4 s plus tard à l'endroit du bouton).
+
+## Depuis la 0.6.3
+
+- **Options : une seule page qui défile.** Plus de tuiles Écran / Système /
+  Mise à jour : la page de travail passe en mode sans cartes
+  (`meshcore_workspace_set_cardless`) et les trois familles se suivent,
+  chacune dans son cadre avec son bandeau de titre. Le bandeau fixe en haut
+  nomme la famille en cours de lecture (suivi du défilement) ;
+  `meshcore_settings_show_family()` fait défiler jusqu'à elle.
+- **Caméra sans PPA** : en 0.6.2, la rotation PPA de l'écran s'est bloquée
+  pour de bon 0,7 s après que la caméra s'est mise à utiliser le PPA aussi.
+  L'aperçu (225 px, miroir) et l'image du décodeur (gris 360 px, un pixel
+  sur deux) sont maintenant faits par le processeur. Journal : premier
+  cadre reçu, puis le nombre d'images et de décodages toutes les 5 s.
+- **IPA sans balance des blancs ni correction de couleur** : le réglage
+  SC202CS demande des coefficients de matrice > 4, hors des limites de
+  l'ISP des P4 avant la révision 3 (`ISP_LL_CCM_MATRIX_INT_BITS` 2). Le
+  scanner lit en gris : seules l'exposition, le débruitage et la netteté
+  restent.
+- **Ombres portées** seulement avec les animations (PC) : le moteur logiciel
+  recalcule le flou à chaque image, et les grands panneaux en avaient de 30
+  à 40 px.

@@ -341,7 +341,7 @@ bool meshcore_overlay_confirm(lv_obj_t *root, void (*discard)(void *user), void 
     lv_obj_set_style_border_color(panel, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(panel, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(panel, 40, 0);
+    meshcore_ui_shadow(panel, 40, 0);
     lv_obj_set_style_shadow_color(panel, lv_color_hex(0x9A5DFF), 0);
     lv_obj_set_style_shadow_opa(panel, 70, 0);
     lv_obj_set_style_text_letter_space(title, 2, 0);

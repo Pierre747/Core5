@@ -21,6 +21,7 @@
 typedef struct {
     lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *key, *map, *wifi;
     lv_obj_t *family[FAMILIES]; /* Affichage et verrouillage, Système, Mise à jour */
+    lv_obj_t *family_head[FAMILIES]; /* title strip at the top of each */
     lv_obj_t *display, *mesh, *bluetooth, *gps, *tools, *update;
     lv_obj_t *band, *band_title, *band_summary; /* fixed over the list */
     unsigned int shown;
@@ -268,7 +269,7 @@ static bool build_sheet(settings_t *s)
     lv_obj_set_style_border_color(s->panel, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->panel, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(s->panel, 40, 0);
+    meshcore_ui_shadow(s->panel, 40, 0);
     lv_obj_set_style_shadow_color(s->panel, lv_color_hex(0x9A5DFF), 0);
     lv_obj_set_style_shadow_opa(s->panel, 70, 0);
     lv_obj_t *title = text(s->panel, "NOM DU NŒUD", meshcore_typography_controls(), 0xE2CCFF);
@@ -373,39 +374,27 @@ static const char *const family_summaries[FAMILIES] = {
     "profil Mesh, radio, contacts, Wi-Fi, Bluetooth, GPS, carte, outils",
     "version installée, nouvelles versions"};
 
-static int32_t notch(const settings_t *s) { return s->compact ? 6 : 8; }
-
-/* The band's top line, with a notch under the tile of the family shown, and
- * the family's icon. */
+/* The band's top line and the icon of the family under it. */
 static void draw_band(lv_event_t *e)
 {
     settings_t *s = lv_event_get_user_data(e);
     lv_layer_t *layer = lv_event_get_layer(e);
-    if (layer == NULL || s->workspace == NULL)
+    if (layer == NULL)
         return;
-    lv_area_t a, t;
+    lv_area_t a;
     lv_obj_get_coords(s->band, &a);
-    int32_t n = notch(s), y = a.y1 + n, cx = (a.x1 + a.x2) / 2;
-    lv_obj_t *tile = meshcore_workspace_card(s->workspace, s->shown);
-    if (tile != NULL) {
-        lv_obj_get_coords(tile, &t);
-        cx = LV_CLAMP(a.x1 + n, (t.x1 + t.x2) / 2, a.x2 - n);
-    }
     lv_draw_line_dsc_t d;
     lv_draw_line_dsc_init(&d);
     d.color = lv_color_hex(0xC99AFF);
     d.width = 1;
-    const lv_point_t pts[5] = {{a.x1, y}, {cx - n, y}, {cx, a.y1}, {cx + n, y}, {a.x2, y}};
-    for (int i = 0; i < 4; ++i) {
-        d.p1.x = pts[i].x;
-        d.p1.y = pts[i].y;
-        d.p2.x = pts[i + 1].x;
-        d.p2.y = pts[i + 1].y;
-        lv_draw_line(layer, &d);
-    }
+    d.p1.x = a.x1;
+    d.p1.y = a.y2;
+    d.p2.x = a.x2;
+    d.p2.y = a.y2;
+    lv_draw_line(layer, &d);
     int32_t size = s->compact ? 14 : 20;
     meshcore_options_icon_draw(layer, (meshcore_options_icon_t)s->shown, a.x1 + (s->compact ? 9 : 14),
-                               (y + a.y2) / 2 + 1, size, 2, 0xD9C4FF);
+                               (a.y1 + a.y2) / 2, size, 2, 0xD9C4FF);
 }
 
 static bool build_band(settings_t *s, lv_obj_t *body)
@@ -421,7 +410,6 @@ static bool build_band(settings_t *s, lv_obj_t *body)
     lv_obj_set_size(s->band, lv_pct(100), c ? 28 : 40);
     lv_obj_set_flex_flow(s->band, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s->band, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_top(s->band, notch(s) + 1, 0);
     lv_obj_set_style_pad_left(s->band, c ? 20 : 32, 0);
     lv_obj_set_style_pad_column(s->band, c ? 6 : 14, 0);
     lv_obj_set_style_text_letter_space(s->band_title, c ? 1 : 3, 0);
@@ -431,41 +419,115 @@ static bool build_band(settings_t *s, lv_obj_t *body)
     return true;
 }
 
-static lv_obj_t *family(settings_t *s)
+/* The icon of a family, left of its title. */
+static void draw_family_head(lv_event_t *e)
 {
+    settings_t *s = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_obj_t *head = lv_event_get_current_target(e);
+    if (layer == NULL)
+        return;
+    for (unsigned int i = 0; i < FAMILIES; ++i)
+        if (s->family_head[i] == head) {
+            lv_area_t a;
+            lv_obj_get_coords(head, &a);
+            meshcore_options_icon_draw(layer, (meshcore_options_icon_t)i, a.x1 + (s->compact ? 8 : 12),
+                                       (a.y1 + a.y2) / 2, s->compact ? 14 : 20, 2, 0xC99AFF);
+        }
+}
+
+/* One family: a distinct frame in the list, its title strip on top. The
+ * families follow one another; the band over the list names the one being
+ * read (0.6.3: one scrolling page instead of three tiles to choose from). */
+static lv_obj_t *family(settings_t *s, unsigned int index)
+{
+    bool c = s->compact;
     lv_obj_t *f = lv_obj_create(s->frame);
     if (f == NULL)
         return NULL;
     meshcore_ui_surface(f);
     lv_obj_set_size(f, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(f, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(f, s->compact ? 3 : 10, 0);
+    lv_obj_set_style_pad_row(f, c ? 3 : 10, 0);
+    lv_obj_set_style_pad_all(f, c ? 4 : 10, 0);
+    lv_obj_set_style_pad_bottom(f, c ? 6 : 14, 0);
+    lv_obj_set_style_border_width(f, 1, 0);
+    lv_obj_set_style_border_color(f, lv_color_hex(0x4A3466), 0);
+    lv_obj_set_style_bg_color(f, lv_color_hex(0x0E0A16), 0);
+    lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
+    lv_obj_t *head = meshcore_ui_panel(f);
+    lv_obj_t *title = head ? text(head, family_titles[index], c ? meshcore_typography_micro() : meshcore_typography_mono(),
+                                  0xE6D6FF)
+                           : NULL;
+    lv_obj_t *summary = title ? text(head, family_summaries[index], meshcore_typography_micro(), 0x81758E) : NULL;
+    if (summary == NULL || lv_obj_add_event_cb(head, draw_family_head, LV_EVENT_DRAW_POST, s) == NULL)
+        return NULL;
+    s->family_head[index] = head;
+    lv_obj_set_size(head, lv_pct(100), c ? 24 : 36);
+    lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_left(head, c ? 20 : 32, 0);
+    lv_obj_set_style_pad_column(head, c ? 6 : 14, 0);
+    lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(head, 1, 0);
+    lv_obj_set_style_border_color(head, lv_color_hex(0x352344), 0);
+    lv_obj_set_style_text_letter_space(title, c ? 1 : 3, 0);
+    lv_label_set_long_mode(summary, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_size(summary, 1, lv_font_get_line_height(meshcore_typography_micro()));
+    lv_obj_set_flex_grow(summary, 1);
     return f;
 }
 
+/* The band names a family (no scrolling). */
+static void band_follow(settings_t *s, unsigned int index)
+{
+    if (index >= FAMILIES || (index == s->shown && s->band_title != NULL &&
+                              strcmp(lv_label_get_text(s->band_title), family_titles[index]) == 0))
+        return;
+    s->shown = index;
+    lv_label_set_text_static(s->band_title, family_titles[index]);
+    lv_label_set_text(s->band_summary, family_summaries[index]); /* a copy: "…" needs one */
+    lv_obj_invalidate(s->band); /* the icon */
+}
+
+/* The family being read: the last one whose title strip has reached the top
+ * of the list; at the very end of the list, the last family (it may be too
+ * short to reach the top). */
+static unsigned int family_at_top(const settings_t *s)
+{
+    if (lv_obj_get_scroll_bottom(s->frame) <= 0 && lv_obj_get_scroll_y(s->frame) > 0)
+        return FAMILIES - 1;
+    int32_t top = lv_obj_get_scroll_y(s->frame) + (s->compact ? 12 : 24);
+    unsigned int at = 0;
+    for (unsigned int i = 0; i < FAMILIES; ++i)
+        if (lv_obj_get_y(s->family[i]) <= top)
+            at = i;
+    return at;
+}
+
+static void frame_scrolled(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    if (s->frame != NULL && lv_event_get_target(e) == s->frame)
+        band_follow(s, family_at_top(s));
+}
+
+/* Brings a family's title strip to the top of the list (or as far as the
+ * list goes). */
 static void show_family(settings_t *s, unsigned int index)
 {
     if (index >= FAMILIES)
         return;
-    meshcore_settings_dismiss(s->frame); /* nothing of the other family stays open */
-    s->shown = index;
-    for (unsigned int i = 0; i < FAMILIES; ++i)
-        lv_obj_set_hidden(s->family[i], i != index);
-    meshcore_workspace_set_card_selected(s->workspace, (int)index);
-    lv_label_set_text_static(s->band_title, family_titles[index]);
-    lv_label_set_text(s->band_summary, family_summaries[index]); /* a copy: "…" needs one */
-    lv_obj_invalidate(s->band); /* the notch and the icon */
-    lv_obj_scroll_to_y(s->frame, 0, LV_ANIM_OFF);
+    meshcore_settings_dismiss(s->frame); /* no sheet stays open over another family */
+    lv_obj_update_layout(s->frame);
+    /* Its frame flush with the top edge of the list (the list's padding
+     * scrolled away too, so nothing of the family before shows); the first
+     * family: the top of the list. */
+    int32_t y = index == 0 ? 0 : lv_obj_get_y(s->family[index]) + lv_obj_get_style_pad_top(s->frame, LV_PART_MAIN);
+    int32_t most = lv_obj_get_scroll_y(s->frame) + lv_obj_get_scroll_bottom(s->frame);
+    lv_obj_scroll_to_y(s->frame, LV_CLAMP(0, y, LV_MAX(0, most)), LV_ANIM_OFF);
+    band_follow(s, index);
     meshcore_settings_update(s->frame);
-}
-
-static void card_clicked(lv_event_t *e)
-{
-    settings_t *s = lv_event_get_user_data(e);
-    lv_obj_t *card = lv_event_get_current_target(e);
-    for (unsigned int i = 0; i < FAMILIES; ++i)
-        if (meshcore_workspace_card(s->workspace, i) == card)
-            show_family(s, i);
 }
 
 static void workspace_deleted(lv_event_t *e)
@@ -491,7 +553,8 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
     s->workspace = workspace;
     s->compact = meshcore_ui_compact(workspace);
     const lv_font_t *small = s->compact ? meshcore_typography_micro() : meshcore_typography_mono();
-    /* The band stays put over the list, which scrolls under it. */
+    /* The band stays put over the list, which scrolls under it, and names
+     * the family being read. */
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(body, s->compact ? 2 : 6, 0);
     if (!build_band(s, body))
@@ -507,7 +570,7 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
     lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
     bool c = s->compact;
     for (unsigned int i = 0; i < FAMILIES; ++i)
-        if ((s->family[i] = family(s)) == NULL)
+        if ((s->family[i] = family(s, i)) == NULL)
             goto fail;
     if (!meshcore_ui_scroller(s->frame) ||
         /* Affichage et verrouillage */
@@ -525,13 +588,13 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
         goto fail;
     /* GPS right after Bluetooth, the map section after it. */
     lv_obj_move_to_index(s->gps, lv_obj_get_index(s->bluetooth) + 1);
-    for (unsigned int i = 0; i < FAMILIES; ++i) {
-        lv_obj_t *card = meshcore_workspace_card(workspace, i);
-        if (card == NULL || lv_obj_add_event_cb(card, card_clicked, LV_EVENT_CLICKED, s) == NULL)
-            goto fail;
-        lv_obj_set_clickable(card, true);
-    }
-    show_family(s, 0);
+    if (lv_obj_add_event_cb(s->frame, frame_scrolled, LV_EVENT_SCROLL, s) == NULL)
+        goto fail;
+    /* No family tiles: the room goes to the list. */
+    meshcore_workspace_set_cardless(workspace, true);
+    s->shown = FAMILIES; /* none yet: band_follow() writes the first */
+    band_follow(s, 0);
+    meshcore_settings_update(s->frame);
     return s->frame;
 fail:
     LV_LOG_ERROR("Cannot assemble the Options screen");

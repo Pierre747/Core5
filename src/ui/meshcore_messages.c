@@ -704,7 +704,7 @@ static bool add_message(messages_t *s, const meshcore_conversation_t *c, const m
         /* Long press: the only action MeshCore allows on a message. */
         lv_obj_set_user_data(bubble, (void *)(uintptr_t)msg->id);
         lv_obj_set_style_shadow_color(bubble, lv_color_hex(0xFF7A8A), LV_STATE_PRESSED);
-        lv_obj_set_style_shadow_width(bubble, 18, LV_STATE_PRESSED);
+        meshcore_ui_shadow(bubble, 18, LV_STATE_PRESSED);
         lv_obj_set_style_shadow_opa(bubble, 90, LV_STATE_PRESSED);
         if (lv_obj_add_event_cb(bubble, bubble_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
             return false;
@@ -1190,7 +1190,7 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_border_color(s->menu, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->menu, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->menu, 245, 0);
-    lv_obj_set_style_shadow_width(s->menu, 24, 0);
+    meshcore_ui_shadow(s->menu, 24, 0);
     lv_obj_set_style_shadow_color(s->menu, lv_color_hex(0x000000), 0);
     lv_obj_set_style_shadow_opa(s->menu, 150, 0);
     lv_obj_t *resend = button(s->menu, LV_SYMBOL_REFRESH "  Renvoyer", 0xFFC3CB, 0x120C1E, 0);
@@ -1221,7 +1221,7 @@ static lv_obj_t *floating_panel(lv_obj_t *parent)
     lv_obj_set_style_border_color(p, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(p, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(p, 245, 0);
-    lv_obj_set_style_shadow_width(p, 24, 0);
+    meshcore_ui_shadow(p, 24, 0);
     lv_obj_set_style_shadow_color(p, lv_color_hex(0x000000), 0);
     lv_obj_set_style_shadow_opa(p, 150, 0);
     lv_obj_set_hidden(p, true);

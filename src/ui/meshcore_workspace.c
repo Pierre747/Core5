@@ -79,6 +79,7 @@ typedef struct {
     bool cursor_on; /* Last applied cursor phase, to restyle only on change. */
     bool staged;    /* The stage covers the page; everything else is hidden. */
     bool backdrop;  /* The body fills the page behind the header; no cards. */
+    bool cardless;  /* No cards: the body starts where they were (Options). */
     int selected;   /* highlighted card, -1 for none */
     /* Subtitle: deciphered after the title, then glitches now and then. */
     char subtitle[96];
@@ -143,7 +144,7 @@ static void layout(workspace_t *s)
     lv_obj_set_hidden(s->body, staged);
     lv_obj_set_hidden(s->header, staged || lv_obj_get_child_count(s->header) == 0); /* empty: no zero-sized box */
     for (unsigned int i = 0; i < s->card_count; ++i)
-        lv_obj_set_hidden(s->slots[i], staged || s->backdrop);
+        lv_obj_set_hidden(s->slots[i], staged || s->backdrop || s->cardless);
     if (s->stage != NULL) {
         int32_t stage_y = s->compact ? 8 : 24;
         /* Clear of the navigation's bottom line. */
@@ -222,7 +223,7 @@ static void layout(workspace_t *s)
         lv_obj_set_pos(lab, 16, (card_h - lv_font_get_line_height(lv_obj_get_style_text_font(lab, 0))) / 2);
         lv_obj_set_width(lab, LV_MAX(8, vx - 16 - 12));
     }
-    int32_t body_y = cards_y + card_h + 12;
+    int32_t body_y = s->cardless ? cards_y : cards_y + card_h + 12;
     if (s->backdrop) /* the whole page, down to the navigation's bottom line */
         box(s->body, 0, 0, w, h - (s->compact ? 30 : 35));
     else
@@ -857,6 +858,14 @@ void meshcore_workspace_set_backdrop(lv_obj_t *root, bool backdrop)
     s->backdrop = backdrop;
     /* First child: everything else of the page draws over it. */
     lv_obj_move_to_index(s->body, backdrop ? 0 : (int32_t)lv_obj_get_index(s->stage) - 1);
+    layout(s);
+}
+void meshcore_workspace_set_cardless(lv_obj_t *root, bool cardless)
+{
+    workspace_t *s = state(root);
+    if (!s || s->cardless == cardless)
+        return;
+    s->cardless = cardless;
     layout(s);
 }
 bool meshcore_workspace_is_staged(lv_obj_t *root)

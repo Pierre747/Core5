@@ -419,7 +419,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         lv_obj_set_style_border_opa(button, 230, LV_STATE_CHECKED);
         lv_obj_set_style_border_width(button, 1, LV_STATE_CHECKED);
         lv_obj_set_style_shadow_color(button, lv_color_hex(0x975DFF), LV_STATE_CHECKED);
-        lv_obj_set_style_shadow_width(button, 18, LV_STATE_CHECKED);
+        meshcore_ui_shadow(button, 18, LV_STATE_CHECKED);
         lv_obj_set_style_shadow_opa(button, 40, LV_STATE_CHECKED);
         lv_obj_set_style_bg_color(button, lv_color_hex(0x9950FF), LV_STATE_PRESSED);
         lv_obj_set_style_bg_opa(button, 60, LV_STATE_PRESSED);

@@ -1,7 +1,7 @@
 #include "tab5_camera.h"
 #include "tab5_board.h"
 #include "app/meshcore_qr_reader.h"
-#include "driver/ppa.h"
+#include "esp_cache.h"
 #include "esp_cam_sensor_xclk.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -26,10 +26,10 @@ static const char *TAG = "camera";
 #define CAM_H 720
 #define CROP 720                    /* centre square of the frame */
 #define CROP_X ((CAM_W - CROP) / 2)
-#define PREVIEW_SCALE 0.3125f       /* 5/16: the PPA scales by sixteenths */
-#define PREVIEW 225                 /* CROP x 5/16 */
-#define QR_SCALE 0.625f             /* 10/16 */
-#define QR_SIDE 450                 /* CROP x 10/16 */
+#define PREVIEW 225                 /* viewfinder side (CROP x 5/16) */
+#define QR_STEP 2                   /* the decoder takes one pixel in two */
+#define QR_SIDE (CROP / QR_STEP)    /* 360 */
+#define STATS_US 5000000            /* frame count in the log, while streaming */
 #define FRAMES 2                    /* V4L2 buffers */
 #define ALIGN 128                   /* cache line of the PSRAM, PPA/DMA friendly */
 #define XCLK_GPIO 36
@@ -47,9 +47,7 @@ static struct {
     int fd;
     uint8_t *frame[FRAMES];
     size_t frame_size[FRAMES];
-    ppa_client_handle_t ppa;
     meshcore_qr_reader_t reader;
-    uint16_t *qr_rgb;               /* QR_SIDE x QR_SIDE RGB565 from the PPA */
     uint16_t *preview[2];           /* double buffer for the viewfinder */
     atomic_int ready;               /* index of a preview waiting for LVGL, -1 none */
     int shown;                      /* index LVGL shows (camera writes the other) */
@@ -165,12 +163,9 @@ static bool setup(void)
     else
         ESP_LOGI(TAG, "24 MHz clock on GPIO %d (clock router)", XCLK_GPIO);
     vTaskDelay(pdMS_TO_TICKS(20)); /* the sensor wakes up on its clock */
-    const ppa_client_config_t ppa = {.oper_type = PPA_OPERATION_SRM, .max_pending_trans_num = 1};
-    cam.qr_rgb = psram((size_t)QR_SIDE * QR_SIDE * 2U);
     cam.preview[0] = psram((size_t)PREVIEW * PREVIEW * 2U);
     cam.preview[1] = psram((size_t)PREVIEW * PREVIEW * 2U);
-    if (cam.qr_rgb == NULL || cam.preview[0] == NULL || cam.preview[1] == NULL ||
-        !meshcore_qr_reader_init(&cam.reader, QR_SIDE, QR_SIDE) || ppa_register_client(&ppa, &cam.ppa) != ESP_OK) {
+    if (cam.preview[0] == NULL || cam.preview[1] == NULL || !meshcore_qr_reader_init(&cam.reader, QR_SIDE, QR_SIDE)) {
         ESP_LOGE(TAG, "no memory for the scanner (PSRAM)");
         return false;
     }
@@ -183,26 +178,23 @@ static bool setup(void)
             .data_size = PREVIEW * PREVIEW * 2,
             .data = (const uint8_t *)cam.preview[i],
         };
-    ESP_LOGI(TAG, "ready: %dx%d RGB565, preview %d px, QR pictures %d px", CAM_W, CAM_H, PREVIEW, QR_SIDE);
+    ESP_LOGI(TAG, "ready: %dx%d RGB565, preview %d px, QR pictures %d px (CPU, no PPA)", CAM_W, CAM_H, PREVIEW,
+             QR_SIDE);
     return true;
 }
 
-/* The centre square of the frame, scaled (and mirrored for the preview). */
-static bool cut(const uint8_t *frame, size_t size, void *out, size_t out_size, int side, float scale, bool mirror)
+/* The viewfinder: the centre square of the frame, mirrored like a selfie,
+ * by the CPU (nearest pixel; 50 k pixels). Not the PPA: in 0.6.2 the
+ * screen's PPA rotation hung for good 0.7 s after the camera started using
+ * it too. */
+static void preview_cut(const uint16_t *frame, uint16_t *out)
 {
-    const ppa_srm_oper_config_t op = {
-        .in = {.buffer = frame, .pic_w = CAM_W, .pic_h = CAM_H, .block_w = CROP, .block_h = CROP,
-               .block_offset_x = CROP_X, .block_offset_y = 0, .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
-        .out = {.buffer = out, .buffer_size = (out_size + ALIGN - 1) / ALIGN * ALIGN, .pic_w = (uint32_t)side,
-                .pic_h = (uint32_t)side, .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
-        .rotation_angle = PPA_SRM_ROTATION_ANGLE_0,
-        .scale_x = scale,
-        .scale_y = scale,
-        .mirror_x = mirror,
-        .mode = PPA_TRANS_MODE_BLOCKING,
-    };
-    (void)size;
-    return ppa_do_scale_rotate_mirror(cam.ppa, &op) == ESP_OK;
+    for (int y = 0; y < PREVIEW; ++y) {
+        const uint16_t *line = frame + (size_t)(y * CROP / PREVIEW) * CAM_W + CROP_X;
+        uint16_t *row = out + (size_t)y * PREVIEW;
+        for (int x = 0; x < PREVIEW; ++x)
+            row[x] = line[(PREVIEW - 1 - x) * CROP / PREVIEW];
+    }
 }
 
 static void stream(bool on)
@@ -225,8 +217,8 @@ static void camera_task(void *arg)
     }
     atomic_store(&cam.status, 2);
     bool streaming = false;
-    unsigned int n = 0, decoded = 0;
-    int64_t decode_us = 0;
+    unsigned int n = 0, decoded = 0, stats_n = 0, stats_d = 0;
+    int64_t decode_us = 0, stats_us = 0, stats_at = 0, waiting_since = 0;
     for (;;) {
         if (!atomic_load(&cam.wanted)) {
             if (streaming) {
@@ -241,8 +233,14 @@ static void camera_task(void *arg)
         if (!streaming) {
             stream(true);
             streaming = true;
-            n = decoded = 0;
-            decode_us = 0;
+            n = decoded = stats_n = stats_d = 0;
+            decode_us = stats_us = 0;
+            waiting_since = 0;
+            stats_at = esp_timer_get_time();
+        }
+        if (n == 0 && waiting_since == 0) {
+            waiting_since = esp_timer_get_time();
+            ESP_LOGI(TAG, "waiting for the first frame");
         }
         struct v4l2_buffer buf = {.type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP};
         if (ioctl(cam.fd, VIDIOC_DQBUF, &buf) != 0 || buf.index >= FRAMES) {
@@ -250,26 +248,36 @@ static void camera_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
-        const uint8_t *frame = cam.frame[buf.index];
-        ++n;
+        const uint16_t *frame = (const uint16_t *)cam.frame[buf.index];
+        /* Written by DMA: drop stale cache lines before the CPU reads it. */
+        esp_cache_msync((void *)frame, cam.frame_size[buf.index], ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+        if (n++ == 0)
+            ESP_LOGI(TAG, "first frame after %lld ms", (long long)((esp_timer_get_time() - waiting_since) / 1000));
+        int64_t now = esp_timer_get_time();
+        if (now - stats_at >= STATS_US) {
+            ESP_LOGI(TAG, "%u frames, %u decodes in %lld s (%lld ms each)", n - stats_n, decoded - stats_d,
+                     (long long)((now - stats_at) / 1000000),
+                     (long long)(decoded > stats_d ? (decode_us - stats_us) / (decoded - stats_d) / 1000 : 0));
+            stats_at = now;
+            stats_n = n;
+            stats_d = decoded;
+            stats_us = decode_us;
+        }
         /* Preview, when LVGL took the previous one. */
         if (atomic_load(&cam.ready) < 0) {
             int target = 1 - cam.shown;
-            if (cut(frame, cam.frame_size[buf.index], cam.preview[target], (size_t)PREVIEW * PREVIEW * 2U, PREVIEW,
-                    PREVIEW_SCALE, true))
-                atomic_store(&cam.ready, target);
+            preview_cut(frame, cam.preview[target]);
+            atomic_store(&cam.ready, target);
         }
-        /* Every other frame: a picture for the decoder (not mirrored). */
-        bool picture = (n & 1U) == 0 &&
-                       cut(frame, cam.frame_size[buf.index], cam.qr_rgb, (size_t)QR_SIDE * QR_SIDE * 2U, QR_SIDE,
-                           QR_SCALE, false);
+        /* Every other frame: a grey picture for the decoder (not mirrored). */
+        uint8_t *grey = (n & 1U) == 0 ? meshcore_qr_reader_picture(&cam.reader) : NULL;
+        if (grey != NULL)
+            meshcore_qr_rgb565_to_grey(frame, CAM_W, CROP_X, 0, CROP, CROP, QR_STEP, grey);
         ioctl(cam.fd, VIDIOC_QBUF, &buf); /* the sensor can fill it again */
-        if (picture) {
-            uint8_t *grey = meshcore_qr_reader_picture(&cam.reader);
+        if (grey != NULL) {
             char text[sizeof(cam.code)];
             int64_t t0 = esp_timer_get_time();
-            if (grey != NULL) {
-                meshcore_qr_rgb565_to_grey(cam.qr_rgb, QR_SIDE, 0, 0, QR_SIDE, QR_SIDE, 1, grey);
+            {
                 bool found = meshcore_qr_reader_decode(&cam.reader, text, sizeof(text));
                 decode_us += esp_timer_get_time() - t0;
                 ++decoded;

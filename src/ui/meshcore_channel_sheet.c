@@ -559,7 +559,7 @@ lv_obj_t *meshcore_channel_sheet_create(lv_obj_t *workspace, bool compact, meshc
     lv_obj_set_style_border_color(s->panel, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->panel, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->panel, 250, 0);
-    lv_obj_set_style_shadow_width(s->panel, 30, 0);
+    meshcore_ui_shadow(s->panel, 30, 0);
     lv_obj_set_style_shadow_color(s->panel, lv_color_hex(0x000000), 0);
     lv_obj_set_style_shadow_opa(s->panel, 160, 0);
 

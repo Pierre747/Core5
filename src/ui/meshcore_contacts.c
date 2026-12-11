@@ -909,7 +909,7 @@ static bool build_menu(contacts_t *s)
     lv_obj_set_style_border_color(s->menu, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->menu, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->menu, 245, 0);
-    lv_obj_set_style_shadow_width(s->menu, 24, 0);
+    meshcore_ui_shadow(s->menu, 24, 0);
     lv_obj_set_style_shadow_color(s->menu, lv_color_hex(0x000000), 0);
     lv_obj_set_style_shadow_opa(s->menu, 150, 0);
     lv_obj_t *hint = NULL;

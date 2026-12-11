@@ -1120,7 +1120,7 @@ static bool build_sheet(sheet_t *s)
     lv_obj_set_style_border_color(s->panel, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->panel, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(s->panel, 40, 0);
+    meshcore_ui_shadow(s->panel, 40, 0);
     lv_obj_set_style_shadow_color(s->panel, lv_color_hex(0x9A5DFF), 0);
     lv_obj_set_style_shadow_opa(s->panel, 70, 0);
     lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);

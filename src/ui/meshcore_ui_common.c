@@ -1,4 +1,5 @@
 #include "meshcore_ui_common.h"
+#include "meshcore_motion.h"
 
 void meshcore_ui_surface(lv_obj_t * object)
 {
@@ -10,6 +11,11 @@ void meshcore_ui_surface(lv_obj_t * object)
     lv_obj_set_style_pad_gap(object, 0, 0);
     lv_obj_set_style_shadow_width(object, 0, 0);
     lv_obj_set_scrollable(object, false);
+}
+
+void meshcore_ui_shadow(lv_obj_t * object, int32_t width, lv_style_selector_t selector)
+{
+    if(object != NULL && meshcore_motion_animated()) lv_obj_set_style_shadow_width(object, width, selector);
 }
 
 lv_obj_t * meshcore_ui_panel(lv_obj_t * parent)

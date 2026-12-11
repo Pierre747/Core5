@@ -1125,7 +1125,7 @@ static bool card_build(map_t *s)
     lv_obj_set_style_border_color(card, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(card, lv_color_hex(0x0E0918), 0);
     lv_obj_set_style_bg_opa(card, 240, 0);
-    lv_obj_set_style_shadow_width(card, 30, 0);
+    meshcore_ui_shadow(card, 30, 0);
     lv_obj_set_style_shadow_color(card, lv_color_hex(0x9A5DFF), 0);
     lv_obj_set_style_shadow_opa(card, 60, 0);
     const lv_font_t *small = c ? meshcore_typography_micro() : meshcore_typography_mono();
