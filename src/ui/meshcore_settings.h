@@ -61,8 +61,11 @@ typedef enum {
 lv_obj_t *meshcore_settings_create(lv_obj_t *workspace);
 void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model);
 void meshcore_settings_update(lv_obj_t *settings);
-/* Leaving the tab: closes the sheets and the keyboard (the page stays). */
+/* Closes the sheets and the keyboard (the page stays). */
 void meshcore_settings_dismiss(lv_obj_t *settings);
+/* Leaving the tab (0.8.2): the sheets close and Options is back on its
+ * tiles, so coming back starts from the overview, not the last page. */
+void meshcore_settings_leave(lv_obj_t *settings);
 /* Opens a category's page, or the tiles for -1 (‹ OPTIONS). False for
  * anything else. */
 bool meshcore_settings_open(lv_obj_t *settings, int category);

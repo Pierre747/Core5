@@ -10,6 +10,8 @@
  *              humidity, pressure, voltage, as reported.
  * The answer comes through the model (meshcore_model_request_status); the
  * sheet waits, shows a failure in place, and keeps the last answer.
+ * A node the radio does not keep (auto-add off for its type) gets
+ * AJOUTER AUX CONTACTS (0.8.2); a contact gets the favourite mark.
  *
  * UI thread only. The model is borrowed: bind NULL before it goes away. */
 #include "lvgl/lvgl.h"
@@ -27,10 +29,13 @@ typedef struct {
     bool shown, waiting, answered;
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
     char title[MESHCORE_MODEL_NAME_SIZE + 24];
-    char facts[256];   /* what is known, one line per fact */
+    char facts[384];   /* what is known, one line per fact */
     char answer[256];  /* status or measures, "" before an answer */
     char error[96];    /* "" when none */
     lv_obj_t *request, *close, *favourite; /* for tests */
+    bool add_contact; /* the favourite button is AJOUTER AUX CONTACTS (node not kept by the radio) */
+    bool adding;      /* that request awaits the radio */
+    char status[160]; /* the line under the facts, error or not */
 } meshcore_node_sheet_snapshot_t;
 bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_t *output);
 

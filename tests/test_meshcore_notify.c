@@ -1,6 +1,7 @@
 /* New message banner: shown over any page, history ignored, counts,
  * several conversations, tap opens, not while reading, hides by itself,
  * cleared data, Ne pas déranger, lifetime. */
+#include "app/meshcore_seen.h"
 #include "ui_test_helpers.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_messages.h"
@@ -139,6 +140,13 @@ int main(void)
     lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_CONTACTS);
+    /* Once per node (0.8.2): the same node "new" again (a restart: the
+     * radio does not keep it) gives no banner; the list survives on the
+     * card. */
+    CHECK(meshcore_seen_check_and_add(eve.key)); /* already announced */
+    CHECK(meshcore_model_new_contact(&model, eve.key, 180));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    meshcore_notify_hide(notify);
 
     /* Unbinding hides; deleting the navigation deletes the banner and its timer. */
     CHECK(meshcore_navigation_bind_model(nav, NULL));

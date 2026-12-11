@@ -359,6 +359,30 @@ static void test_screen(int32_t width, int32_t height)
     run(MESHCORE_SIM_STATUS_MS + 50U);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && strncmp(ns.answer, "Température ", 13) == 0);
     CHECK(strstr(ns.answer, "\nHumidité 86,4 %\nTension 3,71 V") != NULL);
+    /* A repeater the radio does not keep (auto-add off for its type, 0.8.2):
+     * AJOUTER AUX CONTACTS instead of the favourite; then a contact. */
+    meshcore_node_t roof = {.key = {0xF5, 0x94, 0x60, 7, 7, 7}, .name = "Relais Toit", .type = MESHCORE_NODE_REPEATER,
+                            .pending = true};
+    CHECK(meshcore_model_now(&model, &roof.last_heard_ms) && meshcore_model_heard_node(&model, &roof));
+    run(20);
+    CHECK(meshcore_contacts_show_node(contacts, roof.key));
+    run(20);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown && ns.add_contact && !ns.adding);
+    CHECK(strstr(ns.facts, "\nPas dans les contacts de la radio : oublié au redémarrage") != NULL);
+    CHECK(find_shown(snap.node_sheet, width < 640 ? "AJOUTER" : "AJOUTER AUX CONTACTS"));
+    CHECK(!lv_obj_has_state(ns.favourite, LV_STATE_DISABLED) && !lv_obj_has_state(ns.favourite, LV_STATE_CHECKED));
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
+    check_inside(ns.favourite, workspace);
+    lv_obj_send_event(ns.favourite, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.adding && lv_obj_has_state(ns.favourite, LV_STATE_DISABLED));
+    CHECK(strcmp(ns.status, "Ajout aux contacts de la radio…") == 0);
+    run(MESHCORE_SIM_CONTACT_MS + 50U);
+    CHECK(!meshcore_model_find_node(&model, roof.key)->pending);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.add_contact && !ns.adding && ns.error[0] == '\0');
+    CHECK(strstr(ns.facts, "Pas dans les contacts") == NULL);
+    CHECK(strncmp(ns.status, "Ajouté aux contacts de la radio", strlen("Ajouté aux contacts de la radio")) == 0);
+    CHECK(find_shown(snap.node_sheet, width < 640 ? "FAVORI +" : "AJOUTER AUX FAVORIS"));
     meshcore_contacts_dismiss(contacts);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
     /* A client touched: Messages opens its conversation, added when missing. */

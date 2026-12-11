@@ -1316,9 +1316,33 @@ bool meshcore_model_request_contact(meshcore_model_t *m, const char *name,
     memcpy(m->contact_name, name, strlen(name) + 1U);
     memcpy(m->contact_key, key, MESHCORE_MODEL_PUBLIC_KEY_SIZE);
     m->contact_type = type;
+    m->contact_adopt = false;
     m->contact_state = MESHCORE_ACTION_QUEUED;
     notify(m);
     return true;
+}
+
+bool meshcore_model_request_adopt(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    const meshcore_node_t *n = key != NULL ? meshcore_model_find_node(m, key) : NULL;
+    if (!writable(m) || busy(m->contact_state) || n == NULL || !n->pending || n->name[0] == '\0' ||
+        n->type < MESHCORE_NODE_CHAT || n->type > MESHCORE_NODE_SENSOR)
+        return false;
+    memset(m->contact_key, 0, sizeof(m->contact_key));
+    memcpy(m->contact_key, n->key, MESHCORE_MODEL_KEY_PREFIX);
+    memcpy(m->contact_name, n->name, sizeof(m->contact_name));
+    m->contact_name[sizeof(m->contact_name) - 1U] = '\0';
+    m->contact_type = n->type;
+    m->contact_adopt = true;
+    m->contact_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_contact_adopting(const meshcore_model_t *m)
+{
+    return m != NULL && m->contact_adopt &&
+           (m->contact_state == MESHCORE_ACTION_QUEUED || m->contact_state == MESHCORE_ACTION_RUNNING);
 }
 
 bool meshcore_model_take_contact(meshcore_model_t *m, char name[MESHCORE_MODEL_NAME_SIZE],
@@ -1348,7 +1372,8 @@ bool meshcore_model_contact_result(meshcore_model_t *m, bool added, uint32_t now
         if (!known)
             memset(n, 0, sizeof(*n));
         memcpy(n->key, m->contact_key, MESHCORE_MODEL_KEY_PREFIX);
-        memcpy(n->name, m->contact_name, sizeof(n->name));
+        if (!m->contact_adopt || n->name[0] == '\0') /* an adopted node keeps what it announced */
+            memcpy(n->name, m->contact_name, sizeof(n->name));
         n->type = m->contact_type;
         n->pending = false;
         n->last_heard_ms = now_ms;

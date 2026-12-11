@@ -1075,6 +1075,17 @@ void meshcore_settings_dismiss(lv_obj_t *settings)
     }
 }
 
+void meshcore_settings_leave(lv_obj_t *settings)
+{
+    settings_t *s = state(settings);
+    if (s == NULL)
+        return;
+    if (s->open >= 0)
+        show_page(s, -1); /* closes the sheets too */
+    else
+        meshcore_settings_dismiss(settings);
+}
+
 lv_obj_t *meshcore_settings_wifi(lv_obj_t *settings)
 {
     settings_t *s = state(settings);

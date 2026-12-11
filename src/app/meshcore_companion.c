@@ -495,7 +495,7 @@ static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         return;
     const uint8_t *key = f + 1;
     size_t i = 1 + PUB_KEY;
-    uint8_t type = f[i], flags = f[i + 1];
+    uint8_t type = f[i], flags = f[i + 1], path_len = f[i + 2];
     i += 3 + PATH_MAX_BYTES;
     meshcore_node_t node;
     memset(&node, 0, sizeof(node));
@@ -516,12 +516,23 @@ static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         node.longitude_e6 = lon;
     }
     remember_key(c, key);
-    /* First time heard (PUSH_CODE_NEW_ADVERT): known to nobody yet. */
+    /* First time heard (PUSH_CODE_NEW_ADVERT): known to nobody yet. The
+     * radio sends it both when it adds the node itself and when its auto-add
+     * leaves this type out; then it does not keep it (pending, 0.8.2: it
+     * came back as new after every start, and could not be added). */
     bool fresh = f[0] == PUSH_NEW_ADVERT && meshcore_model_find_node(c->model, node.key) == NULL;
+    if (f[0] == PUSH_NEW_ADVERT) /* heard again, still not kept: still pending */
+        node.pending = !meshcore_model_autoadd_allows(c->model, node.type,
+                                                       path_len == 0xFFU ? 0U : (unsigned)(path_len & 0x3FU));
     if (meshcore_model_heard_node(c->model, &node) && f[0] == RESP_CONTACT)
         ++c->info.contacts_kept;
-    if (fresh)
+    if (fresh) {
         meshcore_model_new_contact(c->model, node.key, c->now_ms);
+        /* PUSH_CODE_NEW_ADVERT: the radio does not keep it (auto-add off
+         * for its type); after a restart it comes again as new. */
+        logf_(c, "MeshCore: node %02X%02X%02X \"%s\" heard, not in the radio's contacts", key[0], key[1], key[2],
+              node.name);
+    }
 }
 
 static size_t find_channel(const meshcore_model_t *m, uint8_t slot)
@@ -1051,6 +1062,8 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
         meshcore_model_channel_result(m, ok, NULL);
         break;
     case KIND_CONTACT:
+        logf_(c, "MeshCore: \"%s\" %s", m->contact_name,
+              ok ? "added to the radio's contacts" : "not added: the radio refused (contact list full?)");
         meshcore_model_contact_result(m, ok, c->now_ms);
         break;
     case KIND_NAME:
@@ -1406,6 +1419,16 @@ static void take_action(meshcore_companion_t *c)
     uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
     meshcore_node_type_t type;
     if (meshcore_model_take_contact(m, name, key, &type)) {
+        if (meshcore_model_contact_adopting(m)) { /* a pending node: its full key from its advert */
+            const uint8_t *full = full_key(c, key);
+            if (full == NULL) {
+                logf_(c, "MeshCore: %02X%02X%02X not added: its key is no longer known, wait for its next advert",
+                      key[0], key[1], key[2]);
+                meshcore_model_contact_result(m, false, c->now_ms);
+                return;
+            }
+            memcpy(key, full, PUB_KEY);
+        }
         uint8_t f[1U + PUB_KEY + 3U + PATH_MAX_BYTES + 32U + 4U];
         memset(f, 0, sizeof(f));
         f[0] = CMD_ADD_UPDATE_CONTACT;

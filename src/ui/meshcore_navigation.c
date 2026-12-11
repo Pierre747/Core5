@@ -98,8 +98,9 @@ static void sync_pages(lv_obj_t *navigation)
         meshcore_messages_close(s->messages);
     if (active != MESHCORE_TAB_CONTACTS)
         meshcore_contacts_dismiss(s->contacts);
+    /* Leaving Options returns it to its tiles (0.8.2). */
     if (active != MESHCORE_TAB_SETTINGS)
-        meshcore_settings_dismiss(s->settings);
+        meshcore_settings_leave(s->settings);
     /* Whatever the module: nothing of a page left stays open over another. */
     if (s->pages[active] != NULL)
         meshcore_overlay_close_outside(s->pages[active]);
@@ -255,6 +256,22 @@ static void mesh_tick(lv_timer_t *t)
     meshcore_mesh_auto_step(&s->mesh_auto, s->model, &in, now);
 }
 
+/* What the screensaver summarizes: unread messages, nodes heard in the
+ * last hour, the radio link and frequency. */
+static bool saver_source(meshcore_screensaver_info_t *out, void *context)
+{
+    navigation_t *s = context != NULL ? lv_obj_get_user_data(context) : NULL;
+    if (s == NULL || s->model == NULL)
+        return false;
+    out->unread = (int)meshcore_model_unread(s->model);
+    uint32_t now;
+    out->heard = meshcore_model_now(s->model, &now) ? (int)meshcore_model_heard_within(s->model, 3600000U, now) : -1;
+    out->link = meshcore_model_link(s->model);
+    const meshcore_radio_config_t *radio = meshcore_model_radio(s->model);
+    out->frequency_hz = radio != NULL ? radio->frequency_hz : 0;
+    return true;
+}
+
 static void nav_event(lv_event_t *e)
 {
     lv_obj_t *nav = lv_event_get_current_target(e);
@@ -265,6 +282,7 @@ static void nav_event(lv_event_t *e)
         return;
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_DELETE) {
+        meshcore_device_clear_saver_source(nav);
         if (s->model)
             meshcore_model_unsubscribe(s->model, model_changed, nav);
         if (s->refresh != NULL)
@@ -306,6 +324,7 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     if (s->model)
         meshcore_model_unsubscribe(s->model, model_changed, navigation);
     s->model = model;
+    meshcore_device_set_saver_source(saver_source, navigation);
     meshcore_chrome_bind_model(s->chrome, model);
     meshcore_link_state_t link = model ? meshcore_model_link(model) : MESHCORE_LINK_DISCONNECTED;
     for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {

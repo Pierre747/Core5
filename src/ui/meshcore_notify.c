@@ -1,4 +1,5 @@
 #include "meshcore_notify.h"
+#include "app/meshcore_seen.h"
 #include "meshcore_device.h"
 #include "meshcore_typography.h"
 #include <stdio.h>
@@ -195,7 +196,11 @@ static void new_contact(notify_t *n)
     const meshcore_prefs_t *p = meshcore_device_prefs();
     const uint8_t *key = meshcore_model_last_new_contact(n->model);
     const meshcore_node_t *node = key ? meshcore_model_find_node(n->model, key) : NULL;
-    if (!p->new_contact_alert || p->dnd || node == NULL || (!lv_obj_is_hidden(n->banner) && !n->contact))
+    /* Announced once per node, restarts included (0.8.2): a node the radio
+     * does not keep (not added) comes back as "new" after each start. */
+    if (node == NULL || meshcore_seen_check_and_add(node->key))
+        return;
+    if (!p->new_contact_alert || p->dnd || (!lv_obj_is_hidden(n->banner) && !n->contact))
         return;
     char title[96], text[96];
     snprintf(title, sizeof(title), "Nouveau contact • %s", node->name[0] ? node->name : "sans nom");

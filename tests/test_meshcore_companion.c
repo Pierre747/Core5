@@ -968,7 +968,11 @@ static void test_stage2(void)
     CHECK(st != NULL && st->noise_floor_dbm == -118 && st->last_rssi_dbm == -97 && st->last_snr_quarter_db == -18 &&
           st->tx_air_s == 42 && st->rx_air_s == 610);
 
-    /* A node heard for the first time: counted once. */
+    /* A node heard for the first time: counted once. Auto-add of repeaters
+     * off: the radio does not keep it (pending). */
+    meshcore_autoadd_t manual = {true, MESHCORE_AUTOADD_CHAT, 0};
+    CHECK(meshcore_model_set_autoadd(&model, &manual));
+    run(100, 0);
     CHECK(meshcore_model_new_contact_count(&model) == 0);
     contact_t newcomer = {{0}, 2, "Relais Escassefort", 44550000, 300000, radio.time, 0};
     for (int k = 0; k < 32; ++k)
@@ -981,6 +985,22 @@ static void test_stage2(void)
     reply(push, contact_bytes(0x8A, &newcomer, push)); /* heard again: not new */
     run(50, 0);
     CHECK(meshcore_model_new_contact_count(&model) == 1);
+    CHECK(logged("heard, not in the radio's contacts"));
+    /* AJOUTER AUX CONTACTS (0.8.2): the full key from its advert, sent with
+     * CMD_ADD_UPDATE_CONTACT; then a contact, kept by the radio. */
+    const meshcore_node_t *nc = meshcore_model_find_node(&model, newcomer.key);
+    CHECK(nc != NULL && nc->pending);
+    CHECK(!meshcore_model_request_adopt(&model, stranger) && !meshcore_model_request_adopt(&model, radio.contacts[1].key));
+    CHECK(meshcore_model_request_adopt(&model, newcomer.key) && meshcore_model_contact_adopting(&model));
+    CHECK(!meshcore_model_request_adopt(&model, newcomer.key)); /* one at a time */
+    run(100, 0);
+    CHECK(radio.written[0] == 9 && memcmp(radio.written + 1, newcomer.key, 32) == 0 && radio.written[33] == 2);
+    CHECK(memcmp(radio.written + 1 + 32 + 3 + 64, "Relais Escassefort", 18) == 0);
+    nc = meshcore_model_find_node(&model, newcomer.key);
+    CHECK(nc != NULL && !nc->pending && strcmp(nc->name, "Relais Escassefort") == 0);
+    CHECK(meshcore_model_contact_state(&model) == MESHCORE_ACTION_IDLE && !meshcore_model_contact_adopting(&model));
+    CHECK(logged("\"Relais Escassefort\" added to the radio's contacts"));
+    CHECK(!meshcore_model_request_adopt(&model, newcomer.key)); /* a contact now */
 
     /* Older firmware: refused, said so, the rest goes on. */
     radio.old_firmware = true;

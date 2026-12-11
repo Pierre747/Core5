@@ -3,6 +3,7 @@
  * logbook (cleaning of secrets, ring, file), Bluetooth state machine
  * (simulated search, pairing, refusals, off and on, backend calls), and
  * the model's radio settings and contact purge with the simulator. */
+#include "app/meshcore_seen.h"
 #include "app/meshcore_backup.h"
 #include "app/meshcore_bt.h"
 #include "app/meshcore_logbook.h"
@@ -37,6 +38,10 @@ static void test_prefs(void)
           meshcore_prefs_advert_step(60, -1) == 0 && meshcore_prefs_advert_step(200, 0) == 180);
     CHECK(meshcore_prefs_sleep_step(0, 1) == 30 && meshcore_prefs_sleep_step(600, 1) == 600 && meshcore_prefs_sleep_step(45, 0) == 30);
     CHECK(meshcore_prefs_lock_step(300, -1) == 60 && meshcore_prefs_lock_step(0, -1) == 0);
+    /* Screensaver (0.8.2): on, then the screen off after 10 min. */
+    CHECK(p.screensaver && p.screen_off_s == 600);
+    CHECK(meshcore_prefs_screen_off_step(600, 1) == 1800 && meshcore_prefs_screen_off_step(3600, 1) == 3600 &&
+          meshcore_prefs_screen_off_step(60, -1) == 0 && meshcore_prefs_screen_off_step(400, 0) == 300);
     char t[24];
     meshcore_prefs_duration_text(0, t, sizeof(t));
     CHECK(strcmp(t, "jamais") == 0);
@@ -57,10 +62,12 @@ static void test_prefs(void)
     p.advert_every_min = 360;
     p.advert_position = MESHCORE_ADVERT_POSITION_APPROX;
     p.new_contact_alert = false;
+    p.screensaver = false;
+    p.screen_off_s = 1800;
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 19);
+    CHECK(meshcore_prefs_read(&q, text) == 21);
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(meshcore_prefs_write(&p, text, 20) == 0 && text[0] == '\0'); /* does not fit */
     /* Hostile or odd text: ignored line by line, values clamped. */
@@ -69,12 +76,56 @@ static void test_prefs(void)
                                   "timezone=Mars/Olympus\nbluetooth=yes\n# comment\n=\nlanguage=en\r\nnope\n") == 3);
     CHECK(q.theme == MESHCORE_THEME_VIOLET && q.backlight == 10 && q.sleep_s == 30 && q.layout == MESHCORE_LAYOUT_AZERTY);
     CHECK(q.language == MESHCORE_LANGUAGE_EN && !q.bluetooth && q.volume == 60);
+    meshcore_prefs_defaults(&q);
+    CHECK(meshcore_prefs_read(&q, "screen_off=99999\nscreensaver=2\n") == 0 && q.screen_off_s == 600 && q.screensaver);
+    CHECK(meshcore_prefs_read(&q, "screen_off=2000\nscreensaver=0\n") == 2 && q.screen_off_s == 1800 && !q.screensaver);
     char longline[400];
     memset(longline, 'a', sizeof(longline) - 1);
     longline[sizeof(longline) - 1] = '\0';
     CHECK(meshcore_prefs_read(&q, longline) == 0);
     CHECK(strcmp(meshcore_prefs_layout_name(MESHCORE_LAYOUT_QWERTY), "QWERTY") == 0);
     CHECK(strcmp(meshcore_prefs_theme_name(MESHCORE_THEME_NIGHT), "Vision nocturne") == 0);
+}
+
+/* Nodes already announced (0.8.2): kept on the card, read back, bounded. */
+static void test_seen(const char *dir)
+{
+    char path[256];
+    meshcore_seen_reset();
+    meshcore_seen_set_storage(dir);
+    CHECK(meshcore_seen_count() == 0);
+    const uint8_t a[MESHCORE_MODEL_KEY_PREFIX] = {0xF5, 0x94, 0x60, 1, 2, 3}, b[MESHCORE_MODEL_KEY_PREFIX] = {9};
+    CHECK(!meshcore_seen_check_and_add(a) && meshcore_seen_check_and_add(a) && !meshcore_seen_check_and_add(b));
+    CHECK(meshcore_seen_check_and_add(NULL) && meshcore_seen_count() == 2);
+    snprintf(path, sizeof(path), "%s/core5/config/seen_nodes.txt", dir);
+    uint8_t text[64];
+    size_t size = 0;
+    CHECK(meshcore_storage_read(path, text, sizeof(text) - 1, &size));
+    text[size] = '\0';
+    CHECK(strcmp((const char *)text, "f59460010203\n090000000000\n") == 0);
+    /* A restart: read back. Odd lines skipped. */
+    meshcore_seen_reset();
+    meshcore_seen_set_storage(dir);
+    CHECK(meshcore_seen_count() == 2 && meshcore_seen_check_and_add(a) && meshcore_seen_check_and_add(b));
+    const char *odd = "zz9460010203\nF59460010204\r\n123\n\n";
+    CHECK(meshcore_storage_write_atomic(path, odd, strlen(odd)));
+    meshcore_seen_reset();
+    meshcore_seen_set_storage(dir);
+    CHECK(meshcore_seen_count() == 1 && !meshcore_seen_check_and_add(a));
+    /* Full: the oldest goes. */
+    meshcore_seen_reset();
+    meshcore_seen_set_storage(NULL); /* memory only */
+    uint8_t k[MESHCORE_MODEL_KEY_PREFIX] = {0};
+    for (unsigned int i = 0; i < MESHCORE_SEEN_MAX + 1U; ++i) {
+        k[0] = (uint8_t)i;
+        k[1] = (uint8_t)(i >> 8);
+        CHECK(!meshcore_seen_check_and_add(k));
+    }
+    CHECK(meshcore_seen_count() == MESHCORE_SEEN_MAX);
+    k[0] = 0;
+    k[1] = 0;
+    CHECK(!meshcore_seen_check_and_add(k)); /* the first one went */
+    meshcore_seen_reset();
 }
 
 static void test_backup(const char *dir)
@@ -265,6 +316,7 @@ int main(void)
     CHECK(mkdtemp(dir) != NULL);
     test_prefs();
     test_backup(dir);
+    test_seen(dir);
     test_logbook(dir);
     test_bluetooth();
     test_model_radio_and_purge();

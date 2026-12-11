@@ -32,7 +32,7 @@ typedef struct {
     lv_obj_t *theme[2], *sound, *volume, *volume_text, *touch_sound, *layout[3], *language[2], *language_note,
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
-        *lock_more, *lock;
+        *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     int hour, minute; /* time being set by hand */
     /* Bluetooth */
     lv_obj_t *bt, *bt_scan, *bt_status, *bt_paired_box, *bt_found_box, *bt_paired_head, *bt_found_head;
@@ -156,6 +156,12 @@ static void refresh_display(holder_t *h)
     lv_obj_set_state(h->sleep_more, LV_STATE_DISABLED, meshcore_prefs_sleep_step(p->sleep_s, 1) == p->sleep_s);
     lv_obj_set_state(h->lock_less, LV_STATE_DISABLED, p->lock_s == 0);
     lv_obj_set_state(h->lock_more, LV_STATE_DISABLED, meshcore_prefs_lock_step(p->lock_s, 1) == p->lock_s);
+    lv_obj_set_state(h->saver, LV_STATE_CHECKED, p->screensaver);
+    lv_obj_set_hidden(h->off_row, !p->screensaver);
+    meshcore_prefs_duration_text(p->screen_off_s, t, sizeof(t));
+    meshcore_form_set(h->off, t);
+    lv_obj_set_state(h->off_less, LV_STATE_DISABLED, p->screen_off_s == 0);
+    lv_obj_set_state(h->off_more, LV_STATE_DISABLED, meshcore_prefs_screen_off_step(p->screen_off_s, 1) == p->screen_off_s);
 }
 
 static void display_clicked(lv_event_t *e)
@@ -180,6 +186,8 @@ static void display_clicked(lv_event_t *e)
         p.sleep_s = meshcore_prefs_sleep_step(p.sleep_s, t == h->sleep_more ? 1 : -1);
     else if (t == h->lock_less || t == h->lock_more)
         p.lock_s = meshcore_prefs_lock_step(p.lock_s, t == h->lock_more ? 1 : -1);
+    else if (t == h->off_less || t == h->off_more)
+        p.screen_off_s = meshcore_prefs_screen_off_step(p.screen_off_s, t == h->off_more ? 1 : -1);
     else if (t == h->hour_less || t == h->hour_more)
         h->hour = (h->hour + (t == h->hour_more ? 1 : 23)) % 24;
     else if (t == h->minute_less || t == h->minute_more)
@@ -204,6 +212,8 @@ static void display_changed(lv_event_t *e)
         p.clock_24h = on;
     else if (t == h->time_auto)
         p.time_auto = on;
+    else if (t == h->saver)
+        p.screensaver = on;
     else if (t == h->volume)
         p.volume = (unsigned int)lv_slider_get_value(t);
     else if (t == h->backlight)
@@ -278,9 +288,18 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     /* Veille et verrouillage */
     if ((sec = meshcore_form_section(h->holder, "Veille et verrouillage", c)) == NULL ||
         !stepper(h, sec, "Mise en veille après", &h->sleep_less, &h->sleep, &h->sleep_more) ||
+        (h->saver = meshcore_form_switch(sec, "Écran de veille : heure et résumé", c, display_changed, h)) == NULL ||
+        (h->off_row = lv_obj_create(sec)) == NULL)
+        return fail(h, "Veille");
+    meshcore_ui_surface(h->off_row);
+    lv_obj_set_size(h->off_row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(h->off_row, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_clickable(h->off_row, false);
+    if (!stepper(h, h->off_row, "Puis écran éteint après", &h->off_less, &h->off, &h->off_more) ||
         !stepper(h, sec, "Verrouillage après", &h->lock_less, &h->lock, &h->lock_more) ||
-        meshcore_form_text(sec, "Veille : écran éteint, le premier toucher le rallume sans rien déclencher. "
-                                "Verrouillage : touche deux fois l’écran pour le déverrouiller.",
+        meshcore_form_text(sec, "Veille : l’heure, la date et un résumé à 10 % de luminosité, puis l’écran s’éteint "
+                                "(sans écran de veille : éteint tout de suite). Le premier toucher rallume sans rien "
+                                "déclencher. Verrouillage : touche deux fois l’écran pour le déverrouiller.",
                            true, 0x81758E, true, c) == NULL)
         return fail(h, "Veille");
     h->hour = 12;
@@ -879,6 +898,10 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->sleep_more = h->sleep_more;
         out->lock_less = h->lock_less;
         out->lock_more = h->lock_more;
+        out->saver = h->saver;
+        out->off_less = h->off_less;
+        out->off_more = h->off_more;
+        snprintf(out->off, sizeof(out->off), "%s", lv_label_get_text(h->off));
         snprintf(out->zone, sizeof(out->zone), "%s", lv_label_get_text(h->zone));
         snprintf(out->time, sizeof(out->time), "%s", lv_label_get_text(h->time));
         snprintf(out->backlight_text, sizeof(out->backlight_text), "%s", lv_label_get_text(h->backlight_text));

@@ -469,6 +469,17 @@ static void test_wheel_and_drag(void)
     CHECK(meshcore_settings_open(settings, -1));
 }
 
+/* Options tab on Position et carte: leaving the tab returns Options to its
+ * tiles (0.8.2), so the page is opened again each time. */
+static void position_page(void)
+{
+    select_tab(MESHCORE_TAB_SETTINGS);
+    lv_obj_t *settings = meshcore_navigation_get_settings(nav);
+    CHECK(meshcore_settings_opened(settings) == -1 || meshcore_settings_opened(settings) == MESHCORE_OPTIONS_POSITION);
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_POSITION));
+    pump(2);
+}
+
 /* Brings obj into its scroller with the wheel, as a user would. */
 static void wheel_to(lv_obj_t *frame, lv_obj_t *obj)
 {
@@ -561,7 +572,7 @@ static void test_map_sheet(void)
     for (unsigned int t = 0; t < MESHCORE_TAB_COUNT; ++t) {
         if (t == MESHCORE_TAB_SETTINGS)
             continue;
-        select_tab(MESHCORE_TAB_SETTINGS);
+        position_page(); /* back on Options: its tiles, then Position et carte */
         wheel_to(frame, ms.configure);
         click(ms.configure);
         CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.open);
@@ -575,7 +586,7 @@ static void test_map_sheet(void)
     }
 
     /* Typed key, then another page: asked first. */
-    select_tab(MESHCORE_TAB_SETTINGS);
+    position_page(); /* back on Options: its tiles, then Position et carte */
     wheel_to(frame, ms.configure);
     click(ms.configure);
     CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.open);
@@ -620,7 +631,7 @@ static void test_map_sheet(void)
     CHECK(g == NULL || lv_group_get_focused(g) != ms.field);
 
     /* Escape on an empty editor closes it without asking. */
-    select_tab(MESHCORE_TAB_SETTINGS);
+    position_page(); /* back on Options: its tiles, then Position et carte */
     wheel_to(frame, ms.configure);
     click(ms.configure);
     lv_obj_scroll_to_view_recursive(ms.key_edit[1], LV_ANIM_OFF);
@@ -1073,11 +1084,14 @@ static void test_tiles(void)
     CHECK(meshcore_map_config()->offline_only != offline);
     click(snap.quick[MESHCORE_QUICK_OFFLINE]);
     CHECK(meshcore_map_config()->offline_only == offline);
-    /* Another tab and back: the page stays. */
+    /* Another tab and back: Options starts again from its tiles (0.8.2). */
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_RADIO));
+    select_tab(MESHCORE_TAB_SETTINGS); /* staying on the tab keeps the page */
+    CHECK(meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
     select_tab(MESHCORE_TAB_HOME);
     select_tab(MESHCORE_TAB_SETTINGS);
-    CHECK(meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
+    CHECK(meshcore_settings_opened(settings) == -1);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.open == -1);
     CHECK(!meshcore_settings_open(settings, MESHCORE_OPTIONS_CATEGORIES) && !meshcore_settings_open(settings, -2));
     CHECK(meshcore_settings_open(settings, -1));
 }

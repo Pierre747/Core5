@@ -276,6 +276,35 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.8.2
+
+- **Écran de veille** (modèle A « Horloge », choisi par Pierre) : à la mise en
+  veille, l'heure en grands chiffres, la date, et trois pastilles (messages
+  non lus, nœuds entendus depuis une heure, radio et fréquence), à 10 % de
+  rétroéclairage ; puis l'écran s'éteint après « Puis écran éteint après »
+  (1, 5, 10, 30, 60 min ou jamais ; 10 min par défaut). L'ensemble se décale
+  de quelques pixels chaque minute. Sans écran de veille, l'écran s'éteint
+  tout de suite comme avant. Le premier toucher réveille sans rien
+  déclencher ; Vision nocturne reste par-dessus (`meshcore_screensaver`,
+  prefs `screensaver`, `screen_off`).
+- **Options** : quitter l'onglet le ramène à ses tuiles ; on revient sur la
+  vue générale, plus sur la dernière page ouverte.
+- **Nœuds que la radio ne garde pas** : la radio envoie
+  PUSH_CODE_NEW_ADVERT aussi pour un nœud que son ajout automatique laisse de
+  côté (un répéteur, réglage manuel) ; elle ne l'enregistre pas, et il
+  revenait « nouveau » à chaque démarrage. Il est maintenant marqué NON
+  AJOUTÉ, sa fiche l'indique et propose **AJOUTER AUX CONTACTS**
+  (CMD_ADD_UPDATE_CONTACT avec la clé complète de son annonce) ; une fois
+  ajouté, la radio le garde et le bouton redevient celui des favoris.
+- **Alerte « Nouveau contact »** une seule fois par nœud, redémarrages
+  compris : la liste des nœuds déjà annoncés (préfixes de clé seulement) est
+  gardée dans `core5/config/seen_nodes.txt` (`meshcore_seen`, 256 au plus).
+  Le journal série nomme les nœuds entendus que la radio ne garde pas.
+- **Image du lecteur QR** : `qr_vue.bmp` n'est plus l'image prise à 8 s
+  (la 0.8.0 avait saisi la table avant que le T-Deck soit visé) mais la
+  meilleure depuis l'ouverture : une où un code a été repéré, sinon la plus
+  contrastée ; une seconde fois si un code est repéré après coup.
+
 ## Depuis la 0.8.1
 
 - **Vérifier la mise à jour** (Mise à jour et à propos) : RECHERCHER lit les

@@ -6,8 +6,10 @@
  *   screen (system layer), dark-adapted eyes keep their night vision;
  * - backlight: the platform hook (Tab5 PWM); without one (simulator) a
  *   black veil of the same strength;
- * - sleep: after the delay untouched, the screen goes black (hook at 0 %),
- *   the first touch only wakes it;
+ * - sleep: after the delay untouched, the screensaver (time, date, a
+ *   summary; meshcore_screensaver) at a 10 % backlight, then after
+ *   screen_off_s more the screen off (hook at 0 %); without the
+ *   screensaver, off at once. The first touch only wakes it;
  * - lock: after the delay untouched, a lock screen (time, date); a double
  *   touch unlocks it;
  * - keyboard letters (meshcore_keyboard_set_letters), clock format
@@ -20,6 +22,7 @@
 #include "lvgl/lvgl.h"
 #include "app/meshcore_bt.h"
 #include "app/meshcore_prefs.h"
+#include "meshcore_screensaver.h"
 
 /* Microsd root (copied, NULL none): prefs read from core5/config/prefs.txt
  * now and written there at each change. */
@@ -66,9 +69,15 @@ typedef struct {
     bool night;           /* red filter shown */
     unsigned int veil;    /* opacity of the backlight veil, 0 none */
     bool asleep, locked;
+    bool dark;              /* asleep with the screen off */
     lv_obj_t *sleep, *lock; /* for tests: touch them to wake / unlock */
+    lv_obj_t *saver;        /* the screensaver while shown, else NULL */
 } meshcore_device_snapshot_t;
 bool meshcore_device_snapshot(meshcore_device_snapshot_t *out);
+/* What the screensaver summarizes (the navigation, which has the model);
+ * false: unknown. Cleared only by the same context. */
+void meshcore_device_set_saver_source(bool (*source)(meshcore_screensaver_info_t *out, void *context), void *context);
+void meshcore_device_clear_saver_source(void *context);
 /* Tests: go to sleep or lock now. */
 void meshcore_device_sleep_now(void);
 void meshcore_device_lock_now(void);

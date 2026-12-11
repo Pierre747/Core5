@@ -344,6 +344,7 @@ struct meshcore_model {
     char contact_name[MESHCORE_MODEL_NAME_SIZE];
     uint8_t contact_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
     meshcore_node_type_t contact_type;
+    bool contact_adopt;       /* contact_key holds only the prefix (request_adopt) */
     uint8_t path_hash_mode;   /* the radio's */
     bool has_path_hash_mode;
     meshcore_action_state_t path_hash_state;
@@ -503,6 +504,14 @@ bool meshcore_model_request_contact(meshcore_model_t *model, const char *name,
 bool meshcore_model_take_contact(meshcore_model_t *model, char name[MESHCORE_MODEL_NAME_SIZE],
                                  uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE], meshcore_node_type_t *type);
 bool meshcore_model_contact_result(meshcore_model_t *model, bool added, uint32_t now_ms);
+/* A node heard but not kept by the radio (pending: auto-add off for its
+ * type) added to its contacts (0.8.2), through the same request: the
+ * provider knows the full key from the advert. Refused for an unknown node,
+ * one already a contact, one without a name yet, or while a contact
+ * request is queued or running. */
+bool meshcore_model_request_adopt(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+/* Provider: the request taken holds only the key prefix (an adoption). */
+bool meshcore_model_contact_adopting(const meshcore_model_t *model);
 meshcore_action_state_t meshcore_model_contact_state(const meshcore_model_t *model);
 /* New name of this node, from Options: sent to the radio as
  * CMD_SET_ADVERT_NAME, carried by the next adverts. Refused while one is

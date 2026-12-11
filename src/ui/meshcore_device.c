@@ -1,8 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_device.h"
 #include "app/meshcore_logbook.h"
+#include "app/meshcore_seen.h"
 #include "app/meshcore_storage.h"
 #include "meshcore_keyboard.h"
+#include "meshcore_screensaver.h"
 #include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
@@ -12,15 +14,20 @@
 
 #define TICK_MS 250U
 #define DOUBLE_TOUCH_MS 450U
+#define SAVER_PERCENT 10U /* backlight of the screensaver */
 
 static struct {
     meshcore_prefs_t prefs;
     bool ready;
     char root[MESHCORE_STORAGE_PATH_SIZE];
     lv_display_t *display;
-    lv_obj_t *night, *veil, *sleep, *lock, *lock_time, *lock_date;
+    lv_obj_t *night, *veil, *sleep, *lock, *lock_time, *lock_date, *saver;
     lv_timer_t *timer;
     bool asleep, locked;
+    bool dark;          /* asleep, screen off (no screensaver, or its time is up) */
+    uint32_t asleep_at; /* lv_tick of going to sleep */
+    bool (*saver_source)(meshcore_screensaver_info_t *, void *);
+    void *saver_context;
     uint32_t last_touch;
     void (*backlight)(unsigned int);
     void (*time)(bool, const char *, int, int);
@@ -71,7 +78,9 @@ static void apply(void)
     meshcore_statusbar_set_24h(dev.prefs.clock_24h);
     if (dev.night != NULL)
         lv_obj_set_hidden(dev.night, dev.prefs.theme != MESHCORE_THEME_NIGHT);
-    unsigned int level = dev.asleep ? 0U : dev.prefs.backlight;
+    unsigned int level = !dev.asleep ? dev.prefs.backlight
+                         : dev.dark  ? 0U
+                                     : (dev.prefs.backlight < SAVER_PERCENT ? dev.prefs.backlight : SAVER_PERCENT);
     if (dev.backlight != NULL)
         dev.backlight(level);
     if (dev.veil != NULL) {
@@ -114,6 +123,7 @@ void meshcore_device_set_storage(const char *root)
 {
     ensure();
     snprintf(dev.root, sizeof(dev.root), "%s", root != NULL ? root : "");
+    meshcore_seen_set_storage(dev.root); /* nodes already announced (0.8.2) */
     char path[MESHCORE_STORAGE_PATH_SIZE + 32];
     static uint8_t text[2048];
     size_t size = 0;
@@ -181,9 +191,9 @@ static void overlay_deleted(lv_event_t *e)
         if (dev.timer != NULL)
             lv_timer_delete(dev.timer);
         dev.timer = NULL;
-        dev.veil = dev.night = dev.lock = dev.sleep = dev.lock_time = dev.lock_date = NULL;
+        dev.veil = dev.night = dev.lock = dev.sleep = dev.lock_time = dev.lock_date = dev.saver = NULL;
         dev.display = NULL;
-        dev.asleep = dev.locked = false;
+        dev.asleep = dev.locked = dev.dark = false;
     }
 }
 
@@ -228,18 +238,55 @@ static void refresh_lock_time(void)
         lv_label_set_text(dev.lock_date, date);
 }
 
+static void refresh_saver(void)
+{
+    if (dev.saver == NULL || lv_obj_is_hidden(dev.saver))
+        return;
+    meshcore_screensaver_info_t info;
+    memset(&info, 0, sizeof(info));
+    bool known = dev.saver_source != NULL && dev.saver_source(&info, dev.saver_context);
+    meshcore_screensaver_refresh(dev.saver, known ? &info : NULL, dev.prefs.clock_24h, time(NULL));
+}
+
+/* Asleep, the screen off: the screensaver hidden, backlight 0. */
+static void set_dark(bool dark)
+{
+    if (dev.dark == dark)
+        return;
+    dev.dark = dark;
+    if (dev.saver != NULL)
+        lv_obj_set_hidden(dev.saver, dark || !dev.asleep);
+    apply();
+    if (dark && dev.asleep)
+        meshcore_logbook_add("options", "écran éteint");
+}
+
+/* Over everything, the night filter over it (dark-adapted eyes stay so). */
+static void sleep_to_front(void)
+{
+    lv_obj_move_foreground(dev.sleep);
+    if (dev.night != NULL)
+        lv_obj_move_foreground(dev.night);
+}
+
 static void set_asleep(bool asleep)
 {
     if (dev.asleep == asleep)
         return;
     dev.asleep = asleep;
+    dev.dark = asleep && !dev.prefs.screensaver;
+    dev.asleep_at = lv_tick_get();
+    if (dev.saver != NULL)
+        lv_obj_set_hidden(dev.saver, !asleep || dev.dark);
     if (dev.sleep != NULL) {
         lv_obj_set_hidden(dev.sleep, !asleep);
         if (asleep)
-            lv_obj_move_foreground(dev.sleep);
+            sleep_to_front();
     }
+    refresh_saver();
     apply();
-    meshcore_logbook_add("options", asleep ? "écran en veille" : "écran réveillé");
+    meshcore_logbook_add("options", !asleep ? "écran réveillé" : dev.dark ? "écran en veille (éteint)"
+                                                                          : "écran en veille (horloge)");
 }
 
 static void set_locked(bool locked)
@@ -255,7 +302,7 @@ static void set_locked(bool locked)
             lv_obj_move_foreground(dev.veil);
             lv_obj_move_foreground(dev.night);
             if (dev.sleep != NULL && dev.asleep)
-                lv_obj_move_foreground(dev.sleep);
+                sleep_to_front();
         }
     }
 }
@@ -293,6 +340,13 @@ static void tick(lv_timer_t *timer)
         set_locked(true);
     if (dev.prefs.sleep_s != 0 && !dev.asleep && idle >= dev.prefs.sleep_s * 1000U)
         set_asleep(true);
+    if (dev.asleep && !dev.dark) {
+        if (!dev.prefs.screensaver ||
+            (dev.prefs.screen_off_s != 0 && lv_tick_elaps(dev.asleep_at) >= dev.prefs.screen_off_s * 1000U))
+            set_dark(true);
+        else
+            refresh_saver();
+    }
     if (dev.locked)
         refresh_lock_time();
     meshcore_bt_advance(meshcore_device_bt(), lv_tick_get());
@@ -335,7 +389,8 @@ bool meshcore_device_attach(lv_display_t *display)
     lv_obj_t *hint = dev.lock_date ? label(dev.lock, compact ? meshcore_typography_micro() : meshcore_typography_mono(),
                                            0x8A7FA3, 1)
                                    : NULL;
-    dev.timer = hint ? lv_timer_create(tick, TICK_MS, NULL) : NULL;
+    dev.saver = hint ? meshcore_screensaver_create(dev.sleep, compact) : NULL;
+    dev.timer = dev.saver ? lv_timer_create(tick, TICK_MS, NULL) : NULL;
     if (dev.timer == NULL || lv_obj_add_event_cb(dev.sleep, sleep_pressed, LV_EVENT_PRESSED, NULL) == NULL ||
         lv_obj_add_event_cb(dev.lock, lock_clicked, LV_EVENT_CLICKED, NULL) == NULL) {
         LV_LOG_ERROR("Options: cannot build the display overlays");
@@ -352,6 +407,7 @@ bool meshcore_device_attach(lv_display_t *display)
     lv_obj_align(dev.lock_date, LV_ALIGN_CENTER, 0, compact ? 10 : 20);
     lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, compact ? -30 : -60);
     lv_obj_set_style_border_width(dev.lock, 0, 0);
+    lv_obj_set_hidden(dev.saver, true);
     apply();
     return true;
 }
@@ -366,9 +422,9 @@ void meshcore_device_detach(void)
         if (objs[i] != NULL)
             lv_obj_delete(objs[i]);
     dev.timer = NULL;
-    dev.veil = dev.night = dev.lock = dev.sleep = dev.lock_time = dev.lock_date = NULL;
+    dev.veil = dev.night = dev.lock = dev.sleep = dev.lock_time = dev.lock_date = dev.saver = NULL;
     dev.display = NULL;
-    dev.asleep = dev.locked = false;
+    dev.asleep = dev.locked = dev.dark = false;
     detaching = false;
 }
 
@@ -383,5 +439,21 @@ bool meshcore_device_snapshot(meshcore_device_snapshot_t *out)
     out->locked = dev.locked;
     out->sleep = dev.sleep;
     out->lock = dev.lock;
+    out->dark = dev.asleep && dev.dark;
+    out->saver = dev.saver != NULL && !lv_obj_is_hidden(dev.saver) && dev.asleep ? dev.saver : NULL;
     return true;
+}
+
+void meshcore_device_set_saver_source(bool (*source)(meshcore_screensaver_info_t *out, void *context), void *context)
+{
+    dev.saver_source = source;
+    dev.saver_context = context;
+}
+
+void meshcore_device_clear_saver_source(void *context)
+{
+    if (dev.saver_context == context) {
+        dev.saver_source = NULL;
+        dev.saver_context = NULL;
+    }
 }

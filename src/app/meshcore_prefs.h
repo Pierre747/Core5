@@ -51,6 +51,11 @@ typedef struct {
     unsigned int advert_every_min; /* automatic advert (flood), 0 off: 0, 60, 180, 360, 720, 1440 */
     meshcore_advert_position_t advert_position; /* position in adverts */
     bool new_contact_alert;  /* banner when a node is heard for the first time */
+    /* Screensaver (0.8.2): asleep, the time, the date and a summary at a
+     * low backlight, then the screen off after screen_off_s more (0 never);
+     * without it, asleep is the screen off at once. */
+    bool screensaver;
+    unsigned int screen_off_s; /* 0, 60, 300, 600, 1800, 3600 */
 } meshcore_prefs_t;
 
 /* Allowed automatic advert periods, value -> next one (as sleep_step). */
@@ -64,6 +69,7 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *prefs);
  * a limit; dir 0 snaps to the nearest allowed value. */
 unsigned int meshcore_prefs_sleep_step(unsigned int seconds, int dir); /* 0, 30, 60, 120, 300, 600 */
 unsigned int meshcore_prefs_lock_step(unsigned int seconds, int dir);  /* 0, 60, 300, 900 */
+unsigned int meshcore_prefs_screen_off_step(unsigned int seconds, int dir); /* 0, 60, 300, 600, 1800, 3600 */
 /* "jamais", "30 s", "2 min". */
 void meshcore_prefs_duration_text(unsigned int seconds, char *out, size_t size);
 

@@ -14,6 +14,7 @@ typedef struct {
     meshcore_model_t *model; /* borrowed */
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
     bool compact, waiting, failed;
+    bool adopting; /* AJOUTER AUX CONTACTS sent, result awaited (0.8.2) */
 } sheet_t;
 
 static sheet_t *state(lv_obj_t *sheet) { return sheet ? lv_obj_get_user_data(sheet) : NULL; }
@@ -137,7 +138,7 @@ static void fill(sheet_t *s)
         meshcore_node_sheet_close(s->scrim); /* forgotten or removed meanwhile */
         return;
     }
-    char title[MESHCORE_MODEL_NAME_SIZE + 24], facts[256], line[96];
+    char title[MESHCORE_MODEL_NAME_SIZE + 24], facts[384], line[96];
     if (n->name[0] != '\0')
         snprintf(title, sizeof(title), "%s", n->name);
     else
@@ -163,21 +164,32 @@ static void fill(sheet_t *s)
         used += (size_t)snprintf(facts + used, sizeof(facts) - used, "\nPosition annoncée %s", where);
     }
     if (n->has_battery && used < sizeof(facts))
-        snprintf(facts + used, sizeof(facts) - used, "\nBatterie annoncée %u %%", n->battery_percent);
+        used += (size_t)snprintf(facts + used, sizeof(facts) - used, "\nBatterie annoncée %u %%", n->battery_percent);
+    if (n->pending && used < sizeof(facts)) /* 0.8.2 */
+        snprintf(facts + used, sizeof(facts) - used, "\nPas dans les contacts de la radio : oublié au redémarrage");
     lv_label_set_text(s->facts, facts);
     char answer[256];
     meshcore_node_status_text(meshcore_model_node_status(s->model, s->key), answer, sizeof(answer));
     lv_label_set_text(s->answer, answer);
     lv_obj_set_hidden(s->answer, answer[0] == '\0');
     lv_obj_set_hidden(s->request, !asks(n->type));
-    /* Favourite: only a contact of the radio carries the mark. */
-    meshcore_action_state_t fav = meshcore_model_favourite_state(s->model);
-    bool fav_busy = fav == MESHCORE_ACTION_QUEUED || fav == MESHCORE_ACTION_RUNNING;
-    lv_label_set_text(s->favourite_label, n->favourite ? (s->compact ? "FAVORI −" : "RETIRER DES FAVORIS")
-                                                       : (s->compact ? "FAVORI +" : "AJOUTER AUX FAVORIS"));
-    lv_obj_set_state(s->favourite, LV_STATE_CHECKED, n->favourite);
-    lv_obj_set_state(s->favourite, LV_STATE_DISABLED, n->pending || fav_busy ||
-                                                         meshcore_model_link(s->model) != MESHCORE_LINK_CONNECTED);
+    /* A node the radio does not keep (pending): AJOUTER AUX CONTACTS (0.8.2).
+     * A contact: the favourite mark, which only a contact carries. */
+    bool linked = meshcore_model_link(s->model) == MESHCORE_LINK_CONNECTED;
+    if (n->pending) {
+        meshcore_action_state_t add = meshcore_model_contact_state(s->model);
+        bool add_busy = add == MESHCORE_ACTION_QUEUED || add == MESHCORE_ACTION_RUNNING;
+        lv_label_set_text(s->favourite_label, s->compact ? "AJOUTER" : "AJOUTER AUX CONTACTS");
+        lv_obj_set_state(s->favourite, LV_STATE_CHECKED, false);
+        lv_obj_set_state(s->favourite, LV_STATE_DISABLED, add_busy || !linked || n->name[0] == '\0');
+    } else {
+        meshcore_action_state_t fav = meshcore_model_favourite_state(s->model);
+        bool fav_busy = fav == MESHCORE_ACTION_QUEUED || fav == MESHCORE_ACTION_RUNNING;
+        lv_label_set_text(s->favourite_label, n->favourite ? (s->compact ? "FAVORI −" : "RETIRER DES FAVORIS")
+                                                           : (s->compact ? "FAVORI +" : "AJOUTER AUX FAVORIS"));
+        lv_obj_set_state(s->favourite, LV_STATE_CHECKED, n->favourite);
+        lv_obj_set_state(s->favourite, LV_STATE_DISABLED, fav_busy || !linked);
+    }
     lv_label_set_text(s->request_label, n->type == MESHCORE_NODE_SENSOR ? (s->compact ? "MESURES" : "DEMANDER LES MESURES")
                                                                         : (s->compact ? "STATUT" : "DEMANDER LE STATUT"));
     lv_obj_set_state(s->request, LV_STATE_DISABLED, s->waiting);
@@ -203,6 +215,18 @@ static void favourite_clicked(lv_event_t *e)
     const meshcore_node_t *n = s->model ? meshcore_model_find_node(s->model, s->key) : NULL;
     if (n == NULL)
         return;
+    if (n->pending) { /* AJOUTER AUX CONTACTS */
+        if (!meshcore_model_request_adopt(s->model, s->key)) {
+            set_status(s, n->name[0] == '\0' ? "Nom pas encore reçu : attends sa prochaine annonce."
+                                             : "Un ajout est déjà en cours, réessaie dans un instant.",
+                       true);
+            return;
+        }
+        s->adopting = true;
+        set_status(s, "Ajout aux contacts de la radio…", false);
+        fill(s);
+        return;
+    }
     if (!meshcore_model_request_favourite(s->model, s->key, !n->favourite)) {
         set_status(s, n->pending ? "Ce nœud n'est pas dans les contacts de la radio : pas de favori possible."
                                  : "Une modification est déjà en cours, réessaie dans un instant.",
@@ -360,7 +384,7 @@ bool meshcore_node_sheet_open(lv_obj_t *sheet, const uint8_t key[MESHCORE_MODEL_
     if (s == NULL || key == NULL || s->model == NULL || meshcore_model_find_node(s->model, key) == NULL)
         return false;
     if (memcmp(s->key, key, sizeof(s->key)) != 0)
-        s->waiting = false; /* a request for another node goes on unseen */
+        s->waiting = s->adopting = false; /* a request for another node goes on unseen */
     memcpy(s->key, key, sizeof(s->key));
     set_status(s, NULL, false);
     lv_obj_set_hidden(sheet, false);
@@ -404,6 +428,18 @@ void meshcore_node_sheet_update(lv_obj_t *sheet)
             set_status(s, why[f <= MESHCORE_STATUS_FAIL_NO_RADIO ? f : MESHCORE_STATUS_FAIL_NONE], true);
         }
     }
+    if (s->adopting && s->model != NULL) {
+        meshcore_action_state_t st = meshcore_model_contact_state(s->model);
+        if (st == MESHCORE_ACTION_IDLE) {
+            s->adopting = false;
+            set_status(s, "Ajouté aux contacts de la radio : il y reste, même après un redémarrage.", false);
+        } else if (st == MESHCORE_ACTION_FAILED) {
+            s->adopting = false;
+            set_status(s, "La radio ne l'a pas ajouté (liste pleine, ou clé à réentendre) : réessaie après sa "
+                          "prochaine annonce.",
+                       true);
+        }
+    }
     fill(s);
 }
 
@@ -425,5 +461,9 @@ bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_
     out->request = s->request;
     out->close = s->close;
     out->favourite = s->favourite;
+    const meshcore_node_t *n = s->model ? meshcore_model_find_node(s->model, s->key) : NULL;
+    out->add_contact = n != NULL && n->pending;
+    out->adding = s->adopting;
+    snprintf(out->status, sizeof(out->status), "%s", lv_label_get_text(s->status));
     return true;
 }

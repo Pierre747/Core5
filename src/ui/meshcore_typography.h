@@ -17,6 +17,8 @@ const lv_font_t * meshcore_typography_mono(void);
 const lv_font_t * meshcore_typography_terminal(void);
 const lv_font_t * meshcore_typography_micro(void);
 const lv_font_t * meshcore_typography_value(bool compact);
+/* Screensaver clock: digits, ":", "-", "AM"/"PM" and the space only. */
+const lv_font_t * meshcore_typography_clock(bool compact);
 /* Message bubbles (Rajdhani 24). */
 const lv_font_t * meshcore_typography_message(void);
 /* Rajdhani 22 then Montserrat 22 for LV_SYMBOL_* icons: keyboard keys and

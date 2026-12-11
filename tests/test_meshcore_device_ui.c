@@ -320,6 +320,24 @@ static void time_hook(bool automatic, const char *zone, int hour, int minute)
 
 /* ---- Affichage et verrouillage ---------------------------------------------------------- */
 
+/* The screensaver shows the time, the date, and the model's summary. */
+static void check_saver(lv_obj_t *saver)
+{
+    meshcore_screensaver_snapshot_t s;
+    CHECK(meshcore_screensaver_snapshot(saver, &s));
+    CHECK(strlen(s.time) == 5 && s.time[2] == ':' && s.date[0] != '\0');
+    CHECK(strcmp(s.hint, "TOUCHE L’ÉCRAN POUR RÉVEILLER") == 0);
+    char t[64];
+    meshcore_screensaver_unread_text((int)meshcore_model_unread(&model), t, sizeof(t));
+    CHECK(strcmp(s.unread, t) == 0 && s.unread_lit == (meshcore_model_unread(&model) > 0));
+    uint32_t now;
+    CHECK(meshcore_model_now(&model, &now));
+    meshcore_screensaver_heard_text((int)meshcore_model_heard_within(&model, 3600000U, now), t, sizeof(t));
+    CHECK(strcmp(s.heard, t) == 0);
+    CHECK(strncmp(s.radio, "Radio prête • ", strlen("Radio prête • ")) == 0 && strstr(s.radio, " MHz") != NULL);
+    CHECK(s.drift_x >= -12 && s.drift_x <= 12 && s.drift_y >= -12 && s.drift_y <= 12);
+}
+
 static void test_display(bool compact)
 {
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
@@ -349,10 +367,37 @@ static void test_display(bool compact)
     meshcore_device_set_backlight_hook(backlight_hook);
     slide(d.backlight, 40);
     CHECK(backlight_seen == 40 && meshcore_device_snapshot(&dev) && dev.veil == 0);
+    /* Asleep: the screensaver at 10 %, then after screen_off_s the screen off. */
     meshcore_device_sleep_now();
-    CHECK(backlight_seen == 0 && meshcore_device_snapshot(&dev) && dev.asleep && shown(dev.sleep));
+    CHECK(backlight_seen == 10 && meshcore_device_snapshot(&dev) && dev.asleep && !dev.dark && shown(dev.sleep));
+    CHECK(dev.saver != NULL && shown(dev.saver) && lv_obj_get_parent(dev.saver) == dev.sleep);
+    check_saver(dev.saver);
+    CHECK(!lv_obj_is_clickable(dev.saver)); /* the touch goes to the sleep screen */
     lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL); /* the touch only wakes */
-    CHECK(backlight_seen == 40 && meshcore_device_snapshot(&dev) && !dev.asleep && !shown(dev.sleep));
+    CHECK(backlight_seen == 40 && meshcore_device_snapshot(&dev) && !dev.asleep && !shown(dev.sleep) && dev.saver == NULL);
+    {
+        meshcore_prefs_t q = *meshcore_device_prefs();
+        q.screen_off_s = 60;
+        meshcore_device_set_prefs(&q);
+        meshcore_device_sleep_now();
+        run(59000);
+        CHECK(backlight_seen == 10 && meshcore_device_snapshot(&dev) && dev.asleep && !dev.dark && dev.saver != NULL);
+        run(1500);
+        CHECK(backlight_seen == 0 && meshcore_device_snapshot(&dev) && dev.asleep && dev.dark && dev.saver == NULL &&
+              shown(dev.sleep));
+        lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL);
+        CHECK(backlight_seen == 40 && meshcore_device_snapshot(&dev) && !dev.asleep && !dev.dark);
+        /* Without the screensaver: off at once, as before 0.8.2. */
+        q.screensaver = false;
+        meshcore_device_set_prefs(&q);
+        meshcore_device_sleep_now();
+        CHECK(backlight_seen == 0 && meshcore_device_snapshot(&dev) && dev.asleep && dev.dark && dev.saver == NULL);
+        lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL);
+        CHECK(backlight_seen == 40 && meshcore_device_snapshot(&dev) && !dev.asleep);
+        q.screensaver = true;
+        q.screen_off_s = 600;
+        meshcore_device_set_prefs(&q);
+    }
     meshcore_device_set_backlight_hook(NULL);
     slide(d.backlight, 100);
 
@@ -447,6 +492,18 @@ static void test_display(bool compact)
     lv_display_trigger_activity(NULL);
     run(90000); /* off: never asleep, never locked */
     CHECK(meshcore_device_snapshot(&dev) && !dev.asleep && !dev.locked);
+    /* Screensaver switch and "Puis écran éteint après". */
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && strcmp(d.off, "10 min") == 0 && shown(d.off_more));
+    CHECK(lv_obj_has_state(d.saver, LV_STATE_CHECKED));
+    click(d.off_more);
+    CHECK(p->screen_off_s == 1800 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.off, "30 min") == 0);
+    click(d.off_less);
+    click(d.off_less);
+    CHECK(p->screen_off_s == 300);
+    flip(d.saver);
+    CHECK(!p->screensaver && !shown(d.off_more));
+    flip(d.saver);
+    CHECK(p->screensaver && shown(d.off_more));
 
     /* Saved on the card, read back. */
     char path[256];

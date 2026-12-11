@@ -76,6 +76,9 @@ const lv_font_t * meshcore_typography_micro(void)
     static emoji_copy_t copy;
     return with_emoji(&copy, &meshcore_mono_9, MESHCORE_EMOJI_SMALL);
 }
+LV_FONT_DECLARE(meshcore_clock_220)
+LV_FONT_DECLARE(meshcore_clock_96)
+const lv_font_t * meshcore_typography_clock(bool compact) { return compact ? &meshcore_clock_96 : &meshcore_clock_220; }
 const lv_font_t * meshcore_typography_value(bool compact) { return compact ? &meshcore_display_24 : &meshcore_value_35; }
 const lv_font_t * meshcore_typography_message(void) { return text_with_emoji(); }
 

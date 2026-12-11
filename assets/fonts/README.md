@@ -116,6 +116,25 @@ dans **LVGL 10.0.0-dev**. Les bitmaps et tables sont constants. Aucun fichier
 du convertisseur ni de LVGL n’est modifié. Les ressources ne dépendent ni d’une
 police installée sur le PC, ni de npm ou Python pendant le rendu ou la compilation CMake.
 
+### Chiffres de l’horloge de veille (0.8.2)
+
+`meshcore_clock_220` et `meshcore_clock_96` (Rajdhani Medium, 4 bpp) ne
+contiennent que « 0-9 : - A M P » et l’espace : une police de 220 px pour
+tout le jeu de caractères pèserait plusieurs mégaoctets. Elles viennent de
+`tools/fonts/clock_font.py`, qui ne demande que Python 3 et Pillow (FreeType
+embarqué), sans npm ni réseau :
+
+```bash
+python3 tools/fonts/clock_font.py
+python3 tools/fonts/clock_font.py --check
+```
+
+Le script vérifie le SHA-256 du TTF, rend chaque glyphe, le recadre sur son
+encre (la boîte de texte de Pillow ne l’est pas) et écrit le même format
+`lv_font_fmt_txt` que `generate.py`, sans crénage. La hauteur de ligne est
+celle des chiffres (aucun jambage) : un libellé de 220 px ne réserve pas
+1,3 em de vide.
+
 ## Validation
 
 - `meshcore_typography` vérifie les 156 glyphes de chaque ressource, leur bitmap,
