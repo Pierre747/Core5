@@ -10,7 +10,7 @@
 ![UI](https://img.shields.io/badge/UI-LVGL-55515F?style=flat-square&labelColor=111118)
 [![License](https://img.shields.io/badge/license-MIT-55515F?style=flat-square&labelColor=111118)](LICENSE)
 
-[English](#english) · [Français](#français) · [Development branch](https://github.com/Pierre747/MeshCore-T5/tree/dev/core5)
+[English](#english) · [Français](#français) · [Development branch](https://github.com/Pierre747/Core5/tree/dev/core5)
 
 <img src="docs/screenshots/01_accueil.webp" alt="CORE5 home dashboard in demonstration mode" width="100%" />
 
@@ -22,12 +22,12 @@
 
 ## English
 
-CORE5 (MeshCore-T5) is an independent, native **MeshCore companion terminal for the M5Stack Tab5**. It combines LoRa messaging, network awareness, GPS positioning and online/offline mapping in a minimalist, touch-first interface — without requiring a phone for everyday operation.
+CORE5 is an independent, native **MeshCore companion terminal for the M5Stack Tab5**. It combines LoRa messaging, network awareness, GPS positioning and online/offline mapping in a minimalist, touch-first interface — without requiring a phone for everyday operation.
 
 The Tab5 runs the interface; the external Unit C6L handles MeshCore radio communications. The same application core and UI run in a Linux desktop simulator and in native ESP32-P4 firmware.
 
 > [!IMPORTANT]
-> **Development beta — v0.7.1.** This README describes [`dev/core5`](https://github.com/Pierre747/MeshCore-T5/tree/dev/core5), not the older prototype on `main`. The firmware integrates real hardware and radio data; the desktop simulator uses demonstration mesh data. Full end-to-end hardware validation is ongoing. This is not a production-ready release.
+> **Development beta — v0.7.1.** This README describes [`dev/core5`](https://github.com/Pierre747/Core5/tree/dev/core5), not the older prototype on `main`. The firmware integrates real hardware and radio data; the desktop simulator uses demonstration mesh data. Full end-to-end hardware validation is ongoing. This is not a production-ready release.
 
 ### 01 / Features
 
@@ -78,8 +78,8 @@ Wi-Fi is supplied by the Tab5's **internal** ESP32-C6; the **external** Unit C6L
 Requirements: Git, C/C++ toolchain, CMake, SDL2 development libraries; OpenSSL, zlib, JPEG support and Python 3 for the relevant optional features/tests. Generated fonts and emoji assets are included.
 
 ```bash
-git clone --branch dev/core5 --recurse-submodules https://github.com/Pierre747/MeshCore-T5.git
-cd MeshCore-T5
+git clone --branch dev/core5 --recurse-submodules https://github.com/Pierre747/Core5.git
+cd Core5
 cmake -S . -B build
 cmake --build build -j 4
 ctest --test-dir build --output-on-failure
@@ -133,12 +133,12 @@ The original interface combines a restrained black-and-purple palette, custom ty
 
 ## Français
 
-CORE5 (MeshCore-T5) est un **terminal compagnon MeshCore natif et indépendant pour le M5Stack Tab5**. Il réunit messagerie LoRa, suivi du réseau, positionnement GPS et cartographie en ligne/hors ligne dans une interface tactile et minimaliste, sans nécessiter de téléphone pour l'utilisation courante.
+CORE5 est un **terminal compagnon MeshCore natif et indépendant pour le M5Stack Tab5**. Il réunit messagerie LoRa, suivi du réseau, positionnement GPS et cartographie en ligne/hors ligne dans une interface tactile et minimaliste, sans nécessiter de téléphone pour l'utilisation courante.
 
 La Tab5 exécute l'interface ; le Unit C6L externe assure les communications radio MeshCore. Le même cœur applicatif et la même interface fonctionnent dans un simulateur Linux et dans le firmware natif ESP32-P4.
 
 > [!IMPORTANT]
-> **Bêta de développement — v0.7.1.** Ce README décrit [`dev/core5`](https://github.com/Pierre747/MeshCore-T5/tree/dev/core5), et non l'ancien prototype sur `main`. Le firmware intègre les données réelles du matériel et de la radio ; le simulateur PC utilise des données mesh de démonstration. La validation matérielle complète reste en cours. Il ne s'agit pas d'une version de production.
+> **Bêta de développement — v0.7.1.** Ce README décrit [`dev/core5`](https://github.com/Pierre747/Core5/tree/dev/core5), et non l'ancien prototype sur `main`. Le firmware intègre les données réelles du matériel et de la radio ; le simulateur PC utilise des données mesh de démonstration. La validation matérielle complète reste en cours. Il ne s'agit pas d'une version de production.
 
 ### 01 / Fonctionnalités
 
@@ -189,8 +189,8 @@ Le Wi-Fi est assuré par l'ESP32-C6 **interne** de la Tab5 ; le Unit C6L **exter
 Prérequis : Git, compilateurs C/C++, CMake, bibliothèques de développement SDL2 ; OpenSSL, zlib, support JPEG et Python 3 pour les fonctions/tests optionnels concernés. Les polices et emojis générés sont fournis.
 
 ```bash
-git clone --branch dev/core5 --recurse-submodules https://github.com/Pierre747/MeshCore-T5.git
-cd MeshCore-T5
+git clone --branch dev/core5 --recurse-submodules https://github.com/Pierre747/Core5.git
+cd Core5
 cmake -S . -B build
 cmake --build build -j 4
 ctest --test-dir build --output-on-failure
@@ -246,7 +246,7 @@ L'interface associe une palette noire et violette, une typographie personnalisé
 
 **Contribute / Contribuer**
 
-[Issues](https://github.com/Pierre747/MeshCore-T5/issues) · [Pull requests](https://github.com/Pierre747/MeshCore-T5/pulls) · [Contribution notes](AGENTS.md)
+[Issues](https://github.com/Pierre747/Core5/issues) · [Pull requests](https://github.com/Pierre747/Core5/pulls) · [Contribution notes](AGENTS.md)
 
 **MIT** — Copyright © 2026 MeshCore T5 contributors.
 
