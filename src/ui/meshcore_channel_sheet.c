@@ -407,7 +407,7 @@ static lv_obj_t *field(sheet_t *s, lv_obj_t *parent)
     lv_obj_set_style_radius(t, 10, 0);
     lv_obj_set_style_pad_hor(t, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(t, c ? 5 : 10, 0);
-    lv_obj_set_style_border_color(t, lv_color_hex(0xC59BFF), LV_PART_CURSOR);
+    meshcore_ui_text_cursor(t);
     if (!meshcore_field_setup(t, false) || lv_obj_add_event_cb(t, field_event, LV_EVENT_ALL, s) == NULL)
         return NULL;
     return t;

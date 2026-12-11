@@ -534,7 +534,7 @@ static void editor_status(sheet_t *s, const char *text, bool failed)
 
 static void editor_place(sheet_t *s)
 {
-    /* Over the body, clear of the navigation's bottom line (as the name sheet). */
+    /* Over the body, down to the body's bottom (as the name sheet). */
     lv_obj_t *body = meshcore_workspace_body(s->workspace);
     lv_obj_update_layout(s->editor);
     lv_area_t b, w;
@@ -678,6 +678,7 @@ static bool build_editor(sheet_t *s)
     s->editor_panel = s->editor ? box(s->editor, false) : NULL;
     s->editor_title = s->editor_panel ? text(s->editor_panel, "", meshcore_typography_controls(), 0xE2CCFF, false) : NULL;
     s->field = s->editor_title ? lv_textarea_create(s->editor_panel) : NULL;
+    meshcore_ui_text_cursor(s->field);
     s->editor_status = s->field ? text(s->editor_panel, "", small(s), 0x8A82A0, true) : NULL;
     lv_obj_t *row = s->editor_status ? row_of(s->editor_panel, c) : NULL;
     s->editor_cancel = row ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;

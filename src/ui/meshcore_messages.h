@@ -56,6 +56,8 @@ typedef struct {
     bool keyboard;             /* on-screen keyboard shown */
     bool menu;                 /* Renvoyer menu shown */
     uint32_t menu_message;     /* message the menu acts on */
+    lv_obj_t *menu_resend;     /* Renvoyer, NULL when hidden or no menu */
+    lv_obj_t *menu_delete;     /* Supprimer, NULL when no menu */
     size_t text_limit;         /* bytes allowed in the input box */
     bool list_menu;            /* conversation menu shown over the list */
     bool list_confirm;         /* ... at its confirmation step */
@@ -75,7 +77,9 @@ lv_obj_t *meshcore_messages_channel_sheet(lv_obj_t *messages);
 lv_obj_t *meshcore_messages_header_button(lv_obj_t *messages, bool add_channel);
 
 /* Status line under a message: "14:12 • envoyé ✓", "14:12 • reçu ✓✓",
- * "14:12 • diffusé ✓" or "11:47 • non reçu • appui long pour renvoyer"
+ * "14:12 • diffusé ✓", "14:12 • diffusé ✓ • relayé 3 fois", "14:12 •
+ * aucun relais entendu • appui long pour renvoyer" (channel) or
+ * "11:47 • non reçu • appui long pour renvoyer"
  * (✓ is LV_SYMBOL_OK). No read receipt exists in MeshCore. */
 #define MESHCORE_MESSAGES_STATUS_SIZE 160U
 void meshcore_messages_status_text(const meshcore_model_t *model, size_t conversation,

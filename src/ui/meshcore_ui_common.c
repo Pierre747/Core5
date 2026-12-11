@@ -203,3 +203,21 @@ bool meshcore_ui_scroller(lv_obj_t *obj)
            lv_obj_add_event_cb(obj, scroller_event, LV_EVENT_PRESSED, NULL) != NULL &&
            lv_obj_add_event_cb(obj, scroller_event, LV_EVENT_DELETE, NULL) != NULL;
 }
+
+void meshcore_ui_text_cursor(lv_obj_t * ta)
+{
+    if(ta == NULL)
+        return;
+    /* Local styles in the default and focused states: over the theme's. */
+    static const lv_style_selector_t parts[] = {LV_PART_CURSOR, LV_PART_CURSOR | LV_STATE_FOCUSED};
+    for(unsigned int i = 0; i < sizeof(parts) / sizeof(parts[0]); ++i) {
+        lv_obj_set_style_anim_duration(ta, 0, parts[i]);
+        lv_obj_set_style_border_side(ta, LV_BORDER_SIDE_LEFT, parts[i]);
+        lv_obj_set_style_border_width(ta, 3, parts[i]);
+        lv_obj_set_style_border_color(ta, lv_color_hex(0xF4EAFF), parts[i]);
+        lv_obj_set_style_border_opa(ta, LV_OPA_COVER, parts[i]);
+        lv_obj_set_style_bg_color(ta, lv_color_hex(0x9A6BE8), parts[i]);
+        lv_obj_set_style_bg_opa(ta, 110, parts[i]);
+        lv_obj_set_style_radius(ta, 2, parts[i]);
+    }
+}

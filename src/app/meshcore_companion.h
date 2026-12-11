@@ -25,6 +25,7 @@
  * (they age), and come back up to date at the next start-up. Status, telemetry and room login are not written
  * yet: they are refused at once rather than left waiting. */
 #include "meshcore_model.h"
+#include "meshcore_packet.h"
 
 #define MESHCORE_COMPANION_FRAME_MAX 176U   /* MAX_FRAME_SIZE of the firmware */
 #define MESHCORE_COMPANION_REPLY_MS 2000U   /* a command without answer is lost */
@@ -34,6 +35,8 @@
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
 #define MESHCORE_COMPANION_MAX_KEYS 64U     /* full keys kept for removals */
 #define MESHCORE_COMPANION_MAX_ACKS 8U
+#define MESHCORE_COMPANION_MAX_RELAYS 4U         /* channel messages whose relays are looked for */
+#define MESHCORE_COMPANION_RELAY_WINDOW_MS 120000U /* relays counted this long after the send */
 #define MESHCORE_COMPANION_PROTOCOL 3U      /* version asked in DEVICE_QUERY */
 
 typedef size_t (*meshcore_companion_write_t)(const uint8_t *data, size_t length, void *user);
@@ -111,6 +114,16 @@ typedef struct {
     } keys[MESHCORE_COMPANION_MAX_KEYS];
     size_t key_next;
     uint32_t random_state;
+    /* Channel messages sent: the payload the radio sent (meshcore_packet.h),
+     * to recognise its relays in the receive log (PUSH_CODE_LOG_RX_DATA). */
+    struct {
+        uint8_t payload[MESHCORE_PACKET_MAX_PAYLOAD];
+        uint8_t size;
+        uint32_t message_id, sent_ms;
+        bool used;
+    } relays[MESHCORE_COMPANION_MAX_RELAYS];
+    size_t relay_next;
+    uint32_t rx_log_frames, relays_heard; /* diagnostics */
 } meshcore_companion_t;
 
 /* model must outlive the companion; write sends bytes to the radio. */

@@ -1389,8 +1389,103 @@ static void test_autoadd_and_channels(void)
     CHECK(moulin && moulin->pending);
 }
 
+/* 0.6.9: relays of a channel message heard by the radio, "non relayé" after
+ * the wait, resend of an unrelayed channel message, deletion of one message
+ * anywhere in the ring. */
+static void test_relays_and_delete(void)
+{
+    meshcore_model_init(&model);
+    size_t pub = 0, dm = 0;
+    uint8_t alpha[MESHCORE_MODEL_KEY_PREFIX] = {1, 2};
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &pub));
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_DIRECT, "Alpha", alpha, 0, &dm));
+    CHECK(meshcore_model_set_time(&model, 1000));
+    uint32_t id = 0, other = 0;
+    CHECK(meshcore_model_send_message(&model, pub, "Bonjour le réseau", 1000, &id));
+    CHECK(meshcore_model_take_outgoing(&model, &other) && other == id);
+    /* Only outgoing channel messages are tracked. */
+    CHECK(meshcore_model_receive_message(&model, dm, NULL, "salut", 0, 1000));
+    CHECK(!meshcore_model_relay_tracking(&model, meshcore_model_message(&model, dm, 0)->id));
+    CHECK(!meshcore_model_relay_heard(&model, id, (const uint8_t *)"\xA1", 1, 1, 8)); /* not tracked yet */
+    CHECK(meshcore_model_relay_tracking(&model, id));
+    CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1500));
+    const meshcore_message_t *msg = meshcore_model_find_message(&model, id, NULL);
+    CHECK(msg->relays_tracked && msg->relays == 0 && !msg->unrelayed);
+    /* Within the wait: not yet "non relayé". */
+    CHECK(meshcore_model_set_time(&model, 1000 + MESHCORE_MODEL_RELAY_WAIT_MS - 1));
+    CHECK(!msg->unrelayed);
+    /* Two relays on one path, one on another: 3 heard, 2 paths kept. */
+    const uint8_t p1[] = {0xA1}, p2[] = {0xA1, 0xB2};
+    uint32_t rev = meshcore_model_revision(&model);
+    CHECK(meshcore_model_relay_heard(&model, id, p1, 1, 1, 26));
+    CHECK(meshcore_model_relay_heard(&model, id, p1, 1, 1, 20));
+    CHECK(meshcore_model_relay_heard(&model, id, p2, 1, 2, -6));
+    CHECK(meshcore_model_revision(&model) != rev);
+    CHECK(msg->relays == 3 && msg->relay_paths == 2 && msg->paths[0].hash_count == 1 && msg->paths[0].hashes[0] == 0xA1);
+    CHECK(msg->paths[0].snr_quarter_db == 26 && msg->paths[1].hash_count == 2 && msg->paths[1].hashes[1] == 0xB2);
+    CHECK(meshcore_model_set_time(&model, 1000 + 5 * MESHCORE_MODEL_RELAY_WAIT_MS) && !msg->unrelayed);
+    /* A long path is cut to what is kept; bad arguments refused. */
+    uint8_t longp[30];
+    for (unsigned int i = 0; i < sizeof(longp); ++i)
+        longp[i] = (uint8_t)i;
+    CHECK(meshcore_model_relay_heard(&model, id, longp, 2, 15, 0));
+    CHECK(msg->relay_paths == 3 && msg->paths[2].hash_size == 2 && msg->paths[2].hash_count == 6);
+    CHECK(meshcore_model_relay_heard(&model, id, p2, 1, 2, 0) && msg->relay_paths == 3 && msg->relays == 5);
+    CHECK(!meshcore_model_relay_heard(&model, id, p1, 0, 1, 0) && !meshcore_model_relay_heard(&model, id, p1, 4, 1, 0));
+    CHECK(!meshcore_model_relay_heard(&model, id, NULL, 1, 1, 0) && !meshcore_model_relay_heard(&model, 999, p1, 1, 1, 0));
+    /* A relay never heard: "non relayé" once the wait is over, then resent. */
+    uint32_t lonely = 0;
+    CHECK(meshcore_model_send_message(&model, pub, "Personne ?", 200000, &lonely));
+    CHECK(meshcore_model_take_outgoing(&model, &other) && other == lonely);
+    CHECK(meshcore_model_relay_tracking(&model, lonely));
+    CHECK(meshcore_model_message_result(&model, lonely, MESHCORE_MESSAGE_SENT, 200100));
+    CHECK(!meshcore_model_resend_message(&model, lonely, 200200)); /* not yet */
+    rev = meshcore_model_revision(&model);
+    CHECK(meshcore_model_set_time(&model, 200000 + MESHCORE_MODEL_RELAY_WAIT_MS + 1)); /* same 10 s step */
+    msg = meshcore_model_find_message(&model, lonely, NULL);
+    CHECK(msg->unrelayed && meshcore_model_revision(&model) != rev);
+    CHECK(meshcore_model_resend_message(&model, lonely, 240000));
+    CHECK(msg->status == MESHCORE_MESSAGE_PENDING && msg->queued && !msg->unrelayed);
+    /* An untracked channel message (no key) never turns "non relayé". */
+    uint32_t untracked = 0;
+    CHECK(meshcore_model_send_message(&model, pub, "Sans clé", 300000, &untracked));
+    CHECK(meshcore_model_take_outgoing(&model, &other) && other == lonely); /* the resend first */
+    CHECK(meshcore_model_take_outgoing(&model, &other) && other == untracked);
+    CHECK(meshcore_model_message_result(&model, untracked, MESHCORE_MESSAGE_SENT, 300100));
+    CHECK(meshcore_model_set_time(&model, 300000 + 10 * MESHCORE_MODEL_RELAY_WAIT_MS));
+    CHECK(!meshcore_model_find_message(&model, untracked, NULL)->unrelayed);
+
+    /* Deletion: one message in the middle of a ring that wrapped. */
+    char text[32];
+    for (unsigned int i = 0; i < MESHCORE_MODEL_MAX_MESSAGES + 5U; ++i) {
+        snprintf(text, sizeof(text), "m%u", i);
+        CHECK(meshcore_model_receive_message(&model, dm, NULL, text, 0, 1000 + i));
+    }
+    const meshcore_conversation_t *c = meshcore_model_conversation(&model, dm);
+    CHECK(c->count == MESHCORE_MODEL_MAX_MESSAGES);
+    uint32_t gone = meshcore_model_message(&model, dm, 7)->id;
+    char after[MESHCORE_MODEL_TEXT_SIZE];
+    snprintf(after, sizeof(after), "%s", meshcore_model_message(&model, dm, 8)->text);
+    rev = meshcore_model_revision(&model);
+    CHECK(meshcore_model_delete_message(&model, gone));
+    CHECK(meshcore_model_revision(&model) != rev && c->count == MESHCORE_MODEL_MAX_MESSAGES - 1U);
+    CHECK(meshcore_model_find_message(&model, gone, NULL) == NULL);
+    CHECK(strcmp(meshcore_model_message(&model, dm, 7)->text, after) == 0);
+    CHECK(strcmp(meshcore_model_message(&model, dm, c->count - 1U)->text, "m24") == 0);
+    CHECK(!meshcore_model_delete_message(&model, gone) && !meshcore_model_delete_message(&model, 0));
+    /* A new message after a deletion still lands at the end. */
+    CHECK(meshcore_model_receive_message(&model, dm, NULL, "dernier", 0, 9000));
+    CHECK(strcmp(meshcore_model_message(&model, dm, c->count - 1U)->text, "dernier") == 0);
+    /* Down to none, then one again. */
+    while (c->count > 0)
+        CHECK(meshcore_model_delete_message(&model, meshcore_model_message(&model, dm, 0)->id));
+    CHECK(meshcore_model_receive_message(&model, dm, NULL, "seul", 0, 9100) && c->count == 1);
+    CHECK(strcmp(meshcore_model_message(&model, dm, 0)->text, "seul") == 0);
+}
+
 int main(void)
 {
+    test_relays_and_delete();
     test_validation();
     test_nodes_and_events();
     test_listeners();

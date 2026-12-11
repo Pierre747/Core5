@@ -276,6 +276,35 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.9
+
+- **Relais entendus pour un message de canal** (`src/app/meshcore_packet.c`,
+  `test_meshcore_packet`) : la Tab5 recalcule le paquet MeshCore exact du
+  message envoyé (AES-128 et HMAC-SHA256 du canal, vecteurs FIPS-197,
+  RFC 4231 et trois messages chiffrés par la bibliothèque `cryptography`).
+  Le Unit C6L transmet chaque paquet qu'il entend (`PUSH_LOG_RX_DATA`) ;
+  quand un répéteur renvoie notre message, le paquet a le même contenu : la
+  bulle affiche « diffusé ✓ • relayé N fois » et garde le chemin des trois
+  premiers relais (pour le trace-route à venir). Rien entendu en 30 s :
+  cadre rouge, « aucun relais entendu • appui long pour renvoyer ».
+- **Appui long sur n'importe quel message** (DM, canal, reçu ou envoyé) :
+  RENVOYER (DM non reçu, message de canal non relayé) et SUPPRIMER (deux
+  touches en moins de 3 s : « Confirmer »). Supprimer n'efface que la Tab5.
+- **Plus de pied de page** : sa place va aux pages, qui descendent jusqu'au
+  bas de l'écran (8 px de marge), la carte jusqu'au bord. Le petit
+  « MC / UI-LAB » du rail disparaît aussi.
+- **Plus de curseur carré** au bout de la ligne « NETWORK / … » des pages.
+- **Curseur de saisie bien visible** dans tous les champs (messages, canal,
+  nom, Wi-Fi, clés de carte) : barre claire de 3 px, lettre sous le curseur
+  sur fond violet, fixe (ne clignote plus).
+- **Mémoire interne pendant les téléchargements de tuiles** (journal de la
+  0.6.8 : mémoire interne épuisée vers 66 s, échecs microSD, SDIO du C6 et
+  TLS, images jusqu'à 570 ms) : un seul téléchargement à la fois sur la
+  Tab5, connexion HTTPS gardée ouverte vers le même serveur (une négociation
+  TLS au lieu d'une par tuile), et aucune nouvelle connexion sous 56 Ko
+  libres (ou un bloc de moins de 20 Ko) : la tuile attend. Le journal donne
+  la mémoire interne toutes les 10 s (« memory: internal … »).
+
 ## Depuis la 0.6.8
 
 - **Nœuds MeshCore sur la carte** (`src/ui/meshcore_map_nodes.c`) : la

@@ -40,7 +40,7 @@ static void watch(lv_obj_t *object)
     CHECK(object != NULL && quiet_count < sizeof(quiet) / sizeof(quiet[0]));
     lv_obj_get_coords(object, &quiet[quiet_count++]);
 }
-/* After the entrance, only the blinking cursor and the status signal may be
+/* After the entrance, only the status signal may be
  * redrawn: title, cards and lower module must not be restyled every tick. */
 /* Subtitle: deciphered left to right after the title, then glitches on one
  * to three characters, always back to the real text. */
@@ -146,7 +146,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     subtitle.x2 += 4; /* the label already includes GLITCH_REACH on both sides */
     subtitle.y1 -= 4;
     subtitle.y2 += 4;
-    /* No module: the indicator is static, only the cursor blinks. */
+    /* No module: the indicator is static (0.6.9: no cursor after the breadcrumb). */
     lv_obj_t *status = find_text(w, "AUCUN MODULE");
     CHECK(status != NULL && s.link == MESHCORE_LINK_DISCONNECTED && s.announce == 1000);
     lv_obj_t *signal = lv_obj_get_parent(status);
@@ -157,7 +157,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     subtitle_redraws = 0;
     advance(3000);
     measuring = false;
-    CHECK(invalidations > 0 && invalidations < 20);
+    CHECK(invalidations < 20);
     CHECK(subtitle_redraws >= 2 && subtitle_redraws < 40); /* a few glitches, not every frame */
 
     /* Connected: a burst, then permanent waves; still nothing else redrawn. */
@@ -214,10 +214,8 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     meshcore_workspace_set_link(w, MESHCORE_LINK_CONNECTED);
     CHECK(meshcore_workspace_snapshot(w, &s));
     advance(525);
-    bool phase = s.cursor_visible;
-    CHECK(meshcore_workspace_snapshot(w, &s) && s.cursor_visible != phase);
 
-    /* A resize re-lays out clips and cursor; the final state is reapplied. */
+    /* A resize re-lays out clips; the final state is reapplied. */
     lv_obj_t *clip = lv_obj_get_parent(lv_obj_get_parent(find_text(w, "CR")));
     lv_obj_set_width(w, 1000);
     lv_obj_update_layout(w);
@@ -412,10 +410,8 @@ int main(void)
         CHECK(meshcore_workspace_snapshot(w, &s) && s.elapsed_ms == frozen);
         meshcore_workspace_set_active(w, true);
         CHECK(meshcore_workspace_snapshot(w, &s) && s.elapsed_ms == 0 && !s.cards[0]);
-        advance(528);
-        CHECK(meshcore_workspace_snapshot(w,&s) && !s.cursor_visible);
-        advance(528);
-        CHECK(meshcore_workspace_snapshot(w,&s) && s.cursor_visible);
+        advance(1056);
+        CHECK(meshcore_workspace_snapshot(w, &s));
         advance(300);
         meshcore_workspace_replay(w);
         advance(50);

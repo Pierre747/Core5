@@ -2,7 +2,6 @@
 #include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
-#include "app/meshcore_version.h"
 #include <stdint.h>
 static void line(lv_layer_t *layer, int32_t x, int32_t y, int32_t xx, int32_t yy, uint32_t color,
                  lv_opa_t opa)
@@ -31,39 +30,11 @@ static void text(lv_layer_t *layer, const char *value, int32_t x, int32_t y, int
     lv_area_t a = {x, y, x + w - 1, y + font->line_height + 1};
     lv_draw_label(layer, &d, &a);
 }
-static void text_right(lv_layer_t *layer, const char *value, int32_t x2, int32_t y, int32_t w, const lv_font_t *font,
-                       uint32_t color, int32_t space)
-{
-    lv_draw_label_dsc_t d;
-    lv_draw_label_dsc_init(&d);
-    d.font = font;
-    d.text = value;
-    d.color = lv_color_hex(color);
-    d.letter_space = space;
-    d.text_static = 1;
-    d.align = LV_TEXT_ALIGN_RIGHT;
-    lv_area_t a = {x2 - w + 1, y, x2, y + font->line_height + 1};
-    lv_draw_label(layer, &d, &a);
-}
 struct meshcore_chrome {
     lv_obj_t *navigation;
     const meshcore_model_t *model; /* borrowed; may be NULL */
     meshcore_device_status_t shown;
-    const char *source; /* footer text shown */
 };
-static bool simulated;
-void meshcore_chrome_set_simulated(bool on) { simulated = on; }
-const char *meshcore_chrome_source_text(const meshcore_model_t *model)
-{
-    if (simulated)
-        return "SIMULATEUR PC • DONNÉES DE DÉMONSTRATION";
-    switch (model != NULL ? meshcore_model_link(model) : MESHCORE_LINK_DISCONNECTED) {
-    case MESHCORE_LINK_CONNECTED: return "DONNÉES RÉELLES • UNIT C6L CONNECTÉ";
-    case MESHCORE_LINK_CONNECTING: return "RECHERCHE DU MODULE RADIO…";
-    case MESHCORE_LINK_ERROR: return "MODULE RADIO EN ERREUR";
-    default: return "AUCUN MODULE RADIO CONNECTÉ";
-    }
-}
 static int32_t top_height(lv_obj_t *nav) { return meshcore_ui_compact(nav) ? 52 : 73; }
 static void invalidate_status(meshcore_chrome_t *c)
 {
@@ -73,23 +44,10 @@ static void invalidate_status(meshcore_chrome_t *c)
     lv_obj_invalidate_area(c->navigation, &band);
 }
 /* Redraw the top band only when a shown value changed. */
-static int32_t foot_height(lv_obj_t *nav) { return meshcore_ui_compact(nav) ? 24 : 43; }
-static void invalidate_foot(meshcore_chrome_t *c)
-{
-    lv_area_t band;
-    lv_obj_get_coords(c->navigation, &band);
-    band.y1 = band.y2 - foot_height(c->navigation) - 1;
-    lv_obj_invalidate_area(c->navigation, &band);
-}
 void meshcore_chrome_refresh(meshcore_chrome_t *c)
 {
     if (c == NULL || c->model == NULL)
         return;
-    const char *source = meshcore_chrome_source_text(c->model);
-    if (source != c->source) { /* the link changed: the footer says so */
-        c->source = source;
-        invalidate_foot(c);
-    }
     const meshcore_device_status_t *device = meshcore_model_device(c->model);
     if (meshcore_model_device_equal(device, &c->shown))
         return;
@@ -112,46 +70,20 @@ static void draw_chrome(lv_event_t *e, meshcore_chrome_t *c)
     lv_obj_get_coords(nav, &a);
     int32_t w = lv_area_get_width(&a);
     bool compact = meshcore_ui_compact(nav);
-    int32_t top = top_height(nav), foot = foot_height(nav);
-    /* LVGL draws the screen in bands of 24 lines and calls this for each:
-     * only the parts the band crosses (0.6.3: the whole chrome every band,
-     * a quarter of the cost of scrolling Options). The top part reaches the
-     * dot's glow; the bottom part, "MC / UI-LAB". */
+    int32_t top = top_height(nav);
+    /* LVGL draws the screen in bands of lines and calls this for each: only
+     * when the band crosses the top bar (0.6.3: the whole chrome every band,
+     * a quarter of the cost of scrolling Options). No footer since 0.6.9: its
+     * room went to the pages. */
     const lv_area_t *clip = &l->_clip_area;
-    lv_area_t top_part = {a.x1, a.y1, a.x2, a.y1 + top + 2}, foot_part = {a.x1, a.y2 - foot - 1, a.x2, a.y2};
-    lv_area_t lab_part = {a.x1 + 18, a.y2 - 69, a.x1 + 115, a.y2 - 53}; /* "MC / UI-LAB" */
-    bool draw_top = crosses(clip, &top_part);
-    bool draw_foot = crosses(clip, &foot_part);
-    bool draw_lab = !compact && crosses(clip, &lab_part);
-    if (draw_lab)
-        text(l, "MC / UI-LAB", a.x1 + 18, a.y2 - 67, 95, meshcore_typography_micro(), 0x70617B, 0);
-    if (!draw_top && !draw_foot)
+    lv_area_t top_part = {a.x1, a.y1, a.x2, a.y1 + top + 2};
+    if (!crosses(clip, &top_part))
         return;
     lv_draw_rect_dsc_t bg;
     lv_draw_rect_dsc_init(&bg);
     bg.bg_color = lv_color_hex(0x080711);
     bg.bg_opa = 100;
     lv_area_t b = {a.x1, a.y1, a.x2, a.y1 + top - 1};
-    if (draw_foot) {
-        b.y1 = a.y2 - foot + 1;
-        b.y2 = a.y2;
-        bg.bg_opa = 150;
-        lv_draw_rect(l, &bg, &b);
-        line(l, a.x1, a.y2 - foot, a.x2, a.y2 - foot, 0x483A5A, 128);
-        /* Where the data comes from: the radio's link, never a fixed "demo". */
-        const char *source = meshcore_chrome_source_text(c->model);
-        c->source = source;
-        if (!compact) {
-            text(l, "MESHCORE TAB5 // CORE5 " MESHCORE_CORE5_VERSION, a.x1 + 38, a.y2 - 25, 500,
-                 meshcore_typography_micro(), 0x786E8D, 1);
-            text_right(l, source, a.x2 - 38, a.y2 - 25, 520, meshcore_typography_micro(), 0x9D87B7, 1);
-        } else
-            text(l, source, a.x1 + 14, a.y2 - 17, w - 20, meshcore_typography_micro(), 0x9D87B7, 1);
-    }
-    if (!draw_top)
-        return;
-    b = (lv_area_t){a.x1, a.y1, a.x2, a.y1 + top - 1};
-    bg.bg_opa = 100;
     lv_draw_rect(l, &bg, &b);
     line(l, a.x1, a.y1 + top, a.x2, a.y1 + top, 0x55436B, 119);
     int32_t cx = a.x1 + (compact ? 22 : 52), cy = a.y1 + top / 2, r = compact ? 11 : 18;
@@ -285,9 +217,7 @@ bool meshcore_chrome_bind_model(meshcore_chrome_t *c, const meshcore_model_t *mo
     c->model = model;
     if (model)
         c->shown = *meshcore_model_device(model);
-    c->source = meshcore_chrome_source_text(model);
     invalidate_status(c);
-    invalidate_foot(c);
     return true;
 }
 bool meshcore_chrome_style_button(lv_obj_t *b, unsigned int index)

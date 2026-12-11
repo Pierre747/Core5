@@ -26,6 +26,9 @@ typedef struct {
     lv_obj_t *workspace, *list;
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
+    lv_obj_t *menu_resend, *menu_delete, *menu_hint; /* the message menu's items */
+    bool delete_armed;     /* Supprimer touched once ... */
+    uint32_t delete_at;    /* ... at this time */
     /* Conversation menu over the list (long press on a row), in the body. */
     lv_obj_t *sheet_scrim, *sheet, *sheet_menu, *sheet_hint, *sheet_confirm, *confirm_text, *menu_row, *share_item;
     lv_obj_t *remove_item, *confirm_title, *confirm_action; /* delete the conversation itself */
@@ -166,10 +169,17 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
         snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • reçu " TICK TICK "%s", when, tries);
         break;
     case MESHCORE_MESSAGE_SENT: /* one tick: left the radio */
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • %s " TICK "%s", when,
-                 c->type == MESHCORE_CONVERSATION_DIRECT ? "envoyé"
-                 : c->type == MESHCORE_CONVERSATION_ROOM ? "envoyé au salon" : "diffusé",
-                 tries);
+        if (msg->unrelayed) /* channel: no repeater passed it on */
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • aucun relais entendu%s • appui long pour renvoyer", when,
+                     tries);
+        else if (msg->relays > 0)
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • diffusé " TICK " • relayé %u fois%s", when,
+                     (unsigned int)msg->relays, tries);
+        else
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • %s " TICK "%s", when,
+                     c->type == MESHCORE_CONVERSATION_DIRECT ? "envoyé"
+                     : c->type == MESHCORE_CONVERSATION_ROOM ? "envoyé au salon" : "diffusé",
+                     tries);
         break;
     case MESHCORE_MESSAGE_FAILED:
         snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • non reçu%s • appui long pour renvoyer", when, tries);
@@ -609,6 +619,7 @@ static void close_menu(messages_t *s)
         lv_obj_set_style_border_width(s->menu_bubble, 1, 0);
     s->menu_bubble = NULL;
     s->menu_id = 0;
+    s->delete_armed = false;
 }
 
 static void show_keyboard(messages_t *s, bool shown)
@@ -634,10 +645,19 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
 {
     size_t index = 0;
     const meshcore_message_t *msg = meshcore_model_find_message(s->model, id, &index);
-    if (msg == NULL || index != s->conversation || msg->status != MESHCORE_MESSAGE_FAILED)
+    if (msg == NULL || index != s->conversation)
         return;
     show_keyboard(s, false);
     close_menu(s);
+    /* Renvoyer for a DM not received or a channel message no repeater
+     * passed on; Supprimer for every message. */
+    bool failed = msg->status == MESHCORE_MESSAGE_FAILED;
+    bool unrelayed = msg->unrelayed && msg->status == MESHCORE_MESSAGE_SENT;
+    lv_obj_set_hidden(s->menu_resend, !(failed || unrelayed));
+    lv_obj_set_hidden(s->menu_hint, !(failed || unrelayed));
+    lv_label_set_text(s->menu_hint, unrelayed ? "Aucun répéteur n’a relayé ce message."
+                                              : "Aucun accusé de réception du destinataire.");
+    lv_label_set_text(lv_obj_get_child(s->menu_delete, 0), LV_SYMBOL_TRASH "  Supprimer");
     s->menu_id = id;
     s->menu_bubble = bubble;
     lv_obj_set_style_border_width(bubble, 2, 0);
@@ -670,7 +690,9 @@ static void bubble_long_pressed(lv_event_t *e)
 static bool add_message(messages_t *s, const meshcore_conversation_t *c, const meshcore_message_t *msg,
                         const char *status, int32_t max_width)
 {
-    bool own = msg->status != MESHCORE_MESSAGE_RECEIVED, failed = msg->status == MESHCORE_MESSAGE_FAILED;
+    bool own = msg->status != MESHCORE_MESSAGE_RECEIVED;
+    /* In red: a DM not received, a channel message no repeater relayed. */
+    bool failed = msg->status == MESHCORE_MESSAGE_FAILED || (msg->unrelayed && msg->status == MESHCORE_MESSAGE_SENT);
     lv_obj_t *item = box(s->history, false);
     if (item == NULL)
         return false;
@@ -700,15 +722,15 @@ static bool add_message(messages_t *s, const meshcore_conversation_t *c, const m
     lv_label_set_long_mode(body, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(body, LV_SIZE_CONTENT);
     lv_obj_set_style_max_width(body, max_width, 0);
-    if (failed && own) {
-        /* Long press: the only action MeshCore allows on a message. */
-        lv_obj_set_user_data(bubble, (void *)(uintptr_t)msg->id);
-        lv_obj_set_style_shadow_color(bubble, lv_color_hex(0xFF7A8A), LV_STATE_PRESSED);
-        meshcore_ui_shadow(bubble, 18, LV_STATE_PRESSED);
-        lv_obj_set_style_shadow_opa(bubble, 90, LV_STATE_PRESSED);
-        if (lv_obj_add_event_cb(bubble, bubble_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
-            return false;
-    }
+    /* Long press on any message: its menu (Renvoyer when it can be sent
+     * again, Supprimer always). */
+    lv_obj_set_user_data(bubble, (void *)(uintptr_t)msg->id);
+    lv_obj_set_clickable(bubble, true);
+    lv_obj_set_style_shadow_color(bubble, lv_color_hex(failed && own ? 0xFF7A8A : 0x9A6BE8), LV_STATE_PRESSED);
+    meshcore_ui_shadow(bubble, 18, LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_opa(bubble, 90, LV_STATE_PRESSED);
+    if (lv_obj_add_event_cb(bubble, bubble_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
+        return false;
     ++s->bubbles;
     return true;
 }
@@ -900,6 +922,25 @@ static void resend_clicked(lv_event_t *e)
     close_menu(s);
     if (s->model != NULL && id != 0 && !meshcore_model_resend_message(s->model, id, now_of(s->model)))
         LV_LOG_WARN("Message cannot be resent");
+}
+
+#define DELETE_CONFIRM_MS 3000U
+/* Supprimer: a second touch within 3 s removes the message (local history). */
+static void delete_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    uint32_t id = s->menu_id;
+    if (s->model == NULL || id == 0)
+        return;
+    if (!s->delete_armed || lv_tick_elaps(s->delete_at) > DELETE_CONFIRM_MS) {
+        s->delete_armed = true;
+        s->delete_at = lv_tick_get();
+        lv_label_set_text(lv_obj_get_child(s->menu_delete, 0), LV_SYMBOL_TRASH "  Confirmer");
+        return;
+    }
+    close_menu(s);
+    if (!meshcore_model_delete_message(s->model, id))
+        LV_LOG_WARN("Message cannot be deleted");
 }
 
 static void input_event(lv_event_t *e)
@@ -1148,7 +1189,7 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_radius(s->input, 10, 0);
     lv_obj_set_style_pad_hor(s->input, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(s->input, c ? 5 : 11, 0);
-    lv_obj_set_style_border_color(s->input, lv_color_hex(0xC59BFF), LV_PART_CURSOR);
+    meshcore_ui_text_cursor(s->input);
     if (!meshcore_field_setup(s->input, false)) /* a room password turns it sensitive */
         return false;
     s->count = text(composer, "0/0", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x7F7598);
@@ -1195,13 +1236,22 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_shadow_opa(s->menu, 150, 0);
     lv_obj_t *resend = button(s->menu, LV_SYMBOL_REFRESH "  Renvoyer", 0xFFC3CB, 0x120C1E, 0);
     lv_obj_t *hint = text(s->menu, "Aucun accusé de réception du destinataire.", meshcore_typography_mono(), 0x7F7598);
-    if (resend == NULL || hint == NULL || lv_obj_add_event_cb(resend, resend_clicked, LV_EVENT_CLICKED, s) == NULL)
+    lv_obj_t *erase = button(s->menu, LV_SYMBOL_TRASH "  Supprimer", 0xECE4FB, 0x120C1E, 0);
+    if (resend == NULL || hint == NULL || erase == NULL ||
+        lv_obj_add_event_cb(resend, resend_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(erase, delete_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
-    lv_obj_set_size(resend, c ? 180 : 260, c ? 40 : 52);
-    lv_obj_set_style_bg_color(resend, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
-    lv_obj_set_style_radius(resend, 8, 0);
-    lv_obj_set_align(lv_obj_get_child(resend, 0), LV_ALIGN_LEFT_MID);
-    lv_obj_set_x(lv_obj_get_child(resend, 0), 14);
+    s->menu_resend = resend;
+    s->menu_hint = hint;
+    s->menu_delete = erase;
+    lv_obj_t *items[] = {resend, erase};
+    for (unsigned int i = 0; i < 2; ++i) {
+        lv_obj_set_size(items[i], c ? 180 : 260, c ? 40 : 52);
+        lv_obj_set_style_bg_color(items[i], lv_color_hex(0x3A2554), LV_STATE_PRESSED);
+        lv_obj_set_style_radius(items[i], 8, 0);
+        lv_obj_set_align(lv_obj_get_child(items[i], 0), LV_ALIGN_LEFT_MID);
+        lv_obj_set_x(lv_obj_get_child(items[i], 0), 14);
+    }
     lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(hint, c ? 180 : 260);
     lv_obj_set_style_pad_all(hint, 6, 0);
@@ -1520,6 +1570,8 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->keyboard = s->keyboard != NULL && !lv_obj_is_hidden(s->keyboard);
     out->menu = s->menu_id != 0;
     out->menu_message = s->menu_id;
+    out->menu_resend = s->menu_resend != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_resend) ? s->menu_resend : NULL;
+    out->menu_delete = s->menu_id != 0 ? s->menu_delete : NULL;
     out->text_limit = s->limit;
     out->list_menu = s->row_menu != SIZE_MAX;
     out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;

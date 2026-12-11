@@ -431,9 +431,30 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_PENDING && last_of(alpha)->id == id);
     run(MESHCORE_SIM_ACK_MS + 100U);
     CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_DELIVERED && last_of(alpha)->attempts == 2);
-    CHECK(find_bubble(stage, id) == NULL); /* delivered: no more action */
     meshcore_messages_status_text(&model, alpha, last_of(alpha), status);
     CHECK(find_text(stage, status) && strstr(status, "2 essais"));
+    /* 0.6.9: delivered, its menu has Supprimer only; two touches delete it. */
+    bubble = find_bubble(stage, id);
+    CHECK(bubble != NULL);
+    lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_resend == NULL && snap.menu_delete);
+    size_t before = meshcore_model_conversation(&model, alpha)->count;
+    lv_obj_send_event(snap.menu_delete, LV_EVENT_CLICKED, NULL); /* first touch: Confirmer */
+    CHECK(find_text(snap.menu_delete, LV_SYMBOL_TRASH "  Confirmer") != NULL);
+    CHECK(meshcore_model_conversation(&model, alpha)->count == before);
+    lv_obj_send_event(snap.menu_delete, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.menu);
+    CHECK(meshcore_model_conversation(&model, alpha)->count == before - 1);
+    CHECK(meshcore_model_find_message(&model, id, NULL) == NULL && find_bubble(stage, id) == NULL);
+    /* A received message has the menu too. */
+    const meshcore_message_t *got = meshcore_model_message(&model, alpha, 0);
+    CHECK(got != NULL);
+    bubble = find_bubble(stage, got->id);
+    CHECK(bubble != NULL);
+    lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_message == got->id && !snap.menu_resend);
+    lv_obj_send_event(scrim, LV_EVENT_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.menu);
 
     /* A message arriving in the open conversation is read, later. */
     CHECK(meshcore_model_receive_message(&model, alpha, NULL, "Je redescends.", 1, meshcore_sim_clock(&sim)));

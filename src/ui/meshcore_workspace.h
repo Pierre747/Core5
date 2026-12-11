@@ -36,10 +36,9 @@ typedef struct {
     unsigned int card_count;
     uint8_t typed_characters;
     bool running;
-    bool settled; /* Entrance complete; only cursor and status signal animate. */
+    bool settled; /* Entrance complete; only the status signal animates. */
     meshcore_link_state_t link; /* radio module state shown by the signal */
     uint16_t announce;          /* 0..1000 connection burst, 1000 when over */
-    bool cursor_visible;
     /* Subtitle line: deciphered in 0.6 s after the title, then short glitch
      * bursts (bands shifted sideways, thin dashes, a ghost copy). */
     char description[96]; /* text shown now */

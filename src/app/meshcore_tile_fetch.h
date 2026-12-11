@@ -32,7 +32,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Download threads. The Tab5 builds with 1 (firmware CMakeLists): each
+ * HTTPS connection costs internal RAM the microSD and the C6 link need
+ * (0.6.8: both starved while two workers downloaded tiles). */
+#ifndef MESHCORE_FETCH_WORKERS
 #define MESHCORE_FETCH_WORKERS 2
+#endif
 #define MESHCORE_FETCH_QUEUE 32
 
 typedef enum {

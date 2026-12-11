@@ -1,6 +1,5 @@
 /* Status bar: text helpers, model binding, targeted redraws and lifetime. */
 #include "ui_test_helpers.h"
-#include "ui/meshcore_chrome.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_statusbar.h"
 #include "ui/meshcore_sim_driver.h"
@@ -134,16 +133,9 @@ static void test_binding(int32_t width, int32_t height)
     /* Module link: the page indicator changes, never the top band. */
     lv_obj_t *home = meshcore_navigation_get_home(nav);
     CHECK(find_text(home, "AUCUN MODULE") != NULL);
-    /* 0.6.8: the footer tells where the data comes from, never a fixed "demo". */
-    CHECK(strcmp(meshcore_chrome_source_text(&model), "AUCUN MODULE RADIO CONNECTÉ") == 0);
-    CHECK(strcmp(meshcore_chrome_source_text(NULL), "AUCUN MODULE RADIO CONNECTÉ") == 0);
     invalidations = in_band = 0;
     CHECK(meshcore_model_set_link(&model, MESHCORE_LINK_CONNECTED, 1));
     CHECK(invalidations > 0 && in_band == 0);
-    CHECK(strcmp(meshcore_chrome_source_text(&model), "DONNÉES RÉELLES • UNIT C6L CONNECTÉ") == 0);
-    meshcore_chrome_set_simulated(true); /* the PC simulator only */
-    CHECK(strcmp(meshcore_chrome_source_text(&model), "SIMULATEUR PC • DONNÉES DE DÉMONSTRATION") == 0);
-    meshcore_chrome_set_simulated(false);
     CHECK(find_text(home, "MODULE CONNECTÉ") != NULL);
     /* Identity and network panel follow the model too. */
     CHECK(meshcore_model_set_self_name(&model, "T5 Démo") && find_text(home, "T5 Démo • MESHCORE"));

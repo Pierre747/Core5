@@ -58,7 +58,7 @@ static const page_t pages[] = {
 #define GLITCH_TEAR 18  /* px, a torn band, now and then */
 #define GLITCH_REACH 32 /* px a shifted band, a dash or the ghost may go past the line */
 typedef struct {
-    lv_obj_t *root, *body, *stage, *header, *radar, *title, *description, *typed, *cursor, *signal;
+    lv_obj_t *root, *body, *stage, *header, *radar, *title, *description, *typed, *signal;
     lv_obj_t *section, *secure, *divider, *status;
     lv_obj_t *slots[MAX_CARDS], *clips[MAX_CARDS], *cards[MAX_CARDS];
     lv_timer_t *timer;
@@ -70,13 +70,12 @@ typedef struct {
     char typed_text[32];
     uint8_t typed_count;
     bool active, compact;
-    bool settled;   /* Entrance finished: only the cursor and signal still animate. */
+    bool settled;   /* Entrance finished: only the signal still animates. */
     meshcore_link_state_t link; /* radio module, shown by the signal */
     uint32_t link_since;        /* tick of the last link change */
     int32_t signal_width;       /* applied width, before LVGL refreshes coords */
     int32_t identity_width;     /* width of the node name line, top right */
     char identity[MESHCORE_MODEL_NAME_SIZE + 16];
-    bool cursor_on; /* Last applied cursor phase, to restyle only on change. */
     bool staged;    /* The stage covers the page; everything else is hidden. */
     bool backdrop;  /* The body fills the page behind the header; no cards. */
     bool cardless;  /* No cards: the body starts where they were (Options). */
@@ -138,7 +137,6 @@ static void layout(workspace_t *s)
     bool staged = s->staged;
     lv_obj_set_hidden(s->section, staged);
     lv_obj_set_hidden(s->typed, staged);
-    lv_obj_set_hidden(s->cursor, staged);
     lv_obj_set_hidden(s->title, staged);
     lv_obj_set_hidden(s->signal, staged);
     lv_obj_set_hidden(s->body, staged);
@@ -147,8 +145,8 @@ static void layout(workspace_t *s)
         lv_obj_set_hidden(s->slots[i], staged || s->backdrop || s->cardless);
     if (s->stage != NULL) {
         int32_t stage_y = s->compact ? 8 : 24;
-        /* Clear of the navigation's bottom line. */
-        box(s->stage, x, stage_y, cw, h - stage_y - (s->compact ? 30 : 50));
+        /* Down to the screen's bottom edge, a small margin (no footer since 0.6.9). */
+        box(s->stage, x, stage_y, cw, h - stage_y - (s->compact ? 6 : 10));
         lv_obj_set_hidden(s->stage, !staged);
     }
     lv_obj_set_pos(s->section, x, y);
@@ -158,7 +156,6 @@ static void layout(workspace_t *s)
     box(s->divider, x + 165, y + 10, LV_MAX(1, cw - 165 - s->identity_width - 16), 1);
     lv_obj_set_hidden(s->divider, s->compact || staged);
     lv_obj_set_pos(s->typed, x, y + (s->compact ? 22 : 28));
-    box(s->cursor, x, y + (s->compact ? 22 : 30), s->compact ? 6 : 9, s->compact ? 13 : 17);
     lv_obj_set_pos(s->title, x, y + (s->compact ? 47 : 50));
     lv_obj_set_pos(s->signal, w - pad - s->signal_width, y + (s->compact ? 79 : 68)); /* its glow clear of the cards */
     /* Header actions: left of the module state, on its line; on the compact
@@ -224,10 +221,10 @@ static void layout(workspace_t *s)
         lv_obj_set_width(lab, LV_MAX(8, vx - 16 - 12));
     }
     int32_t body_y = s->cardless ? cards_y : cards_y + card_h + 12;
-    if (s->backdrop) /* the whole page, down to the navigation's bottom line */
-        box(s->body, 0, 0, w, h - (s->compact ? 30 : 35));
+    if (s->backdrop) /* the whole page, down to the screen's bottom edge */
+        box(s->body, 0, 0, w, h);
     else
-        box(s->body, x, body_y, cw, h - body_y - (s->compact ? 30 : 35));
+        box(s->body, x, body_y, cw, h - body_y - (s->compact ? 6 : 8));
 }
 /* Solve CSS cubic-bezier for time x, including the reference's exact easing. */
 static uint16_t curve(uint32_t p, uint32_t duration, float x1, float y1, float x2, float y2)
@@ -278,14 +275,6 @@ static uint32_t opening_end(const workspace_t *s)
     uint32_t cards = 100U + 170U * (s->card_count - 1U) + 670U;
     return LV_MAX(LV_MAX(OPENING_MS, cards), (uint32_t)length * 48U);
 }
-static void blink(workspace_t *s, bool force)
-{
-    bool on = !meshcore_motion_animated() || s->elapsed % 1050 < 525; /* still: steady */
-    if (force || on != s->cursor_on) {
-        s->cursor_on = on;
-        lv_obj_set_style_bg_opa(s->cursor, on ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-    }
-}
 static bool signal_animated(const workspace_t *s)
 {
     return s->link == MESHCORE_LINK_CONNECTED || s->link == MESHCORE_LINK_CONNECTING;
@@ -316,15 +305,10 @@ static void update(workspace_t *s)
      * not change. Once the final state has been applied, keep only the
      * perpetual effects and leave the rest of the page untouched. */
     if (s->settled) {
-        blink(s, false);
         if (meshcore_motion_animated())
             glitch(s);
         if (signal_animated(s) && meshcore_motion_animated())
             lv_obj_invalidate(s->signal);
-        /* The breadcrumb may have been typed before its label had its width
-         * (a page built before the screen's first layout): keep the cursor
-         * after it. Same position: nothing is redrawn. */
-        lv_obj_set_x(s->cursor, lv_obj_get_x(s->typed) + lv_obj_get_width(s->typed) + 4);
         return;
     }
     decipher(s);
@@ -337,9 +321,6 @@ static void update(workspace_t *s)
         lv_label_set_text_static(s->typed, s->typed_text);
         lv_obj_update_layout(s->typed);
     }
-    int32_t tx = lv_obj_get_x(s->typed) + lv_obj_get_width(s->typed) + 4;
-    lv_obj_set_x(s->cursor, tx);
-    blink(s, true);
     fade(s->title, s->elapsed, 0, 500);
     fade(s->header, s->elapsed, 100, 550);
     fade(s->description, s->elapsed, 150, 650);
@@ -696,7 +677,7 @@ static void root_event(lv_event_t *e)
             lv_timer_delete(s->timer);
         lv_free(s);
     } else if (lv_event_get_code(e) == LV_EVENT_SIZE_CHANGED && s->body != NULL) {
-        /* layout() resets clip widths and the cursor position: reapply all. */
+        /* layout() resets clip widths: reapply all. */
         s->settled = false;
         layout(s);
         update(s);
@@ -739,18 +720,16 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
     s->divider = meshcore_ui_panel(root);
     s->typed =
         label(root, "", s->compact ? mono : meshcore_typography_terminal(), 0xBFC1DD, s->compact ? 1 : 2);
-    s->cursor = meshcore_ui_panel(root);
     s->title =
         label(root, pages[page].title, meshcore_typography_hero(s->compact), 0xF3EFFF, s->compact ? 1 : 6);
     s->description = label(root, pages[page].description, mono, 0x9D96B3, 0);
     s->signal = meshcore_ui_panel(root);
-    if (!s->section || !s->secure || !s->divider || !s->typed || !s->cursor || !s->title || !s->description ||
+    if (!s->section || !s->secure || !s->divider || !s->typed || !s->title || !s->description ||
         !s->signal || lv_obj_add_event_cb(s->description, draw_subtitle, LV_EVENT_ALL, s) == NULL)
         goto fail;
     lv_obj_set_style_pad_hor(s->description, GLITCH_REACH, 0);
     lv_obj_set_style_bg_color(s->divider, lv_color_hex(0x645077), 0);
     lv_obj_set_style_bg_opa(s->divider, 110, 0);
-    lv_obj_set_style_bg_color(s->cursor, lv_color_hex(0xC59BFF), 0);
     s->signal_width = s->compact ? 120 : 132;
     lv_obj_set_size(s->signal, s->signal_width, 48);
     s->status = label(s->signal, "", mono, 0xCBB8EA, s->compact ? 0 : 1);
@@ -1110,7 +1089,6 @@ bool meshcore_workspace_snapshot(lv_obj_t *root, meshcore_workspace_snapshot_t *
                                                            ? 1000
                                                            : (uint16_t)((lv_tick_get() - s->link_since) * 1000U /
                                                                         ANNOUNCE_MS),
-                                           .cursor_visible = s->elapsed % 1050 < 525,
                                            .glitching = s->glitching,
                                            .glitch_slices = s->glitching ? s->slice_count : 0,
                                            .glitch_dashes = s->glitching ? s->dash_count : 0};

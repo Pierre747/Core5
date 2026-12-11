@@ -62,7 +62,7 @@ static void check_navigation(int32_t width, int32_t height)
             lv_area_t module, card;
             lv_obj_get_coords(meshcore_workspace_body(home),&module);
             CHECK(abs(module.x1-161)<=1 && abs(module.y1-305)<=1); /* under the 64 px strip */
-            CHECK(abs(lv_area_get_width(&module)-1067)<=1 && abs(lv_area_get_height(&module)-380)<=1);
+            CHECK(abs(lv_area_get_width(&module)-1067)<=1 && abs(lv_area_get_height(&module)-407)<=1); /* 0.6.9: no footer */
             lv_obj_get_coords(lv_obj_get_parent(find_text(home,"FRÉQUENCE")),&card);
             CHECK(abs(card.x1-161)<=1 && abs(card.y1-229)<=1);
             CHECK(abs(lv_area_get_width(&card)-256)<=1 && abs(lv_area_get_height(&card)-64)<=1);

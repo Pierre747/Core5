@@ -6,8 +6,14 @@
  * - Certificates checked against ESP-IDF's bundle of root CAs
  *   (esp_crt_bundle_attach, CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y), host name
  *   checked by mbedTLS; plain HTTP refused.
- * - One client per request (thread-safe: called from the two download
- *   workers); deadline from the request; cancellation polled between reads.
+ * - One client per download thread, kept open from one tile to the next
+ *   on the same host (HTTP keep-alive, since 0.6.9): a TLS handshake per
+ *   tile cost internal RAM and time (0.6.8: "Certificate validated" for
+ *   every tile, the microSD and the C6 link short of internal RAM). A
+ *   request on a connection the server closed is tried once more on a new
+ *   one. Deadline from the request; cancellation polled between reads.
+ * - A new connection waits while internal RAM is low (INTERNAL_FLOOR):
+ *   the tile comes later, the microSD and the Wi-Fi link keep working.
  * - Never logs a URL: the client's own debug logs must stay at WARN or
  *   below for HTTP_CLIENT (esp_log_level_set("HTTP_CLIENT", ESP_LOG_WARN))
  *   since they can print the path, which holds the key.
@@ -16,8 +22,10 @@
 #include "meshcore_net_esp.h"
 #include "app/meshcore_http.h"
 #include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +56,72 @@ static esp_err_t on_event(esp_http_client_event_t *e)
     return ESP_OK;
 }
 
+#define INTERNAL_FLOOR (56U * 1024U) /* free internal RAM a new connection needs */
+#define INTERNAL_BLOCK (20U * 1024U) /* ... and its largest block */
+
+/* The connection kept by this download thread, and its host. */
+static __thread esp_http_client_handle_t kept;
+static __thread char kept_host[MESHCORE_HTTP_HOST_SIZE];
+static __thread capture_t kept_capture;
+
+static void drop(void)
+{
+    if (kept != NULL) {
+        esp_http_client_close(kept);
+        esp_http_client_cleanup(kept);
+    }
+    kept = NULL;
+    kept_host[0] = '\0';
+}
+
+static bool memory_for_connection(void)
+{
+    size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    if (free_internal >= INTERNAL_FLOOR && block >= INTERNAL_BLOCK)
+        return true;
+    static int64_t told;
+    int64_t now = esp_timer_get_time();
+    if (told == 0 || now - told > 30000000) {
+        told = now;
+        ESP_LOGW("core5_http", "internal RAM low (%u KB free, block %u KB): tile download waits",
+                 (unsigned)(free_internal / 1024U), (unsigned)(block / 1024U));
+    }
+    return false;
+}
+
+/* The client for this request: the kept one on the same host, or a new one. */
+static esp_http_client_handle_t client_for(const meshcore_http_request_t *rq, const char *url, bool *reused)
+{
+    *reused = kept != NULL && strcmp(kept_host, rq->host) == 0;
+    if (*reused) {
+        if (esp_http_client_set_url(kept, url) == ESP_OK &&
+            esp_http_client_set_timeout_ms(kept, (int)(rq->timeout_ms ? rq->timeout_ms : 15000)) == ESP_OK)
+            return kept;
+        drop();
+        *reused = false;
+    }
+    drop();
+    if (!memory_for_connection())
+        return NULL;
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .timeout_ms = (int)(rq->timeout_ms ? rq->timeout_ms : 15000),
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .user_agent = MESHCORE_HTTP_USER_AGENT,
+        .event_handler = on_event,
+        .user_data = &kept_capture,
+        .keep_alive_enable = true,
+        .disable_auto_redirect = true,
+        .buffer_size = 2048,
+    };
+    kept = esp_http_client_init(&cfg);
+    if (kept != NULL)
+        snprintf(kept_host, sizeof(kept_host), "%s", rq->host);
+    return kept;
+}
+
 static meshcore_http_outcome_t get(void *context, const meshcore_http_request_t *rq, meshcore_http_response_t *r,
                                    meshcore_http_cancel_t cancel, void *user)
 {
@@ -61,35 +135,31 @@ static meshcore_http_outcome_t get(void *context, const meshcore_http_request_t 
     r->content_type[0] = '\0';
     if (snprintf(url, sizeof(url), "https://%s:%u%s", rq->host, (unsigned int)rq->port, rq->path) >= (int)sizeof(url))
         return r->outcome = MESHCORE_HTTP_ERR_PROTOCOL;
-    capture_t c = {r};
-    esp_http_client_config_t cfg = {
-        .url = url,
-        .method = HTTP_METHOD_GET,
-        .timeout_ms = (int)(rq->timeout_ms ? rq->timeout_ms : 15000),
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .user_agent = MESHCORE_HTTP_USER_AGENT,
-        .event_handler = on_event,
-        .user_data = &c,
-        .keep_alive_enable = false,
-        .disable_auto_redirect = true,
-        .buffer_size = 2048,
-    };
-    esp_http_client_handle_t h = esp_http_client_init(&cfg);
-    meshcore_keys_wipe(url, sizeof(url)); /* the client copied it */
-    if (h == NULL)
-        return r->outcome = MESHCORE_HTTP_ERR_CONNECT;
     meshcore_http_outcome_t out = MESHCORE_HTTP_DONE;
-    esp_err_t err = esp_http_client_open(h, 0);
-    if (err != ESP_OK) {
+    esp_http_client_handle_t h = NULL;
+    esp_err_t err = ESP_FAIL;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        bool reused = false;
+        h = client_for(rq, url, &reused);
+        if (h == NULL)
+            break;
+        kept_capture.response = r;
+        err = esp_http_client_open(h, 0);
+        if (err == ESP_OK && esp_http_client_fetch_headers(h) >= 0)
+            break;
+        drop(); /* a kept connection the server closed: once more on a new one */
+        h = NULL;
+        if (!reused)
+            break;
+    }
+    meshcore_keys_wipe(url, sizeof(url)); /* the client copied it */
+    if (h == NULL) {
         /* No finer cause from the client: DNS, TCP and TLS all land here;
          * the error name tells them apart in the logs without the URL. */
-        ESP_LOGW("core5_http", "open: %s", esp_err_to_name(err));
-        out = err == ESP_ERR_HTTP_CONNECT ? MESHCORE_HTTP_ERR_CONNECT : MESHCORE_HTTP_ERR_TLS;
-        goto done;
-    }
-    if (esp_http_client_fetch_headers(h) < 0) {
-        out = MESHCORE_HTTP_ERR_PROTOCOL;
-        goto done;
+        if (err != ESP_FAIL)
+            ESP_LOGW("core5_http", "open: %s", esp_err_to_name(err));
+        return r->outcome = err == ESP_ERR_HTTP_CONNECT || err == ESP_FAIL ? MESHCORE_HTTP_ERR_CONNECT
+                                                                           : MESHCORE_HTTP_ERR_TLS;
     }
     r->status = esp_http_client_get_status_code(h);
     for (;;) {
@@ -115,9 +185,10 @@ static meshcore_http_outcome_t get(void *context, const meshcore_http_request_t 
         }
         r->size += (size_t)n;
     }
-done:
-    esp_http_client_close(h);
-    esp_http_client_cleanup(h);
+    /* Kept for the next tile only after a whole response read. */
+    if (out != MESHCORE_HTTP_DONE || !esp_http_client_is_complete_data_received(h))
+        drop();
+    kept_capture.response = NULL;
     return r->outcome = out;
 }
 

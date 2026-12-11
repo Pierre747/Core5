@@ -26,6 +26,9 @@ idf_component_register(
                   sdmmc fatfs vfs esp_timer esp_psram esp_mm esp_driver_ppa efuse
                   esp_wifi esp_netif esp_event nvs_flash lwip hal esp_video esp_cam_sensor esp_http_client esp-tls mbedtls ${board_drivers})
 
+# One tile download at a time on the Tab5 (src/app/meshcore_tile_fetch.h).
+target_compile_definitions(${COMPONENT_LIB} PRIVATE MESHCORE_FETCH_WORKERS=1)
+
 # The shared sources are C99 like the simulator; warnings as there.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
 

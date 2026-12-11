@@ -105,7 +105,7 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     lv_area_t m, w;
     lv_obj_get_coords(map, &m);
     lv_obj_get_coords(workspace, &w);
-    CHECK(m.x1 == w.x1 && m.y1 == w.y1 && m.x2 == w.x2 && m.y2 < w.y2);
+    CHECK(m.x1 == w.x1 && m.y1 == w.y1 && m.x2 == w.x2 && m.y2 == w.y2); /* 0.6.9: down to the bottom edge */
     CHECK(lv_obj_get_index(meshcore_workspace_body(workspace)) == 0);
     CHECK(lv_obj_is_hidden(meshcore_workspace_card(workspace, 0))); /* the card slot */
     CHECK(find_text(workspace, "CARTE") && !lv_obj_is_hidden(find_text(workspace, "CARTE")));

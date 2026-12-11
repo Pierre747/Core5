@@ -402,6 +402,29 @@ bool meshcore_model_push_event(meshcore_model_t *m, meshcore_event_type_t type, 
     return true;
 }
 
+static meshcore_message_t *slot(meshcore_conversation_t *c, size_t index);
+
+/* Channel messages sent and tracked, without a relay after the wait: the
+ * provider would have heard one if a repeater had passed it on. */
+static bool mark_unrelayed(meshcore_model_t *m)
+{
+    bool changed = false;
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        meshcore_conversation_t *c = &m->conversations[i];
+        if (c->type != MESHCORE_CONVERSATION_CHANNEL)
+            continue;
+        for (size_t k = 0; k < c->count; ++k) {
+            meshcore_message_t *msg = slot(c, k);
+            if (msg->relays_tracked && !msg->unrelayed && msg->relays == 0 && msg->status == MESHCORE_MESSAGE_SENT &&
+                m->now_ms - msg->time_ms >= MESHCORE_MODEL_RELAY_WAIT_MS) {
+                msg->unrelayed = true;
+                changed = true;
+            }
+        }
+    }
+    return changed;
+}
+
 bool meshcore_model_set_time(meshcore_model_t *m, uint32_t now_ms)
 {
     if (!writable(m))
@@ -409,7 +432,7 @@ bool meshcore_model_set_time(meshcore_model_t *m, uint32_t now_ms)
     bool step = !m->has_now || now_ms / 10000U != m->now_ms / 10000U;
     m->now_ms = now_ms;
     m->has_now = true;
-    if (step)
+    if (mark_unrelayed(m) || step)
         notify(m);
     return true;
 }
@@ -828,12 +851,79 @@ bool meshcore_model_resend_message(meshcore_model_t *m, uint32_t id, uint32_t no
 {
     size_t index = 0;
     meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
-    if (msg == NULL || msg->status != MESHCORE_MESSAGE_FAILED)
+    /* Not received (DM), or a channel message no repeater passed on. */
+    if (msg == NULL || !(msg->status == MESHCORE_MESSAGE_FAILED || (msg->unrelayed && msg->status == MESHCORE_MESSAGE_SENT)))
         return false;
     msg->status = MESHCORE_MESSAGE_PENDING;
     msg->queued = true;
     msg->time_ms = now_ms;
+    msg->unrelayed = false;
     m->conversations[index].activity = ++m->activity_counter;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_delete_message(meshcore_model_t *m, uint32_t id)
+{
+    size_t index = 0;
+    meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
+    if (msg == NULL)
+        return false;
+    meshcore_conversation_t *c = &m->conversations[index];
+    size_t k = 0;
+    while (k < c->count && slot(c, k) != msg)
+        ++k;
+    if (k == c->count)
+        return false;
+    for (; k + 1 < c->count; ++k) /* the later ones move up */
+        *slot(c, k) = *slot(c, k + 1);
+    memset(slot(c, c->count - 1), 0, sizeof(meshcore_message_t));
+    --c->count;
+    if (c->count == 0)
+        c->first = 0;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_relay_tracking(meshcore_model_t *m, uint32_t id)
+{
+    size_t index = 0;
+    meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
+    if (msg == NULL || m->conversations[index].type != MESHCORE_CONVERSATION_CHANNEL ||
+        msg->status == MESHCORE_MESSAGE_RECEIVED)
+        return false;
+    msg->relays_tracked = true;
+    msg->unrelayed = false;
+    msg->relays = 0;
+    msg->relay_paths = 0;
+    memset(msg->paths, 0, sizeof(msg->paths));
+    return true; /* nothing shown changes yet */
+}
+
+bool meshcore_model_relay_heard(meshcore_model_t *m, uint32_t id, const uint8_t *path, uint8_t hash_size,
+                                uint8_t hash_count, int8_t snr_quarter_db)
+{
+    size_t index = 0;
+    meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
+    if (msg == NULL || !msg->relays_tracked || hash_size < 1 || hash_size > 3 || (hash_count > 0 && path == NULL))
+        return false;
+    if (msg->relays < 255)
+        ++msg->relays;
+    msg->unrelayed = false;
+    uint8_t kept = (uint8_t)(hash_count * hash_size <= MESHCORE_MODEL_RELAY_PATH_BYTES
+                                 ? hash_count
+                                 : MESHCORE_MODEL_RELAY_PATH_BYTES / hash_size);
+    bool known = false;
+    for (unsigned int i = 0; i < msg->relay_paths && !known; ++i)
+        known = msg->paths[i].hash_size == hash_size && msg->paths[i].hash_count == kept &&
+                memcmp(msg->paths[i].hashes, path, (size_t)kept * hash_size) == 0;
+    if (!known && msg->relay_paths < MESHCORE_MODEL_RELAY_PATHS && kept > 0) {
+        meshcore_relay_path_t *p = &msg->paths[msg->relay_paths++];
+        p->hash_size = hash_size;
+        p->hash_count = kept;
+        memcpy(p->hashes, path, (size_t)kept * hash_size);
+        p->snr_quarter_db = snr_quarter_db;
+    }
     notify(m);
     return true;
 }

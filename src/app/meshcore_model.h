@@ -141,6 +141,19 @@ typedef enum {
     MESHCORE_MESSAGE_FAILED     /* no ack (or not transmitted): may be resent */
 } meshcore_message_status_t;
 
+/* A relay of an outgoing channel message, heard by the radio (receive log):
+ * the repeaters it went through, in order (the last one is the repeater
+ * the radio heard), and the SNR of that last hop. */
+#define MESHCORE_MODEL_RELAY_PATHS 3U       /* distinct paths kept per message */
+#define MESHCORE_MODEL_RELAY_PATH_BYTES 12U /* path bytes kept (MeshCore allows 64) */
+#define MESHCORE_MODEL_RELAY_WAIT_MS 30000U /* no relay heard after this: "non relayé" */
+typedef struct {
+    uint8_t hash_size;  /* bytes per repeater, 1..3 */
+    uint8_t hash_count; /* repeaters kept (the path may be longer: hash_count * hash_size <= 12) */
+    uint8_t hashes[MESHCORE_MODEL_RELAY_PATH_BYTES];
+    int8_t snr_quarter_db; /* SNR x 4 of the reception */
+} meshcore_relay_path_t;
+
 typedef struct {
     uint32_t id;      /* unique, never 0 */
     meshcore_message_status_t status;
@@ -151,6 +164,12 @@ typedef struct {
     uint8_t attempts; /* outgoing: sends so far, resends included */
     char sender[MESHCORE_MODEL_NAME_SIZE]; /* received in a channel or room */
     char text[MESHCORE_MODEL_TEXT_SIZE];
+    /* Outgoing channel message: relays heard (meshcore_model_relay_tracking). */
+    bool relays_tracked; /* the provider recognises its relays */
+    bool unrelayed;      /* tracked, sent, and no relay heard in MESHCORE_MODEL_RELAY_WAIT_MS */
+    uint8_t relays;      /* receptions of a relay (255 at most) */
+    uint8_t relay_paths;
+    meshcore_relay_path_t paths[MESHCORE_MODEL_RELAY_PATHS];
 } meshcore_message_t;
 
 typedef struct {
@@ -505,6 +524,16 @@ bool meshcore_model_message_result(meshcore_model_t *model, uint32_t id, meshcor
 /* User side: a FAILED outgoing message becomes pending and queued again.
  * MeshCore cannot edit or recall a message, so this is the only action. */
 bool meshcore_model_resend_message(meshcore_model_t *model, uint32_t id, uint32_t now_ms);
+/* Removes one message from its conversation (local history only: what the
+ * radio sent stays sent). False when not found. */
+bool meshcore_model_delete_message(meshcore_model_t *model, uint32_t id);
+/* Provider: this outgoing channel message's relays will be recognised (its
+ * relays and paths start again from none, at each send). */
+bool meshcore_model_relay_tracking(meshcore_model_t *model, uint32_t id);
+/* Provider: a relay of it was heard, with its path (hash_count repeaters of
+ * hash_size bytes) and SNR x 4. A path already kept only counts. */
+bool meshcore_model_relay_heard(meshcore_model_t *model, uint32_t id, const uint8_t *path, uint8_t hash_size,
+                                uint8_t hash_count, int8_t snr_quarter_db);
 bool meshcore_model_mark_conversation_read(meshcore_model_t *model, size_t conversation);
 /* Erases the messages of a conversation on this device only (the other
  * members, and a room server, keep theirs). The conversation stays listed;

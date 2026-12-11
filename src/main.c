@@ -27,7 +27,6 @@
 #include "simulator.h"
 #include "simulator_keys.h"
 #include "ui/meshcore_navigation.h"
-#include "ui/meshcore_chrome.h"
 #include "ui/meshcore_sim_driver.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_map.h"
@@ -204,7 +203,6 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
   meshcore_connectivity_set_model(&model); /* status bar: the real Wi-Fi state */
-  meshcore_chrome_set_simulated(true); /* footer: this is demo data, not a radio */
   time_sim = &sim;
   meshcore_device_set_time_hook(apply_time);
   /* Align minute changes with the host clock. */

@@ -50,6 +50,7 @@
 #define PUSH_ADVERT 0x80
 #define PUSH_SEND_CONFIRMED 0x82
 #define PUSH_MSG_WAITING 0x83
+#define PUSH_LOG_RX_DATA 0x88
 #define PUSH_NEW_ADVERT 0x8A
 #define PUSH_CONTROL_DATA 0x8E
 
@@ -867,6 +868,8 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
     }
 }
 
+static void rx_log_frame(meshcore_companion_t *c, const uint8_t *f, size_t n);
+
 static void frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
 {
     ++c->answered;
@@ -886,6 +889,9 @@ static void frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         return;
     case PUSH_CONTROL_DATA:
         control_frame(c, f, n);
+        return;
+    case PUSH_LOG_RX_DATA:
+        rx_log_frame(c, f, n);
         return;
     default:
         if (code >= 0x80)
@@ -946,6 +952,57 @@ static uint32_t random32(meshcore_companion_t *c)
     return x != 0 ? x : 1U;
 }
 
+/* The radio logs a received packet only when it fits a frame with SNR and
+ * RSSI (MyMesh::logRxRaw: raw length + 3 <= MAX_FRAME_SIZE): a relay is
+ * seen only if header, path length, a path of up to RELAY_PATH_MARGIN
+ * repeaters and the payload fit. A longer message is not tracked (it would
+ * look unrelayed when it was not). */
+#define RELAY_PATH_MARGIN 8U
+
+static void track_relays(meshcore_companion_t *c, uint32_t id, const meshcore_conversation_t *cv, uint32_t timestamp,
+                         const char *text)
+{
+    const char *name = meshcore_model_self_name(c->model);
+    uint8_t payload[MESHCORE_PACKET_MAX_PAYLOAD];
+    size_t size = 0;
+    if (!cv->has_secret || name == NULL || name[0] == '\0' ||
+        !meshcore_packet_channel_text(cv->secret, timestamp, name, text, payload, &size) ||
+        3U + 2U + RELAY_PATH_MARGIN + size > MESHCORE_COMPANION_FRAME_MAX)
+        return;
+    size_t k = c->relay_next++ % MESHCORE_COMPANION_MAX_RELAYS;
+    memcpy(c->relays[k].payload, payload, size);
+    c->relays[k].size = (uint8_t)size;
+    c->relays[k].message_id = id;
+    c->relays[k].sent_ms = c->now_ms;
+    c->relays[k].used = true;
+    (void)meshcore_model_relay_tracking(c->model, id);
+}
+
+/* PUSH_CODE_LOG_RX_DATA: SNR x 4, RSSI, the raw packet. A relay of a
+ * channel message sent here has exactly its payload. */
+static void rx_log_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
+{
+    ++c->rx_log_frames;
+    meshcore_packet_t p;
+    if (n < 4 || !meshcore_packet_parse(f + 3, n - 3, &p) || p.type != MESHCORE_PACKET_TYPE_GRP_TXT)
+        return;
+    for (size_t k = 0; k < MESHCORE_COMPANION_MAX_RELAYS; ++k) {
+        if (!c->relays[k].used)
+            continue;
+        if (c->now_ms - c->relays[k].sent_ms > MESHCORE_COMPANION_RELAY_WINDOW_MS) {
+            c->relays[k].used = false;
+            continue;
+        }
+        if (p.payload_size == c->relays[k].size && memcmp(p.payload, c->relays[k].payload, p.payload_size) == 0) {
+            ++c->relays_heard;
+            if (!meshcore_model_relay_heard(c->model, c->relays[k].message_id, p.path, p.hash_size, p.hash_count,
+                                            (int8_t)f[1]))
+                c->relays[k].used = false; /* the message went (deleted) */
+            return;
+        }
+    }
+}
+
 static bool send_message(meshcore_companion_t *c, uint32_t id)
 {
     size_t conv = 0;
@@ -959,12 +1016,14 @@ static bool send_message(meshcore_companion_t *c, uint32_t id)
     if (cv->type == MESHCORE_CONVERSATION_CHANNEL) {
         if (7U + len > sizeof(f))
             return false;
+        uint32_t timestamp = epoch_now(c);
         f[0] = CMD_SEND_CHANNEL_TXT_MSG;
         f[1] = TXT_TYPE_PLAIN;
         f[2] = cv->channel;
-        put32(f + 3, epoch_now(c));
+        put32(f + 3, timestamp);
         memcpy(f + 7, msg->text, len);
         n = 7U + len;
+        track_relays(c, id, cv, timestamp, msg->text);
     } else {
         if (13U + len > sizeof(f))
             return false;

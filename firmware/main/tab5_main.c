@@ -451,6 +451,13 @@ void app_main(void)
             ESP_LOGI(TAG, "battery: %s; time in the loop: C6L link %u ms/s, touch reads %u ms/s", power,
                      (unsigned)((mesh_us - mesh_before) / span), (unsigned)((st.touch_us - before.touch_us) / span));
             mesh_before = mesh_us;
+            /* Internal RAM: the microSD, the C6 link and TLS draw on it
+             * (0.6.8: exhausted during tile downloads). */
+            ESP_LOGI(TAG, "memory: internal %u KB free (lowest %u KB, largest block %u KB), PSRAM %u KB",
+                     (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                     (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                     (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
+                     (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
             uint32_t polls = st.int_polls - before.int_polls;
             if (polls > 0)
                 ESP_LOGI(TAG, "touch INT: low in %u %% of polls; polls with a finger: %u with INT low, %u with INT high",

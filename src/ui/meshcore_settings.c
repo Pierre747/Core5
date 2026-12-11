@@ -89,7 +89,7 @@ static void place(settings_t *s)
 {
     bool typing = !lv_obj_is_hidden(s->keyboard);
     if (typing) {
-        /* Over the body, clear of the navigation's bottom line. */
+        /* Over the body, down to the body's bottom. */
         lv_obj_t *body = meshcore_workspace_body(s->workspace);
         lv_obj_update_layout(s->scrim);
         lv_area_t b, w;
@@ -295,7 +295,7 @@ static bool build_sheet(settings_t *s)
     lv_obj_set_style_radius(s->field, 10, 0);
     lv_obj_set_style_pad_hor(s->field, c ? 6 : 14, 0);
     lv_obj_set_style_pad_ver(s->field, c ? 5 : 10, 0);
-    lv_obj_set_style_border_color(s->field, lv_color_hex(0xC59BFF), LV_PART_CURSOR);
+    meshcore_ui_text_cursor(s->field);
     if (!meshcore_field_setup(s->field, false)) /* selection, copy and paste */
         return false;
     lv_label_set_long_mode(s->status, LV_LABEL_LONG_MODE_WRAP);
