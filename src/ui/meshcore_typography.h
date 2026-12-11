@@ -22,6 +22,8 @@ const lv_font_t * meshcore_typography_message(void);
 /* Rajdhani 22 then Montserrat 22 for LV_SYMBOL_* icons: keyboard keys and
  * buttons that mix an icon with text. */
 const lv_font_t * meshcore_typography_controls(void);
+/* Keys of the emoji page: controls, symbols, emoji at 36 px. */
+const lv_font_t * meshcore_typography_emoji_keys(void);
 /* Mono 11 then Montserrat 12 for LV_SYMBOL_OK in message status lines. */
 const lv_font_t * meshcore_typography_status(void);
 

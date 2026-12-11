@@ -1,0 +1,130 @@
+/* Colour emoji: the table, the image font behind the text fonts, invisible
+ * joiners, the keyboard's emoji pages (open, turn, type, back, wrap) and the
+ * plain layout without them, and a message limit counted in bytes. */
+#include "ui_test_helpers.h"
+#include "ui/meshcore_emoji.h"
+#include "ui/meshcore_keyboard.h"
+#include "ui/meshcore_typography.h"
+#include <string.h>
+
+static uint32_t now;
+static uint32_t clock_now(void) { return now; }
+
+/* First code point of a UTF-8 string. */
+static uint32_t first_code(const char *s)
+{
+    const unsigned char *u = (const unsigned char *)s;
+    if (u[0] < 0x80)
+        return u[0];
+    if ((u[0] & 0xE0) == 0xC0)
+        return ((uint32_t)(u[0] & 0x1F) << 6) | (u[1] & 0x3F);
+    if ((u[0] & 0xF0) == 0xE0)
+        return ((uint32_t)(u[0] & 0x0F) << 12) | ((uint32_t)(u[1] & 0x3F) << 6) | (u[2] & 0x3F);
+    return ((uint32_t)(u[0] & 0x07) << 18) | ((uint32_t)(u[1] & 0x3F) << 12) | ((uint32_t)(u[2] & 0x3F) << 6) |
+           (u[3] & 0x3F);
+}
+
+static int key_index(lv_obj_t *keyboard, const char *key)
+{
+    const char *const *map = lv_keyboard_get_map_array(keyboard);
+    int id = 0;
+    for (size_t i = 0; map[i][0] != '\0'; ++i) {
+        if (strcmp(map[i], "\n") == 0)
+            continue;
+        if (strcmp(map[i], key) == 0)
+            return id;
+        ++id;
+    }
+    return -1;
+}
+
+static void press(lv_obj_t *keyboard, const char *key)
+{
+    int id = key_index(keyboard, key);
+    if (id < 0)
+        fprintf(stderr, "key not found: %s\n", key);
+    CHECK(id >= 0);
+    lv_buttonmatrix_set_selected_button(keyboard, (uint32_t)id);
+    lv_obj_send_event(keyboard, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+int main(void)
+{
+    lv_init();
+    lv_tick_set_cb(clock_now);
+    /* Table: sorted, every keyboard emoji has its image. */
+    CHECK(meshcore_emoji_count() >= 150 && meshcore_emoji_size == 24);
+    for (size_t i = 1; i < meshcore_emoji_total; ++i)
+        CHECK(meshcore_emoji_by_code[i - 1].code < meshcore_emoji_by_code[i].code);
+    for (size_t i = 0; i < meshcore_emoji_count(); ++i) {
+        const lv_image_dsc_t *img = meshcore_emoji_image(first_code(meshcore_emoji_text(i)));
+        CHECK(img != NULL && img->header.w == 24 && img->header.h == 24 && img->data_size == 24U * 24U * 4U);
+    }
+    CHECK(meshcore_emoji_text(meshcore_emoji_count()) == NULL);
+    CHECK(meshcore_emoji_image(0x1F600) != NULL && meshcore_emoji_image('A') == NULL);
+    CHECK(meshcore_emoji_invisible(0xFE0F) && meshcore_emoji_invisible(0x200D) && meshcore_emoji_invisible(0x1F3FD));
+    CHECK(!meshcore_emoji_invisible(0x1F600));
+
+    /* Fonts: the message, body and control fonts find emoji through their fallback. */
+    lv_font_glyph_dsc_t g;
+    const lv_font_t *text = meshcore_typography_message();
+    CHECK(lv_font_get_glyph_dsc(text, &g, 0x1F600, 0) && g.box_w == 24 && g.box_h == 24);
+    CHECK(g.ofs_y >= -(int32_t)text->base_line - 2); /* not dropped below the line */
+    CHECK(lv_font_get_glyph_dsc(meshcore_typography_body(), &g, 0x2764, 0xFE0F) && g.box_w == 24);
+    CHECK(lv_font_get_glyph_dsc(meshcore_typography_controls(), &g, 0x1F44D, 0) && g.box_w == 24);
+    CHECK(lv_font_get_glyph_dsc(text, &g, 0xFE0F, 0) && g.adv_w <= 1);
+    CHECK(meshcore_emoji_font_for(text != NULL ? &lv_font_montserrat_14 : NULL) != NULL);
+    /* A label: "a😀b" is about an emoji wider than "ab". */
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    lv_point_t ab, aeb;
+    lv_text_get_size(&ab, "ab", text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_text_get_size(&aeb, "a\xF0\x9F\x98\x80" "b", text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    CHECK(aeb.x - ab.x >= 20 && aeb.x - ab.x <= 28 && aeb.y == ab.y);
+
+    /* Keyboard: emoji key, pages, typing, back to letters. */
+    lv_obj_t *screen = lv_display_get_screen_active(display);
+    lv_obj_t *box = lv_obj_create(screen), *ta = lv_textarea_create(box);
+    lv_obj_t *kb = meshcore_keyboard_create(box, false, NULL, NULL);
+    CHECK(kb && ta);
+    meshcore_keyboard_set_target(kb, ta);
+    meshcore_keyboard_set_layout(kb, MESHCORE_KEYBOARD_TEXT);
+    int emoji_key = key_index(kb, "\xF0\x9F\x98\x80");
+    CHECK(emoji_key >= 0 && !lv_buttonmatrix_has_button_ctrl(kb, (uint32_t)emoji_key, LV_BUTTONMATRIX_CTRL_HIDDEN));
+    press(kb, "\xF0\x9F\x98\x80");
+    CHECK(lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_SPECIAL && key_index(kb, "1/6") >= 0);
+    press(kb, meshcore_emoji_text(0));
+    CHECK(strcmp(lv_textarea_get_text(ta), meshcore_emoji_text(0)) == 0);
+    press(kb, LV_SYMBOL_RIGHT);
+    CHECK(key_index(kb, "2/6") >= 0 && key_index(kb, meshcore_emoji_text(30)) >= 0);
+    press(kb, meshcore_emoji_text(31));
+    press(kb, LV_SYMBOL_LEFT);
+    press(kb, LV_SYMBOL_LEFT); /* wraps to the last page */
+    CHECK(key_index(kb, "6/6") >= 0 && key_index(kb, meshcore_emoji_text(meshcore_emoji_count() - 1U)) >= 0);
+    press(kb, "6/6"); /* the page number types nothing */
+    press(kb, LV_SYMBOL_BACKSPACE);
+    char expect[32];
+    snprintf(expect, sizeof(expect), "%s", meshcore_emoji_text(0));
+    CHECK(strcmp(lv_textarea_get_text(ta), expect) == 0);
+    press(kb, "abc");
+    CHECK(lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_USER_1);
+    press(kb, "\xF0\x9F\x98\x80");
+    CHECK(key_index(kb, "6/6") >= 0); /* back on the page left */
+    press(kb, "abc");
+    /* Plain layout (passwords): the key is hidden and does nothing. */
+    meshcore_keyboard_set_layout(kb, MESHCORE_KEYBOARD_PLAIN);
+    emoji_key = key_index(kb, "\xF0\x9F\x98\x80");
+    CHECK(emoji_key >= 0 && lv_buttonmatrix_has_button_ctrl(kb, (uint32_t)emoji_key, LV_BUTTONMATRIX_CTRL_HIDDEN));
+    meshcore_keyboard_set_layout(kb, MESHCORE_KEYBOARD_TEXT);
+    CHECK(!lv_buttonmatrix_has_button_ctrl(kb, (uint32_t)emoji_key, LV_BUTTONMATRIX_CTRL_HIDDEN));
+    /* Drawn without crash. */
+    lv_obj_set_hidden(kb, false);
+    lv_obj_update_layout(screen);
+    lv_refr_now(display);
+    lv_obj_delete(box);
+    lv_display_delete(display);
+    CHECK(lv_mem_test() == LV_RESULT_OK);
+    puts("emoji: table, fonts, label, keyboard pages, typing, wrap, plain layout passed");
+    return EXIT_SUCCESS;
+}

@@ -1,0 +1,13 @@
+Emoji images of CORE5 (assets/emoji/png72, and the 24 x 24 images generated
+from them in src/ui/emoji/meshcore_emoji_data.c) come from Noto Emoji by
+Google: https://github.com/googlefonts/noto-emoji, folder 2D/png/72,
+commit 99701e07d3d1fe1bdbcdb14964547f0fd592966f (26 October 2026).
+
+Its README states: "Emoji fonts (under the fonts subdirectory) are under the
+SIL Open Font License, version 1.1. Tools and most image resources are under
+the Apache license, version 2.0."
+
+CORE5 uses the PNG images only (Apache License 2.0):
+https://www.apache.org/licenses/LICENSE-2.0
+Changes: resized from 72 x 72 to 24 x 24 pixels and converted to LVGL
+ARGB8888 images by tools/emoji/generate.py.

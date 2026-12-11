@@ -87,6 +87,15 @@ les dépendances et obligations correspondant à la version réellement distribu
   `esp_lcd_touch_st7123`, `esp_io_expander_pi4ioe5v6408` et leurs dépendances
   (`esp_lcd_touch`, `esp_io_expander`, `cmake_utilities`), Apache-2.0,
   Espressif.
+- **Caméra avant (SC202CS, MIPI-CSI)** (`firmware/main/tab5_camera.c`) :
+  composants Espressif téléchargés à la compilation, non copiés dans le dépôt :
+  `esp_video` 2.6.0, `esp_cam_sensor` 2.7.0, `esp_ipa` 2.5.0,
+  `esp_sccb_intf` 1.1.0, Apache-2.0, Espressif. Le composant
+  `firmware/components/esp_hal_cam` est une cale vide (une ligne CMake) qui
+  remplace le nom attendu par `esp_cam_sensor` sous ESP-IDF 5.5. La broche de
+  reset de la caméra (extenseur 0x43, P6) et l'horloge 24 MHz sur GPIO36 sont
+  relevées dans le BSP `m5stack_tab5` et M5Tab5-UserDemo ; seules les broches
+  sont reprises.
 - **ESP-IDF** lui-même : Apache-2.0, avec composants sous d’autres licences ;
   il n’est pas inclus dans le dépôt.
 
@@ -161,3 +170,16 @@ dépendance, activation d’option ou préparation d’un paquet binaire.
 
 Generated resources have distinct MeshCore names and retain their font copyrights.
 See `assets/fonts/README.md` for browser font inspection and substitution details.
+
+## Emoji and QR code additions (0.6.0)
+
+- **Noto Emoji** (2D colour PNG, 72 px), Copyright Google LLC, Apache License 2.0.
+  Source: <https://github.com/googlefonts/noto-emoji>, revision
+  `99701e07d3d1fe1bdbcdb14964547f0fd592966f`. The 172 PNGs used are in
+  `assets/emoji/png72/` with the licence in `assets/emoji/LICENSE-NOTO.txt`.
+  `tools/emoji/generate.py` resizes them to 24 and 36 px and writes
+  `src/ui/emoji/meshcore_emoji_data.c` (generated, same licence for the images).
+- **quirc** 1.2, Copyright (C) 2010-2012 Daniel Beer, ISC licence.
+  Source: <https://github.com/dlbeer/quirc>, through the `espressif/quirc`
+  1.2.0~1 component. Library files are copied unchanged into
+  `third_party/quirc/` with `LICENSE` and `README.CORE5`.

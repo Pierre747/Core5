@@ -10,7 +10,9 @@
 #include "lvgl/lvgl.h"
 #include "app/meshcore_prefs.h"
 
-typedef enum { MESHCORE_KEYBOARD_TEXT, MESHCORE_KEYBOARD_HEX } meshcore_keyboard_layout_t;
+/* TEXT: letters, digits and the emoji pages; PLAIN: the same without the
+ * emoji key (passwords, API keys); HEX: 0-9 a-f. */
+typedef enum { MESHCORE_KEYBOARD_TEXT, MESHCORE_KEYBOARD_HEX, MESHCORE_KEYBOARD_PLAIN } meshcore_keyboard_layout_t;
 typedef enum { MESHCORE_KEYBOARD_HIDE, MESHCORE_KEYBOARD_ENTER } meshcore_keyboard_action_t;
 typedef void (*meshcore_keyboard_cb_t)(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user_data);
 

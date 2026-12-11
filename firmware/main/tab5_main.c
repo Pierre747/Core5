@@ -18,6 +18,7 @@
 #include "tab5_power.h"
 #include "tab5_wifi.h"
 #include "tab5_romlog.h"
+#include "tab5_camera.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
@@ -211,7 +212,12 @@ static void log_tasks(void)
                 for (unsigned int j = 0; j < last_count; ++j)
                     if (last[j].handle == now[i].xHandle)
                         before = last[j].runtime;
-                configRUN_TIME_COUNTER_TYPE delta = now[i].ulRunTimeCounter - before;
+                /* A task ended and a new one took its handle (pthread of
+                 * the network: "pthread 42936 %" in 0.5.3): count from 0. */
+                configRUN_TIME_COUNTER_TYPE delta =
+                    now[i].ulRunTimeCounter >= before ? now[i].ulRunTimeCounter - before : now[i].ulRunTimeCounter;
+                if (delta > span)
+                    delta = span;
                 if (!shown[i] && (best < 0 || delta > best_delta)) {
                     best = (int)i;
                     best_delta = delta;
@@ -315,6 +321,9 @@ void app_main(void)
                                "115 200 bauds, 5 V du M5-Bus.");
     meshcore_gps_link_set_time_hook(gps_time);
     tab5_wifi_set_time_hook(network_time);
+    /* Front camera for the QR code scanner: set up on its first use. */
+    if (tab5_camera_attach() != ESP_OK)
+        ESP_LOGW(TAG, "camera: scanner hooks not set");
     if (tab5_gps_start() != ESP_OK)
         ESP_LOGW(TAG, "GPS: serial port not started");
     meshcore_gps_link_start();

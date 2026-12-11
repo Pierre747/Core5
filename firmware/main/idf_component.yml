@@ -12,3 +12,7 @@ dependencies:
   ## Tab5 board preset and none of the USB transports 3.1 adds.
   espressif/esp_wifi_remote: "^1.6.4"
   espressif/esp_hosted: "~3.0.10"
+  ## Front camera (QR code scanner): SC202CS sensor + ISP through esp_video
+  ## (Espressif, Apache-2.0). firmware/components/esp_hal_cam stands in for
+  ## the camera HAL component that esp_video 2.6 asks for (ESP-IDF 6).
+  espressif/esp_video: "2.6.0"

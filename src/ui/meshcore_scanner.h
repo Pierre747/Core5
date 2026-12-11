@@ -6,10 +6,11 @@
  *       the radio as CMD_ADD_UPDATE_CONTACT (meshcore_model_request_contact);
  *   meshcore://channel/add?name=..&secret=..              → REJOINDRE, a
  *       channel slot (meshcore_model_request_channel).
- * The scanner never decodes images itself: the camera driver (SC2356 over
- * MIPI-CSI, esp_video + a QR decoder, to come) hands it the decoded text
- * through meshcore_scanner_feed(). Until then the viewfinder says that the
- * camera is missing; the simulator presents demo codes with F3.
+ * The scanner never decodes images itself: the camera driver (Tab5: SC202CS
+ * over MIPI-CSI, esp_video, app/meshcore_qr_reader) shows its pictures with
+ * meshcore_scanner_show_frame() and hands it the decoded text through
+ * meshcore_scanner_feed(). Without a camera the viewfinder says so; the
+ * simulator presents demo codes with F3.
  *
  * A code that is not a MeshCore link, our own code or a full list is said in
  * place and the scanner keeps aiming. After a confirmation the scanner waits
@@ -40,6 +41,15 @@ void meshcore_scanner_update(lv_obj_t *scanner);
 bool meshcore_scanner_feed(lv_obj_t *scanner, const char *text);
 /* The scanner shown on screen, NULL if none (for the camera driver). */
 lv_obj_t *meshcore_scanner_active(void);
+/* Camera hooks (the Tab5 driver): start is called when a scanner is on
+ * screen and aiming, stop when it no longer is (code found, closed). NULL
+ * hooks: nothing to call. UI thread. */
+void meshcore_scanner_set_camera(void (*start)(void), void (*stop)(void));
+/* A picture for the viewfinder of the scanner on screen (centred, clipped
+ * to it); the same descriptor may come again with new pixels: RGB565, rows
+ * packed, data aligned on LV_DRAW_BUF_ALIGN (else LVGL would draw a cached
+ * copy). NULL hides it. False when no scanner is aiming. UI thread. */
+bool meshcore_scanner_show_frame(const lv_image_dsc_t *frame);
 /* Line shown under the viewfinder while aiming, for every scanner; NULL
  * restores "camera missing". The camera driver or the simulator sets it. */
 void meshcore_scanner_set_source_note(const char *note);

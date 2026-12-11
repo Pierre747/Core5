@@ -69,7 +69,14 @@ int main(void)
     static const char french[] =
         " §«°±·»ÀÁÂÄÆÇÈÉÊËÍÎÏÓÔÖÙÚÛÜàáâäæçèéêëíîïóôöùúûüÿŒœŸ–—‘’“”•…€−";
     for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f) {
-        CHECK(fonts[f] != NULL && fonts[f]->static_bitmap && fonts[f]->fallback == NULL);
+        CHECK(fonts[f] != NULL && fonts[f]->static_bitmap);
+        /* Text glyphs all come from the font itself (check_glyph); the only
+         * fallback allowed is the colour emoji of body text, and nothing after it. */
+        if(fonts[f]->fallback != NULL) {
+            lv_font_glyph_dsc_t emoji;
+            CHECK(fonts[f] == meshcore_typography_body() && fonts[f]->fallback->fallback == NULL);
+            CHECK(lv_font_get_glyph_dsc(fonts[f]->fallback, &emoji, 0x1F600, 0) && emoji.box_w == 24);
+        }
         for(uint32_t codepoint = 0x20; codepoint <= 0x7E; ++codepoint) check_glyph(fonts[f], codepoint);
         size_t offset = 0;
         while(offset < strlen(french)) check_glyph(fonts[f], next_codepoint(french, strlen(french), &offset));
@@ -83,6 +90,6 @@ int main(void)
         }
     }
     lv_deinit();
-    puts("Typography: every subset glyph, no fallback/placeholder, bitmaps and French samples passed");
+    puts("Typography: every subset glyph, no placeholder, emoji fallback only for body, bitmaps and French samples passed");
     return EXIT_SUCCESS;
 }

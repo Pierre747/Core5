@@ -1,6 +1,8 @@
 #include "meshcore_keyboard.h"
+#include "meshcore_emoji.h"
 #include "meshcore_field.h"
 #include "meshcore_typography.h"
+#include <stdio.h>
 #include <string.h>
 
 /* Keys with an action. LVGL symbols come from the fallback font. */
@@ -11,6 +13,12 @@
 #define KEY_SPACE "espace"
 #define KEY_DIGITS "?123"
 #define KEY_LETTERS "abc"
+#define KEY_EMOJI "\xF0\x9F\x98\x80" /* 😀: the emoji pages */
+#define KEY_PREV LV_SYMBOL_LEFT
+#define KEY_NEXT LV_SYMBOL_RIGHT
+#define EMOJI_ROWS 3
+#define EMOJI_COLUMNS 10
+#define EMOJI_PAGE (EMOJI_ROWS * EMOJI_COLUMNS)
 
 typedef struct {
     lv_obj_t *target;
@@ -18,6 +26,13 @@ typedef struct {
     void *user_data;
     meshcore_keyboard_layout_t layout;
     bool upper;
+    bool emoji_mode;
+    unsigned int emoji_page;
+    /* Map of the emoji page shown (LV_KEYBOARD_MODE_SPECIAL): its emoji,
+     * three line breaks, the bottom row and the end mark. */
+    const char *emoji_map[EMOJI_PAGE + EMOJI_ROWS + 8];
+    lv_buttonmatrix_ctrl_t emoji_ctrl[EMOJI_PAGE + 7];
+    char page_label[24];
     /* Docked (wide layout): the keyboard is a child of the screen, across
      * its whole bottom; the placeholder keeps its room
      * in the owner's layout, under the part of the keyboard that covers the
@@ -33,34 +48,34 @@ static const char *const map_lower[] = {
     "a", "z", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
     "q", "s", "d", "f", "g", "h", "j", "k", "l", "m", "\n",
     KEY_SHIFT, "w", "x", "c", "v", "b", "n", "é", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+    KEY_HIDE, KEY_DIGITS, KEY_EMOJI, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
 static const char *const map_upper[] = {
     "A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
     "Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "\n",
     KEY_SHIFT, "W", "X", "C", "V", "B", "N", "É", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+    KEY_HIDE, KEY_DIGITS, KEY_EMOJI, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
 /* QWERTY and QWERTZ: same rows and widths as AZERTY (é moves to the
  * middle row, m to the bottom one). */
 static const char *const qwerty_lower[] = {
     "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
     "a", "s", "d", "f", "g", "h", "j", "k", "l", "é", "\n",
     KEY_SHIFT, "z", "x", "c", "v", "b", "n", "m", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+    KEY_HIDE, KEY_DIGITS, KEY_EMOJI, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
 static const char *const qwerty_upper[] = {
     "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
     "A", "S", "D", "F", "G", "H", "J", "K", "L", "É", "\n",
     KEY_SHIFT, "Z", "X", "C", "V", "B", "N", "M", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+    KEY_HIDE, KEY_DIGITS, KEY_EMOJI, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
 static const char *const qwertz_lower[] = {
     "q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "\n",
     "a", "s", "d", "f", "g", "h", "j", "k", "l", "é", "\n",
     KEY_SHIFT, "y", "x", "c", "v", "b", "n", "m", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+    KEY_HIDE, KEY_DIGITS, KEY_EMOJI, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
 static const char *const qwertz_upper[] = {
     "Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "\n",
     "A", "S", "D", "F", "G", "H", "J", "K", "L", "É", "\n",
     KEY_SHIFT, "Y", "X", "C", "V", "B", "N", "M", "’", KEY_BACK, "\n",
-    KEY_HIDE, KEY_DIGITS, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
+    KEY_HIDE, KEY_DIGITS, KEY_EMOJI, ",", KEY_SPACE, ".", "?", KEY_ENTER, ""};
 static meshcore_layout_t letters = MESHCORE_LAYOUT_AZERTY;
 
 static const char *const *lower_map(void)
@@ -89,7 +104,15 @@ static const lv_buttonmatrix_ctrl_t ctrl_letters[] = {
     N, N, N, N, N, N, N, N, N, N,
     W(3, A), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N),
     W(3, LV_BUTTONMATRIX_CTRL_CHECKED), /* backspace repeats */
-    W(2, A), W(2, A), W(1, N), W(7, N), W(1, N), W(1, N), W(3, A)};
+    W(2, A), W(2, A), W(2, A), W(1, N), W(5, N), W(1, N), W(1, N), W(3, A)};
+/* Same rows, the emoji key hidden (passwords, keys). */
+static const lv_buttonmatrix_ctrl_t ctrl_letters_plain[] = {
+    N, N, N, N, N, N, N, N, N, N,
+    N, N, N, N, N, N, N, N, N, N,
+    W(3, A), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N),
+    W(3, LV_BUTTONMATRIX_CTRL_CHECKED),
+    W(2, A), W(2, A), W(1, LV_BUTTONMATRIX_CTRL_HIDDEN | LV_BUTTONMATRIX_CTRL_DISABLED), W(1, N), W(6, N), W(1, N),
+    W(1, N), W(3, A)};
 static const lv_buttonmatrix_ctrl_t ctrl_digits[] = {
     N, N, N, N, N, N, N, N, N, N,
     N, N, N, N, N, N, N, N, N, N,
@@ -106,8 +129,59 @@ static const lv_buttonmatrix_ctrl_t ctrl_hex[] = {
 
 static keyboard_t *state(lv_obj_t *keyboard) { return keyboard ? lv_obj_get_user_data(keyboard) : NULL; }
 
+static const lv_buttonmatrix_ctrl_t *letters_ctrl(const keyboard_t *k)
+{
+    return k->layout == MESHCORE_KEYBOARD_PLAIN ? ctrl_letters_plain : ctrl_letters;
+}
+
+/* Emoji page: 3 rows of 10, then hide, abc, previous, "n/N", next,
+ * backspace, enter. The map lives in the keyboard's state. */
+static void show_emoji(lv_obj_t *kb, keyboard_t *k, unsigned int page)
+{
+    size_t total = meshcore_emoji_count();
+    unsigned int pages = (unsigned int)((total + EMOJI_PAGE - 1) / EMOJI_PAGE);
+    if (pages == 0)
+        return;
+    page %= pages;
+    k->emoji_page = page;
+    k->emoji_mode = true;
+    k->upper = false;
+    size_t m = 0, c = 0, first = (size_t)page * EMOJI_PAGE;
+    for (size_t i = 0; i < EMOJI_PAGE && first + i < total; ++i) {
+        if (i > 0 && i % EMOJI_COLUMNS == 0)
+            k->emoji_map[m++] = "\n";
+        k->emoji_map[m++] = meshcore_emoji_text(first + i);
+        k->emoji_ctrl[c++] = LV_BUTTONMATRIX_CTRL_NO_REPEAT;
+    }
+    snprintf(k->page_label, sizeof(k->page_label), "%u/%u", page + 1U, pages);
+    static const char *const bottom[] = {KEY_HIDE, KEY_LETTERS, KEY_PREV, NULL, KEY_NEXT, KEY_BACK, KEY_ENTER};
+    const lv_buttonmatrix_ctrl_t action = LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CHECKED;
+    const lv_buttonmatrix_ctrl_t widths[] = {2, 2, 2, 2, 2, 3, 3};
+    k->emoji_map[m++] = "\n";
+    for (size_t i = 0; i < sizeof(bottom) / sizeof(bottom[0]); ++i) {
+        k->emoji_map[m++] = bottom[i] != NULL ? bottom[i] : k->page_label;
+        lv_buttonmatrix_ctrl_t flags = i == 3   ? LV_BUTTONMATRIX_CTRL_NO_REPEAT /* page number: types nothing */
+                                       : i == 5 ? LV_BUTTONMATRIX_CTRL_CHECKED   /* backspace repeats */
+                                                : action;
+        k->emoji_ctrl[c++] = (lv_buttonmatrix_ctrl_t)(widths[i] | flags);
+    }
+    k->emoji_map[m] = "";
+    lv_obj_set_style_text_font(kb, meshcore_typography_emoji_keys(), LV_PART_ITEMS);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_SPECIAL, k->emoji_map, k->emoji_ctrl);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_SPECIAL);
+}
+
+/* Back from the emoji page: the usual key font. */
+static void leave_emoji(lv_obj_t *kb, keyboard_t *k)
+{
+    if (k->emoji_mode)
+        lv_obj_set_style_text_font(kb, meshcore_typography_controls(), LV_PART_ITEMS);
+    k->emoji_mode = false;
+}
+
 static void show_letters(lv_obj_t *kb, keyboard_t *k, bool upper)
 {
+    leave_emoji(kb, k);
     k->upper = upper;
     lv_keyboard_set_mode(kb, upper ? LV_KEYBOARD_MODE_USER_2 : LV_KEYBOARD_MODE_USER_1);
 }
@@ -120,10 +194,19 @@ static void key_pressed(lv_event_t *e)
     const char *key = button == LV_BUTTONMATRIX_BUTTON_NONE ? NULL : lv_buttonmatrix_get_button_text(kb, button);
     if (k == NULL || key == NULL)
         return;
-    if (strcmp(key, KEY_SHIFT) == 0) {
+    if (strcmp(key, KEY_EMOJI) == 0 && !k->emoji_mode) {
+        show_emoji(kb, k, k->emoji_page);
+    } else if (k->emoji_mode && (strcmp(key, KEY_PREV) == 0 || strcmp(key, KEY_NEXT) == 0)) {
+        size_t total = meshcore_emoji_count();
+        unsigned int pages = (unsigned int)((total + EMOJI_PAGE - 1) / EMOJI_PAGE);
+        show_emoji(kb, k, strcmp(key, KEY_NEXT) == 0 ? k->emoji_page + 1U : k->emoji_page + pages - 1U);
+    } else if (key == k->page_label) {
+        /* the page number: nothing */
+    } else if (strcmp(key, KEY_SHIFT) == 0) {
         show_letters(kb, k, !k->upper);
     } else if (strcmp(key, KEY_DIGITS) == 0) {
         k->upper = false;
+        leave_emoji(kb, k);
         lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_3);
     } else if (strcmp(key, KEY_LETTERS) == 0) {
         show_letters(kb, k, false);
@@ -201,8 +284,8 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
     k->user_data = user_data;
     /* Keys are handled here: one-shot capital, layouts, hide and enter. */
     lv_obj_remove_event_cb(kb, lv_keyboard_def_event_cb);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, lower_map(), ctrl_letters);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_2, upper_map(), ctrl_letters);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, lower_map(), letters_ctrl(k));
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_2, upper_map(), letters_ctrl(k));
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_3, map_digits, ctrl_digits);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_4, map_hex, ctrl_hex);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
@@ -284,9 +367,10 @@ void meshcore_keyboard_set_layout(lv_obj_t *keyboard, meshcore_keyboard_layout_t
         return;
     k->layout = layout;
     k->upper = false;
+    leave_emoji(keyboard, k);
     /* The letters of Options > Affichage, taken each time a keyboard opens. */
-    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_USER_1, lower_map(), ctrl_letters);
-    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_USER_2, upper_map(), ctrl_letters);
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_USER_1, lower_map(), letters_ctrl(k));
+    lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_USER_2, upper_map(), letters_ctrl(k));
     lv_keyboard_set_mode(keyboard, layout == MESHCORE_KEYBOARD_HEX ? LV_KEYBOARD_MODE_USER_4 : LV_KEYBOARD_MODE_USER_1);
 }
 

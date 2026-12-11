@@ -1,0 +1,350 @@
+#include "tab5_camera.h"
+#include "tab5_board.h"
+#include "app/meshcore_qr_reader.h"
+#include "driver/ledc.h"
+#include "driver/ppa.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_video_device.h"
+#include "esp_video_init.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "linux/videodev2.h"
+#include "lvgl/lvgl.h"
+#include "ui/meshcore_scanner.h"
+#include <fcntl.h>
+#include <stdatomic.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+static const char *TAG = "camera";
+
+#define CAM_W 1280
+#define CAM_H 720
+#define CROP 720                    /* centre square of the frame */
+#define CROP_X ((CAM_W - CROP) / 2)
+#define PREVIEW_SCALE 0.3125f       /* 5/16: the PPA scales by sixteenths */
+#define PREVIEW 225                 /* CROP x 5/16 */
+#define QR_SCALE 0.625f             /* 10/16 */
+#define QR_SIDE 450                 /* CROP x 10/16 */
+#define FRAMES 2                    /* V4L2 buffers */
+#define ALIGN 128                   /* cache line of the PSRAM, PPA/DMA friendly */
+#define XCLK_GPIO 36
+#define XCLK_HZ 24000000
+#define POLL_MS 40U                 /* LVGL side: previews and codes */
+
+static const char *const NOTE_READY = "Vise le QR code : il est lu tout seul.";
+static const char *const NOTE_STARTING = "Démarrage de la caméra…";
+static const char *const NOTE_FAILED = "Caméra non disponible (voir le journal série).";
+
+static struct {
+    TaskHandle_t task;
+    atomic_bool wanted;             /* a scanner is aiming */
+    atomic_int status;              /* 0 not started, 1 starting, 2 ready, -1 failed */
+    int fd;
+    uint8_t *frame[FRAMES];
+    size_t frame_size[FRAMES];
+    ppa_client_handle_t ppa;
+    meshcore_qr_reader_t reader;
+    uint16_t *qr_rgb;               /* QR_SIDE x QR_SIDE RGB565 from the PPA */
+    uint16_t *preview[2];           /* double buffer for the viewfinder */
+    atomic_int ready;               /* index of a preview waiting for LVGL, -1 none */
+    int shown;                      /* index LVGL shows (camera writes the other) */
+    lv_image_dsc_t dsc[2];
+    portMUX_TYPE lock;
+    char code[256];                 /* last text decoded, for LVGL */
+    bool code_waiting;
+    const char *note_shown;
+} cam = {.fd = -1, .lock = portMUX_INITIALIZER_UNLOCKED, .shown = 1};
+
+static void *psram(size_t size)
+{
+    size = (size + ALIGN - 1) / ALIGN * ALIGN;
+    return heap_caps_aligned_calloc(ALIGN, 1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
+}
+
+/* Sensor clock: 24 MHz square wave on GPIO 36 (LEDC timer 1; the backlight
+ * has timer 0). */
+static esp_err_t xclk_start(void)
+{
+    const ledc_timer_config_t timer = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .duty_resolution = LEDC_TIMER_1_BIT,
+        .timer_num = LEDC_TIMER_1,
+        .freq_hz = XCLK_HZ,
+        .clk_cfg = LEDC_AUTO_CLK,
+    };
+    const ledc_channel_config_t channel = {
+        .gpio_num = XCLK_GPIO,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = LEDC_CHANNEL_2,
+        .timer_sel = LEDC_TIMER_1,
+        .duty = 1,
+        .hpoint = 0,
+        .sleep_mode = LEDC_SLEEP_MODE_KEEP_ALIVE,
+    };
+    esp_err_t err = ledc_timer_config(&timer);
+    return err == ESP_OK ? ledc_channel_config(&channel) : err;
+}
+
+static bool video_setup(void)
+{
+    static esp_video_init_csi_config_t csi = {
+        .sccb_config = {.init_sccb = false, .freq = 400000},
+        .reset_pin = -1, /* on the expander: tab5_board_camera_enable() */
+        .pwdn_pin = -1,
+    };
+    csi.sccb_config.i2c_handle = tab5_board_i2c();
+    const esp_video_init_config_t config = {.csi = &csi};
+    esp_err_t err = esp_video_init(&config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "esp_video_init: %s (sensor not found?)", esp_err_to_name(err));
+        return false;
+    }
+    cam.fd = open(ESP_VIDEO_MIPI_CSI_DEVICE_NAME, O_RDONLY);
+    if (cam.fd < 0) {
+        ESP_LOGE(TAG, "open %s failed", ESP_VIDEO_MIPI_CSI_DEVICE_NAME);
+        return false;
+    }
+    struct v4l2_capability capability;
+    if (ioctl(cam.fd, VIDIOC_QUERYCAP, &capability) == 0)
+        ESP_LOGI(TAG, "%s (%s), driver %s", (const char *)capability.card, (const char *)capability.bus_info,
+                 (const char *)capability.driver);
+    struct v4l2_format format = {.type = V4L2_BUF_TYPE_VIDEO_CAPTURE};
+    if (ioctl(cam.fd, VIDIOC_G_FMT, &format) != 0) {
+        ESP_LOGE(TAG, "VIDIOC_G_FMT failed");
+        return false;
+    }
+    if (format.fmt.pix.width != CAM_W || format.fmt.pix.height != CAM_H) {
+        ESP_LOGE(TAG, "sensor gives %lux%lu, %dx%d expected", (unsigned long)format.fmt.pix.width,
+                 (unsigned long)format.fmt.pix.height, CAM_W, CAM_H);
+        return false;
+    }
+    if (format.fmt.pix.pixelformat != V4L2_PIX_FMT_RGB565) {
+        format.fmt.pix.pixelformat = V4L2_PIX_FMT_RGB565;
+        if (ioctl(cam.fd, VIDIOC_S_FMT, &format) != 0) {
+            ESP_LOGE(TAG, "RGB565 refused by the ISP");
+            return false;
+        }
+    }
+    struct v4l2_requestbuffers req = {.count = FRAMES, .type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
+                                      .memory = V4L2_MEMORY_MMAP};
+    if (ioctl(cam.fd, VIDIOC_REQBUFS, &req) != 0) {
+        ESP_LOGE(TAG, "VIDIOC_REQBUFS failed");
+        return false;
+    }
+    for (int i = 0; i < FRAMES; ++i) {
+        struct v4l2_buffer buf = {.type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP, .index = (uint32_t)i};
+        if (ioctl(cam.fd, VIDIOC_QUERYBUF, &buf) != 0) {
+            ESP_LOGE(TAG, "VIDIOC_QUERYBUF failed");
+            return false;
+        }
+        cam.frame[i] = mmap(NULL, buf.length, PROT_READ | PROT_WRITE, MAP_SHARED, cam.fd, buf.m.offset);
+        cam.frame_size[i] = buf.length;
+        if (cam.frame[i] == NULL || cam.frame[i] == MAP_FAILED || ioctl(cam.fd, VIDIOC_QBUF, &buf) != 0) {
+            ESP_LOGE(TAG, "frame buffer %d not mapped", i);
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool setup(void)
+{
+    if (tab5_board_camera_enable(true) != ESP_OK) {
+        ESP_LOGE(TAG, "camera reset line (expander 0x43, P6) not released");
+        return false;
+    }
+    if (xclk_start() != ESP_OK) {
+        ESP_LOGE(TAG, "24 MHz clock on GPIO %d not started", XCLK_GPIO);
+        return false;
+    }
+    vTaskDelay(pdMS_TO_TICKS(20)); /* the sensor wakes up on its clock */
+    const ppa_client_config_t ppa = {.oper_type = PPA_OPERATION_SRM, .max_pending_trans_num = 1};
+    cam.qr_rgb = psram((size_t)QR_SIDE * QR_SIDE * 2U);
+    cam.preview[0] = psram((size_t)PREVIEW * PREVIEW * 2U);
+    cam.preview[1] = psram((size_t)PREVIEW * PREVIEW * 2U);
+    if (cam.qr_rgb == NULL || cam.preview[0] == NULL || cam.preview[1] == NULL ||
+        !meshcore_qr_reader_init(&cam.reader, QR_SIDE, QR_SIDE) || ppa_register_client(&ppa, &cam.ppa) != ESP_OK) {
+        ESP_LOGE(TAG, "no memory for the scanner (PSRAM)");
+        return false;
+    }
+    if (!video_setup())
+        return false;
+    for (int i = 0; i < 2; ++i)
+        cam.dsc[i] = (lv_image_dsc_t){
+            .header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565, .w = PREVIEW, .h = PREVIEW,
+                       .stride = PREVIEW * 2},
+            .data_size = PREVIEW * PREVIEW * 2,
+            .data = (const uint8_t *)cam.preview[i],
+        };
+    ESP_LOGI(TAG, "ready: %dx%d RGB565, preview %d px, QR pictures %d px", CAM_W, CAM_H, PREVIEW, QR_SIDE);
+    return true;
+}
+
+/* The centre square of the frame, scaled (and mirrored for the preview). */
+static bool cut(const uint8_t *frame, size_t size, void *out, size_t out_size, int side, float scale, bool mirror)
+{
+    const ppa_srm_oper_config_t op = {
+        .in = {.buffer = frame, .pic_w = CAM_W, .pic_h = CAM_H, .block_w = CROP, .block_h = CROP,
+               .block_offset_x = CROP_X, .block_offset_y = 0, .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+        .out = {.buffer = out, .buffer_size = (out_size + ALIGN - 1) / ALIGN * ALIGN, .pic_w = (uint32_t)side,
+                .pic_h = (uint32_t)side, .srm_cm = PPA_SRM_COLOR_MODE_RGB565},
+        .rotation_angle = PPA_SRM_ROTATION_ANGLE_0,
+        .scale_x = scale,
+        .scale_y = scale,
+        .mirror_x = mirror,
+        .mode = PPA_TRANS_MODE_BLOCKING,
+    };
+    (void)size;
+    return ppa_do_scale_rotate_mirror(cam.ppa, &op) == ESP_OK;
+}
+
+static void stream(bool on)
+{
+    int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+    if (ioctl(cam.fd, on ? VIDIOC_STREAMON : VIDIOC_STREAMOFF, &type) != 0)
+        ESP_LOGW(TAG, "stream %s refused", on ? "on" : "off");
+    else
+        ESP_LOGI(TAG, "stream %s", on ? "on" : "off");
+}
+
+static void camera_task(void *arg)
+{
+    (void)arg;
+    atomic_store(&cam.status, 1);
+    if (!setup()) {
+        atomic_store(&cam.status, -1);
+        vTaskDelete(NULL);
+        return;
+    }
+    atomic_store(&cam.status, 2);
+    bool streaming = false;
+    unsigned int n = 0, decoded = 0;
+    int64_t decode_us = 0;
+    for (;;) {
+        if (!atomic_load(&cam.wanted)) {
+            if (streaming) {
+                stream(false);
+                streaming = false;
+                ESP_LOGI(TAG, "%u frames, %u decodes (%lld ms each on average)", n, decoded,
+                         (long long)(decoded ? decode_us / decoded / 1000 : 0));
+            }
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            continue;
+        }
+        if (!streaming) {
+            stream(true);
+            streaming = true;
+            n = decoded = 0;
+            decode_us = 0;
+        }
+        struct v4l2_buffer buf = {.type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP};
+        if (ioctl(cam.fd, VIDIOC_DQBUF, &buf) != 0 || buf.index >= FRAMES) {
+            ESP_LOGW(TAG, "no frame");
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        const uint8_t *frame = cam.frame[buf.index];
+        ++n;
+        /* Preview, when LVGL took the previous one. */
+        if (atomic_load(&cam.ready) < 0) {
+            int target = 1 - cam.shown;
+            if (cut(frame, cam.frame_size[buf.index], cam.preview[target], (size_t)PREVIEW * PREVIEW * 2U, PREVIEW,
+                    PREVIEW_SCALE, true))
+                atomic_store(&cam.ready, target);
+        }
+        /* Every other frame: a picture for the decoder (not mirrored). */
+        bool picture = (n & 1U) == 0 &&
+                       cut(frame, cam.frame_size[buf.index], cam.qr_rgb, (size_t)QR_SIDE * QR_SIDE * 2U, QR_SIDE,
+                           QR_SCALE, false);
+        ioctl(cam.fd, VIDIOC_QBUF, &buf); /* the sensor can fill it again */
+        if (picture) {
+            uint8_t *grey = meshcore_qr_reader_picture(&cam.reader);
+            char text[sizeof(cam.code)];
+            int64_t t0 = esp_timer_get_time();
+            if (grey != NULL) {
+                meshcore_qr_rgb565_to_grey(cam.qr_rgb, QR_SIDE, 0, 0, QR_SIDE, QR_SIDE, 1, grey);
+                bool found = meshcore_qr_reader_decode(&cam.reader, text, sizeof(text));
+                decode_us += esp_timer_get_time() - t0;
+                ++decoded;
+                if (found) {
+                    portENTER_CRITICAL(&cam.lock);
+                    memcpy(cam.code, text, sizeof(cam.code));
+                    cam.code_waiting = true;
+                    portEXIT_CRITICAL(&cam.lock);
+                }
+            }
+        }
+    }
+}
+
+static void hook_start(void)
+{
+    atomic_store(&cam.wanted, true);
+    if (cam.task == NULL) {
+        /* PSRAM stack: the task does no flash writes and no ISR-safe work. */
+        if (xTaskCreatePinnedToCoreWithCaps(camera_task, "camera", 8192, NULL, 3, &cam.task, 1,
+                                            MALLOC_CAP_SPIRAM) != pdPASS) {
+            cam.task = NULL;
+            atomic_store(&cam.status, -1);
+            ESP_LOGE(TAG, "no memory for the camera task");
+        }
+        return;
+    }
+    xTaskNotifyGive(cam.task);
+}
+
+static void hook_stop(void)
+{
+    atomic_store(&cam.wanted, false);
+    atomic_store(&cam.ready, -1);
+    portENTER_CRITICAL(&cam.lock);
+    cam.code_waiting = false;
+    portEXIT_CRITICAL(&cam.lock);
+}
+
+/* LVGL thread: previews to the viewfinder, codes to the scanner, the note. */
+static void camera_poll(lv_timer_t *t)
+{
+    (void)t;
+    int status = atomic_load(&cam.status);
+    const char *note = status == 2 ? NOTE_READY : status < 0 ? NOTE_FAILED : status == 1 ? NOTE_STARTING : NULL;
+    if (note != cam.note_shown) {
+        cam.note_shown = note;
+        meshcore_scanner_set_source_note(note); /* also on the scanner on screen */
+    }
+    if (!atomic_load(&cam.wanted))
+        return;
+    int ready = atomic_load(&cam.ready);
+    if (ready >= 0) {
+        cam.shown = ready;
+        meshcore_scanner_show_frame(&cam.dsc[ready]);
+        atomic_store(&cam.ready, -1);
+    }
+    char text[sizeof(cam.code)];
+    bool waiting;
+    portENTER_CRITICAL(&cam.lock);
+    waiting = cam.code_waiting;
+    if (waiting)
+        memcpy(text, cam.code, sizeof(text));
+    cam.code_waiting = false;
+    portEXIT_CRITICAL(&cam.lock);
+    if (waiting && meshcore_scanner_active() != NULL) {
+        bool taken = meshcore_scanner_feed(meshcore_scanner_active(), text);
+        ESP_LOGI(TAG, "QR code read (%u characters): %s", (unsigned)strlen(text),
+                 taken ? "MeshCore link" : "not a usable MeshCore link");
+    }
+}
+
+esp_err_t tab5_camera_attach(void)
+{
+    atomic_store(&cam.ready, -1);
+    if (lv_timer_create(camera_poll, POLL_MS, NULL) == NULL)
+        return ESP_ERR_NO_MEM;
+    meshcore_scanner_set_camera(hook_start, hook_stop);
+    return ESP_OK;
+}

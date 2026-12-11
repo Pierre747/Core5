@@ -221,7 +221,7 @@ static void editor_open(wifi_ui_t *s, const char *ssid)
     meshcore_keyboard_show(s->keyboard, true);
     lv_keyboard_set_textarea(s->keyboard, s->field);
     meshcore_keyboard_set_target(s->keyboard, s->field);
-    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
+    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_PLAIN);
     lv_obj_move_foreground(s->keyboard);
     lv_obj_add_state(s->field, LV_STATE_FOCUSED);
     /* Keyboard over the body, clear of the bottom line; panel at the top. */

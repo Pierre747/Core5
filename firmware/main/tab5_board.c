@@ -53,6 +53,7 @@ static const char *TAG = "tab5";
 #define INA226_CONFIG   0x4527 /* 16 averages, 1.1 ms bus and shunt, continuous */
 #define PIN_LCD_EN      IO_EXPANDER_PIN_NUM_4
 #define PIN_TOUCH_EN    IO_EXPANDER_PIN_NUM_5
+#define PIN_CAM_RST     IO_EXPANDER_PIN_NUM_6 /* camera sensor: low holds it in reset */
 /* MIPI-DSI */
 #define DSI_LANES       2
 #define DSI_LANE_MBPS   1000
@@ -139,6 +140,19 @@ const char *tab5_board_screen_name(void)
     case TAB5_SCREEN_ST7121: return "ST7121";
     default: return "inconnu";
     }
+}
+
+i2c_master_bus_handle_t tab5_board_i2c(void) { return i2c; }
+
+esp_err_t tab5_board_camera_enable(bool on)
+{
+    ESP_RETURN_ON_FALSE(expander != NULL, ESP_ERR_INVALID_STATE, TAG, "board not initialised");
+    esp_err_t err = esp_io_expander_set_dir(expander, PIN_CAM_RST, IO_EXPANDER_OUTPUT);
+    err |= esp_io_expander_set_output_mode(expander, PIN_CAM_RST, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
+    err |= esp_io_expander_set_level(expander, PIN_CAM_RST, on ? 1 : 0);
+    if (err == ESP_OK)
+        ESP_LOGI(TAG, "camera sensor %s", on ? "out of reset" : "held in reset");
+    return err;
 }
 
 esp_err_t tab5_board_ext_5v(bool on)
@@ -375,6 +389,9 @@ esp_err_t tab5_board_display(esp_lcd_panel_handle_t *panel)
      * keep the default priority 0. */
     axi_icm_ll_set_dw_gdma_qos_arbiter_prio(0, 0, 15);
     axi_icm_ll_set_dw_gdma_qos_arbiter_prio(1, 0, 15);
+    /* Then the PPA and DMA2D, which write the frame buffer, before the CPU
+     * caches (0.5.3 lost one PPA transfer with DMA2D left at 0). */
+    axi_icm_ll_set_dma2d_qos_arbiter_prio(8, 8);
     ESP_LOGI(TAG, "panel %dx%d ready", TAB5_PANEL_WIDTH, TAB5_PANEL_HEIGHT);
     return ESP_OK;
 }

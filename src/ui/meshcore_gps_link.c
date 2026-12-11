@@ -1,5 +1,6 @@
 #include "meshcore_gps_link.h"
 #include "app/meshcore_gps.h"
+#include "app/meshcore_geo_filter.h"
 #include "app/meshcore_trace.h"
 #include "meshcore_map.h"
 #include "lvgl/lvgl.h"
@@ -10,7 +11,7 @@
 static lv_timer_t *timer;
 static uint32_t seen_serial, last_time_ms;
 static bool fix_given, time_given;
-static meshcore_geo_point_t last_point;
+static meshcore_geo_filter_t steady; /* what the map shows: no wander while still */
 static const char *hint;
 static void (*time_hook)(int64_t);
 
@@ -46,11 +47,13 @@ void meshcore_gps_link_poll(void)
     uint32_t now = lv_tick_get();
     meshcore_gps_link_state_t st = state_of(&g, now);
     if (st == MESHCORE_GPS_LINK_FIX) {
-        bool moved = !fix_given || g.fix.point.latitude != last_point.latitude ||
-                     g.fix.point.longitude != last_point.longitude;
-        if (moved || g.serial != seen_serial) {
-            meshcore_map_set_position(g.fix.point, true);
-            last_point = g.fix.point;
+        if (!fix_given)
+            meshcore_geo_filter_reset(&steady); /* a new fix after a loss starts afresh */
+        meshcore_geo_point_t shown;
+        if (g.serial != seen_serial || !fix_given) {
+            float speed = g.fix.has_motion ? g.fix.speed_kmh : -1.0f;
+            if (meshcore_geo_filter_feed(&steady, g.fix.point, g.fix.hdop, speed, &shown))
+                meshcore_map_set_position(shown, true);
         }
         if (!fix_given)
             meshcore_trace("gps", "GPS : fix avec %u satellites", (unsigned int)g.fix.satellites);

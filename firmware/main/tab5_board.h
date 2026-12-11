@@ -9,6 +9,7 @@
  * controller answering on I2C: ILI9881C + GT911, ST7123 (touch firmware 3),
  * ST7121 (touch firmware 1). The panel is 720 × 1280 portrait; CORE5 turns
  * it to 1280 × 720 landscape. */
+#include "driver/i2c_master.h"
 #include "esp_err.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_touch.h"
@@ -47,6 +48,10 @@ esp_err_t tab5_board_backlight(unsigned int percent);
 esp_err_t tab5_board_ext_5v(bool on);
 /* Power of the ESP32-C6 that carries the Wi-Fi (expander 0x44, P0). */
 esp_err_t tab5_board_wifi_power(bool on);
+/* Camera sensor out of reset (expander 0x43, P6), or held in it. */
+esp_err_t tab5_board_camera_enable(bool on);
+/* The system I2C bus (GPIO 31/32): expanders, touch, INA226, camera SCCB. */
+i2c_master_bus_handle_t tab5_board_i2c(void);
 /* Level read back on the C6 power pin (expander 0x44, P0): 1 on, 0 off, -1 unreadable. */
 int tab5_board_wifi_power_level(void);
 /* Power: enables battery charging (expander 0x44, as M5Stack's firmware)

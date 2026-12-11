@@ -100,7 +100,7 @@ lv_obj_t *meshcore_notify_create(lv_obj_t *layer, const meshcore_notify_ops_t *o
     lv_obj_set_hidden(b, true);
     int32_t inner = width - 2 * pad - 4;
     n->title = label(b, compact ? meshcore_typography_micro() : meshcore_typography_controls(), 0xE2CCFF, inner);
-    n->text = n->title ? label(b, compact ? meshcore_typography_micro() : meshcore_typography_mono(), 0xB7A3CF, inner)
+    n->text = n->title ? label(b, compact ? meshcore_typography_micro() : meshcore_typography_message(), 0xB7A3CF, inner)
                        : NULL;
     if (n->text == NULL || lv_obj_add_event_cb(b, clicked, LV_EVENT_CLICKED, n) == NULL ||
         lv_obj_add_event_cb(b, deleted, LV_EVENT_DELETE, n) == NULL) {

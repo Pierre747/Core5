@@ -591,7 +591,7 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
     meshcore_keyboard_show(s->keyboard, true);
     lv_keyboard_set_textarea(s->keyboard, s->field);
     meshcore_keyboard_set_target(s->keyboard, s->field);
-    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
+    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_PLAIN);
     lv_obj_move_foreground(s->keyboard);
     lv_obj_add_state(s->field, LV_STATE_FOCUSED);
     editor_place(s);
@@ -814,7 +814,7 @@ static void open_position_editor(sheet_t *s)
     meshcore_keyboard_show(s->keyboard, true);
     lv_keyboard_set_textarea(s->keyboard, s->field);
     meshcore_keyboard_set_target(s->keyboard, s->field);
-    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
+    meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_PLAIN);
     lv_obj_move_foreground(s->keyboard);
     lv_obj_add_state(s->field, LV_STATE_FOCUSED);
     editor_place(s);

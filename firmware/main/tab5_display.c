@@ -48,6 +48,8 @@ static const char *TAG = "tab5-lvgl";
 #define BAND_LINES 24                  /* of the 720 landscape lines: 60 KB a buffer */
 #define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
 #define FLUSH_TIMEOUT_MS 100           /* a band takes a few ms: 100 ms means lost */
+#define PPA_RETRY_MS 15000             /* after a loss, the PPA is tried again this much later */
+#define PPA_RETRIES 3                  /* ... this many times, then the CPU keeps turning */
 #define STUCK_TOUCH_MS 1500            /* bit-identical touch reports: a stuck controller */
 
 typedef struct {
@@ -65,6 +67,9 @@ typedef struct {
     SemaphoreHandle_t done;  /* given when the pending transfer is out */
     volatile bool pending;   /* a PPA or DMA2D transfer is out */
     bool direct;             /* after a lost transfer: the CPU writes the frame buffer */
+    ppa_client_handle_t ppa_saved; /* the PPA, while the CPU stands in for it */
+    int64_t lost_at;         /* when the last transfer was lost */
+    unsigned int retries;    /* PPA tried again after a loss (at most PPA_RETRIES) */
     lv_area_t last;          /* panel area of the pending transfer, for the log */
 } glue_t;
 
@@ -201,10 +206,13 @@ static void flush_wait(lv_display_t *display)
         return;
     glue.pending = false;
     ++stats.lost;
-    ESP_LOGE(TAG, "transfer lost: no end after %d ms (%s, panel area %d,%d %dx%d); the CPU turns the areas from now on",
+    ESP_LOGE(TAG, "transfer lost: no end after %d ms (%s, panel area %d,%d %dx%d); the CPU turns the areas for now",
              FLUSH_TIMEOUT_MS, glue.ppa != NULL ? "PPA" : "DMA2D copy", (int)glue.last.x1, (int)glue.last.y1,
              (int)lv_area_get_width(&glue.last), (int)lv_area_get_height(&glue.last));
+    if (glue.ppa != NULL)
+        glue.ppa_saved = glue.ppa;
     glue.ppa = NULL;
+    glue.lost_at = esp_timer_get_time();
     if (glue.fb != NULL)
         glue.direct = true;
     /* The lost area may be missing: draw everything again, after this refresh
@@ -224,6 +232,15 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     stats.pixels += (uint32_t)(w * h);
     glue.last = a;
     xSemaphoreTake(glue.done, 0); /* no stale "done" from an earlier transfer */
+    /* 0.5.3: one lost PPA transfer left the CPU turning for good (up to
+     * 450 ms a frame). The PPA gets another chance a little later. */
+    if (glue.direct && glue.ppa_saved != NULL && glue.retries < PPA_RETRIES &&
+        t0 - glue.lost_at > (int64_t)PPA_RETRY_MS * 1000) {
+        ++glue.retries;
+        glue.ppa = glue.ppa_saved;
+        glue.direct = false;
+        ESP_LOGW(TAG, "PPA tried again (%u/%d) after a lost transfer", glue.retries, PPA_RETRIES);
+    }
     if (glue.direct) {
         cpu_turn(pixels, w, h, w_stride, &a, cf);
         stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);

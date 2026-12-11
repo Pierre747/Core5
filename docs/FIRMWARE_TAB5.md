@@ -205,3 +205,29 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   (`CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY`), et ESP-Hosted y met ses
   tampons (`CONFIG_EH_HOST_PORT_DMA_PREFER_SPIRAM`) : environ 120 Ko d'internes
   libérés.
+
+## Depuis la 0.6.0
+
+- **Caméra avant** (`firmware/main/tab5_camera.c`) : capteur SC202CS sur le
+  bus MIPI-CSI, détecté automatiquement comme dans le firmware d'usine ;
+  `esp_video` sort du RGB565 1280×720 par l'ISP. Le PPA découpe le carré
+  central : aperçu miroir de 225 px dans l'onglet Scanner, image de 450 px
+  pour le décodage. La caméra ne tourne que quand le scanner est affiché.
+  Tâche à pile en PSRAM (8 Ko, cœur 1), tampons vidéo en PSRAM.
+- **QR codes** : bibliothèque quirc (`third_party/quirc`), enveloppée par
+  `src/app/meshcore_qr_reader.c` ; un code vu en miroir est relu retourné.
+  Les textes non imprimables ou trop longs sont refusés. Testé sur PC avec des
+  codes générés (droits, miroir, bruités).
+- **Emoji** : 172 emoji Noto (Apache-2.0) en 24 px (textes) et 36 px
+  (clavier), images ARGB8888 en flash (≈ 1,26 Mo), affichées par la police de
+  secours `imgfont` de LVGL : aucune RAM interne utilisée. Les variantes
+  (FE0F, ZWJ, couleurs de peau) sont invisibles. Clavier : touche 😀, 6 pages
+  de 30. Les champs Wi-Fi et carte n'ont pas la touche.
+- **Recentrage GPS** (`src/app/meshcore_geo_filter.c`) : à l'arrêt
+  (< 4 km/h), les positions sont moyennées ; le point affiché ne bouge que si
+  la moyenne dérive de plus de la moitié du rayon de bruit (HDOP × 4 m, entre
+  5 et 30 m). Deux sauts isolés sont ignorés, trois de suite valent un
+  déplacement.
+- **Rotation de l'écran** : après un transfert PPA perdu, la rotation passe au
+  processeur puis le PPA est réessayé toutes les 15 s, 3 fois au plus. Le
+  DMA2D reçoit la priorité 8 sur le bus AXI.

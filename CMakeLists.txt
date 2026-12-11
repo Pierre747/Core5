@@ -163,15 +163,21 @@ endif()
 add_executable(main ${MAIN_SOURCES})
 # Application state and simulation provider: plain C, independent of LVGL.
 add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c src/app/meshcore_channel.c
-    src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_tiles.c
+    src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_geo_filter.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
-    src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c)
+    src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c
+    src/app/meshcore_qr_reader.c)
+# quirc (third party, ISC): QR codes of the camera scanner.
+add_library(quirc STATIC third_party/quirc/decode.c third_party/quirc/identify.c third_party/quirc/quirc.c
+    third_party/quirc/version_db.c)
+target_include_directories(quirc PUBLIC ${PROJECT_SOURCE_DIR}/third_party/quirc)
+target_compile_definitions(quirc PRIVATE QUIRC_FLOAT_TYPE=float QUIRC_USE_TGMATH)
 find_package(Threads REQUIRED)
-target_link_libraries(meshcore_app PUBLIC m Threads::Threads)
+target_link_libraries(meshcore_app PUBLIC m Threads::Threads quirc)
 target_include_directories(meshcore_app PUBLIC ${PROJECT_SOURCE_DIR}/src)
 # Simulator HTTPS transport (OpenSSL): real tiles on the computer's connection.
 find_package(OpenSSL)
@@ -190,7 +196,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
-    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c
+    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c
     src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
     src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
@@ -243,6 +249,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_geo PRIVATE meshcore_app)
     set_target_properties(test_meshcore_geo PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_geo COMMAND test_meshcore_geo)
+    add_executable(test_meshcore_geo_filter tests/test_meshcore_geo_filter.c)
+    target_link_libraries(test_meshcore_geo_filter PRIVATE meshcore_app m)
+    set_target_properties(test_meshcore_geo_filter PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_geo_filter PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_geo_filter COMMAND test_meshcore_geo_filter)
     add_executable(test_meshcore_keys tests/test_meshcore_keys.c)
     target_link_libraries(test_meshcore_keys PRIVATE meshcore_app)
     set_target_properties(test_meshcore_keys PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -269,6 +280,10 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_wifi_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_wifi_file PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_wifi_file COMMAND test_meshcore_wifi_file)
+    add_executable(test_meshcore_qr_reader tests/test_meshcore_qr_reader.c)
+    target_link_libraries(test_meshcore_qr_reader PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_qr_reader PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_qr_reader COMMAND test_meshcore_qr_reader)
     find_package(ZLIB)
     if(ZLIB_FOUND) # zlib only makes the test PNG files; the firmware decodes without it
         add_executable(test_meshcore_tiles tests/test_meshcore_tiles.c)
@@ -326,6 +341,10 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_notify PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_notify PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_notify COMMAND test_meshcore_notify)
+    add_executable(test_meshcore_emoji tests/test_meshcore_emoji.c)
+    target_link_libraries(test_meshcore_emoji PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_emoji PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_emoji COMMAND test_meshcore_emoji)
 
     add_executable(test_meshcore_device_ui tests/test_meshcore_device_ui.c)
     target_link_libraries(test_meshcore_device_ui PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)

@@ -58,7 +58,7 @@
 #undef LV_USE_BARCODE
 #define LV_USE_BARCODE 0
 #undef LV_USE_IMGFONT
-#define LV_USE_IMGFONT 0
+#define LV_USE_IMGFONT 1 /* colour emoji (src/ui/meshcore_emoji.c), images in flash */
 #undef LV_USE_LODEPNG
 #define LV_USE_LODEPNG 0
 #undef LV_USE_BMP

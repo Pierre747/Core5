@@ -11,7 +11,7 @@
 #define NOTE_MISSING "Caméra non disponible : pilote Tab5 à venir."
 
 typedef struct {
-    lv_obj_t *scrim, *card, *finder, *frozen, *title, *kind, *name, *detail, *status;
+    lv_obj_t *scrim, *card, *finder, *live, *frozen, *title, *kind, *name, *detail, *status;
     lv_obj_t *confirm, *confirm_label, *cancel, *cancel_label;
     lv_timer_t *timer;
     meshcore_model_t *model; /* borrowed */
@@ -24,6 +24,12 @@ typedef struct {
 
 static lv_obj_t *shown_scanner; /* the scanner on screen, for the camera */
 static const char *source_note;
+/* Camera: started while a scanner is on screen and aiming, stopped otherwise. */
+static void (*camera_start)(void);
+static void (*camera_stop)(void);
+static bool camera_running;
+
+static void camera_follow(void);
 
 static scanner_t *state(lv_obj_t *scanner) { return scanner ? lv_obj_get_user_data(scanner) : NULL; }
 
@@ -172,6 +178,8 @@ static void refresh(scanner_t *s)
 {
     bool aiming = s->phase == MESHCORE_SCANNER_AIMING, found = !aiming;
     lv_obj_set_hidden(s->frozen, aiming);
+    if (!aiming)
+        lv_obj_set_hidden(s->live, true); /* the code read replaces the picture */
     lv_obj_set_hidden(s->kind, aiming);
     lv_obj_set_hidden(s->name, aiming);
     lv_obj_set_hidden(s->detail, false);
@@ -209,6 +217,7 @@ static void refresh(scanner_t *s)
         lv_timer_resume(s->timer);
         lv_timer_reset(s->timer);
     }
+    camera_follow();
 }
 
 static void aim(scanner_t *s)
@@ -288,8 +297,10 @@ static void scanner_deleted(lv_event_t *e)
     if (lv_event_get_target(e) != scrim)
         return;
     scanner_t *s = lv_obj_get_user_data(scrim);
-    if (shown_scanner == scrim)
+    if (shown_scanner == scrim) {
         shown_scanner = NULL;
+        camera_follow();
+    }
     if (s != NULL)
         lv_timer_delete(s->timer);
     lv_free(s);
@@ -386,9 +397,14 @@ lv_obj_t *meshcore_scanner_create(lv_obj_t *workspace, bool compact)
      * frozen in it. */
     int32_t side = compact ? 168 : 232;
     s->finder = lv_obj_create(s->card);
-    s->frozen = s->finder ? lv_qrcode_create(s->finder) : NULL;
-    if (s->frozen == NULL || lv_obj_add_event_cb(s->finder, draw_finder, LV_EVENT_DRAW_MAIN_END, s) == NULL)
+    s->live = s->finder ? lv_image_create(s->finder) : NULL; /* the camera's picture */
+    s->frozen = s->live ? lv_qrcode_create(s->finder) : NULL;
+    /* Brackets and scan line over the picture: drawn after the children. */
+    if (s->frozen == NULL || lv_obj_add_event_cb(s->finder, draw_finder, LV_EVENT_DRAW_POST_END, s) == NULL)
         goto fail;
+    lv_obj_set_hidden(s->live, true);
+    lv_obj_center(s->live);
+    lv_obj_set_clickable(s->live, false);
     meshcore_ui_surface(s->finder);
     lv_obj_set_size(s->finder, side, side);
     lv_obj_set_style_radius(s->finder, 12, 0);
@@ -465,6 +481,7 @@ void meshcore_scanner_open(lv_obj_t *scanner)
     lv_obj_move_foreground(scanner);
     meshcore_overlay_shown(scanner, &overlay_ops, scanner);
     shown_scanner = scanner;
+    lv_obj_set_hidden(s->live, true); /* until the first picture */
     aim(s);
 }
 
@@ -481,6 +498,7 @@ void meshcore_scanner_close(lv_obj_t *scanner)
     /* A request already sent goes on in the radio; the list will show it. */
     aim(s);
     lv_timer_pause(s->timer);
+    camera_follow();
 }
 
 bool meshcore_scanner_feed(lv_obj_t *scanner, const char *text)
@@ -554,7 +572,55 @@ void meshcore_scanner_update(lv_obj_t *scanner)
 
 lv_obj_t *meshcore_scanner_active(void) { return shown_scanner; }
 
-void meshcore_scanner_set_source_note(const char *note) { source_note = note; }
+static void camera_follow(void)
+{
+    scanner_t *s = state(shown_scanner);
+    bool want = s != NULL && !lv_obj_is_hidden(shown_scanner) && s->phase == MESHCORE_SCANNER_AIMING;
+    if (want == camera_running)
+        return;
+    camera_running = want;
+    if (want && camera_start != NULL)
+        camera_start();
+    else if (!want && camera_stop != NULL)
+        camera_stop();
+}
+
+void meshcore_scanner_set_camera(void (*start)(void), void (*stop)(void))
+{
+    if (camera_running && camera_stop != NULL)
+        camera_stop();
+    camera_running = false;
+    camera_start = start;
+    camera_stop = stop;
+    camera_follow();
+}
+
+bool meshcore_scanner_show_frame(const lv_image_dsc_t *frame)
+{
+    scanner_t *s = state(shown_scanner);
+    if (s == NULL || s->phase != MESHCORE_SCANNER_AIMING)
+        return false;
+    if (frame == NULL) {
+        lv_obj_set_hidden(s->live, true);
+        return true;
+    }
+    /* Same buffer, new pixels: an RGB565 picture whose rows are packed and
+     * whose data meets LV_DRAW_BUF_ALIGN is drawn from the buffer itself,
+     * never copied into a cache, so invalidating is enough. */
+    if (lv_image_get_src(s->live) != frame)
+        lv_image_set_src(s->live, frame);
+    lv_obj_set_hidden(s->live, false);
+    lv_obj_invalidate(s->live);
+    return true;
+}
+
+void meshcore_scanner_set_source_note(const char *note)
+{
+    source_note = note;
+    scanner_t *s = state(shown_scanner); /* the one on screen says it now */
+    if (s != NULL && s->phase == MESHCORE_SCANNER_AIMING && !s->failed)
+        set_status(s, note ? note : NOTE_MISSING, false);
+}
 
 bool meshcore_scanner_snapshot(lv_obj_t *scanner, meshcore_scanner_snapshot_t *out)
 {
