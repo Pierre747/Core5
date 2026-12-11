@@ -57,6 +57,9 @@ void meshcore_workspace_set_identity(lv_obj_t *workspace, const char *name);
 void meshcore_workspace_set_backdrop(lv_obj_t *workspace, bool backdrop);
 /* No cards (Options): they are hidden and the body starts where they were. */
 void meshcore_workspace_set_cardless(lv_obj_t *workspace, bool cardless);
+/* No header (breadcrumb, title, description, state) nor cards: the body from
+ * the top of the page (Options since 0.7.0). */
+void meshcore_workspace_set_headless(lv_obj_t *workspace, bool headless);
 /* Home cards: frequency (MHz), spreading factor, coding rate and bandwidth
  * (kHz) of the radio configuration; NULL shows "—". Other pages ignore it. */
 void meshcore_workspace_set_radio(lv_obj_t *workspace, const meshcore_radio_config_t *radio);

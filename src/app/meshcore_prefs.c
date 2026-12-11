@@ -39,6 +39,7 @@ void meshcore_prefs_defaults(meshcore_prefs_t *p)
     p->bluetooth = false;
     p->update_check = true;
     p->update_beta = false;
+    p->dnd = false;
 }
 
 static unsigned int step(const unsigned int *steps, size_t n, unsigned int value, int dir)
@@ -133,10 +134,10 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
     int n = snprintf(out, size,
                      "theme=%s\nsound=%d\nvolume=%u\ntouch_sound=%d\nkeyboard=%s\nlanguage=%s\nclock_24h=%d\n"
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
-                     "update_beta=%d\n",
+                     "update_beta=%d\ndnd=%d\n",
                      theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], language_ids[c.language],
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
-                     c.update_beta);
+                     c.update_beta, c.dnd);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
@@ -214,6 +215,8 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->update_check = b;
                 else if (strcmp(k, "update_beta") == 0 && flag(v, &b))
                     p->update_beta = b;
+                else if (strcmp(k, "dnd") == 0 && flag(v, &b))
+                    p->dnd = b;
                 else if (strcmp(k, "volume") == 0 && number(v, 100, &u))
                     p->volume = u;
                 else if (strcmp(k, "backlight") == 0 && number(v, 100, &u))

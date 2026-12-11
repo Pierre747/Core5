@@ -37,6 +37,7 @@ typedef struct {
     bool bluetooth;
     bool update_check;       /* look for new versions (GitHub Releases) */
     bool update_beta;        /* pre-releases too */
+    bool dnd;                /* Ne pas déranger: no new-message banner (0.7.0) */
 } meshcore_prefs_t;
 
 void meshcore_prefs_defaults(meshcore_prefs_t *prefs);

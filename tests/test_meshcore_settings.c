@@ -490,9 +490,9 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
     run(1400);
     lv_obj_update_layout(nav);
-    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 0); /* Affichage et verrouillage first */
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.open == -1); /* the tiles first */
     check_tree(settings);
-    CHECK(meshcore_settings_show_family(settings, 1)); /* Système */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_PROFILE)); /* the name row */
     lv_obj_update_layout(nav);
     check_tree(settings);
     CHECK(meshcore_settings_snapshot(settings, &snap) && strcmp(snap.name, "T5 Démo") == 0);

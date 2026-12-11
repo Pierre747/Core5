@@ -88,6 +88,113 @@ static void update(const pen_t *p)
     stroke(p, 25, 20.5f, 20, 25.5f);
 }
 
+static void user(const pen_t *p)
+{
+    arc(p, 20, 13, 6, 0, 360);
+    arc(p, 20, 36, 13, 180, 360);
+}
+
+static void tower(const pen_t *p)
+{
+    stroke(p, 20, 17, 20, 36);
+    stroke(p, 14, 36, 26, 36);
+    arc(p, 20, 15, 2, 0, 360);
+    arc(p, 20, 15, 7, 140, 220);
+    arc(p, 20, 15, 7, 320, 40);
+    arc(p, 20, 15, 13, 145, 215);
+    arc(p, 20, 15, 13, 325, 35);
+}
+
+static void users(const pen_t *p)
+{
+    arc(p, 15, 14, 5, 0, 360);
+    arc(p, 15, 34, 10, 180, 360);
+    arc(p, 28, 15, 4, 0, 360);
+    arc(p, 29, 33, 8, 235, 360);
+}
+
+static void bell(const pen_t *p)
+{
+    arc(p, 20, 18, 9, 180, 360);
+    stroke(p, 11, 18, 11, 28);
+    stroke(p, 29, 18, 29, 28);
+    stroke(p, 7, 29, 33, 29);
+    arc(p, 20, 31, 3, 0, 180);
+}
+
+static void pin(const pen_t *p)
+{
+    arc(p, 20, 16, 10, 150, 30);
+    stroke(p, 11.3f, 21, 20, 36);
+    stroke(p, 28.7f, 21, 20, 36);
+    arc(p, 20, 16, 3, 0, 360);
+}
+
+static void wifi(const pen_t *p)
+{
+    arc(p, 20, 32, 7, 225, 315);
+    arc(p, 20, 32, 14, 225, 315);
+    arc(p, 20, 32, 21, 225, 315);
+    arc(p, 20, 32, 1, 0, 360);
+}
+
+static void clock_face(const pen_t *p)
+{
+    arc(p, 20, 20, 14, 0, 360);
+    stroke(p, 20, 20, 20, 11);
+    stroke(p, 20, 20, 27, 24);
+}
+
+static void card(const pen_t *p)
+{
+    outline(p, 10, 5, 30, 35, 2);
+    stroke(p, 15, 9, 15, 13);
+    stroke(p, 19.5f, 9, 19.5f, 13);
+    stroke(p, 24, 9, 24, 13);
+}
+
+static void sun(const pen_t *p)
+{
+    arc(p, 20, 20, 6, 0, 360);
+    for (int i = 0; i < 8; ++i) {
+        float a = (float)i * 0.785398f, c = cosf(a), s = sinf(a);
+        stroke(p, 20 + 10.5f * c, 20 + 10.5f * s, 20 + 14.5f * c, 20 + 14.5f * s);
+    }
+}
+
+static void keyboard(const pen_t *p)
+{
+    outline(p, 4, 11, 36, 29, 3);
+    for (int i = 0; i < 5; ++i)
+        stroke(p, 9.5f + 5.25f * (float)i, 16, 9.5f + 5.25f * (float)i, 16);
+    for (int i = 0; i < 4; ++i)
+        stroke(p, 12 + 5.25f * (float)i, 20, 12 + 5.25f * (float)i, 20);
+    stroke(p, 13, 24.5f, 27, 24.5f);
+}
+
+static void pulse(const pen_t *p)
+{
+    stroke(p, 4, 20, 12, 20);
+    stroke(p, 12, 20, 16, 10);
+    stroke(p, 16, 10, 23, 30);
+    stroke(p, 23, 30, 27, 20);
+    stroke(p, 27, 20, 36, 20);
+}
+
+static void moon(const pen_t *p)
+{
+    arc(p, 20, 20, 13, 60, 330);
+    arc(p, 27, 14, 9, 100, 250);
+}
+
+static void cloud(const pen_t *p)
+{
+    arc(p, 14, 23, 6, 90, 270);
+    arc(p, 21, 19, 8, 190, 350);
+    arc(p, 28, 24, 5, 270, 90);
+    stroke(p, 14, 29, 28, 29);
+}
+
 void meshcore_options_icon_draw(lv_layer_t *layer, meshcore_options_icon_t icon, int32_t cx, int32_t cy, int32_t size,
                                 int32_t width, uint32_t colour)
 {
@@ -100,4 +207,35 @@ void meshcore_options_icon_draw(lv_layer_t *layer, meshcore_options_icon_t icon,
         gear(&p);
     else if (icon == MESHCORE_OPTIONS_ICON_UPDATE)
         update(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_USER)
+        user(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_TOWER)
+        tower(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_USERS)
+        users(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_BELL)
+        bell(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_PIN)
+        pin(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_WIFI)
+        wifi(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_CLOCK)
+        clock_face(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_CARD)
+        card(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_SUN)
+        sun(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_KEYBOARD)
+        keyboard(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_PULSE)
+        pulse(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_MOON)
+        moon(&p);
+    else if (icon == MESHCORE_OPTIONS_ICON_BELL_OFF) {
+        bell(&p);
+        stroke(&p, 6, 6, 34, 34);
+    } else if (icon == MESHCORE_OPTIONS_ICON_CLOUD_OFF) {
+        cloud(&p);
+        stroke(&p, 6, 6, 34, 34);
+    }
 }

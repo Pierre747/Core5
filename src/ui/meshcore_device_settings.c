@@ -48,6 +48,9 @@ typedef struct {
     lv_obj_t *check, *update_status, *auto_check, *beta;
     uint32_t check_due;
     bool checking;
+    /* Its sections, which Options may move to other pages (0.7.0): the
+     * holder is in view when one of them is. */
+    lv_obj_t *sections[8];
 } holder_t;
 
 static void show(lv_obj_t *o, bool visible)
@@ -100,6 +103,13 @@ static lv_obj_t *fail(holder_t *h, const char *what)
     if (h != NULL && h->holder != NULL)
         lv_obj_delete(h->holder); /* frees h */
     return NULL;
+}
+
+static void remember_sections(holder_t *h)
+{
+    uint32_t n = lv_obj_get_child_count(h->holder);
+    for (uint32_t i = 0; i < n && i < sizeof(h->sections) / sizeof(h->sections[0]); ++i)
+        h->sections[i] = lv_obj_get_child(h->holder, (int32_t)i);
 }
 
 static meshcore_prefs_t prefs_copy(void) { return *meshcore_device_prefs(); }
@@ -270,6 +280,7 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
                            true, 0x81758E, true, c) == NULL)
         return fail(h, "Veille");
     h->hour = 12;
+    remember_sections(h);
     refresh_display(h);
     return h->holder;
 }
@@ -379,7 +390,9 @@ static void update_holder(holder_t *h);
 static void tick(lv_timer_t *timer)
 {
     holder_t *h = lv_timer_get_user_data(timer);
-    bool visible = lv_obj_is_visible(h->holder);
+    bool visible = false;
+    for (unsigned int i = 0; i < sizeof(h->sections) / sizeof(h->sections[0]) && h->sections[i] != NULL; ++i)
+        visible = visible || lv_obj_is_visible(h->sections[i]);
     if (visible && !h->was_visible) { /* coming into view: read the card again */
         h->card_known = false;
         h->info_at = 0;
@@ -415,6 +428,7 @@ lv_obj_t *meshcore_bluetooth_settings_create(lv_obj_t *column, bool compact)
     lv_obj_set_style_border_width(h->bt_found_box, 0, 0);
     lv_obj_set_style_pad_all(h->bt_paired_box, 0, 0);
     lv_obj_set_style_pad_all(h->bt_found_box, 0, 0);
+    remember_sections(h);
     refresh_bt(h);
     return h->holder;
 }
@@ -648,6 +662,7 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (h->logs_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
         (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
         return fail(h, "Journaux");
+    remember_sections(h);
     refresh_tools(h);
     return h->holder;
 }
@@ -725,6 +740,7 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, 150, h)) == NULL)
         return fail(h, "Mise à jour");
+    remember_sections(h);
     refresh_update(h);
     return h->holder;
 }

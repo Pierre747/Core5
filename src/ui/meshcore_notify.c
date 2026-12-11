@@ -1,4 +1,5 @@
 #include "meshcore_notify.h"
+#include "meshcore_device.h"
 #include "meshcore_typography.h"
 #include <stdio.h>
 #include <string.h>
@@ -184,6 +185,8 @@ void meshcore_notify_update(lv_obj_t *notify)
         return;
     if (n->ops.reading != NULL && n->ops.reading(n->ops.user, where))
         return; /* the user is reading it */
+    if (meshcore_device_prefs()->dnd)
+        return; /* Ne pas déranger: the messages wait in Messages, unread */
     /* Messages still on a banner shown for the same place add up. */
     bool same = !lv_obj_is_hidden(n->banner);
     unsigned int total = fresh + (same ? n->count : 0);

@@ -50,10 +50,11 @@ static void test_prefs(void)
     p.lock_s = 300;
     p.bluetooth = true;
     p.volume = 30;
+    p.dnd = true;
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 15);
+    CHECK(meshcore_prefs_read(&q, text) == 16);
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(meshcore_prefs_write(&p, text, 20) == 0 && text[0] == '\0'); /* does not fit */
     /* Hostile or odd text: ignored line by line, values clamped. */

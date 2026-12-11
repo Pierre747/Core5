@@ -27,7 +27,7 @@ static void check_navigation(int32_t width, int32_t height)
         CHECK(lv_tabview_get_tab_count(navigation) == 5);
         CHECK(lv_tabview_get_tab_bar_position(navigation) == LV_DIR_LEFT);
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
-        CHECK(timer_count() == timers + 16); /* + Carte: tiles picked up from the worker; + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner; + Options: Bluetooth, tools, update */
+        CHECK(timer_count() == timers + 17); /* + Carte: tiles picked up from the worker; + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner; + Options: tiles, Bluetooth, tools, update */
         CHECK(!meshcore_navigation_select(navigation, MESHCORE_TAB_COUNT));
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
         lv_obj_t * content = lv_tabview_get_content(navigation);
@@ -95,12 +95,11 @@ static void check_navigation(int32_t width, int32_t height)
                 CHECK(find_text(page, "Connexion indisponible • aucune carte locale") != NULL);
             }
             if(selected == MESHCORE_TAB_SETTINGS) {
-                CHECK(find_text(page, width < 640 ? "ÉCRAN" : "AFFICHAGE ET VERROUILLAGE") != NULL && find_text(page, "SYSTÈME") != NULL &&
-                      find_text(page, "MISE À JOUR") != NULL);
-                /* Tiles: an icon and a name, no value under it. */
-                CHECK(find_text(page, "liaisons") == NULL && find_text(page, "à jour") == NULL && find_text(page, "%") == NULL);
-                CHECK(find_text(page, "Profil Mesh") != NULL && find_text(page, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER") != NULL);
-                CHECK(find_text(page, "Thème") != NULL && find_text(page, "Radio LoRa (MeshCore)") != NULL);
+                /* 0.7.0: quick settings and twelve tiles, each a name and its state. */
+                CHECK(find_text(page, width < 640 ? "Profil" : "Profil et annonces") != NULL &&
+                      find_text(page, width < 640 ? "À propos" : "Mise à jour et à propos") != NULL &&
+                      find_text(page, width < 640 ? "Radio" : "Radio LoRa") != NULL && find_text(page, "Ne pas déranger") != NULL);
+                CHECK(find_text(page, width < 640 ? LV_SYMBOL_EDIT : "MODIFIER") != NULL && find_text(page, "Thème") != NULL);
                 CHECK(find_text(page, "À venir : configuration MeshCore, paramètres LoRa, informations de connexion.") == NULL);
             }
         }

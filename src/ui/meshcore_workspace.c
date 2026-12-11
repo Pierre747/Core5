@@ -78,7 +78,8 @@ typedef struct {
     char identity[MESHCORE_MODEL_NAME_SIZE + 16];
     bool staged;    /* The stage covers the page; everything else is hidden. */
     bool backdrop;  /* The body fills the page behind the header; no cards. */
-    bool cardless;  /* No cards: the body starts where they were (Options). */
+    bool cardless;  /* No cards: the body starts where they were. */
+    bool headless;  /* No header either: the body from the top (Options, 0.7.0). */
     int selected;   /* highlighted card, -1 for none */
     /* Subtitle: deciphered after the title, then glitches now and then. */
     char subtitle[96];
@@ -135,14 +136,15 @@ static void layout(workspace_t *s)
         return;
     /* Staged: a full conversation covers the page, header and cards hide. */
     bool staged = s->staged;
-    lv_obj_set_hidden(s->section, staged);
-    lv_obj_set_hidden(s->typed, staged);
-    lv_obj_set_hidden(s->title, staged);
-    lv_obj_set_hidden(s->signal, staged);
+    bool bare = staged || s->headless; /* no header */
+    lv_obj_set_hidden(s->section, bare);
+    lv_obj_set_hidden(s->typed, bare);
+    lv_obj_set_hidden(s->title, bare);
+    lv_obj_set_hidden(s->signal, bare);
     lv_obj_set_hidden(s->body, staged);
-    lv_obj_set_hidden(s->header, staged || lv_obj_get_child_count(s->header) == 0); /* empty: no zero-sized box */
+    lv_obj_set_hidden(s->header, bare || lv_obj_get_child_count(s->header) == 0); /* empty: no zero-sized box */
     for (unsigned int i = 0; i < s->card_count; ++i)
-        lv_obj_set_hidden(s->slots[i], staged || s->backdrop || s->cardless);
+        lv_obj_set_hidden(s->slots[i], staged || s->backdrop || s->cardless || s->headless);
     if (s->stage != NULL) {
         int32_t stage_y = s->compact ? 8 : 24;
         /* Down to the screen's bottom edge, a small margin (no footer since 0.6.9). */
@@ -152,9 +154,9 @@ static void layout(workspace_t *s)
     lv_obj_set_pos(s->section, x, y);
     /* Node identity, right-aligned; the divider stops just before it. */
     lv_obj_set_pos(s->secure, w - pad - s->identity_width, y);
-    lv_obj_set_hidden(s->secure, s->compact || staged);
+    lv_obj_set_hidden(s->secure, s->compact || bare);
     box(s->divider, x + 165, y + 10, LV_MAX(1, cw - 165 - s->identity_width - 16), 1);
-    lv_obj_set_hidden(s->divider, s->compact || staged);
+    lv_obj_set_hidden(s->divider, s->compact || bare);
     lv_obj_set_pos(s->typed, x, y + (s->compact ? 22 : 28));
     lv_obj_set_pos(s->title, x, y + (s->compact ? 47 : 50));
     lv_obj_set_pos(s->signal, w - pad - s->signal_width, y + (s->compact ? 79 : 68)); /* its glow clear of the cards */
@@ -166,7 +168,7 @@ static void layout(workspace_t *s)
         lv_obj_align(s->header, LV_ALIGN_TOP_RIGHT, -(pad + s->signal_width + 26), y + 68);
     /* Side padding: room for the glitch to go past the text, not above it. */
     lv_obj_set_pos(s->description, x - GLITCH_REACH, y + (s->compact ? 136 : 110));
-    lv_obj_set_hidden(s->description, s->compact || staged);
+    lv_obj_set_hidden(s->description, s->compact || bare);
     int32_t cards_y = s->compact ? y + 108 : y + 136;
     int32_t card_h = s->compact ? 78 : STRIP_H;
     int32_t gap = s->compact ? 5 : 14;
@@ -220,7 +222,7 @@ static void layout(workspace_t *s)
         lv_obj_set_pos(lab, 16, (card_h - lv_font_get_line_height(lv_obj_get_style_text_font(lab, 0))) / 2);
         lv_obj_set_width(lab, LV_MAX(8, vx - 16 - 12));
     }
-    int32_t body_y = s->cardless ? cards_y : cards_y + card_h + 12;
+    int32_t body_y = s->headless ? (s->compact ? 6 : 14) : s->cardless ? cards_y : cards_y + card_h + 12;
     if (s->backdrop) /* the whole page, down to the screen's bottom edge */
         box(s->body, 0, 0, w, h);
     else
@@ -845,6 +847,14 @@ void meshcore_workspace_set_cardless(lv_obj_t *root, bool cardless)
     if (!s || s->cardless == cardless)
         return;
     s->cardless = cardless;
+    layout(s);
+}
+void meshcore_workspace_set_headless(lv_obj_t *root, bool headless)
+{
+    workspace_t *s = state(root);
+    if (!s || s->headless == headless)
+        return;
+    s->headless = headless;
     layout(s);
 }
 bool meshcore_workspace_is_staged(lv_obj_t *root)

@@ -1,7 +1,8 @@
 /* New message banner: shown over any page, history ignored, counts,
  * several conversations, tap opens, not while reading, hides by itself,
- * cleared data, lifetime. */
+ * cleared data, Ne pas déranger, lifetime. */
 #include "ui_test_helpers.h"
+#include "ui/meshcore_device.h"
 #include "ui/meshcore_messages.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_notify.h"
@@ -57,6 +58,14 @@ int main(void)
     /* Hides by itself. */
     run(MESHCORE_NOTIFY_SHOW_MS + 100U);
     CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible && n.count == 0);
+    /* Ne pas déranger: no banner, the message waits unread. */
+    meshcore_prefs_t prefs = *meshcore_device_prefs();
+    prefs.dnd = true;
+    meshcore_device_set_prefs(&prefs);
+    CHECK(meshcore_model_receive_message(&model, ana, NULL, "Silence ?", 0, 45));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible && n.count == 0);
+    prefs.dnd = false;
+    meshcore_device_set_prefs(&prefs);
 
     /* Tap: opens the conversation; then no banner for it while it is read. */
     CHECK(meshcore_model_receive_message(&model, ana, NULL, "Allô", 0, 50));

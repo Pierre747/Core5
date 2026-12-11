@@ -276,6 +276,33 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.7.0 (refonte des Options, étape 1 : les tuiles)
+
+- **Options en tuiles** (maquette B, choisie le 11 décembre) : en haut, cinq
+  réglages rapides (Wi-Fi, GPS, vision nocturne, ne pas déranger, hors
+  ligne), d'un appui ; dessous, douze tuiles, chacune avec son état
+  (fréquence et facteur de la radio, réseau Wi-Fi, fuseau, thème et
+  rétroéclairage…). Une tuile ouvre sa page, « ‹ OPTIONS » revient. Plus
+  d'en-tête décoratif ni de cartes de famille : toute la hauteur sert aux
+  réglages. Sur 320 × 480 : trois colonnes, noms courts, icônes seules en
+  haut.
+- **Sections redistribuées** : Profil et annonces (nom, clé publique,
+  annonce), Radio LoRa, Contacts (ajout automatique, nettoyage), Notifications,
+  Position et carte (GPS d'abord), Wi-Fi, Date et heure, Stockage et
+  sauvegardes (réinitialisation dans une « zone de danger »), Écran et
+  verrouillage, Clavier et langue, Diagnostic (appareil, journaux), Mise à
+  jour et à propos.
+- **Ne pas déranger** (nouveau, `dnd=` dans prefs.txt) : plus de bannière
+  à l'arrivée d'un message ; les messages restent non lus dans Messages.
+- **Masqués** tant que la Tab5 n'a pas le pilote : Bluetooth, son, recherche
+  de mise à jour par Internet (leur code et leurs tests restent).
+- Chaque réglage visible s'appuie sur une commande officielle du protocole
+  compagnon MeshCore (CMD_SET_ADVERT_NAME, CMD_SET_RADIO_PARAMS,
+  CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG…) ou ne concerne que la Tab5.
+  Les options MeshCore suivantes (annonce automatique, position dans les
+  annonces, taille des identifiants de chemin, favoris, alerte nouveau
+  contact, relevé radio, heure GPS) arrivent à l'étape 2.
+
 ## Depuis la 0.6.12
 
 - **Statut d'un répéteur, mesures d'un capteur, connexion à une room** :

@@ -2,8 +2,12 @@
 #include "meshcore_options_icons.h"
 #include "app/meshcore_version.h"
 #include "meshcore_device.h"
+#include "app/meshcore_prefs.h"
+#include "app/meshcore_wifi.h"
+#include "meshcore_connectivity.h"
 #include "meshcore_device_settings.h"
 #include "meshcore_field.h"
+#include "meshcore_form.h"
 #include "meshcore_map.h"
 #include "meshcore_mesh_settings.h"
 #include "meshcore_keyboard.h"
@@ -16,15 +20,22 @@
 #include <stdio.h>
 #include <string.h>
 
-#define FAMILIES 3
+#define CATS MESHCORE_OPTIONS_CATEGORIES
+#define QUICKS MESHCORE_QUICK_COUNT
+#define REFRESH_MS 1000U /* tile and quick-setting states while the tiles show */
 
 typedef struct {
     lv_obj_t *workspace, *frame, *name, *edit, *advertise, *note, *key, *map, *wifi;
-    lv_obj_t *family[FAMILIES]; /* Affichage et verrouillage, Système, Mise à jour */
-    lv_obj_t *family_head[FAMILIES]; /* title strip at the top of each */
     lv_obj_t *display, *mesh, *bluetooth, *gps, *tools, *update;
-    lv_obj_t *band, *band_title, *band_summary; /* fixed over the list */
-    unsigned int shown;
+    /* Landing: quick settings over the tiles. */
+    lv_obj_t *landing, *quick_row, *grid;
+    lv_obj_t *quick[QUICKS], *quick_name[QUICKS], *quick_state[QUICKS];
+    lv_obj_t *tile[CATS], *tile_name[CATS], *tile_state[CATS];
+    /* A category's page. */
+    lv_obj_t *page, *page_head, *back, *page_title, *page_summary, *column[CATS];
+    lv_obj_t *dnd; /* Notifications: Ne pas déranger */
+    lv_timer_t *timer;
+    int open; /* category shown, -1 tiles */
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
     meshcore_model_t *model; /* borrowed */
     bool compact, waiting, failed, renamed;
@@ -335,8 +346,7 @@ static bool build_identity(settings_t *s, lv_obj_t *column, const lv_font_t *sma
 {
     bool c = s->compact;
     lv_obj_t *identity = section(column, c);
-    lv_obj_t *head = identity ? meshcore_ui_label(identity, "Profil Mesh", meshcore_typography_brand(), 0xC4A1FF)
-                              : NULL;
+    lv_obj_t *head = identity ? meshcore_ui_label(identity, "Nœud", meshcore_typography_brand(), 0xC4A1FF) : NULL;
     lv_obj_t *row = head ? box(identity, false) : NULL;
     lv_obj_t *caption = row ? meshcore_ui_label(row, "NOM", small, 0x9D8CBD) : NULL;
     s->name = caption ? text(row, "", meshcore_typography_navigation(c ? 320 : 1280), 0xF0E8FF) : NULL;
@@ -366,168 +376,538 @@ static bool build_identity(settings_t *s, lv_obj_t *column, const lv_font_t *sma
     return true;
 }
 
-/* ---- Families ------------------------------------------------------------------------- */
+/* ---- Categories and quick settings ------------------------------------------------------ */
 
-static const char *const family_titles[FAMILIES] = {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"};
-static const char *const family_summaries[FAMILIES] = {
-    "thème, son, clavier, langue, heure, rétroéclairage, veille",
-    "profil Mesh, radio, contacts, Wi-Fi, Bluetooth, GPS, carte, outils",
-    "version installée, nouvelles versions"};
+#define VIOLET 0xA874FFU
+#define CYAN 0x4FD1E8U
+#define AMBER 0xF5B142U
+#define GREY 0x9D92B4U
 
-/* The band's top line and the icon of the family under it. */
-static void draw_band(lv_event_t *e)
+static const struct {
+    const char *name, *summary, *brief; /* brief: the 320 px tile */
+    meshcore_options_icon_t icon;
+    uint32_t hue;
+} cats[CATS] = {
+    {"Profil et annonces", "nom du nœud, clé publique, annonce", "Profil", MESHCORE_OPTIONS_ICON_USER, VIOLET},
+    {"Radio LoRa", "fréquence, largeur, facteur, puissance", "Radio", MESHCORE_OPTIONS_ICON_TOWER, AMBER},
+    {"Contacts", "ajout automatique, nettoyage", "Contacts", MESHCORE_OPTIONS_ICON_USERS, VIOLET},
+    {"Notifications", "ne pas déranger", "Alertes", MESHCORE_OPTIONS_ICON_BELL, VIOLET},
+    {"Position et carte", "GPS, position fixe, fond de carte", "Position", MESHCORE_OPTIONS_ICON_PIN, CYAN},
+    {"Wi-Fi", "réseaux, accès Internet", "Wi-Fi", MESHCORE_OPTIONS_ICON_WIFI, CYAN},
+    {"Date et heure", "fuseau, heure automatique ou manuelle", "Heure", MESHCORE_OPTIONS_ICON_CLOCK, CYAN},
+    {"Stockage et sauvegardes", "sauvegardes, données de la microSD, réinitialisation", "Stockage", MESHCORE_OPTIONS_ICON_CARD,
+     GREY},
+    {"Écran et verrouillage", "thème, rétroéclairage, veille", "Écran", MESHCORE_OPTIONS_ICON_SUN, GREY},
+    {"Clavier et langue", "disposition du clavier, langue", "Clavier", MESHCORE_OPTIONS_ICON_KEYBOARD, GREY},
+    {"Diagnostic", "mémoire, fonctionnement, journaux", "Diagnostic", MESHCORE_OPTIONS_ICON_PULSE, GREY},
+    {"Mise à jour et à propos", "version installée", "À propos", MESHCORE_OPTIONS_ICON_UPDATE, GREY},
+};
+
+static const struct {
+    const char *name;
+    meshcore_options_icon_t icon;
+} quicks[QUICKS] = {
+    {"Wi-Fi", MESHCORE_OPTIONS_ICON_WIFI},
+    {"GPS", MESHCORE_OPTIONS_ICON_PIN},
+    {"Vision nocturne", MESHCORE_OPTIONS_ICON_MOON},
+    {"Ne pas déranger", MESHCORE_OPTIONS_ICON_BELL_OFF},
+    {"Hors ligne", MESHCORE_OPTIONS_ICON_CLOUD_OFF},
+};
+
+/* A label's text, changed only when it differs (no needless redraw). */
+static void set_text(lv_obj_t *label, const char *value)
 {
-    settings_t *s = lv_event_get_user_data(e);
-    lv_layer_t *layer = lv_event_get_layer(e);
-    if (layer == NULL)
-        return;
-    lv_area_t a;
-    lv_obj_get_coords(s->band, &a);
-    lv_draw_line_dsc_t d;
-    lv_draw_line_dsc_init(&d);
-    d.color = lv_color_hex(0xC99AFF);
-    d.width = 1;
-    d.p1.x = a.x1;
-    d.p1.y = a.y2;
-    d.p2.x = a.x2;
-    d.p2.y = a.y2;
-    lv_draw_line(layer, &d);
-    int32_t size = s->compact ? 14 : 20;
-    meshcore_options_icon_draw(layer, (meshcore_options_icon_t)s->shown, a.x1 + (s->compact ? 9 : 14),
-                               (a.y1 + a.y2) / 2, size, 2, 0xD9C4FF);
+    if (label != NULL && strcmp(lv_label_get_text(label), value) != 0)
+        lv_label_set_text(label, value);
 }
 
-static bool build_band(settings_t *s, lv_obj_t *body)
+static bool quick_on(const settings_t *s, unsigned int q, char *state, size_t size)
 {
-    bool c = s->compact;
-    s->band = meshcore_ui_panel(body);
-    s->band_title = s->band ? text(s->band, family_titles[0], c ? meshcore_typography_micro() : meshcore_typography_mono(),
-                                   0xD9C4FF)
-                            : NULL;
-    s->band_summary = s->band_title ? text(s->band, family_summaries[0], meshcore_typography_micro(), 0x81758E) : NULL;
-    if (s->band_summary == NULL || lv_obj_add_event_cb(s->band, draw_band, LV_EVENT_DRAW_POST, s) == NULL)
+    (void)s;
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    const meshcore_map_config_t *m = meshcore_map_config();
+    meshcore_wifi_t *wifi = meshcore_connectivity_wifi();
+    switch (q) {
+    case MESHCORE_QUICK_WIFI: {
+        const meshcore_wifi_status_t *w = wifi ? meshcore_wifi_status(wifi) : NULL;
+        if (w == NULL)
+            snprintf(state, size, "%s", "indisponible");
+        else if (!w->enabled)
+            snprintf(state, size, "%s", "coupé");
+        else if (w->link == MESHCORE_WIFI_LINK_CONNECTED)
+            snprintf(state, size, "%s", w->ssid);
+        else
+            snprintf(state, size, "%s", "activé, non connecté");
+        return w != NULL && w->enabled;
+    }
+    case MESHCORE_QUICK_GPS:
+        snprintf(state, size, "%s", m->gps_enabled ? "activé" : "coupé");
+        return m->gps_enabled;
+    case MESHCORE_QUICK_NIGHT:
+        snprintf(state, size, "%s", p->theme == MESHCORE_THEME_NIGHT ? "filtre rouge" : "coupée");
+        return p->theme == MESHCORE_THEME_NIGHT;
+    case MESHCORE_QUICK_DND:
+        snprintf(state, size, "%s", p->dnd ? "pas de bannière" : "coupé");
+        return p->dnd;
+    case MESHCORE_QUICK_OFFLINE:
+        snprintf(state, size, "%s", m->offline_only ? "aucune requête Internet" : "Internet autorisé");
+        return m->offline_only;
+    default:
+        state[0] = '\0';
         return false;
-    lv_obj_set_size(s->band, lv_pct(100), c ? 28 : 40);
-    lv_obj_set_flex_flow(s->band, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(s->band, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_left(s->band, c ? 20 : 32, 0);
-    lv_obj_set_style_pad_column(s->band, c ? 6 : 14, 0);
-    lv_obj_set_style_text_letter_space(s->band_title, c ? 1 : 3, 0);
-    lv_label_set_long_mode(s->band_summary, LV_LABEL_LONG_MODE_DOTS); /* one line, "…" when narrow */
-    lv_obj_set_size(s->band_summary, 1, lv_font_get_line_height(meshcore_typography_micro()));
-    lv_obj_set_flex_grow(s->band_summary, 1);
-    return true;
+    }
 }
 
-/* The icon of a family, left of its title. */
-static void draw_family_head(lv_event_t *e)
+static void tile_text(const settings_t *s, unsigned int c, char *out, size_t size)
+{
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    const meshcore_model_t *m = s->model;
+    char a[16], b[16];
+    switch (c) {
+    case MESHCORE_OPTIONS_PROFILE: {
+        const char *name = m ? meshcore_model_self_name(m) : "";
+        snprintf(out, size, "%s", name[0] ? name : "aucun module radio");
+        break;
+    }
+    case MESHCORE_OPTIONS_RADIO: {
+        const meshcore_radio_config_t *r = m ? meshcore_model_radio(m) : NULL;
+        if (r == NULL || r->frequency_hz == 0) {
+            snprintf(out, size, "%s", "aucun module radio");
+            break;
+        }
+        meshcore_workspace_format_frequency(r->frequency_hz, a);
+        meshcore_workspace_format_bandwidth(r->bandwidth_hz, b);
+        if (r->has_tx_power)
+            snprintf(out, size, "%s MHz • SF%u • %s kHz • %d dBm", a, r->spreading_factor, b, r->tx_power_dbm);
+        else
+            snprintf(out, size, "%s MHz • SF%u • %s kHz", a, r->spreading_factor, b);
+        break;
+    }
+    case MESHCORE_OPTIONS_CONTACTS: {
+        if (m == NULL) {
+            snprintf(out, size, "%s", "aucun module radio");
+            break;
+        }
+        const meshcore_autoadd_t *aa = meshcore_model_autoadd(m);
+        const char *mode = !aa->manual ? "tous" : (aa->config & MESHCORE_AUTOADD_ALL_TYPES) ? "choisis" : "aucun";
+        snprintf(out, size, "Ajout auto : %s • %u nœuds", mode, (unsigned int)meshcore_model_node_count(m));
+        break;
+    }
+    case MESHCORE_OPTIONS_NOTIFICATIONS:
+        snprintf(out, size, "%s", p->dnd ? "Ne pas déranger : actif" : "Bannière des nouveaux messages");
+        break;
+    case MESHCORE_OPTIONS_POSITION: {
+        const meshcore_basemap_t *bm = meshcore_map_current_basemap();
+        snprintf(out, size, "GPS %s • %s", meshcore_map_config()->gps_enabled ? "activé" : "coupé",
+                 bm != NULL ? bm->name : "aucun fond");
+        break;
+    }
+    case MESHCORE_OPTIONS_NETWORK: {
+        meshcore_wifi_t *wifi = meshcore_connectivity_wifi();
+        const meshcore_wifi_status_t *w = wifi ? meshcore_wifi_status(wifi) : NULL;
+        if (w == NULL)
+            snprintf(out, size, "%s", "module Wi-Fi absent");
+        else if (!w->enabled)
+            snprintf(out, size, "%s", "Wi-Fi coupé");
+        else if (w->link == MESHCORE_WIFI_LINK_CONNECTED)
+            snprintf(out, size, "%s • %s", w->ssid,
+                     w->internet == MESHCORE_INTERNET_OK ? "Internet OK" : "sans Internet");
+        else
+            snprintf(out, size, "%u réseau(x) connu(s)", (unsigned int)w->known_count);
+        break;
+    }
+    case MESHCORE_OPTIONS_CLOCK:
+        snprintf(out, size, "%s • %s", p->time_auto ? "Automatique" : "Manuelle",
+                 meshcore_prefs_timezone(p->timezone)->label);
+        break;
+    case MESHCORE_OPTIONS_STORAGE:
+        snprintf(out, size, "%s", meshcore_map_card_present() ? "microSD présente" : "aucune microSD");
+        break;
+    case MESHCORE_OPTIONS_SCREEN:
+        snprintf(out, size, "%s • %u %%", meshcore_prefs_theme_name(p->theme), p->backlight);
+        break;
+    case MESHCORE_OPTIONS_KEYBOARD:
+        snprintf(out, size, "%s • %s", meshcore_prefs_layout_name(p->layout), meshcore_prefs_language_name(p->language));
+        break;
+    case MESHCORE_OPTIONS_DIAGNOSTIC:
+        snprintf(out, size, "%s", "Mémoire, journaux");
+        break;
+    case MESHCORE_OPTIONS_ABOUT:
+        snprintf(out, size, "CORE5 %s", MESHCORE_CORE5_VERSION);
+        break;
+    default:
+        out[0] = '\0';
+        break;
+    }
+}
+
+static void refresh_landing(settings_t *s)
+{
+    char t[96];
+    for (unsigned int q = 0; q < QUICKS; ++q) {
+        bool on = quick_on(s, q, t, sizeof(t));
+        set_text(s->quick_state[q], t);
+        if (lv_obj_has_state(s->quick[q], LV_STATE_CHECKED) != on) {
+            lv_obj_set_state(s->quick[q], LV_STATE_CHECKED, on);
+            lv_obj_invalidate(s->quick[q]); /* its icon's colour */
+        }
+    }
+    lv_obj_set_state(s->quick[MESHCORE_QUICK_WIFI], LV_STATE_DISABLED, meshcore_connectivity_wifi() == NULL);
+    for (unsigned int c = 0; c < CATS; ++c) {
+        tile_text(s, c, t, sizeof(t));
+        set_text(s->tile_state[c], t);
+    }
+}
+
+static void quick_clicked(lv_event_t *e)
 {
     settings_t *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    meshcore_prefs_t p = *meshcore_device_prefs();
+    meshcore_map_config_t m = *meshcore_map_config();
+    if (t == s->quick[MESHCORE_QUICK_WIFI]) {
+        meshcore_wifi_t *wifi = meshcore_connectivity_wifi();
+        if (wifi != NULL)
+            meshcore_wifi_enable(wifi, !meshcore_wifi_status(wifi)->enabled);
+    } else if (t == s->quick[MESHCORE_QUICK_GPS]) {
+        m.gps_enabled = !m.gps_enabled;
+        meshcore_map_set_config(&m);
+    } else if (t == s->quick[MESHCORE_QUICK_NIGHT]) {
+        p.theme = p.theme == MESHCORE_THEME_NIGHT ? MESHCORE_THEME_VIOLET : MESHCORE_THEME_NIGHT;
+        meshcore_device_set_prefs(&p);
+    } else if (t == s->quick[MESHCORE_QUICK_DND]) {
+        p.dnd = !p.dnd;
+        meshcore_device_set_prefs(&p);
+    } else if (t == s->quick[MESHCORE_QUICK_OFFLINE]) {
+        m.offline_only = !m.offline_only;
+        meshcore_map_set_config(&m);
+    }
+    meshcore_settings_update(s->frame);
+}
+
+/* Icons, and a tile's colour bar along its top edge. */
+static void draw_quick(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    lv_obj_t *o = lv_event_get_current_target(e);
     lv_layer_t *layer = lv_event_get_layer(e);
-    lv_obj_t *head = lv_event_get_current_target(e);
     if (layer == NULL)
         return;
-    for (unsigned int i = 0; i < FAMILIES; ++i)
-        if (s->family_head[i] == head) {
+    for (unsigned int q = 0; q < QUICKS; ++q)
+        if (s->quick[q] == o) {
             lv_area_t a;
-            lv_obj_get_coords(head, &a);
-            meshcore_options_icon_draw(layer, (meshcore_options_icon_t)i, a.x1 + (s->compact ? 8 : 12),
-                                       (a.y1 + a.y2) / 2, s->compact ? 14 : 20, 2, 0xC99AFF);
+            lv_obj_get_coords(o, &a);
+            bool on = lv_obj_has_state(o, LV_STATE_CHECKED);
+            int32_t size = s->compact ? 20 : 26;
+            int32_t cx = s->compact ? (a.x1 + a.x2) / 2 : a.x1 + 10 + size / 2;
+            meshcore_options_icon_draw(layer, quicks[q].icon, cx, (a.y1 + a.y2) / 2, size, 2, on ? 0xF2ECFF : 0x8F84A3);
         }
 }
 
-/* One family: a distinct frame in the list, its title strip on top. The
- * families follow one another; the band over the list names the one being
- * read (0.6.3: one scrolling page instead of three tiles to choose from). */
-static lv_obj_t *family(settings_t *s, unsigned int index)
-{
-    bool c = s->compact;
-    lv_obj_t *f = lv_obj_create(s->frame);
-    if (f == NULL)
-        return NULL;
-    meshcore_ui_surface(f);
-    lv_obj_set_size(f, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(f, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(f, c ? 3 : 10, 0);
-    lv_obj_set_style_pad_all(f, c ? 4 : 10, 0);
-    lv_obj_set_style_pad_bottom(f, c ? 6 : 14, 0);
-    lv_obj_set_style_border_width(f, 1, 0);
-    lv_obj_set_style_border_color(f, lv_color_hex(0x4A3466), 0);
-    lv_obj_set_style_bg_color(f, lv_color_hex(0x0E0A16), 0);
-    lv_obj_set_style_bg_opa(f, LV_OPA_COVER, 0);
-    lv_obj_t *head = meshcore_ui_panel(f);
-    lv_obj_t *title = head ? text(head, family_titles[index], c ? meshcore_typography_micro() : meshcore_typography_mono(),
-                                  0xE6D6FF)
-                           : NULL;
-    lv_obj_t *summary = title ? text(head, family_summaries[index], meshcore_typography_micro(), 0x81758E) : NULL;
-    if (summary == NULL || lv_obj_add_event_cb(head, draw_family_head, LV_EVENT_DRAW_POST, s) == NULL)
-        return NULL;
-    s->family_head[index] = head;
-    lv_obj_set_size(head, lv_pct(100), c ? 24 : 36);
-    lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_left(head, c ? 20 : 32, 0);
-    lv_obj_set_style_pad_column(head, c ? 6 : 14, 0);
-    lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_width(head, 1, 0);
-    lv_obj_set_style_border_color(head, lv_color_hex(0x352344), 0);
-    lv_obj_set_style_text_letter_space(title, c ? 1 : 3, 0);
-    lv_label_set_long_mode(summary, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(summary, 1, lv_font_get_line_height(meshcore_typography_micro()));
-    lv_obj_set_flex_grow(summary, 1);
-    return f;
-}
-
-/* The band names a family (no scrolling). */
-static void band_follow(settings_t *s, unsigned int index)
-{
-    if (index >= FAMILIES || (index == s->shown && s->band_title != NULL &&
-                              strcmp(lv_label_get_text(s->band_title), family_titles[index]) == 0))
-        return;
-    s->shown = index;
-    lv_label_set_text_static(s->band_title, family_titles[index]);
-    lv_label_set_text(s->band_summary, family_summaries[index]); /* a copy: "…" needs one */
-    lv_obj_invalidate(s->band); /* the icon */
-}
-
-/* The family being read: the last one whose title strip has reached the top
- * of the list; at the very end of the list, the last family (it may be too
- * short to reach the top). */
-static unsigned int family_at_top(const settings_t *s)
-{
-    if (lv_obj_get_scroll_bottom(s->frame) <= 0 && lv_obj_get_scroll_y(s->frame) > 0)
-        return FAMILIES - 1;
-    int32_t top = lv_obj_get_scroll_y(s->frame) + (s->compact ? 12 : 24);
-    unsigned int at = 0;
-    for (unsigned int i = 0; i < FAMILIES; ++i)
-        if (lv_obj_get_y(s->family[i]) <= top)
-            at = i;
-    return at;
-}
-
-static void frame_scrolled(lv_event_t *e)
+static void draw_tile(lv_event_t *e)
 {
     settings_t *s = lv_event_get_user_data(e);
-    if (s->frame != NULL && lv_event_get_target(e) == s->frame)
-        band_follow(s, family_at_top(s));
+    lv_obj_t *o = lv_event_get_current_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (layer == NULL)
+        return;
+    for (unsigned int c = 0; c < CATS; ++c)
+        if (s->tile[c] == o) {
+            lv_area_t a;
+            lv_obj_get_coords(o, &a);
+            lv_draw_rect_dsc_t bar;
+            lv_draw_rect_dsc_init(&bar);
+            bar.bg_color = lv_color_hex(cats[c].hue);
+            bar.bg_opa = LV_OPA_COVER;
+            lv_area_t b = {a.x1 + 12, a.y1 + 1, a.x2 - 12, a.y1 + 3};
+            lv_draw_rect(layer, &bar, &b);
+            int32_t size = s->compact ? 22 : 32;
+            int32_t pad = s->compact ? 8 : 16;
+            meshcore_options_icon_draw(layer, cats[c].icon, a.x1 + pad + size / 2, a.y1 + pad + 4 + size / 2, size, 2,
+                                       cats[c].hue);
+        }
 }
 
-/* Brings a family's title strip to the top of the list (or as far as the
- * list goes). */
-static void show_family(settings_t *s, unsigned int index)
+static void show_page(settings_t *s, int category)
 {
-    if (index >= FAMILIES)
-        return;
-    meshcore_settings_dismiss(s->frame); /* no sheet stays open over another family */
-    lv_obj_update_layout(s->frame);
-    /* Its frame flush with the top edge of the list (the list's padding
-     * scrolled away too, so nothing of the family before shows); the first
-     * family: the top of the list. */
-    int32_t y = index == 0 ? 0 : lv_obj_get_y(s->family[index]) + lv_obj_get_style_pad_top(s->frame, LV_PART_MAIN);
-    int32_t most = lv_obj_get_scroll_y(s->frame) + lv_obj_get_scroll_bottom(s->frame);
-    lv_obj_scroll_to_y(s->frame, LV_CLAMP(0, y, LV_MAX(0, most)), LV_ANIM_OFF);
-    band_follow(s, index);
+    meshcore_settings_dismiss(s->frame); /* no sheet stays open over another page */
+    s->open = category;
+    lv_obj_set_hidden(s->landing, category >= 0);
+    lv_obj_set_hidden(s->page, category < 0);
+    for (int c = 0; c < CATS; ++c)
+        lv_obj_set_hidden(s->column[c], c != category);
+    if (category >= 0) {
+        set_text(s->page_title, cats[category].name);
+        set_text(s->page_summary, cats[category].summary);
+        lv_obj_scroll_to_y(s->column[category], 0, LV_ANIM_OFF);
+    }
     meshcore_settings_update(s->frame);
+}
+
+static void tile_clicked(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    for (int c = 0; c < CATS; ++c)
+        if (s->tile[c] == t)
+            show_page(s, c);
+}
+
+static void back_clicked(lv_event_t *e) { show_page(lv_event_get_user_data(e), -1); }
+
+static void tick(lv_timer_t *timer)
+{
+    settings_t *s = lv_timer_get_user_data(timer);
+    if (s->frame != NULL && s->open < 0 && lv_obj_is_visible(s->landing))
+        refresh_landing(s); /* the Wi-Fi link, the GPS... change on their own */
+}
+
+static lv_obj_t *card(settings_t *s, lv_obj_t *parent, lv_event_cb_t clicked, lv_event_cb_t draw)
+{
+    lv_obj_t *b = box(parent, true);
+    if (b == NULL || lv_obj_add_event_cb(b, clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(b, draw, LV_EVENT_DRAW_POST, s) == NULL)
+        return NULL;
+    lv_obj_set_style_radius(b, s->compact ? 8 : 14, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(0x2E2640), 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(0x7C4CE0), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x0D0B16), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0x1B1230), LV_STATE_PRESSED);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+    return b;
+}
+
+static lv_obj_t *wrap_label(lv_obj_t *parent, const lv_font_t *font, uint32_t colour, bool dots)
+{
+    lv_obj_t *l = text(parent, "", font, colour);
+    if (l != NULL) {
+        lv_obj_set_width(l, lv_pct(100));
+        lv_label_set_long_mode(l, dots ? LV_LABEL_LONG_MODE_DOTS : LV_LABEL_LONG_MODE_WRAP);
+    }
+    return l;
+}
+
+static bool build_landing(settings_t *s)
+{
+    bool c = s->compact;
+    s->landing = meshcore_ui_panel(s->frame);
+    s->quick_row = s->landing ? meshcore_ui_panel(s->landing) : NULL;
+    s->grid = s->quick_row ? meshcore_ui_panel(s->landing) : NULL;
+    if (s->grid == NULL)
+        return false;
+    lv_obj_set_size(s->landing, lv_pct(100), lv_pct(100));
+    lv_obj_set_flex_flow(s->landing, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s->landing, c ? 6 : 12, 0);
+    lv_obj_set_size(s->quick_row, lv_pct(100), c ? 44 : 66);
+    lv_obj_set_flex_flow(s->quick_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(s->quick_row, c ? 4 : 10, 0);
+    for (unsigned int q = 0; q < QUICKS; ++q) {
+        lv_obj_t *b = card(s, s->quick_row, quick_clicked, draw_quick);
+        if (b == NULL)
+            return false;
+        s->quick[q] = b;
+        lv_obj_set_height(b, lv_pct(100));
+        lv_obj_set_width(b, 1);
+        lv_obj_set_flex_grow(b, 1);
+        lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_left(b, c ? 2 : 46, 0);
+        lv_obj_set_style_pad_right(b, c ? 2 : 4, 0);
+        lv_obj_set_style_pad_row(b, 0, 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(0x22163C), LV_STATE_CHECKED);
+        lv_obj_set_style_border_color(b, lv_color_hex(0x7C4CE0), LV_STATE_CHECKED);
+        lv_obj_set_style_opa(b, 110, LV_STATE_DISABLED);
+        s->quick_name[q] = wrap_label(b, meshcore_typography_controls(), 0xF0E8FF, true);
+        s->quick_state[q] = wrap_label(b, meshcore_typography_micro(), 0xA99DBE, true);
+        if (s->quick_state[q] == NULL)
+            return false;
+        /* One line each, cut with "…" rather than wrapped. */
+        lv_obj_set_height(s->quick_name[q], lv_font_get_line_height(meshcore_typography_controls()));
+        lv_obj_set_height(s->quick_state[q], lv_font_get_line_height(meshcore_typography_micro()));
+        lv_label_set_text_static(s->quick_name[q], quicks[q].name);
+        lv_obj_set_hidden(s->quick_name[q], c); /* compact: the icon alone */
+        lv_obj_set_hidden(s->quick_state[q], c);
+    }
+    /* The tiles: 4 × 3 filling the rest; compact, 3 columns that scroll. */
+    static const int32_t cols4[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t rows3[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t cols3[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+    static const int32_t rows4[] = {84, 84, 84, 84, LV_GRID_TEMPLATE_LAST};
+    lv_obj_set_width(s->grid, lv_pct(100));
+    lv_obj_set_flex_grow(s->grid, 1);
+    lv_obj_set_layout(s->grid, LV_LAYOUT_GRID);
+    lv_obj_set_grid_dsc_array(s->grid, c ? cols3 : cols4, c ? rows4 : rows3);
+    lv_obj_set_style_pad_column(s->grid, c ? 4 : 12, 0);
+    lv_obj_set_style_pad_row(s->grid, c ? 4 : 12, 0);
+    if (c && !meshcore_ui_scroller(s->grid))
+        return false;
+    for (unsigned int i = 0; i < CATS; ++i) {
+        lv_obj_t *b = card(s, s->grid, tile_clicked, draw_tile);
+        if (b == NULL)
+            return false;
+        s->tile[i] = b;
+        unsigned int per_row = c ? 3 : 4;
+        lv_obj_set_grid_cell(b, LV_GRID_ALIGN_STRETCH, (int32_t)(i % per_row), 1, LV_GRID_ALIGN_STRETCH,
+                             (int32_t)(i / per_row), 1);
+        lv_obj_set_style_pad_all(b, c ? 6 : 16, 0);
+        lv_obj_set_style_pad_top(b, c ? 34 : 60, 0);
+        lv_obj_set_style_pad_row(b, c ? 0 : 4, 0);
+        s->tile_name[i] = wrap_label(b, c ? meshcore_typography_micro() : meshcore_typography_navigation(1280), 0xF2ECFF,
+                                     false); /* compact: on two lines */
+        s->tile_state[i] = wrap_label(b, c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xA99DBE, c);
+        if (s->tile_state[i] == NULL)
+            return false;
+        lv_label_set_text_static(s->tile_name[i], c ? cats[i].brief : cats[i].name);
+        lv_obj_set_hidden(s->tile_state[i], c);
+    }
+    return true;
+}
+
+static bool build_page(settings_t *s)
+{
+    bool c = s->compact;
+    s->page = meshcore_ui_panel(s->frame);
+    s->page_head = s->page ? meshcore_ui_panel(s->page) : NULL;
+    s->back = s->page_head ? button(s, s->page_head, c ? LV_SYMBOL_LEFT : LV_SYMBOL_LEFT " OPTIONS", false, back_clicked)
+                           : NULL;
+    s->page_title = s->back ? text(s->page_head, "", c ? meshcore_typography_controls() : meshcore_typography_section(),
+                                   0xF2ECFF)
+                            : NULL;
+    s->page_summary = s->page_title ? text(s->page_head, "", meshcore_typography_micro(), 0x8A82A0) : NULL;
+    if (s->page_summary == NULL)
+        return false;
+    lv_obj_set_size(s->page, lv_pct(100), lv_pct(100));
+    lv_obj_set_flex_flow(s->page, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s->page, c ? 4 : 10, 0);
+    lv_obj_set_size(s->page_head, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s->page_head, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(s->page_head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(s->page_head, c ? 6 : 16, 0);
+    lv_label_set_long_mode(s->page_title, LV_LABEL_LONG_MODE_DOTS);
+    if (c) { /* the title takes the room left by the back button */
+        lv_obj_set_width(s->page_title, 1);
+        lv_obj_set_flex_grow(s->page_title, 1);
+    }
+    lv_label_set_long_mode(s->page_summary, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_width(s->page_summary, 1);
+    lv_obj_set_flex_grow(s->page_summary, 1);
+    lv_obj_set_hidden(s->page_summary, c);
+    for (unsigned int i = 0; i < CATS; ++i) {
+        lv_obj_t *col = meshcore_ui_panel(s->page);
+        if (col == NULL || !meshcore_ui_scroller(col))
+            return false;
+        s->column[i] = col;
+        lv_obj_set_width(col, lv_pct(100));
+        lv_obj_set_flex_grow(col, 1);
+        lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(col, c ? 3 : 10, 0);
+        lv_obj_set_style_pad_right(col, c ? 6 : 14, 0); /* clear of the scroll bar */
+        lv_obj_set_hidden(col, true);
+    }
+    return true;
+}
+
+static void dnd_changed(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    meshcore_prefs_t p = *meshcore_device_prefs();
+    p.dnd = lv_obj_has_state(s->dnd, LV_STATE_CHECKED);
+    meshcore_device_set_prefs(&p);
+    meshcore_settings_update(s->frame);
+}
+
+/* Child i of holder, or NULL. */
+static lv_obj_t *child(lv_obj_t *holder, int32_t i)
+{
+    return holder != NULL && (uint32_t)i < lv_obj_get_child_count(holder) ? lv_obj_get_child(holder, i) : NULL;
+}
+
+static bool move(lv_obj_t *obj, lv_obj_t *to)
+{
+    if (obj == NULL || to == NULL)
+        return false;
+    lv_obj_set_parent(obj, to);
+    return true;
+}
+
+/* A section title (its first child, a label) said otherwise. */
+static void retitle(lv_obj_t *sec, const char *title)
+{
+    lv_obj_t *l = child(sec, 0);
+    if (l != NULL && lv_obj_check_type(l, &lv_label_class))
+        lv_label_set_text(l, title);
+}
+
+/* The parts, built as before, then their sections spread over the pages. */
+static bool build_parts(settings_t *s)
+{
+    bool c = s->compact;
+    const lv_font_t *small = c ? meshcore_typography_micro() : meshcore_typography_mono();
+    lv_obj_t **col = s->column;
+    /* Profil et annonces */
+    if (!build_identity(s, col[MESHCORE_OPTIONS_PROFILE], small))
+        return false;
+    /* Radio LoRa, Contacts: one holder, its Contacts section moved. */
+    s->mesh = meshcore_mesh_settings_create(col[MESHCORE_OPTIONS_RADIO], s->workspace, c);
+    if (s->mesh == NULL || !move(child(s->mesh, 1), col[MESHCORE_OPTIONS_CONTACTS]))
+        return false;
+    /* Notifications */
+    lv_obj_t *sec = meshcore_form_section(col[MESHCORE_OPTIONS_NOTIFICATIONS], "Messages reçus", c);
+    if (sec == NULL || (s->dnd = meshcore_form_switch(sec, "Ne pas déranger", c, dnd_changed, s)) == NULL ||
+        meshcore_form_text(sec, "Plus de bannière à l’arrivée d’un message : ils t’attendent, non lus, dans Messages.",
+                           true, 0x81758E, true, c) == NULL)
+        return false;
+    /* Position et carte: GPS first, then the map. */
+    if ((s->map = meshcore_map_settings_create(col[MESHCORE_OPTIONS_POSITION], s->workspace)) == NULL ||
+        (s->gps = meshcore_map_settings_gps(s->map, col[MESHCORE_OPTIONS_POSITION])) == NULL)
+        return false;
+    lv_obj_move_to_index(s->gps, 0);
+    /* Wi-Fi; Bluetooth hidden: no driver on the Tab5 yet. */
+    if ((s->wifi = meshcore_wifi_settings_create(col[MESHCORE_OPTIONS_NETWORK], s->workspace)) == NULL ||
+        (s->bluetooth = meshcore_bluetooth_settings_create(col[MESHCORE_OPTIONS_NETWORK], c)) == NULL)
+        return false;
+    lv_obj_set_hidden(s->bluetooth, true);
+    /* Écran, Clavier et langue, Date et heure: the display holder's
+     * sections (Thème, Son, Clavier, Langue, Horloge, Affichage, Veille). */
+    if ((s->display = meshcore_display_settings_create(col[MESHCORE_OPTIONS_SCREEN], c)) == NULL)
+        return false;
+    lv_obj_t *theme = child(s->display, 0), *sound = child(s->display, 1), *layout = child(s->display, 2),
+             *language = child(s->display, 3), *clock = child(s->display, 4);
+    if (theme == NULL || !move(layout, col[MESHCORE_OPTIONS_KEYBOARD]) || !move(language, col[MESHCORE_OPTIONS_KEYBOARD]) ||
+        !move(clock, col[MESHCORE_OPTIONS_CLOCK]) || sound == NULL)
+        return false;
+    lv_obj_set_hidden(sound, true); /* no audio driver on the Tab5 yet */
+    /* Stockage, Diagnostic: the tools holder's sections (Outils, Sauvegardes,
+     * Données de la microSD, Journaux); the reset goes to a danger zone. */
+    if ((s->tools = meshcore_tools_settings_create(col[MESHCORE_OPTIONS_STORAGE], c)) == NULL)
+        return false;
+    lv_obj_t *tools = child(s->tools, 0), *logs = child(s->tools, 3);
+    meshcore_device_settings_snapshot_t ds;
+    if (!meshcore_device_settings_snapshot(s->tools, &ds) || ds.reset == NULL || !move(tools, col[MESHCORE_OPTIONS_DIAGNOSTIC]) ||
+        !move(logs, col[MESHCORE_OPTIONS_DIAGNOSTIC]))
+        return false;
+    retitle(tools, "Appareil");
+    lv_obj_t *danger = meshcore_form_section(col[MESHCORE_OPTIONS_STORAGE], "Zone de danger", c);
+    if (danger == NULL || !move(lv_obj_get_parent(ds.reset), danger) ||
+        meshcore_form_text(danger, "Remet tous les réglages de CORE5 à zéro. Les messages, les contacts de la radio et "
+                                   "les données de la microSD restent.",
+                           true, 0x81758E, true, c) == NULL)
+        return false;
+    retitle(danger, "Zone de danger");
+    /* Mise à jour et à propos: the version only; the check comes with
+     * updates over the Internet. */
+    if ((s->update = meshcore_update_settings_create(col[MESHCORE_OPTIONS_ABOUT], c)) == NULL)
+        return false;
+    lv_obj_t *usec = child(s->update, 0);
+    for (int32_t i = 2; usec != NULL && i < (int32_t)lv_obj_get_child_count(usec); ++i)
+        lv_obj_set_hidden(lv_obj_get_child(usec, i), true);
+    retitle(usec, "Version");
+    if (meshcore_form_text(usec, "Mise à jour : par USB pour l’instant (paquet de flash). La mise à jour par Internet, "
+                                 "avec signature vérifiée, arrive avec une prochaine version.",
+                           true, 0x81758E, true, c) == NULL)
+        return false;
+    return true;
 }
 
 static void workspace_deleted(lv_event_t *e)
@@ -535,6 +915,8 @@ static void workspace_deleted(lv_event_t *e)
     if (lv_event_get_target(e) != lv_event_get_current_target(e))
         return;
     settings_t *s = lv_event_get_user_data(e);
+    if (s->timer != NULL)
+        lv_timer_delete(s->timer);
     if (s->frame != NULL)
         lv_obj_set_user_data(s->frame, NULL);
     lv_free(s);
@@ -552,52 +934,24 @@ lv_obj_t *meshcore_settings_create(lv_obj_t *workspace)
     }
     s->workspace = workspace;
     s->compact = meshcore_ui_compact(workspace);
-    const lv_font_t *small = s->compact ? meshcore_typography_micro() : meshcore_typography_mono();
-    /* The band stays put over the list, which scrolls under it, and names
-     * the family being read. */
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(body, s->compact ? 2 : 6, 0);
-    if (!build_band(s, body))
-        goto fail;
+    s->open = -1;
     s->frame = meshcore_ui_panel(body);
     if (s->frame == NULL)
         goto fail;
     lv_obj_set_user_data(s->frame, s);
-    lv_obj_set_width(s->frame, lv_pct(100));
-    lv_obj_set_flex_grow(s->frame, 1);
-    lv_obj_set_style_pad_all(s->frame, s->compact ? 4 : 12, 0);
-    lv_obj_set_style_pad_row(s->frame, s->compact ? 3 : 10, 0);
-    lv_obj_set_flex_flow(s->frame, LV_FLEX_FLOW_COLUMN);
-    bool c = s->compact;
-    for (unsigned int i = 0; i < FAMILIES; ++i)
-        if ((s->family[i] = family(s, i)) == NULL)
-            goto fail;
-    if (!meshcore_ui_scroller(s->frame) ||
-        /* Affichage et verrouillage */
-        (s->display = meshcore_display_settings_create(s->family[0], c)) == NULL ||
-        /* Système */
-        !build_identity(s, s->family[1], small) ||
-        (s->mesh = meshcore_mesh_settings_create(s->family[1], workspace, c)) == NULL ||
-        (s->wifi = meshcore_wifi_settings_create(s->family[1], workspace)) == NULL ||
-        (s->bluetooth = meshcore_bluetooth_settings_create(s->family[1], c)) == NULL ||
-        (s->map = meshcore_map_settings_create(s->family[1], workspace)) == NULL ||
-        (s->gps = meshcore_map_settings_gps(s->map, s->family[1])) == NULL ||
-        (s->tools = meshcore_tools_settings_create(s->family[1], c)) == NULL ||
-        /* Mise à jour */
-        (s->update = meshcore_update_settings_create(s->family[2], c)) == NULL || !build_sheet(s))
+    lv_obj_set_size(s->frame, lv_pct(100), lv_pct(100));
+    if (!build_landing(s) || !build_page(s) || !build_parts(s) || !build_sheet(s) ||
+        (s->timer = lv_timer_create(tick, REFRESH_MS, s)) == NULL)
         goto fail;
-    /* GPS right after Bluetooth, the map section after it. */
-    lv_obj_move_to_index(s->gps, lv_obj_get_index(s->bluetooth) + 1);
-    if (lv_obj_add_event_cb(s->frame, frame_scrolled, LV_EVENT_SCROLL, s) == NULL)
-        goto fail;
-    /* No family tiles: the room goes to the list. */
-    meshcore_workspace_set_cardless(workspace, true);
-    s->shown = FAMILIES; /* none yet: band_follow() writes the first */
-    band_follow(s, 0);
-    meshcore_settings_update(s->frame);
+    /* The whole page for the settings: no header, no cards (0.7.0). */
+    meshcore_workspace_set_headless(workspace, true);
+    show_page(s, -1);
     return s->frame;
 fail:
     LV_LOG_ERROR("Cannot assemble the Options screen");
+    if (s->timer != NULL)
+        lv_timer_delete(s->timer);
+    s->timer = NULL;
     if (s->scrim != NULL)
         lv_obj_delete(s->scrim);
     s->scrim = NULL;
@@ -628,8 +982,7 @@ void meshcore_settings_update(lv_obj_t *settings)
     if (s == NULL)
         return;
     const char *name = s->model ? meshcore_model_self_name(s->model) : "";
-    if (strcmp(lv_label_get_text(s->name), name[0] ? name : "—") != 0)
-        lv_label_set_text(s->name, name[0] ? name : "—");
+    set_text(s->name, name[0] ? name : "—");
     if (s->waiting && s->model != NULL) {
         meshcore_action_state_t st = meshcore_model_name_state(s->model);
         if (st == MESHCORE_ACTION_IDLE) {
@@ -650,23 +1003,45 @@ void meshcore_settings_update(lv_obj_t *settings)
                        : s->renamed     ? "Nom enregistré : les autres le verront à ta prochaine annonce."
                        : advert_busy    ? "Annonce en cours…"
                                         : "Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME).";
-    if (strcmp(lv_label_get_text(s->note), note) != 0)
-        lv_label_set_text(s->note, note);
+    set_text(s->note, note);
     const uint8_t *key = s->model ? meshcore_model_self_key(s->model) : NULL;
-    char text[96] = "Clé publique : inconnue (aucun module radio).";
+    char t[96] = "Clé publique : inconnue (aucun module radio).";
     if (key != NULL)
-        snprintf(text, sizeof(text), "Clé publique : %02X%02X%02X%02X%02X%02X%02X%02X… (partagée par le QR de Contacts)",
-                 key[0], key[1], key[2], key[3], key[4], key[5], key[6], key[7]);
-    if (strcmp(lv_label_get_text(s->key), text) != 0)
-        lv_label_set_text(s->key, text);
+        snprintf(t, sizeof(t), "Clé publique : %02X%02X%02X%02X%02X%02X%02X%02X… (partagée par le QR de Contacts)", key[0],
+                 key[1], key[2], key[3], key[4], key[5], key[6], key[7]);
+    set_text(s->key, t);
+    lv_obj_set_state(s->dnd, LV_STATE_CHECKED, meshcore_device_prefs()->dnd);
     refresh_sheet(s);
-    meshcore_map_settings_update(s->map);
-    meshcore_wifi_settings_update(s->wifi);
-    meshcore_mesh_settings_update(s->mesh);
-    meshcore_device_settings_update(s->display);
-    meshcore_device_settings_update(s->bluetooth);
-    meshcore_device_settings_update(s->tools);
-    meshcore_device_settings_update(s->update);
+    if (s->open < 0) { /* the tiles: their states */
+        refresh_landing(s);
+        return;
+    }
+    switch (s->open) { /* the page shown, and the parts on it */
+    case MESHCORE_OPTIONS_RADIO:
+    case MESHCORE_OPTIONS_CONTACTS:
+        meshcore_mesh_settings_update(s->mesh);
+        break;
+    case MESHCORE_OPTIONS_POSITION:
+        meshcore_map_settings_update(s->map);
+        break;
+    case MESHCORE_OPTIONS_NETWORK:
+        meshcore_wifi_settings_update(s->wifi);
+        break;
+    case MESHCORE_OPTIONS_CLOCK:
+    case MESHCORE_OPTIONS_SCREEN:
+    case MESHCORE_OPTIONS_KEYBOARD:
+        meshcore_device_settings_update(s->display);
+        break;
+    case MESHCORE_OPTIONS_STORAGE:
+    case MESHCORE_OPTIONS_DIAGNOSTIC:
+        meshcore_device_settings_update(s->tools);
+        break;
+    case MESHCORE_OPTIONS_ABOUT:
+        meshcore_device_settings_update(s->update);
+        break;
+    default:
+        break;
+    }
 }
 
 void meshcore_settings_dismiss(lv_obj_t *settings)
@@ -686,13 +1061,19 @@ lv_obj_t *meshcore_settings_wifi(lv_obj_t *settings)
     return s ? s->wifi : NULL;
 }
 
-bool meshcore_settings_show_family(lv_obj_t *settings, unsigned int index)
+bool meshcore_settings_open(lv_obj_t *settings, int category)
 {
     settings_t *s = state(settings);
-    if (s == NULL || index >= FAMILIES)
+    if (s == NULL || category < -1 || category >= CATS)
         return false;
-    show_family(s, index);
+    show_page(s, category);
     return true;
+}
+
+int meshcore_settings_opened(lv_obj_t *settings)
+{
+    settings_t *s = state(settings);
+    return s ? s->open : -1;
 }
 
 lv_obj_t *meshcore_settings_part(lv_obj_t *settings, meshcore_settings_part_t part)
@@ -741,11 +1122,22 @@ bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t
     out->save = s->save;
     out->cancel = s->cancel;
     out->advertise = s->advertise;
-    out->family = s->shown;
-    out->band = s->band;
-    snprintf(out->band_title, sizeof(out->band_title), "%s", lv_label_get_text(s->band_title));
-    snprintf(out->band_summary, sizeof(out->band_summary), "%s", lv_label_get_text(s->band_summary));
-    for (unsigned int i = 0; i < FAMILIES; ++i)
-        out->families[i] = s->family[i];
+    out->open = s->open;
+    out->landing = s->landing;
+    out->page = s->page;
+    out->back = s->back;
+    out->dnd = s->dnd;
+    for (unsigned int c = 0; c < CATS; ++c) {
+        out->tiles[c] = s->tile[c];
+        out->columns[c] = s->column[c];
+        snprintf(out->tile_name[c], sizeof(out->tile_name[c]), "%s", lv_label_get_text(s->tile_name[c]));
+        snprintf(out->tile_state[c], sizeof(out->tile_state[c]), "%s", lv_label_get_text(s->tile_state[c]));
+    }
+    for (unsigned int q = 0; q < QUICKS; ++q) {
+        out->quick[q] = s->quick[q];
+        out->quick_on[q] = lv_obj_has_state(s->quick[q], LV_STATE_CHECKED);
+        snprintf(out->quick_state[q], sizeof(out->quick_state[q]), "%s", lv_label_get_text(s->quick_state[q]));
+    }
+    snprintf(out->page_title, sizeof(out->page_title), "%s", s->open >= 0 ? lv_label_get_text(s->page_title) : "");
     return true;
 }

@@ -321,7 +321,7 @@ static void time_hook(bool automatic, const char *zone, int hour, int minute)
 
 static void test_display(bool compact)
 {
-    CHECK(meshcore_settings_show_family(settings, 0));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
     lv_obj_t *holder = part(MESHCORE_SETTINGS_DISPLAY);
     meshcore_device_settings_snapshot_t d;
     meshcore_device_snapshot_t dev;
@@ -391,7 +391,8 @@ static void test_display(bool compact)
     meshcore_statusbar_clock_text(&st, clock);
     CHECK(p->clock_24h && strcmp(clock, "00:27") == 0);
 
-    /* Time zone, automatic time, a time set by hand. */
+    /* Time zone, automatic time, a time set by hand: on Date et heure. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_CLOCK));
     meshcore_device_set_time_hook(time_hook);
     unsigned int zone = p->timezone;
     char before[64];
@@ -414,6 +415,7 @@ static void test_display(bool compact)
     CHECK(p->time_auto && !shown(d.hour_more) && time_seen.automatic);
     meshcore_device_set_time_hook(NULL);
 
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
     /* Sleep after 30 s, lock after 1 min of no touch. */
     CHECK(p->sleep_s == 0 && p->lock_s == 0 && lv_obj_has_state(d.sleep_less, LV_STATE_DISABLED));
     click(d.sleep_more);
@@ -460,7 +462,7 @@ static void test_display(bool compact)
 
 static void test_mesh(void)
 {
-    CHECK(meshcore_settings_show_family(settings, 1));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_RADIO));
     lv_obj_t *mesh = part(MESHCORE_SETTINGS_MESH);
     meshcore_mesh_settings_snapshot_t m;
     meshcore_settings_update(settings);
@@ -532,6 +534,7 @@ static void test_mesh(void)
     run(MESHCORE_SIM_RADIO_MS + 200);
 
     /* Auto-add: TOUS / CHOISIS (types) / AUCUN, hops, overwrite. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_CONTACTS)); /* its own page since 0.7.0 */
     click(m.mode[2]);
     const meshcore_autoadd_t *a = meshcore_model_autoadd(&model);
     CHECK(a->manual && (a->config & MESHCORE_AUTOADD_ALL_TYPES) == 0);
@@ -593,8 +596,12 @@ static void test_mesh(void)
 
 static void test_bluetooth(void)
 {
-    CHECK(meshcore_settings_show_family(settings, 1));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_NETWORK));
     lv_obj_t *holder = part(MESHCORE_SETTINGS_BLUETOOTH);
+    /* 0.7.0: hidden in Options until the Tab5 has a Bluetooth driver; its
+     * logic is still checked here, shown for the test. */
+    CHECK(lv_obj_is_hidden(holder));
+    lv_obj_set_hidden(holder, false);
     into_view(holder);
     meshcore_device_settings_snapshot_t b;
     meshcore_bt_t *bt = meshcore_device_bt();
@@ -641,6 +648,7 @@ static void test_bluetooth(void)
     CHECK(bt->paired_count == 0 && meshcore_device_settings_snapshot(holder, &b) && b.bt_paired_rows == 0);
     flip(b.bt);
     CHECK(!bt->enabled && meshcore_device_settings_snapshot(holder, &b) && b.bt_found_rows == 0);
+    lv_obj_set_hidden(holder, true); /* as Options keeps it */
 }
 
 /* ---- Système: tools ------------------------------------------------------------------------ */
@@ -660,7 +668,7 @@ static bool secrets_recover(meshcore_card_secrets_t *out)
 
 static void test_tools(void)
 {
-    CHECK(meshcore_settings_show_family(settings, 1));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_STORAGE));
     lv_obj_t *holder = part(MESHCORE_SETTINGS_TOOLS);
     meshcore_device_settings_snapshot_t t;
     char path[256];
@@ -774,7 +782,7 @@ static void feed(const char *body)
 
 static void test_gps(void)
 {
-    CHECK(meshcore_settings_show_family(settings, 1));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_POSITION));
     lv_obj_t *section = meshcore_settings_map(settings);
     meshcore_map_settings_snapshot_t ms;
     meshcore_map_position_t pos;
@@ -822,7 +830,7 @@ static void test_gps(void)
 
 static void test_update(void)
 {
-    CHECK(meshcore_settings_show_family(settings, 2));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_ABOUT));
     lv_obj_t *holder = part(MESHCORE_SETTINGS_UPDATE);
     lv_obj_update_layout(nav);
     meshcore_device_settings_snapshot_t u;
@@ -868,8 +876,8 @@ static void test_screen(int32_t width, int32_t height)
     test_gps();
     test_update();
     lv_obj_update_layout(nav);
-    for (unsigned int f = 0; f < 3; ++f) { /* every family fits, whatever was changed */
-        CHECK(meshcore_settings_show_family(settings, f));
+    for (int f = -1; f < MESHCORE_OPTIONS_CATEGORIES; ++f) { /* every page fits, whatever was changed */
+        CHECK(meshcore_settings_open(settings, f));
         lv_obj_update_layout(nav);
         check_tree(settings);
     }

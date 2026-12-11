@@ -15,6 +15,7 @@
 #include "app/meshcore_sim.h"
 #include "ui/meshcore_clipboard.h"
 #include "ui/meshcore_contacts.h"
+#include "ui/meshcore_device.h"
 #include "ui/meshcore_field.h"
 #include "ui/meshcore_input.h"
 #include "ui/meshcore_map.h"
@@ -353,10 +354,39 @@ static void check_page_shown(unsigned int tab)
     CHECK(p.y1 == content.y1 && p.x1 == content.x1);
 }
 
+/* A pressable object shown in the upper half of area, inside root, or NULL. */
+static lv_obj_t *button_in(lv_obj_t *root, const lv_area_t *area)
+{
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *c = lv_obj_get_child(root, (int32_t)i);
+        if (lv_obj_is_hidden(c))
+            continue;
+        if (lv_obj_is_clickable(c) && !lv_obj_is_scrollable(c) && !lv_obj_has_state(c, LV_STATE_DISABLED)) {
+            lv_point_t p = centre(c);
+            if (p.y > area->y1 + 10 && p.y < (area->y1 + area->y2) / 2 && p.x > area->x1 && p.x < area->x2 - 20)
+                return c;
+        }
+        lv_obj_t *found = button_in(c, area);
+        if (found != NULL)
+            return found;
+    }
+    return NULL;
+}
+
 static void test_wheel_and_drag(void)
 {
     select_tab(MESHCORE_TAB_SETTINGS);
     check_page_shown(MESHCORE_TAB_SETTINGS);
+    /* Every page of Options fits the screen since 0.7.0; Stockage, made
+     * longer than the screen, for the scrolling. */
+    lv_obj_t *settings = meshcore_navigation_get_settings(nav);
+    meshcore_settings_snapshot_t os;
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_STORAGE) && meshcore_settings_snapshot(settings, &os));
+    lv_obj_t *filler = lv_obj_create(os.columns[MESHCORE_OPTIONS_STORAGE]);
+    lv_obj_remove_style_all(filler);
+    lv_obj_set_clickable(filler, false);
+    lv_obj_set_size(filler, 10, 1400);
+    pump(2);
     lv_obj_t *frame = scroller(page(MESHCORE_TAB_SETTINGS));
     CHECK(frame != NULL);
     CHECK(lv_obj_is_clickable(frame));
@@ -404,17 +434,15 @@ static void test_wheel_and_drag(void)
     check_nav_still(MESHCORE_TAB_SETTINGS);
 
     /* A drag starting on a button scrolls and does not press it. */
-    meshcore_settings_snapshot_t snap;
-    CHECK(meshcore_settings_snapshot(meshcore_navigation_get_settings(nav), &snap));
-    CHECK(meshcore_settings_show_family(meshcore_navigation_get_settings(nav), 1)); /* Système: its name row */
+    lv_obj_scroll_to_y(frame, 0, LV_ANIM_OFF);
     pump(2);
     int32_t y0 = lv_obj_get_scroll_y(frame);
-    lv_point_t on = centre(snap.edit);
-    CHECK(on.y > a.y1 && on.y < a.y2);
-    reachable(snap.edit);
+    lv_obj_t *btn = button_in(frame, &a);
+    CHECK(btn != NULL);
+    lv_point_t on = centre(btn);
+    reachable(btn);
     drag(on, (lv_point_t){on.x, on.y - h / 3});
     CHECK(lv_obj_get_scroll_y(frame) > y0);
-    CHECK(meshcore_settings_snapshot(meshcore_navigation_get_settings(nav), &snap) && !snap.editing);
     nothing_left_open();
 
     /* The rail: pressed near the bottom, the content follows; back up. */
@@ -437,12 +465,18 @@ static void test_wheel_and_drag(void)
     pump(3);
     CHECK(!meshcore_ui_rail_dragging());
     nothing_left_open();
+    lv_obj_delete(filler);
+    CHECK(meshcore_settings_open(settings, -1));
 }
 
 /* Brings obj into its scroller with the wheel, as a user would. */
 static void wheel_to(lv_obj_t *frame, lv_obj_t *obj)
 {
     lv_area_t a, o;
+    if (frame == NULL) { /* the page fits the screen: obj on it, no wheel */
+        CHECK(lv_obj_is_visible(obj));
+        return;
+    }
     for (int guard = 0; guard < 80; ++guard) {
         lv_obj_get_coords(frame, &a);
         lv_obj_get_coords(obj, &o);
@@ -470,6 +504,8 @@ static lv_point_t beside(lv_obj_t *root, lv_obj_t *panel)
 static void test_map_sheet(void)
 {
     select_tab(MESHCORE_TAB_SETTINGS);
+    CHECK(meshcore_settings_open(meshcore_navigation_get_settings(nav), MESHCORE_OPTIONS_POSITION));
+    pump(2);
     lv_obj_t *frame = scroller(page(MESHCORE_TAB_SETTINGS));
     lv_obj_t *section = meshcore_settings_map(meshcore_navigation_get_settings(nav));
     meshcore_map_settings_snapshot_t ms;
@@ -749,10 +785,9 @@ static void test_fields(void)
     /* Ordinary field: the node name. */
     select_tab(MESHCORE_TAB_SETTINGS);
     lv_obj_t *settings = meshcore_navigation_get_settings(nav);
-    lv_obj_t *frame = scroller(page(MESHCORE_TAB_SETTINGS));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_PROFILE)); /* the name row */
     meshcore_settings_snapshot_t ns;
     CHECK(meshcore_settings_snapshot(settings, &ns));
-    CHECK(frame != NULL && meshcore_settings_show_family(settings, 1)); /* Système: the name row */
     pump(2);
     click(ns.edit);
     CHECK(meshcore_settings_snapshot(settings, &ns) && ns.editing);
@@ -828,6 +863,9 @@ static void test_fields(void)
     const char *secret = "6dc7fb95a3b246cfa0f3bcef5ce9ed9a";
     lv_obj_t *section = meshcore_settings_map(settings);
     meshcore_map_settings_snapshot_t ms;
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_POSITION));
+    pump(2);
+    lv_obj_t *frame = scroller(page(MESHCORE_TAB_SETTINGS));
     CHECK(meshcore_map_settings_snapshot(section, &ms));
     wheel_to(frame, ms.configure);
     click(ms.configure);
@@ -975,56 +1013,73 @@ static void test_rapid_changes(void)
     CHECK(lv_mem_test() == LV_RESULT_OK);
 }
 
-/* Options: one scrolling list, no family tiles. The three families follow
- * one another, each in its own frame; the band names the one being read,
- * whether reached by scrolling or by meshcore_settings_show_family(). The
- * tests after this one work in Système. */
-static void test_families(void)
+/* Options (0.7.0): quick settings and twelve tiles, no header; a tile opens
+ * its page, ‹ OPTIONS comes back. The tests after this one open the page
+ * they need. */
+static void test_tiles(void)
 {
     select_tab(MESHCORE_TAB_SETTINGS);
     lv_obj_t *settings = meshcore_navigation_get_settings(nav);
     lv_obj_t *ws = page(MESHCORE_TAB_SETTINGS);
-    static const char *const titles[] = {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"};
     meshcore_settings_snapshot_t snap;
-    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 0);
-    for (unsigned int c = 0; c < 3; ++c) /* no tiles to choose from */
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.open == -1 && meshcore_settings_opened(settings) == -1);
+    for (unsigned int c = 0; c < 3; ++c) /* no workspace cards */
         CHECK(meshcore_workspace_card(ws, c) == NULL || lv_obj_is_hidden(meshcore_workspace_card(ws, c)));
-    for (unsigned int f = 0; f < 3; ++f) /* all there, one after the other */
-        CHECK(!lv_obj_is_hidden(snap.families[f]));
+    CHECK(!lv_obj_is_hidden(snap.landing) && lv_obj_is_hidden(snap.page));
     lv_obj_update_layout(nav);
-    CHECK(lv_obj_get_y(snap.families[0]) < lv_obj_get_y(snap.families[1]) &&
-          lv_obj_get_y(snap.families[1]) < lv_obj_get_y(snap.families[2]));
-    lv_obj_t *frame = settings;
-    CHECK(lv_obj_get_scroll_bottom(frame) > 0); /* longer than the screen: it scrolls */
-    /* Scrolling: the band follows. */
-    lv_obj_scroll_to_y(frame, lv_obj_get_y(snap.families[1]), LV_ANIM_OFF);
-    pump(2);
-    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 1 && strcmp(snap.band_title, titles[1]) == 0);
-    lv_obj_scroll_to_y(frame, lv_obj_get_scroll_y(frame) + lv_obj_get_scroll_bottom(frame), LV_ANIM_OFF);
-    pump(2);
-    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 2 && strcmp(snap.band_title, titles[2]) == 0);
-    lv_obj_scroll_to_y(frame, 0, LV_ANIM_OFF);
-    pump(2);
-    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 0 && strcmp(snap.band_title, titles[0]) == 0);
-    /* Jumping: the family's title comes to the top (the last as far as it goes). */
-    static const unsigned int order[] = {1, 2, 0, 2, 1};
-    for (unsigned int i = 0; i < sizeof(order) / sizeof(order[0]); ++i) {
-        CHECK(meshcore_settings_show_family(settings, order[i]));
-        pump(4);
-        CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == order[i]);
-        CHECK(strcmp(snap.band_title, titles[order[i]]) == 0 && snap.band_summary[0] != '\0');
-        CHECK(!lv_obj_is_hidden(snap.band));
-        /* Its title at the top of the list, or the list at its end. */
-        int32_t at = order[i] == 0 ? 0 : lv_obj_get_y(snap.families[order[i]]) + lv_obj_get_style_pad_top(frame, LV_PART_MAIN);
-        CHECK(lv_obj_get_scroll_y(frame) == LV_MAX(0, at) || (order[i] == 2 && lv_obj_get_scroll_bottom(frame) <= 0));
+    lv_area_t w, t;
+    lv_obj_get_coords(ws, &w);
+    for (unsigned int q = 0; q < MESHCORE_QUICK_COUNT; ++q) {
+        CHECK(snap.quick[q] != NULL && snap.quick_state[q][0] != '\0');
+        lv_obj_get_coords(snap.quick[q], &t);
+        CHECK(t.x1 >= w.x1 && t.x2 <= w.x2 && t.y1 >= w.y1 && t.y2 <= w.y2);
+    }
+    for (unsigned int c = 0; c < MESHCORE_OPTIONS_CATEGORIES; ++c) {
+        CHECK(snap.tiles[c] != NULL && snap.tile_name[c][0] != '\0' && snap.tile_state[c][0] != '\0');
+        lv_obj_get_coords(snap.tiles[c], &t);
+        CHECK(t.x1 >= w.x1 && t.x2 <= w.x2 && lv_area_get_width(&t) >= lv_area_get_width(&w) / 5);
+    }
+    /* Every tile opens its page, the back button the tiles again. */
+    for (int c = 0; c < MESHCORE_OPTIONS_CATEGORIES; ++c) {
+        CHECK(meshcore_settings_snapshot(settings, &snap));
+        lv_obj_scroll_to_view_recursive(snap.tiles[c], LV_ANIM_OFF);
+        pump(2);
+        click(snap.tiles[c]);
+        CHECK(meshcore_settings_snapshot(settings, &snap) && snap.open == c);
+        CHECK(lv_obj_is_hidden(snap.landing) && !lv_obj_is_hidden(snap.page) && !lv_obj_is_hidden(snap.columns[c]));
+        CHECK(snap.page_title[0] != '\0' && (strcmp(snap.page_title, snap.tile_name[c]) == 0 || lv_obj_get_width(nav) < 640));
+        for (int o = 0; o < MESHCORE_OPTIONS_CATEGORIES; ++o)
+            CHECK(o == c || lv_obj_is_hidden(snap.columns[o]));
+        CHECK(lv_obj_get_child_count(snap.columns[c]) > 0);
         check_page_shown(MESHCORE_TAB_SETTINGS);
         check_nav_still(MESHCORE_TAB_SETTINGS);
+        click(snap.back);
+        CHECK(meshcore_settings_snapshot(settings, &snap) && snap.open == -1 && !lv_obj_is_hidden(snap.landing));
         nothing_left_open();
     }
-    /* Another tab and back: the place stays. */
+    /* Quick settings: Ne pas déranger and Vision nocturne flip and flip back. */
+    CHECK(meshcore_settings_snapshot(settings, &snap) && !snap.quick_on[MESHCORE_QUICK_DND]);
+    click(snap.quick[MESHCORE_QUICK_DND]);
+    CHECK(meshcore_device_prefs()->dnd && meshcore_settings_snapshot(settings, &snap) && snap.quick_on[MESHCORE_QUICK_DND]);
+    click(snap.quick[MESHCORE_QUICK_DND]);
+    CHECK(!meshcore_device_prefs()->dnd && meshcore_settings_snapshot(settings, &snap) && !snap.quick_on[MESHCORE_QUICK_DND]);
+    bool night = snap.quick_on[MESHCORE_QUICK_NIGHT];
+    click(snap.quick[MESHCORE_QUICK_NIGHT]);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.quick_on[MESHCORE_QUICK_NIGHT] != night);
+    click(snap.quick[MESHCORE_QUICK_NIGHT]);
+    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.quick_on[MESHCORE_QUICK_NIGHT] == night);
+    bool offline = snap.quick_on[MESHCORE_QUICK_OFFLINE];
+    click(snap.quick[MESHCORE_QUICK_OFFLINE]);
+    CHECK(meshcore_map_config()->offline_only != offline);
+    click(snap.quick[MESHCORE_QUICK_OFFLINE]);
+    CHECK(meshcore_map_config()->offline_only == offline);
+    /* Another tab and back: the page stays. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_RADIO));
     select_tab(MESHCORE_TAB_HOME);
     select_tab(MESHCORE_TAB_SETTINGS);
-    CHECK(meshcore_settings_snapshot(settings, &snap) && snap.family == 1);
+    CHECK(meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
+    CHECK(!meshcore_settings_open(settings, MESHCORE_OPTIONS_CATEGORIES) && !meshcore_settings_open(settings, -2));
+    CHECK(meshcore_settings_open(settings, -1));
 }
 
 static void test_every_page(void)
@@ -1180,11 +1235,11 @@ static void test_map_touch(void)
     select_tab(MESHCORE_TAB_HOME);
     CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open);
     nothing_left_open();
-    /* Pasted into Options > Système > GPS as the fixed position, with Ctrl+V:
-     * the section is on the page itself, no sheet opens. */
+    /* Pasted into Options > Position et carte > GPS as the fixed position,
+     * with Ctrl+V: the section is on the page itself, no sheet opens. */
     select_tab(MESHCORE_TAB_SETTINGS);
     lv_obj_t *settings = meshcore_navigation_get_settings(nav);
-    CHECK(meshcore_settings_show_family(settings, 1));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_POSITION));
     lv_obj_t *section = meshcore_settings_map(settings);
     meshcore_map_settings_snapshot_t ms;
     CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.open);
@@ -1261,7 +1316,7 @@ int main(int argc, char **argv)
     check_page_shown(MESHCORE_TAB_HOME);
 
     test_every_page();
-    test_families();
+    test_tiles();
     test_fields();
     test_wheel_and_drag();
     test_map_sheet();

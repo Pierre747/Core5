@@ -1,16 +1,29 @@
 #ifndef MESHCORE_OPTIONS_ICONS_H
 #define MESHCORE_OPTIONS_ICONS_H
-/* Icons of the three Options families, drawn as strokes like the
- * navigation icons (meshcore_chrome.c), at any size:
- * - Affichage et verrouillage: a screen on its stand, a padlock on it;
- * - Système: a gear;
- * - Mise à jour: a circular arrow around an arrow pointing down. */
+/* Icons of Options, drawn as strokes like the navigation icons
+ * (meshcore_chrome.c), at any size. The first three are the former
+ * families' (screen and padlock, gear, circular arrow); since 0.7.0 one per
+ * category tile and one per quick setting. */
 #include "lvgl/lvgl.h"
 
 typedef enum {
     MESHCORE_OPTIONS_ICON_DISPLAY = 0,
     MESHCORE_OPTIONS_ICON_SYSTEM,
     MESHCORE_OPTIONS_ICON_UPDATE,
+    MESHCORE_OPTIONS_ICON_USER,      /* Profil et annonces */
+    MESHCORE_OPTIONS_ICON_TOWER,     /* Radio LoRa */
+    MESHCORE_OPTIONS_ICON_USERS,     /* Contacts */
+    MESHCORE_OPTIONS_ICON_BELL,      /* Notifications */
+    MESHCORE_OPTIONS_ICON_PIN,       /* Position et carte, GPS */
+    MESHCORE_OPTIONS_ICON_WIFI,      /* Wi-Fi */
+    MESHCORE_OPTIONS_ICON_CLOCK,     /* Date et heure */
+    MESHCORE_OPTIONS_ICON_CARD,      /* Stockage et sauvegardes */
+    MESHCORE_OPTIONS_ICON_SUN,       /* Écran et verrouillage */
+    MESHCORE_OPTIONS_ICON_KEYBOARD,  /* Clavier et langue */
+    MESHCORE_OPTIONS_ICON_PULSE,     /* Diagnostic */
+    MESHCORE_OPTIONS_ICON_MOON,      /* Vision nocturne */
+    MESHCORE_OPTIONS_ICON_BELL_OFF,  /* Ne pas déranger */
+    MESHCORE_OPTIONS_ICON_CLOUD_OFF, /* Hors ligne */
     MESHCORE_OPTIONS_ICON_COUNT
 } meshcore_options_icon_t;
 
