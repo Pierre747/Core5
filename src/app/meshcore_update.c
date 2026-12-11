@@ -238,7 +238,14 @@ meshcore_update_result_t meshcore_update_check_result(meshcore_update_check_t *c
         return r;
     pthread_mutex_lock(&c->lock);
     r = c->result;
+    bool done = !c->running;
     pthread_mutex_unlock(&c->lock);
+    /* Finished: reaped now (0.8.3 log: its 24 KB stack, internal RAM on the
+     * Tab5, stayed until the next RECHERCHER). Same thread as start. */
+    if (done && c->started) {
+        pthread_join(c->thread, NULL);
+        c->started = false;
+    }
     return r;
 }
 

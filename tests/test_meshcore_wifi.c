@@ -351,6 +351,7 @@ int main(void)
     /* 0.7.0 leaked one TLS connection per check (a thread a minute): the
      * thread now closes it before it ends. */
     CHECK(__atomic_load_n(&probe_released, __ATOMIC_SEQ_CST) == 1);
+    CHECK(!p.started); /* reaped with its result, not a minute later (0.8.4) */
     __atomic_store_n(&outcome, MESHCORE_HTTP_ERR_DNS, __ATOMIC_SEQ_CST);
     CHECK(i.start(i.context) && wait_probe(&i) == MESHCORE_INTERNET_NONE && asked == 3);
     CHECK(__atomic_load_n(&probe_released, __ATOMIC_SEQ_CST) == 2);

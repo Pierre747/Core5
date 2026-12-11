@@ -75,7 +75,15 @@ static meshcore_internet_t result(void *context)
     meshcore_net_probe_t *p = context;
     pthread_mutex_lock(&p->lock);
     meshcore_internet_t r = p->result;
+    bool done = !p->running;
     pthread_mutex_unlock(&p->lock);
+    /* Finished: reaped now, not at the next check a minute later. Until it
+     * is joined, a thread keeps its stack (24 KB of internal RAM on the
+     * Tab5; 0.8.3 log). Called from the thread that starts it. */
+    if (done && p->started) {
+        pthread_join(p->thread, NULL);
+        p->started = false;
+    }
     return r;
 }
 

@@ -122,6 +122,7 @@ int main(void)
     CHECK(!meshcore_update_check_start(&c, false)); /* one at a time */
     res = wait_result(&c);
     CHECK(res.state == MESHCORE_UPDATE_UP_TO_DATE && res.http_status == 200 && asked == 1 && released == 1);
+    CHECK(!c.started); /* the finished thread reaped with its result (0.8.4: its stack held 24 KB) */
     CHECK(strcmp(asked_host, "api.github.com") == 0 && strcmp(asked_path, "/repos/Pierre747/Core5/releases?per_page=12") == 0);
     CHECK(meshcore_update_check_start(&c, true));
     CHECK(wait_result(&c).state == MESHCORE_UPDATE_NEWER);

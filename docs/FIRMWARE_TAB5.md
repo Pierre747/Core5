@@ -276,6 +276,14 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.8.4
+
+- **24 Ko de RAM interne rendus** : une vérification terminée (test
+  d'Internet chaque minute, RECHERCHER) gardait la pile de son fil (24 Ko de
+  RAM interne) jusqu'à la vérification suivante ; le journal 0.8.3 montrait
+  106 puis 82 Ko libres après RECHERCHER. Le fil est maintenant récupéré dès
+  que son résultat est lu.
+
 ## Depuis la 0.8.3
 
 - **RECHERCHER dit pourquoi il ne peut pas vérifier** : il répondait « Pas
