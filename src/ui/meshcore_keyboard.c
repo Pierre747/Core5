@@ -13,6 +13,8 @@
 #define KEY_SPACE "espace"
 #define KEY_DIGITS "?123"
 #define KEY_LETTERS "abc"
+#define KEY_SYMBOLS "#+="
+#define MODE_SYMBOLS LV_KEYBOARD_MODE_NUMBER /* the "#+=" page (LVGL's own number map unused) */
 #define KEY_EMOJI "\xF0\x9F\x98\x80" /* 😀: the emoji pages */
 #define KEY_PREV LV_SYMBOL_LEFT
 #define KEY_NEXT LV_SYMBOL_RIGHT
@@ -92,8 +94,17 @@ static const char *const *upper_map(void)
 static const char *const map_digits[] = {
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
     "à", "â", "ç", "è", "ê", "ë", "î", "ï", "ô", "ù", "\n",
-    "!", "@", "#", "€", "&", "-", "+", "(", ")", KEY_BACK, "\n",
+    KEY_SYMBOLS, "!", "@", "#", "€", "&", "-", "_", "(", ")", KEY_BACK, "\n",
     KEY_HIDE, KEY_LETTERS, ":", KEY_SPACE, "/", "«", "»", KEY_ENTER, ""};
+/* "#+=": every ASCII sign missing from the letters and "?123" (API keys,
+ * passwords, addresses: _ [ ] { } < > | \ ^ ~ = * % $ ' " ; `), then a few
+ * typographic ones the fonts have (° § ± … • · “ ” –). The ' here is the
+ * plain ASCII one; the letters keep the typographic ’. */
+static const char *const map_symbols[] = {
+    "[", "]", "{", "}", "<", ">", "|", "\\", "^", "~", "\n",
+    "_", "=", "+", "*", "%", "$", "'", "\"", ";", "`", "\n",
+    KEY_DIGITS, "°", "§", "±", "…", "•", "·", "“", "”", "–", KEY_BACK, "\n",
+    KEY_HIDE, KEY_LETTERS, ":", KEY_SPACE, ".", "-", "@", KEY_ENTER, ""};
 static const char *const map_hex[] = {
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
     "a", "b", "c", "d", "e", "f", KEY_BACK, "\n",
@@ -115,10 +126,12 @@ static const lv_buttonmatrix_ctrl_t ctrl_letters_plain[] = {
     W(3, LV_BUTTONMATRIX_CTRL_CHECKED),
     W(2, A), W(2, A), W(1, LV_BUTTONMATRIX_CTRL_HIDDEN | LV_BUTTONMATRIX_CTRL_DISABLED), W(1, N), W(6, N), W(1, N),
     W(1, N), W(3, A)};
+/* "?123" and "#+=": same widths; the page key ("#+=", "?123") in front of
+ * the third row. */
 static const lv_buttonmatrix_ctrl_t ctrl_digits[] = {
     N, N, N, N, N, N, N, N, N, N,
     N, N, N, N, N, N, N, N, N, N,
-    W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N),
+    W(3, A), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N), W(2, N),
     W(3, LV_BUTTONMATRIX_CTRL_CHECKED),
     W(2, A), W(2, A), W(1, N), W(6, N), W(1, N), W(1, N), W(1, N), W(3, A)};
 static const lv_buttonmatrix_ctrl_t ctrl_hex[] = {
@@ -225,6 +238,8 @@ static void key_pressed(lv_event_t *e)
         k->upper = false;
         leave_emoji(kb, k);
         lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_3);
+    } else if (strcmp(key, KEY_SYMBOLS) == 0) {
+        lv_keyboard_set_mode(kb, MODE_SYMBOLS);
     } else if (strcmp(key, KEY_LETTERS) == 0) {
         show_letters(kb, k, false);
     } else if (strcmp(key, KEY_BACK) == 0) {
@@ -304,6 +319,7 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, lower_map(), letters_ctrl(k));
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_2, upper_map(), letters_ctrl(k));
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_3, map_digits, ctrl_digits);
+    lv_keyboard_set_map(kb, MODE_SYMBOLS, map_symbols, ctrl_digits);
     lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_4, map_hex, ctrl_hex);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
     if (top != NULL) {

@@ -199,6 +199,88 @@ static void test_keyboard_redraw(void)
     lv_display_delete(display);
 }
 
+/* 0.6.6: every printable ASCII character can be typed (API keys,
+ * passwords), on every letter layout, through letters, "?123" and "#+=". */
+static bool on_page(lv_obj_t *kb, const char *key) { return key_index(kb, key) >= 0; }
+static void press(lv_obj_t *kb, const char *key)
+{
+    const char *const *map = lv_keyboard_get_map_array(kb);
+    uint32_t id = 0;
+    for (size_t i = 0; map[i][0] != '\0'; ++i) {
+        if (strcmp(map[i], "\n") == 0)
+            continue;
+        if (strcmp(map[i], key) == 0) {
+            lv_buttonmatrix_set_selected_button(kb, id);
+            lv_obj_send_event(kb, LV_EVENT_VALUE_CHANGED, NULL);
+            return;
+        }
+        ++id;
+    }
+    CHECK(!"key not on this page");
+}
+static void to_letters(lv_obj_t *kb)
+{
+    if (on_page(kb, "abc")) /* on "?123" or "#+=" */
+        press(kb, "abc");
+}
+/* Goes to the page that has c (letters, "?123", "#+=") and types it. */
+static void type_char(lv_obj_t *kb, char c)
+{
+    char key[2] = {c, '\0'};
+    if (c >= 'A' && c <= 'Z') {
+        to_letters(kb);
+        press(kb, LV_SYMBOL_UP); /* one capital */
+    } else if (!on_page(kb, key)) {
+        to_letters(kb);
+        if (!on_page(kb, key)) {
+            press(kb, "?123");
+            if (!on_page(kb, key))
+                press(kb, "#+=");
+        }
+    }
+    press(kb, key);
+}
+static void test_keyboard_ascii(void)
+{
+    const meshcore_layout_t layouts[] = {MESHCORE_LAYOUT_AZERTY, MESHCORE_LAYOUT_QWERTY, MESHCORE_LAYOUT_QWERTZ};
+    meshcore_layout_t before = meshcore_keyboard_letters();
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    for (size_t l = 0; l < sizeof(layouts) / sizeof(layouts[0]); ++l) {
+        meshcore_keyboard_set_letters(layouts[l]);
+        lv_obj_t *screen = lv_display_get_screen_active(lv_display_get_default());
+        lv_obj_t *ta = lv_textarea_create(screen);
+        lv_obj_t *kb = meshcore_keyboard_create(screen, false, keyboard_cb, NULL);
+        CHECK(ta && kb);
+        lv_textarea_set_one_line(ta, true);
+        lv_textarea_set_max_length(ta, 0);
+        meshcore_keyboard_set_target(kb, ta);
+        char all[128];
+        size_t n = 0;
+        for (char c = '!'; c <= '~'; ++c)
+            all[n++] = c;
+        all[n] = '\0';
+        for (size_t i = 0; i < n; ++i)
+            type_char(kb, all[i]);
+        CHECK(strcmp(lv_textarea_get_text(ta), all) == 0);
+        /* "#+=" and back: "?123" returns, "abc" goes to the letters. */
+        to_letters(kb);
+        press(kb, "?123");
+        press(kb, "#+=");
+        CHECK(on_page(kb, "_") && on_page(kb, "[") && on_page(kb, "?123") && !on_page(kb, "1"));
+        press(kb, "?123");
+        CHECK(on_page(kb, "1") && on_page(kb, "#+="));
+        press(kb, "#+=");
+        press(kb, "abc");
+        CHECK(on_page(kb, "a") && on_page(kb, "?123"));
+        lv_obj_delete(kb);
+        lv_obj_delete(ta);
+    }
+    lv_display_delete(display);
+    meshcore_keyboard_set_letters(before);
+}
+
 static unsigned int backlight_seen = 1000;
 static void backlight_hook(unsigned int percent) { backlight_seen = percent; }
 static struct {
@@ -747,6 +829,7 @@ int main(void)
     test_screen(1280, 720);
     test_screen(320, 480);
     test_keyboard_redraw();
+    test_keyboard_ascii();
     meshcore_device_set_storage(NULL);
     CHECK(meshcore_storage_remove_tree(card));
     CHECK(lv_mem_test() == LV_RESULT_OK);

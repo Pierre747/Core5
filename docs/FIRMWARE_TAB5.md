@@ -276,6 +276,15 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.6
+
+- **Clavier : page « #+= »**, ouverte depuis « ?123 » (touche en tête de la
+  troisième rangée) : tous les signes ASCII qui manquaient (`_ [ ] { } < >
+  | \ ^ ~ = + * % $ ' " ; ``), l'apostrophe ASCII comprise (les lettres
+  gardent ’), puis ° § ± … • · “ ” –. « ?123 » gagne `_`. Tout caractère
+  ASCII imprimable se tape, en AZERTY, QWERTY et QWERTZ
+  (`test_meshcore_device_ui`).
+
 ## Depuis la 0.6.5
 
 - **Clavier** : chaque appui et chaque relâchement redessinaient tout le
