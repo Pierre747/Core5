@@ -32,7 +32,7 @@ typedef struct {
         *zoom_max_more, *estimate, *download, *download_note, *progress, *progress_note, *pause, *resume, *cancel;
     lv_obj_t *permanent;
     /* Position: GPS switch, fixed position (edited in the editor below). */
-    lv_obj_t *gps_section, *gps, *gps_note, *fixed_text, *fixed_edit, *fixed_clear, *position_note;
+    lv_obj_t *gps_section, *gps, *gps_sats, *gps_note, *fixed_text, *fixed_edit, *fixed_clear, *position_note;
     bool editing_position;           /* the editor holds a position, not a key */
     char position_initial[MESHCORE_GEO_TEXT_SIZE]; /* text the editor opened with */
     /* API keys: one block per key, the simulated answer, the editor. */
@@ -815,6 +815,15 @@ static void refresh_position(sheet_t *s)
         snprintf(line, sizeof(line), "GPS actif, aucun module GPS ne répond : en attendant, la position fixe ou un point "
                                      "touché sur la carte sert de position.%s%s", hint ? " " : "", hint ? hint : "");
     set_text(s->gps_note, line);
+    /* Always a count (0.8.1): satellites the module uses for its fix, 0 without. */
+    unsigned int used = gps.state == MESHCORE_GPS_LINK_FIX ? gps.satellites : 0U;
+    if (!c->gps_enabled)
+        snprintf(line, sizeof(line), "Satellites connectés : %u (GPS désactivé)", used);
+    else if (gps.in_view > 0)
+        snprintf(line, sizeof(line), "Satellites connectés : %u (%u visibles)", used, gps.in_view);
+    else
+        snprintf(line, sizeof(line), "Satellites connectés : %u", used);
+    set_text(s->gps_sats, line);
     if (!c->fixed_set) {
         snprintf(line, sizeof(line), "Aucune position fixe.");
     } else {
@@ -887,6 +896,8 @@ static bool build_position(sheet_t *s, lv_obj_t *column)
     lv_obj_t *row, *p = meshcore_form_section(column, "GPS", c);
     if (p == NULL ||
         (s->gps = toggle(s, p, "GPS : utiliser le module GPS quand il y en a un", switch_changed)) == NULL ||
+        (s->gps_sats = text(p, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xF0E8FF, true)) ==
+            NULL ||
         (s->gps_note = text(p, "", small(s), 0x81758E, true)) == NULL || (row = row_of(p, c)) == NULL ||
         text(row, "Position fixe", small(s), 0xE6DCF7, false) == NULL ||
         (s->fixed_edit = button(s, row, "SAISIR", true, fixed_edit_clicked)) == NULL ||
@@ -1419,6 +1430,7 @@ bool meshcore_map_settings_snapshot(lv_obj_t *section, meshcore_map_settings_sna
     out->editing_position = s->editing_position;
     if (s->gps != NULL) {
         snprintf(out->gps_note, sizeof(out->gps_note), "%s", lv_label_get_text(s->gps_note));
+        snprintf(out->gps_sats, sizeof(out->gps_sats), "%s", lv_label_get_text(s->gps_sats));
         snprintf(out->fixed_text, sizeof(out->fixed_text), "%s", lv_label_get_text(s->fixed_text));
     }
     out->gps = s->gps;

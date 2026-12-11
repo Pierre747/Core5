@@ -26,6 +26,7 @@
 #include "hal/hal.h"
 #include "simulator.h"
 #include "simulator_keys.h"
+#include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_sim_driver.h"
 #include "ui/meshcore_scanner.h"
@@ -155,6 +156,8 @@ int main(int argc, char **argv)
     meshcore_http_transport_t transport;
     if((net == NULL || strcmp(net, "test") != 0) && meshcore_http_openssl_transport(&transport))
       real = meshcore_map_set_transport(&transport);
+    if(real)
+      meshcore_update_settings_set_transport(&transport); /* Options > Mise à jour: RECHERCHER */
 #endif
     meshcore_key_backend_t ram = meshcore_keys_memory_backend(&key_memory);
     meshcore_keys_init(&keys, &ram, !real);

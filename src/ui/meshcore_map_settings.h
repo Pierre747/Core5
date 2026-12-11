@@ -67,6 +67,7 @@ typedef struct {
     /* Position */
     bool editing_position;
     char gps_note[256], fixed_text[200];
+    char gps_sats[64]; /* "Satellites connectés : 9 (22 visibles)" */
     lv_obj_t *gps, *fixed_edit, *fixed_clear;
 } meshcore_map_settings_snapshot_t;
 bool meshcore_map_settings_snapshot(lv_obj_t *section, meshcore_map_settings_snapshot_t *output);

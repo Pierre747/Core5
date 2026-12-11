@@ -276,6 +276,20 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.8.1
+
+- **Vérifier la mise à jour** (Mise à jour et à propos) : RECHERCHER lit les
+  « Releases » GitHub de Pierre747/Core5 (api.github.com, sans compte,
+  60 vérifications par heure) et compare la plus récente publiée (brouillons
+  exclus, bêtas si « Proposer aussi les versions bêta ») à la version
+  installée : à jour, plus récente, nouvelle version (avec sa date), aucune
+  publiée, dépôt introuvable ou privé, limite atteinte. Rien n'est téléchargé :
+  la mise à jour se fait encore par USB (`meshcore_update`, testé).
+- **Satellites** : la barre d'état de la carte finit par « GPS 7 SAT. »
+  (« 7 SAT. » sur 320 px), 0 sans fix, tant que le GPS est activé ; la
+  section GPS d'Options affiche toujours « Satellites connectés : N
+  (M visibles) ».
+
 ## Depuis la 0.8.0 (refonte des Options, étape 2 : options MeshCore)
 
 Chaque option passe par une commande officielle du protocole compagnon

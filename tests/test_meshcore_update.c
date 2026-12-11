@@ -1,0 +1,144 @@
+/* Update check against GitHub Releases (0.8.1): versions, the answer read
+ * (drafts, pre-releases, cut short), the verdict, the check thread. */
+#include "app/meshcore_update.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define CHECK(expr) do { if(!(expr)) { \
+    fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #expr); \
+    exit(EXIT_FAILURE); \
+} } while(0)
+
+/* Shaped as api.github.com writes it: author before tag_name, the body
+ * last (with a quoted "prerelease" inside it, escaped). */
+static const char *const LIST =
+    "[{\"url\":\"https://api.github.com/repos/Pierre747/Core5/releases/3\",\"author\":{\"login\":\"Pierre747\","
+    "\"type\":\"User\"},\"node_id\":\"RE_3\",\"tag_name\":\"v0.9.0\",\"target_commitish\":\"dev/core5\",\"name\":"
+    "\"CORE5 0.9.0\",\"draft\":false,\"immutable\":false,\"prerelease\":true,\"created_at\":\"2026-12-20T10:00:00Z\","
+    "\"published_at\":\"2026-12-20T10:05:00Z\",\"assets\":[{\"name\":\"core5-tab5-beta-0.9.0.zip\",\"uploader\":"
+    "{\"login\":\"Pierre747\"}}],\"body\":\"Notes: \\\"prerelease\\\":false sans importance\"},"
+    "{\"url\":\"https://api.github.com/repos/Pierre747/Core5/releases/2\",\"author\":{\"login\":\"Pierre747\"},"
+    "\"tag_name\":\"v0.8.0\",\"name\":\"CORE5 0.8.0\",\"draft\":false,\"prerelease\":false,"
+    "\"published_at\":\"2026-12-11T22:40:00Z\",\"assets\":[],\"body\":\"Options MeshCore\"},"
+    "{\"tag_name\":\"v1.0.0\",\"draft\":true,\"prerelease\":false,\"published_at\":null,\"body\":\"brouillon\"},"
+    "{\"tag_name\":\"nightly\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-12-01T00:00:00Z\"},"
+    "{\"tag_name\":\"v0.7.1\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-11T22:00:00Z\"}]";
+
+static const char *served = LIST;
+static int status = 200;
+static meshcore_http_outcome_t outcome = MESHCORE_HTTP_DONE;
+static unsigned int asked, released;
+static char asked_path[512], asked_host[128];
+
+static meshcore_http_outcome_t fake_get(void *context, const meshcore_http_request_t *rq, meshcore_http_response_t *rs,
+                                        meshcore_http_cancel_t cancel, void *user)
+{
+    (void)context, (void)cancel, (void)user;
+    ++asked;
+    snprintf(asked_path, sizeof(asked_path), "%s", rq->path);
+    snprintf(asked_host, sizeof(asked_host), "%s", rq->host);
+    usleep(20000);
+    rs->status = status;
+    size_t n = strlen(served);
+    if (n > rs->capacity)
+        n = rs->capacity;
+    memcpy(rs->body, served, n);
+    rs->size = n;
+    return rs->outcome = outcome;
+}
+
+static void fake_release(void *context)
+{
+    (void)context;
+    ++released;
+}
+
+static meshcore_update_result_t wait_result(meshcore_update_check_t *c)
+{
+    for (int i = 0; i < 500; ++i) {
+        meshcore_update_result_t r = meshcore_update_check_result(c);
+        if (r.state != MESHCORE_UPDATE_CHECKING)
+            return r;
+        usleep(10000);
+    }
+    CHECK(false);
+    return meshcore_update_check_result(c);
+}
+
+int main(void)
+{
+    int v[3], w[3];
+    CHECK(meshcore_update_parse_version("v0.8.0", v) && v[0] == 0 && v[1] == 8 && v[2] == 0);
+    CHECK(meshcore_update_parse_version("1.12.3-beta.2", v) && v[0] == 1 && v[1] == 12 && v[2] == 3);
+    CHECK(!meshcore_update_parse_version("v0.8", v) && !meshcore_update_parse_version("nightly", v));
+    CHECK(!meshcore_update_parse_version("v0.8.0x", v) && !meshcore_update_parse_version("v1.2.3456789", v));
+    CHECK(!meshcore_update_parse_version(NULL, v) && !meshcore_update_parse_version("", v));
+    CHECK(meshcore_update_parse_version("0.8.0", v) && meshcore_update_parse_version("0.10.0", w));
+    CHECK(meshcore_update_compare(v, w) < 0 && meshcore_update_compare(w, v) > 0 && meshcore_update_compare(v, v) == 0);
+
+    /* The answer: versioned tags only, in order, drafts kept for the verdict to skip. */
+    meshcore_release_t r[8];
+    size_t n = meshcore_update_releases(LIST, strlen(LIST), r, 8);
+    CHECK(n == 4);
+    CHECK(strcmp(r[0].tag, "v0.9.0") == 0 && r[0].prerelease && !r[0].draft && strcmp(r[0].date, "2026-12-20") == 0);
+    CHECK(strcmp(r[1].tag, "v0.8.0") == 0 && !r[1].prerelease && strcmp(r[1].date, "2026-12-11") == 0);
+    CHECK(strcmp(r[2].tag, "v1.0.0") == 0 && r[2].draft && r[2].date[0] == '\0');
+    CHECK(strcmp(r[3].tag, "v0.7.1") == 0);
+    /* Cut short in the middle of the second release: the first stays. */
+    const char *cut = strstr(LIST, "\"draft\":false,\"prerelease\":false");
+    CHECK(meshcore_update_releases(LIST, (size_t)(cut - LIST), r, 8) == 1);
+
+    /* Verdicts. */
+    meshcore_update_result_t res;
+    int installed[3] = {0, 8, 0};
+    memset(&res, 0, sizeof(res));
+    meshcore_update_decide(LIST, strlen(LIST), installed, false, &res); /* no betas, no draft */
+    CHECK(res.state == MESHCORE_UPDATE_UP_TO_DATE && strcmp(res.newest.tag, "v0.8.0") == 0);
+    CHECK(res.betas_hidden && strcmp(res.newest_beta.tag, "v0.9.0") == 0);
+    memset(&res, 0, sizeof(res));
+    meshcore_update_decide(LIST, strlen(LIST), installed, true, &res);
+    CHECK(res.state == MESHCORE_UPDATE_NEWER && strcmp(res.newest.tag, "v0.9.0") == 0 && res.newest.prerelease &&
+          !res.betas_hidden);
+    int older[3] = {0, 7, 1}, newer[3] = {0, 8, 1};
+    memset(&res, 0, sizeof(res));
+    meshcore_update_decide(LIST, strlen(LIST), older, false, &res);
+    CHECK(res.state == MESHCORE_UPDATE_NEWER && strcmp(res.newest.tag, "v0.8.0") == 0);
+    memset(&res, 0, sizeof(res));
+    meshcore_update_decide(LIST, strlen(LIST), newer, false, &res);
+    CHECK(res.state == MESHCORE_UPDATE_AHEAD && strcmp(res.newest.tag, "v0.8.0") == 0 && res.betas_hidden);
+    memset(&res, 0, sizeof(res));
+    meshcore_update_decide("[]", 2, installed, true, &res);
+    CHECK(res.state == MESHCORE_UPDATE_NOTHING && !res.betas_hidden);
+
+    /* The check thread: api.github.com, the repository's releases. */
+    meshcore_http_transport_t t = {"test", false, fake_get, NULL, fake_release};
+    static meshcore_update_check_t c;
+    CHECK(!meshcore_update_check_init(&c, &t, "Pierre747/Core5", "huit"));
+    CHECK(meshcore_update_check_init(&c, &t, "Pierre747/Core5", "0.8.0"));
+    CHECK(meshcore_update_check_result(&c).state == MESHCORE_UPDATE_NONE_YET);
+    CHECK(meshcore_update_check_start(&c, false));
+    CHECK(!meshcore_update_check_start(&c, false)); /* one at a time */
+    res = wait_result(&c);
+    CHECK(res.state == MESHCORE_UPDATE_UP_TO_DATE && res.http_status == 200 && asked == 1 && released == 1);
+    CHECK(strcmp(asked_host, "api.github.com") == 0 && strcmp(asked_path, "/repos/Pierre747/Core5/releases?per_page=12") == 0);
+    CHECK(meshcore_update_check_start(&c, true));
+    CHECK(wait_result(&c).state == MESHCORE_UPDATE_NEWER);
+    /* GitHub's answers: private or missing, the hourly limit, an error page, no network. */
+    status = 404;
+    CHECK(meshcore_update_check_start(&c, false) && wait_result(&c).state == MESHCORE_UPDATE_NOT_FOUND);
+    status = 403;
+    CHECK(meshcore_update_check_start(&c, false) && wait_result(&c).state == MESHCORE_UPDATE_LIMITED);
+    status = 200;
+    served = "<html>maintenance</html>";
+    CHECK(meshcore_update_check_start(&c, false) && wait_result(&c).state == MESHCORE_UPDATE_FAILED);
+    served = "[]";
+    CHECK(meshcore_update_check_start(&c, false) && wait_result(&c).state == MESHCORE_UPDATE_NOTHING);
+    outcome = MESHCORE_HTTP_ERR_DNS;
+    CHECK(meshcore_update_check_start(&c, false) && wait_result(&c).state == MESHCORE_UPDATE_FAILED);
+    CHECK(released == asked); /* every thread closed its connection */
+    meshcore_update_check_deinit(&c);
+    puts("Update check: versions, GitHub releases (drafts, betas, cut short), verdicts, thread passed");
+    return EXIT_SUCCESS;
+}

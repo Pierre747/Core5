@@ -12,12 +12,19 @@
  * Each create() adds a holder (a transparent column) to column and returns
  * it; everything is freed with it. UI thread only. */
 #include "lvgl/lvgl.h"
+#include "app/meshcore_http.h"
 #include "app/meshcore_model.h"
 
 lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact);
 lv_obj_t *meshcore_bluetooth_settings_create(lv_obj_t *column, bool compact);
 lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact);
 lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact);
+/* Where the update check goes (copied; the same transport as the map's).
+ * NULL or never set: RECHERCHER says there is no network. Once, before the
+ * screens; later calls are ignored. */
+void meshcore_update_settings_set_transport(const meshcore_http_transport_t *transport);
+/* Waits for a check in flight (end of program, tests). */
+void meshcore_update_settings_shutdown(void);
 /* Tools: the auto-add setting goes into backups and comes back from them. */
 void meshcore_tools_settings_bind_model(lv_obj_t *tools, meshcore_model_t *model);
 /* Texts again (from the settings in force, the Bluetooth state...). */

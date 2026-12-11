@@ -917,18 +917,14 @@ static bool build_parts(settings_t *s)
                            true, 0x81758E, true, c) == NULL)
         return false;
     retitle(danger, "Zone de danger");
-    /* Mise à jour et à propos: the version only; the check comes with
-     * updates over the Internet. */
+    /* Mise à jour et à propos: the version and RECHERCHER (GitHub Releases,
+     * 0.8.1); the automatic check stays hidden until it exists. */
     if ((s->update = meshcore_update_settings_create(col[MESHCORE_OPTIONS_ABOUT], c)) == NULL)
         return false;
-    lv_obj_t *usec = child(s->update, 0);
-    for (int32_t i = 2; usec != NULL && i < (int32_t)lv_obj_get_child_count(usec); ++i)
-        lv_obj_set_hidden(lv_obj_get_child(usec, i), true);
-    retitle(usec, "Version");
-    if (meshcore_form_text(usec, "Mise à jour : par USB pour l’instant (paquet de flash). La mise à jour par Internet, "
-                                 "avec signature vérifiée, arrive avec une prochaine version.",
-                           true, 0x81758E, true, c) == NULL)
+    meshcore_device_settings_snapshot_t us;
+    if (!meshcore_device_settings_snapshot(s->update, &us) || us.auto_check == NULL)
         return false;
+    lv_obj_set_hidden(lv_obj_get_parent(us.auto_check), true);
     return true;
 }
 

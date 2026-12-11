@@ -19,6 +19,7 @@
 #include "lvgl/lvgl.h"
 #include "nvs_flash.h"
 #include "platform/esp32/meshcore_net_esp.h"
+#include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_connectivity.h"
 #include "ui/meshcore_map.h"
 #include <sys/time.h>
@@ -299,8 +300,10 @@ static void wait_ready(lv_timer_t *t)
     static meshcore_wifi_memory_t memory;
     static meshcore_wifi_t wifi;
     bool http = meshcore_http_esp_transport(&transport);
-    if (http)
+    if (http) {
         meshcore_map_set_transport(&transport); /* map tiles and key checks, once online */
+        meshcore_update_settings_set_transport(&transport); /* Options > Mise à jour: RECHERCHER (GitHub) */
+    }
     meshcore_wifi_probe_t probe_interface;
     bool has_probe = http && meshcore_net_probe_init(&probe, &transport);
     if (has_probe)

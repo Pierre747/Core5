@@ -2,6 +2,7 @@
 #include "app/meshcore_backup.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_storage.h"
+#include "app/meshcore_update.h"
 #include "app/meshcore_version.h"
 #include "meshcore_device.h"
 #include "meshcore_form.h"
@@ -10,9 +11,13 @@
 #include "meshcore_ui_common.h"
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #define CONFIRM_MS 4000U
-#define CHECK_MS 900U /* simulated update check */
+/* The update check (0.8.1): one for the program, its thread outlives the
+ * screens; a result is shown by the section that asked. */
+static meshcore_update_check_t updates;
+static bool updates_ready;
 #define TICK_MS 300U
 
 typedef enum { DISPLAY, BLUETOOTH, TOOLS, UPDATE } kind_t;
@@ -46,7 +51,6 @@ typedef struct {
     bool card_known, card, backup_any, was_visible;
     /* update */
     lv_obj_t *check, *update_status, *auto_check, *beta;
-    uint32_t check_due;
     bool checking;
     /* Its sections, which Options may move to other pages (0.7.0): the
      * holder is in view when one of them is. */
@@ -676,25 +680,90 @@ void meshcore_tools_settings_bind_model(lv_obj_t *tools, meshcore_model_t *model
 
 /* ---- Mise à jour ---------------------------------------------------------------------------- */
 
+void meshcore_update_settings_set_transport(const meshcore_http_transport_t *t)
+{
+    if (updates_ready || t == NULL)
+        return;
+    updates_ready = meshcore_update_check_init(&updates, t, MESHCORE_CORE5_REPOSITORY, MESHCORE_CORE5_VERSION);
+}
+
+void meshcore_update_settings_shutdown(void)
+{
+    if (updates_ready)
+        meshcore_update_check_deinit(&updates);
+    updates_ready = false;
+}
+
+/* "2026-12-11" → "11/12/2026". */
+static void french_date(const char *iso, char *out, size_t size)
+{
+    if (strlen(iso) == 10)
+        snprintf(out, size, "%.2s/%.2s/%.4s", iso + 8, iso + 5, iso);
+    else
+        snprintf(out, size, "%s", "?");
+}
+
+static void result_text(const meshcore_update_result_t *r, char *line, size_t size)
+{
+    char date[16], when[24] = "", beta[160] = "";
+    french_date(r->newest.date, date, sizeof(date));
+    if (r->newest.date[0])
+        snprintf(when, sizeof(when), ", le %s", date);
+    if (r->betas_hidden) {
+        french_date(r->newest_beta.date, date, sizeof(date));
+        snprintf(beta, sizeof(beta), " Une bêta plus récente existe (%s) : active « Proposer aussi les versions bêta ».",
+                 r->newest_beta.tag);
+    }
+    switch (r->state) {
+    case MESHCORE_UPDATE_NEWER:
+        snprintf(line, size, "Nouvelle version disponible : %s%s%s. Elle s’installe encore par USB : paquet de flash "
+                             "sur github.com/" MESHCORE_CORE5_REPOSITORY "/releases.%s",
+                 r->newest.tag, r->newest.prerelease ? " (bêta)" : "", when, beta);
+        break;
+    case MESHCORE_UPDATE_UP_TO_DATE:
+        snprintf(line, size, "CORE5 %s est à jour : c’est la dernière version publiée%s.%s", MESHCORE_CORE5_VERSION, when,
+                 beta);
+        break;
+    case MESHCORE_UPDATE_AHEAD:
+        snprintf(line, size, "CORE5 %s est plus récente que la dernière version publiée (%s%s).%s",
+                 MESHCORE_CORE5_VERSION, r->newest.tag, when, beta);
+        break;
+    case MESHCORE_UPDATE_NOTHING:
+        snprintf(line, size, "Aucune version publiée sur GitHub (" MESHCORE_CORE5_REPOSITORY ") pour l’instant.%s", beta);
+        break;
+    case MESHCORE_UPDATE_NOT_FOUND:
+        snprintf(line, size, "%s", "Dépôt " MESHCORE_CORE5_REPOSITORY " introuvable sur GitHub : il est peut-être privé.");
+        break;
+    case MESHCORE_UPDATE_LIMITED:
+        snprintf(line, size, "%s", "GitHub limite les vérifications (60 par heure) : réessaie plus tard.");
+        break;
+    default:
+        snprintf(line, size, "%s", "Vérification impossible (réseau ou serveur GitHub) : réessaie plus tard.");
+        break;
+    }
+}
+
 static void refresh_update(holder_t *h)
 {
     const meshcore_prefs_t *p = meshcore_device_prefs();
     lv_obj_set_state(h->auto_check, LV_STATE_CHECKED, p->update_check);
     lv_obj_set_state(h->beta, LV_STATE_CHECKED, p->update_beta);
+    if (h->checking) {
+        meshcore_update_result_t r = meshcore_update_check_result(&updates);
+        if (r.state != MESHCORE_UPDATE_CHECKING) {
+            h->checking = false;
+            char line[320], clock[48] = "";
+            time_t now = time(NULL);
+            struct tm local;
+            if (now > 1600000000 && localtime_r(&now, &local) != NULL)
+                snprintf(clock, sizeof(clock), " (vérifié à %02d:%02d)", local.tm_hour, local.tm_min);
+            result_text(&r, line, sizeof(line) - sizeof(clock));
+            strncat(line, clock, sizeof(line) - strlen(line) - 1);
+            meshcore_form_set(h->update_status, line);
+        }
+    }
     lv_obj_set_state(h->check, LV_STATE_DISABLED, h->checking);
     meshcore_form_set_button(h->check, h->checking ? "RECHERCHE…" : "RECHERCHER");
-    if (h->checking && (int32_t)(lv_tick_get() - h->check_due) >= 0) {
-        h->checking = false;
-        lv_obj_set_state(h->check, LV_STATE_DISABLED, false);
-        meshcore_form_set_button(h->check, "RECHERCHER");
-        char line[160];
-        if (!meshcore_map_online())
-            snprintf(line, sizeof(line), "Pas d’accès Internet : vérification impossible pour l’instant.");
-        else
-            snprintf(line, sizeof(line), "CORE5 %s est à jour (vérification simulée : le canal GitHub arrive à l’étape 2).",
-                     MESHCORE_CORE5_VERSION);
-        meshcore_form_set(h->update_status, line);
-    }
 }
 
 static void update_clicked(lv_event_t *e)
@@ -702,9 +771,17 @@ static void update_clicked(lv_event_t *e)
     holder_t *h = lv_event_get_user_data(e);
     if (h->checking)
         return;
+    if (!updates_ready || !meshcore_map_online()) {
+        meshcore_form_set(h->update_status, updates_ready ? "Pas d’accès Internet : vérification impossible pour l’instant."
+                                                          : "Pas de connexion réseau sur cet appareil.");
+        return;
+    }
+    if (!meshcore_update_check_start(&updates, meshcore_device_prefs()->update_beta)) {
+        meshcore_form_set(h->update_status, "Une vérification est déjà en cours, réessaie dans un instant.");
+        return;
+    }
     h->checking = true;
-    h->check_due = lv_tick_get() + CHECK_MS;
-    meshcore_form_set(h->update_status, "Recherche d’une nouvelle version…");
+    meshcore_form_set(h->update_status, "Recherche d’une nouvelle version sur GitHub…");
     refresh_update(h);
 }
 
@@ -733,10 +810,9 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
         (h->check = meshcore_form_button(row, "RECHERCHER", true, c, update_clicked, h)) == NULL ||
         (h->auto_check = meshcore_form_switch(sec, "Rechercher les mises à jour automatiquement", c, update_switched, h)) == NULL ||
         (h->beta = meshcore_form_switch(sec, "Proposer aussi les versions bêta", c, update_switched, h)) == NULL ||
-        meshcore_form_text(sec, "Les nouvelles versions viennent des « Releases » GitHub de " MESHCORE_CORE5_REPOSITORY
-                                ". Connectée à Internet, la Tab5 vérifiera au démarrage puis toutes les 6 heures, "
-                                "proposera la mise à jour en un geste, vérifiera sa signature et reviendra à la "
-                                "version précédente si le démarrage échoue (étape 2).",
+        meshcore_form_text(sec, "RECHERCHER compare cette version aux « Releases » publiées sur GitHub ("
+                                MESHCORE_CORE5_REPOSITORY "). Rien n’est téléchargé : la mise à jour se fait encore par "
+                                "USB, avec le paquet de flash.",
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, 150, h)) == NULL)
         return fail(h, "Mise à jour");

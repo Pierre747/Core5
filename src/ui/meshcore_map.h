@@ -62,7 +62,7 @@ typedef struct {
     unsigned int tiles_missing; /* places drawn as graticule */
     char basemap[48];          /* id of the basemap shown */
     char indicator[24];        /* HORS LIGNE, CACHE, EN LIGNE, HORS LIGNE STRICT */
-    char status[128];          /* indicator, coordinates, zoom */
+    char status[192];          /* indicator, coordinates, zoom, GPS satellites */
     char note[192];            /* attribution or why nothing is shown */
     meshcore_tiles_t *tiles;   /* for tests: meshcore_tiles_stats */
     lv_obj_t *zoom_in, *zoom_out, *recentre; /* for tests */

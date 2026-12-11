@@ -115,8 +115,10 @@ static void test_screen(int32_t width, int32_t height, const char *root)
     CHECK(meshcore_map_snapshot(map, &snap) && snap.tiles_drawn == 0 && snap.tiles_missing > 0);
     CHECK(strcmp(snap.note, "Connexion indisponible • aucune carte locale") == 0); /* never empty without a word */
     CHECK(strcmp(snap.indicator, "HORS LIGNE") == 0 && strcmp(snap.basemap, "geoapify/dark-matter") == 0);
-    CHECK(width < 640 ? strcmp(snap.status, "HORS LIGNE  •  48.8566 N  2.3522 E  •  Z12") == 0
-                      : strcmp(snap.status, "HORS LIGNE  •  48.8566 N  2.3522 E  •  Z12  •  PARIS • POSITION PAR DÉFAUT") == 0);
+    /* GPS on by default: its satellites at the end, 0 without a module (0.8.1). */
+    CHECK(width < 640 ? strcmp(snap.status, "HORS LIGNE • 48.8566 N  2.3522 E • 0 SAT.") == 0
+                      : strcmp(snap.status, "HORS LIGNE  •  48.8566 N  2.3522 E  •  Z12  •  PARIS • POSITION PAR DÉFAUT"
+                                            "  •  GPS 0 SAT.") == 0);
     lv_obj_delete(nav);
     CHECK(timer_count() == timers);
 

@@ -1,4 +1,5 @@
 #include "meshcore_map.h"
+#include "meshcore_gps_link.h"
 #include "app/meshcore_attr.h"
 #include "meshcore_motion.h"
 #include "app/meshcore_storage.h"
@@ -54,6 +55,7 @@ typedef struct {
     /* Reticle on the position (none until there is one). */
     meshcore_reticle_t reticle;
     uint32_t reticle_serial; /* position serial it locked on */
+    int satellites_shown;    /* GPS satellites on the status line, -1: GPS off */
     lv_area_t reticle_area;  /* drawn there last frame */
     bool reticle_drawn;
     /* Touch: a tap waits DOUBLE_TAP_MS for a second one (zoom). */
@@ -733,10 +735,22 @@ static const char *indicator(const map_t *s)
     return s != NULL && s->from_cache + s->from_memory > 0 ? "CACHE" : "HORS LIGNE";
 }
 
+/* Satellites used by the GPS fix (GGA), 0 without a fix or module; -1 when
+ * the GPS is off in Options. */
+static int gps_satellites(void)
+{
+    ensure_config();
+    if (!shared.config.gps_enabled)
+        return -1;
+    meshcore_gps_link_status_t g;
+    meshcore_gps_link_status(&g);
+    return g.state == MESHCORE_GPS_LINK_FIX ? (int)g.satellites : 0;
+}
+
 static void refresh(map_t *s)
 {
     meshcore_geo_point_t c = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
-    char where[MESHCORE_GEO_TEXT_SIZE], text[128];
+    char where[MESHCORE_GEO_TEXT_SIZE], text[192];
     meshcore_geo_format(c, where);
     meshcore_map_position_t pos;
     current_position(&pos);
@@ -744,10 +758,16 @@ static void refresh(map_t *s)
                         : pos.source == MESHCORE_MAP_POSITION_FIXED   ? "POSITION FIXE"
                         : pos.source == MESHCORE_MAP_POSITION_POINTED ? "POSITION POINTÉE"
                                                                       : s->label;
+    /* Satellites the GPS module uses for its fix (0 without), while the GPS is on (0.8.1). */
+    char sats[32] = "";
+    if (s->satellites_shown >= 0)
+        snprintf(sats, sizeof(sats), "  •  GPS %d SAT.", s->satellites_shown);
     if (label[0] != '\0' && !s->compact) /* compact: the coordinates only */
-        snprintf(text, sizeof(text), "%s  •  %s  •  Z%u  •  %s", indicator(s), where, s->zoom, label);
+        snprintf(text, sizeof(text), "%s  •  %s  •  Z%u  •  %s%s", indicator(s), where, s->zoom, label, sats);
+    else if (s->compact && s->satellites_shown >= 0) /* 320 px: the satellites instead of the zoom */
+        snprintf(text, sizeof(text), "%s • %s • %d SAT.", indicator(s), where, s->satellites_shown);
     else
-        snprintf(text, sizeof(text), "%s  •  %s  •  Z%u", indicator(s), where, s->zoom);
+        snprintf(text, sizeof(text), "%s  •  %s  •  Z%u%s", indicator(s), where, s->zoom, sats);
     if (strcmp(lv_label_get_text(s->status), text) != 0)
         lv_label_set_text(s->status, text);
     lv_obj_set_state(s->zoom_in, LV_STATE_DISABLED, s->zoom >= MESHCORE_GEO_MAX_ZOOM);
@@ -881,6 +901,11 @@ static void poll_timer(lv_timer_t *timer)
         refresh(s); /* the status says which position */
     } else if (s->reticle_drawn && meshcore_reticle_animating(&s->reticle, now)) {
         lv_obj_invalidate_area(s->map, &s->reticle_area); /* only around it */
+    }
+    int sats = gps_satellites();
+    if (sats != s->satellites_shown) { /* the count changes on its own */
+        s->satellites_shown = sats;
+        refresh(s);
     }
     if (++s->ticks % CARD_TICKS == 0 && shared.root[0] != '\0' && meshcore_storage_poll(&shared.card)) {
         select_basemap(); /* card removed or inserted: everything read again */
@@ -1453,6 +1478,7 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
     s->workspace = workspace;
     s->compact = meshcore_ui_compact(workspace);
     s->selected = -1;
+    s->satellites_shown = gps_satellites();
     s->map = lv_obj_create(body);
     if (s->map == NULL) {
         lv_free(s);

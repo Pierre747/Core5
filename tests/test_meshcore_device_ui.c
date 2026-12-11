@@ -24,6 +24,7 @@
 #include "ui/meshcore_statusbar.h"
 #include <math.h>
 #include <stdint.h>
+#include <unistd.h>
 
 static uint32_t now = 1000;
 static uint32_t clock_now(void) { return now; }
@@ -800,16 +801,24 @@ static void test_gps(void)
     run(600);
     meshcore_settings_update(settings);
     CHECK(meshcore_map_settings_snapshot(section, &ms) && strstr(ms.gps_note, "cherche les satellites") != NULL);
+    CHECK(strcmp(ms.gps_sats, "Satellites connectés : 0") == 0); /* always a count (0.8.1) */
     meshcore_map_position(&pos);
     CHECK(!pos.gps_fix);
+    meshcore_map_snapshot_t mapsnap;
+    lv_obj_t *map = meshcore_navigation_get_map(nav);
+    CHECK(meshcore_map_snapshot(map, &mapsnap) && strstr(mapsnap.status, " 0 SAT.") != NULL);
     /* A fix: the map takes it, Options says how good; the clock gets UTC. */
     feed("GNRMC,214512.00,A,4429.9100,N,00009.9600,E,0.00,,081226,,,A,V");
     feed("GNGGA,214512.00,4429.9100,N,00009.9600,E,1,07,1.8,42.0,M,49.6,M,,");
+    feed("GPGSV,3,1,12,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30");
     run(600);
     meshcore_settings_update(settings);
     meshcore_map_position(&pos);
     CHECK(pos.gps_fix && fabs(pos.point.latitude - (44.0 + 29.91 / 60.0)) < 1e-6);
-    CHECK(meshcore_map_settings_snapshot(section, &ms) && strstr(ms.gps_note, "7 satellites, HDOP 1.8") != NULL);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) &&
+          strstr(ms.gps_note, "7 satellites utilisés sur 12 visibles, HDOP 1.8, heure GPS 21:45:12 UTC") != NULL);
+    CHECK(strcmp(ms.gps_sats, "Satellites connectés : 7 (12 visibles)") == 0);
+    CHECK(meshcore_map_snapshot(map, &mapsnap) && strstr(mapsnap.status, " 7 SAT.") != NULL); /* the map says it too */
     CHECK(gps_time == 1796766312LL);
     meshcore_gps_link_status_t st;
     meshcore_gps_link_status(&st);
@@ -820,6 +829,7 @@ static void test_gps(void)
     CHECK(!pos.gps_fix);
     meshcore_settings_update(settings);
     CHECK(meshcore_map_settings_snapshot(section, &ms) && strstr(ms.gps_note, "ne dit plus rien") != NULL);
+    CHECK(strncmp(ms.gps_sats, "Satellites connectés : 0", 25) == 0);
     meshcore_gps_link_stop();
     meshcore_gps_link_set_time_hook(NULL);
     meshcore_gps_link_set_hint(NULL);
@@ -827,6 +837,31 @@ static void test_gps(void)
 }
 
 /* ---- Mise à jour --------------------------------------------------------------------------- */
+
+static const char *release_answer = "[]";
+static meshcore_http_outcome_t releases_get(void *context, const meshcore_http_request_t *rq,
+                                            meshcore_http_response_t *rs, meshcore_http_cancel_t cancel, void *user)
+{
+    (void)context, (void)rq, (void)cancel, (void)user;
+    rs->status = 200;
+    size_t n = strlen(release_answer);
+    memcpy(rs->body, release_answer, n);
+    rs->size = n;
+    return rs->outcome = MESHCORE_HTTP_DONE;
+}
+
+/* Waits for the check thread (a few ms), the section reading its result. */
+static void wait_check(lv_obj_t *holder, meshcore_device_settings_snapshot_t *u)
+{
+    for (int i = 0; i < 200; ++i) {
+        usleep(5000);
+        run(150);
+        CHECK(meshcore_device_settings_snapshot(holder, u));
+        if (!lv_obj_has_state(u->check, LV_STATE_DISABLED))
+            return;
+    }
+    CHECK(false);
+}
 
 static void test_update(void)
 {
@@ -836,18 +871,47 @@ static void test_update(void)
     meshcore_device_settings_snapshot_t u;
     CHECK(meshcore_device_settings_snapshot(holder, &u) && strcmp(u.update_status, "Dernière vérification : jamais.") == 0);
     CHECK(find_text(holder, "Version installée : CORE5 " MESHCORE_CORE5_VERSION) != NULL);
+    /* RECHERCHER shown again (0.8.1); the automatic check, not built yet, hidden. */
+    CHECK(shown(u.check) && shown(u.beta) && !shown(u.auto_check));
+    /* No Internet: said at once. */
+    meshcore_map_set_network(false);
     click(u.check);
-    CHECK(meshcore_device_settings_snapshot(holder, &u) && strcmp(u.update_status, "Recherche d’une nouvelle version…") == 0);
-    CHECK(lv_obj_has_state(u.check, LV_STATE_DISABLED));
-    run(1300);
-    CHECK(meshcore_device_settings_snapshot(holder, &u) && !lv_obj_has_state(u.check, LV_STATE_DISABLED));
-    CHECK(strstr(u.update_status, "est à jour") != NULL || strstr(u.update_status, "Pas d’accès Internet") == u.update_status);
-    bool check = meshcore_device_prefs()->update_check, beta = meshcore_device_prefs()->update_beta;
-    flip(u.auto_check);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) &&
+          strcmp(u.update_status, "Pas d’accès Internet : vérification impossible pour l’instant.") == 0);
+    /* Online: GitHub's answer read. Nothing published yet. */
+    meshcore_map_set_network(true);
+    release_answer = "[]";
+    click(u.check);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) &&
+          strcmp(u.update_status, "Recherche d’une nouvelle version sur GitHub…") == 0 &&
+          lv_obj_has_state(u.check, LV_STATE_DISABLED));
+    wait_check(holder, &u);
+    CHECK(strncmp(u.update_status, "Aucune version publiée sur GitHub (" MESHCORE_CORE5_REPOSITORY ")", 46) == 0);
+    /* The same version published: up to date. */
+    release_answer = "[{\"tag_name\":\"v" MESHCORE_CORE5_VERSION "\",\"draft\":false,\"prerelease\":true,"
+                     "\"published_at\":\"2026-12-11T22:40:00Z\"}]";
+    meshcore_prefs_t p = *meshcore_device_prefs();
+    p.update_beta = true;
+    meshcore_device_set_prefs(&p);
+    click(u.check);
+    wait_check(holder, &u);
+    CHECK(strncmp(u.update_status, "CORE5 " MESHCORE_CORE5_VERSION " est à jour : c’est la dernière version publiée, "
+                                   "le 11/12/2026.", 60) == 0);
+    /* A newer one: its tag, how to install it. */
+    release_answer = "[{\"tag_name\":\"v99.0.0\",\"draft\":false,\"prerelease\":false,"
+                     "\"published_at\":\"2027-01-05T10:00:00Z\"}]";
+    click(u.check);
+    wait_check(holder, &u);
+    CHECK(strstr(u.update_status, "Nouvelle version disponible : v99.0.0, le 05/01/2027.") == u.update_status);
+    CHECK(strstr(u.update_status, "par USB") != NULL);
+    meshcore_map_set_network(false);
+    bool beta = meshcore_device_prefs()->update_beta;
     flip(u.beta);
-    CHECK(meshcore_device_prefs()->update_check == !check && meshcore_device_prefs()->update_beta == !beta);
-    flip(u.auto_check);
+    CHECK(meshcore_device_prefs()->update_beta == !beta);
     flip(u.beta);
+    p = *meshcore_device_prefs();
+    p.update_beta = false;
+    meshcore_device_set_prefs(&p);
 }
 
 static void test_screen(int32_t width, int32_t height)
@@ -897,10 +961,13 @@ int main(void)
     snprintf(card, sizeof(card), "/tmp/meshcore-device-XXXXXX");
     CHECK(mkdtemp(card) != NULL);
     meshcore_device_set_storage(card);
+    static const meshcore_http_transport_t releases = {"test", false, releases_get, NULL, NULL};
+    meshcore_update_settings_set_transport(&releases); /* Options > Mise à jour: RECHERCHER */
     test_screen(1280, 720);
     test_screen(320, 480);
     test_keyboard_redraw();
     test_keyboard_ascii();
+    meshcore_update_settings_shutdown();
     meshcore_device_set_storage(NULL);
     CHECK(meshcore_storage_remove_tree(card));
     CHECK(lv_mem_test() == LV_RESULT_OK);
