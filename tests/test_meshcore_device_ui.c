@@ -131,6 +131,74 @@ static void check_letters(meshcore_layout_t layout, bool compact)
     lv_obj_delete(kb);
 }
 
+/* 0.6.5: a key press redraws the key, not the whole keyboard (0.6.4 redrew
+ * 1280x320 on every press and release: 150 ms a frame on the Tab5). */
+static int64_t invalidated;
+static lv_indev_state_t pointer_state;
+static lv_point_t pointer_at;
+static void count_invalidated(lv_event_t *e)
+{
+    const lv_area_t *a = lv_event_get_param(e);
+    if (a != NULL)
+        invalidated += lv_area_get_size(a);
+}
+static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    data->state = pointer_state;
+    data->point = pointer_at;
+}
+static void flush_nothing(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
+{
+    (void)area;
+    (void)pixels;
+    lv_display_flush_ready(display);
+}
+static void test_keyboard_redraw(void)
+{
+    static uint16_t band[1280 * 36];
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, band, NULL, sizeof(band), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush_nothing);
+    lv_indev_t *pointer = lv_indev_create();
+    CHECK(pointer);
+    lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(pointer, pointer_read);
+    lv_indev_set_display(pointer, display);
+    lv_timer_pause(lv_indev_get_read_timer(pointer));
+    lv_obj_t *kb = meshcore_keyboard_create(lv_display_get_screen_active(display), false, keyboard_cb, NULL);
+    CHECK(kb);
+    meshcore_keyboard_show(kb, true);
+    lv_obj_update_layout(kb);
+    lv_refr_now(display);
+    lv_display_add_event_cb(display, count_invalidated, LV_EVENT_INVALIDATE_AREA, NULL);
+    lv_area_t c;
+    lv_obj_get_coords(kb, &c);
+    int64_t whole = lv_area_get_size(&c);
+    CHECK(whole > 200000);
+    pointer_at = (lv_point_t){c.x1 + 60, c.y1 + 40};
+    for (int i = 0; i < 3; ++i) {
+        invalidated = 0;
+        pointer_state = LV_INDEV_STATE_PRESSED;
+        lv_indev_read(pointer);
+        CHECK(lv_obj_has_state(kb, LV_STATE_PRESSED));
+        CHECK(lv_buttonmatrix_get_selected_button(kb) != LV_BUTTONMATRIX_BUTTON_NONE);
+        lv_refr_now(display);
+        CHECK(invalidated > 0 && invalidated < whole / 10);
+        invalidated = 0;
+        pointer_state = LV_INDEV_STATE_RELEASED;
+        lv_indev_read(pointer);
+        lv_refr_now(display);
+        CHECK(invalidated > 0 && invalidated < whole / 10);
+    }
+    lv_indev_delete(pointer);
+    lv_obj_delete(kb);
+    lv_display_delete(display);
+}
+
 static unsigned int backlight_seen = 1000;
 static void backlight_hook(unsigned int percent) { backlight_seen = percent; }
 static struct {
@@ -678,6 +746,7 @@ int main(void)
     meshcore_device_set_storage(card);
     test_screen(1280, 720);
     test_screen(320, 480);
+    test_keyboard_redraw();
     meshcore_device_set_storage(NULL);
     CHECK(meshcore_storage_remove_tree(card));
     CHECK(lv_mem_test() == LV_RESULT_OK);

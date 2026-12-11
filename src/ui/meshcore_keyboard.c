@@ -19,6 +19,8 @@
 #define EMOJI_ROWS 3
 #define EMOJI_COLUMNS 10
 #define EMOJI_PAGE (EMOJI_ROWS * EMOJI_COLUMNS)
+#define MESHCORE_KEY_PRESSED_BG 0x3B2368
+#define MESHCORE_KEY_PRESSED_BORDER 0x9A6BE8
 
 typedef struct {
     lv_obj_t *target;
@@ -186,6 +188,21 @@ static void show_letters(lv_obj_t *kb, keyboard_t *k, bool upper)
     lv_keyboard_set_mode(kb, upper ? LV_KEYBOARD_MODE_USER_2 : LV_KEYBOARD_MODE_USER_1);
 }
 
+/* The pressed key's colours (see meshcore_keyboard_create). */
+static void pressed_look(lv_event_t *e)
+{
+    lv_obj_t *kb = lv_event_get_current_target(e);
+    lv_draw_dsc_t *dsc = lv_event_get_draw_dsc(e);
+    if (dsc == NULL || dsc->obj != kb || dsc->part != LV_PART_ITEMS || !lv_obj_has_state(kb, LV_STATE_PRESSED) ||
+        dsc->id1 != lv_buttonmatrix_get_selected_button(kb))
+        return;
+    lv_draw_dsc_type_t type = lv_draw_dsc_get_type(dsc);
+    if (type == LV_DRAW_DSC_TYPE_FILL)
+        lv_draw_dsc_get_fill_dsc(dsc)->color = lv_color_hex(MESHCORE_KEY_PRESSED_BG);
+    else if (type == LV_DRAW_DSC_TYPE_BORDER)
+        lv_draw_dsc_get_border_dsc(dsc)->color = lv_color_hex(MESHCORE_KEY_PRESSED_BORDER);
+}
+
 static void key_pressed(lv_event_t *e)
 {
     lv_obj_t *kb = lv_event_get_current_target(e);
@@ -328,8 +345,17 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
     lv_obj_set_style_shadow_width(kb, 0, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(kb, lv_color_hex(0x2A1C40), LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_text_color(kb, lv_color_hex(0xD9C4FF), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x3B2368), LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(kb, lv_color_hex(0x9A6BE8), LV_PART_ITEMS | LV_STATE_PRESSED);
+    /* No style for the pressed state, theme's included: with one, every press
+     * and release changed the style of the whole keyboard, and LVGL redrew all
+     * of it (1280x320, 150 ms a frame on the Tab5 in 0.6.4: the lag and the
+     * missed keys). The pressed key is coloured while it is drawn instead, and
+     * LVGL redraws that key only. */
+    lv_obj_remove_style(kb, NULL, LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_send_draw_dsc_events(kb, true);
+    if (lv_obj_add_event_cb(kb, pressed_look, LV_EVENT_DRAW_DSC_BEGIN, NULL) == NULL) {
+        lv_obj_delete(kb); /* frees k */
+        return NULL;
+    }
     lv_obj_set_hidden(kb, true);
     if (lv_obj_add_event_cb(kb, key_pressed, LV_EVENT_VALUE_CHANGED, NULL) == NULL) {
         lv_obj_delete(kb); /* frees k */

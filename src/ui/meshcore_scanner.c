@@ -285,11 +285,11 @@ static void cancel_clicked(lv_event_t *e)
         meshcore_scanner_close(s->scrim);
 }
 
-static void scrim_clicked(lv_event_t *e)
-{
-    if (lv_event_get_target(e) == lv_event_get_current_target(e))
-        meshcore_overlay_request_close(lv_event_get_current_target(e));
-}
+/* A touch beside the card closes nothing: the front camera sits right
+ * above the screen, and a finger near it touches the screen's top edge
+ * (0.6.4: the scanner closed each time Pierre aimed). FERMER or Escape
+ * close it. The scrim still keeps the touches off the page below. */
+static void scrim_clicked(lv_event_t *e) { (void)e; }
 
 static void scanner_deleted(lv_event_t *e)
 {

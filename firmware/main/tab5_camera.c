@@ -200,6 +200,15 @@ static void preview_cut(const uint16_t *frame, uint16_t *out)
 static void stream(bool on)
 {
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+    /* esp_video empties its buffer queues on STREAMOFF (V4L2 does the same):
+     * every buffer goes back in before the stream restarts, or DQBUF waits
+     * forever (0.6.4: a black viewfinder from the second opening on). The
+     * first time they are queued already: "busy" is expected then. */
+    for (int i = 0; on && i < FRAMES; ++i) {
+        struct v4l2_buffer buf = {.type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP, .index = (uint32_t)i};
+        (void)ioctl(cam.fd, VIDIOC_QBUF, &buf);
+    }
+    atomic_store(&cam.ready, -1); /* no preview from before */
     if (ioctl(cam.fd, on ? VIDIOC_STREAMON : VIDIOC_STREAMOFF, &type) != 0)
         ESP_LOGW(TAG, "stream %s refused", on ? "on" : "off");
     else

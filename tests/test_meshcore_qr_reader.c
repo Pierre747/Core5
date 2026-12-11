@@ -109,6 +109,10 @@ int main(void)
     CHECK(starts == 0 && stops == 0 && !meshcore_scanner_show_frame(NULL));
     meshcore_scanner_open(scanner);
     CHECK(starts == 1 && stops == 0);
+    /* A touch beside the card (a finger near the camera, above the screen)
+     * does not close it. */
+    lv_obj_send_event(scanner, LV_EVENT_CLICKED, NULL); /* the handle is the scrim */
+    CHECK(meshcore_scanner_active() == scanner && stops == 0);
     static uint16_t px[232 * 232];
     for (size_t i = 0; i < sizeof(px) / sizeof(px[0]); ++i)
         px[i] = (uint16_t)(i * 7);

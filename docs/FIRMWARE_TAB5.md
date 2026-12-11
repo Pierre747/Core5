@@ -276,6 +276,25 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.5
+
+- **Clavier** : chaque appui et chaque relâchement redessinaient tout le
+  clavier (1280 × 320, ~150 ms par image sur la Tab5 en 0.6.4). L'objet
+  clavier n'a plus de style « pressé » ; la touche appuyée est colorée au
+  moment de son dessin (`LV_EVENT_DRAW_DSC_BEGIN`) et seule elle est
+  redessinée : environ 40 000 pixels à l'appui, 13 000 au relâchement
+  (mesuré sur PC, bandes de 36 lignes). Test : `test_meshcore_device_ui`.
+- **Tactile** : une tâche lit l'écran tactile toutes les 10 ms (au lieu
+  d'une lecture par image, ~22 par seconde) et met appuis et relâchements
+  dans une file (`src/app/meshcore_touch.c`) que LVGL vide en entier ; une
+  frappe rapide n'est plus perdue entre deux images. Avec deux doigts, le
+  dernier posé l'emporte, l'autre est ignoré jusqu'à ce qu'il se lève.
+  Sans doigt, la ligne INT évite les lectures I2C. Test : `test_meshcore_touch`.
+- **Caméra** : esp_video vide ses files de tampons au STREAMOFF ; ils sont
+  remis en file avant chaque STREAMON (0.6.4 : viseur noir dès la deuxième
+  ouverture). Toucher le bord de l'écran près de la caméra ne ferme plus
+  le scanner (FERMER ou Échap).
+
 ## Depuis la 0.6.4
 
 - **Radio LoRa : préréglages MeshCore.** MODIFIER ouvre la liste des 27

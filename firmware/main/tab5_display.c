@@ -34,7 +34,9 @@
 #include "esp_cache.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "esp_log.h"
+#include "app/meshcore_touch.h"
 #include <string.h>
 
 static const char *TAG = "tab5-lvgl";
@@ -62,7 +64,7 @@ static const char *TAG = "tab5-lvgl";
 typedef struct {
     esp_lcd_panel_handle_t panel;
     esp_lcd_touch_handle_t touch;
-    bool short_touch;        /* ST7121/ST7123: our short read (st712x_point) */
+    bool short_touch;        /* ST7121/ST7123: our short read (st712x_poll) */
     uint8_t *turned; /* fallback: the area turned to the panel's orientation */
     ppa_client_handle_t ppa; /* NULL: CPU rotation and DMA2D copy */
     void *fb;                /* the panel's frame buffer, which the PPA writes */
@@ -298,7 +300,16 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     }
 }
 
-static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data);
+/* Touch: a task of its own reads the panel every TOUCH_POLL_MS and queues
+ * every press and release (src/app/meshcore_touch.c); LVGL takes them all,
+ * in order. Until 0.6.4 LVGL read the panel itself, once per frame: about
+ * 22 reads a second, fewer during long frames, and a quick tap between two
+ * reads was a lost key ("des ratés, comme des misclics"). */
+#define TOUCH_POLL_MS 10
+#define TOUCH_IDLE_READ 10 /* INT high and no finger: read the panel anyway every 10th poll */
+static meshcore_touch_tracker_t touch_tracker;
+static meshcore_touch_queue_t touch_queue;
+static portMUX_TYPE touch_lock = portMUX_INITIALIZER_UNLOCKED;
 
 /* ST7121/ST7123 touch. Layout of esp_lcd_touch_st7123.c: status 0x0010
  * (bit 3: reports present), then 10 reports of 7 bytes from 0x0014 (bit 7
@@ -310,25 +321,27 @@ static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data);
  * 0.4.2 read the first report only and saw no finger at all: the panel puts
  * a new contact in another slot. And a slot can stay "valid" with the same
  * bytes after the finger left (0.3.9: a finger held on "Accueil" for 75 s):
- * a slot unchanged for STUCK_TOUCH_MS is skipped, and the first valid slot
- * that still moves is the finger. */
-#define ST712X_SLOTS 10
-static esp_err_t st712x_point(esp_lcd_touch_point_data_t *point, bool *touched, int *slot_used)
+ * a slot unchanged for STUCK_TOUCH_MS is stale, and the tracker never
+ * follows it (meshcore_touch_tracker_pick: the newest finger wins). */
+static esp_err_t st712x_poll(meshcore_touch_slot_t slots[MESHCORE_TOUCH_SLOTS])
 {
-    static uint8_t last[ST712X_SLOTS][5];
-    static int64_t since[ST712X_SLOTS];
-    static bool stale[ST712X_SLOTS];
-    uint8_t status = 0, reports[ST712X_SLOTS][7];
-    *touched = false;
-    *slot_used = -1;
+    static uint8_t last[MESHCORE_TOUCH_SLOTS][5];
+    static int64_t since[MESHCORE_TOUCH_SLOTS];
+    static bool stale[MESHCORE_TOUCH_SLOTS];
+    uint8_t status = 0, reports[MESHCORE_TOUCH_SLOTS][7];
+    memset(slots, 0, sizeof(meshcore_touch_slot_t) * MESHCORE_TOUCH_SLOTS);
     esp_err_t err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0010, &status, 1);
-    if (err != ESP_OK || (status & 0x08) == 0)
-        return err;
-    err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0014, reports, sizeof(reports));
     if (err != ESP_OK)
         return err;
+    if ((status & 0x08) == 0) {
+        memset(reports, 0, sizeof(reports)); /* no report: every slot empty */
+    } else {
+        err = esp_lcd_panel_io_rx_param(glue.touch->io, 0x0014, reports, sizeof(reports));
+        if (err != ESP_OK)
+            return err;
+    }
     int64_t now = esp_timer_get_time();
-    for (int i = 0; i < ST712X_SLOTS; ++i) {
+    for (int i = 0; i < MESHCORE_TOUCH_SLOTS; ++i) {
         const uint8_t *r = reports[i];
         if ((r[0] & 0x80) == 0) {
             stale[i] = false;
@@ -344,99 +357,127 @@ static esp_err_t st712x_point(esp_lcd_touch_point_data_t *point, bool *touched, 
             ++stats.touch_stuck;
             ESP_LOGW(TAG, "touch: slot %d unchanged for %d ms: skipped until it changes", i, STUCK_TOUCH_MS);
         }
-        if (stale[i] || *touched)
-            continue;
         uint16_t x = (uint16_t)(((r[0] & 0x3F) << 8) | r[1]), y = (uint16_t)((r[2] << 8) | r[3]);
         if (x >= TAB5_PANEL_WIDTH || y >= TAB5_PANEL_HEIGHT)
             continue;
-        point->x = x;
-        point->y = y;
-        point->strength = r[4];
-        *touched = true;
-        *slot_used = i;
+        slots[i] = (meshcore_touch_slot_t){.x = x, .y = y, .valid = true, .stale = stale[i]};
     }
     return ESP_OK;
 }
-static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
-{
-    int64_t t0 = esp_timer_get_time();
-    touch_read_body(indev, data);
-    stats.touch_us += (uint32_t)(esp_timer_get_time() - t0);
-}
 
-static void touch_read_body(lv_indev_t *indev, lv_indev_data_t *data)
+/* GT911 (ILI9881C screens): one point through esp_lcd_touch. 0.3.9 on
+ * Pierre's Tab5: the controller kept reporting the same point (no new press
+ * for 75 s); a real finger never gives bit-identical reports for long, so a
+ * report unchanged for STUCK_TOUCH_MS counts as a release until it changes. */
+static esp_err_t gt911_poll(int *slot, uint16_t *x, uint16_t *y)
 {
-    (void)indev;
+    static esp_lcd_touch_point_data_t last;
+    static int64_t same_since;
+    static bool stuck;
     esp_lcd_touch_point_data_t point = {0};
     uint8_t count = 0;
-    data->state = LV_INDEV_STATE_RELEASED;
-    if (glue.touch == NULL)
-        return;
-    esp_err_t err;
-    bool touched;
+    *slot = -1;
+    esp_err_t err = esp_lcd_touch_read_data(glue.touch);
+    if (err != ESP_OK)
+        return err;
+    bool touched = esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0;
+    if (!touched) {
+        stuck = false;
+        last.strength = 0xFFFF; /* the next report starts a new run */
+        return ESP_OK;
+    }
+    int64_t now = esp_timer_get_time();
+    if (point.x != last.x || point.y != last.y || point.strength != last.strength) {
+        last = point;
+        same_since = now;
+        stuck = false;
+    } else if (!stuck && now - same_since > (int64_t)STUCK_TOUCH_MS * 1000) {
+        stuck = true;
+        ++stats.touch_stuck;
+        ESP_LOGW(TAG, "touch: same report for %d ms at panel %u,%u (strength %u): treated as released",
+                 STUCK_TOUCH_MS, (unsigned)point.x, (unsigned)point.y, (unsigned)point.strength);
+    }
+    if (!stuck) {
+        *slot = 0;
+        *x = point.x;
+        *y = point.y;
+    }
+    return ESP_OK;
+}
+
+static void touch_poll(void)
+{
+    static bool down;
+    static unsigned int idle_polls;
     int slot = -1;
+    uint16_t x = 0, y = 0;
+    esp_err_t err;
     if (glue.short_touch) {
-        /* Diagnostic: does the interrupt line say when a finger is there?
-         * If so, a later version reads the panel only then. */
+        /* The INT line is low while a finger is there (0.6.4: 99 % of the
+         * polls with a finger): no I2C read while it is high and nothing is
+         * down, except every TOUCH_IDLE_READ polls in case it is not wired
+         * the same on every panel. */
         int level = tab5_board_touch_int_level();
-        err = st712x_point(&point, &touched, &slot); /* stuck slots handled there */
-        count = touched ? 1 : 0;
         ++stats.int_polls;
         stats.int_low += level == 0;
-        if (touched && level == 0)
-            ++stats.touch_int_low;
-        else if (touched)
-            ++stats.touch_int_high;
+        if (level != 0 && !down && ++idle_polls < TOUCH_IDLE_READ)
+            return;
+        idle_polls = 0;
+        meshcore_touch_slot_t slots[MESHCORE_TOUCH_SLOTS];
+        err = st712x_poll(slots);
+        if (err == ESP_OK) {
+            slot = meshcore_touch_tracker_pick(&touch_tracker, slots);
+            if (slot >= 0) {
+                x = slots[slot].x;
+                y = slots[slot].y;
+                if (level == 0)
+                    ++stats.touch_int_low;
+                else
+                    ++stats.touch_int_high;
+            }
+        }
     } else {
-        err = esp_lcd_touch_read_data(glue.touch);
-        touched = err == ESP_OK && esp_lcd_touch_get_data(glue.touch, &point, &count, 1) == ESP_OK && count > 0;
+        err = gt911_poll(&slot, &x, &y);
     }
     if (err != ESP_OK) {
         if (stats.touch_errors++ == 0)
             ESP_LOGW(TAG, "touch: read failed (%s)", esp_err_to_name(err));
-        return;
+        return; /* nothing known: the state stays as it was */
     }
-    /* 0.3.9 on Pierre's Tab5: after two taps the ST7123 kept reporting the
-     * same point (I2C reads of the full report every poll, no new press for
-     * 75 s): LVGL saw a finger held on "Accueil" and ignored everything else.
-     * A real finger never gives bit-identical reports for long (position and
-     * area jitter), so a report unchanged for STUCK_TOUCH_MS counts as a
-     * release until it changes or disappears. */
-    static esp_lcd_touch_point_data_t last;
-    static int64_t same_since;
-    static bool stuck;
-    if (glue.short_touch) {
-        /* nothing more: st712x_point skips frozen slots itself */
-    } else if (touched) {
-        int64_t now = esp_timer_get_time();
-        if (point.x != last.x || point.y != last.y || point.strength != last.strength) {
-            last = point;
-            same_since = now;
-            stuck = false;
-        } else if (!stuck && now - same_since > (int64_t)STUCK_TOUCH_MS * 1000) {
-            stuck = true;
-            ++stats.touch_stuck;
-            ESP_LOGW(TAG, "touch: same report for %d ms at panel %u,%u (strength %u): treated as released",
-                     STUCK_TOUCH_MS, (unsigned)point.x, (unsigned)point.y, (unsigned)point.strength);
-        }
-        touched = !stuck;
-    } else {
-        stuck = false;
-        last.strength = 0xFFFF; /* the next report starts a new run */
+    if (slot >= 0 && !down && stats.presses++ < 5) /* the first ones: is the finger where it should be? */
+        ESP_LOGI(TAG, "touch: finger at panel %u,%u (slot %d)", (unsigned)x, (unsigned)y, slot);
+    down = slot >= 0;
+    stats.pressed = down;
+    portENTER_CRITICAL(&touch_lock);
+    meshcore_touch_queue_report(&touch_queue, slot, x, y);
+    portEXIT_CRITICAL(&touch_lock);
+}
+
+static void touch_task(void *arg)
+{
+    (void)arg;
+    TickType_t wake = xTaskGetTickCount();
+    for (;;) {
+        int64_t t0 = esp_timer_get_time();
+        touch_poll();
+        stats.touch_us += (uint32_t)(esp_timer_get_time() - t0);
+        vTaskDelayUntil(&wake, pdMS_TO_TICKS(TOUCH_POLL_MS));
     }
-    (void)count;
-    if (touched) {
-        data->point.x = point.x; /* panel coordinates: LVGL applies the rotation */
-        data->point.y = point.y;
-        data->state = LV_INDEV_STATE_PRESSED;
-        if (!stats.pressed) {
-            stats.pressed = true;
-            if (stats.presses++ < 5) /* the first ones: is the finger where it should be? */
-                ESP_LOGI(TAG, "touch: finger at panel %u,%u (slot %d)", (unsigned)point.x, (unsigned)point.y, slot);
-        }
-    } else {
-        stats.pressed = false;
-    }
+}
+
+/* LVGL: the next queued event (panel coordinates: LVGL applies the
+ * rotation), and the following ones in the same read. */
+static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    meshcore_touch_event_t event;
+    portENTER_CRITICAL(&touch_lock);
+    bool more = meshcore_touch_queue_next(&touch_queue, &event);
+    portEXIT_CRITICAL(&touch_lock);
+    data->point.x = event.x;
+    data->point.y = event.y;
+    data->state = event.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->continue_reading = more;
 }
 
 static void *buffer(size_t size, bool internal)
@@ -536,6 +577,13 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
             lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
             lv_indev_set_read_cb(indev, touch_read);
             lv_indev_set_display(indev, display);
+            /* The queue costs nothing to read: every 10 ms instead of 33. */
+            lv_timer_set_period(lv_indev_get_read_timer(indev), TOUCH_POLL_MS);
+            meshcore_touch_tracker_init(&touch_tracker);
+            meshcore_touch_queue_init(&touch_queue);
+            /* Core 1, above the camera (3): a read takes a few ms of I2C at most. */
+            if (xTaskCreatePinnedToCore(touch_task, "touch", 4096, NULL, 5, NULL, 1) != pdPASS)
+                ESP_LOGE(TAG, "touch: no memory for the polling task: no touch input");
         }
     }
     ESP_LOGI(TAG, "internal RAM left: %u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
