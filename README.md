@@ -60,7 +60,7 @@ The C6L must run a **serial-compatible MeshCore companion firmware**, not its or
 
 **Radio firmware:** [MeshCore for M5Stack Unit C6L](https://github.com/Pierre747/meshcore-m5stack-unit-c6l)
 
-For the GPS v2.1, mount the module with the Tab5 powered off. Set switches **2 and 7 ON**, all others OFF, as specified for this project's Tab5 wiring (G7 RX / G6 TX, 115,200 baud, NMEA). See the [firmware guide](docs/FIRMWARE_TAB5.md).
+For the GPS v2.1, mount the module with the Tab5 powered off. Set switches **2 and 7 ON**, all others OFF, as specified for this project's Tab5 wiring (G7 RX / G6 TX, 115,200 baud, NMEA). See the [firmware guide](https://github.com/Pierre747/Core5/blob/dev/core5/docs/FIRMWARE_TAB5.md).
 
 ### 03 / Mapping & connectivity
 
@@ -69,7 +69,7 @@ For the GPS v2.1, mount the module with the Tab5 powered off. Set switches **2 a
 - **Cache:** background tile loading, RAM cache for operation without microSD, separate disk cache, resumable area downloads and quota management.
 - **Position:** GPS/fixed/map-selected position, GPS drift filtering, zoom levels 2–19, node overlays based on advertised coordinates — never invented RF locations.
 
-Wi-Fi is supplied by the Tab5's **internal** ESP32-C6; the **external** Unit C6L is used for LoRa. Map-provider keys, quotas, connectivity and terms apply. See [mapping documentation](docs/MAPS.md).
+Wi-Fi is supplied by the Tab5's **internal** ESP32-C6; the **external** Unit C6L is used for LoRa. Map-provider keys, quotas, connectivity and terms apply. See [mapping documentation](https://github.com/Pierre747/Core5/blob/dev/core5/docs/MAPS.md).
 
 ### 04 / Build & run
 
@@ -107,7 +107,7 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-Read the [Tab5 firmware guide](docs/FIRMWARE_TAB5.md) before flashing, including hardware revisions, backup/restore and component dependencies.
+Read the [Tab5 firmware guide](https://github.com/Pierre747/Core5/blob/dev/core5/docs/FIRMWARE_TAB5.md) before flashing, including hardware revisions, backup/restore and component dependencies.
 
 ### 05 / Architecture & security
 
@@ -127,7 +127,7 @@ The original interface combines a restrained black-and-purple palette, custom ty
 
 ### 06 / Documentation
 
-[Tab5 firmware](docs/FIRMWARE_TAB5.md) · [Hardware verification](docs/VERIFICATION_TAB5.md) · [Hardware constraints](docs/CONTRAINTES_TAB5.md) · [Mapping](docs/MAPS.md) · [Data model](docs/DATA_MODEL.md) · [UI architecture](docs/UI_ARCHITECTURE.md) · [Font resources](assets/fonts/README.md)
+[Tab5 firmware](https://github.com/Pierre747/Core5/blob/dev/core5/docs/FIRMWARE_TAB5.md) · [Hardware verification](https://github.com/Pierre747/Core5/blob/dev/core5/docs/VERIFICATION_TAB5.md) · [Hardware constraints](https://github.com/Pierre747/Core5/blob/dev/core5/docs/CONTRAINTES_TAB5.md) · [Mapping](https://github.com/Pierre747/Core5/blob/dev/core5/docs/MAPS.md) · [Data model](https://github.com/Pierre747/Core5/blob/dev/core5/docs/DATA_MODEL.md) · [UI architecture](https://github.com/Pierre747/Core5/blob/dev/core5/docs/UI_ARCHITECTURE.md) · [Font resources](https://github.com/Pierre747/Core5/blob/dev/core5/assets/fonts/README.md)
 
 ---
 
@@ -171,7 +171,7 @@ Le C6L doit disposer d'un **firmware compagnon MeshCore compatible série**, et 
 
 **Firmware radio :** [MeshCore pour M5Stack Unit C6L](https://github.com/Pierre747/meshcore-m5stack-unit-c6l)
 
-Pour le GPS v2.1, monter le module Tab5 éteinte. Placer les interrupteurs **2 et 7 sur ON**, les autres sur OFF, selon le câblage Tab5 de ce projet (G7 RX / G6 TX, 115 200 bauds, NMEA). Voir le [guide du firmware](docs/FIRMWARE_TAB5.md).
+Pour le GPS v2.1, monter le module Tab5 éteinte. Placer les interrupteurs **2 et 7 sur ON**, les autres sur OFF, selon le câblage Tab5 de ce projet (G7 RX / G6 TX, 115 200 bauds, NMEA). Voir le [guide du firmware](https://github.com/Pierre747/Core5/blob/dev/core5/docs/FIRMWARE_TAB5.md).
 
 ### 03 / Cartographie et connectivité
 
@@ -180,7 +180,7 @@ Pour le GPS v2.1, monter le module Tab5 éteinte. Placer les interrupteurs **2 e
 - **Cache :** chargement en arrière-plan, cache RAM sans microSD, cache disque séparé, téléchargement de zones reprenable et gestion des quotas.
 - **Position :** GPS/position fixe/point sur la carte, filtrage de la dérive GPS, zooms 2 à 19 et affichage des nœuds selon leurs coordonnées annoncées — jamais de localisation RF inventée.
 
-Le Wi-Fi est assuré par l'ESP32-C6 **interne** de la Tab5 ; le Unit C6L **externe** est dédié à la LoRa. Les clés, quotas et conditions des fournisseurs de cartes s'appliquent. Voir la [documentation cartographique](docs/MAPS.md).
+Le Wi-Fi est assuré par l'ESP32-C6 **interne** de la Tab5 ; le Unit C6L **externe** est dédié à la LoRa. Les clés, quotas et conditions des fournisseurs de cartes s'appliquent. Voir la [documentation cartographique](https://github.com/Pierre747/Core5/blob/dev/core5/docs/MAPS.md).
 
 ### 04 / Compilation et lancement
 
@@ -218,7 +218,7 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-Consulter le [guide du firmware Tab5](docs/FIRMWARE_TAB5.md) avant le flash : révisions matérielles, sauvegarde/restauration et dépendances des composants.
+Consulter le [guide du firmware Tab5](https://github.com/Pierre747/Core5/blob/dev/core5/docs/FIRMWARE_TAB5.md) avant le flash : révisions matérielles, sauvegarde/restauration et dépendances des composants.
 
 ### 05 / Architecture et sécurité
 
@@ -238,7 +238,7 @@ L'interface associe une palette noire et violette, une typographie personnalisé
 
 ### 06 / Documentation
 
-[Firmware Tab5](docs/FIRMWARE_TAB5.md) · [Vérifications matérielles](docs/VERIFICATION_TAB5.md) · [Contraintes Tab5](docs/CONTRAINTES_TAB5.md) · [Cartographie](docs/MAPS.md) · [Modèle de données](docs/DATA_MODEL.md) · [Architecture UI](docs/UI_ARCHITECTURE.md) · [Ressources typographiques](assets/fonts/README.md)
+[Firmware Tab5](https://github.com/Pierre747/Core5/blob/dev/core5/docs/FIRMWARE_TAB5.md) · [Vérifications matérielles](https://github.com/Pierre747/Core5/blob/dev/core5/docs/VERIFICATION_TAB5.md) · [Contraintes Tab5](https://github.com/Pierre747/Core5/blob/dev/core5/docs/CONTRAINTES_TAB5.md) · [Cartographie](https://github.com/Pierre747/Core5/blob/dev/core5/docs/MAPS.md) · [Modèle de données](https://github.com/Pierre747/Core5/blob/dev/core5/docs/DATA_MODEL.md) · [Architecture UI](https://github.com/Pierre747/Core5/blob/dev/core5/docs/UI_ARCHITECTURE.md) · [Ressources typographiques](https://github.com/Pierre747/Core5/blob/dev/core5/assets/fonts/README.md)
 
 ---
 
