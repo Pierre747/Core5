@@ -17,6 +17,8 @@
 #include "tab5_mesh.h"
 #include "tab5_power.h"
 #include "tab5_wifi.h"
+#include "tab5_secrets.h"
+#include "app/meshcore_keys_file.h"
 #include "tab5_romlog.h"
 #include "tab5_camera.h"
 #include "app/meshcore_keys.h"
@@ -88,6 +90,73 @@ static void follow_clock(void)
 
 /* Options > Horloge et heure: the zone always; a time set by hand when the
  * time is not automatic (then the GPS does not move it). */
+/* ---- Secrets on the microSD (map keys here, Wi-Fi in tab5_wifi.c) ---------- */
+#define KEYS_FILE SD_MOUNT "/core5/keys.bin"
+static meshcore_keys_memory_t key_memory;
+static meshcore_keys_file_t key_file;
+static meshcore_keys_t map_keys;
+static bool keys_on_card;
+
+static void keys_file_read(void)
+{
+    const meshcore_wifi_cipher_t cipher = tab5_secrets_cipher("C5KY");
+    switch (meshcore_keys_file_open(&key_file, KEYS_FILE, &cipher)) {
+    case MESHCORE_KEYS_FILE_EMPTY:
+        ESP_LOGI(TAG, "map keys: on the microSD (core5/keys.bin), none yet");
+        break;
+    case MESHCORE_KEYS_FILE_READ:
+        ESP_LOGI(TAG, "map keys: %u read from the microSD", meshcore_keys_file_count(&key_file));
+        if (tab5_secrets_legacy_opened())
+            (void)meshcore_keys_file_resave(&key_file);
+        break;
+    case MESHCORE_KEYS_FILE_REFUSED:
+        ESP_LOGW(TAG, "map keys: core5/keys.bin not readable with this Tab5's key (another Tab5, or damaged); "
+                      "kept until a key is saved");
+        break;
+    }
+}
+
+static meshcore_key_backend_t map_keys_backend(bool card)
+{
+    keys_on_card = card && tab5_secrets_ready();
+    if (!keys_on_card) {
+        ESP_LOGW(TAG, "map keys: %s, kept in RAM until restart", card ? "no key for the microSD" : "no microSD");
+        return meshcore_keys_memory_backend(&key_memory);
+    }
+    keys_file_read();
+    return meshcore_keys_file_backend(&key_file);
+}
+
+/* Options > Outils > Données de la microSD. */
+static bool card_secrets(meshcore_card_secrets_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    out->card = keys_on_card;
+    out->keys = meshcore_keys_file_count(&key_file);
+    out->keys_readable = key_file.state != MESHCORE_KEYS_FILE_REFUSED;
+    bool wifi_readable = false;
+    int networks = tab5_wifi_card_networks(&wifi_readable);
+    out->wifi_known = networks >= 0;
+    out->wifi_networks = networks > 0 ? (unsigned int)networks : 0;
+    out->wifi_readable = wifi_readable;
+    return keys_on_card;
+}
+
+static bool card_recover(meshcore_card_secrets_t *out)
+{
+    if (keys_on_card) {
+        keys_file_read();
+        meshcore_key_backend_t b = meshcore_keys_file_backend(&key_file);
+        meshcore_keys_deinit(&map_keys);
+        meshcore_keys_init(&map_keys, &b, false);
+        meshcore_map_keys_changed();
+    }
+    bool wifi = tab5_wifi_card_reload();
+    ESP_LOGI(TAG, "microSD secrets read again: %u map key(s), Wi-Fi %s", meshcore_keys_file_count(&key_file),
+             wifi ? "read" : "not read");
+    return card_secrets(out);
+}
+
 static void apply_time(bool automatic, const char *zone, int hour, int minute)
 {
     if (zone != NULL && zone[0] != '\0') {
@@ -280,13 +349,13 @@ void app_main(void)
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
     meshcore_device_attach(display);
 
-    /* API keys in RAM only for this beta (the encrypted NVS store comes with
-     * Wi-Fi), and no pretend answers to key checks: there is no network. */
-    static meshcore_keys_memory_t key_memory;
-    static meshcore_keys_t keys;
-    meshcore_key_backend_t ram = meshcore_keys_memory_backend(&key_memory);
-    meshcore_keys_init(&keys, &ram, false);
-    meshcore_map_set_keys(&keys);
+    /* Map API keys: on the microSD, sealed with this chip's key
+     * (core5/keys.bin, tab5_secrets.c), so they survive restarts and updates;
+     * RAM only without a card. No pretend answers to key checks. */
+    meshcore_key_backend_t key_backend = map_keys_backend(card);
+    meshcore_keys_init(&map_keys, &key_backend, false);
+    meshcore_map_set_keys(&map_keys);
+    meshcore_device_set_card_secrets_hooks(card_secrets, card_recover);
 
     /* The moving Vector field repaints the whole screen 25 times a second:
      * too much for software rendering at 1280 x 720. Still on the Tab5; the

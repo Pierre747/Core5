@@ -276,6 +276,31 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.7
+
+- **Clés API sur la microSD** : `core5/keys.bin`, scellé en AES-256-GCM
+  comme `core5/wifi.bin` (`src/app/meshcore_keys_file.c`,
+  `test_meshcore_keys_file`) ; relues à chaque démarrage. Sans carte :
+  mémoire vive, comme avant.
+- **Clé de scellement dérivée de la puce** (`firmware/main/tab5_secrets.c`) :
+  SHA-256 d'un libellé, de l'identifiant unique 128 bits (eFuse
+  `OPTIONAL_UNIQUE_ID`, lecture seule) et de l'adresse MAC d'usine. Elle
+  survit à toute mise à jour, image complète comprise (qui efface la NVS).
+  Une carte lue ailleurs ne montre rien ; la Tab5 et sa carte ensemble
+  permettent toujours de lire, comme avant avec la clé en NVS non chiffrée.
+  Un fichier scellé par la 0.6.6 (clé NVS) est ouvert une fois avec
+  l'ancienne clé puis rescellé. Le libellé (« C5WF », « C5KY ») est
+  authentifié : un fichier ne peut pas passer pour l'autre.
+- **Options › Outils › Données de la microSD** : ce que la carte contient
+  (clés, réseaux, lisibles ou non par cette Tab5) et RÉCUPÉRER, qui relit
+  les deux fichiers sans redémarrer.
+- **MODIFIER une clé** rouvre la clé enregistrée (masquée, l'œil l'affiche),
+  curseur à la fin ; refermée sans changement, rien n'est demandé.
+- **Majuscules verrouillées** : Maj deux fois en moins de 0,45 s ; la touche
+  s'allume ; Maj à nouveau (ou quitter les lettres) les déverrouille.
+- **Clé refusée** : le message dit ce que le fournisseur a répondu (CARTO
+  répond comme sans clé à une clé inconnue).
+
 ## Depuis la 0.6.6
 
 - **Clavier : page « #+= »**, ouverte depuis « ?123 » (touche en tête de la

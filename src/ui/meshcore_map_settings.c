@@ -345,6 +345,14 @@ static void refresh_keys(sheet_t *s)
         bool has = meshcore_keys_has(keys, id);
         char text[MESHCORE_KEY_MAX + 32];
         meshcore_keys_status_text(info, text, sizeof(text));
+        if (info->status == MESHCORE_KEY_INVALID && !info->simulated)
+            /* What the provider actually said, and what to look for. */
+            snprintf(text, sizeof(text), "%s",
+                     id == MESHCORE_KEY_CARTO
+                         ? "Invalide : CARTO ne reconnaît pas cette clé (il répond comme sans clé). Vérifie chaque "
+                           "caractère, majuscules comprises : MODIFIER la rouvre pour la corriger."
+                         : "Invalide : Geoapify refuse cette clé. Vérifie chaque caractère : MODIFIER la rouvre pour "
+                           "la corriger.");
         set_text(s->key_status[i], text);
         lv_obj_set_style_text_color(s->key_status[i], lv_color_hex(key_color(info)), 0);
         if (!has && s->revealed[i])
@@ -377,8 +385,8 @@ static void refresh_keys(sheet_t *s)
     char note[256];
     if (keys->backend.persistent)
         snprintf(note, sizeof(note),
-                 "Clés conservées dans la %s, jamais sur la microSD ni dans les journaux ; seuls les quatre derniers "
-                 "caractères s’affichent.",
+                 "Clés conservées sur la %s (fichier illisible sur un autre appareil), jamais dans les journaux "
+                 "ni les sauvegardes ; seuls les quatre derniers caractères s’affichent.",
                  keys->backend.description);
     else
         snprintf(note, sizeof(note),
@@ -557,7 +565,13 @@ static bool editor_unsaved(void *user)
 {
     sheet_t *s = user;
     const char *t = lv_textarea_get_text(s->field);
-    return s->editing_position ? strcmp(t, s->position_initial) != 0 : t[0] != '\0';
+    if (s->editing_position)
+        return strcmp(t, s->position_initial) != 0;
+    /* The key saved, opened again unchanged: nothing to lose. */
+    char key[MESHCORE_KEY_MAX + 1];
+    bool same = meshcore_keys_copy(meshcore_map_keys(), s->editing, key, sizeof(key)) && strcmp(t, key) == 0;
+    meshcore_keys_wipe(key, sizeof(key));
+    return !same && t[0] != '\0';
 }
 static const meshcore_overlay_ops_t editor_ops = {close_editor_overlay, editor_unsaved};
 
@@ -575,13 +589,24 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
              id == MESHCORE_KEY_CARTO ? "CARTO" : "GEOAPIFY");
     set_text(s->editor_title, title);
     s->editing_position = false;
-    wipe_field(s->field); /* never prefilled: a new key is typed whole */
+    wipe_field(s->field);
     meshcore_field_set_sensitive(s->field, true);
     s->editor_reveal = meshcore_field_eye(s->field);
     lv_textarea_set_placeholder_text(s->field, "clé personnelle");
     meshcore_field_mask(s->field);
+    /* MODIFIER starts from the key saved, masked (the eye shows it): a
+     * mistyped character is fixed in place, not the whole key typed again
+     * (until 0.6.6 the field opened empty). */
+    char key[MESHCORE_KEY_MAX + 1];
+    bool prefilled = meshcore_keys_copy(meshcore_map_keys(), id, key, sizeof(key));
+    if (prefilled) {
+        lv_textarea_set_text(s->field, key);
+        lv_textarea_set_cursor_pos(s->field, LV_TEXTAREA_CURSOR_LAST);
+    }
+    meshcore_keys_wipe(key, sizeof(key));
     editor_status(s,
-                  meshcore_map_keys()->backend.persistent
+                  prefilled ? "Ta clé actuelle : l’œil l’affiche, corrige le caractère fautif puis ENREGISTRER."
+                  : meshcore_map_keys()->backend.persistent
                       ? "Ta clé personnelle, telle que le fournisseur te l’a donnée."
                       : "Simulateur : gardée en mémoire vive, oubliée à la fermeture.",
                   false);

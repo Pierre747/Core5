@@ -131,6 +131,8 @@ bool meshcore_wifi_scan(meshcore_wifi_t *wifi);
 bool meshcore_wifi_connect(meshcore_wifi_t *wifi, const char *ssid, const char *password);
 void meshcore_wifi_disconnect(meshcore_wifi_t *wifi);
 bool meshcore_wifi_forget(meshcore_wifi_t *wifi, const char *ssid);
+/* The store was read again (microSD): the known networks list follows. */
+void meshcore_wifi_reload_known(meshcore_wifi_t *wifi);
 /* Asks the probe again (e.g. after download failures). */
 void meshcore_wifi_check_internet(meshcore_wifi_t *wifi);
 

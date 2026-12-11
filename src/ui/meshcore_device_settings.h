@@ -34,8 +34,8 @@ typedef struct {
     unsigned int bt_found_rows, bt_paired_rows;
     char bt_status[128];
     /* tools */
-    lv_obj_t *reset, *export_backup, *restore, *logs;
-    char info[160], backup_status[200], logs_status[200];
+    lv_obj_t *reset, *export_backup, *restore, *logs, *card_recover;
+    char info[160], backup_status[200], logs_status[200], card_status[320];
     /* update */
     lv_obj_t *check, *auto_check, *beta;
     char update_status[160];

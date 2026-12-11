@@ -19,4 +19,9 @@ esp_err_t tab5_wifi_start(meshcore_model_t *model);
 /* Called in the LVGL thread with the network time (Unix seconds) a few
  * seconds after each Wi-Fi connection, then every hour. */
 void tab5_wifi_set_time_hook(void (*hook)(int64_t epoch));
+/* Networks in core5/wifi.bin when last read or written, -1 when the file is
+ * not used (no card, Wi-Fi not started); readable: by this Tab5's key. */
+int tab5_wifi_card_networks(bool *readable);
+/* Reads core5/wifi.bin again (Options > Outils > RÉCUPÉRER), LVGL thread. */
+bool tab5_wifi_card_reload(void);
 #endif

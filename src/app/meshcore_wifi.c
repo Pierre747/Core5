@@ -24,6 +24,14 @@ static void load_known(meshcore_wifi_t *w)
     }
 }
 
+void meshcore_wifi_reload_known(meshcore_wifi_t *w)
+{
+    if (w == NULL)
+        return;
+    load_known(w);
+    touch(w);
+}
+
 static int known_index(meshcore_wifi_t *w, const char *ssid, char *password)
 {
     for (unsigned int i = 0; i < MESHCORE_WIFI_KNOWN; ++i) {

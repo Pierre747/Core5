@@ -24,6 +24,8 @@ static struct {
     uint32_t last_touch;
     void (*backlight)(unsigned int);
     void (*time)(bool, const char *, int, int);
+    bool (*secrets)(meshcore_card_secrets_t *);
+    bool (*recover)(meshcore_card_secrets_t *);
     meshcore_bt_t bt;
     bool bt_ready;
 } dev;
@@ -131,6 +133,33 @@ void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent))
 }
 
 void meshcore_device_set_time_hook(void (*hook)(bool, const char *, int, int)) { dev.time = hook; }
+
+void meshcore_device_set_card_secrets_hooks(bool (*describe)(meshcore_card_secrets_t *),
+                                            bool (*recover)(meshcore_card_secrets_t *))
+{
+    dev.secrets = describe;
+    dev.recover = recover;
+}
+
+bool meshcore_device_card_secrets_available(void) { return dev.secrets != NULL && dev.recover != NULL; }
+
+bool meshcore_device_card_secrets(meshcore_card_secrets_t *out)
+{
+    if (out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    return dev.secrets != NULL && dev.secrets(out);
+}
+
+bool meshcore_device_card_recover(meshcore_card_secrets_t *out)
+{
+    if (out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    bool ok = dev.recover != NULL && dev.recover(out);
+    meshcore_logbook_add("options", ok ? "clés et mots de passe relus sur la microSD" : "relecture de la microSD impossible");
+    return ok;
+}
 
 void meshcore_device_set_time(int hour, int minute)
 {

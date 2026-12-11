@@ -274,6 +274,26 @@ static void test_keyboard_ascii(void)
         press(kb, "#+=");
         press(kb, "abc");
         CHECK(on_page(kb, "a") && on_page(kb, "?123"));
+        /* 0.6.7: shift twice quickly locks the capitals until shift again;
+         * twice slowly is one capital, then none. */
+        lv_textarea_set_text(ta, "");
+        to_letters(kb);
+        press(kb, LV_SYMBOL_UP);
+        press(kb, LV_SYMBOL_UP); /* same instant: locked */
+        press(kb, "A");
+        press(kb, "B");
+        press(kb, LV_SYMBOL_UP); /* unlocked */
+        press(kb, "c");
+        press(kb, LV_SYMBOL_UP);
+        now += 1000;
+        press(kb, LV_SYMBOL_UP); /* too slow: back to lower case */
+        press(kb, "d");
+        press(kb, LV_SYMBOL_UP);
+        press(kb, LV_SYMBOL_UP);
+        press(kb, "?123"); /* leaving the letters unlocks */
+        press(kb, "abc");
+        press(kb, "e");
+        CHECK(strcmp(lv_textarea_get_text(ta), "ABcde") == 0);
         lv_obj_delete(kb);
         lv_obj_delete(ta);
     }
@@ -625,6 +645,19 @@ static void test_bluetooth(void)
 
 /* ---- Système: tools ------------------------------------------------------------------------ */
 
+static meshcore_card_secrets_t secrets_fake;
+static unsigned int recovered;
+static bool secrets_describe(meshcore_card_secrets_t *out)
+{
+    *out = secrets_fake;
+    return secrets_fake.card;
+}
+static bool secrets_recover(meshcore_card_secrets_t *out)
+{
+    ++recovered;
+    return secrets_describe(out);
+}
+
 static void test_tools(void)
 {
     CHECK(meshcore_settings_show_family(settings, 1));
@@ -692,6 +725,36 @@ static void test_tools(void)
     meshcore_device_set_storage(card);
     meshcore_settings_update(settings);
     CHECK(!lv_obj_has_state(t.export_backup, LV_STATE_DISABLED));
+
+    /* 0.6.7: Données de la microSD. Simulator: nothing, RÉCUPÉRER off. */
+    meshcore_device_set_card_secrets_hooks(NULL, NULL);
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && t.card_recover != NULL);
+    CHECK(strstr(t.card_status, "Simulateur") != NULL && lv_obj_has_state(t.card_recover, LV_STATE_DISABLED));
+    /* The Tab5: what the card holds, then RÉCUPÉRER reads it again. */
+    secrets_fake = (meshcore_card_secrets_t){.card = true, .keys = 1, .keys_readable = true, .wifi_known = true,
+                                             .wifi_networks = 2, .wifi_readable = true};
+    recovered = 0;
+    meshcore_device_set_card_secrets_hooks(secrets_describe, secrets_recover);
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.card_recover, LV_STATE_DISABLED));
+    CHECK(strcmp(t.card_status, "Sur la microSD : 1 clé API, 2 réseaux Wi-Fi.") == 0);
+    secrets_fake.keys = 2;
+    click(t.card_recover);
+    CHECK(recovered == 1 && meshcore_device_settings_snapshot(holder, &t));
+    CHECK(strcmp(t.card_status, "Sur la microSD : 2 clés API, 2 réseaux Wi-Fi. Relu à l’instant.") == 0);
+    /* Another Tab5's files, the Wi-Fi not started yet. */
+    secrets_fake.keys_readable = false;
+    secrets_fake.wifi_known = false;
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.card_status, "clés API illisibles") != NULL &&
+          strstr(t.card_status, "Wi-Fi pas encore démarré") != NULL);
+    /* No card: nothing to read again. */
+    secrets_fake.card = false;
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.card_status, "Pas de microSD") == t.card_status &&
+          lv_obj_has_state(t.card_recover, LV_STATE_DISABLED));
+    meshcore_device_set_card_secrets_hooks(NULL, NULL);
 }
 
 /* ---- Système: the GPS module ------------------------------------------------------------- */

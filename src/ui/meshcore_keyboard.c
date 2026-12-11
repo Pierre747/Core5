@@ -23,6 +23,9 @@
 #define EMOJI_PAGE (EMOJI_ROWS * EMOJI_COLUMNS)
 #define MESHCORE_KEY_PRESSED_BG 0x3B2368
 #define MESHCORE_KEY_PRESSED_BORDER 0x9A6BE8
+#define MESHCORE_KEY_CAPS_BG 0x7A48D0     /* shift while capitals are locked */
+#define MESHCORE_KEY_CAPS_BORDER 0xE0C8FF
+#define CAPS_DOUBLE_MS 450 /* two touches of shift this close: capitals locked */
 
 typedef struct {
     lv_obj_t *target;
@@ -30,6 +33,8 @@ typedef struct {
     void *user_data;
     meshcore_keyboard_layout_t layout;
     bool upper;
+    bool caps;          /* capitals locked: shift touched twice quickly */
+    uint32_t shift_at;  /* when shift was last touched */
     bool emoji_mode;
     unsigned int emoji_page;
     /* Map of the emoji page shown (LV_KEYBOARD_MODE_SPECIAL): its emoji,
@@ -198,6 +203,8 @@ static void show_letters(lv_obj_t *kb, keyboard_t *k, bool upper)
 {
     leave_emoji(kb, k);
     k->upper = upper;
+    if (!upper)
+        k->caps = false;
     lv_keyboard_set_mode(kb, upper ? LV_KEYBOARD_MODE_USER_2 : LV_KEYBOARD_MODE_USER_1);
 }
 
@@ -206,14 +213,26 @@ static void pressed_look(lv_event_t *e)
 {
     lv_obj_t *kb = lv_event_get_current_target(e);
     lv_draw_dsc_t *dsc = lv_event_get_draw_dsc(e);
-    if (dsc == NULL || dsc->obj != kb || dsc->part != LV_PART_ITEMS || !lv_obj_has_state(kb, LV_STATE_PRESSED) ||
-        dsc->id1 != lv_buttonmatrix_get_selected_button(kb))
+    if (dsc == NULL || dsc->obj != kb || dsc->part != LV_PART_ITEMS)
         return;
+    uint32_t bg, border;
+    if (lv_obj_has_state(kb, LV_STATE_PRESSED) && dsc->id1 == lv_buttonmatrix_get_selected_button(kb)) {
+        bg = MESHCORE_KEY_PRESSED_BG;
+        border = MESHCORE_KEY_PRESSED_BORDER;
+    } else {
+        /* Capitals locked: the shift key lit (the pressed key wins). */
+        keyboard_t *k = lv_obj_get_user_data(kb);
+        const char *text = k != NULL && k->caps ? lv_buttonmatrix_get_button_text(kb, dsc->id1) : NULL;
+        if (text == NULL || strcmp(text, KEY_SHIFT) != 0)
+            return;
+        bg = MESHCORE_KEY_CAPS_BG;
+        border = MESHCORE_KEY_CAPS_BORDER;
+    }
     lv_draw_dsc_type_t type = lv_draw_dsc_get_type(dsc);
     if (type == LV_DRAW_DSC_TYPE_FILL)
-        lv_draw_dsc_get_fill_dsc(dsc)->color = lv_color_hex(MESHCORE_KEY_PRESSED_BG);
+        lv_draw_dsc_get_fill_dsc(dsc)->color = lv_color_hex(bg);
     else if (type == LV_DRAW_DSC_TYPE_BORDER)
-        lv_draw_dsc_get_border_dsc(dsc)->color = lv_color_hex(MESHCORE_KEY_PRESSED_BORDER);
+        lv_draw_dsc_get_border_dsc(dsc)->color = lv_color_hex(border);
 }
 
 static void key_pressed(lv_event_t *e)
@@ -233,9 +252,21 @@ static void key_pressed(lv_event_t *e)
     } else if (key == k->page_label) {
         /* the page number: nothing */
     } else if (strcmp(key, KEY_SHIFT) == 0) {
-        show_letters(kb, k, !k->upper);
+        /* Once: one capital. Twice quickly: capitals locked (shift lit) until
+         * shift again; keys and passwords often have runs of capitals. */
+        uint32_t now = lv_tick_get();
+        if (k->caps) {
+            show_letters(kb, k, false);
+        } else if (k->upper && lv_tick_diff(now, k->shift_at) <= CAPS_DOUBLE_MS) {
+            k->caps = true;
+            lv_obj_invalidate(kb); /* the shift key lights up */
+        } else {
+            show_letters(kb, k, !k->upper);
+        }
+        k->shift_at = now;
     } else if (strcmp(key, KEY_DIGITS) == 0) {
         k->upper = false;
+        k->caps = false;
         leave_emoji(kb, k);
         lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_3);
     } else if (strcmp(key, KEY_SYMBOLS) == 0) {
@@ -253,7 +284,7 @@ static void key_pressed(lv_event_t *e)
     } else {
         if (k->target != NULL)
             lv_textarea_add_text(k->target, strcmp(key, KEY_SPACE) == 0 ? " " : key);
-        if (k->upper) /* one capital, then back to lower case */
+        if (k->upper && !k->caps) /* one capital, then back to lower case */
             show_letters(kb, k, false);
     }
 }

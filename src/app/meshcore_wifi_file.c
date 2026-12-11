@@ -100,6 +100,16 @@ static bool write_out(meshcore_wifi_file_t *f)
     return ok;
 }
 
+bool meshcore_wifi_file_resave(meshcore_wifi_file_t *f) { return f != NULL && f->path[0] != '\0' && write_out(f); }
+
+unsigned int meshcore_wifi_file_count(const meshcore_wifi_file_t *f)
+{
+    unsigned int n = 0;
+    for (unsigned int i = 0; f != NULL && i < MESHCORE_WIFI_KNOWN; ++i)
+        n += f->entries.set[i];
+    return n;
+}
+
 static bool file_load(void *context, unsigned int i, char *ssid, char *password)
 {
     meshcore_wifi_file_t *f = context;

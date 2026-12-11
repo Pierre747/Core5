@@ -36,7 +36,8 @@ typedef struct {
     unsigned int bt_found_rows, bt_paired_rows;
     char bt_seen[512]; /* what the lists show, to rebuild only on a change */
     /* tools */
-    lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status;
+    lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status, *card_recover, *card_status;
+    char card_note[96]; /* the last RÉCUPÉRER, shown under the summary */
     uint32_t reset_at, restore_at;
     /* What needs the microSD or a heap walk is read when the section comes
      * into view, after an action, and the memory line every 10 s: on the
@@ -427,6 +428,36 @@ static bool card_dir(const char *sub, char *out, size_t size)
     return root[0] != '\0' && meshcore_storage_is_dir(root) && n > 0 && (size_t)n < size;
 }
 
+/* "Données de la microSD": what the card holds for this Tab5. */
+static void refresh_card_secrets(holder_t *h)
+{
+    char line[320];
+    meshcore_card_secrets_t c;
+    bool on_card = meshcore_device_card_secrets(&c);
+    lv_obj_set_state(h->card_recover, LV_STATE_DISABLED, !on_card);
+    if (!meshcore_device_card_secrets_available()) {
+        snprintf(line, sizeof(line), "Simulateur : rien de chiffré sur une microSD ici.");
+    } else if (!on_card) {
+        snprintf(line, sizeof(line), "Pas de microSD utilisable : clés et mots de passe gardés jusqu’au redémarrage.");
+    } else {
+        char keys[80], wifi[80];
+        if (!c.keys_readable)
+            snprintf(keys, sizeof(keys), "clés API illisibles (autre Tab5 ou fichier abîmé)");
+        else if (c.keys == 0)
+            snprintf(keys, sizeof(keys), "aucune clé API");
+        else
+            snprintf(keys, sizeof(keys), "%u clé%s API", c.keys, c.keys > 1 ? "s" : "");
+        if (!c.wifi_known)
+            snprintf(wifi, sizeof(wifi), "Wi-Fi pas encore démarré");
+        else if (!c.wifi_readable)
+            snprintf(wifi, sizeof(wifi), "mots de passe Wi-Fi illisibles (autre Tab5 ou fichier abîmé)");
+        else
+            snprintf(wifi, sizeof(wifi), "%u réseau%s Wi-Fi", c.wifi_networks, c.wifi_networks > 1 ? "x" : "");
+        snprintf(line, sizeof(line), "Sur la microSD : %s, %s.%s%s", keys, wifi, h->card_note[0] ? " " : "", h->card_note);
+    }
+    meshcore_form_set(h->card_status, line);
+}
+
 static void refresh_tools(holder_t *h)
 {
     if (h->info_at == 0 || lv_tick_elaps(h->info_at) >= 10000U) {
@@ -458,6 +489,7 @@ static void refresh_tools(holder_t *h)
     lv_obj_set_state(h->export_backup, LV_STATE_DISABLED, !h->card);
     lv_obj_set_state(h->logs, LV_STATE_DISABLED, !h->card);
     lv_obj_set_state(h->restore, LV_STATE_DISABLED, !h->card || !h->backup_any);
+    refresh_card_secrets(h);
 }
 
 static void backup_now(holder_t *h)
@@ -569,6 +601,10 @@ static void tools_clicked(lv_event_t *e)
         backup_now(h);
     } else if (t == h->logs) {
         logs_now(h);
+    } else if (t == h->card_recover) {
+        meshcore_card_secrets_t c;
+        snprintf(h->card_note, sizeof(h->card_note), "%s",
+                 meshcore_device_card_recover(&c) ? "Relu à l’instant." : "Relecture impossible.");
     }
     h->card_known = false; /* an export may have added a backup, a card may have gone */
     refresh_tools(h);
@@ -594,6 +630,15 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (h->restore = meshcore_form_button(row, "RESTAURER", false, c, tools_clicked, h)) == NULL ||
         (h->backup_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL)
         return fail(h, "Sauvegardes");
+    if ((sec = meshcore_form_section(h->holder, "Données de la microSD", c)) == NULL ||
+        meshcore_form_text(sec, "Clés API de la carte et mots de passe Wi-Fi, chiffrés pour cette Tab5 dans core5 sur "
+                                "la microSD : relus à chaque démarrage, après une mise à jour aussi. RÉCUPÉRER les "
+                                "relit maintenant (carte insérée après le démarrage, par exemple).",
+                           true, 0x81758E, true, c) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->card_recover = meshcore_form_button(row, "RÉCUPÉRER", true, c, tools_clicked, h)) == NULL ||
+        (h->card_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL)
+        return fail(h, "Données de la microSD");
     if ((sec = meshcore_form_section(h->holder, "Journaux", c)) == NULL ||
         meshcore_form_text(sec, "Les derniers événements (carte, réseau, réglages) dans core5/logs sur la microSD, pour "
                                 "un signalement de bug. Clés et mots de passe effacés de chaque ligne.",
@@ -764,6 +809,8 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->export_backup = h->export_backup;
         out->restore = h->restore;
         out->logs = h->logs;
+        out->card_recover = h->card_recover;
+        snprintf(out->card_status, sizeof(out->card_status), "%s", lv_label_get_text(h->card_status));
         snprintf(out->info, sizeof(out->info), "%s", lv_label_get_text(h->info));
         snprintf(out->backup_status, sizeof(out->backup_status), "%s", lv_label_get_text(h->backup_status));
         snprintf(out->logs_status, sizeof(out->logs_status), "%s", lv_label_get_text(h->logs_status));

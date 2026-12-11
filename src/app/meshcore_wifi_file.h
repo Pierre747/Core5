@@ -41,6 +41,10 @@ typedef struct {
 /* Reads path (cut to 191 bytes) once; never writes. */
 meshcore_wifi_file_state_t meshcore_wifi_file_open(meshcore_wifi_file_t *file, const char *path,
                                                    const meshcore_wifi_cipher_t *cipher);
+/* Writes the networks held again (e.g. sealed with a new cipher). */
+bool meshcore_wifi_file_resave(meshcore_wifi_file_t *file);
+/* How many networks the file held when last read or written. */
+unsigned int meshcore_wifi_file_count(const meshcore_wifi_file_t *file);
 /* The store for meshcore_wifi_init; description names the card. */
 meshcore_wifi_store_t meshcore_wifi_file_store(meshcore_wifi_file_t *file);
 #endif

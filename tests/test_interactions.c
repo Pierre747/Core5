@@ -912,6 +912,33 @@ static void test_fields(void)
     click(ms.editor_save);
     CHECK(meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_CARTO));
     CHECK(strstr(logged, secret) == NULL && strstr(logged, "6dc7fb95") == NULL); /* no key in the logs */
+    /* 0.6.7: MODIFIER opens the key saved, masked, cursor at its end: one
+     * character fixed, saved; opened and left unchanged, nothing asked. */
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.editor_open);
+    click(ms.key_edit[0]);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.editor_open);
+    CHECK(strcmp(text_of(field), secret) == 0 && lv_textarea_get_password_mode(field) && !meshcore_field_revealed(field));
+    CHECK(lv_textarea_get_cursor_pos(field) == (uint32_t)strlen(secret));
+    CHECK(strstr(logged, secret) == NULL);
+    key(SDLK_ESCAPE); /* unchanged: closes at once */
+    CHECK(meshcore_overlay_confirmation(NULL, NULL) == NULL);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.editor_open && strcmp(text_of(field), "") == 0);
+    click(ms.key_edit[0]);
+    key(SDLK_BACKSPACE);
+    type_text("Q");
+    char fixed[64];
+    snprintf(fixed, sizeof(fixed), "%.*sQ", (int)strlen(secret) - 1, secret);
+    CHECK(strcmp(text_of(field), fixed) == 0);
+    key(SDLK_ESCAPE); /* changed: asked first */
+    lv_obj_t *keep2 = NULL, *discard2 = NULL;
+    CHECK(meshcore_overlay_confirmation(&keep2, &discard2) != NULL && keep2);
+    click(keep2);
+    pump(3);
+    click(ms.editor_save);
+    char copy[MESHCORE_KEY_MAX + 1];
+    CHECK(meshcore_keys_copy(meshcore_map_keys(), MESHCORE_KEY_CARTO, copy, sizeof(copy)) && strcmp(copy, fixed) == 0);
+    meshcore_keys_wipe(copy, sizeof(copy));
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && !ms.editor_open);
     key(SDLK_ESCAPE);
     nothing_left_open();
     SDL_SetClipboardText("");

@@ -38,6 +38,24 @@ void meshcore_device_detach(void);
  * POSIX string) or set by hand (hour, minute). */
 void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent));
 void meshcore_device_set_time_hook(void (*hook)(bool automatic, const char *posix_zone, int hour, int minute));
+/* Secrets on the microSD (Tab5: map API keys and Wi-Fi passwords, sealed
+ * for this Tab5): what the card holds, and reading it again (Options >
+ * Outils > Données de la microSD). Without hooks (simulator): nothing. */
+typedef struct {
+    bool card;              /* the files are used (a card, and a key to seal them) */
+    unsigned int keys;      /* map API keys in core5/keys.bin */
+    bool keys_readable;     /* by this Tab5's key */
+    bool wifi_known;        /* the Wi-Fi file is in use (Wi-Fi started) */
+    unsigned int wifi_networks;
+    bool wifi_readable;
+} meshcore_card_secrets_t;
+void meshcore_device_set_card_secrets_hooks(bool (*describe)(meshcore_card_secrets_t *out),
+                                            bool (*recover)(meshcore_card_secrets_t *out));
+/* False when there is no hook or nothing on the card; out is filled anyway. */
+bool meshcore_device_card_secrets(meshcore_card_secrets_t *out);
+bool meshcore_device_card_recover(meshcore_card_secrets_t *out);
+bool meshcore_device_card_secrets_available(void);
+
 /* A time set by hand (Options > Horloge et heure). */
 void meshcore_device_set_time(int hour, int minute);
 

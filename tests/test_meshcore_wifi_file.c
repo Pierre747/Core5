@@ -86,6 +86,15 @@ int main(void)
     /* Forget: rewritten without it. */
     CHECK(s.erase(s.context, 3));
     CHECK(meshcore_wifi_file_open(&f, path, &cipher) == MESHCORE_WIFI_FILE_READ && !s.load(s.context, 3, ssid, pass));
+    CHECK(meshcore_wifi_file_count(&f) == 1);
+    /* 0.6.7: sealed again with another key (the chip's replacing the NVS one). */
+    f.cipher = wrong;
+    CHECK(meshcore_wifi_file_resave(&f));
+    CHECK(meshcore_wifi_file_open(&f, path, &cipher) == MESHCORE_WIFI_FILE_REFUSED && meshcore_wifi_file_count(&f) == 0);
+    CHECK(meshcore_wifi_file_open(&f, path, &wrong) == MESHCORE_WIFI_FILE_READ && meshcore_wifi_file_count(&f) == 1);
+    f.cipher = cipher;
+    CHECK(meshcore_wifi_file_resave(&f) && !meshcore_wifi_file_resave(NULL));
+    CHECK(meshcore_wifi_file_open(&f, path, &cipher) == MESHCORE_WIFI_FILE_READ);
 
     /* Another Tab5's key, a changed byte, a cut file, a foreign file: refused,
      * left untouched by a forget, replaced only by a save. */
