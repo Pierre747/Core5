@@ -1,11 +1,11 @@
 #include "meshcore_emoji.h"
 
-#define FONTS 8
+#define FONTS 12
 
 /* One image font per (text font, size). */
 static struct made {
     const lv_font_t *text;
-    bool big;
+    meshcore_emoji_scale_t scale;
     lv_font_t *emoji;
 } made[FONTS];
 
@@ -17,16 +17,23 @@ static const lv_image_dsc_t blank = {
     .data = blank_px,
 };
 
-const lv_image_dsc_t *meshcore_emoji_image(uint32_t code) { return meshcore_emoji_image_sized(code, false); }
+const lv_image_dsc_t *meshcore_emoji_image(uint32_t code) { return meshcore_emoji_image_scaled(code, MESHCORE_EMOJI_TEXT); }
 
 const lv_image_dsc_t *meshcore_emoji_image_sized(uint32_t code, bool big)
 {
+    return meshcore_emoji_image_scaled(code, big ? MESHCORE_EMOJI_KEY : MESHCORE_EMOJI_TEXT);
+}
+
+const lv_image_dsc_t *meshcore_emoji_image_scaled(uint32_t code, meshcore_emoji_scale_t scale)
+{
+    if ((unsigned int)scale >= MESHCORE_EMOJI_SCALES)
+        return NULL;
     size_t lo = 0, hi = meshcore_emoji_total;
     while (lo < hi) {
         size_t mid = lo + (hi - lo) / 2;
         uint32_t c = meshcore_emoji_by_code[mid].code;
         if (c == code)
-            return meshcore_emoji_by_code[mid].image[big ? 1 : 0];
+            return meshcore_emoji_by_code[mid].image[scale];
         if (c < code)
             lo = mid + 1;
         else
@@ -55,7 +62,7 @@ static const void *path_cb(const lv_font_t *font, uint32_t unicode, uint32_t uni
     const lv_font_t *text = m->text;
     if (meshcore_emoji_invisible(unicode))
         return &blank;
-    const lv_image_dsc_t *img = meshcore_emoji_image_sized(unicode, m->big);
+    const lv_image_dsc_t *img = meshcore_emoji_image_scaled(unicode, m->scale);
     if (img != NULL && text != NULL) {
         int32_t lh = text->line_height, h = (int32_t)img->header.h;
         *offset_y = (lh - text->base_line) - h - (lh - h) / 2;
@@ -63,17 +70,26 @@ static const void *path_cb(const lv_font_t *font, uint32_t unicode, uint32_t uni
     return img;
 }
 
-const lv_font_t *meshcore_emoji_font_sized(const lv_font_t *text, bool big)
+static unsigned int scale_px(meshcore_emoji_scale_t scale)
 {
+    return scale == MESHCORE_EMOJI_KEY ? meshcore_emoji_key_size
+           : scale == MESHCORE_EMOJI_SMALL ? meshcore_emoji_small_size
+                                           : meshcore_emoji_size;
+}
+
+const lv_font_t *meshcore_emoji_font_scaled(const lv_font_t *text, meshcore_emoji_scale_t scale)
+{
+    if ((unsigned int)scale >= MESHCORE_EMOJI_SCALES)
+        return NULL;
     for (size_t i = 0; i < FONTS; ++i)
-        if (made[i].emoji != NULL && made[i].text == text && made[i].big == big)
+        if (made[i].emoji != NULL && made[i].text == text && made[i].scale == scale)
             return made[i].emoji;
     for (size_t i = 0; i < FONTS; ++i)
         if (made[i].emoji == NULL) {
-            unsigned int size = big ? meshcore_emoji_key_size : meshcore_emoji_size;
+            unsigned int size = scale_px(scale);
             unsigned int line = text != NULL && (unsigned int)text->line_height > size ? (unsigned int)text->line_height : size;
             made[i].text = text;
-            made[i].big = big;
+            made[i].scale = scale;
             lv_font_t *f = lv_imgfont_create((uint16_t)line, path_cb, &made[i]);
             if (f == NULL)
                 return NULL;
@@ -87,4 +103,9 @@ const lv_font_t *meshcore_emoji_font_sized(const lv_font_t *text, bool big)
     return NULL;
 }
 
-const lv_font_t *meshcore_emoji_font_for(const lv_font_t *text) { return meshcore_emoji_font_sized(text, false); }
+const lv_font_t *meshcore_emoji_font_sized(const lv_font_t *text, bool big)
+{
+    return meshcore_emoji_font_scaled(text, big ? MESHCORE_EMOJI_KEY : MESHCORE_EMOJI_TEXT);
+}
+
+const lv_font_t *meshcore_emoji_font_for(const lv_font_t *text) { return meshcore_emoji_font_scaled(text, MESHCORE_EMOJI_TEXT); }

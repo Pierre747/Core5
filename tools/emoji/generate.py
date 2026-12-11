@@ -2,8 +2,8 @@
 """Emoji images of CORE5, from the Noto Emoji PNGs (Apache 2.0) kept in
 assets/emoji/png72, to src/ui/emoji/meshcore_emoji_data.c.
 
-Each emoji of tools/emoji/emoji_list.txt becomes 24 x 24 (text) and 36 x 36
-(keyboard keys) ARGB8888 LVGL images in flash (const: no internal RAM on the Tab5), plus a table sorted by
+Each emoji of tools/emoji/emoji_list.txt becomes 24 x 24 (text), 36 x 36
+(keyboard keys) and 16 x 16 (small text) ARGB8888 LVGL images in flash (const: no internal RAM on the Tab5), plus a table sorted by
 code point for the image font and the keyboard's list in page order.
 
 Usage: python3 tools/emoji/generate.py [--fetch NOTO_CHECKOUT]
@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 LIST = os.path.join(ROOT, "tools", "emoji", "emoji_list.txt")
 PNG = os.path.join(ROOT, "assets", "emoji", "png72")
 OUT = os.path.join(ROOT, "src", "ui", "emoji", "meshcore_emoji_data.c")
-SIZES = (24, 36)  # text, keyboard keys
+SIZES = (24, 36, 16)  # text, keyboard keys, small text (mono, compact menus)
 
 
 def read_list():
@@ -100,6 +100,7 @@ def main():
     lines.append(f"const size_t meshcore_emoji_total = {len(items)};")
     lines.append(f"const unsigned int meshcore_emoji_size = {SIZES[0]};")
     lines.append(f"const unsigned int meshcore_emoji_key_size = {SIZES[1]};")
+    lines.append(f"const unsigned int meshcore_emoji_small_size = {SIZES[2]};")
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     kb = len(items) * sum(z * z * 4 for z in SIZES) // 1024

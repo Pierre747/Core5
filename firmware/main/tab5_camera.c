@@ -1,8 +1,8 @@
 #include "tab5_camera.h"
 #include "tab5_board.h"
 #include "app/meshcore_qr_reader.h"
-#include "driver/ledc.h"
 #include "driver/ppa.h"
+#include "esp_cam_sensor_xclk.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -66,28 +66,29 @@ static void *psram(size_t size)
     return heap_caps_aligned_calloc(ALIGN, 1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
 }
 
-/* Sensor clock: 24 MHz square wave on GPIO 36 (LEDC timer 1; the backlight
- * has timer 0). */
+/* Sensor clock: 24 MHz on GPIO 36 from the P4's clock router (480 MHz SPLL
+ * divided by 20). Not LEDC: its timers share one clock source on the P4 and
+ * the backlight's already holds it (0.6.1: "timer clock conflict"). Started
+ * once and left running while the Tab5 is on. */
 static esp_err_t xclk_start(void)
 {
-    const ledc_timer_config_t timer = {
-        .speed_mode = LEDC_LOW_SPEED_MODE,
-        .duty_resolution = LEDC_TIMER_1_BIT,
-        .timer_num = LEDC_TIMER_1,
-        .freq_hz = XCLK_HZ,
-        .clk_cfg = LEDC_AUTO_CLK,
+    static esp_cam_sensor_xclk_handle_t xclk;
+    if (xclk != NULL)
+        return ESP_OK;
+    esp_cam_sensor_xclk_handle_t h = NULL;
+    esp_err_t err = esp_cam_sensor_xclk_allocate(ESP_CAM_SENSOR_XCLK_ESP_CLOCK_ROUTER, &h);
+    if (err != ESP_OK)
+        return err;
+    const esp_cam_sensor_xclk_config_t config = {
+        .esp_clock_router_cfg = {.xclk_pin = XCLK_GPIO, .xclk_freq_hz = XCLK_HZ},
     };
-    const ledc_channel_config_t channel = {
-        .gpio_num = XCLK_GPIO,
-        .speed_mode = LEDC_LOW_SPEED_MODE,
-        .channel = LEDC_CHANNEL_2,
-        .timer_sel = LEDC_TIMER_1,
-        .duty = 1,
-        .hpoint = 0,
-        .sleep_mode = LEDC_SLEEP_MODE_KEEP_ALIVE,
-    };
-    esp_err_t err = ledc_timer_config(&timer);
-    return err == ESP_OK ? ledc_channel_config(&channel) : err;
+    err = esp_cam_sensor_xclk_start(h, &config);
+    if (err != ESP_OK) {
+        esp_cam_sensor_xclk_free(h);
+        return err;
+    }
+    xclk = h;
+    return ESP_OK;
 }
 
 static bool video_setup(void)
@@ -158,10 +159,11 @@ static bool setup(void)
         ESP_LOGE(TAG, "camera reset line (expander 0x43, P6) not released");
         return false;
     }
-    if (xclk_start() != ESP_OK) {
-        ESP_LOGE(TAG, "24 MHz clock on GPIO %d not started", XCLK_GPIO);
-        return false;
-    }
+    esp_err_t clk = xclk_start();
+    if (clk != ESP_OK) /* tried anyway: the sensor search says whether it answers */
+        ESP_LOGW(TAG, "24 MHz clock on GPIO %d not started (%s)", XCLK_GPIO, esp_err_to_name(clk));
+    else
+        ESP_LOGI(TAG, "24 MHz clock on GPIO %d (clock router)", XCLK_GPIO);
     vTaskDelay(pdMS_TO_TICKS(20)); /* the sensor wakes up on its clock */
     const ppa_client_config_t ppa = {.oper_type = PPA_OPERATION_SRM, .max_pending_trans_num = 1};
     cam.qr_rgb = psram((size_t)QR_SIDE * QR_SIDE * 2U);

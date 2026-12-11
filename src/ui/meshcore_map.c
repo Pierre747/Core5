@@ -910,6 +910,11 @@ static void map_event(lv_event_t *e)
     lv_indev_t *indev = lv_indev_active();
     if (indev == NULL)
         return;
+    /* Touches of the controls (recentre, zoom, the card's buttons) bubble up
+     * here: they are theirs, not a tap or a drag on the map (0.6.1: each
+     * recentre was followed, 0.4 s later, by a recentre on the button). */
+    if (lv_event_get_target(e) != s->map)
+        return;
     if (code == LV_EVENT_PRESSED) {
         lv_indev_get_point(indev, &s->press);
         s->moved = 0;

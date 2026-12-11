@@ -235,3 +235,21 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   dépassaient leur délai : « access fault » sur des adresses valides). Le
   DMA2D est remis à 0, écrit explicitement car un reset logiciel garde ces
   registres. Seul l'écran (DW-GDMA, lecture) garde la priorité 15.
+
+## Depuis la 0.6.2
+
+- **Horloge de la caméra** : 24 MHz sur GPIO 36 par le routeur d'horloge
+  du P4 (SPLL 480 MHz ÷ 20, `esp_cam_sensor_xclk`), plus par LEDC : les
+  minuteries LEDC du P4 partagent une seule source d'horloge et celle du
+  rétroéclairage la tient déjà (0.6.1 : « timer clock conflict »). Si
+  l'horloge ne démarre pas, la recherche du capteur est tentée quand même.
+- **PPA après une perte** : le transfert perdu reste compté en attente dans
+  son client (0.6.1 : « exceed maximum pending transactions »). Le nouvel
+  essai ouvre un nouveau client ; l'ancien est libéré s'il a fini entre-temps.
+- **Emoji partout où s'affichent des noms** : polices de menus (champ de
+  message, contacts, canaux, titres de conversation) en 24 px, polices
+  mono (nom du nœud en haut à droite, détails) et menus compacts en 16 px.
+  Troisième taille d'images : 16 px (≈ 172 Ko de flash en plus).
+- **Carte** : les appuis sur ses boutons (recentrer, zoom, fiche) ne
+  remontent plus jusqu'à elle comme un toucher sur le fond (qui la
+  recentrait 0,4 s plus tard à l'endroit du bouton).

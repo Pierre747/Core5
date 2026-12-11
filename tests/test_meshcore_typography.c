@@ -66,16 +66,25 @@ int main(void)
     };
     CHECK(meshcore_typography_navigation(640) == meshcore_typography_navigation(1280));
     CHECK(meshcore_typography_navigation(639) == meshcore_typography_navigation(320));
+    /* Names and typed text show emoji: the message field, contacts, node name. */
+    CHECK(meshcore_typography_navigation(1280)->fallback != NULL && meshcore_typography_mono()->fallback != NULL);
+    CHECK(meshcore_typography_title()->fallback == NULL && meshcore_typography_value(false)->fallback == NULL);
     static const char french[] =
         " §«°±·»ÀÁÂÄÆÇÈÉÊËÍÎÏÓÔÖÙÚÛÜàáâäæçèéêëíîïóôöùúûüÿŒœŸ–—‘’“”•…€−";
     for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f) {
         CHECK(fonts[f] != NULL && fonts[f]->static_bitmap);
         /* Text glyphs all come from the font itself (check_glyph); the only
-         * fallback allowed is the colour emoji of body text, and nothing after it. */
+         * fallback allowed is the colour emoji, and nothing after it: 24 px
+         * for body text and large menus, 16 px for monospaced text and
+         * compact menus. Titles and figures have none. */
         if(fonts[f]->fallback != NULL) {
             lv_font_glyph_dsc_t emoji;
-            CHECK(fonts[f] == meshcore_typography_body() && fonts[f]->fallback->fallback == NULL);
-            CHECK(lv_font_get_glyph_dsc(fonts[f]->fallback, &emoji, 0x1F600, 0) && emoji.box_w == 24);
+            bool large = fonts[f] == meshcore_typography_body() || fonts[f] == meshcore_typography_navigation(1280);
+            bool small = fonts[f] == meshcore_typography_navigation(320) || fonts[f] == meshcore_typography_mono() ||
+                         fonts[f] == meshcore_typography_terminal() || fonts[f] == meshcore_typography_micro();
+            CHECK((large || small) && fonts[f]->fallback->fallback == NULL);
+            CHECK(lv_font_get_glyph_dsc(fonts[f], &emoji, 0x1F600, 0) && emoji.resolved_font == fonts[f]->fallback);
+            CHECK(emoji.box_w == (large ? 24 : 16) && emoji.box_h == emoji.box_w);
         }
         for(uint32_t codepoint = 0x20; codepoint <= 0x7E; ++codepoint) check_glyph(fonts[f], codepoint);
         size_t offset = 0;
@@ -90,6 +99,6 @@ int main(void)
         }
     }
     lv_deinit();
-    puts("Typography: every subset glyph, no placeholder, emoji fallback only for body, bitmaps and French samples passed");
+    puts("Typography: every subset glyph, no placeholder, emoji fallback for names and typed text, bitmaps and French samples passed");
     return EXIT_SUCCESS;
 }

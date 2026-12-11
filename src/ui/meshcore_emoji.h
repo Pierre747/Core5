@@ -11,9 +11,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Image sizes, in the order of meshcore_emoji_entry_t.image. */
+typedef enum {
+    MESHCORE_EMOJI_TEXT,  /* 24 px: messages, menus */
+    MESHCORE_EMOJI_KEY,   /* 36 px: the keyboard's emoji page */
+    MESHCORE_EMOJI_SMALL, /* 16 px: small monospaced text, compact menus */
+    MESHCORE_EMOJI_SCALES
+} meshcore_emoji_scale_t;
+
 typedef struct {
     uint32_t code;
-    const lv_image_dsc_t *image[2]; /* text size, keyboard size */
+    const lv_image_dsc_t *image[MESHCORE_EMOJI_SCALES];
 } meshcore_emoji_entry_t;
 
 extern const meshcore_emoji_entry_t meshcore_emoji_by_code[];
@@ -21,18 +29,21 @@ extern const char *const meshcore_emoji_typed[];
 extern const size_t meshcore_emoji_total;
 extern const unsigned int meshcore_emoji_size;     /* in text: 24 */
 extern const unsigned int meshcore_emoji_key_size; /* on the keyboard's emoji page: 36 */
+extern const unsigned int meshcore_emoji_small_size; /* small text: 16 */
 
 /* The image of a code point (text size, or keyboard size when big), NULL
  * when not in the set. */
 const lv_image_dsc_t *meshcore_emoji_image(uint32_t code);
 const lv_image_dsc_t *meshcore_emoji_image_sized(uint32_t code, bool big);
+const lv_image_dsc_t *meshcore_emoji_image_scaled(uint32_t code, meshcore_emoji_scale_t scale);
 /* Code points that are drawn with no width (FE0F, ZWJ, skin tones, FE0E). */
 bool meshcore_emoji_invisible(uint32_t code);
 /* Image font centred on the lines of text (whose metrics it takes), with
- * text-size or keyboard-size emoji; made once per pair (up to 8), NULL when
- * out of memory. */
+ * emoji of the given size; made once per pair (up to 12), NULL when out of
+ * memory or for a bad scale. _for: text size; _sized: keyboard size if big. */
 const lv_font_t *meshcore_emoji_font_for(const lv_font_t *text);
 const lv_font_t *meshcore_emoji_font_sized(const lv_font_t *text, bool big);
+const lv_font_t *meshcore_emoji_font_scaled(const lv_font_t *text, meshcore_emoji_scale_t scale);
 /* Keyboard: the emoji in page order, as they are typed. */
 size_t meshcore_emoji_count(void);
 const char *meshcore_emoji_text(size_t index);

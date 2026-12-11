@@ -465,6 +465,79 @@ static void test_position(void)
     lv_display_delete(display);
 }
 
+/* A finger on the map's controls: their touch is theirs, never a tap on the
+ * map too (0.6.1 on the Tab5: each recentre was followed, 0.4 s later, by a
+ * recentre on the button, pushing the position to the left). */
+static lv_point_t finger;
+static bool finger_down;
+static void finger_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    data->point = finger;
+    data->state = finger_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+static void tap(lv_obj_t *target)
+{
+    lv_area_t a;
+    lv_obj_get_coords(target, &a);
+    finger.x = (a.x1 + a.x2) / 2;
+    finger.y = (a.y1 + a.y2) / 2;
+    finger_down = true;
+    run(80);
+    finger_down = false;
+    run(40);
+}
+
+static void test_touch_controls(void)
+{
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, frame, NULL, sizeof(frame), LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(display, flush);
+    lv_indev_t *touch = lv_indev_create();
+    CHECK(touch);
+    lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(touch, finger_read);
+    lv_indev_set_display(touch, display);
+    meshcore_map_set_storage(NULL);
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav && meshcore_navigation_select(nav, MESHCORE_TAB_MAP));
+    run(1400);
+    lv_obj_t *map = meshcore_navigation_get_map(nav);
+    meshcore_geo_point_t marmande = {44.4985, 0.1660};
+    meshcore_map_set_position(marmande, true);
+    run(1500);
+    meshcore_map_snapshot_t snap;
+    CHECK(meshcore_map_snapshot(map, &snap) && near(snap.centre, marmande, 1e-6));
+    unsigned int zoom = snap.zoom;
+    lv_obj_update_layout(nav);
+    tap(snap.recentre);
+    run(1000); /* past the double-tap wait */
+    CHECK(meshcore_map_snapshot(map, &snap) && near(snap.centre, marmande, 1e-6) && snap.zoom == zoom);
+    tap(snap.zoom_in);
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && near(snap.centre, marmande, 1e-6) && snap.zoom == zoom + 1);
+    tap(snap.zoom_out);
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && near(snap.centre, marmande, 1e-6) && snap.zoom == zoom);
+    /* A tap on the map itself still recentres there. */
+    lv_area_t a;
+    lv_obj_get_coords(map, &a);
+    finger.x = a.x1 + lv_area_get_width(&a) / 4;
+    finger.y = a.y1 + lv_area_get_height(&a) / 2;
+    finger_down = true;
+    run(80);
+    finger_down = false;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.centre.longitude < marmande.longitude - 1e-3);
+    meshcore_map_gps_lost();
+    lv_obj_delete(nav);
+    lv_indev_delete(touch);
+    lv_display_delete(display);
+}
+
 int main(void)
 {
     lv_init();
@@ -493,11 +566,12 @@ int main(void)
     test_online(root);
     test_coordinates();
     test_position();
+    test_touch_controls();
     char cmd[256];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);
     CHECK(system(cmd) == 0);
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_deinit();
-    puts("Map: backdrop, tiles, graticule, notes, pan, zoom, recentre, compact, lifetime, positions, reticle and coordinates passed");
+    puts("Map: backdrop, tiles, graticule, notes, pan, zoom, recentre, compact, lifetime, positions, reticle, coordinates and control touches passed");
     return EXIT_SUCCESS;
 }

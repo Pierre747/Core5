@@ -18,18 +18,28 @@ const lv_font_t * meshcore_typography_section(void)
     return &meshcore_display_24;
 }
 
-/* Text of messages and bodies: colour emoji as its fallback (copy made once
- * on the UI thread; the generated font stays const). */
+/* Fonts that can show names and typed text (contacts, channels, node name,
+ * the message field) get the colour emoji as their fallback: a copy made once
+ * on the UI thread, the generated font staying const. */
+typedef struct {
+    lv_font_t font;
+    bool ready;
+} emoji_copy_t;
+
+static const lv_font_t * with_emoji(emoji_copy_t * copy, const lv_font_t * base, meshcore_emoji_scale_t scale)
+{
+    if(!copy->ready) {
+        copy->font = *base;
+        copy->font.fallback = meshcore_emoji_font_scaled(base, scale);
+        copy->ready = true;
+    }
+    return &copy->font;
+}
+
 static const lv_font_t * text_with_emoji(void)
 {
-    static lv_font_t font;
-    static bool ready;
-    if(!ready) {
-        font = meshcore_text_24;
-        font.fallback = meshcore_emoji_font_for(&meshcore_text_24);
-        ready = true;
-    }
-    return &font;
+    static emoji_copy_t copy;
+    return with_emoji(&copy, &meshcore_text_24, MESHCORE_EMOJI_TEXT);
 }
 const lv_font_t * meshcore_typography_body(void)
 {
@@ -38,7 +48,9 @@ const lv_font_t * meshcore_typography_body(void)
 
 const lv_font_t * meshcore_typography_navigation(int32_t viewport_width)
 {
-    return viewport_width < 640 ? &meshcore_menu_14 : &meshcore_menu_22;
+    static emoji_copy_t small, large;
+    return viewport_width < 640 ? with_emoji(&small, &meshcore_menu_14, MESHCORE_EMOJI_SMALL)
+                                : with_emoji(&large, &meshcore_menu_22, MESHCORE_EMOJI_TEXT);
 }
 
 LV_FONT_DECLARE(meshcore_hero_52)
@@ -49,9 +61,21 @@ LV_FONT_DECLARE(meshcore_mono_9)
 LV_FONT_DECLARE(meshcore_value_35)
 const lv_font_t * meshcore_typography_hero(bool compact) { return compact ? &meshcore_display_24 : &meshcore_hero_52; }
 const lv_font_t * meshcore_typography_brand(void) { return &meshcore_brand_20; }
-const lv_font_t * meshcore_typography_mono(void) { return &meshcore_mono_11; }
-const lv_font_t * meshcore_typography_terminal(void) { return &meshcore_mono_15; }
-const lv_font_t * meshcore_typography_micro(void) { return &meshcore_mono_9; }
+const lv_font_t * meshcore_typography_mono(void)
+{
+    static emoji_copy_t copy;
+    return with_emoji(&copy, &meshcore_mono_11, MESHCORE_EMOJI_SMALL);
+}
+const lv_font_t * meshcore_typography_terminal(void)
+{
+    static emoji_copy_t copy;
+    return with_emoji(&copy, &meshcore_mono_15, MESHCORE_EMOJI_SMALL);
+}
+const lv_font_t * meshcore_typography_micro(void)
+{
+    static emoji_copy_t copy;
+    return with_emoji(&copy, &meshcore_mono_9, MESHCORE_EMOJI_SMALL);
+}
 const lv_font_t * meshcore_typography_value(bool compact) { return compact ? &meshcore_display_24 : &meshcore_value_35; }
 const lv_font_t * meshcore_typography_message(void) { return text_with_emoji(); }
 

@@ -197,6 +197,22 @@ static void redraw_all(void *user)
     lv_obj_invalidate(lv_display_get_screen_active((lv_display_t *)user));
 }
 
+/* A PPA rotation client writing into the frame buffer; a shorter burst than
+ * its maximum leaves PSRAM bandwidth to the panel. */
+static esp_err_t ppa_open(ppa_client_handle_t *out)
+{
+    const ppa_client_config_t config = {.oper_type = PPA_OPERATION_SRM,
+                                        .max_pending_trans_num = 1,
+                                        .data_burst_length = PPA_DATA_BURST_LENGTH_64};
+    const ppa_event_callbacks_t events = {.on_trans_done = ppa_done};
+    ppa_client_handle_t c = NULL;
+    esp_err_t err = ppa_register_client(&config, &c);
+    if (err == ESP_OK && (err = ppa_client_register_event_callbacks(c, &events)) != ESP_OK)
+        ppa_unregister_client(c);
+    *out = err == ESP_OK ? c : NULL;
+    return err;
+}
+
 /* LVGL waits here, instead of spinning, for the pending transfer. */
 static void flush_wait(lv_display_t *display)
 {
@@ -237,9 +253,18 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     if (glue.direct && glue.ppa_saved != NULL && glue.retries < PPA_RETRIES &&
         t0 - glue.lost_at > (int64_t)PPA_RETRY_MS * 1000) {
         ++glue.retries;
-        glue.ppa = glue.ppa_saved;
-        glue.direct = false;
-        ESP_LOGW(TAG, "PPA tried again (%u/%d) after a lost transfer", glue.retries, PPA_RETRIES);
+        /* The lost transfer still counts as pending in the old client (0.6.1:
+         * "exceed maximum pending transactions"): it is released if it has
+         * ended since, else left aside and a new client is opened. If the
+         * PPA itself stays stuck, the next transfer is lost too and the CPU
+         * takes over again (PPA_RETRIES times at most). */
+        if (ppa_unregister_client(glue.ppa_saved) == ESP_OK)
+            ESP_LOGI(TAG, "lost PPA transfer ended since; client released");
+        glue.ppa_saved = NULL;
+        esp_err_t err = ppa_open(&glue.ppa);
+        glue.direct = err != ESP_OK;
+        ESP_LOGW(TAG, "PPA tried again (%u/%d) after a lost transfer, new client: %s", glue.retries, PPA_RETRIES,
+                 esp_err_to_name(err));
     }
     if (glue.direct) {
         cpu_turn(pixels, w, h, w_stride, &a, cf);
@@ -473,27 +498,15 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_RENDER_START, NULL);
     lv_display_add_event_cb(display, refresh_event, LV_EVENT_RENDER_READY, NULL);
 
-    /* The PPA writes the turned areas straight into the frame buffer; a
-     * shorter burst than its maximum leaves PSRAM bandwidth to the panel. */
+    /* The PPA writes the turned areas straight into the frame buffer. */
     glue.fb_size = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT * 2;
-    const ppa_client_config_t ppa = {.oper_type = PPA_OPERATION_SRM,
-                                     .max_pending_trans_num = 1,
-                                     .data_burst_length = PPA_DATA_BURST_LENGTH_64};
     /* The PPA checks the frame buffer's alignment itself (cache line); in
      * 0.3.5 a stricter check of ours (128 bytes) refused it. */
     esp_err_t ppa_err = esp_lcd_dpi_panel_get_frame_buffer(panel, 1, &glue.fb);
     if (ppa_err == ESP_OK && glue.fb == NULL)
         ppa_err = ESP_ERR_INVALID_STATE;
     if (ppa_err == ESP_OK)
-        ppa_err = ppa_register_client(&ppa, &glue.ppa);
-    if (ppa_err == ESP_OK) {
-        const ppa_event_callbacks_t ppa_events = {.on_trans_done = ppa_done};
-        ppa_err = ppa_client_register_event_callbacks(glue.ppa, &ppa_events);
-        if (ppa_err != ESP_OK) {
-            ppa_unregister_client(glue.ppa);
-            glue.ppa = NULL;
-        }
-    }
+        ppa_err = ppa_open(&glue.ppa);
     if (ppa_err != ESP_OK) {
         glue.ppa = NULL;
         ESP_LOGW(TAG, "PPA unavailable (%s): rotation by the CPU (slower)", esp_err_to_name(ppa_err));

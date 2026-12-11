@@ -73,6 +73,20 @@ int main(void)
     CHECK(lv_font_get_glyph_dsc(meshcore_typography_body(), &g, 0x2764, 0xFE0F) && g.box_w == 24);
     CHECK(lv_font_get_glyph_dsc(meshcore_typography_controls(), &g, 0x1F44D, 0) && g.box_w == 24);
     CHECK(lv_font_get_glyph_dsc(text, &g, 0xFE0F, 0) && g.adv_w <= 1);
+    /* Small size: every emoji at 16 px, centred on the 12 px monospaced line
+     * (the node name at the top right, details). */
+    CHECK(meshcore_emoji_small_size == 16 && meshcore_emoji_image_scaled(0x1F600, MESHCORE_EMOJI_SCALES) == NULL);
+    for (size_t i = 0; i < meshcore_emoji_total; ++i) {
+        const lv_image_dsc_t *img = meshcore_emoji_by_code[i].image[MESHCORE_EMOJI_SMALL];
+        CHECK(img != NULL && img->header.w == 16 && img->header.h == 16 && img->data_size == 16U * 16U * 4U);
+    }
+    const lv_font_t *mono = meshcore_typography_mono();
+    CHECK(lv_font_get_glyph_dsc(mono, &g, 0x1F4BB, 0) && g.box_w == 16 && g.box_h == 16); /* 💻 */
+    CHECK(g.ofs_y == (int32_t)(mono->line_height - mono->base_line) - 16 - ((int32_t)mono->line_height - 16) / 2);
+    CHECK(meshcore_emoji_font_scaled(mono, MESHCORE_EMOJI_SCALES) == NULL);
+    /* The message field and contact names (navigation font). */
+    CHECK(lv_font_get_glyph_dsc(meshcore_typography_navigation(1280), &g, 0x1F4BB, 0) && g.box_w == 24);
+    CHECK(lv_font_get_glyph_dsc(meshcore_typography_navigation(320), &g, 0x1F4BB, 0) && g.box_w == 16);
     CHECK(meshcore_emoji_font_for(text != NULL ? &lv_font_montserrat_14 : NULL) != NULL);
     /* A label: "a😀b" is about an emoji wider than "ab". */
     lv_display_t *display = lv_display_create(1280, 720);
