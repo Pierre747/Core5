@@ -12,7 +12,9 @@
 
 [English](#english) · [Français](#français) · [Development branch](https://github.com/Pierre747/Core5/tree/dev/core5)
 
-<img src="docs/screenshots/01_accueil.webp" alt="CORE5 home dashboard in demonstration mode" width="100%" />
+<p align="center">
+  <img src="assets/core5-demo.webp" alt="CORE5" width="100%">
+</p>
 
 <sub>01 / HOME — Desktop demonstration · Démonstration sur ordinateur</sub>
 
