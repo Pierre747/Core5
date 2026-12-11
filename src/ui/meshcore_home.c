@@ -17,7 +17,19 @@ typedef struct {
     meshcore_action_state_t discovery_shown;
     lv_obj_t *radar;               /* SITREP: contacts shown after an advert or a discovery */
     bool compact;
+    /* ANNONCER animation: waves from the antenna and a sweep across the
+     * button for HOME_ADVERT_SHOW_MS at least, then a flash. */
+    lv_timer_t *anim;
+    lv_obj_t *card; /* the network card: the waves are drawn over it */
+    uint32_t anim_start, flash_start;
+    bool animating, flashing, shortcut_busy;
 } panel_t;
+
+#define HOME_ADVERT_SHOW_MS 1800U /* the radio sends an advert in a few ms: shown this long */
+#define HOME_FLASH_MS 600U
+#define HOME_FRAME_MS 33U
+#define HOME_WAVE_MS 900U
+#define HOME_WAVE_OUT 34 /* px the waves reach past the button */
 
 lv_obj_t *meshcore_home_get_radar(lv_obj_t *home) { return meshcore_workspace_radar(home); }
 void meshcore_home_set_active(lv_obj_t *home, bool active) { meshcore_workspace_set_active(home, active); }
@@ -29,7 +41,13 @@ static lv_obj_t *text(lv_obj_t *parent, const char *value, uint32_t color)
         lv_obj_set_width(obj, LV_SIZE_CONTENT);
     return obj;
 }
-static void panel_deleted(lv_event_t *e) { lv_free(lv_event_get_user_data(e)); }
+static void panel_deleted(lv_event_t *e)
+{
+    panel_t *p = lv_event_get_user_data(e);
+    if (p != NULL && p->anim != NULL)
+        lv_timer_delete(p->anim);
+    lv_free(p);
+}
 static panel_t *panel_of(lv_obj_t *home)
 {
     lv_obj_t *body = home ? meshcore_workspace_body(home) : NULL;
@@ -175,6 +193,150 @@ static void show_contacts(panel_t *p, const meshcore_model_t *m)
         LV_LOG_WARN("SITREP contacts refused");
 }
 
+/* The ANNONCER shortcut lit while an advert is on air or shown as such. */
+static void style_shortcut(panel_t *p, bool busy)
+{
+    if (p->advertise == NULL || busy == p->shortcut_busy)
+        return;
+    p->shortcut_busy = busy;
+    lv_obj_set_style_border_color(p->advertise, lv_color_hex(busy ? 0xE2CCFF : 0x9A6BE8), 0);
+    lv_obj_set_style_bg_color(p->advertise, lv_color_hex(busy ? 0x2C1A4C : 0x1B1230), 0);
+    lv_label_set_text(lv_obj_get_child(p->advertise, 0), p->compact ? LV_SYMBOL_WIFI
+                                                         : busy      ? LV_SYMBOL_WIFI " EN COURS…"
+                                                                     : LV_SYMBOL_WIFI " ANNONCER");
+}
+
+/* Area the waves and pulses may cover around the button. */
+static void shortcut_reach(const panel_t *p, lv_area_t *out)
+{
+    lv_obj_get_coords(p->advertise, out);
+    int32_t g = p->compact ? 14 : HOME_WAVE_OUT;
+    out->x1 -= g;
+    out->y1 -= g;
+    out->x2 += g;
+    out->y2 += g;
+}
+
+/* Frames of the animation: the button and the waves around it. */
+static void shortcut_tick(lv_timer_t *t)
+{
+    panel_t *p = lv_timer_get_user_data(t);
+    meshcore_action_state_t st = p->model ? meshcore_model_advert_state(p->model) : MESHCORE_ACTION_IDLE;
+    bool on_air = st == MESHCORE_ACTION_QUEUED || st == MESHCORE_ACTION_RUNNING;
+    if (p->animating && lv_tick_elaps(p->anim_start) >= HOME_ADVERT_SHOW_MS && !on_air) {
+        p->animating = false;
+        p->flashing = st != MESHCORE_ACTION_FAILED; /* sent: one flash; failed: none */
+        p->flash_start = lv_tick_get();
+        style_shortcut(p, false);
+    }
+    if (p->flashing && lv_tick_elaps(p->flash_start) >= HOME_FLASH_MS)
+        p->flashing = false;
+    lv_area_t reach;
+    shortcut_reach(p, &reach);
+    lv_obj_invalidate_area(p->card, &reach);
+    lv_obj_invalidate(p->advertise);
+    if (!p->animating && !p->flashing) {
+        p->anim = NULL;
+        lv_timer_delete(t);
+    }
+}
+
+static void wave(lv_layer_t *layer, int32_t cx, int32_t cy, int32_t r, lv_opa_t opa, int32_t start, int32_t end)
+{
+    lv_draw_arc_dsc_t d;
+    lv_draw_arc_dsc_init(&d);
+    d.center = (lv_point_t){cx, cy};
+    d.radius = (uint16_t)r;
+    d.start_angle = start;
+    d.end_angle = end;
+    d.width = 2;
+    d.rounded = 1;
+    d.color = lv_color_hex(0xE2CCFF);
+    d.opa = opa;
+    lv_draw_arc(layer, &d);
+}
+
+/* In the button, under its label: the sweep with a bright edge, then the
+ * flash. */
+static void draw_shortcut(lv_event_t *e)
+{
+    panel_t *p = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (layer == NULL || (!p->animating && !p->flashing))
+        return;
+    lv_area_t a;
+    lv_obj_get_coords(p->advertise, &a);
+    lv_draw_rect_dsc_t d;
+    if (p->flashing) {
+        uint32_t el = lv_tick_elaps(p->flash_start);
+        lv_draw_rect_dsc_init(&d);
+        d.radius = 6;
+        d.bg_color = lv_color_hex(0xD9B8FF);
+        d.bg_opa = (lv_opa_t)(el >= HOME_FLASH_MS ? 0 : (HOME_FLASH_MS - el) * 150U / HOME_FLASH_MS);
+        lv_draw_rect(layer, &d, &a);
+        return;
+    }
+    uint32_t el = lv_tick_elaps(p->anim_start);
+    int32_t w = lv_area_get_width(&a) - 2;
+    int32_t fill = el >= HOME_ADVERT_SHOW_MS ? w : w * (int32_t)el / (int32_t)HOME_ADVERT_SHOW_MS;
+    if (fill <= 1)
+        return;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 5;
+    d.bg_opa = LV_OPA_COVER;
+    d.bg_grad.dir = LV_GRAD_DIR_HOR;
+    d.bg_grad.stops_count = 2;
+    d.bg_grad.stops[0].color = lv_color_hex(0x9A6BE8);
+    d.bg_grad.stops[0].opa = 20;
+    d.bg_grad.stops[0].frac = 0;
+    d.bg_grad.stops[1].color = lv_color_hex(0xB58CF0);
+    d.bg_grad.stops[1].opa = 120;
+    d.bg_grad.stops[1].frac = 255;
+    lv_area_t f = {a.x1 + 1, a.y1 + 1, a.x1 + fill, a.y2 - 1};
+    lv_draw_rect(layer, &d, &f);
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 1;
+    d.bg_color = lv_color_hex(0xF2E6FF);
+    d.bg_opa = 230;
+    lv_area_t edge = {a.x1 + fill - 1, a.y1 + 2, a.x1 + fill, a.y2 - 2};
+    lv_draw_rect(layer, &d, &edge);
+}
+
+/* Over the network card, around the button (its row would clip them): the
+ * outline swelling and fading, and waves leaving the antenna. */
+static void draw_shortcut_waves(lv_event_t *e)
+{
+    panel_t *p = lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (layer == NULL || !p->animating || p->advertise == NULL)
+        return;
+    lv_area_t a;
+    lv_obj_get_coords(p->advertise, &a);
+    uint32_t el = lv_tick_elaps(p->anim_start);
+    lv_draw_rect_dsc_t d;
+    int32_t grow = p->compact ? 10 : 18;
+    for (uint32_t k = 0; k < 2; ++k) {
+        uint32_t t = (el % HOME_WAVE_MS + k * HOME_WAVE_MS / 2) % HOME_WAVE_MS;
+        int32_t g = 1 + (int32_t)(t * (uint32_t)grow / HOME_WAVE_MS);
+        lv_draw_rect_dsc_init(&d);
+        d.bg_opa = LV_OPA_TRANSP;
+        d.radius = 6 + g;
+        d.border_width = 2;
+        d.border_color = lv_color_hex(0xC99AFF);
+        d.border_opa = (lv_opa_t)((HOME_WAVE_MS - t) * 200U / HOME_WAVE_MS);
+        lv_area_t o = {a.x1 - g, a.y1 - g, a.x2 + g, a.y2 + g};
+        lv_draw_rect(layer, &d, &o);
+    }
+    int32_t cx = p->compact ? (a.x1 + a.x2) / 2 : a.x1 + 15, cy = (a.y1 + a.y2) / 2;
+    int32_t reach = lv_area_get_height(&a) / 2 + (p->compact ? 12 : HOME_WAVE_OUT - 2);
+    for (uint32_t k = 0; k < 3; ++k) {
+        uint32_t t = (el % HOME_WAVE_MS + k * HOME_WAVE_MS / 3) % HOME_WAVE_MS;
+        int32_t r = 3 + (int32_t)(t * (uint32_t)reach / HOME_WAVE_MS);
+        lv_opa_t opa = (lv_opa_t)((HOME_WAVE_MS - t) * 230U / HOME_WAVE_MS);
+        wave(layer, cx, cy, r, opa, 120, 240); /* to the left, clear of the word */
+    }
+}
+
 void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
 {
     panel_t *p = panel_of(home);
@@ -209,14 +371,8 @@ void meshcore_home_update(lv_obj_t *home, const meshcore_model_t *model)
     if (model != NULL && ((was_busy && state == MESHCORE_ACTION_IDLE) || (was_finding && found == MESHCORE_ACTION_IDLE)))
         show_contacts(p, model);
     p->discovery_shown = found;
-    if (state != p->shown) {
-        p->shown = state;
-        lv_obj_set_style_border_color(p->advertise, lv_color_hex(busy ? 0xE2CCFF : 0x9A6BE8), 0);
-        lv_obj_set_style_bg_color(p->advertise, lv_color_hex(busy ? 0x3B2368 : 0x1B1230), 0);
-        lv_label_set_text(lv_obj_get_child(p->advertise, 0), p->compact ? LV_SYMBOL_WIFI
-                                                             : busy      ? LV_SYMBOL_WIFI " EN COURS…"
-                                                                         : LV_SYMBOL_WIFI " ANNONCER");
-    }
+    p->shown = state;
+    style_shortcut(p, busy || p->animating);
     lv_obj_set_state(p->advertise, LV_STATE_DISABLED, /* on air: only with the module connected */
                      model == NULL || p->model == NULL || meshcore_model_link(model) != MESHCORE_LINK_CONNECTED);
 }
@@ -238,8 +394,19 @@ bool meshcore_home_bind_model(lv_obj_t *home, meshcore_model_t *model)
 static void advertise_clicked(lv_event_t *e)
 {
     panel_t *p = lv_event_get_user_data(e);
-    if (p->model != NULL && !meshcore_model_request_advert(p->model, MESHCORE_ADVERT_ZERO_HOP))
+    if (p->model == NULL)
+        return;
+    if (!meshcore_model_request_advert(p->model, MESHCORE_ADVERT_ZERO_HOP)) {
         LV_LOG_INFO("Advert already queued or running");
+        return;
+    }
+    p->animating = true;
+    p->flashing = false;
+    p->anim_start = lv_tick_get();
+    style_shortcut(p, true);
+    if (p->anim == NULL)
+        p->anim = lv_timer_create(shortcut_tick, HOME_FRAME_MS, p);
+    lv_obj_invalidate(p->advertise);
 }
 static void module(lv_obj_t *obj)
 {
@@ -338,7 +505,9 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
         lv_obj_align(holder, LV_ALIGN_RIGHT_MID, 0, 0);
         lv_obj_t *button = lv_obj_create(holder);
         lv_obj_t *label = button ? lv_label_create(button) : NULL;
-        if (!label || !lv_obj_add_event_cb(button, advertise_clicked, LV_EVENT_CLICKED, panel))
+        if (!label || !lv_obj_add_event_cb(button, advertise_clicked, LV_EVENT_CLICKED, panel) ||
+            !lv_obj_add_event_cb(button, draw_shortcut, LV_EVENT_DRAW_MAIN_END, panel) ||
+            !lv_obj_add_event_cb(info, draw_shortcut_waves, LV_EVENT_DRAW_POST, panel))
             goto fail;
         meshcore_ui_surface(button);
         lv_obj_set_clickable(button, true);
@@ -358,6 +527,7 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
         lv_obj_set_style_text_color(label, lv_color_hex(0xE2CCFF), 0);
         lv_obj_center(label);
         panel->advertise = button;
+        panel->card = info;
         panel->shown = MESHCORE_ACTION_IDLE;
         panel->discovery_shown = MESHCORE_ACTION_IDLE;
         panel->radar = radar;

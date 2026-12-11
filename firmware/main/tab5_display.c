@@ -1,6 +1,7 @@
 /* LVGL 10 display and touch for the Tab5.
  *
- * Partial rendering into two bands of 24 lines in internal RAM, much faster
+ * Partial rendering into two bands of 36 lines (24 if internal RAM is
+ * short) in internal RAM, much faster
  * to draw into than the PSRAM, if that leaves at least INTERNAL_MARGIN of
  * it (0.3.1 took internal RAM for granted and restarted in a loop; since
  * 0.3.6 LVGL's own heap is in PSRAM); otherwise two screen-sized buffers in
@@ -45,7 +46,13 @@ static const char *TAG = "tab5-lvgl";
 
 #define ROTATION LV_ROTATION_90
 #define BUFFER_ALIGN 64 /* cache line of the PSRAM; DMA2D reads it */
-#define BAND_LINES 24                  /* of the 720 landscape lines: 60 KB a buffer */
+/* Band height, of the 720 landscape lines. LVGL walks every object of the
+ * area again for each band: on the Options list (0.6.3, a few hundred
+ * objects) that walk costs more than the pixels. 36 lines (90 KB a buffer)
+ * instead of 24 (60 KB): about a quarter less per scrolled frame, measured
+ * on the PC build; 48 brings almost nothing more. */
+#define BAND_LINES 36
+#define BAND_LINES_SHORT 24
 #define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
 #define FLUSH_TIMEOUT_MS 100           /* a band takes a few ms: 100 ms means lost */
 #define PPA_RETRY_MS 15000             /* after a loss, the PPA is tried again this much later */
@@ -458,10 +465,18 @@ static bool buffers(size_t size, bool internal, void **a, void **b)
 lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_handle_t touch)
 {
     /* RGB565; the landscape lines are the panel's height. */
-    size_t bytes = (size_t)TAB5_PANEL_HEIGHT * BAND_LINES * 2;
-    bool internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= 2 * bytes + INTERNAL_MARGIN;
+    static const int heights[] = {BAND_LINES, BAND_LINES_SHORT};
+    int lines = 0;
+    size_t bytes = 0;
+    bool internal = false;
     void *a = NULL, *b = NULL;
-    if (!internal || !buffers(bytes, true, &a, &b)) {
+    for (size_t i = 0; i < sizeof(heights) / sizeof(heights[0]) && !internal; ++i) {
+        lines = heights[i];
+        bytes = (size_t)TAB5_PANEL_HEIGHT * (size_t)lines * 2;
+        internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= 2 * bytes + INTERNAL_MARGIN &&
+                   buffers(bytes, true, &a, &b);
+    }
+    if (!internal) {
         internal = false;
         bytes = (size_t)TAB5_PANEL_WIDTH * TAB5_PANEL_HEIGHT * 2;
         if (!buffers(bytes, false, &a, &b)) {
@@ -529,7 +544,7 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
     if (internal)
         ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), buffers in internal RAM: two bands of %d lines, %u KB each",
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display),
-                 BAND_LINES, (unsigned)(bytes / 1024));
+                 lines, (unsigned)(bytes / 1024));
     else
         ESP_LOGI(TAG, "LVGL %dx%d (turned 90°), whole-screen buffers in PSRAM (internal RAM short)",
                  (int)lv_display_get_horizontal_resolution(display), (int)lv_display_get_vertical_resolution(display));

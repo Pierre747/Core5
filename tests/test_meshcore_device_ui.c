@@ -5,6 +5,7 @@
  * purge, Bluetooth keyboard and mouse, tools: backup, restore, logs, reset)
  * and Mise à jour (simulated check). At 1280×720 and 320×480. */
 #include "ui_test_helpers.h"
+#include "app/meshcore_radio_presets.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
@@ -298,31 +299,41 @@ static void test_mesh(void)
     CHECK(r != NULL);
     meshcore_radio_config_t was = *r;
 
-    /* MODIFIER, then ANNULER: nothing sent. */
+    /* MODIFIER: MeshCore's presets, the one in use marked; ANNULER: nothing sent. */
     click(m.edit);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && m.editor_open && meshcore_overlay_count() == 1);
-    click(m.sf_more);
+    CHECK(m.preset_count == meshcore_radio_preset_count() && m.preset_count >= 20);
+    for (size_t i = 0; i < m.preset_count; ++i)
+        CHECK(m.presets[i] != NULL && lv_obj_is_clickable(m.presets[i]));
+    CHECK(m.choice == meshcore_radio_preset_find(&was));
+    CHECK(m.choice < 0 || lv_obj_has_state(m.presets[m.choice], LV_STATE_CHECKED));
+    CHECK(lv_obj_is_hidden(m.current) == (m.choice >= 0)); /* own settings named when no preset has them */
+    CHECK(find_text(m.editor, "EU/UK (Narrow)") && find_text(m.editor, "869,618 MHz • 62,5 kHz • SF8 • CR 4/8"));
+    click(m.presets[0]);
     click(m.cancel);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && !m.editor_open && meshcore_overlay_count() == 0);
-    CHECK(meshcore_model_radio(&model)->spreading_factor == was.spreading_factor);
+    CHECK(meshcore_model_radio(&model)->frequency_hz == was.frequency_hz);
 
-    /* EU/UK ÉTROIT, a wider band, SF+1: APPLIQUER asks CONFIRMER first. */
+    /* A preset (Portugal 868: 869,618 / 62,5 / SF7 / CR 4/6) and a lower power:
+     * APPLIQUER asks CONFIRMER first. */
+    size_t pt = 0;
+    while (pt < m.preset_count && strcmp(meshcore_radio_preset(pt)->name, "Portugal 868") != 0)
+        ++pt;
+    CHECK(pt < m.preset_count);
     click(m.edit);
-    click(m.preset);
-    CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strncmp(m.edited, "869,618|62,5|SF8|4/8|", 21) == 0);
-    click(m.bandwidth[2]);
-    click(m.sf_more);
+    click(m.presets[pt]);
     click(m.power_less);
-    CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strncmp(m.edited, "869,618|125|SF9|4/8|", 20) == 0);
-    CHECK(lv_obj_has_state(m.bandwidth[2], LV_STATE_CHECKED) && !lv_obj_has_state(m.bandwidth[1], LV_STATE_CHECKED));
+    CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && m.choice == (int)pt);
+    CHECK(strncmp(m.edited, "869,618|62,5|SF7|4/6|", 21) == 0);
+    CHECK(lv_obj_has_state(m.presets[pt], LV_STATE_CHECKED) && !lv_obj_has_state(m.presets[0], LV_STATE_CHECKED));
+    CHECK(lv_obj_is_hidden(m.current));
     click(m.apply);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && !m.waiting && find_text(m.apply, "CONFIRMER") != NULL);
     /* The moment passes: back to APPLIQUER, nothing sent. */
     run(4500);
     meshcore_settings_update(settings);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && m.editor_open && !m.waiting);
-    click(m.sf_less); /* any change refreshes the button */
-    click(m.sf_more);
+    click(m.presets[pt]); /* any change refreshes the button */
     CHECK(find_text(m.apply, "APPLIQUER") != NULL);
     click(m.apply);
     click(m.apply);
@@ -332,15 +343,13 @@ static void test_mesh(void)
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && !m.editor_open && !m.waiting);
     CHECK(strcmp(m.radio_status, "Réglages radio appliqués par le module.") == 0);
     r = meshcore_model_radio(&model);
-    CHECK(r->frequency_hz == 869618000U && r->bandwidth_hz == 125000U && r->spreading_factor == 9 && r->coding_rate == 8);
-    CHECK(strstr(m.radio, "869,618 MHz • 125 kHz • SF9 • CR 4/8") == m.radio);
+    CHECK(r->frequency_hz == 869618000U && r->bandwidth_hz == 62500U && r->spreading_factor == 7 && r->coding_rate == 6);
+    CHECK(strstr(m.radio, "869,618 MHz • 62,5 kHz • SF7 • CR 4/6") == m.radio);
 
-    /* Out of range: refused before anything is sent. */
+    /* Reopened: Portugal 868 marked. Another preset, then Escape. */
     click(m.edit);
-    lv_textarea_set_text(m.field, "2000");
-    click(m.apply);
-    CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && m.editor_open && !m.waiting);
-    CHECK(strncmp(m.editor_status, "Réglages refusés", strlen("Réglages refusés")) == 0);
+    CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && m.choice == (int)pt);
+    click(m.presets[0]);
     /* Escape: changed, so asked first; discarding closes. */
     meshcore_overlay_request_close(meshcore_overlay_top());
     lv_obj_t *keep = NULL, *discard = NULL;

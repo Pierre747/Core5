@@ -55,7 +55,7 @@ CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 CONFIG_EH_HOST_PORT_DMA_PREFER_SPIRAM=y
 # Front camera for the QR code scanner (tab5_camera.c), as M5Stack's factory
 # firmware: SC202CS, MIPI RAW8 1280x720 30 fps, ISP to RGB565, IPA for
-# exposure, denoising and sharpness. No DVP, no UVC, no H.264, no JPEG.
+# exposure, white balance and sharpness. No DVP, no UVC, no H.264, no JPEG.
 CONFIG_CAMERA_SC202CS=y
 CONFIG_CAMERA_SC202CS_AUTO_DETECT=y
 CONFIG_CAMERA_SC202CS_AUTO_DETECT_MIPI_INTERFACE_SENSOR=y
@@ -66,12 +66,18 @@ CONFIG_ESP_VIDEO_DISABLE_MIPI_CSI_DRIVER_BACKUP_BUFFER=y
 CONFIG_ESP_VIDEO_ENABLE_DVP_VIDEO_DEVICE=n
 CONFIG_ESP_VIDEO_ENABLE_ISP_VIDEO_DEVICE=y
 CONFIG_ESP_VIDEO_ENABLE_ISP_PIPELINE_CONTROLLER=y
-# No white balance, no colour correction: the SC202CS tuning asks the ISP
-# for matrix values beyond +/-4, the limit of the P4 before revision 3
-# (ISP_LL_CCM_MATRIX_INT_BITS 2; 0.6.2: "Matrix[2][2] value 6.1 is out of
-# range", hundreds of times). The scanner reads grey: colours do not matter.
-CONFIG_ESP_IPA_AWB_ALGORITHM=n
-CONFIG_ESP_IPA_ACC_ALGORITHM=n
+# The SC202CS tuning of esp_cam_sensor asks the ISP for colour matrices
+# beyond +/-4, the limit of the P4 before revision 3 (ISP_LL_CCM_MATRIX_INT_BITS
+# 2; 0.6.2: "Matrix[2][2] value 6.1 is out of range", hundreds of times).
+# Without the white balance the pipeline does not start at all (0.6.3: "failed
+# to detect IPA name=esp_ipa_awb": the tuning lists it). So the tuning is
+# ours: camera/sc202cs_core5.json, Espressif's with a neutral colour matrix,
+# as Espressif does for the SC2336 on these chips (one mild matrix). The
+# scanner reads grey: colours do not matter, exposure does.
+CONFIG_CAMERA_SC202CS_CUSTOMIZED_IPA_JSON_CONFIGURATION_FILE=y
+CONFIG_CAMERA_SC202CS_CUSTOMIZED_IPA_JSON_CONFIGURATION_FILE_PATH="camera/sc202cs_core5.json"
+CONFIG_ESP_IPA_AWB_ALGORITHM=y
+CONFIG_ESP_IPA_ACC_ALGORITHM=y
 CONFIG_ESP_IPA_AF_ALGORITHM=n
 CONFIG_ESP_IPA_IR_ALGORITHM=n
 CONFIG_ESP_IPA_WL_ALGORITHM=n

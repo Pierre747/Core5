@@ -26,7 +26,11 @@
  * PROGRESS_FINISH_MS, a failure fades it out in pink. No figure is shown:
  * MeshCore reports no real progress. */
 #define DISCOVER_EXPECTED_MS 3000U /* listening window of a discovery */
-#define ADVERT_EXPECTED_MS 1000U
+#define ADVERT_EXPECTED_MS 1800U
+/* An advert leaves the real radio in a few tens of milliseconds: the
+ * animation would not be seen (0.6.3 on the Tab5). It is shown for this
+ * long at least, as a discovery is (3 s of listening). */
+#define ADVERT_SHOW_MS 1800U
 #define PROGRESS_CAP_MS 7000U
 #define PROGRESS_FINISH_MS 250U
 #define PROGRESS_FADE_MS 600U
@@ -43,6 +47,8 @@ typedef struct {
     progress_phase_t progress;
     uint32_t progress_start;        /* lv_tick: action started, or its end */
     uint16_t progress_from;         /* permille when it ended */
+    uint32_t hold_start;            /* lv_tick: shown as running until ADVERT_SHOW_MS after it */
+    bool holding;
 } action_button_t;
 
 /* Card order on the Contacts page: CLIENTS, RÉPÉTEURS, ROOMS. */
@@ -168,9 +174,16 @@ static uint32_t hash(uint32_t h, const void *data, size_t size)
 
 static bool busy(meshcore_action_state_t s) { return s == MESHCORE_ACTION_QUEUED || s == MESHCORE_ACTION_RUNNING; }
 
+/* The state shown: the model's, or still running while an advert is held on
+ * screen (unless it failed). */
 static meshcore_action_state_t action_state(const contacts_t *s, int which)
 {
-    return which == DISCOVER ? meshcore_model_discovery_state(s->model) : meshcore_model_advert_state(s->model);
+    meshcore_action_state_t st =
+        which == DISCOVER ? meshcore_model_discovery_state(s->model) : meshcore_model_advert_state(s->model);
+    const action_button_t *b = &s->actions[which];
+    if (b->holding && st != MESHCORE_ACTION_FAILED && lv_tick_elaps(b->hold_start) < ADVERT_SHOW_MS)
+        return MESHCORE_ACTION_RUNNING;
+    return st;
 }
 
 /* ---- Animated buttons ------------------------------------------------------ */
@@ -433,6 +446,11 @@ static void tick(lv_timer_t *t)
     bool moving = false;
     for (int i = 0; i < BUTTONS; ++i) {
         action_button_t *b = &s->actions[i];
+        if (b->holding && lv_tick_elaps(b->hold_start) >= ADVERT_SHOW_MS) {
+            b->holding = false;
+            if (s->model != NULL)
+                style_button(s, i); /* the held advert ends here: progress completes, flash */
+        }
         if (b->flashing && lv_tick_elaps(b->flash_start) >= FLASH_MS) {
             b->flashing = false;
             lv_obj_invalidate(b->button);
@@ -737,8 +755,11 @@ static void wake(contacts_t *s)
 static void advertise(contacts_t *s, meshcore_advert_scope_t scope)
 {
     close_menu(s);
-    if (s->model != NULL && meshcore_model_request_advert(s->model, scope))
+    if (s->model != NULL && meshcore_model_request_advert(s->model, scope)) {
+        s->actions[ADVERTISE].holding = true;
+        s->actions[ADVERTISE].hold_start = lv_tick_get();
         wake(s);
+    }
 }
 
 static void discover_clicked(lv_event_t *e)

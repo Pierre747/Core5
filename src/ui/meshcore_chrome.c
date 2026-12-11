@@ -54,6 +54,12 @@ void meshcore_chrome_refresh(meshcore_chrome_t *c)
     c->shown = *device;
     invalidate_status(c);
 }
+/* lv_area_intersect() is private in this LVGL. */
+static bool crosses(const lv_area_t *a, const lv_area_t *b)
+{
+    return LV_MAX(a->x1, b->x1) <= LV_MIN(a->x2, b->x2) && LV_MAX(a->y1, b->y1) <= LV_MIN(a->y2, b->y2);
+}
+
 static void draw_chrome(lv_event_t *e, meshcore_chrome_t *c)
 {
     lv_obj_t *nav = c->navigation;
@@ -65,18 +71,46 @@ static void draw_chrome(lv_event_t *e, meshcore_chrome_t *c)
     int32_t w = lv_area_get_width(&a);
     bool compact = meshcore_ui_compact(nav);
     int32_t top = top_height(nav), foot = compact ? 24 : 43;
+    /* LVGL draws the screen in bands of 24 lines and calls this for each:
+     * only the parts the band crosses (0.6.3: the whole chrome every band,
+     * a quarter of the cost of scrolling Options). The top part reaches the
+     * dot's glow; the bottom part, "MC / UI-LAB". */
+    const lv_area_t *clip = &l->_clip_area;
+    lv_area_t top_part = {a.x1, a.y1, a.x2, a.y1 + top + 2}, foot_part = {a.x1, a.y2 - foot - 1, a.x2, a.y2};
+    lv_area_t lab_part = {a.x1 + 18, a.y2 - 69, a.x1 + 115, a.y2 - 53}; /* "MC / UI-LAB" */
+    bool draw_top = crosses(clip, &top_part);
+    bool draw_foot = crosses(clip, &foot_part);
+    bool draw_lab = !compact && crosses(clip, &lab_part);
+    if (draw_lab)
+        text(l, "MC / UI-LAB", a.x1 + 18, a.y2 - 67, 95, meshcore_typography_micro(), 0x70617B, 0);
+    if (!draw_top && !draw_foot)
+        return;
     lv_draw_rect_dsc_t bg;
     lv_draw_rect_dsc_init(&bg);
     bg.bg_color = lv_color_hex(0x080711);
     bg.bg_opa = 100;
     lv_area_t b = {a.x1, a.y1, a.x2, a.y1 + top - 1};
-    lv_draw_rect(l, &bg, &b);
-    b.y1 = a.y2 - foot + 1;
-    b.y2 = a.y2;
-    bg.bg_opa = 150;
+    if (draw_foot) {
+        b.y1 = a.y2 - foot + 1;
+        b.y2 = a.y2;
+        bg.bg_opa = 150;
+        lv_draw_rect(l, &bg, &b);
+        line(l, a.x1, a.y2 - foot, a.x2, a.y2 - foot, 0x483A5A, 128);
+        if (!compact) {
+            text(l, "MESHCORE TAB5 // MOTION DESIGN STUDY", a.x1 + 38, a.y2 - 25, 500, meshcore_typography_micro(),
+                 0x786E8D, 1);
+            text(l, "DEMO DATA • NO DEVICE CONNECTED", a.x2 - 260, a.y2 - 25, 250, meshcore_typography_micro(),
+                 0x9D87B7, 1);
+        } else
+            text(l, "DEMO DATA • NO DEVICE CONNECTED", a.x1 + 14, a.y2 - 17, w - 20, meshcore_typography_micro(),
+                 0x9D87B7, 1);
+    }
+    if (!draw_top)
+        return;
+    b = (lv_area_t){a.x1, a.y1, a.x2, a.y1 + top - 1};
+    bg.bg_opa = 100;
     lv_draw_rect(l, &bg, &b);
     line(l, a.x1, a.y1 + top, a.x2, a.y1 + top, 0x55436B, 119);
-    line(l, a.x1, a.y2 - foot, a.x2, a.y2 - foot, 0x483A5A, 128);
     int32_t cx = a.x1 + (compact ? 22 : 52), cy = a.y1 + top / 2, r = compact ? 11 : 18;
     line(l, cx, cy - r, cx + r, cy, 0xAE72FD, 255);
     line(l, cx + r, cy, cx, cy + r, 0xAE72FD, 255);
@@ -95,17 +129,8 @@ static void draw_chrome(lv_event_t *e, meshcore_chrome_t *c)
          meshcore_typography_brand(), 0xEEE5FF, compact ? 1 : 5);
     lv_area_t band = {a.x1, a.y1, a.x2, a.y1 + top - 1};
     meshcore_statusbar_draw(l, &band, c->model ? meshcore_model_device(c->model) : NULL, compact);
-    if (!compact) {
-        /* The compact bar keeps the centre free for the clock. */
+    if (!compact) /* the compact bar keeps the centre free for the clock */
         text(l, "MESHCORE • TAB5", a.x1 + 78, a.y1 + 43, 200, meshcore_typography_mono(), 0xB4A7C8, 1);
-        text(l, "MESHCORE TAB5 // MOTION DESIGN STUDY", a.x1 + 38, a.y2 - 25, 500,
-             meshcore_typography_micro(), 0x786E8D, 1);
-        text(l, "DEMO DATA • NO DEVICE CONNECTED", a.x2 - 260, a.y2 - 25, 250, meshcore_typography_micro(),
-             0x9D87B7, 1);
-        text(l, "MC / UI-LAB", a.x1 + 18, a.y2 - 67, 95, meshcore_typography_micro(), 0x70617B, 0);
-    } else
-        text(l, "DEMO DATA • NO DEVICE CONNECTED", a.x1 + 14, a.y2 - 17, w - 20, meshcore_typography_micro(),
-             0x9D87B7, 1);
 }
 static void icon(lv_event_t *e)
 {

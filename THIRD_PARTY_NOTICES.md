@@ -95,7 +95,13 @@ les dépendances et obligations correspondant à la version réellement distribu
   remplace le nom attendu par `esp_cam_sensor` sous ESP-IDF 5.5. La broche de
   reset de la caméra (extenseur 0x43, P6) et l'horloge 24 MHz sur GPIO36 sont
   relevées dans le BSP `m5stack_tab5` et M5Tab5-UserDemo ; seules les broches
-  sont reprises.
+  sont reprises. `firmware/camera/sc202cs_core5.json` est le réglage IPA
+  SC202CS d'`esp_cam_sensor` (`sensors/sc202cs/cfg/sc202cs_default.json`,
+  Apache-2.0, Espressif) avec une matrice de couleur neutre, pour les P4
+  d'avant la révision 3.
+- **Préréglages radio MeshCore** (`src/app/meshcore_radio_presets.c`) :
+  valeurs publiées par l'API de l'application MeshCore
+  (<https://api.meshcore.nz/api/v1/config>), recopiées comme données.
 - **ESP-IDF** lui-même : Apache-2.0, avec composants sous d’autres licences ;
   il n’est pas inclus dans le dépôt.
 

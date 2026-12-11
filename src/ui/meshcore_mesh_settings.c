@@ -1,14 +1,11 @@
 #include "meshcore_mesh_settings.h"
-#include "meshcore_field.h"
+#include "app/meshcore_radio_presets.h"
 #include "meshcore_form.h"
-#include "meshcore_keyboard.h"
 #include "meshcore_overlay.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
-#include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #define CONFIRM_MS 4000U
@@ -26,9 +23,10 @@ typedef struct {
     bool compact;
     /* radio */
     lv_obj_t *radio, *radio_status, *edit;
-    lv_obj_t *scrim, *panel, *field, *preset, *bandwidth[5], *sf, *sf_less, *sf_more, *cr, *cr_less, *cr_more, *power,
-        *power_less, *power_more, *editor_status, *apply, *cancel, *keyboard;
+    lv_obj_t *scrim, *panel, *list, *presets[MESHCORE_MESH_PRESETS_MAX], *current, *power, *power_less, *power_more,
+        *editor_status, *apply, *cancel;
     meshcore_radio_config_t edit_cfg;
+    int choice; /* preset chosen, -1 none (the radio's own settings) */
     uint32_t confirm_at;
     bool waiting, failed;
     /* contacts */
@@ -78,24 +76,29 @@ static void editor_status(mesh_t *s, const char *text, bool failed)
 }
 
 #define RADIO_HELP                                                                                                   \
-    "Tous les nœuds d’un réseau doivent avoir la même fréquence, la même bande, le même SF et le même CR, sinon "      \
-    "ils ne s’entendent plus. Respecte la réglementation de ta région (863–870 MHz en Europe)."
+    "Choisis le préréglage MeshCore de ton réseau : tous les nœuds qui s’entendent ont la même fréquence, la même "  \
+    "bande, le même SF et le même CR. La puissance reste à ton choix."
+
+/* "869,618 MHz • 62,5 kHz • SF8 • CR 4/8" */
+static void preset_line(const meshcore_radio_preset_t *p, char *out, size_t size)
+{
+    char f[24], bw[16];
+    mhz(p->frequency_hz, f, sizeof(f));
+    bandwidth_text(p->bandwidth_hz, bw, sizeof(bw));
+    snprintf(out, size, "%s MHz • %s kHz • SF%u • CR 4/%u", f, bw, p->spreading_factor, p->coding_rate);
+}
 
 static void refresh_editor(mesh_t *s)
 {
     char t[32];
-    for (unsigned int i = 0; i < 5; ++i)
-        lv_obj_set_state(s->bandwidth[i], LV_STATE_CHECKED, s->edit_cfg.bandwidth_hz == bandwidths[i]);
-    snprintf(t, sizeof(t), "SF%u", s->edit_cfg.spreading_factor);
-    meshcore_form_set(s->sf, t);
-    snprintf(t, sizeof(t), "4/%u", s->edit_cfg.coding_rate);
-    meshcore_form_set(s->cr, t);
+    size_t n = meshcore_radio_preset_count();
+    for (size_t i = 0; i < n && i < MESHCORE_MESH_PRESETS_MAX; ++i)
+        if (s->presets[i] != NULL)
+            lv_obj_set_state(s->presets[i], LV_STATE_CHECKED, s->choice == (int)i);
+    if (s->current != NULL) /* the radio's own settings, when no preset has them */
+        lv_obj_set_hidden(s->current, s->choice >= 0);
     snprintf(t, sizeof(t), "%d dBm", s->edit_cfg.has_tx_power ? s->edit_cfg.tx_power_dbm : 22);
     meshcore_form_set(s->power, t);
-    lv_obj_set_state(s->sf_less, LV_STATE_DISABLED, s->edit_cfg.spreading_factor <= 5);
-    lv_obj_set_state(s->sf_more, LV_STATE_DISABLED, s->edit_cfg.spreading_factor >= 12);
-    lv_obj_set_state(s->cr_less, LV_STATE_DISABLED, s->edit_cfg.coding_rate <= 5);
-    lv_obj_set_state(s->cr_more, LV_STATE_DISABLED, s->edit_cfg.coding_rate >= 8);
     lv_obj_set_state(s->power_less, LV_STATE_DISABLED, s->edit_cfg.tx_power_dbm <= -9);
     lv_obj_set_state(s->power_more, LV_STATE_DISABLED, s->edit_cfg.tx_power_dbm >= 22);
     bool confirming = meshcore_form_armed(s->confirm_at, CONFIRM_MS);
@@ -106,41 +109,10 @@ static void refresh_editor(mesh_t *s)
     lv_obj_set_state(s->apply, LV_STATE_DISABLED, s->waiting);
 }
 
-static void place(mesh_t *s)
-{
-    lv_obj_t *body = meshcore_workspace_body(s->workspace);
-    lv_obj_update_layout(s->scrim);
-    lv_area_t b, w;
-    lv_obj_get_coords(body, &b);
-    lv_obj_get_coords(s->scrim, &w);
-    bool typing = !lv_obj_is_hidden(s->keyboard);
-    if (typing) {
-        if (!meshcore_keyboard_docked(s->keyboard)) { /* docked: across the screen's bottom already */
-            lv_obj_set_width(s->keyboard, lv_area_get_width(&b));
-            lv_obj_set_align(s->keyboard, LV_ALIGN_TOP_LEFT);
-            lv_obj_set_pos(s->keyboard, b.x1 - w.x1, b.y2 - w.y1 + 1 - lv_obj_get_height(s->keyboard));
-        }
-    }
-    lv_obj_align(s->panel, typing ? LV_ALIGN_TOP_MID : LV_ALIGN_CENTER, 0, typing ? (s->compact ? 2 : 8) : 0);
-}
-
-static void show_keyboard(mesh_t *s, bool shown)
-{
-    meshcore_keyboard_show(s->keyboard, shown);
-    lv_keyboard_set_textarea(s->keyboard, shown ? s->field : NULL);
-    meshcore_keyboard_set_target(s->keyboard, shown ? s->field : NULL);
-    if (shown) {
-        meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
-        lv_obj_move_foreground(s->keyboard);
-    }
-    place(s);
-}
-
 static void close_editor(mesh_t *s)
 {
     if (s->scrim == NULL || lv_obj_is_hidden(s->scrim))
         return;
-    show_keyboard(s, false);
     lv_obj_set_hidden(s->scrim, true);
     meshcore_overlay_hidden(s->scrim);
 }
@@ -150,11 +122,9 @@ static bool editor_unsaved(void *user)
 {
     mesh_t *s = user;
     const meshcore_radio_config_t *r = s->model ? meshcore_model_radio(s->model) : NULL;
-    char f[24];
     if (r == NULL || s->waiting)
         return false;
-    mhz(r->frequency_hz, f, sizeof(f));
-    return strcmp(lv_textarea_get_text(s->field), f) != 0 || s->edit_cfg.bandwidth_hz != r->bandwidth_hz ||
+    return s->edit_cfg.frequency_hz != r->frequency_hz || s->edit_cfg.bandwidth_hz != r->bandwidth_hz ||
            s->edit_cfg.spreading_factor != r->spreading_factor || s->edit_cfg.coding_rate != r->coding_rate ||
            s->edit_cfg.tx_power_dbm != (r->has_tx_power ? r->tx_power_dbm : 22);
 }
@@ -170,9 +140,15 @@ static void open_editor(mesh_t *s)
         s->edit_cfg.has_tx_power = true;
         s->edit_cfg.tx_power_dbm = 22;
     }
-    char f[24];
-    mhz(r->frequency_hz, f, sizeof(f));
-    lv_textarea_set_text(s->field, f);
+    s->choice = meshcore_radio_preset_find(r);
+    if (s->current != NULL) {
+        char line[96];
+        meshcore_radio_preset_t own = {"", r->frequency_hz, r->bandwidth_hz, r->spreading_factor, r->coding_rate};
+        preset_line(&own, line, sizeof(line));
+        char text[160];
+        snprintf(text, sizeof(text), "Réglage actuel, hors préréglages : %s", line);
+        meshcore_form_set(s->current, text);
+    }
     s->confirm_at = 0;
     s->waiting = false;
     editor_status(s, RADIO_HELP, false);
@@ -180,33 +156,11 @@ static void open_editor(mesh_t *s)
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_move_foreground(s->scrim);
     meshcore_overlay_shown(s->scrim, &editor_ops, s);
-    show_keyboard(s, false);
-}
-
-/* "869.618", "869,618" (MHz) -> Hz; false when it is not a number. */
-static bool parse_mhz(const char *text, uint32_t *hz)
-{
-    char buf[24];
-    size_t n = 0;
-    for (; *text != '\0' && n + 1 < sizeof(buf); ++text) {
-        if (*text == ' ')
-            continue;
-        if (*text == ',')
-            buf[n++] = '.';
-        else if ((*text >= '0' && *text <= '9') || *text == '.')
-            buf[n++] = *text;
-        else
-            return false;
-    }
-    buf[n] = '\0';
-    if (n == 0 || *text != '\0')
-        return false;
-    char *end = NULL;
-    double v = strtod(buf, &end);
-    if (end != buf + n || !(v > 0) || v > 2000)
-        return false;
-    *hz = (uint32_t)lround(v * 1000.0) * 1000U;
-    return true;
+    lv_obj_update_layout(s->scrim);
+    if (s->choice >= 0 && s->choice < MESHCORE_MESH_PRESETS_MAX && s->presets[s->choice] != NULL)
+        lv_obj_scroll_to_view(s->presets[s->choice], LV_ANIM_OFF); /* the one in use, in sight */
+    else
+        lv_obj_scroll_to_y(s->list, 0, LV_ANIM_OFF);
 }
 
 static void apply_radio(mesh_t *s)
@@ -214,10 +168,6 @@ static void apply_radio(mesh_t *s)
     if (s->waiting || s->model == NULL)
         return;
     meshcore_radio_config_t r = s->edit_cfg;
-    if (!parse_mhz(lv_textarea_get_text(s->field), &r.frequency_hz)) {
-        editor_status(s, "Fréquence illisible : en MHz, par exemple 869,618.", true);
-        return;
-    }
     if (!meshcore_model_radio_valid(&r)) {
         editor_status(s, "Réglages refusés : fréquence de 150 à 960 MHz, SF 5 à 12, CR 4/5 à 4/8, puissance −9 à 22 dBm.",
                       true);
@@ -230,13 +180,11 @@ static void apply_radio(mesh_t *s)
         return;
     }
     s->confirm_at = 0;
-    s->edit_cfg = r;
     if (!meshcore_model_request_radio(s->model, &r)) {
         editor_status(s, "Un changement de réglages est déjà en cours, réessaie dans un instant.", true);
         return;
     }
     s->waiting = true;
-    show_keyboard(s, false);
     editor_status(s, "Envoi au module radio (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…", false);
     refresh_editor(s);
 }
@@ -253,28 +201,19 @@ static void editor_clicked(lv_event_t *e)
     } else if (t == s->cancel) {
         close_editor(s);
         return;
-    } else if (t == s->preset) { /* EU/UK narrow, the common MeshCore setting in Europe */
-        lv_textarea_set_text(s->field, "869,618");
-        c->bandwidth_hz = 62500;
-        c->spreading_factor = 8;
-        c->coding_rate = 8;
-    } else if (t == s->sf_less && c->spreading_factor > 5) {
-        --c->spreading_factor;
-    } else if (t == s->sf_more && c->spreading_factor < 12) {
-        ++c->spreading_factor;
-    } else if (t == s->cr_less && c->coding_rate > 5) {
-        --c->coding_rate;
-    } else if (t == s->cr_more && c->coding_rate < 8) {
-        ++c->coding_rate;
+    } else if (s->waiting) {
+        return;
     } else if (t == s->power_less && c->tx_power_dbm > -9) {
         --c->tx_power_dbm;
     } else if (t == s->power_more && c->tx_power_dbm < 22) {
         ++c->tx_power_dbm;
     } else {
         changed = false;
-        for (unsigned int i = 0; i < 5; ++i)
-            if (t == s->bandwidth[i]) {
-                c->bandwidth_hz = bandwidths[i];
+        size_t n = meshcore_radio_preset_count();
+        for (size_t i = 0; i < n && i < MESHCORE_MESH_PRESETS_MAX; ++i)
+            if (t == s->presets[i]) {
+                meshcore_radio_preset_apply(meshcore_radio_preset(i), c);
+                s->choice = (int)i;
                 changed = true;
             }
     }
@@ -285,40 +224,11 @@ static void editor_clicked(lv_event_t *e)
     refresh_editor(s);
 }
 
-static void field_event(lv_event_t *e)
-{
-    mesh_t *s = lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_CLICKED && !s->waiting)
-        show_keyboard(s, true);
-    else if (code == LV_EVENT_VALUE_CHANGED) {
-        s->confirm_at = 0;
-        if (s->failed)
-            editor_status(s, RADIO_HELP, false);
-        refresh_editor(s);
-    }
-}
-
-static void keyboard_action(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user)
-{
-    (void)keyboard;
-    mesh_t *s = user;
-    if (action == MESHCORE_KEYBOARD_ENTER)
-        apply_radio(s);
-    else
-        show_keyboard(s, false);
-}
-
 static void scrim_clicked(lv_event_t *e)
 {
     mesh_t *s = lv_event_get_user_data(e);
     if (lv_event_get_target(e) == s->scrim)
         meshcore_overlay_request_close(s->scrim);
-}
-
-static bool editor_stepper(mesh_t *s, lv_obj_t *parent, const char *label, lv_obj_t **less, lv_obj_t **value, lv_obj_t **more)
-{
-    return meshcore_form_stepper(parent, label, s->compact, editor_clicked, s, less, value, more);
 }
 
 /* The editor lives on the workspace: whichever goes first, holder or
@@ -330,12 +240,50 @@ static void scrim_deleted(lv_event_t *e)
         return;
     if (meshcore_overlay_is_open(s->scrim))
         meshcore_overlay_hidden(s->scrim);
-    s->scrim = s->panel = s->keyboard = s->field = NULL;
+    s->scrim = s->panel = s->list = s->current = NULL;
+    memset(s->presets, 0, sizeof(s->presets));
+}
+
+/* One preset of the list: its name, its parameters under it. */
+static lv_obj_t *preset_row(mesh_t *s, const meshcore_radio_preset_t *p)
+{
+    bool c = s->compact;
+    lv_obj_t *row = lv_obj_create(s->list);
+    if (row == NULL || lv_obj_add_event_cb(row, editor_clicked, LV_EVENT_CLICKED, s) == NULL)
+        return NULL;
+    meshcore_ui_surface(row);
+    lv_obj_set_clickable(row, true);
+    lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_hor(row, c ? 6 : 14, 0);
+    lv_obj_set_style_pad_ver(row, c ? 4 : 8, 0);
+    lv_obj_set_style_pad_row(row, 2, 0);
+    lv_obj_set_style_radius(row, 10, 0);
+    lv_obj_set_style_border_width(row, 1, 0);
+    lv_obj_set_style_border_color(row, lv_color_hex(0x3B2A55), 0);
+    lv_obj_set_style_border_color(row, lv_color_hex(0xC99AFF), LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x170F24), 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x2C1A4C), LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x3B2368), LV_STATE_PRESSED);
+    char line[96];
+    preset_line(p, line, sizeof(line));
+    lv_obj_t *name = lv_label_create(row), *params = name ? lv_label_create(row) : NULL;
+    if (params == NULL)
+        return NULL;
+    lv_label_set_text(name, p->name);
+    lv_obj_set_style_text_font(name, meshcore_typography_navigation(c ? 320 : 1280), 0);
+    lv_obj_set_style_text_color(name, lv_color_hex(0xF0E8FF), 0);
+    lv_label_set_text(params, line);
+    lv_obj_set_style_text_font(params, c ? meshcore_typography_micro() : meshcore_typography_mono(), 0);
+    lv_obj_set_style_text_color(params, lv_color_hex(0xB7A6D3), 0);
+    return row;
 }
 
 static bool build_editor(mesh_t *s)
 {
     bool c = s->compact;
+    s->choice = -1;
     s->scrim = lv_obj_create(s->workspace);
     s->panel = s->scrim ? lv_obj_create(s->scrim) : NULL;
     if (s->panel == NULL || lv_obj_add_event_cb(s->scrim, scrim_clicked, LV_EVENT_CLICKED, s) == NULL ||
@@ -348,7 +296,8 @@ static bool build_editor(mesh_t *s)
     lv_obj_set_size(s->scrim, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(s->scrim, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(s->scrim, 190, 0);
-    lv_obj_set_size(s->panel, c ? lv_pct(96) : 720, LV_SIZE_CONTENT);
+    lv_obj_set_size(s->panel, c ? lv_pct(96) : 760, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_height(s->panel, lv_pct(96), 0);
     lv_obj_set_flex_flow(s->panel, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(s->panel, c ? 8 : 18, 0);
     lv_obj_set_style_pad_row(s->panel, c ? 3 : 8, 0);
@@ -357,46 +306,33 @@ static bool build_editor(mesh_t *s)
     lv_obj_set_style_border_color(s->panel, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->panel, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->panel, LV_OPA_COVER, 0);
-    lv_obj_t *title = meshcore_form_text(s->panel, "RADIO LORA", false, 0xE2CCFF, false, c), *row, *bw;
-    if (title == NULL || (row = meshcore_form_row(s->panel, c)) == NULL ||
-        meshcore_form_text(row, "Fréquence (MHz)", true, 0xE6DCF7, false, c) == NULL ||
-        (s->field = lv_textarea_create(row)) == NULL ||
-        (s->preset = meshcore_form_button(row, "EU/UK ÉTROIT", false, c, editor_clicked, s)) == NULL ||
-        (bw = meshcore_form_row(s->panel, c)) == NULL || meshcore_form_text(bw, "Bande (kHz)", true, 0xE6DCF7, false, c) == NULL)
+    lv_obj_t *title = meshcore_form_text(s->panel, "RADIO LORA • PRÉRÉGLAGES MESHCORE", false, 0xE2CCFF, false, c);
+    s->current = title ? meshcore_form_text(s->panel, "", true, 0xFFB98F, true, c) : NULL;
+    s->list = s->current ? lv_obj_create(s->panel) : NULL;
+    if (s->list == NULL || !meshcore_ui_scroller(s->list))
         return false;
     lv_obj_set_style_text_letter_space(title, 2, 0);
-    for (unsigned int i = 0; i < 5; ++i)
-        if ((s->bandwidth[i] = meshcore_form_button(bw, bandwidth_names[i], false, c, editor_clicked, s)) == NULL)
+    meshcore_ui_surface(s->list);
+    lv_obj_set_scrollable(s->list, true);
+    lv_obj_set_scroll_dir(s->list, LV_DIR_VER);
+    lv_obj_set_size(s->list, lv_pct(100), c ? 200 : 330);
+    lv_obj_set_flex_flow(s->list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s->list, c ? 3 : 6, 0);
+    lv_obj_set_style_pad_right(s->list, c ? 8 : 14, 0); /* room for the rail */
+    size_t n = meshcore_radio_preset_count();
+    for (size_t i = 0; i < n && i < MESHCORE_MESH_PRESETS_MAX; ++i)
+        if ((s->presets[i] = preset_row(s, meshcore_radio_preset(i))) == NULL)
             return false;
     lv_obj_t *buttons;
-    if (!editor_stepper(s, s->panel, "Facteur d’étalement", &s->sf_less, &s->sf, &s->sf_more) ||
-        !editor_stepper(s, s->panel, "Taux de codage", &s->cr_less, &s->cr, &s->cr_more) ||
-        !editor_stepper(s, s->panel, "Puissance d’émission", &s->power_less, &s->power, &s->power_more) ||
+    if (!meshcore_form_stepper(s->panel, "Puissance d’émission", c, editor_clicked, s, &s->power_less, &s->power,
+                               &s->power_more) ||
         (s->editor_status = meshcore_form_text(s->panel, "", true, 0x8A82A0, true, c)) == NULL ||
         (buttons = meshcore_form_row(s->panel, c)) == NULL ||
         (s->cancel = meshcore_form_button(buttons, "ANNULER", false, c, editor_clicked, s)) == NULL ||
-        (s->apply = meshcore_form_button(buttons, "APPLIQUER", true, c, editor_clicked, s)) == NULL ||
-        (s->keyboard = meshcore_keyboard_create(s->scrim, c, keyboard_action, s)) == NULL ||
-        lv_obj_add_event_cb(s->field, field_event, LV_EVENT_ALL, s) == NULL)
+        (s->apply = meshcore_form_button(buttons, "APPLIQUER", true, c, editor_clicked, s)) == NULL)
         return false;
     lv_obj_set_flex_align(buttons, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_textarea_set_one_line(s->field, true);
-    lv_textarea_set_max_length(s->field, 12);
-    lv_textarea_set_accepted_chars(s->field, "0123456789.,");
-    lv_obj_set_size(s->field, c ? 110 : 180, c ? 30 : 42);
-    lv_obj_set_scroll_on_focus(s->field, false);
-    lv_obj_set_style_text_font(s->field, c ? meshcore_typography_mono() : meshcore_typography_terminal(), 0);
-    lv_obj_set_style_text_color(s->field, lv_color_hex(0xF0E8FF), 0);
-    lv_obj_set_style_bg_color(s->field, lv_color_hex(0x0E0A18), 0);
-    lv_obj_set_style_bg_opa(s->field, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(s->field, 1, 0);
-    lv_obj_set_style_border_color(s->field, lv_color_hex(0xB58CF0), 0);
-    lv_obj_set_style_radius(s->field, 10, 0);
-    lv_obj_set_style_pad_hor(s->field, c ? 6 : 12, 0);
-    lv_obj_set_style_pad_ver(s->field, c ? 4 : 8, 0);
-    if (!meshcore_field_setup(s->field, false))
-        return false;
-    meshcore_keyboard_show(s->keyboard, false);
+    lv_obj_center(s->panel);
     lv_obj_set_hidden(s->scrim, true);
     return true;
 }
@@ -675,22 +611,20 @@ bool meshcore_mesh_settings_snapshot(lv_obj_t *mesh, meshcore_mesh_settings_snap
     out->editor_open = s->scrim != NULL && !lv_obj_is_hidden(s->scrim);
     out->waiting = s->waiting;
     out->editor = s->panel;
-    out->field = s->field;
-    out->preset = s->preset;
-    memcpy(out->bandwidth, s->bandwidth, sizeof(out->bandwidth));
-    out->sf_less = s->sf_less;
-    out->sf_more = s->sf_more;
-    out->cr_less = s->cr_less;
-    out->cr_more = s->cr_more;
+    out->list = s->list;
+    out->current = s->current;
+    out->preset_count = meshcore_radio_preset_count();
+    memcpy(out->presets, s->presets, sizeof(out->presets));
+    out->choice = s->choice;
     out->power_less = s->power_less;
     out->power_more = s->power_more;
     out->apply = s->apply;
     out->cancel = s->cancel;
-    out->keyboard = s->keyboard;
-    char bw[16];
+    char f[24], bw[16];
+    mhz(s->edit_cfg.frequency_hz, f, sizeof(f));
     bandwidth_text(s->edit_cfg.bandwidth_hz, bw, sizeof(bw));
-    snprintf(out->edited, sizeof(out->edited), "%s|%s|SF%u|4/%u|%d", lv_textarea_get_text(s->field), bw,
-             s->edit_cfg.spreading_factor, s->edit_cfg.coding_rate, s->edit_cfg.tx_power_dbm);
+    snprintf(out->edited, sizeof(out->edited), "%s|%s|SF%u|4/%u|%d", f, bw, s->edit_cfg.spreading_factor,
+             s->edit_cfg.coding_rate, s->edit_cfg.tx_power_dbm);
     snprintf(out->editor_status, sizeof(out->editor_status), "%s", lv_label_get_text(s->editor_status));
     return true;
 }

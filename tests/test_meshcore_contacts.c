@@ -358,10 +358,15 @@ static void test_screen(int32_t width, int32_t height)
     lv_obj_send_event(advertise, LV_EVENT_SHORT_CLICKED, NULL);
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_QUEUED);
     run(150);
-    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] > 100 && snap.progress[1] < 160); /* 1 s expected */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] > 55 && snap.progress[1] < 95); /* 1.8 s shown */
     run(MESHCORE_SIM_ADVERT_MS + 100U - 150U);
-    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] > 270 && snap.progress[1] < 1000); /* finishing */
-    run(200);
+    /* On air already (a real radio takes a few ms), still shown running: the
+     * animation is seen as a discovery's is. */
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.animating && snap.progress[1] > 170 && snap.progress[1] < 230);
+    run(1500); /* 1.9 s: the hold is over, the bar completes */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] > 850);
+    run(300);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[1] == 1000);
     meshcore_advert_scope_t scope = MESHCORE_ADVERT_FLOOD;
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
@@ -410,6 +415,12 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_QUEUED);
     CHECK(find_text(home, "en cours…") && (width < 640 || find_text(home, LV_SYMBOL_WIFI " EN COURS…")));
     run(MESHCORE_SIM_ADVERT_MS + 100U);
+    /* Sent, but the button stays lit with its waves for 1.8 s, then flashes. */
+    CHECK(meshcore_model_advert_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(width < 640 || find_text(home, LV_SYMBOL_WIFI " EN COURS…"));
+    lv_refr_now(display); /* drawn mid-animation without trouble */
+    run(1600);
+    lv_refr_now(display); /* and flashing */
     CHECK(meshcore_model_self_advert_scope(&model, &scope) && scope == MESHCORE_ADVERT_ZERO_HOP);
     CHECK(find_text(home, width < 640 ? "< 1 min" : "< 1 min · 0 saut") &&
           find_text(home, width < 640 ? LV_SYMBOL_WIFI : LV_SYMBOL_WIFI " ANNONCER"));

@@ -275,3 +275,23 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
 - **Ombres portées** seulement avec les animations (PC) : le moteur logiciel
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
+
+## Depuis la 0.6.4
+
+- **Radio LoRa : préréglages MeshCore.** MODIFIER ouvre la liste des 27
+  préréglages de l'appli MeshCore (`src/app/meshcore_radio_presets.c`,
+  API `api.meshcore.nz/api/v1/config`), celui en usage marqué ; la
+  puissance reste réglable. Un réglage hors liste est nommé en tête.
+- **Caméra** : couper la balance des blancs empêchait le pipeline de se
+  créer (0.6.3 : « failed to detect IPA name=esp_ipa_awb »). Le réglage
+  IPA est maintenant `firmware/camera/sc202cs_core5.json` : celui
+  d'Espressif avec une matrice de couleur neutre, dans les limites (±4) de
+  l'ISP des P4 v1.x, comme Espressif le fait pour le SC2336 sur ces puces.
+- **Défilement** : bandes de 36 lignes (24 si la RAM interne manque) et le
+  cadre de l'appli (barre du haut, pied) dessiné seulement dans les bandes
+  qui le croisent : environ un quart de calcul en moins par image d'Options
+  (mesuré sur PC avec callgrind, configuration LVGL de la Tab5).
+- **Annonces visibles** : sur l'accueil, ANNONCER garde 1,8 s un balayage,
+  des ondes et un contour qui gonfle, puis un éclair ; dans Contacts,
+  ADVERTISE reste animé 1,8 s au moins (la radio envoie l'annonce en
+  quelques millisecondes).

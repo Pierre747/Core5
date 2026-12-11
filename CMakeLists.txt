@@ -163,7 +163,7 @@ endif()
 add_executable(main ${MAIN_SOURCES})
 # Application state and simulation provider: plain C, independent of LVGL.
 add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c src/app/meshcore_channel.c
-    src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_geo_filter.c src/app/meshcore_tiles.c
+    src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_geo_filter.c src/app/meshcore_radio_presets.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_net_probe.c
@@ -249,6 +249,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_geo PRIVATE meshcore_app)
     set_target_properties(test_meshcore_geo PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_geo COMMAND test_meshcore_geo)
+    add_executable(test_meshcore_radio_presets tests/test_meshcore_radio_presets.c)
+    target_link_libraries(test_meshcore_radio_presets PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_radio_presets PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_radio_presets PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_radio_presets COMMAND test_meshcore_radio_presets)
     add_executable(test_meshcore_geo_filter tests/test_meshcore_geo_filter.c)
     target_link_libraries(test_meshcore_geo_filter PRIVATE meshcore_app m)
     set_target_properties(test_meshcore_geo_filter PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
