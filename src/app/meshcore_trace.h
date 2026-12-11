@@ -23,6 +23,15 @@ void meshcore_trace(const char *area, const char *format, ...)
     __attribute__((format(printf, 2, 3)))
 #endif
     ;
+/* A notice worth a line in the device log whatever the trace setting
+ * (0.6.11: "réglages relus de la microSD"), e.g. settings read or saved.
+ * Goes to the notice sink only: none set (tests, simulator) is silent. */
+void meshcore_notice(const char *area, const char *format, ...)
+#if defined(__GNUC__)
+    __attribute__((format(printf, 2, 3)))
+#endif
+    ;
+void meshcore_notice_set_sink(void (*sink)(const char *area, const char *message));
 /* "PNG 256×256 palette 8 bits", "JPEG", "inconnu (12 o)": what a tile
  * file is, from its header. */
 void meshcore_trace_describe_image(const uint8_t *data, size_t size, char *out, size_t out_size);

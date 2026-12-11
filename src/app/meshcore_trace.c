@@ -48,6 +48,29 @@ void meshcore_trace(const char *area, const char *format, ...)
     funlockfile(stderr);
 }
 
+static void (*notice_cb)(const char *area, const char *message);
+
+void meshcore_notice_set_sink(void (*sink)(const char *area, const char *message))
+{
+    __atomic_store_n(&notice_cb, sink, __ATOMIC_RELEASE);
+}
+
+void meshcore_notice(const char *area, const char *format, ...)
+{
+    void (*sink)(const char *, const char *) = __atomic_load_n(&notice_cb, __ATOMIC_ACQUIRE);
+    if (format == NULL || (sink == NULL && !meshcore_trace_enabled()))
+        return;
+    char message[320];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    if (sink != NULL)
+        sink(area ? area : "", message);
+    else
+        meshcore_trace(area, "%s", message); /* traces on: with them */
+}
+
 void meshcore_trace_describe_image(const uint8_t *data, size_t size, char *out, size_t out_size)
 {
     if (out == NULL || out_size == 0)

@@ -32,6 +32,7 @@
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_motion.h"
 #include "ui/meshcore_navigation.h"
+#include "app/meshcore_trace.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
@@ -312,8 +313,15 @@ static void log_tasks(void)
 #endif
 }
 
+/* Notices of the portable code (settings read or saved...) in the log. */
+static void notice_to_log(const char *area, const char *message)
+{
+    ESP_LOGI("core5", "%s: %s", area, message);
+}
+
 void app_main(void)
 {
+    meshcore_notice_set_sink(notice_to_log);
     tab5_romlog_start(); /* ROM messages (display underruns) into the USB log too */
     ESP_LOGI(TAG, "CORE5 %s, bêta (MeshCore par le Unit C6L, Wi-Fi par l'ESP32-C6)", MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());

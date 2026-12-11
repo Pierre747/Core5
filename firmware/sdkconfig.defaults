@@ -14,6 +14,10 @@ CONFIG_SPIRAM_SPEED_200M=y
 CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+# 0.6.11: small allocations (4 KB and less) fill internal RAM down to this
+# reserve, kept for DMA and internal-only buffers (SDIO of the C6, microSD,
+# AES, task stacks). 32 KB was too little while tiles download (0.6.8).
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
 
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_FREERTOS_HZ=1000

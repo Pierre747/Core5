@@ -147,13 +147,13 @@ static void load_config(void)
     meshcore_map_config_t c;
     meshcore_map_config_defaults(&c);
     if (!meshcore_map_config_parse_file((const char *)text, &c)) {
-        meshcore_trace("carte", "réglages : core5/config/map.txt illisible, ignoré");
+        meshcore_notice("carte", "réglages : core5/config/map.txt illisible, ignoré");
         return;
     }
     shared.config = c;
     shared.config_ready = true;
     snprintf(shared.config_saved, sizeof(shared.config_saved), "%s", (const char *)text);
-    meshcore_trace("carte", "réglages relus de la microSD : fond %s", c.basemap[0] ? c.basemap : "par défaut");
+    meshcore_notice("carte", "réglages relus de la microSD : fond %s", c.basemap[0] ? c.basemap : "par défaut");
 }
 
 static void save_config(void)
@@ -166,10 +166,10 @@ static void save_config(void)
         return; /* unchanged, or no card */
     if (meshcore_storage_make_dirs(dir) && meshcore_storage_write_atomic(path, text, n)) {
         snprintf(shared.config_saved, sizeof(shared.config_saved), "%s", text);
-        meshcore_trace("carte", "réglages enregistrés sur la microSD : fond %s",
+        meshcore_notice("carte", "réglages enregistrés sur la microSD : fond %s",
                        shared.config.basemap[0] ? shared.config.basemap : "par défaut");
     } else {
-        meshcore_trace("carte", "réglages : écriture de core5/config/map.txt impossible");
+        meshcore_notice("carte", "réglages : écriture de core5/config/map.txt impossible");
     }
 }
 

@@ -12,7 +12,7 @@
  *   every tile, the microSD and the C6 link short of internal RAM). A
  *   request on a connection the server closed is tried once more on a new
  *   one. Deadline from the request; cancellation polled between reads.
- * - A new connection waits while internal RAM is low (INTERNAL_FLOOR):
+ * - A new connection waits while DMA RAM is really low (INTERNAL_FLOOR):
  *   the tile comes later, the microSD and the Wi-Fi link keep working.
  * - Never logs a URL: the client's own debug logs must stay at WARN or
  *   below for HTTP_CLIENT (esp_log_level_set("HTTP_CLIENT", ESP_LOG_WARN))
@@ -56,8 +56,13 @@ static esp_err_t on_event(esp_http_client_event_t *e)
     return ESP_OK;
 }
 
-#define INTERNAL_FLOOR (56U * 1024U) /* free internal RAM a new connection needs */
-#define INTERNAL_BLOCK (20U * 1024U) /* ... and its largest block */
+/* 0.6.11: small allocations fill internal RAM down to the reserve by design
+ * (CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL, now 64 KB): 0.6.10 settled at 54 KB
+ * free and its 56 KB floor stopped the map for good. The floor is now well
+ * under the reserve: it only stops a new TLS connection when DMA buffers
+ * (the C6 link, the microSD, AES) are really short. */
+#define INTERNAL_FLOOR (24U * 1024U) /* free DMA-capable RAM a new connection needs */
+#define INTERNAL_BLOCK (10U * 1024U) /* ... and its largest block */
 
 /* The connection kept by this download thread, and its host. */
 static __thread esp_http_client_handle_t kept;
@@ -76,15 +81,15 @@ static void drop(void)
 
 static bool memory_for_connection(void)
 {
-    size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-    size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
     if (free_internal >= INTERNAL_FLOOR && block >= INTERNAL_BLOCK)
         return true;
     static int64_t told;
     int64_t now = esp_timer_get_time();
     if (told == 0 || now - told > 30000000) {
         told = now;
-        ESP_LOGW("core5_http", "internal RAM low (%u KB free, block %u KB): tile download waits",
+        ESP_LOGW("core5_http", "DMA RAM low (%u KB free, block %u KB): tile download waits",
                  (unsigned)(free_internal / 1024U), (unsigned)(block / 1024U));
     }
     return false;

@@ -276,6 +276,20 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.6.11
+
+- **La carte ne s'arrête plus de charger** (journal 0.6.10) : la mémoire
+  interne se stabilise d'elle-même vers 54 Ko libres (les petites
+  allocations la remplissent jusqu'à la réserve, c'est voulu), et le seuil
+  de 56 Ko de la 0.6.9 bloquait alors tout nouveau téléchargement, pour
+  toujours (« tile download waits »). La réserve de mémoire interne gardée
+  pour le DMA (lien SDIO du C6, microSD, AES, piles de tâches) passe de 32
+  à 64 Ko (`CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL`), et le seuil d'une
+  nouvelle connexion descend à 24 Ko libres (bloc de 10 Ko).
+- **Avis toujours journalisés** (`meshcore_notice`) : « carte: réglages
+  relus de la microSD » et « réglages enregistrés » apparaissent dans le
+  journal de la Tab5 (les traces de la carte y sont coupées).
+
 ## Depuis la 0.6.10
 
 - **Réglages de la carte gardés** (`core5/config/map.txt`, sans aucune
