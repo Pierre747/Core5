@@ -159,10 +159,11 @@ static void esp_disconnect(void *context)
     esp_wifi_disconnect();
 }
 
+#define RSSI_EVERY_MS 3000U
+
 static void esp_poll(void *context, uint32_t now, meshcore_wifi_report_t *r)
 {
     (void)context;
-    (void)now;
     xSemaphoreTake(st.lock, portMAX_DELAY);
     r->link = !st.started ? MESHCORE_WIFI_LINK_OFF
               : st.connected ? MESHCORE_WIFI_LINK_CONNECTED
@@ -173,9 +174,21 @@ static void esp_poll(void *context, uint32_t now, meshcore_wifi_report_t *r)
     st.scan_done = false;
     snprintf(r->ssid, sizeof(r->ssid), "%s", st.ssid);
     xSemaphoreGive(st.lock);
-    wifi_ap_record_t ap;
-    if (r->link == MESHCORE_WIFI_LINK_CONNECTED && esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
-        r->rssi = ap.rssi;
+    /* The signal level is a request to the ESP32-C6 (RPC over SDIO): asked
+     * every few seconds, not at every step (200 ms). */
+    static uint32_t asked_at;
+    static int8_t rssi;
+    static bool asked;
+    if (r->link != MESHCORE_WIFI_LINK_CONNECTED) {
+        asked = false;
+    } else if (!asked || now - asked_at >= RSSI_EVERY_MS) {
+        wifi_ap_record_t ap;
+        asked = true;
+        asked_at = now;
+        if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK)
+            rssi = ap.rssi;
+    }
+    r->rssi = rssi;
 }
 
 meshcore_wifi_backend_t meshcore_wifi_esp_backend(void)

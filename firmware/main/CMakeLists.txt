@@ -12,7 +12,7 @@ if("$ENV{IDF_COMPONENT_MANAGER}" STREQUAL "0")
 endif()
 
 idf_component_register(
-    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_mesh.c tab5_power.c tab5_wifi.c tab5_lv_mem.c
+    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_mesh.c tab5_power.c tab5_wifi.c tab5_lv_mem.c tab5_romlog.c
          ${core5_app} ${core5_ui}
          # Network of the Tab5 (Wi-Fi backend, HTTPS transport); the encrypted
          # key store (meshcore_keys_nvs.c) waits for the eFuse decision.
@@ -20,7 +20,7 @@ idf_component_register(
     INCLUDE_DIRS . ${repo} ${repo}/src
     PRIV_REQUIRES lvgl esp_lcd esp_driver_i2c esp_driver_ledc esp_driver_gpio esp_driver_uart esp_driver_sdmmc
                   sdmmc fatfs vfs esp_timer esp_psram esp_mm esp_driver_ppa
-                  esp_wifi esp_netif esp_event nvs_flash esp_http_client esp-tls mbedtls ${board_drivers})
+                  esp_wifi esp_netif esp_event nvs_flash lwip hal esp_http_client esp-tls mbedtls ${board_drivers})
 
 # The shared sources are C99 like the simulator; warnings as there.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)

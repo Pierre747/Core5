@@ -398,8 +398,12 @@ static const char *store_note(const meshcore_wifi_t *w)
     if (w->backend.name != NULL && strcmp(w->backend.name, "simulateur") == 0)
         return "Simulateur : réseaux fictifs (mot de passe de démo « core5-demo ») ; mots de passe en mémoire vive "
                "uniquement, oubliés à la fermeture du simulateur.";
-    if (w->store.persistent)
-        return "Mots de passe chiffrés dans la NVS de la Tab5, jamais sur la microSD ni dans les journaux.";
+    if (w->store.persistent) {
+        static char note[200];
+        snprintf(note, sizeof(note), "Mots de passe enregistrés (%s), jamais dans les journaux.",
+                 w->store.description != NULL ? w->store.description : "mémoire de la Tab5");
+        return note;
+    }
     return "Mots de passe gardés en mémoire vive dans cette bêta, jamais sur la microSD ni dans les journaux : "
            "à ressaisir après un redémarrage.";
 }

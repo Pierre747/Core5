@@ -91,7 +91,8 @@ enum {
     KIND_AUTOADD,
     KIND_OTHER_PARAMS,
     KIND_REMOVE,
-    KIND_PURGE
+    KIND_PURGE,
+    KIND_CLOCK
 };
 
 enum { RX_IDLE, RX_LEN1, RX_LEN2, RX_BODY };
@@ -299,6 +300,14 @@ void meshcore_companion_set_host_time(meshcore_companion_t *c, uint32_t epoch_s,
     c->random_state ^= epoch_s;
 }
 
+bool meshcore_companion_request_clock(meshcore_companion_t *c)
+{
+    if (c == NULL || !c->has_host_epoch)
+        return false;
+    c->clock_wanted = true;
+    return true;
+}
+
 static void next_step(meshcore_companion_t *c);
 
 void meshcore_companion_start(meshcore_companion_t *c, uint32_t now_ms)
@@ -312,6 +321,7 @@ void meshcore_companion_start(meshcore_companion_t *c, uint32_t now_ms)
     c->answered = 0;
     c->rx_state = RX_IDLE;
     c->sync_wanted = false;
+    c->clock_wanted = false; /* the start-up sends the time anyway */
     c->discovery_running = false;
     memset(&c->info, 0, sizeof(c->info));
     memset(c->acks, 0, sizeof(c->acks));
@@ -822,6 +832,15 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
         if (!ok)
             logf_(c, "MeshCore: auto-add setting refused by the radio");
         break;
+    case KIND_CLOCK:
+        c->info.clock_set = ok;
+        logf_(c, "MeshCore: radio clock %s", ok ? "set from the Tab5 (network time)" : "kept (ahead of the Tab5)");
+        if (ok) { /* the radio's clock is now the host's */
+            c->radio_epoch = c->host_epoch + (c->now_ms - c->host_epoch_ms) / 1000U;
+            c->radio_epoch_ms = c->now_ms;
+            c->has_radio_epoch = true;
+        }
+        break;
     case KIND_REMOVE:
         meshcore_model_remove_result(m, ok);
         break;
@@ -975,6 +994,16 @@ static void take_action(meshcore_companion_t *c)
         c->sync_wanted = false;
         send_simple(c, CMD_SYNC_NEXT_MESSAGE, KIND_SYNC);
         return;
+    }
+    if (c->clock_wanted) {
+        c->clock_wanted = false;
+        if (c->has_host_epoch) {
+            uint8_t f[5];
+            f[0] = CMD_SET_DEVICE_TIME;
+            put32(f + 1, c->host_epoch + (c->now_ms - c->host_epoch_ms) / 1000U);
+            send(c, f, sizeof(f), KIND_CLOCK);
+            return;
+        }
     }
     meshcore_advert_scope_t scope;
     if (meshcore_model_take_advert(m, &scope)) {

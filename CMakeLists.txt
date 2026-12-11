@@ -166,7 +166,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
-    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_net_probe.c
+    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
     src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c)
@@ -264,6 +264,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_wifi PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_wifi PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_wifi COMMAND test_meshcore_wifi)
+    add_executable(test_meshcore_wifi_file tests/test_meshcore_wifi_file.c)
+    target_link_libraries(test_meshcore_wifi_file PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_wifi_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_wifi_file PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_wifi_file COMMAND test_meshcore_wifi_file)
     find_package(ZLIB)
     if(ZLIB_FOUND) # zlib only makes the test PNG files; the firmware decodes without it
         add_executable(test_meshcore_tiles tests/test_meshcore_tiles.c)

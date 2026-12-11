@@ -11,11 +11,13 @@
  * GPS task only feeds the receiver, read by the screens through
  * meshcore_gps_link. */
 #include "tab5_board.h"
+#include "app/meshcore_attr.h"
 #include "tab5_display.h"
 #include "tab5_gps.h"
 #include "tab5_mesh.h"
 #include "tab5_power.h"
 #include "tab5_wifi.h"
+#include "tab5_romlog.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
@@ -125,6 +127,22 @@ static void gps_time(int64_t epoch)
     follow_clock();
 }
 
+/* UTC from the network (NTP, after each Wi-Fi connection): the Tab5's
+ * clock and the C6L's, unless the user sets the time by hand. */
+static void network_time(int64_t epoch)
+{
+    if (epoch < VALID_EPOCH || !meshcore_device_prefs()->time_auto) {
+        ESP_LOGI(TAG, "network time not applied (time set by hand)");
+        return;
+    }
+    struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
+    settimeofday(&tv, NULL);
+    tab5_mesh_sync_clock(epoch);
+    ESP_LOGI(TAG, "time from the network (NTP): Tab5 set, C6L asked");
+    time_set = true;
+    follow_clock();
+}
+
 static void clock_tick(lv_timer_t *t)
 {
     (void)t;
@@ -221,6 +239,7 @@ static void log_tasks(void)
 
 void app_main(void)
 {
+    tab5_romlog_start(); /* ROM messages (display underruns) into the USB log too */
     ESP_LOGI(TAG, "CORE5 %s, bêta (MeshCore par le Unit C6L, Wi-Fi par l'ESP32-C6)", MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
@@ -274,7 +293,7 @@ void app_main(void)
     /* Real data only: no simulated mesh on the Tab5. The model is filled by
      * the Unit C6L on the Grove port (tab5_mesh, started below); without it
      * the screens stay empty ("AUCUN MODULE") and nothing goes on air. */
-    static meshcore_model_t model;
+    static meshcore_model_t model MESHCORE_PSRAM_BSS; /* about 46 KB */
     meshcore_model_init(&model);
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
@@ -295,6 +314,7 @@ void app_main(void)
     meshcore_gps_link_set_hint("Vérifie le module : interrupteurs 2 et 7 sur ON, Tab5 RX = G7, TX = G6, "
                                "115 200 bauds, 5 V du M5-Bus.");
     meshcore_gps_link_set_time_hook(gps_time);
+    tab5_wifi_set_time_hook(network_time);
     if (tab5_gps_start() != ESP_OK)
         ESP_LOGW(TAG, "GPS: serial port not started");
     meshcore_gps_link_start();
@@ -320,6 +340,7 @@ void app_main(void)
     for (;;) {
         uint32_t t0 = uptime_ms();
         uint32_t wait = lv_timer_handler();
+        tab5_romlog_drain();
         uint32_t t1 = uptime_ms();
         busy_ms += t1 - t0;
         if (t1 - window_start >= 10000) {
@@ -339,6 +360,12 @@ void app_main(void)
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
                      (unsigned)st.lost);
+            static unsigned int underruns_before;
+            unsigned int underruns = tab5_romlog_underruns(true);
+            if (underruns != underruns_before)
+                ESP_LOGW(TAG, "display underruns: %u in 10 s (%u since start)", underruns - underruns_before,
+                         underruns);
+            underruns_before = underruns;
             char power[96];
             tab5_power_describe(power, sizeof(power));
             static uint32_t mesh_before;

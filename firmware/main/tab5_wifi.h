@@ -10,10 +10,13 @@
  * Internet check and the HTTPS transport of the map tiles, and binds them
  * to the status bar and Options > Wi-Fi (ui/meshcore_connectivity).
  *
- * Passwords stay in RAM in this beta: the encrypted NVS the decisions of
+ * Passwords: see tab5_wifi.c (store). Previously: passwords stay in RAM in this beta: the encrypted NVS the decisions of
  * 9 December plan needs an eFuse key burnt only with Pierre's consent. */
 #include "app/meshcore_model.h"
 #include "esp_err.h"
 
 esp_err_t tab5_wifi_start(meshcore_model_t *model);
+/* Called in the LVGL thread with the network time (Unix seconds) a few
+ * seconds after each Wi-Fi connection, then every hour. */
+void tab5_wifi_set_time_hook(void (*hook)(int64_t epoch));
 #endif

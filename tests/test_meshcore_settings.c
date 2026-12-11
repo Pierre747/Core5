@@ -447,6 +447,17 @@ static void test_wifi_absent(void)
     run(400);
     CHECK(meshcore_wifi_settings_snapshot(section, &w) && !lv_obj_has_state(w.sheet_switch, LV_STATE_DISABLED));
     CHECK(strstr(w.store_note, "à ressaisir après un redémarrage") != NULL && strstr(w.store_note, "Simulateur") == NULL);
+    /* A store that keeps them (the microSD on the Tab5): its own words. */
+    meshcore_connectivity_stop();
+    meshcore_wifi_deinit(&chip);
+    store.persistent = true;
+    store.description = "carte microSD, chiffrés pour cette Tab5";
+    meshcore_wifi_init(&chip, &backend, &store, NULL);
+    CHECK(meshcore_wifi_enable(&chip, true) && meshcore_connectivity_start(&chip, NULL));
+    run(400);
+    CHECK(meshcore_wifi_settings_snapshot(section, &w));
+    CHECK(strcmp(w.store_note, "Mots de passe enregistrés (carte microSD, chiffrés pour cette Tab5), jamais dans "
+                               "les journaux.") == 0);
     meshcore_wifi_settings_dismiss(section);
     meshcore_wifi_settings_open(section); /* opening scans */
     CHECK(meshcore_wifi_status(&chip)->scanning);

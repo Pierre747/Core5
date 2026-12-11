@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_logbook.h"
+#include "meshcore_attr.h"
 #include "meshcore_storage.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -7,7 +8,7 @@
 #include <string.h>
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static char lines[MESHCORE_LOGBOOK_LINES][MESHCORE_LOGBOOK_LINE_SIZE];
+static char lines[MESHCORE_LOGBOOK_LINES][MESHCORE_LOGBOOK_LINE_SIZE] MESHCORE_PSRAM_BSS; /* 48 KB */
 static size_t first, count;
 static uint32_t (*clock_hook)(void);
 

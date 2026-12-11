@@ -1,0 +1,78 @@
+#include "tab5_romlog.h"
+#include "esp_attr.h"
+#include "esp_log.h"
+#include "esp_rom_sys.h"
+#include <stdatomic.h>
+#include <string.h>
+
+/* Messages printed with esp_rom_printf (ESP_DRAM_LOGx, ESP_EARLY_LOGx: the
+ * display driver's "underrun" warning among them) go to UART0 only, not to
+ * the USB port Pierre's logs come from. A second ROM output channel copies
+ * them into this ring, written from any context (interrupts included),
+ * drained into the normal log by tab5_romlog_drain(). */
+
+static const char *TAG = "rom";
+
+#define RING_SIZE 1024U /* power of two */
+
+static DRAM_ATTR char ring[RING_SIZE];
+static DRAM_ATTR atomic_uint head; /* next write */
+static unsigned int tail;          /* next read (drain only) */
+static DRAM_ATTR atomic_uint lost;
+
+static void IRAM_ATTR putc_ring(char c)
+{
+    unsigned int h = atomic_load_explicit(&head, memory_order_relaxed);
+    if (h - tail >= RING_SIZE) { /* full: keep what is there */
+        atomic_fetch_add_explicit(&lost, 1U, memory_order_relaxed);
+        return;
+    }
+    ring[h & (RING_SIZE - 1U)] = c;
+    atomic_store_explicit(&head, h + 1U, memory_order_release);
+}
+
+void tab5_romlog_start(void) { esp_rom_install_channel_putc(2, putc_ring); }
+
+static char line[160];
+static size_t line_len;
+static unsigned int underruns, underruns_logged_period;
+
+static void finish_line(void)
+{
+    line[line_len] = '\0';
+    line_len = 0;
+    if (line[0] == '\0')
+        return;
+    if (strstr(line, "underrun") != NULL) {
+        ++underruns; /* the screen could not read its frame buffer in time: it flashes blue */
+        if (underruns_logged_period++ == 0)
+            ESP_LOGW(TAG, "display underrun (the screen flashes): %s", line);
+        return;
+    }
+    ESP_LOGW(TAG, "%s", line);
+}
+
+void tab5_romlog_drain(void)
+{
+    unsigned int h = atomic_load_explicit(&head, memory_order_acquire);
+    while (tail != h) {
+        char c = ring[tail & (RING_SIZE - 1U)];
+        ++tail;
+        if (c == '\r')
+            continue;
+        if (c == '\n' || line_len + 1U >= sizeof(line))
+            finish_line();
+        if (c != '\n')
+            line[line_len++] = c;
+    }
+}
+
+unsigned int tab5_romlog_underruns(bool new_period)
+{
+    unsigned int n = underruns;
+    if (new_period)
+        underruns_logged_period = 0; /* one sample line per period, all counted */
+    return n;
+}
+
+unsigned int tab5_romlog_lost(void) { return atomic_load_explicit(&lost, memory_order_relaxed); }

@@ -10,6 +10,7 @@
 #include "driver/i2c_master.h"
 #include "driver/ledc.h"
 #include "driver/sdmmc_host.h"
+#include "hal/axi_icm_ll.h"
 #include "esp_check.h"
 #include "esp_io_expander_pi4ioe5v6408.h"
 #include "esp_lcd_ili9881c.h"
@@ -367,6 +368,13 @@ esp_err_t tab5_board_display(esp_lcd_panel_handle_t *panel)
     esp_lcd_panel_invert_color(*panel, false);
     esp_lcd_panel_mirror(*panel, false, false);
     esp_lcd_panel_disp_on_off(*panel, true);
+    /* The screen reads its frame buffer from PSRAM without pause (DW-GDMA,
+     * about 140 MB/s at 70 MHz): first served on the AXI bus, so that the
+     * PPA, the caches and network buffers never make it wait. An underrun
+     * shows a blue screen (ESP-IDF's DPI driver). Reads only; the others
+     * keep the default priority 0. */
+    axi_icm_ll_set_dw_gdma_qos_arbiter_prio(0, 0, 15);
+    axi_icm_ll_set_dw_gdma_qos_arbiter_prio(1, 0, 15);
     ESP_LOGI(TAG, "panel %dx%d ready", TAB5_PANEL_WIDTH, TAB5_PANEL_HEIGHT);
     return ESP_OK;
 }

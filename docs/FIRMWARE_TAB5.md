@@ -183,3 +183,25 @@ avant, pendant et après le reset (`wifi: C6 check …`). Si une future version
 d’ESP-Hosted renomme cette fonction, le remplacement ne s’applique plus sans
 erreur de compilation : ces lignes disparaîtraient alors du journal. Le C6
 est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
+
+## Depuis la 0.5.3
+
+- **Mots de passe Wi-Fi** : `/sdcard/core5/wifi.bin`, chiffré en AES-256-GCM
+  (`src/app/meshcore_wifi_file.c`, testé sur PC avec un faux chiffrement ;
+  la clé AES vit dans la NVS de la Tab5, `core5`/`wifi_key`, créée au premier
+  usage). Sans carte : mémoire vive. La NVS n'étant pas chiffrée (pas d'eFuse
+  pour l'instant), qui a la Tab5 *et* la carte peut relire les mots de passe.
+- **Heure réseau** : 5 s après chaque connexion Wi-Fi, SNTP
+  (`fr.pool.ntp.org`, puis toutes les heures) ; `sntp_sync_time()` est
+  remplacée pour appliquer l'heure dans le fil LVGL, Tab5 puis C6L
+  (`meshcore_companion_request_clock`), seulement si l'heure est automatique.
+- **Écrans bleus** : l'avertissement « underrun » du pilote DPI passe par
+  `esp_rom_printf`, donc par l'UART0 seulement. `tab5_romlog.c` installe un
+  second canal ROM qui recopie ces messages dans le journal USB et compte les
+  underruns (ligne `display underruns`). Le DMA de l'écran (DW-GDMA) reçoit la
+  priorité de lecture maximale sur le bus AXI.
+- **Mémoire interne** : `MESHCORE_PSRAM_BSS` (`src/app/meshcore_attr.h`)
+  place le modèle, le journal de bord et l'état de la carte en PSRAM
+  (`CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY`), et ESP-Hosted y met ses
+  tampons (`CONFIG_EH_HOST_PORT_DMA_PREFER_SPIRAM`) : environ 120 Ko d'internes
+  libérés.

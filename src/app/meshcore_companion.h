@@ -86,6 +86,7 @@ typedef struct {
     bool has_radio_epoch;
     uint32_t host_epoch, host_epoch_ms;
     bool has_host_epoch;
+    bool clock_wanted;              /* send the host time to the radio once ready */
     /* Start-up data. */
     meshcore_companion_info_t info;
     uint8_t manual_add;             /* from SELF_INFO, for SET_OTHER_PARAMS */
@@ -120,6 +121,9 @@ void meshcore_companion_set_log(meshcore_companion_t *c, meshcore_companion_log_
 /* Wall clock of the host (GPS, NTP), Unix seconds at now_ms; 0 = unknown.
  * Given to the radio at start-up (it refuses to go back in time). */
 void meshcore_companion_set_host_time(meshcore_companion_t *c, uint32_t epoch_s, uint32_t now_ms);
+/* Sends the host time to the radio now (once ready), e.g. after a network
+ * time sync. False without a host time. The radio still refuses to go back. */
+bool meshcore_companion_request_clock(meshcore_companion_t *c);
 /* Starts (or restarts) the start-up check; the link becomes "connecting". */
 void meshcore_companion_start(meshcore_companion_t *c, uint32_t now_ms);
 /* Bytes from the radio, any split. */

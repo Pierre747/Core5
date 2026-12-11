@@ -17,6 +17,8 @@
 esp_err_t tab5_mesh_start(meshcore_model_t *model);
 /* UTC from the GPS (not a time set by hand): given to the radio. */
 void tab5_mesh_set_time(int64_t epoch);
+/* Same, and the radio's clock is set from it now (network time). */
+void tab5_mesh_sync_clock(int64_t epoch);
 /* Microseconds spent in the link's LVGL timer since start (perf line). */
 uint32_t tab5_mesh_busy_us(void);
 #endif

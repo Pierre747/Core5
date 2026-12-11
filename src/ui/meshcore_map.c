@@ -1,4 +1,5 @@
 #include "meshcore_map.h"
+#include "app/meshcore_attr.h"
 #include "meshcore_motion.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_tile_fetch.h"
@@ -91,7 +92,7 @@ static struct {
     bool gps_fix, pointed_set;
     uint32_t order, fixed_order, pointed_order, position_serial;
     meshcore_map_position_t last; /* what position_touch() saw last */
-} shared;
+} shared MESHCORE_PSRAM_BSS; /* about 29 KB */
 
 /* Downloaded tiles in RAM: what makes them appear, with or without a card.
  * Never destroyed (its lock outlives every user); emptied at shutdown. */

@@ -580,6 +580,23 @@ static void test_actions(void)
     CHECK(radio.commands[8] == 1 && radio.last_len == 8 && memcmp(radio.last_cmd + 1, "Pierrot", 7) == 0);
     CHECK(meshcore_model_name_state(&model) == MESHCORE_ACTION_IDLE);
 
+    /* Network time (Wi-Fi): sent at once while ready; the radio refuses to
+     * go back in time; nothing to send without a host time. */
+    unsigned int clocks = radio.commands[6];
+    uint32_t later = radio.time + 3600U;
+    meshcore_companion_set_host_time(&comp, later, clock_ms);
+    CHECK(meshcore_companion_request_clock(&comp));
+    run(50, 0);
+    CHECK(radio.commands[6] == clocks + 1 && radio.time >= later && meshcore_companion_info(&comp)->clock_set);
+    CHECK(logged("radio clock set from the Tab5 (network time)"));
+    meshcore_companion_set_host_time(&comp, later - 7200U, clock_ms);
+    CHECK(meshcore_companion_request_clock(&comp));
+    run(50, 0);
+    CHECK(radio.commands[6] == clocks + 2 && radio.time >= later && !meshcore_companion_info(&comp)->clock_set);
+    meshcore_companion_set_host_time(&comp, 0, clock_ms);
+    CHECK(!meshcore_companion_request_clock(&comp));
+    meshcore_companion_set_host_time(&comp, radio.time, clock_ms);
+
     /* Auto-add changed by the user: manual mode then types. */
     meshcore_autoadd_t aa = {.manual = false, .config = 0x1F, .max_hops = 0};
     CHECK(meshcore_model_set_autoadd(&model, &aa));

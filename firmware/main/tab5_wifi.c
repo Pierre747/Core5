@@ -2,8 +2,16 @@
 #include "tab5_board.h"
 #include "app/meshcore_net_probe.h"
 #include "app/meshcore_wifi.h"
+#include "app/meshcore_wifi_file.h"
+#include "app/meshcore_keys.h"
+#include "app/meshcore_storage.h"
+#include "esp_random.h"
+#include "mbedtls/gcm.h"
+#include "nvs.h"
 #include "driver/gpio.h"
 #include "esp_heap_caps.h"
+#include "esp_sntp.h"
+#include "esp_timer.h"
 #include "esp_hosted.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -13,6 +21,7 @@
 #include "platform/esp32/meshcore_net_esp.h"
 #include "ui/meshcore_connectivity.h"
 #include "ui/meshcore_map.h"
+#include <sys/time.h>
 
 static const char *TAG = "wifi";
 
@@ -126,6 +135,173 @@ static void bring_up(void *arg)
     vTaskDelete(NULL);
 }
 
+/* ---- Network time ---------------------------------------------------------
+ * A few seconds after each connection, SNTP asks fr.pool.ntp.org for the
+ * time (and again every hour while connected). The answer is not applied in
+ * the SNTP task: sntp_sync_time() (weak in ESP-IDF) only keeps it, and the
+ * LVGL thread hands it to CORE5 (tab5_wifi_set_time_hook), which sets the
+ * Tab5 clock and the C6L's, if the user left the time automatic. */
+#define CLOCK_DELAY_MS 5000U
+#define NTP_SERVER "fr.pool.ntp.org"
+
+static void (*time_hook)(int64_t epoch);
+static portMUX_TYPE ntp_lock = portMUX_INITIALIZER_UNLOCKED;
+static int64_t ntp_sec, ntp_got_us; /* last answer and when (esp_timer) */
+static bool ntp_fresh;
+
+void tab5_wifi_set_time_hook(void (*hook)(int64_t epoch)) { time_hook = hook; }
+
+void sntp_sync_time(struct timeval *tv)
+{
+    portENTER_CRITICAL(&ntp_lock);
+    ntp_sec = tv->tv_sec;
+    ntp_got_us = esp_timer_get_time();
+    ntp_fresh = true;
+    portEXIT_CRITICAL(&ntp_lock);
+    sntp_set_sync_status(SNTP_SYNC_STATUS_COMPLETED);
+}
+
+static void clock_watch(lv_timer_t *t)
+{
+    (void)t;
+    static uint32_t up_since;
+    static bool asked, started;
+    meshcore_wifi_t *w = meshcore_connectivity_wifi();
+    bool up = w != NULL && meshcore_wifi_status(w)->link == MESHCORE_WIFI_LINK_CONNECTED;
+    if (!up) {
+        up_since = 0;
+        asked = false; /* the next connection asks again */
+    } else {
+        if (up_since == 0)
+            up_since = lv_tick_get() | 1U;
+        if (!asked && lv_tick_elaps(up_since) >= CLOCK_DELAY_MS) {
+            asked = true;
+            if (started)
+                esp_sntp_stop();
+            else {
+                esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
+                esp_sntp_setservername(0, NTP_SERVER);
+                started = true;
+            }
+            esp_sntp_init();
+            ESP_LOGI(TAG, "clock: asking %s for the time", NTP_SERVER);
+        }
+    }
+    int64_t sec = 0, got = 0;
+    bool fresh;
+    portENTER_CRITICAL(&ntp_lock);
+    fresh = ntp_fresh;
+    ntp_fresh = false;
+    sec = ntp_sec;
+    got = ntp_got_us;
+    portEXIT_CRITICAL(&ntp_lock);
+    if (!fresh)
+        return;
+    int64_t epoch = sec + (esp_timer_get_time() - got) / 1000000;
+    ESP_LOGI(TAG, "clock: network time received (%lld)", (long long)epoch);
+    if (time_hook != NULL)
+        time_hook(epoch);
+}
+
+/* ---- Remembered networks on the microSD --------------------------------------
+ * /sdcard/core5/wifi.bin, sealed with AES-256-GCM (app/meshcore_wifi_file).
+ * The key: 32 random bytes made on first use and kept in this Tab5's NVS
+ * ("core5"/"wifi_key"). A card read on a computer or another Tab5 shows
+ * neither names nor passwords. Someone holding both this Tab5 and its card
+ * could still read them: the NVS is not encrypted until the eFuse decision
+ * (decisions of 9 December). Without a card: RAM only, as before. */
+#define WIFI_FILE "/sdcard/core5/wifi.bin"
+#define WIFI_KEY_SIZE 32U
+
+static uint8_t wifi_key[WIFI_KEY_SIZE];
+
+static bool wifi_key_ready(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("core5", NVS_READWRITE, &h) != ESP_OK)
+        return false;
+    size_t size = sizeof(wifi_key);
+    esp_err_t err = nvs_get_blob(h, "wifi_key", wifi_key, &size);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        esp_fill_random(wifi_key, sizeof(wifi_key));
+        err = nvs_set_blob(h, "wifi_key", wifi_key, sizeof(wifi_key));
+        if (err == ESP_OK)
+            err = nvs_commit(h);
+        if (err == ESP_OK)
+            ESP_LOGI(TAG, "Wi-Fi passwords: new key for this Tab5 (NVS)");
+        size = sizeof(wifi_key);
+    }
+    nvs_close(h);
+    if (err != ESP_OK || size != sizeof(wifi_key)) {
+        meshcore_keys_wipe(wifi_key, sizeof(wifi_key));
+        return false;
+    }
+    return true;
+}
+
+static bool gcm_seal(void *context, const uint8_t *in, size_t size, uint8_t *out)
+{
+    (void)context;
+    mbedtls_gcm_context gcm;
+    mbedtls_gcm_init(&gcm);
+    esp_fill_random(out, 12); /* nonce, then ciphertext, then tag */
+    bool ok = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, wifi_key, WIFI_KEY_SIZE * 8U) == 0 &&
+              mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, size, out, 12, (const uint8_t *)"C5WF", 4, in,
+                                        out + 12, 16, out + 12 + size) == 0;
+    mbedtls_gcm_free(&gcm);
+    return ok;
+}
+
+static bool gcm_open(void *context, const uint8_t *in, size_t size, uint8_t *out)
+{
+    (void)context;
+    if (size < MESHCORE_WIFI_FILE_OVERHEAD)
+        return false;
+    size_t n = size - MESHCORE_WIFI_FILE_OVERHEAD;
+    mbedtls_gcm_context gcm;
+    mbedtls_gcm_init(&gcm);
+    bool ok = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, wifi_key, WIFI_KEY_SIZE * 8U) == 0 &&
+              mbedtls_gcm_auth_decrypt(&gcm, n, in, 12, (const uint8_t *)"C5WF", 4, in + 12 + n, 16, in + 12,
+                                       out) == 0;
+    mbedtls_gcm_free(&gcm);
+    if (!ok)
+        meshcore_keys_wipe(out, n);
+    return ok;
+}
+
+/* The store for the Wi-Fi manager: the card when it is there, else RAM. */
+static meshcore_wifi_store_t wifi_store(meshcore_wifi_memory_t *memory)
+{
+    static meshcore_wifi_file_t file;
+    if (!meshcore_storage_is_dir("/sdcard")) {
+        ESP_LOGW(TAG, "Wi-Fi passwords: no microSD, kept in RAM until restart");
+        return meshcore_wifi_memory_store(memory);
+    }
+    if (!wifi_key_ready()) {
+        ESP_LOGE(TAG, "Wi-Fi passwords: no key in NVS, kept in RAM until restart");
+        return meshcore_wifi_memory_store(memory);
+    }
+    const meshcore_wifi_cipher_t cipher = {gcm_seal, gcm_open, NULL};
+    switch (meshcore_wifi_file_open(&file, WIFI_FILE, &cipher)) {
+    case MESHCORE_WIFI_FILE_EMPTY:
+        ESP_LOGI(TAG, "Wi-Fi passwords: on the microSD (%s), none yet", WIFI_FILE);
+        break;
+    case MESHCORE_WIFI_FILE_READ: {
+        unsigned int count = 0;
+        for (unsigned int i = 0; i < MESHCORE_WIFI_KNOWN; ++i)
+            count += file.entries.set[i];
+        ESP_LOGI(TAG, "Wi-Fi passwords: %u network(s) read from the microSD", count);
+        break;
+    }
+    case MESHCORE_WIFI_FILE_REFUSED:
+        ESP_LOGW(TAG, "Wi-Fi passwords: %s not readable with this Tab5's key (another Tab5, or damaged); "
+                      "kept until a network is saved",
+                 WIFI_FILE);
+        break;
+    }
+    return meshcore_wifi_file_store(&file);
+}
+
 static void retry(void *user);
 static esp_err_t launch(const char *reason, bool cycle);
 
@@ -164,8 +340,10 @@ static void wait_ready(lv_timer_t *t)
     if (has_probe)
         probe_interface = meshcore_net_probe_interface(&probe);
     meshcore_wifi_backend_t backend = meshcore_wifi_esp_backend();
-    meshcore_wifi_store_t store = meshcore_wifi_memory_store(&memory);
+    meshcore_wifi_store_t store = wifi_store(&memory);
     meshcore_wifi_init(&wifi, &backend, &store, has_probe ? &probe_interface : NULL);
+    if (lv_timer_create(clock_watch, 1000, NULL) == NULL)
+        ESP_LOGW(TAG, "clock: no timer, no network time");
     bool on = meshcore_wifi_enable(&wifi, true);
     if (on && !meshcore_wifi_scan(&wifi))
         ESP_LOGW(TAG, "first scan not started");
@@ -173,8 +351,8 @@ static void wait_ready(lv_timer_t *t)
         ESP_LOGE(TAG, "Wi-Fi manager not started");
         return;
     }
-    ESP_LOGI(TAG, "Wi-Fi %s; Internet check %s; HTTPS for the map %s; passwords in RAM only (this beta)",
-             on ? "on" : "NOT started", has_probe ? "on" : "off", http ? "on" : "off");
+    ESP_LOGI(TAG, "Wi-Fi %s; Internet check %s; HTTPS for the map %s; passwords: %s",
+             on ? "on" : "NOT started", has_probe ? "on" : "off", http ? "on" : "off", store.description);
     ESP_LOGI(TAG, "memory left: internal %u KB (largest block %u KB), PSRAM %u KB",
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
              (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),

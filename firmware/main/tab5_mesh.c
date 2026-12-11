@@ -21,6 +21,7 @@ static bool wiring_known;         /* the C6L answered on this wiring: keep it */
 static unsigned int silent_seen;  /* silent start-ups already handled */
 static int64_t gps_epoch;         /* last GPS time, and when */
 static uint32_t gps_epoch_ms;
+static bool clock_request;        /* send the time to the radio at the next tick */
 static uint32_t busy_us;          /* time spent in tick(), for the perf line */
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
@@ -64,6 +65,10 @@ static void tick_body(void)
     uint32_t now = uptime_ms();
     if (gps_epoch != 0)
         meshcore_companion_set_host_time(&companion, (uint32_t)(gps_epoch + (now - gps_epoch_ms) / 1000U), now);
+    if (clock_request) {
+        clock_request = false;
+        meshcore_companion_request_clock(&companion);
+    }
     static uint8_t chunk[256];
     for (int round = 0; round < 8; ++round) { /* at most 2 KB per tick */
         int got = uart_read_bytes(MESH_UART, chunk, sizeof(chunk), 0);
@@ -118,4 +123,10 @@ void tab5_mesh_set_time(int64_t epoch)
 {
     gps_epoch = epoch;
     gps_epoch_ms = uptime_ms();
+}
+
+void tab5_mesh_sync_clock(int64_t epoch)
+{
+    tab5_mesh_set_time(epoch);
+    clock_request = true;
 }
