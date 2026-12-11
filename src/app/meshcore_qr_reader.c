@@ -43,13 +43,43 @@ static bool printable(const uint8_t *p, int n)
     return n > 0;
 }
 
+/* Light of the picture: quirc_end() thresholds it in place, so before. */
+static void measure(meshcore_qr_reader_t *r)
+{
+    uint8_t *img = quirc_begin(r->q, NULL, NULL); /* the same picture, not cleared */
+    size_t n = (size_t)r->width * (size_t)r->height;
+    uint32_t hist[256] = {0};
+    uint64_t sum = 0;
+    for (size_t i = 0; i < n; ++i) {
+        ++hist[img[i]];
+        sum += img[i];
+    }
+    size_t cut = n / 50, seen = 0; /* 2 % */
+    int low = 0, high = 255;
+    for (; low < 255 && seen + hist[low] <= cut; ++low)
+        seen += hist[low];
+    for (seen = 0; high > 0 && seen + hist[high] <= cut; --high)
+        seen += hist[high];
+    r->look.low = (uint8_t)low;
+    r->look.high = (uint8_t)high;
+    r->look.mean = (uint8_t)(n ? sum / n : 0);
+}
+
+const char *meshcore_qr_error_name(int error)
+{
+    return error == 0 ? "" : quirc_strerror((quirc_decode_error_t)error);
+}
+
 bool meshcore_qr_reader_decode(meshcore_qr_reader_t *r, char *text, size_t size)
 {
     if (r == NULL || r->q == NULL || text == NULL || size == 0)
         return false;
     text[0] = '\0';
+    memset(&r->look, 0, sizeof(r->look));
+    measure(r);
     quirc_end(r->q);
     int count = quirc_count(r->q);
+    r->look.located = count > 0 ? (unsigned int)count : 0U;
     for (int i = 0; i < count; ++i) {
         /* About 4 and 9 KB: not on the stack, not in internal RAM. */
         static struct quirc_code code MESHCORE_PSRAM_BSS;
@@ -60,6 +90,8 @@ bool meshcore_qr_reader_decode(meshcore_qr_reader_t *r, char *text, size_t size)
             quirc_flip(&code);
             err = quirc_decode(&code, &data);
         }
+        if (err != QUIRC_SUCCESS)
+            r->look.error = (int)err;
         if (err != QUIRC_SUCCESS || data.payload_len <= 0 || (size_t)data.payload_len >= size ||
             !printable(data.payload, data.payload_len))
             continue;

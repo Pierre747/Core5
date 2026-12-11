@@ -298,7 +298,7 @@ int main(void)
     meshcore_key_backend_t ram = meshcore_keys_memory_backend(&memory);
     meshcore_keys_init(&keys, &ram, false);
     meshcore_map_set_keys(&keys);
-    meshcore_http_transport_t t = {"fake", false, fake_get, NULL};
+    meshcore_http_transport_t t = {"fake", false, fake_get, NULL, NULL};
     CHECK(meshcore_map_set_transport(&t));
     CHECK(meshcore_keys_save(&keys, MESHCORE_KEY_GEOAPIFY, GEO_KEY) == MESHCORE_KEY_SAVED);
     CHECK(meshcore_keys_save(&keys, MESHCORE_KEY_CARTO, CARTO_KEY) == MESHCORE_KEY_SAVED);

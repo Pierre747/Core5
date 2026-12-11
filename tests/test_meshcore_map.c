@@ -217,7 +217,7 @@ static void test_online(const char *root)
     lv_display_set_buffers(display, frame, NULL, sizeof(frame), LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(display, flush);
     meshcore_map_set_storage(root);
-    meshcore_http_transport_t t = {"test", false, online_get, NULL};
+    meshcore_http_transport_t t = {"test", false, online_get, NULL, NULL};
     CHECK(meshcore_map_set_transport(&t) && !meshcore_map_set_transport(&t)); /* once */
     CHECK(!meshcore_map_network_real());
     CHECK(meshcore_keys_save(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY, "6dc7fb95a3b246cfa0f3bcef5ce9ed9a") == MESHCORE_KEY_SAVED);

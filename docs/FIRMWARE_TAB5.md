@@ -276,6 +276,21 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.7.1
+
+- **Fuite de mémoire corrigée** (journal 0.7.0, présente depuis la 0.6.9) :
+  la vérification d'Internet, un fil d'exécution par minute, gardait sa
+  connexion HTTPS ouverte (keep-alive, propre au fil) et ne la fermait
+  jamais : environ 6 Ko de mémoire interne, 30 Ko de PSRAM et un socket
+  perdus par minute (133 Ko libres au démarrage, 74 Ko au bout de
+  4 minutes). Le transport HTTP a maintenant `release()`, appelé par tout
+  fil qui se termine (vérification d'Internet, ouvriers des tuiles).
+- **QR codes** : un décodage sur deux porte sur le centre du cadre en
+  pleine résolution (zoom × 2, même image de 360 px, même coût) : un code
+  petit ou lointain y a deux fois plus de pixels par module. Le journal dit
+  toutes les 5 s ce que le décodeur a vu : codes repérés mais pas lus
+  (et pourquoi) et la lumière de l'image (sombre / moyenne / claire).
+
 ## Depuis la 0.7.0 (refonte des Options, étape 1 : les tuiles)
 
 - **Options en tuiles** (maquette B, choisie le 11 décembre) : en haut, cinq

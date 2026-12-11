@@ -63,7 +63,20 @@ typedef struct {
                                    meshcore_http_response_t *response, meshcore_http_cancel_t cancel,
                                    void *cancel_user);
     void *context;
+    /* Optional: closes what get() keeps open for the calling thread (an
+     * HTTP keep-alive connection). A thread that used get() calls it before
+     * it ends: what a thread keeps is its own, nothing else can close it
+     * (0.7.0: the Internet check, a thread a minute, lost one TLS
+     * connection each time: 6 KB of internal RAM and a socket a minute). */
+    void (*release)(void *context);
 } meshcore_http_transport_t;
+
+/* t->release(t->context) when the transport has one. */
+static inline void meshcore_http_release(const meshcore_http_transport_t *t)
+{
+    if (t != NULL && t->release != NULL)
+        t->release(t->context);
+}
 
 /* Tile request of an online basemap (CARTO, Geoapify); key NULL: none (a
  * CARTO probe). False for a basemap without server or a bad tile. */

@@ -88,6 +88,14 @@ static server_t server;
 static uint8_t tile_png[200000], watermark_png[200000];
 static size_t tile_size, watermark_size;
 
+/* Connections closed by the threads that end (meshcore_http_release). */
+static unsigned int released;
+static void fake_release(void *context)
+{
+    (void)context;
+    __atomic_add_fetch(&released, 1U, __ATOMIC_SEQ_CST);
+}
+
 static meshcore_http_outcome_t fake_get(void *context, const meshcore_http_request_t *rq, meshcore_http_response_t *rs,
                                         meshcore_http_cancel_t cancel, void *user)
 {
@@ -280,7 +288,7 @@ static void test_fetcher(void)
     meshcore_basemap_scan(card, &list);
     meshcore_basemap_t geo = *meshcore_basemap_find(&list, "geoapify/dark-matter");
     meshcore_basemap_t carto = *meshcore_basemap_find(&list, "carto/dark_all");
-    meshcore_http_transport_t t = {"test", false, fake_get, &server};
+    meshcore_http_transport_t t = {"test", false, fake_get, &server, fake_release};
     meshcore_fetcher_t *f = meshcore_fetcher_create(&t, false);
     CHECK(f != NULL);
     meshcore_fetcher_set_time(f, fake_time, NULL);
@@ -539,7 +547,10 @@ static void test_fetcher(void)
     uint64_t two = meshcore_fetch_pack(16, 3, 1);
     meshcore_fetcher_want(f, "geoapify/dark-matter", &two, 1);
     CHECK(meshcore_fetcher_request(f, &geo, 16, 3, 1));
+    unsigned int released_before = __atomic_load_n(&released, __ATOMIC_SEQ_CST);
     meshcore_fetcher_destroy(f);
+    /* Each worker closed its kept connection as it ended (0.7.1). */
+    CHECK(__atomic_load_n(&released, __ATOMIC_SEQ_CST) == released_before + MESHCORE_FETCH_WORKERS);
 }
 
 /* Area downloads inside the downloader: screen tiles first, permanent
@@ -551,7 +562,7 @@ static void test_jobs(void)
     meshcore_basemap_scan(card, &list);
     meshcore_basemap_t geo = *meshcore_basemap_find(&list, "geoapify/dark-matter");
     meshcore_basemap_t carto = *meshcore_basemap_find(&list, "carto/dark_all");
-    meshcore_http_transport_t t = {"test", false, fake_get, &server};
+    meshcore_http_transport_t t = {"test", false, fake_get, &server, NULL};
     meshcore_fetcher_t *f = meshcore_fetcher_create(&t, false);
     CHECK(f != NULL);
     fake_ms = 0;

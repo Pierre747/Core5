@@ -26,6 +26,7 @@ static void *check(void *arg)
             result = MESHCORE_INTERNET_OK;
     }
     free(body);
+    meshcore_http_release(&p->transport); /* the thread ends: its connection with it */
     pthread_mutex_lock(&p->lock);
     p->result = result;
     p->running = false;

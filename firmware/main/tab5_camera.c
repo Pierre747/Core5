@@ -29,6 +29,11 @@ static const char *TAG = "camera";
 #define PREVIEW 225                 /* viewfinder side (CROP x 5/16) */
 #define QR_STEP 2                   /* the decoder takes one pixel in two */
 #define QR_SIDE (CROP / QR_STEP)    /* 360 */
+/* Every other decode, the centre of the square at full resolution (x2
+ * zoom, same 360 px picture): a small or far code gets twice the pixels
+ * per module (0.7.1; on simulated frames, more small codes read). */
+#define ZOOM_X (CROP_X + (CROP - QR_SIDE) / 2)
+#define ZOOM_Y ((CAM_H - QR_SIDE) / 2)
 #define STATS_US 5000000            /* frame count in the log, while streaming */
 #define FRAMES 2                    /* V4L2 buffers */
 #define ALIGN 128                   /* cache line of the PSRAM, PPA/DMA friendly */
@@ -178,7 +183,7 @@ static bool setup(void)
             .data_size = PREVIEW * PREVIEW * 2,
             .data = (const uint8_t *)cam.preview[i],
         };
-    ESP_LOGI(TAG, "ready: %dx%d RGB565, preview %d px, QR pictures %d px (CPU, no PPA)", CAM_W, CAM_H, PREVIEW,
+    ESP_LOGI(TAG, "ready: %dx%d RGB565, preview %d px, QR pictures %d px, whole square and centre x2 in turn (CPU, no PPA)", CAM_W, CAM_H, PREVIEW,
              QR_SIDE);
     return true;
 }
@@ -227,6 +232,9 @@ static void camera_task(void *arg)
     atomic_store(&cam.status, 2);
     bool streaming = false;
     unsigned int n = 0, decoded = 0, stats_n = 0, stats_d = 0;
+    unsigned int located = 0;          /* codes seen but not read, since the last stats line */
+    int located_error = 0;             /* the last reason */
+    meshcore_qr_look_t look = {0};     /* light of the last picture */
     int64_t decode_us = 0, stats_us = 0, stats_at = 0, waiting_since = 0;
     for (;;) {
         if (!atomic_load(&cam.wanted)) {
@@ -267,6 +275,15 @@ static void camera_task(void *arg)
             ESP_LOGI(TAG, "%u frames, %u decodes in %lld s (%lld ms each)", n - stats_n, decoded - stats_d,
                      (long long)((now - stats_at) / 1000000),
                      (long long)(decoded > stats_d ? (decode_us - stats_us) / (decoded - stats_d) / 1000 : 0));
+            /* What the decoder saw: located-but-unread codes say "too small,
+             * blurred or glare"; none at all, "not in view or far too small".
+             * Light: dark / mean / bright grey (0-255); a code needs both ends
+             * apart, a blown-out screen has them together near 255. */
+            ESP_LOGI(TAG, "QR: located but not read %u time(s)%s%s, light %u/%u/%u", located,
+                     located_error ? ", last: " : "", meshcore_qr_error_name(located_error), look.low, look.mean,
+                     look.high);
+            located = 0;
+            located_error = 0;
             stats_at = now;
             stats_n = n;
             stats_d = decoded;
@@ -280,7 +297,10 @@ static void camera_task(void *arg)
         }
         /* Every other frame: a grey picture for the decoder (not mirrored). */
         uint8_t *grey = (n & 1U) == 0 ? meshcore_qr_reader_picture(&cam.reader) : NULL;
-        if (grey != NULL)
+        bool zoom = (decoded & 1U) != 0;
+        if (grey != NULL && zoom)
+            meshcore_qr_rgb565_to_grey(frame, CAM_W, ZOOM_X, ZOOM_Y, QR_SIDE, QR_SIDE, 1, grey);
+        else if (grey != NULL)
             meshcore_qr_rgb565_to_grey(frame, CAM_W, CROP_X, 0, CROP, CROP, QR_STEP, grey);
         ioctl(cam.fd, VIDIOC_QBUF, &buf); /* the sensor can fill it again */
         if (grey != NULL) {
@@ -290,6 +310,13 @@ static void camera_task(void *arg)
                 bool found = meshcore_qr_reader_decode(&cam.reader, text, sizeof(text));
                 decode_us += esp_timer_get_time() - t0;
                 ++decoded;
+                look = cam.reader.look;
+                if (!found && look.located > 0) {
+                    ++located;
+                    located_error = look.error;
+                }
+                if (found)
+                    ESP_LOGI(TAG, "QR code decoded (%s picture)", zoom ? "zoomed x2" : "whole");
                 if (found) {
                     portENTER_CRITICAL(&cam.lock);
                     memcpy(cam.code, text, sizeof(cam.code));

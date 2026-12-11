@@ -63,6 +63,16 @@ int main(void)
     CHECK((img = meshcore_qr_reader_picture(&r)) != NULL);
     draw(img, contact, 40, 40, 6, false, false);
     CHECK(meshcore_qr_reader_decode(&r, text, sizeof(text)) && strcmp(text, contact) == 0);
+    /* What it saw, for the log: one code, black and white apart. */
+    CHECK(r.look.located == 1 && r.look.error == 0 && r.look.low < 40 && r.look.high > 200);
+    CHECK(r.look.mean > r.look.low && r.look.mean < r.look.high && meshcore_qr_error_name(0)[0] == '\0');
+    /* Located but not read: a stripe across the data (corners intact). */
+    img = meshcore_qr_reader_picture(&r);
+    draw(img, contact, 40, 40, 6, false, false);
+    for (int y = 40 + 6 * 9; y < 40 + 6 * 34; ++y) /* more than the error correction covers */
+        memset(img + (size_t)y * W + 40 + 6 * 9, 255, 6 * 25);
+    CHECK(!meshcore_qr_reader_decode(&r, text, sizeof(text)) && r.look.located >= 1 && r.look.error != 0);
+    CHECK(meshcore_qr_error_name(r.look.error)[0] != '\0');
     /* Mirrored and noisy: the front camera's preview. */
     img = meshcore_qr_reader_picture(&r);
     draw(img, channel, 60, 80, 7, true, true);
@@ -83,6 +93,7 @@ int main(void)
     img = meshcore_qr_reader_picture(&r);
     memset(img, 220, W * H);
     CHECK(!meshcore_qr_reader_decode(&r, text, sizeof(text)));
+    CHECK(r.look.located == 0 && r.look.error == 0 && r.look.low == 220 && r.look.mean == 220 && r.look.high == 220);
     /* RGB565 to grey: white, black, pure green, subsampled block. */
     static uint16_t rgb[8 * 4];
     for (int i = 0; i < 8 * 4; ++i)

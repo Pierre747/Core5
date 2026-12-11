@@ -12,6 +12,8 @@
  *   every tile, the microSD and the C6 link short of internal RAM). A
  *   request on a connection the server closed is tried once more on a new
  *   one. Deadline from the request; cancellation polled between reads.
+ *   The connection belongs to its thread (__thread): a thread that ends
+ *   calls release() first, or it is lost with its TLS context (0.7.0).
  * - A new connection waits while DMA RAM is really low (INTERNAL_FLOOR):
  *   the tile comes later, the microSD and the Wi-Fi link keep working.
  * - Never logs a URL: the client's own debug logs must stay at WARN or
@@ -197,6 +199,12 @@ static meshcore_http_outcome_t get(void *context, const meshcore_http_request_t 
     return r->outcome = out;
 }
 
+static void release(void *context)
+{
+    (void)context;
+    drop(); /* this thread's connection, if any */
+}
+
 bool meshcore_http_esp_transport(meshcore_http_transport_t *t)
 {
     if (t == NULL)
@@ -205,6 +213,7 @@ bool meshcore_http_esp_transport(meshcore_http_transport_t *t)
     t->name = "esp_http_client";
     t->real = true;
     t->get = get;
+    t->release = release;
     t->context = NULL;
     return true;
 }

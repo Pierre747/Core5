@@ -222,5 +222,6 @@ bool meshcore_http_openssl_transport(meshcore_http_transport_t *t)
     t->real = true;
     t->get = get;
     t->context = &o;
+    t->release = NULL; /* nothing kept from one request to the next */
     return true;
 }

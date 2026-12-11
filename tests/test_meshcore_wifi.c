@@ -60,6 +60,12 @@ static bool all_zero(const void *p, size_t n)
 
 static int outcome = MESHCORE_HTTP_DONE;
 static unsigned int asked;
+static unsigned int probe_released; /* each check thread closes its connection */
+static void probe_release(void *context)
+{
+    (void)context;
+    __atomic_add_fetch(&probe_released, 1U, __ATOMIC_SEQ_CST);
+}
 static meshcore_http_outcome_t probe_get(void *context, const meshcore_http_request_t *rq, meshcore_http_response_t *rs,
                                          meshcore_http_cancel_t cancel, void *user)
 {
@@ -337,16 +343,21 @@ int main(void)
 
     /* Internet probe over a transport: any answer is Internet; failures on
      * both hosts are none. */
-    meshcore_http_transport_t t = {"test", false, probe_get, NULL};
+    meshcore_http_transport_t t = {"test", false, probe_get, NULL, probe_release};
     static meshcore_net_probe_t p;
     CHECK(meshcore_net_probe_init(&p, &t));
     meshcore_wifi_probe_t i = meshcore_net_probe_interface(&p);
     CHECK(i.start(i.context) && wait_probe(&i) == MESHCORE_INTERNET_OK && asked == 1);
+    /* 0.7.0 leaked one TLS connection per check (a thread a minute): the
+     * thread now closes it before it ends. */
+    CHECK(__atomic_load_n(&probe_released, __ATOMIC_SEQ_CST) == 1);
     __atomic_store_n(&outcome, MESHCORE_HTTP_ERR_DNS, __ATOMIC_SEQ_CST);
     CHECK(i.start(i.context) && wait_probe(&i) == MESHCORE_INTERNET_NONE && asked == 3);
+    CHECK(__atomic_load_n(&probe_released, __ATOMIC_SEQ_CST) == 2);
     __atomic_store_n(&outcome, MESHCORE_HTTP_ERR_TLS, __ATOMIC_SEQ_CST);
     CHECK(i.start(i.context));
     meshcore_net_probe_deinit(&p); /* joins the running check */
+    CHECK(__atomic_load_n(&probe_released, __ATOMIC_SEQ_CST) == 3);
     puts("Wi-Fi: on/off, scan, passwords, remembered networks, Internet check, loss, reconnection, direct join, quick retries, last network first, probe passed");
     return EXIT_SUCCESS;
 }

@@ -9,19 +9,31 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* What the last decode saw, for the log: codes located in the picture but
+ * not read (too small, blurred, glare), and its light (exposure). */
+typedef struct {
+    unsigned int located;  /* codes found by their three corner squares */
+    int error;             /* quirc error of a located code not read, 0 if none */
+    uint8_t low, mean, high; /* grey levels: 2nd percentile, mean, 98th */
+} meshcore_qr_look_t;
+
 typedef struct {
     struct quirc *q;
     int width, height;
+    meshcore_qr_look_t look; /* of the last meshcore_qr_reader_decode() */
 } meshcore_qr_reader_t;
 
 bool meshcore_qr_reader_init(meshcore_qr_reader_t *reader, int width, int height);
 void meshcore_qr_reader_free(meshcore_qr_reader_t *reader);
 /* The grey picture to fill (width x height bytes, rows packed), NULL if none. */
 uint8_t *meshcore_qr_reader_picture(meshcore_qr_reader_t *reader);
-/* Looks for codes in the picture filled; true with the text of one. */
+/* Looks for codes in the picture filled; true with the text of one. Fills
+ * reader->look in any case. */
 bool meshcore_qr_reader_decode(meshcore_qr_reader_t *reader, char *text, size_t size);
 /* RGB565 (native order) to grey, taking every step-th pixel of a block of
  * the source (x, y, w, h; rows of stride pixels): out gets (w/step) x (h/step). */
 void meshcore_qr_rgb565_to_grey(const uint16_t *src, size_t stride, int x, int y, int w, int h, int step,
                                 uint8_t *out);
+/* Name of a quirc error (reader->look.error), "" for 0. */
+const char *meshcore_qr_error_name(int error);
 #endif

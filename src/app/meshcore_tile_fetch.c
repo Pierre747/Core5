@@ -1119,5 +1119,6 @@ static void *worker(void *arg)
         pthread_mutex_lock(&f->lock);
     }
     pthread_mutex_unlock(&f->lock);
+    meshcore_http_release(&f->transport); /* the worker ends: its connection with it */
     return NULL;
 }
