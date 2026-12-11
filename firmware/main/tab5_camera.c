@@ -1,6 +1,7 @@
 #include "tab5_camera.h"
 #include "tab5_board.h"
 #include "app/meshcore_qr_reader.h"
+#include "app/meshcore_storage.h"
 #include "esp_cache.h"
 #include "esp_cam_sensor_xclk.h"
 #include "esp_heap_caps.h"
@@ -40,6 +41,13 @@ static const char *TAG = "camera";
 #define XCLK_GPIO 36
 #define XCLK_HZ 24000000
 #define POLL_MS 40U                 /* LVGL side: previews and codes */
+/* After this long without a code, one picture of what the decoder sees
+ * (the whole square, grey) goes to the microSD, once per opening of the
+ * scanner (0.8.0): to tell blur, glare or a code too small apart. Only on
+ * the user's card, overwritten each time. */
+#define SNAPSHOT_US 8000000
+#define SNAPSHOT_DIR "/sdcard/core5/logs"
+#define SNAPSHOT_FILE SNAPSHOT_DIR "/qr_vue.bmp"
 
 static const char *const NOTE_READY = "Vise le QR code : il est lu tout seul.";
 static const char *const NOTE_STARTING = "Démarrage de la caméra…";
@@ -60,6 +68,9 @@ static struct {
     portMUX_TYPE lock;
     char code[256];                 /* last text decoded, for LVGL */
     bool code_waiting;
+    uint8_t *snapshot;              /* grey picture for the microSD (PSRAM) */
+    atomic_bool snapshot_ready;     /* taken by the camera task, written by LVGL */
+    meshcore_qr_look_t snapshot_look;
     const char *note_shown;
 } cam = {.fd = -1, .lock = portMUX_INITIALIZER_UNLOCKED, .shown = 1};
 
@@ -170,6 +181,7 @@ static bool setup(void)
     vTaskDelay(pdMS_TO_TICKS(20)); /* the sensor wakes up on its clock */
     cam.preview[0] = psram((size_t)PREVIEW * PREVIEW * 2U);
     cam.preview[1] = psram((size_t)PREVIEW * PREVIEW * 2U);
+    cam.snapshot = psram((size_t)QR_SIDE * QR_SIDE); /* none: no snapshot, the scanner works anyway */
     if (cam.preview[0] == NULL || cam.preview[1] == NULL || !meshcore_qr_reader_init(&cam.reader, QR_SIDE, QR_SIDE)) {
         ESP_LOGE(TAG, "no memory for the scanner (PSRAM)");
         return false;
@@ -235,6 +247,8 @@ static void camera_task(void *arg)
     unsigned int located = 0;          /* codes seen but not read, since the last stats line */
     int located_error = 0;             /* the last reason */
     meshcore_qr_look_t look = {0};     /* light of the last picture */
+    int64_t stream_since = 0;          /* this opening of the scanner */
+    bool snapped = false;
     int64_t decode_us = 0, stats_us = 0, stats_at = 0, waiting_since = 0;
     for (;;) {
         if (!atomic_load(&cam.wanted)) {
@@ -252,6 +266,8 @@ static void camera_task(void *arg)
             streaming = true;
             n = decoded = stats_n = stats_d = 0;
             decode_us = stats_us = 0;
+            stream_since = esp_timer_get_time();
+            snapped = false;
             waiting_since = 0;
             stats_at = esp_timer_get_time();
         }
@@ -302,6 +318,14 @@ static void camera_task(void *arg)
             meshcore_qr_rgb565_to_grey(frame, CAM_W, ZOOM_X, ZOOM_Y, QR_SIDE, QR_SIDE, 1, grey);
         else if (grey != NULL)
             meshcore_qr_rgb565_to_grey(frame, CAM_W, CROP_X, 0, CROP, CROP, QR_STEP, grey);
+        /* The decoder thresholds the picture in place: copied before. */
+        if (grey != NULL && !zoom && !snapped && cam.snapshot != NULL && !atomic_load(&cam.snapshot_ready) &&
+            esp_timer_get_time() - stream_since >= SNAPSHOT_US) {
+            memcpy(cam.snapshot, grey, (size_t)QR_SIDE * QR_SIDE);
+            cam.snapshot_look = look;
+            snapped = true;
+            atomic_store(&cam.snapshot_ready, true);
+        }
         ioctl(cam.fd, VIDIOC_QBUF, &buf); /* the sensor can fill it again */
         if (grey != NULL) {
             char text[sizeof(cam.code)];
@@ -315,8 +339,10 @@ static void camera_task(void *arg)
                     ++located;
                     located_error = look.error;
                 }
-                if (found)
+                if (found) {
                     ESP_LOGI(TAG, "QR code decoded (%s picture)", zoom ? "zoomed x2" : "whole");
+                    snapped = true; /* read: no snapshot needed */
+                }
                 if (found) {
                     portENTER_CRITICAL(&cam.lock);
                     memcpy(cam.code, text, sizeof(cam.code));
@@ -370,6 +396,18 @@ static void camera_poll(lv_timer_t *t)
         cam.shown = ready;
         meshcore_scanner_show_frame(&cam.dsc[ready]);
         atomic_store(&cam.ready, -1);
+    }
+    if (atomic_load(&cam.snapshot_ready)) { /* written here, off the camera task */
+        size_t size = meshcore_qr_bmp_size(QR_SIDE, QR_SIDE);
+        uint8_t *bmp = heap_caps_malloc(size, MALLOC_CAP_SPIRAM);
+        bool saved = bmp != NULL && meshcore_qr_grey_bmp(cam.snapshot, QR_SIDE, QR_SIDE, bmp, size) == size &&
+                     meshcore_storage_is_dir("/sdcard/core5") && meshcore_storage_make_dirs(SNAPSHOT_DIR) &&
+                     meshcore_storage_write_atomic(SNAPSHOT_FILE, bmp, size);
+        heap_caps_free(bmp);
+        atomic_store(&cam.snapshot_ready, false);
+        ESP_LOGI(TAG, "QR: no code after %d s; %s (light %u/%u/%u)", SNAPSHOT_US / 1000000,
+                 saved ? "picture the decoder sees saved: core5/logs/qr_vue.bmp" : "picture not saved (microSD?)",
+                 cam.snapshot_look.low, cam.snapshot_look.mean, cam.snapshot_look.high);
     }
     char text[sizeof(cam.code)];
     bool waiting;

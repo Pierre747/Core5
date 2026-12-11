@@ -10,6 +10,7 @@
 #include "meshcore_form.h"
 #include "meshcore_map.h"
 #include "meshcore_mesh_settings.h"
+#include "meshcore_mesh_options.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_map_settings.h"
 #include "meshcore_wifi_settings.h"
@@ -39,6 +40,7 @@ typedef struct {
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
     meshcore_model_t *model; /* borrowed */
     bool compact, waiting, failed, renamed;
+    meshcore_mesh_options_t mesh_options; /* stage 2 sections (0.8.0) */
 } settings_t;
 
 static settings_t *state(lv_obj_t *settings) { return settings ? lv_obj_get_user_data(settings) : NULL; }
@@ -388,10 +390,10 @@ static const struct {
     meshcore_options_icon_t icon;
     uint32_t hue;
 } cats[CATS] = {
-    {"Profil et annonces", "nom du nœud, clé publique, annonce", "Profil", MESHCORE_OPTIONS_ICON_USER, VIOLET},
-    {"Radio LoRa", "fréquence, largeur, facteur, puissance", "Radio", MESHCORE_OPTIONS_ICON_TOWER, AMBER},
-    {"Contacts", "ajout automatique, nettoyage", "Contacts", MESHCORE_OPTIONS_ICON_USERS, VIOLET},
-    {"Notifications", "ne pas déranger", "Alertes", MESHCORE_OPTIONS_ICON_BELL, VIOLET},
+    {"Profil et annonces", "nom, clé publique, annonce automatique, position", "Profil", MESHCORE_OPTIONS_ICON_USER, VIOLET},
+    {"Radio LoRa", "réglages LoRa, identifiants de chemin, relevé radio", "Radio", MESHCORE_OPTIONS_ICON_TOWER, AMBER},
+    {"Contacts", "ajout automatique, favoris, nettoyage", "Contacts", MESHCORE_OPTIONS_ICON_USERS, VIOLET},
+    {"Notifications", "ne pas déranger, nouveaux contacts", "Alertes", MESHCORE_OPTIONS_ICON_BELL, VIOLET},
     {"Position et carte", "GPS, position fixe, fond de carte", "Position", MESHCORE_OPTIONS_ICON_PIN, CYAN},
     {"Wi-Fi", "réseaux, accès Internet", "Wi-Fi", MESHCORE_OPTIONS_ICON_WIFI, CYAN},
     {"Date et heure", "fuseau, heure automatique ou manuelle", "Heure", MESHCORE_OPTIONS_ICON_CLOCK, CYAN},
@@ -466,7 +468,16 @@ static void tile_text(const settings_t *s, unsigned int c, char *out, size_t siz
     switch (c) {
     case MESHCORE_OPTIONS_PROFILE: {
         const char *name = m ? meshcore_model_self_name(m) : "";
-        snprintf(out, size, "%s", name[0] ? name : "aucun module radio");
+        char every[32];
+        meshcore_mesh_options_advert_text(p->advert_every_min, every, sizeof(every));
+        static const char *const where[] = {"sans position", "position ~1 km", "position exacte"};
+        if (!name[0])
+            snprintf(out, size, "%s", "aucun module radio");
+        else if (p->advert_every_min == 0 && p->advert_position == MESHCORE_ADVERT_POSITION_NONE)
+            snprintf(out, size, "%s", name);
+        else
+            snprintf(out, size, "%s • annonce %s, %s", name, p->advert_every_min ? every : "à la main",
+                     where[(unsigned int)p->advert_position % 3U]);
         break;
     }
     case MESHCORE_OPTIONS_RADIO: {
@@ -658,8 +669,14 @@ static void back_clicked(lv_event_t *e) { show_page(lv_event_get_user_data(e), -
 static void tick(lv_timer_t *timer)
 {
     settings_t *s = lv_timer_get_user_data(timer);
-    if (s->frame != NULL && s->open < 0 && lv_obj_is_visible(s->landing))
+    if (s->frame == NULL)
+        return;
+    if (s->open < 0 && lv_obj_is_visible(s->landing))
         refresh_landing(s); /* the Wi-Fi link, the GPS... change on their own */
+    uint32_t now;
+    if (s->model == NULL || !meshcore_model_now(s->model, &now))
+        now = lv_tick_get();
+    meshcore_mesh_options_tick(&s->mesh_options, now); /* the radio survey, while shown */
 }
 
 static lv_obj_t *card(settings_t *s, lv_obj_t *parent, lv_event_cb_t clicked, lv_event_cb_t draw)
@@ -858,6 +875,11 @@ static bool build_parts(settings_t *s)
         meshcore_form_text(sec, "Plus de bannière à l’arrivée d’un message : ils t’attendent, non lus, dans Messages.",
                            true, 0x81758E, true, c) == NULL)
         return false;
+    /* MeshCore options (0.8.0): adverts, path identifiers, radio survey,
+     * new-contact alert. */
+    if (!meshcore_mesh_options_build(&s->mesh_options, col[MESHCORE_OPTIONS_PROFILE], col[MESHCORE_OPTIONS_RADIO],
+                                     col[MESHCORE_OPTIONS_NOTIFICATIONS], c))
+        return false;
     /* Position et carte: GPS first, then the map. */
     if ((s->map = meshcore_map_settings_create(col[MESHCORE_OPTIONS_POSITION], s->workspace)) == NULL ||
         (s->gps = meshcore_map_settings_gps(s->map, col[MESHCORE_OPTIONS_POSITION])) == NULL)
@@ -972,6 +994,7 @@ void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model)
     s->model = model;
     s->waiting = s->renamed = false;
     meshcore_mesh_settings_bind_model(s->mesh, model);
+    meshcore_mesh_options_bind_model(&s->mesh_options, model);
     meshcore_tools_settings_bind_model(s->tools, model);
     meshcore_settings_update(settings);
 }
@@ -1011,6 +1034,7 @@ void meshcore_settings_update(lv_obj_t *settings)
                  key[1], key[2], key[3], key[4], key[5], key[6], key[7]);
     set_text(s->key, t);
     lv_obj_set_state(s->dnd, LV_STATE_CHECKED, meshcore_device_prefs()->dnd);
+    meshcore_mesh_options_update(&s->mesh_options);
     refresh_sheet(s);
     if (s->open < 0) { /* the tiles: their states */
         refresh_landing(s);
@@ -1096,6 +1120,12 @@ lv_obj_t *meshcore_settings_part(lv_obj_t *settings, meshcore_settings_part_t pa
         return s->update;
     }
     return NULL;
+}
+
+const meshcore_mesh_options_t *meshcore_settings_mesh_options(lv_obj_t *settings)
+{
+    settings_t *s = state(settings);
+    return s ? &s->mesh_options : NULL;
 }
 
 lv_obj_t *meshcore_settings_map(lv_obj_t *settings)

@@ -38,6 +38,8 @@ void meshcore_contacts_bind_model(lv_obj_t *contacts, meshcore_model_t *model);
 void meshcore_contacts_update(lv_obj_t *contacts);
 /* Closes the advert menu and the QR card (e.g. when leaving the tab). */
 void meshcore_contacts_dismiss(lv_obj_t *contacts);
+/* Opens a node as a tap on its row would (conversation or node sheet). */
+bool meshcore_contacts_show_node(lv_obj_t *contacts, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
 
 typedef struct {
     size_t rows;            /* nodes listed */

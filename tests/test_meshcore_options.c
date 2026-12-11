@@ -32,6 +32,9 @@ static void test_prefs(void)
     CHECK(strcmp(meshcore_prefs_timezone(p.timezone)->id, "Europe/Paris") == 0 && meshcore_prefs_timezone_count() >= 8);
     CHECK(meshcore_prefs_timezone(99) == NULL);
     /* Steps. */
+    /* Automatic advert: off, 1, 3, 6, 12, 24 h. */
+    CHECK(meshcore_prefs_advert_step(0, 1) == 60 && meshcore_prefs_advert_step(1440, 1) == 1440 &&
+          meshcore_prefs_advert_step(60, -1) == 0 && meshcore_prefs_advert_step(200, 0) == 180);
     CHECK(meshcore_prefs_sleep_step(0, 1) == 30 && meshcore_prefs_sleep_step(600, 1) == 600 && meshcore_prefs_sleep_step(45, 0) == 30);
     CHECK(meshcore_prefs_lock_step(300, -1) == 60 && meshcore_prefs_lock_step(0, -1) == 0);
     char t[24];
@@ -51,10 +54,13 @@ static void test_prefs(void)
     p.bluetooth = true;
     p.volume = 30;
     p.dnd = true;
+    p.advert_every_min = 360;
+    p.advert_position = MESHCORE_ADVERT_POSITION_APPROX;
+    p.new_contact_alert = false;
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 16);
+    CHECK(meshcore_prefs_read(&q, text) == 19);
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(meshcore_prefs_write(&p, text, 20) == 0 && text[0] == '\0'); /* does not fit */
     /* Hostile or odd text: ignored line by line, values clamped. */

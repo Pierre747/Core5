@@ -10,6 +10,7 @@
 
 typedef struct {
     lv_obj_t *scrim, *card, *title, *facts, *answer, *status, *request, *request_label, *close;
+    lv_obj_t *favourite, *favourite_label; /* MeshCore favourite mark (0.8.0) */
     meshcore_model_t *model; /* borrowed */
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
     bool compact, waiting, failed;
@@ -169,6 +170,14 @@ static void fill(sheet_t *s)
     lv_label_set_text(s->answer, answer);
     lv_obj_set_hidden(s->answer, answer[0] == '\0');
     lv_obj_set_hidden(s->request, !asks(n->type));
+    /* Favourite: only a contact of the radio carries the mark. */
+    meshcore_action_state_t fav = meshcore_model_favourite_state(s->model);
+    bool fav_busy = fav == MESHCORE_ACTION_QUEUED || fav == MESHCORE_ACTION_RUNNING;
+    lv_label_set_text(s->favourite_label, n->favourite ? (s->compact ? "FAVORI −" : "RETIRER DES FAVORIS")
+                                                       : (s->compact ? "FAVORI +" : "AJOUTER AUX FAVORIS"));
+    lv_obj_set_state(s->favourite, LV_STATE_CHECKED, n->favourite);
+    lv_obj_set_state(s->favourite, LV_STATE_DISABLED, n->pending || fav_busy ||
+                                                         meshcore_model_link(s->model) != MESHCORE_LINK_CONNECTED);
     lv_label_set_text(s->request_label, n->type == MESHCORE_NODE_SENSOR ? (s->compact ? "MESURES" : "DEMANDER LES MESURES")
                                                                         : (s->compact ? "STATUT" : "DEMANDER LE STATUT"));
     lv_obj_set_state(s->request, LV_STATE_DISABLED, s->waiting);
@@ -185,6 +194,24 @@ static void request_clicked(lv_event_t *e)
     }
     s->waiting = true;
     set_status(s, "Demande envoyée, en attente de la réponse du nœud…", false);
+    fill(s);
+}
+
+static void favourite_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    const meshcore_node_t *n = s->model ? meshcore_model_find_node(s->model, s->key) : NULL;
+    if (n == NULL)
+        return;
+    if (!meshcore_model_request_favourite(s->model, s->key, !n->favourite)) {
+        set_status(s, n->pending ? "Ce nœud n'est pas dans les contacts de la radio : pas de favori possible."
+                                 : "Une modification est déjà en cours, réessaie dans un instant.",
+                   true);
+        return;
+    }
+    set_status(s, n->favourite ? "Retrait des favoris…" : "Ajout aux favoris : gardé par le nettoyage et quand la radio "
+                                                         "est pleine.",
+               false);
     fill(s);
 }
 
@@ -294,8 +321,18 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     lv_obj_set_style_margin_top(row, compact ? 2 : 6, 0);
     s->close = button(s, row, "FERMER", false, NULL, close_clicked);
     s->request = s->close ? button(s, row, "DEMANDER LE STATUT", true, &s->request_label, request_clicked) : NULL;
-    if (s->request == NULL)
+    /* The favourite mark on its own line, above the other buttons. */
+    lv_obj_t *fav_row = s->request ? lv_obj_create(s->card) : NULL;
+    s->favourite = fav_row ? button(s, fav_row, "AJOUTER AUX FAVORIS", false, &s->favourite_label, favourite_clicked)
+                           : NULL;
+    if (s->favourite == NULL)
         goto fail;
+    meshcore_ui_surface(fav_row);
+    lv_obj_set_size(fav_row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(fav_row, LV_FLEX_FLOW_ROW);
+    lv_obj_move_to_index(fav_row, lv_obj_get_index(row));
+    lv_obj_set_style_border_color(s->favourite, lv_color_hex(0xF5B142), LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(s->favourite, lv_color_hex(0xF5B142), LV_STATE_CHECKED);
     set_status(s, NULL, false);
     lv_obj_set_hidden(scrim, true);
     return scrim;
@@ -387,5 +424,6 @@ bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_
         snprintf(out->error, sizeof(out->error), "%s", lv_label_get_text(s->status));
     out->request = s->request;
     out->close = s->close;
+    out->favourite = s->favourite;
     return true;
 }

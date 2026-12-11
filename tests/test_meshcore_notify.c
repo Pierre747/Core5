@@ -99,6 +99,47 @@ int main(void)
     lv_obj_update_layout(notify);
     CHECK(lv_obj_get_height(notify) < 120);
 
+    /* New contact (0.8.0): a node heard for the first time. */
+    meshcore_notify_hide(notify);
+    meshcore_node_t relay = {.key = {0xC0, 1, 2, 3, 4, 5}, .name = "Relais Escassefort",
+                             .type = MESHCORE_NODE_REPEATER, .last_heard_ms = 120};
+    CHECK(meshcore_model_heard_node(&model, &relay) && meshcore_model_new_contact(&model, relay.key, 120));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && n.contact);
+    CHECK(strcmp(n.title, "Nouveau contact • Relais Escassefort") == 0 &&
+          strcmp(n.text, "Répéteur entendu pour la première fois") == 0);
+    /* A message replaces it; a new contact never covers a message. */
+    CHECK(meshcore_model_receive_message(&model, pub, "Bob", "Vu le relais ?", 1, 130));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && !n.contact && n.count == 1);
+    meshcore_node_t eve = {.key = {0xC1, 1, 2, 3, 4, 5}, .name = "Eve", .type = MESHCORE_NODE_CHAT,
+                           .last_heard_ms = 140, .pending = true};
+    CHECK(meshcore_model_heard_node(&model, &eve) && meshcore_model_new_contact(&model, eve.key, 140));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.contact);
+    /* Off, or Ne pas déranger: nothing. */
+    meshcore_notify_hide(notify);
+    prefs = *meshcore_device_prefs();
+    prefs.new_contact_alert = false;
+    meshcore_device_set_prefs(&prefs);
+    eve.key[0] = 0xC2;
+    CHECK(meshcore_model_heard_node(&model, &eve) && meshcore_model_new_contact(&model, eve.key, 150));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    prefs.new_contact_alert = true;
+    prefs.dnd = true;
+    meshcore_device_set_prefs(&prefs);
+    eve.key[0] = 0xC3;
+    CHECK(meshcore_model_heard_node(&model, &eve) && meshcore_model_new_contact(&model, eve.key, 160));
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    prefs.dnd = false;
+    meshcore_device_set_prefs(&prefs);
+    /* Tap: Contacts, on that node (a repeater: its sheet; a companion
+     * would open its conversation, as a tap on its row). */
+    eve.key[0] = 0xC4;
+    eve.type = MESHCORE_NODE_REPEATER;
+    CHECK(meshcore_model_heard_node(&model, &eve) && meshcore_model_new_contact(&model, eve.key, 170));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && n.contact && strstr(n.text, "pas encore") != NULL);
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_CONTACTS);
+
     /* Unbinding hides; deleting the navigation deletes the banner and its timer. */
     CHECK(meshcore_navigation_bind_model(nav, NULL));
     CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);

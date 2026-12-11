@@ -20,6 +20,7 @@ typedef struct {
     const char *name;
     int32_t lat, lon;
     uint32_t lastmod;
+    uint8_t flags; /* bit 0: favourite */
 } contact_t;
 
 typedef struct {
@@ -43,6 +44,11 @@ typedef struct {
     bool time_set;
     bool node_silent;   /* requests to nodes go out, nothing comes back */
     bool login_refused; /* nodes refuse the login */
+    uint8_t path_hash_mode;     /* CMD_SET_PATH_HASH_MODE */
+    int32_t advert_lat, advert_lon; /* CMD_SET_ADVERT_LATLON */
+    uint8_t loc_policy;         /* byte 3 of CMD_SET_OTHER_PARAMS */
+    bool old_firmware;          /* refuses the protocol 8+ commands */
+    uint8_t written[148];       /* last ADD_UPDATE_CONTACT record */
 } radio_t;
 
 static radio_t radio;
@@ -110,7 +116,7 @@ static size_t contact_bytes(uint8_t code, const contact_t *c, uint8_t *f)
     memcpy(f + i, c->key, 32);
     i += 32;
     f[i++] = c->type;
-    f[i++] = 0;    /* flags */
+    f[i++] = c->flags;
     f[i++] = 0xFF; /* out path length */
     i += 64;
     memcpy(f + i, c->name, strlen(c->name));
@@ -288,14 +294,65 @@ static void handle(const uint8_t *f, size_t n)
         if (radio.offline > 0)
             --radio.offline;
         return;
+    case 61: /* SET_PATH_HASH_MODE */
+        if (radio.old_firmware || n < 3 || f[1] != 0 || f[2] >= 3) {
+            err(radio.old_firmware ? 1 : 6);
+            return;
+        }
+        radio.path_hash_mode = f[2];
+        ok();
+        return;
+    case 14: /* SET_ADVERT_LATLON */
+        CHECK(n >= 9);
+        radio.advert_lat = (int32_t)get32(f + 1);
+        radio.advert_lon = (int32_t)get32(f + 5);
+        ok();
+        return;
+    case 30: { /* GET_CONTACT_BY_KEY */
+        for (size_t k = 0; n >= 33 && k < radio.contact_count; ++k)
+            if (memcmp(radio.contacts[k].key, f + 1, 32) == 0) {
+                uint8_t c[148];
+                reply(c, contact_bytes(3, &radio.contacts[k], c));
+                return;
+            }
+        err(2);
+        return;
+    }
+    case 56: /* GET_STATS */
+        if (radio.old_firmware || n < 2 || f[1] != 1) {
+            err(1);
+            return;
+        }
+        o[i++] = 24;
+        o[i++] = 1;
+        o[i++] = (uint8_t)(-118 & 0xFF), o[i++] = 0xFF; /* noise floor -118 dBm */
+        o[i++] = (uint8_t)(int8_t)-97;                 /* last RSSI */
+        o[i++] = (uint8_t)(int8_t)(-5 * 4 + 2);        /* last SNR -4.5 dB */
+        put32(o + i, 42);
+        i += 4;
+        put32(o + i, 610);
+        i += 4;
+        reply(o, i);
+        return;
+    case 9: /* ADD_UPDATE_CONTACT */
+        CHECK(n >= 1 + 32 + 3 + 64 + 32 + 4);
+        memcpy(radio.written, f, n < 148 ? n : 148);
+        for (size_t k = 0; k < radio.contact_count; ++k)
+            if (memcmp(radio.contacts[k].key, f + 1, 32) == 0)
+                radio.contacts[k].flags = f[34];
+        ok();
+        return;
+    case 38: /* SET_OTHER_PARAMS */
+        if (n >= 4)
+            radio.loc_policy = f[3];
+        ok();
+        return;
     case 7: /* SEND_SELF_ADVERT */
     case 8: /* SET_ADVERT_NAME */
-    case 9: /* ADD_UPDATE_CONTACT */
     case 11: /* SET_RADIO_PARAMS */
     case 12: /* SET_RADIO_TX_POWER */
     case 15: /* REMOVE_CONTACT */
     case 32: /* SET_CHANNEL */
-    case 38: /* SET_OTHER_PARAMS */
     case 55: /* SEND_CONTROL_DATA */
     case 58: /* SET_AUTOADD_CONFIG */
     case 3:  /* SEND_CHANNEL_TXT_MSG */
@@ -846,6 +903,95 @@ static void test_node_requests(void)
     CHECK(logged("request to 101112: answer received"));
 }
 
+/* Stage 2 options (0.8.0): path identifiers, advert position, favourites,
+ * radio survey, first-heard nodes. */
+static void test_stage2(void)
+{
+    setup_radio();
+    radio.contacts[0].flags = 0x01; /* the relay is a favourite already */
+    start(0);
+    /* Read at start-up: path mode (DEVICE_INFO), position and policy (SELF_INFO). */
+    uint8_t mode = 9;
+    CHECK(meshcore_model_path_hash_mode(&model, &mode) && mode == 0);
+    const meshcore_advert_location_t *loc = meshcore_model_advert_location(&model);
+    CHECK(loc != NULL && loc->share && loc->latitude_e6 == 44500000 && loc->longitude_e6 == 166000);
+    const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
+    const meshcore_node_t *bob = meshcore_model_find_node(&model, radio.contacts[1].key);
+    CHECK(relay != NULL && relay->favourite && bob != NULL && !bob->favourite);
+
+    /* Path identifiers on 3 bytes; a bad mode refused before sending. */
+    CHECK(!meshcore_model_request_path_hash_mode(&model, 3));
+    CHECK(meshcore_model_request_path_hash_mode(&model, 2));
+    run(100, 0);
+    CHECK(radio.path_hash_mode == 2 && meshcore_model_path_hash_state(&model) == MESHCORE_ACTION_IDLE);
+    CHECK(meshcore_model_path_hash_mode(&model, &mode) && mode == 2);
+
+    /* Position in adverts: the coordinates, then the policy. */
+    meshcore_advert_location_t want = {.share = true, .latitude_e6 = 44500000, .longitude_e6 = 170000};
+    CHECK(meshcore_model_request_advert_location(&model, &want));
+    run(100, 0);
+    CHECK(radio.advert_lat == 44500000 && radio.advert_lon == 170000 && radio.loc_policy == 1);
+    CHECK(radio.last_cmd[0] == 38 && radio.last_cmd[1] == 1 /* manual add kept */);
+    CHECK(meshcore_model_advert_location_state(&model) == MESHCORE_ACTION_IDLE &&
+          meshcore_model_advert_location(&model)->longitude_e6 == 170000);
+    /* None: the radio forgets the coordinates too. */
+    want.share = false;
+    CHECK(meshcore_model_request_advert_location(&model, &want));
+    run(100, 0);
+    CHECK(radio.advert_lat == 0 && radio.advert_lon == 0 && radio.loc_policy == 0);
+    CHECK(!meshcore_model_advert_location(&model)->share);
+    meshcore_advert_location_t bad = {.share = true, .latitude_e6 = 91000000, .longitude_e6 = 0};
+    CHECK(!meshcore_model_request_advert_location(&model, &bad));
+
+    /* Favourite: the record read back, written with only the flag changed. */
+    CHECK(meshcore_model_request_favourite(&model, radio.contacts[1].key, true));
+    run(100, 0);
+    CHECK(radio.commands[30] == 1 && radio.contacts[1].flags == 0x01);
+    CHECK(radio.written[35] == 0xFF && get32(radio.written + 1 + 32 + 3 + 64 + 32 + 12) == radio.contacts[1].lastmod);
+    CHECK(meshcore_model_favourite_state(&model) == MESHCORE_ACTION_IDLE &&
+          meshcore_model_find_node(&model, radio.contacts[1].key)->favourite);
+    /* The clean-up of inactive contacts spares favourites: the relay (a
+     * favourite, no conversation) counts once it is no longer one. */
+    size_t spared = meshcore_model_purge_count(&model, 1000U, clock_ms);
+    CHECK(meshcore_model_request_favourite(&model, radio.contacts[0].key, false));
+    run(100, 0);
+    CHECK(radio.contacts[0].flags == 0 && !meshcore_model_find_node(&model, radio.contacts[0].key)->favourite);
+    CHECK(meshcore_model_purge_count(&model, 1000U, clock_ms) == spared + 1);
+    /* Unknown to the radio: failed, nothing written. */
+    uint8_t stranger[6] = {0xEE, 1, 2, 3, 4, 5};
+    CHECK(!meshcore_model_request_favourite(&model, stranger, true));
+
+    /* Radio survey. */
+    CHECK(meshcore_model_radio_stats(&model) == NULL && meshcore_model_request_radio_stats(&model));
+    run(100, 0);
+    const meshcore_radio_stats_t *st = meshcore_model_radio_stats(&model);
+    CHECK(st != NULL && st->noise_floor_dbm == -118 && st->last_rssi_dbm == -97 && st->last_snr_quarter_db == -18 &&
+          st->tx_air_s == 42 && st->rx_air_s == 610);
+
+    /* A node heard for the first time: counted once. */
+    CHECK(meshcore_model_new_contact_count(&model) == 0);
+    contact_t newcomer = {{0}, 2, "Relais Escassefort", 44550000, 300000, radio.time, 0};
+    for (int k = 0; k < 32; ++k)
+        newcomer.key[k] = (uint8_t)(0xC0 + k);
+    uint8_t push[148];
+    reply(push, contact_bytes(0x8A, &newcomer, push));
+    run(50, 0);
+    CHECK(meshcore_model_new_contact_count(&model) == 1 &&
+          memcmp(meshcore_model_last_new_contact(&model), newcomer.key, 6) == 0);
+    reply(push, contact_bytes(0x8A, &newcomer, push)); /* heard again: not new */
+    run(50, 0);
+    CHECK(meshcore_model_new_contact_count(&model) == 1);
+
+    /* Older firmware: refused, said so, the rest goes on. */
+    radio.old_firmware = true;
+    CHECK(meshcore_model_request_path_hash_mode(&model, 1) && meshcore_model_request_radio_stats(&model));
+    run(200, 0);
+    CHECK(meshcore_model_path_hash_state(&model) == MESHCORE_ACTION_FAILED);
+    CHECK(meshcore_model_radio_stats_state(&model) == MESHCORE_ACTION_FAILED && meshcore_model_radio_stats(&model) != NULL);
+    CHECK(logged("path identifier size refused"));
+
+}
+
 int main(void)
 {
     test_clean_text();
@@ -854,6 +1000,7 @@ int main(void)
     test_startup(7);
     test_actions();
     test_node_requests();
+    test_stage2();
     test_no_radio();
     test_lost_after_ready();
     test_garbage();

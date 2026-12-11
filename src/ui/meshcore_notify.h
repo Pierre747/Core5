@@ -5,7 +5,10 @@
  * and the start of the text, for MESHCORE_NOTIFY_SHOW_MS. Tapping it opens
  * the conversation. Nothing is shown for messages already there when the
  * model is bound (history, start-up), nor for a conversation the user is
- * reading. No animation (Tab5). UI thread. */
+ * reading. No animation (Tab5). UI thread.
+ * Since 0.8.0 also "new contact": a node heard for the first time
+ * (Options > Notifications > Alerte nouveau contact); tapping it opens the
+ * node. Neither banner shows with Ne pas déranger. */
 #include "lvgl/lvgl.h"
 #include "app/meshcore_model.h"
 #include <stdbool.h>
@@ -19,6 +22,8 @@ typedef struct {
     /* True while this conversation is on screen: no banner for it. May be NULL. */
     bool (*reading)(void *user, size_t conversation);
     void *user;
+    /* Opens a node (tap on a new-contact banner). May be NULL. */
+    void (*open_node)(void *user, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
 } meshcore_notify_ops_t;
 
 /* The banner lives on layer (normally lv_display_get_layer_top()); hidden at
@@ -33,6 +38,7 @@ void meshcore_notify_hide(lv_obj_t *notify);
 
 typedef struct {
     bool visible;
+    bool contact;          /* a new-contact banner (else messages) */
     size_t conversation;   /* of the newest message shown */
     unsigned int count;    /* messages announced by this banner */
     char title[96], text[192];

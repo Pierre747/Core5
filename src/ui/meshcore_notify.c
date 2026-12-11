@@ -13,6 +13,9 @@ typedef struct {
     size_t conversation;
     unsigned int count;
     bool mixed;            /* the banner covers several conversations */
+    uint32_t contacts_seen; /* new-contact count already announced or seen */
+    bool contact;          /* the banner shows a new contact */
+    uint8_t node[MESHCORE_MODEL_KEY_PREFIX];
 } notify_t;
 
 static notify_t *state(lv_obj_t *notify) { return notify ? lv_obj_get_user_data(notify) : NULL; }
@@ -24,6 +27,7 @@ static void hide(notify_t *n)
     n->hide_timer = NULL;
     n->count = 0;
     n->mixed = false;
+    n->contact = false;
     lv_obj_set_hidden(n->banner, true);
 }
 
@@ -38,9 +42,16 @@ static void clicked(lv_event_t *e)
 {
     notify_t *n = lv_event_get_user_data(e);
     size_t conversation = n->conversation;
+    bool contact = n->contact;
+    uint8_t node[MESHCORE_MODEL_KEY_PREFIX];
+    memcpy(node, n->node, sizeof(node));
     hide(n);
-    if (n->ops.open != NULL)
+    if (contact) {
+        if (n->ops.open_node != NULL)
+            n->ops.open_node(n->ops.user, node);
+    } else if (n->ops.open != NULL) {
         n->ops.open(n->ops.user, conversation);
+    }
 }
 
 static void deleted(lv_event_t *e)
@@ -136,6 +147,7 @@ void meshcore_notify_bind_model(lv_obj_t *notify, const meshcore_model_t *model)
         return;
     n->model = model;
     n->last_id = model != NULL ? newest_received(model) : 0;
+    n->contacts_seen = meshcore_model_new_contact_count(model);
     hide(n);
 }
 
@@ -146,11 +158,63 @@ void meshcore_notify_hide(lv_obj_t *notify)
         hide(n);
 }
 
+static void show(notify_t *n)
+{
+    lv_obj_set_hidden(n->banner, false);
+    lv_obj_move_foreground(n->banner);
+    if (n->hide_timer != NULL)
+        lv_timer_reset(n->hide_timer);
+    else {
+        n->hide_timer = lv_timer_create(hide_due, MESHCORE_NOTIFY_SHOW_MS, n);
+        if (n->hide_timer != NULL)
+            lv_timer_set_repeat_count(n->hide_timer, 1);
+    }
+}
+
+static const char *kind_text(meshcore_node_type_t t)
+{
+    switch (t) {
+    case MESHCORE_NODE_CHAT: return "Compagnon";
+    case MESHCORE_NODE_REPEATER: return "Répéteur";
+    case MESHCORE_NODE_ROOM: return "Room";
+    case MESHCORE_NODE_SENSOR: return "Capteur";
+    default: return "Nœud";
+    }
+}
+
+/* A node heard for the first time (0.8.0). Messages win: a message banner
+ * on screen is not replaced. */
+static void new_contact(notify_t *n)
+{
+    uint32_t count = meshcore_model_new_contact_count(n->model);
+    if (count < n->contacts_seen) /* data cleared: start again from here */
+        n->contacts_seen = count;
+    if (count == n->contacts_seen)
+        return;
+    n->contacts_seen = count;
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    const uint8_t *key = meshcore_model_last_new_contact(n->model);
+    const meshcore_node_t *node = key ? meshcore_model_find_node(n->model, key) : NULL;
+    if (!p->new_contact_alert || p->dnd || node == NULL || (!lv_obj_is_hidden(n->banner) && !n->contact))
+        return;
+    char title[96], text[96];
+    snprintf(title, sizeof(title), "Nouveau contact • %s", node->name[0] ? node->name : "sans nom");
+    snprintf(text, sizeof(text), "%s entendu pour la première fois%s", kind_text(node->type),
+             node->pending ? " (pas encore dans les contacts de la radio)" : "");
+    lv_label_set_text(n->title, title);
+    lv_label_set_text(n->text, text);
+    n->contact = true;
+    n->count = 0;
+    memcpy(n->node, node->key, sizeof(n->node));
+    show(n);
+}
+
 void meshcore_notify_update(lv_obj_t *notify)
 {
     notify_t *n = state(notify);
     if (n == NULL || n->model == NULL)
         return;
+    new_contact(n);
     const meshcore_model_t *model = n->model;
     uint32_t newest = newest_received(model);
     if (newest < n->last_id) /* data cleared or reloaded: start again from here */
@@ -188,7 +252,7 @@ void meshcore_notify_update(lv_obj_t *notify)
     if (meshcore_device_prefs()->dnd)
         return; /* Ne pas déranger: the messages wait in Messages, unread */
     /* Messages still on a banner shown for the same place add up. */
-    bool same = !lv_obj_is_hidden(n->banner);
+    bool same = !lv_obj_is_hidden(n->banner) && !n->contact;
     unsigned int total = fresh + (same ? n->count : 0);
     bool together = one_place && !(same && (n->mixed || n->conversation != where));
     const meshcore_conversation_t *conv = meshcore_model_conversation(model, where);
@@ -211,15 +275,8 @@ void meshcore_notify_update(lv_obj_t *notify)
     n->conversation = where;
     n->count = total;
     n->mixed = !together;
-    lv_obj_set_hidden(n->banner, false);
-    lv_obj_move_foreground(n->banner);
-    if (n->hide_timer != NULL)
-        lv_timer_reset(n->hide_timer);
-    else {
-        n->hide_timer = lv_timer_create(hide_due, MESHCORE_NOTIFY_SHOW_MS, n);
-        if (n->hide_timer != NULL)
-            lv_timer_set_repeat_count(n->hide_timer, 1);
-    }
+    n->contact = false;
+    show(n);
 }
 
 bool meshcore_notify_snapshot(lv_obj_t *notify, meshcore_notify_snapshot_t *out)
@@ -229,6 +286,7 @@ bool meshcore_notify_snapshot(lv_obj_t *notify, meshcore_notify_snapshot_t *out)
         return false;
     memset(out, 0, sizeof(*out));
     out->visible = !lv_obj_is_hidden(n->banner);
+    out->contact = n->contact;
     out->conversation = n->conversation;
     out->count = n->count;
     snprintf(out->title, sizeof(out->title), "%s", lv_label_get_text(n->title));

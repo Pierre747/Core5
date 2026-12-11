@@ -22,8 +22,10 @@
 #define CMD_SYNC_NEXT_MESSAGE 10
 #define CMD_SET_RADIO_PARAMS 11
 #define CMD_SET_RADIO_TX_POWER 12
+#define CMD_SET_ADVERT_LATLON 14
 #define CMD_REMOVE_CONTACT 15
 #define CMD_DEVICE_QUERY 22
+#define CMD_GET_CONTACT_BY_KEY 30
 #define CMD_GET_CHANNEL 31
 #define CMD_SEND_LOGIN 26
 #define CMD_SEND_STATUS_REQ 27
@@ -31,8 +33,11 @@
 #define CMD_SET_OTHER_PARAMS 38
 #define CMD_SEND_TELEMETRY_REQ 39
 #define CMD_SEND_CONTROL_DATA 55
+#define CMD_GET_STATS 56
+#define STATS_TYPE_RADIO 1
 #define CMD_SET_AUTOADD_CONFIG 58
 #define CMD_GET_AUTOADD_CONFIG 59
+#define CMD_SET_PATH_HASH_MODE 61
 
 /* Replies and pushes (radio -> app). */
 #define RESP_OK 0
@@ -50,6 +55,7 @@
 #define RESP_CONTACT_MSG_V3 16
 #define RESP_CHANNEL_MSG_V3 17
 #define RESP_CHANNEL_INFO 18
+#define RESP_STATS 24
 #define RESP_AUTOADD_CONFIG 25
 #define PUSH_ADVERT 0x80
 #define PUSH_SEND_CONFIRMED 0x82
@@ -102,6 +108,12 @@ enum {
     KIND_REMOVE,
     KIND_PURGE,
     KIND_CLOCK,
+    KIND_PATH_HASH,  /* CMD_SET_PATH_HASH_MODE */
+    KIND_LATLON,     /* CMD_SET_ADVERT_LATLON, then KIND_LOC_POLICY */
+    KIND_LOC_POLICY, /* CMD_SET_OTHER_PARAMS with the advert location policy */
+    KIND_FAV_READ,   /* CMD_GET_CONTACT_BY_KEY, then KIND_FAV_WRITE */
+    KIND_FAV_WRITE,  /* CMD_ADD_UPDATE_CONTACT, the record as read, flag changed */
+    KIND_STATS,      /* CMD_GET_STATS, radio */
     KIND_LOGIN,  /* CMD_SEND_LOGIN: RESP_SENT, then PUSH_LOGIN_SUCCESS / FAIL */
     KIND_REQUEST /* CMD_SEND_STATUS_REQ / TELEMETRY_REQ: RESP_SENT, then the answer push */
 };
@@ -432,6 +444,12 @@ static void lose(meshcore_companion_t *c, const char *why)
     case KIND_POWER: meshcore_model_radio_result(m, false); break;
     case KIND_REMOVE: meshcore_model_remove_result(m, false); break;
     case KIND_PURGE: meshcore_model_purge_result(m, false); break;
+    case KIND_PATH_HASH: meshcore_model_path_hash_result(m, false); break;
+    case KIND_LATLON:
+    case KIND_LOC_POLICY: meshcore_model_advert_location_result(m, false); break;
+    case KIND_FAV_READ:
+    case KIND_FAV_WRITE: meshcore_model_favourite_result(m, false); break;
+    case KIND_STATS: meshcore_model_radio_stats_result(m, NULL); break;
     default: break;
     }
     if (c->discovery_running || kind == KIND_DISCOVERY) {
@@ -477,7 +495,7 @@ static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         return;
     const uint8_t *key = f + 1;
     size_t i = 1 + PUB_KEY;
-    uint8_t type = f[i];
+    uint8_t type = f[i], flags = f[i + 1];
     i += 3 + PATH_MAX_BYTES;
     meshcore_node_t node;
     memset(&node, 0, sizeof(node));
@@ -489,6 +507,7 @@ static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     i += 8;
     uint32_t lastmod = le32(f + i);
     node.type = node_type(type);
+    node.favourite = (flags & 0x01U) != 0; /* MeshCore's favourite bit */
     node.last_heard_ms = f[0] == PUSH_NEW_ADVERT ? c->now_ms : heard_ms(c, lastmod);
     if ((lat != 0 || lon != 0) && lat >= -90000000L && lat <= 90000000L && lon >= -180000000L &&
         lon <= 180000000L) {
@@ -497,8 +516,12 @@ static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         node.longitude_e6 = lon;
     }
     remember_key(c, key);
+    /* First time heard (PUSH_CODE_NEW_ADVERT): known to nobody yet. */
+    bool fresh = f[0] == PUSH_NEW_ADVERT && meshcore_model_find_node(c->model, node.key) == NULL;
     if (meshcore_model_heard_node(c->model, &node) && f[0] == RESP_CONTACT)
         ++c->info.contacts_kept;
+    if (fresh)
+        meshcore_model_new_contact(c->model, node.key, c->now_ms);
 }
 
 static size_t find_channel(const meshcore_model_t *m, uint8_t slot)
@@ -662,6 +685,8 @@ static void startup_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
             meshcore_companion_clean_text(f + 20, 40, c->info.manufacturer, sizeof(c->info.manufacturer) - 1U);
         if (n >= 60U + 20U)
             meshcore_companion_clean_text(f + 60, 20, c->info.firmware, sizeof(c->info.firmware) - 1U);
+        if (n >= 82U && f[81] < MESHCORE_PATH_HASH_MODES) /* protocol 10+: repeat (80), path hash mode (81) */
+            meshcore_model_set_path_hash_mode(c->model, f[81]);
         logf_(c, "MeshCore: radio found: %s, firmware %s (%s, protocol %u), up to %u contacts and %u channels",
               c->info.manufacturer[0] ? c->info.manufacturer : "?", c->info.firmware[0] ? c->info.firmware : "?",
               c->info.build_date, (unsigned)c->info.firmware_code, c->info.max_contacts, c->info.max_channels);
@@ -674,9 +699,13 @@ static void startup_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
             break;
         size_t i = 4;
         meshcore_model_set_self_key(c->model, f + i);
+        meshcore_advert_location_t where = {
+            .latitude_e6 = (int32_t)le32(f + i + PUB_KEY), .longitude_e6 = (int32_t)le32(f + i + PUB_KEY + 4U)};
         i += PUB_KEY + 8U;
         c->multi_acks = f[i];
         c->advert_loc_policy = f[i + 1];
+        where.share = c->advert_loc_policy != 0;
+        meshcore_model_set_advert_location(c->model, &where); /* refused if out of range */
         c->telemetry_modes = f[i + 2];
         c->manual_add = f[i + 3];
         i += 4;
@@ -1039,6 +1068,60 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
     case KIND_POWER:
         meshcore_model_radio_result(m, ok);
         break;
+    case KIND_PATH_HASH:
+        if (!ok)
+            logf_(c, "MeshCore: path identifier size refused by the radio (firmware before 1.14?)");
+        meshcore_model_path_hash_result(m, ok);
+        break;
+    case KIND_LATLON:
+        if (ok) { /* then the policy: the position goes in adverts, or not */
+            c->advert_loc_policy = c->location_request.share ? 1U : 0U;
+            uint8_t p[5] = {CMD_SET_OTHER_PARAMS, c->manual_add, c->telemetry_modes, c->advert_loc_policy,
+                            c->multi_acks};
+            if (send(c, p, sizeof(p), KIND_LOC_POLICY))
+                return;
+        }
+        logf_(c, "MeshCore: advert position refused by the radio");
+        meshcore_model_advert_location_result(m, false);
+        break;
+    case KIND_LOC_POLICY:
+        meshcore_model_advert_location_result(m, ok);
+        break;
+    case KIND_FAV_READ:
+        /* RESP_CONTACT and CMD_ADD_UPDATE_CONTACT share the record layout:
+         * written back as read (path, position, last advert, lastmod), only
+         * the favourite bit changed. */
+        if (code == RESP_CONTACT && n >= CONTACT_FRAME) {
+            uint8_t w[CONTACT_FRAME];
+            memcpy(w, f, CONTACT_FRAME);
+            w[0] = CMD_ADD_UPDATE_CONTACT;
+            if (c->favourite_on)
+                w[1 + PUB_KEY + 1] |= 0x01U;
+            else
+                w[1 + PUB_KEY + 1] &= (uint8_t)~0x01U;
+            if (send(c, w, sizeof(w), KIND_FAV_WRITE))
+                return;
+        }
+        meshcore_model_favourite_result(m, false);
+        break;
+    case KIND_FAV_WRITE:
+        meshcore_model_favourite_result(m, ok);
+        break;
+    case KIND_STATS:
+        if (code == RESP_STATS && n >= 14 && f[1] == STATS_TYPE_RADIO) {
+            meshcore_radio_stats_t st = {
+                .noise_floor_dbm = (int16_t)((uint16_t)f[2] | ((uint16_t)f[3] << 8)),
+                .last_rssi_dbm = (int8_t)f[4],
+                .last_snr_quarter_db = (int8_t)f[5],
+                .tx_air_s = le32(f + 6),
+                .rx_air_s = le32(f + 10),
+                .time_ms = c->now_ms,
+            };
+            meshcore_model_radio_stats_result(m, &st);
+        } else {
+            meshcore_model_radio_stats_result(m, NULL);
+        }
+        break;
     case KIND_AUTOADD:
     case KIND_OTHER_PARAMS:
         if (!ok)
@@ -1369,6 +1452,42 @@ static void take_action(meshcore_companion_t *c)
         }
         uint8_t f[3] = {CMD_SET_AUTOADD_CONFIG, autoadd.config, autoadd.max_hops};
         send(c, f, sizeof(f), KIND_AUTOADD);
+        return;
+    }
+    uint8_t mode;
+    if (meshcore_model_take_path_hash_mode(m, &mode)) {
+        uint8_t f[3] = {CMD_SET_PATH_HASH_MODE, 0, mode};
+        if (!send(c, f, sizeof(f), KIND_PATH_HASH))
+            meshcore_model_path_hash_result(m, false);
+        return;
+    }
+    if (meshcore_model_take_advert_location(m, &c->location_request)) {
+        uint8_t f[9];
+        f[0] = CMD_SET_ADVERT_LATLON;
+        put32(f + 1, (uint32_t)c->location_request.latitude_e6);
+        put32(f + 5, (uint32_t)c->location_request.longitude_e6);
+        if (!send(c, f, sizeof(f), KIND_LATLON))
+            meshcore_model_advert_location_result(m, false);
+        return;
+    }
+    uint8_t fav_key[MESHCORE_MODEL_KEY_PREFIX];
+    if (meshcore_model_take_favourite(m, fav_key, &c->favourite_on)) {
+        const uint8_t *full = full_key(c, fav_key);
+        uint8_t f[1 + PUB_KEY];
+        f[0] = CMD_GET_CONTACT_BY_KEY;
+        bool sent = false;
+        if (full != NULL) { /* the record as the radio has it, first */
+            memcpy(f + 1, full, PUB_KEY);
+            sent = send(c, f, sizeof(f), KIND_FAV_READ);
+        }
+        if (!sent)
+            meshcore_model_favourite_result(m, false);
+        return;
+    }
+    if (meshcore_model_take_radio_stats(m)) {
+        uint8_t f[2] = {CMD_GET_STATS, STATS_TYPE_RADIO};
+        if (!send(c, f, sizeof(f), KIND_STATS))
+            meshcore_model_radio_stats_result(m, NULL);
         return;
     }
     meshcore_conversation_type_t rtype;

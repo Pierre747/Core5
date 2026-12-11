@@ -103,9 +103,18 @@ static bool clock_time(const char *s, uint8_t *h, uint8_t *m, uint8_t *sec)
     return true;
 }
 
+static const char *const talkers[] = {"GP", "GN", "GL", "GA", "GB", "BD", "GQ", "GI"};
+
+static int talker_index(const char *t)
+{
+    for (size_t i = 0; i < sizeof(talkers) / sizeof(talkers[0]); ++i)
+        if (t[0] == talkers[i][0] && t[1] == talkers[i][1])
+            return (int)i;
+    return -1;
+}
+
 static bool is_talker(const char *t)
 {
-    static const char *const talkers[] = {"GP", "GN", "GL", "GA", "GB", "BD", "GQ", "GI"};
     for (size_t i = 0; i < sizeof(talkers) / sizeof(talkers[0]); ++i)
         if (t[0] == talkers[i][0] && t[1] == talkers[i][1])
             return true;
@@ -176,6 +185,33 @@ static bool gga(meshcore_nmea_fix_t *fix, char **f, int n)
     return true;
 }
 
+/* $xxGSV,messages,number,in view,(prn,elevation,azimuth,snr)x0..4[,signal] */
+static bool gsv(meshcore_nmea_fix_t *fix, const char *type, char **f, int n)
+{
+    double total, number_of, index;
+    if (n < 4 || !number(f[1], &total) || !number(f[2], &index) || !number(f[3], &number_of) || total < 1.0 ||
+        total > 9.0 || index < 1.0 || index > total || number_of < 0.0 || number_of > 99.0)
+        return false;
+    int t = talker_index(type);
+    if (t >= 0 && index == 1.0) /* the count is in every message: taken once per cycle */
+        fix->in_view[t] = (uint8_t)number_of;
+    return true;
+}
+
+unsigned int meshcore_nmea_in_view(const meshcore_nmea_fix_t *fix)
+{
+    if (fix == NULL)
+        return 0;
+    unsigned int sum = 0;
+    for (size_t i = 0; i < sizeof(fix->in_view); ++i)
+        if (i != 4 && i != 5 && i != 1) /* GB/BD apart; GN is a mix of the others */
+            sum += fix->in_view[i];
+    sum += fix->in_view[4] > fix->in_view[5] ? fix->in_view[4] : fix->in_view[5];
+    if (sum == 0)
+        sum = fix->in_view[1]; /* a receiver that only says GN */
+    return sum;
+}
+
 bool meshcore_nmea_sentence(meshcore_nmea_t *nmea, const char *sentence)
 {
     if (nmea == NULL)
@@ -232,8 +268,10 @@ bool meshcore_nmea_sentence(meshcore_nmea_t *nmea, const char *sentence)
             done = rmc(&next, fields, n);
         else if (strcmp(type + 2, "GGA") == 0)
             done = gga(&next, fields, n);
+        else if (strcmp(type + 2, "GSV") == 0)
+            done = gsv(&next, type, fields, n);
         else
-            done = true; /* GSV, GSA, VTG, TXT...: checked, nothing to take */
+            done = true; /* GSA, VTG, TXT...: checked, nothing to take */
         if (done)
             nmea->fix = next;
     }

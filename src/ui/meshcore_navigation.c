@@ -5,7 +5,9 @@
 #include "meshcore_messages.h"
 #include "meshcore_notify.h"
 #include "meshcore_contacts.h"
+#include "meshcore_device.h"
 #include "meshcore_motion.h"
+#include "app/meshcore_mesh_auto.h"
 #include "meshcore_settings.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
@@ -25,6 +27,8 @@ typedef struct {
     uint32_t defer_ms;         /* 0: refresh on every model change; else at most this often */
     lv_timer_t *refresh;       /* pending deferred refresh */
     lv_obj_t *notify;          /* new message banner, on the display's top layer */
+    lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
+    meshcore_mesh_auto_t mesh_auto;
 } navigation_t;
 static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
 static void bubble_presses(lv_obj_t *object)
@@ -183,6 +187,15 @@ static void notify_open(void *user, size_t conversation)
     meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES);
     meshcore_messages_open(s->messages, conversation);
 }
+static void notify_node(void *user, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    lv_obj_t *nav = user;
+    navigation_t *s = lv_obj_get_user_data(nav);
+    if (s == NULL || s->contacts == NULL)
+        return;
+    meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS);
+    meshcore_contacts_show_node(s->contacts, key);
+}
 /* The banner can go first (its layer is deleted with the display). */
 static void notify_deleted(lv_event_t *e)
 {
@@ -219,6 +232,29 @@ static void page_deleted(lv_event_t *e)
                 s->map = NULL;
         }
 }
+/* Automatic MeshCore actions: the position in adverts (Options > Profil),
+ * from the GPS fix or the fixed position (a point touched on the map is
+ * not "where I am"), and the automatic advert. */
+static void mesh_tick(lv_timer_t *t)
+{
+    navigation_t *s = lv_obj_get_user_data(lv_timer_get_user_data(t));
+    if (s == NULL || s->model == NULL)
+        return;
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    meshcore_mesh_auto_input_t in = {.advert_every_min = p->advert_every_min, .position = p->advert_position};
+    meshcore_map_position_t where;
+    meshcore_map_position(&where);
+    if (where.source == MESHCORE_MAP_POSITION_GPS || where.source == MESHCORE_MAP_POSITION_FIXED) {
+        in.has_point = true;
+        in.latitude_e6 = (int32_t)(where.point.latitude * 1e6 + (where.point.latitude >= 0 ? 0.5 : -0.5));
+        in.longitude_e6 = (int32_t)(where.point.longitude * 1e6 + (where.point.longitude >= 0 ? 0.5 : -0.5));
+    }
+    uint32_t now;
+    if (!meshcore_model_now(s->model, &now))
+        now = lv_tick_get();
+    meshcore_mesh_auto_step(&s->mesh_auto, s->model, &in, now);
+}
+
 static void nav_event(lv_event_t *e)
 {
     lv_obj_t *nav = lv_event_get_current_target(e);
@@ -233,6 +269,8 @@ static void nav_event(lv_event_t *e)
             meshcore_model_unsubscribe(s->model, model_changed, nav);
         if (s->refresh != NULL)
             lv_timer_delete(s->refresh);
+        if (s->mesh_timer != NULL)
+            lv_timer_delete(s->mesh_timer);
         if (s->notify != NULL) {
             lv_obj_t *notify = s->notify;
             s->notify = NULL;
@@ -441,8 +479,12 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         if (!meshcore_chrome_style_button(button, i))
             goto fail;
     }
+    meshcore_mesh_auto_init(&s->mesh_auto);
+    if ((s->mesh_timer = lv_timer_create(mesh_tick, MESHCORE_NAVIGATION_MESH_MS, nav)) == NULL)
+        goto fail;
     {
-        const meshcore_notify_ops_t ops = {notify_open, notify_reading, nav};
+        const meshcore_notify_ops_t ops = {
+            .open = notify_open, .reading = notify_reading, .user = nav, .open_node = notify_node};
         lv_display_t *display = lv_obj_get_display(nav);
         s->notify = display ? meshcore_notify_create(lv_display_get_layer_top(display), &ops) : NULL;
         if (!s->notify || lv_obj_add_event_cb(s->notify, notify_deleted, LV_EVENT_DELETE, nav) == NULL)

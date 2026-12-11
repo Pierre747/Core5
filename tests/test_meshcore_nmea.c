@@ -89,11 +89,20 @@ static void test_rmc_gga(void)
     /* A bad date: no time, the position still good. */
     CHECK(meshcore_nmea_sentence(&n, sentence("GPRMC,250000,A,4430.0000,N,00000.0000,E,0,0,320126,,,A", true)));
     CHECK(n.fix.valid && !n.fix.has_time && meshcore_nmea_epoch(&n.fix) == -1);
-    /* Other sentences: checked, accepted, nothing taken. */
+    /* GSV: satellites in view, per system, summed (0.8.0); other sentences
+     * checked, accepted, nothing taken. */
     unsigned int s = n.sentences;
+    CHECK(meshcore_nmea_in_view(&n.fix) == 0);
     CHECK(meshcore_nmea_sentence(&n, sentence("GPGSV,3,1,11,10,63,137,17,07,61,098,15,05,59,290,20,08,54,157,30", true)));
+    CHECK(meshcore_nmea_sentence(&n, sentence("GPGSV,3,2,11,13,40,050,,15,10,300,,18,05,020,,20,03,180,", true)));
+    CHECK(meshcore_nmea_sentence(&n, sentence("GLGSV,2,1,07,65,40,050,22,66,60,100,25,72,10,300,,81,05,020,", true)));
+    CHECK(meshcore_nmea_sentence(&n, sentence("GBGSV,1,1,04,01,40,050,22,02,60,100,25,03,10,300,,04,05,020,", true)));
+    CHECK(meshcore_nmea_sentence(&n, sentence("BDGSV,1,1,03,01,40,050,22,02,60,100,25,03,10,300,", true)));
+    CHECK(meshcore_nmea_in_view(&n.fix) == 11 + 7 + 4);
+    CHECK(!meshcore_nmea_sentence(&n, sentence("GPGSV,0,1,11", true))); /* no messages: refused */
+    CHECK(!meshcore_nmea_sentence(&n, sentence("GPGSV,2,3,11", true))); /* message past the count */
     CHECK(meshcore_nmea_sentence(&n, sentence("GPTXT,01,01,02,ANTSTATUS=OK", true)));
-    CHECK(n.sentences == s + 2);
+    CHECK(n.sentences == s + 6);
 }
 
 static void test_stream(void)

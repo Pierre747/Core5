@@ -94,6 +94,16 @@ int main(void)
     memset(img, 220, W * H);
     CHECK(!meshcore_qr_reader_decode(&r, text, sizeof(text)));
     CHECK(r.look.located == 0 && r.look.error == 0 && r.look.low == 220 && r.look.mean == 220 && r.look.high == 220);
+    /* What the decoder sees, as a BMP (0.8.0). */
+    static uint8_t bmp[14 + 40 + 1024 + 8 * 3];
+    const uint8_t pic[6 * 3] = {0, 50, 100, 150, 200, 250, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    CHECK(meshcore_qr_bmp_size(6, 3) == sizeof(bmp) && meshcore_qr_bmp_size(0, 3) == 0);
+    CHECK(meshcore_qr_grey_bmp(pic, 6, 3, bmp, sizeof(bmp) - 1) == 0); /* does not fit */
+    CHECK(meshcore_qr_grey_bmp(pic, 6, 3, bmp, sizeof(bmp)) == sizeof(bmp));
+    CHECK(bmp[0] == 'B' && bmp[1] == 'M' && bmp[18] == 6 && bmp[22] == 3 && bmp[28] == 8);
+    CHECK(bmp[54 + 4 * 200] == 200 && bmp[54 + 4 * 200 + 2] == 200);
+    const uint8_t *last = bmp + 1078; /* bottom row first: the picture's last row */
+    CHECK(last[0] == 7 && last[5] == 12 && last[6] == 0 && last[16] == 0 && last[17] == 50);
     /* RGB565 to grey: white, black, pure green, subsampled block. */
     static uint16_t rgb[8 * 4];
     for (int i = 0; i < 8 * 4; ++i)

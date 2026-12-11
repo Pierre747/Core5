@@ -1,6 +1,8 @@
 #ifndef MESHCORE_NAVIGATION_H
 #define MESHCORE_NAVIGATION_H
 
+/* Automatic MeshCore actions (advert position, automatic advert): checked this often. */
+#define MESHCORE_NAVIGATION_MESH_MS 1000U
 #include "lvgl/lvgl.h"
 #include "app/meshcore_model.h"
 

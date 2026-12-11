@@ -132,7 +132,10 @@ void meshcore_map_zone_status(meshcore_fetch_job_t *status);
  * With the GPS on and a fix, the GPS wins; otherwise the latest of FIXED
  * and POINTED. A touch on the map recentres on the point; without a GPS
  * fix it also becomes the POINTED position and the reticle locks on it.
- * Nothing here is sent on the mesh: positions stay on the device. */
+ * Nothing here is sent on the mesh, except, when the user asks for it
+ * (Options > Profil > Position dans les annonces, 0.8.0), the GPS or FIXED
+ * position, rounded or not, given to the radio for its adverts; a POINTED
+ * position never is. */
 typedef enum {
     MESHCORE_MAP_POSITION_NONE = 0,
     MESHCORE_MAP_POSITION_GPS,

@@ -779,15 +779,25 @@ static void refresh_position(sheet_t *s)
     const meshcore_map_config_t *c = meshcore_map_config();
     meshcore_map_position_t pos;
     meshcore_map_position(&pos);
-    char line[256], where[MESHCORE_GEO_TEXT_SIZE];
+    char line[384], where[MESHCORE_GEO_TEXT_SIZE];
     lv_obj_set_state(s->gps, LV_STATE_CHECKED, c->gps_enabled);
     meshcore_gps_link_status_t gps;
     meshcore_gps_link_status(&gps);
-    char detail[96] = "";
-    if (gps.satellites > 0 && gps.hdop > 0.0f)
-        snprintf(detail, sizeof(detail), " %u satellites, HDOP %.1f.", gps.satellites, (double)gps.hdop);
+    char detail[160] = "", sats[64] = "", hdop[24] = "", clock[40] = "";
+    /* Satellites used (GGA) out of those in view (GSV), the module's UTC (0.8.0). */
+    if (gps.satellites > 0 && gps.in_view > 0)
+        snprintf(sats, sizeof(sats), " %u satellites utilisés sur %u visibles", gps.satellites, gps.in_view);
+    else if (gps.in_view > 0)
+        snprintf(sats, sizeof(sats), " %u satellites visibles", gps.in_view);
     else if (gps.satellites > 0)
-        snprintf(detail, sizeof(detail), " %u satellites.", gps.satellites);
+        snprintf(sats, sizeof(sats), " %u satellites", gps.satellites);
+    if (gps.hdop > 0.0f)
+        snprintf(hdop, sizeof(hdop), "%sHDOP %.1f", sats[0] ? ", " : " ", (double)gps.hdop);
+    if (gps.has_time)
+        snprintf(clock, sizeof(clock), "%sheure GPS %02u:%02u:%02u UTC", sats[0] || hdop[0] ? ", " : " ",
+                 (unsigned)gps.hour, (unsigned)gps.minute, (unsigned)gps.second);
+    if (sats[0] || hdop[0] || clock[0])
+        snprintf(detail, sizeof(detail), "%s%s%s.", sats, hdop, clock);
     const char *hint = meshcore_gps_link_hint();
     if (!c->gps_enabled)
         snprintf(line, sizeof(line), "GPS désactivé : ta position est la position fixe ci-dessous, ou un point touché sur "

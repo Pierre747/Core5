@@ -87,6 +87,9 @@ typedef struct {
     /* Heard but not in the radio's contacts (auto-add refused it: manual
      * mode, type not selected, too many hops or contacts full). */
     bool pending;
+    /* MeshCore favourite (contact flags bit 0): kept by the radio when its
+     * contacts are full, and by CORE5's clean-up of inactive contacts. */
+    bool favourite;
 } meshcore_node_t;
 
 typedef enum {
@@ -94,7 +97,8 @@ typedef enum {
     MESHCORE_EVENT_MESSAGE_RECEIVED,
     MESHCORE_EVENT_MESSAGE_SENT,
     MESHCORE_EVENT_MESSAGE_FAILED,
-    MESHCORE_EVENT_LINK
+    MESHCORE_EVENT_LINK,
+    MESHCORE_EVENT_NEW_CONTACT /* a node heard for the first time (PUSH_CODE_NEW_ADVERT) */
 } meshcore_event_type_t;
 
 typedef struct {
@@ -256,6 +260,28 @@ typedef struct {
     uint8_t max_hops; /* 0..64 */
 } meshcore_autoadd_t;
 
+/* Radio survey of the C6L (CMD_GET_STATS, STATS_TYPE_RADIO, protocol 8+). */
+typedef struct {
+    int16_t noise_floor_dbm;   /* background noise the radio measures */
+    int8_t last_rssi_dbm;      /* last packet received */
+    int8_t last_snr_quarter_db; /* last packet, in 0.25 dB */
+    uint32_t tx_air_s, rx_air_s; /* time on air since the radio started */
+    uint32_t time_ms;          /* when it was read (provider clock) */
+} meshcore_radio_stats_t;
+
+/* Position the radio puts in its adverts: advert_loc_policy of
+ * CMD_SET_OTHER_PARAMS (0 none, 1 share) and CMD_SET_ADVERT_LATLON. The
+ * companion firmware has no approximate mode: CORE5 rounds before sending. */
+typedef struct {
+    bool share;
+    int32_t latitude_e6, longitude_e6;
+} meshcore_advert_location_t;
+
+/* Size of the node identifiers this radio puts in the paths of the packets
+ * it sends (CMD_SET_PATH_HASH_MODE, firmware 1.14+): mode 0, 1, 2 for 1, 2,
+ * 3 bytes. Longer ones collide less; older repeaters only pass 1 byte on. */
+#define MESHCORE_PATH_HASH_MODES 3U
+
 typedef struct meshcore_model meshcore_model_t;
 /* Called synchronously after each change, with the new revision. */
 typedef void (*meshcore_model_listener_t)(const meshcore_model_t *model, void *user_data);
@@ -318,6 +344,22 @@ struct meshcore_model {
     char contact_name[MESHCORE_MODEL_NAME_SIZE];
     uint8_t contact_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
     meshcore_node_type_t contact_type;
+    uint8_t path_hash_mode;   /* the radio's */
+    bool has_path_hash_mode;
+    meshcore_action_state_t path_hash_state;
+    uint8_t path_hash_request;
+    meshcore_advert_location_t advert_location; /* the radio's */
+    bool has_advert_location;
+    meshcore_action_state_t advert_location_state;
+    meshcore_advert_location_t advert_location_request;
+    meshcore_action_state_t favourite_state; /* favourite mark being set */
+    uint8_t favourite_key[MESHCORE_MODEL_KEY_PREFIX];
+    bool favourite_request;
+    meshcore_radio_stats_t radio_stats;
+    bool has_radio_stats;
+    meshcore_action_state_t radio_stats_state;
+    uint32_t new_contacts;    /* nodes heard for the first time, since start */
+    uint8_t new_contact_key[MESHCORE_MODEL_KEY_PREFIX];
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
     uint32_t heard_counter;
@@ -334,6 +376,42 @@ struct meshcore_model {
     } listeners[MESHCORE_MODEL_MAX_LISTENERS];
     unsigned int notify_depth;
 };
+
+/* ---- Stage 2 options (0.8.0): each one an official companion command. ---- */
+/* From the radio (DEVICE_INFO, SELF_INFO); no notify when unchanged. */
+bool meshcore_model_set_path_hash_mode(meshcore_model_t *model, uint8_t mode);
+bool meshcore_model_set_advert_location(meshcore_model_t *model, const meshcore_advert_location_t *location);
+/* False when unknown (older firmware, no radio). */
+bool meshcore_model_path_hash_mode(const meshcore_model_t *model, uint8_t *mode);
+const meshcore_advert_location_t *meshcore_model_advert_location(const meshcore_model_t *model); /* NULL: unknown */
+/* Requests, taken by the provider, then its result. */
+bool meshcore_model_request_path_hash_mode(meshcore_model_t *model, uint8_t mode);
+bool meshcore_model_take_path_hash_mode(meshcore_model_t *model, uint8_t *mode);
+bool meshcore_model_path_hash_result(meshcore_model_t *model, bool stored);
+meshcore_action_state_t meshcore_model_path_hash_state(const meshcore_model_t *model);
+/* Coordinates checked (±90 / ±180 degrees); none sent when share is false. */
+bool meshcore_model_request_advert_location(meshcore_model_t *model, const meshcore_advert_location_t *location);
+bool meshcore_model_take_advert_location(meshcore_model_t *model, meshcore_advert_location_t *location);
+bool meshcore_model_advert_location_result(meshcore_model_t *model, bool stored);
+meshcore_action_state_t meshcore_model_advert_location_state(const meshcore_model_t *model);
+/* Favourite mark of a contact of the radio (not a pending node). */
+bool meshcore_model_request_favourite(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                      bool favourite);
+bool meshcore_model_take_favourite(meshcore_model_t *model, uint8_t key[MESHCORE_MODEL_KEY_PREFIX], bool *favourite);
+bool meshcore_model_favourite_result(meshcore_model_t *model, bool stored);
+meshcore_action_state_t meshcore_model_favourite_state(const meshcore_model_t *model);
+/* Radio survey: asked by the screen showing it, read by the provider. */
+bool meshcore_model_request_radio_stats(meshcore_model_t *model);
+bool meshcore_model_take_radio_stats(meshcore_model_t *model);
+/* stats NULL: the radio could not answer (older firmware). */
+bool meshcore_model_radio_stats_result(meshcore_model_t *model, const meshcore_radio_stats_t *stats);
+const meshcore_radio_stats_t *meshcore_model_radio_stats(const meshcore_model_t *model); /* NULL: none yet */
+meshcore_action_state_t meshcore_model_radio_stats_state(const meshcore_model_t *model);
+/* A node heard for the first time: counted, an event, its key kept. */
+bool meshcore_model_new_contact(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                uint32_t now_ms);
+uint32_t meshcore_model_new_contact_count(const meshcore_model_t *model);
+const uint8_t *meshcore_model_last_new_contact(const meshcore_model_t *model); /* NULL: none */
 
 /* Empty model: disconnected, no radio configuration, no nodes, not
  * simulated; auto-add of every node type, queued for the provider. */

@@ -3,6 +3,7 @@
  * sheet and keyboard, failure without radio, ANNONCER, lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_settings.h"
+#include "ui/meshcore_device.h"
 #include "ui/meshcore_field.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_map_settings.h"
@@ -470,6 +471,61 @@ static void test_wifi_absent(void)
     lv_display_delete(display);
 }
 
+/* MeshCore options (0.8.0) against the simulated radio. */
+static void test_mesh_options(lv_obj_t *nav, lv_obj_t *settings)
+{
+    const meshcore_mesh_options_t *o = meshcore_settings_mesh_options(settings);
+    CHECK(o != NULL && o->alert != NULL);
+    meshcore_prefs_t defaults;
+    meshcore_prefs_defaults(&defaults);
+    /* Automatic advert: off, then every hour, every 3 h; never below off. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_PROFILE));
+    CHECK(strcmp(lv_label_get_text(o->advert_value), "désactivée") == 0 && lv_obj_has_state(o->advert_less, LV_STATE_DISABLED));
+    lv_obj_send_event(o->advert_more, LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(o->advert_more, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_device_prefs()->advert_every_min == 180 && strcmp(lv_label_get_text(o->advert_value), "toutes les 3 h") == 0);
+    /* Position in adverts: none at first (the simulated radio shares none). */
+    CHECK(lv_obj_has_state(o->position[0], LV_STATE_CHECKED) && find_text(settings, "La radio n'annonce pas de position."));
+    lv_obj_send_event(o->position[1], LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_device_prefs()->advert_position == MESHCORE_ADVERT_POSITION_APPROX);
+    CHECK(lv_obj_has_state(o->position[1], LV_STATE_CHECKED) && !lv_obj_has_state(o->position[0], LV_STATE_CHECKED));
+    /* No GPS, no fixed position here: nothing can be sent. */
+    run(2000);
+    CHECK(find_text(settings, "Aucune position connue (ni GPS ni position fixe) : rien n'est envoyé."));
+    meshcore_settings_snapshot_t snap;
+    CHECK(meshcore_settings_open(settings, -1)); /* the tile says it too */
+    CHECK(meshcore_settings_snapshot(settings, &snap) &&
+          strstr(snap.tile_state[MESHCORE_OPTIONS_PROFILE], "annonce toutes les 3 h, position ~1 km") != NULL);
+    /* Path identifiers: 1 byte, then 2 (the simulated radio accepts). */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_RADIO));
+    CHECK(lv_obj_has_state(o->path[0], LV_STATE_CHECKED) && !lv_obj_has_state(o->path[1], LV_STATE_DISABLED));
+    lv_obj_send_event(o->path[1], LV_EVENT_CLICKED, NULL);
+    run(200);
+    uint8_t mode = 9;
+    CHECK(meshcore_model_path_hash_mode(&model, &mode) && mode == 1 && lv_obj_has_state(o->path[1], LV_STATE_CHECKED));
+    /* Radio survey: read while the page is shown. */
+    lv_obj_update_layout(nav);
+    run(1200);
+    CHECK(meshcore_model_radio_stats(&model) != NULL);
+    CHECK(strncmp(lv_label_get_text(o->noise), "Bruit de fond : -11", 19) == 0);
+    CHECK(strncmp(lv_label_get_text(o->signal), "Dernier paquet reçu : RSSI -", 28) == 0);
+    /* Another page: no more reads. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
+    meshcore_radio_stats_t before = *meshcore_model_radio_stats(&model);
+    run(MESHCORE_MESH_OPTIONS_SURVEY_MS * 2U);
+    CHECK(meshcore_model_radio_stats(&model)->time_ms == before.time_ms);
+    /* New-contact alert, on by default. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_NOTIFICATIONS));
+    CHECK(lv_obj_has_state(o->alert, LV_STATE_CHECKED));
+    lv_obj_remove_state(o->alert, LV_STATE_CHECKED);
+    lv_obj_send_event(o->alert, LV_EVENT_VALUE_CHANGED, NULL);
+    CHECK(!meshcore_device_prefs()->new_contact_alert);
+    lv_obj_update_layout(nav);
+    check_tree(settings);
+    meshcore_device_set_prefs(&defaults);
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_PROFILE));
+}
+
 static void test_screen(int32_t width, int32_t height)
 {
     lv_display_t *display = lv_display_create(width, height);
@@ -504,6 +560,7 @@ static void test_screen(int32_t width, int32_t height)
     check_inside(snap.edit, settings);
     test_wifi(nav, settings, workspace);
     test_map_section(nav, settings, workspace);
+    test_mesh_options(nav, settings);
 
     /* MODIFIER: the sheet with the current name and the keyboard. */
     lv_obj_send_event(snap.edit, LV_EVENT_CLICKED, NULL);

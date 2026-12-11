@@ -560,12 +560,37 @@ static void row_clicked(lv_event_t *e)
     lv_async_call(open_touched, s);
 }
 
+/* A long press opens the node's sheet whatever its type (its favourite
+ * mark, its facts), not its conversation. */
+static void open_sheet(void *user_data)
+{
+    contacts_t *s = user_data;
+    meshcore_node_sheet_open(s->node_sheet, s->touched);
+}
+
+static void row_long_pressed(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    size_t k = (size_t)(uintptr_t)lv_obj_get_user_data(lv_event_get_current_target(e));
+    if (k >= MESHCORE_MODEL_MAX_NODES)
+        return;
+    lv_indev_t *indev = lv_indev_active();
+    if (indev != NULL)
+        lv_indev_wait_release(indev); /* no click (conversation) at the release */
+    close_menu(s);
+    memcpy(s->touched, s->row_keys[k], sizeof(s->touched));
+    lv_async_call_cancel(open_touched, s);
+    lv_async_call_cancel(open_sheet, s);
+    lv_async_call(open_sheet, s);
+}
+
 static bool add_row(contacts_t *s, const meshcore_node_t *n)
 {
     const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, n->key);
     int32_t height = s->compact ? 46 : 58, size = s->compact ? 30 : 38;
     lv_obj_t *row = s->rows < MESHCORE_MODEL_MAX_NODES ? box(s->list, true) : NULL;
-    if (row == NULL || lv_obj_add_event_cb(row, row_clicked, LV_EVENT_CLICKED, s) == NULL)
+    if (row == NULL || lv_obj_add_event_cb(row, row_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(row, row_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
         return false;
     memcpy(s->row_keys[s->rows], n->key, MESHCORE_MODEL_KEY_PREFIX);
     lv_obj_set_user_data(row, (void *)(uintptr_t)s->rows);
@@ -609,7 +634,8 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
                                                          : n->type == MESHCORE_NODE_CHAT     ? "Client"
                                                                                              : "Nœud",
                  n->key[0], n->key[1], n->key[2]);
-    snprintf(info, sizeof(info), "%s%s%s • %s", n->pending ? "NON AJOUTÉ • " : "", type_name(n->type),
+    snprintf(info, sizeof(info), "%s%s%s%s • %s", n->favourite ? "FAVORI • " : "", n->pending ? "NON AJOUTÉ • " : "",
+             type_name(n->type),
              n->name[0] == '\0' ? " • nom à la prochaine annonce" : signal, age);
     int32_t x = s->compact ? 44 : 74;
     lv_obj_t *name = text(row, shown, meshcore_typography_navigation(s->compact ? 320 : 1280),
@@ -953,6 +979,7 @@ static void workspace_deleted(lv_event_t *e)
         return;
     contacts_t *s = lv_event_get_user_data(e);
     lv_async_call_cancel(open_touched, s);
+    lv_async_call_cancel(open_sheet, s);
     /* Children listen to input and draw events only, never DELETE. */
     if (s->frame != NULL)
         lv_obj_set_user_data(s->frame, NULL);
@@ -1156,6 +1183,16 @@ void meshcore_contacts_update(lv_obj_t *contacts)
     build_list(s, false);
     if (animating(s))
         wake(s);
+}
+
+bool meshcore_contacts_show_node(lv_obj_t *contacts, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    contacts_t *s = contacts ? lv_obj_get_user_data(contacts) : NULL;
+    if (s == NULL || key == NULL || s->model == NULL || meshcore_model_find_node(s->model, key) == NULL)
+        return false;
+    memcpy(s->touched, key, MESHCORE_MODEL_KEY_PREFIX);
+    open_touched(s);
+    return true;
 }
 
 void meshcore_contacts_dismiss(lv_obj_t *contacts)

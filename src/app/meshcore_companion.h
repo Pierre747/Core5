@@ -102,6 +102,8 @@ typedef struct {
     /* Actions. */
     uint32_t message_id;            /* outgoing message being sent */
     meshcore_radio_config_t radio_request;
+    meshcore_advert_location_t location_request; /* LATLON sent, policy next */
+    bool favourite_on;              /* mark being set (record asked first) */
     uint8_t purge_keys[MESHCORE_MODEL_MAX_NODES][MESHCORE_MODEL_KEY_PREFIX];
     size_t purge_count, purge_next;
     bool purge_failed;

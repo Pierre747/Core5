@@ -169,6 +169,10 @@ static void set_radio(meshcore_sim_t *s)
 {
     meshcore_radio_config_t radio = {869618000UL, 62500UL, 8, 8, 14, true, "EU/UK Narrow"};
     meshcore_model_set_radio(s->model, &radio);
+    /* As a companion radio reports them (DEVICE_INFO, SELF_INFO). */
+    meshcore_model_set_path_hash_mode(s->model, 0);
+    meshcore_advert_location_t none = {.share = false};
+    meshcore_model_set_advert_location(s->model, &none);
 }
 
 static bool connected(const meshcore_sim_t *s) { return meshcore_model_link(s->model) == MESHCORE_LINK_CONNECTED; }
@@ -368,6 +372,24 @@ static void take_actions(meshcore_sim_t *s)
     if (!s->radio_pending && meshcore_model_take_radio(s->model, NULL)) { /* CMD_SET_RADIO_PARAMS, _TX_POWER */
         s->radio_pending = true;
         s->radio_due_ms = s->clock_ms + MESHCORE_SIM_RADIO_MS;
+    }
+    /* Stage 2 options: answered at once, as a radio would in a few ms. */
+    if (meshcore_model_take_path_hash_mode(s->model, NULL)) /* CMD_SET_PATH_HASH_MODE */
+        meshcore_model_path_hash_result(s->model, connected(s));
+    if (meshcore_model_take_advert_location(s->model, NULL)) /* CMD_SET_ADVERT_LATLON, _OTHER_PARAMS */
+        meshcore_model_advert_location_result(s->model, connected(s));
+    if (meshcore_model_take_favourite(s->model, NULL, NULL)) /* CMD_GET_CONTACT_BY_KEY, _ADD_UPDATE_CONTACT */
+        meshcore_model_favourite_result(s->model, connected(s));
+    if (meshcore_model_take_radio_stats(s->model)) { /* CMD_GET_STATS, radio */
+        meshcore_radio_stats_t st = {
+            .noise_floor_dbm = (int16_t)(-117 + (int)(next_random(s) % 5U)),
+            .last_rssi_dbm = (int8_t)(-92 - (int)(next_random(s) % 12U)),
+            .last_snr_quarter_db = (int8_t)(-12 + (int)(next_random(s) % 40U)),
+            .tx_air_s = 37U + s->clock_ms / 600000U,
+            .rx_air_s = 412U + s->clock_ms / 60000U,
+            .time_ms = s->clock_ms,
+        };
+        meshcore_model_radio_stats_result(s->model, connected(s) ? &st : NULL);
     }
     if (!s->purge_pending && meshcore_model_take_purge(s->model, NULL, 0, NULL)) { /* CMD_REMOVE_CONTACT each */
         s->purge_pending = true;

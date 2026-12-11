@@ -35,7 +35,12 @@ void meshcore_gps_link_status(meshcore_gps_link_status_t *out)
     out->state = state_of(&g, lv_tick_get());
     out->point = g.fix.point;
     out->satellites = g.fix.satellites;
+    out->in_view = meshcore_nmea_in_view(&g.fix);
     out->hdop = g.fix.hdop;
+    out->has_time = g.fix.has_time && out->state != MESHCORE_GPS_LINK_ABSENT && out->state != MESHCORE_GPS_LINK_SILENT;
+    out->hour = g.fix.hour;
+    out->minute = g.fix.minute;
+    out->second = g.fix.second;
     out->sentences = g.sentences;
     out->rejected = g.rejected;
 }

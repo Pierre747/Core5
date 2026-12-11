@@ -6,8 +6,9 @@
  * Only checked sentences count: a "*hh" checksum is required and must match;
  * anything malformed, too long or out of range is dropped and counted. RMC
  * gives the position, the UTC date and time, speed and course; GGA the
- * position, satellites used, HDOP and altitude. Any talker (GP, GN, GL, GA,
- * GB, BD, GQ). Nothing here allocates. */
+ * position, satellites used, HDOP and altitude; GSV the satellites in view,
+ * per system (0.8.0). Any talker (GP, GN, GL, GA, GB, BD, GQ, GI). Nothing
+ * here allocates. */
 #include "meshcore_geo.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -27,7 +28,12 @@ typedef struct {
     bool has_time;                 /* RMC with a date: UTC below */
     uint16_t year;
     uint8_t month, day, hour, minute, second;
+    uint8_t in_view[8];            /* GSV, per talker (GP, GN, GL, GA, GB, BD, GQ, GI) */
 } meshcore_nmea_fix_t;
+
+/* Satellites in view, every system together (GSV), 0: unknown. BD and GB
+ * are the same system (BeiDou): the larger of the two counts. */
+unsigned int meshcore_nmea_in_view(const meshcore_nmea_fix_t *fix);
 
 typedef struct {
     char line[MESHCORE_NMEA_LINE_MAX + 1];

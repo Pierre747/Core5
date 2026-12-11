@@ -21,6 +21,15 @@ typedef enum {
 } meshcore_layout_t;
 typedef enum { MESHCORE_LANGUAGE_FR = 0, MESHCORE_LANGUAGE_EN, MESHCORE_LANGUAGE_COUNT } meshcore_language_t;
 
+/* Position put in this node's adverts: none, rounded to 0.01 degree
+ * (about 1 km), or as the GPS / the fixed position gives it. */
+typedef enum {
+    MESHCORE_ADVERT_POSITION_NONE,
+    MESHCORE_ADVERT_POSITION_APPROX,
+    MESHCORE_ADVERT_POSITION_EXACT,
+    MESHCORE_ADVERT_POSITION_COUNT
+} meshcore_advert_position_t;
+
 typedef struct {
     meshcore_theme_t theme;
     bool sound;              /* sounds on */
@@ -38,7 +47,14 @@ typedef struct {
     bool update_check;       /* look for new versions (GitHub Releases) */
     bool update_beta;        /* pre-releases too */
     bool dnd;                /* Ne pas déranger: no new-message banner (0.7.0) */
+    /* MeshCore options (0.8.0) */
+    unsigned int advert_every_min; /* automatic advert (flood), 0 off: 0, 60, 180, 360, 720, 1440 */
+    meshcore_advert_position_t advert_position; /* position in adverts */
+    bool new_contact_alert;  /* banner when a node is heard for the first time */
 } meshcore_prefs_t;
+
+/* Allowed automatic advert periods, value -> next one (as sleep_step). */
+unsigned int meshcore_prefs_advert_step(unsigned int minutes, int dir);
 
 void meshcore_prefs_defaults(meshcore_prefs_t *prefs);
 /* Every field back to an allowed value. */

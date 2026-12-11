@@ -321,6 +321,34 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(ns.answer, "\nPaquets reçus ") != NULL && strstr(ns.answer, " • bruit -118 dBm") != NULL);
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
+    /* Favourite (0.8.0): marked, then shown in the list and spared by the
+     * clean-up; unmarked again. */
+    const meshcore_node_t *crete_node = meshcore_model_find_node(&model, ns.key);
+    CHECK(crete_node != NULL && !crete_node->favourite && !lv_obj_has_state(ns.favourite, LV_STATE_DISABLED));
+    CHECK(find_shown(snap.node_sheet, width < 640 ? "FAVORI +" : "AJOUTER AUX FAVORIS"));
+    check_inside(ns.favourite, workspace);
+    lv_obj_send_event(ns.favourite, LV_EVENT_CLICKED, NULL);
+    run(100);
+    CHECK(meshcore_model_find_node(&model, ns.key)->favourite && lv_obj_has_state(ns.favourite, LV_STATE_CHECKED));
+    CHECK(find_shown(snap.node_sheet, width < 640 ? "FAVORI −" : "RETIRER DES FAVORIS"));
+    lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
+    run(1200);
+    lv_obj_t *crete_info = NULL;
+    for (lv_obj_t *row = lv_obj_get_parent(find_shown(contacts, "Relais Crête")); row != NULL && crete_info == NULL;
+         row = NULL)
+        for (uint32_t k = 0; k < lv_obj_get_child_count(row); ++k) {
+            lv_obj_t *c = lv_obj_get_child(row, (int32_t)k);
+            if (lv_obj_check_type(c, &lv_label_class) && strncmp(lv_label_get_text(c), "FAVORI • ", 11) == 0)
+                crete_info = c;
+        }
+    CHECK(crete_info != NULL);
+    /* A long press on its row: the sheet (not a conversation); unmark. */
+    lv_obj_send_event(lv_obj_get_parent(find_shown(contacts, "Relais Crête")), LV_EVENT_LONG_PRESSED, NULL);
+    run(20);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown && strcmp(ns.title, "Relais Crête") == 0);
+    lv_obj_send_event(ns.favourite, LV_EVENT_CLICKED, NULL);
+    run(100);
+    CHECK(!meshcore_model_find_node(&model, ns.key)->favourite);
     lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
     /* A sensor: its measures. */

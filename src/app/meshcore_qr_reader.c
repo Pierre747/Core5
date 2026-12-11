@@ -118,3 +118,55 @@ void meshcore_qr_rgb565_to_grey(const uint16_t *src, size_t stride, int x, int y
         }
     }
 }
+
+/* BMP: 14-byte file header, 40-byte info header, 256 grey entries, rows
+ * bottom-up padded to 4 bytes. */
+size_t meshcore_qr_bmp_size(int w, int h)
+{
+    if (w <= 0 || h <= 0 || w > 4096 || h > 4096)
+        return 0;
+    size_t row = ((size_t)w + 3U) & ~(size_t)3U;
+    return 14U + 40U + 1024U + row * (size_t)h;
+}
+
+static void le16(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+}
+
+static void le32w(uint8_t *p, uint32_t v)
+{
+    le16(p, v);
+    le16(p + 2, v >> 16);
+}
+
+size_t meshcore_qr_grey_bmp(const uint8_t *grey, int w, int h, uint8_t *out, size_t size)
+{
+    size_t total = meshcore_qr_bmp_size(w, h);
+    if (grey == NULL || out == NULL || total == 0 || size < total)
+        return 0;
+    size_t row = ((size_t)w + 3U) & ~(size_t)3U, data = 14U + 40U + 1024U;
+    memset(out, 0, data);
+    out[0] = 'B';
+    out[1] = 'M';
+    le32w(out + 2, (uint32_t)total);
+    le32w(out + 10, (uint32_t)data);
+    le32w(out + 14, 40);
+    le32w(out + 18, (uint32_t)w);
+    le32w(out + 22, (uint32_t)h); /* positive: bottom-up */
+    le16(out + 26, 1);
+    le16(out + 28, 8);
+    le32w(out + 34, (uint32_t)(row * (size_t)h));
+    le32w(out + 46, 256);
+    for (int i = 0; i < 256; ++i) {
+        uint8_t *e = out + 54 + i * 4;
+        e[0] = e[1] = e[2] = (uint8_t)i;
+    }
+    for (int y = 0; y < h; ++y) {
+        uint8_t *dst = out + data + (size_t)(h - 1 - y) * row;
+        memcpy(dst, grey + (size_t)y * (size_t)w, (size_t)w);
+        memset(dst + w, 0, row - (size_t)w);
+    }
+    return total;
+}

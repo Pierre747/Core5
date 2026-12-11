@@ -389,6 +389,238 @@ bool meshcore_model_heard_node(meshcore_model_t *m, const meshcore_node_t *node)
     return true;
 }
 
+static bool busy(meshcore_action_state_t state);
+
+/* ---- Stage 2 options --------------------------------------------------------------------- */
+
+bool meshcore_model_set_path_hash_mode(meshcore_model_t *m, uint8_t mode)
+{
+    if (!writable(m) || mode >= MESHCORE_PATH_HASH_MODES)
+        return false;
+    if (m->has_path_hash_mode && m->path_hash_mode == mode)
+        return true;
+    m->path_hash_mode = mode;
+    m->has_path_hash_mode = true;
+    notify(m);
+    return true;
+}
+
+static bool location_valid(const meshcore_advert_location_t *l)
+{
+    return l != NULL && l->latitude_e6 >= -90000000L && l->latitude_e6 <= 90000000L &&
+           l->longitude_e6 >= -180000000L && l->longitude_e6 <= 180000000L;
+}
+
+bool meshcore_model_set_advert_location(meshcore_model_t *m, const meshcore_advert_location_t *l)
+{
+    if (!writable(m) || !location_valid(l))
+        return false;
+    if (m->has_advert_location && memcmp(&m->advert_location, l, sizeof(*l)) == 0)
+        return true;
+    m->advert_location = *l;
+    m->has_advert_location = true;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_path_hash_mode(const meshcore_model_t *m, uint8_t *mode)
+{
+    if (m == NULL || !m->has_path_hash_mode)
+        return false;
+    if (mode != NULL)
+        *mode = m->path_hash_mode;
+    return true;
+}
+
+const meshcore_advert_location_t *meshcore_model_advert_location(const meshcore_model_t *m)
+{
+    return m != NULL && m->has_advert_location ? &m->advert_location : NULL;
+}
+
+bool meshcore_model_request_path_hash_mode(meshcore_model_t *m, uint8_t mode)
+{
+    if (!writable(m) || busy(m->path_hash_state) || mode >= MESHCORE_PATH_HASH_MODES)
+        return false;
+    m->path_hash_request = mode;
+    m->path_hash_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_path_hash_mode(meshcore_model_t *m, uint8_t *mode)
+{
+    if (!writable(m) || m->path_hash_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->path_hash_state = MESHCORE_ACTION_RUNNING;
+    if (mode != NULL)
+        *mode = m->path_hash_request;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_path_hash_result(meshcore_model_t *m, bool stored)
+{
+    if (!writable(m) || m->path_hash_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    if (stored) {
+        m->path_hash_mode = m->path_hash_request;
+        m->has_path_hash_mode = true;
+    }
+    m->path_hash_state = stored ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_path_hash_state(const meshcore_model_t *m)
+{
+    return m ? m->path_hash_state : MESHCORE_ACTION_IDLE;
+}
+
+bool meshcore_model_request_advert_location(meshcore_model_t *m, const meshcore_advert_location_t *l)
+{
+    if (!writable(m) || busy(m->advert_location_state) || !location_valid(l))
+        return false;
+    m->advert_location_request = *l;
+    if (!l->share) /* nothing to give away: the radio forgets the position too */
+        m->advert_location_request.latitude_e6 = m->advert_location_request.longitude_e6 = 0;
+    m->advert_location_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_advert_location(meshcore_model_t *m, meshcore_advert_location_t *l)
+{
+    if (!writable(m) || m->advert_location_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->advert_location_state = MESHCORE_ACTION_RUNNING;
+    if (l != NULL)
+        *l = m->advert_location_request;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_advert_location_result(meshcore_model_t *m, bool stored)
+{
+    if (!writable(m) || m->advert_location_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    if (stored) {
+        m->advert_location = m->advert_location_request;
+        m->has_advert_location = true;
+    }
+    m->advert_location_state = stored ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_advert_location_state(const meshcore_model_t *m)
+{
+    return m ? m->advert_location_state : MESHCORE_ACTION_IDLE;
+}
+
+bool meshcore_model_request_favourite(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                      bool favourite)
+{
+    if (!writable(m) || busy(m->favourite_state) || key == NULL)
+        return false;
+    const meshcore_node_t *n = meshcore_model_find_node(m, key);
+    if (n == NULL || n->pending) /* only the radio's contacts carry the mark */
+        return false;
+    memcpy(m->favourite_key, key, MESHCORE_MODEL_KEY_PREFIX);
+    m->favourite_request = favourite;
+    m->favourite_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_favourite(meshcore_model_t *m, uint8_t key[MESHCORE_MODEL_KEY_PREFIX], bool *favourite)
+{
+    if (!writable(m) || m->favourite_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->favourite_state = MESHCORE_ACTION_RUNNING;
+    if (key != NULL)
+        memcpy(key, m->favourite_key, MESHCORE_MODEL_KEY_PREFIX);
+    if (favourite != NULL)
+        *favourite = m->favourite_request;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_favourite_result(meshcore_model_t *m, bool stored)
+{
+    if (!writable(m) || m->favourite_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    for (size_t i = 0; stored && i < m->node_count; ++i)
+        if (memcmp(m->nodes[i].key, m->favourite_key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            m->nodes[i].favourite = m->favourite_request;
+    m->favourite_state = stored ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_favourite_state(const meshcore_model_t *m)
+{
+    return m ? m->favourite_state : MESHCORE_ACTION_IDLE;
+}
+
+bool meshcore_model_request_radio_stats(meshcore_model_t *m)
+{
+    if (!writable(m) || busy(m->radio_stats_state))
+        return false;
+    m->radio_stats_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_radio_stats(meshcore_model_t *m)
+{
+    if (!writable(m) || m->radio_stats_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->radio_stats_state = MESHCORE_ACTION_RUNNING;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_radio_stats_result(meshcore_model_t *m, const meshcore_radio_stats_t *stats)
+{
+    if (!writable(m) || m->radio_stats_state != MESHCORE_ACTION_RUNNING)
+        return false;
+    if (stats != NULL) {
+        m->radio_stats = *stats;
+        m->has_radio_stats = true;
+    }
+    m->radio_stats_state = stats != NULL ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+const meshcore_radio_stats_t *meshcore_model_radio_stats(const meshcore_model_t *m)
+{
+    return m != NULL && m->has_radio_stats ? &m->radio_stats : NULL;
+}
+
+meshcore_action_state_t meshcore_model_radio_stats_state(const meshcore_model_t *m)
+{
+    return m ? m->radio_stats_state : MESHCORE_ACTION_IDLE;
+}
+
+bool meshcore_model_new_contact(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX], uint32_t now_ms)
+{
+    if (!writable(m) || key == NULL || !key_valid(key))
+        return false;
+    ++m->new_contacts;
+    memcpy(m->new_contact_key, key, MESHCORE_MODEL_KEY_PREFIX);
+    record(m, MESHCORE_EVENT_NEW_CONTACT, key, m->link, now_ms);
+    notify(m);
+    return true;
+}
+
+uint32_t meshcore_model_new_contact_count(const meshcore_model_t *m) { return m ? m->new_contacts : 0U; }
+
+const uint8_t *meshcore_model_last_new_contact(const meshcore_model_t *m)
+{
+    return m != NULL && m->new_contacts > 0 ? m->new_contact_key : NULL;
+}
+
 bool meshcore_model_push_event(meshcore_model_t *m, meshcore_event_type_t type, const uint8_t *key,
                                uint32_t now_ms)
 {
@@ -1211,7 +1443,7 @@ static bool has_conversation(const meshcore_model_t *m, const uint8_t *key)
 
 static bool purgeable(const meshcore_model_t *m, const meshcore_node_t *n, uint32_t age_ms, uint32_t now_ms)
 {
-    return !n->pending && (uint32_t)(now_ms - n->last_heard_ms) >= age_ms && !has_conversation(m, n->key);
+    return !n->pending && !n->favourite && (uint32_t)(now_ms - n->last_heard_ms) >= age_ms && !has_conversation(m, n->key);
 }
 
 size_t meshcore_model_purge_count(const meshcore_model_t *m, uint32_t age_ms, uint32_t now_ms)

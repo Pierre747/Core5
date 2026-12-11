@@ -30,7 +30,7 @@ typedef struct {
     char facts[256];   /* what is known, one line per fact */
     char answer[256];  /* status or measures, "" before an answer */
     char error[96];    /* "" when none */
-    lv_obj_t *request, *close; /* for tests */
+    lv_obj_t *request, *close, *favourite; /* for tests */
 } meshcore_node_sheet_snapshot_t;
 bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_t *output);
 

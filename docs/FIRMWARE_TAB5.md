@@ -276,6 +276,43 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.8.0 (refonte des Options, étape 2 : options MeshCore)
+
+Chaque option passe par une commande officielle du protocole compagnon
+MeshCore (Unit C6L, firmware 1.19) ou ne concerne que la Tab5.
+
+- **Annonce automatique** (Profil et annonces) : désactivée, ou toutes les
+  1, 3, 6, 12, 24 h, diffusée à tout le réseau (CMD_SEND_SELF_ADVERT, flood).
+  La première deux minutes après le démarrage de la radio ; une annonce à la
+  main repousse la suivante (`meshcore_mesh_auto`).
+- **Position dans les annonces** : aucune, approximative (arrondie à 0,01°,
+  environ 1 km, sur la Tab5 : le firmware compagnon ne connaît que « aucune »
+  et « partager »), exacte. Source : le GPS ou la position fixe, jamais un
+  point touché sur la carte. CMD_SET_ADVERT_LATLON puis advert_loc_policy de
+  CMD_SET_OTHER_PARAMS (les autres champs relus de SELF_INFO). La radio écrit
+  ses réglages en flash : une position qui bouge est renvoyée après 50 m, au
+  plus toutes les 10 minutes. « Aucune » efface aussi les coordonnées gardées
+  par la radio.
+- **Identifiants de chemin** (Radio LoRa) : 1, 2 ou 3 octets
+  (CMD_SET_PATH_HASH_MODE, lu dans DEVICE_INFO, protocole 10+).
+- **Relevé radio** : bruit de fond, RSSI et SNR du dernier paquet, temps
+  d'antenne (CMD_GET_STATS, STATS_TYPE_RADIO), relu toutes les 5 s tant que la
+  page est ouverte.
+- **Favoris** : le bit 0 des drapeaux d'un contact MeshCore. La fiche d'un
+  nœud (appui long sur sa ligne dans Contacts) l'ajoute ou le retire :
+  CMD_GET_CONTACT_BY_KEY, puis CMD_ADD_UPDATE_CONTACT avec la fiche telle que
+  lue (chemin, position, dates), seul le drapeau changé. Un favori est épargné
+  par le nettoyage des contacts inactifs (et par la radio pleine).
+- **Alerte nouveau contact** (Notifications) : bandeau quand la radio entend
+  un nœud pour la première fois (PUSH_CODE_NEW_ADVERT) ; le toucher ouvre le
+  nœud. Rien en mode Ne pas déranger.
+- **GPS** : satellites visibles (GSV, tous systèmes) à côté des satellites
+  utilisés, et heure UTC du module dans Position et carte. La première heure
+  GPS règle aussi l'horloge du C6L (sans Wi-Fi, elle n'en avait pas d'autre).
+- **QR codes** : après 8 s sans lecture, une image de ce que voit le
+  décodeur est écrite une fois par ouverture du scanner dans
+  `core5/logs/qr_vue.bmp` (microSD, écrasée à chaque fois).
+
 ## Depuis la 0.7.1
 
 - **Fuite de mémoire corrigée** (journal 0.7.0, présente depuis la 0.6.9) :

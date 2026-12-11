@@ -23,7 +23,10 @@ typedef struct {
     meshcore_gps_link_state_t state;
     meshcore_geo_point_t point; /* FIX */
     unsigned int satellites;    /* used, 0: unknown */
+    unsigned int in_view;       /* in view, every system (GSV), 0: unknown */
     float hdop;                 /* 0: unknown */
+    bool has_time;              /* UTC of the module (RMC with a date) */
+    uint8_t hour, minute, second;
     uint32_t sentences, rejected;
 } meshcore_gps_link_status_t;
 

@@ -191,9 +191,15 @@ static void gps_time(int64_t epoch)
         return;
     struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
     settimeofday(&tv, NULL);
-    tab5_mesh_set_time(epoch); /* the radio gets real time only, never a time set by hand */
-    if (!time_set)
-        ESP_LOGI(TAG, "time from the GPS module");
+    /* The radio gets real time only, never a time set by hand. The first GPS
+     * time also sets the C6L's clock (it has no GPS and, without Wi-Fi, no
+     * other source); later ones only keep the Tab5's reference (0.8.0). */
+    if (!time_set) {
+        tab5_mesh_sync_clock(epoch);
+        ESP_LOGI(TAG, "time from the GPS module: Tab5 set, C6L asked");
+    } else {
+        tab5_mesh_set_time(epoch);
+    }
     time_set = true;
     follow_clock();
 }

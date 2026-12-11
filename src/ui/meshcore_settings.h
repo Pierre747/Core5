@@ -28,6 +28,7 @@
  * UI thread only. The model is borrowed: bind NULL before it goes away.
  * meshcore_settings_update() only reads the model. */
 #include "lvgl/lvgl.h"
+#include "meshcore_mesh_options.h"
 #include "app/meshcore_model.h"
 
 typedef enum {
@@ -99,5 +100,7 @@ typedef struct {
     char tile_name[MESHCORE_OPTIONS_CATEGORIES][40], tile_state[MESHCORE_OPTIONS_CATEGORIES][80];
     char quick_state[MESHCORE_QUICK_COUNT][48], page_title[48];
 } meshcore_settings_snapshot_t;
+/* The MeshCore options sections (0.8.0), for tests. */
+const meshcore_mesh_options_t *meshcore_settings_mesh_options(lv_obj_t *settings);
 bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t *output);
 #endif
