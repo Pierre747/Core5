@@ -2034,7 +2034,7 @@ function familyUpdate() {
   return sec('Mise à jour', `<div class="optrow"><span class="val">Version installée : CORE5 ${CORE5_VERSION}</span></div><div class="line">${esc(UPD.status)}</div>` +
     `<div class="maprow"><button type="button" class="chbtn primary" data-o="updcheck"${UPD.checking ? ' disabled' : ''}>${UPD.checking ? 'RECHERCHE…' : 'RECHERCHER'}</button></div>` +
     swt('updauto', PREFS.updAuto, 'Rechercher les mises à jour automatiquement') + swt('updbeta', PREFS.updBeta, 'Proposer aussi les versions bêta') +
-    `<div class="note mono">Les nouvelles versions viennent des « Releases » GitHub de Pierre747/MeshCore-T5. Connectée à Internet, la Tab5 vérifiera au démarrage puis toutes les 6 heures, proposera la mise à jour en un geste, vérifiera sa signature et reviendra à la version précédente si le démarrage échoue (étape 2).</div>`);
+    `<div class="note mono">Les nouvelles versions viennent des « Releases » GitHub de Pierre747/Core5. Connectée à Internet, la Tab5 vérifiera au démarrage puis toutes les 6 heures, proposera la mise à jour en un geste, vérifiera sa signature et reviendra à la version précédente si le démarrage échoue (étape 2).</div>`);
 }
 function renderOptions() {
   const lower = el('lower');

@@ -22,7 +22,7 @@
 
 #define MESHCORE_HTTP_HOST_SIZE 96
 #define MESHCORE_HTTP_PATH_SIZE (160 + MESHCORE_KEY_MAX)
-#define MESHCORE_HTTP_USER_AGENT "CORE5/0.2 (MeshCore Tab5; +https://github.com/Pierre747/MeshCore-T5)"
+#define MESHCORE_HTTP_USER_AGENT "CORE5/0.2 (MeshCore Tab5; +https://github.com/Pierre747/Core5)"
 
 typedef struct {
     char host[MESHCORE_HTTP_HOST_SIZE];
