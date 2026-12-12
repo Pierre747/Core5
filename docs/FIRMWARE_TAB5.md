@@ -276,6 +276,23 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.11
+
+- **Mémoire interne quand il n'y a pas de microSD** : une partition
+  `storage` (FAT avec répartition de l'usure, environ 3,9 Mo, de 0xC10000 à
+  la fin de la flash) est montée sur `/flash` seulement sans carte. Elle
+  reçoit tout ce que la carte recevait, sauf les tuiles : réglages
+  (`core5/config/prefs.txt`, `map.txt`), code PIN, clés API et mots de
+  passe Wi-Fi (scellés avec la clé de la puce, comme sur la carte), packs
+  de langue, courbe de batterie, nœuds déjà annoncés, compteur Geoapify du
+  jour, sauvegardes. L'export des journaux reste réservé à la carte
+  (`core5_log.py` les lit par USB). Avec une carte, la carte reste la
+  référence, comme décidé le 9 décembre ; rien n'est copié entre les deux.
+- Formatée au premier démarrage sans carte. Ni le flash de l'application ni
+  l'image complète (elle s'arrête à 4,1 Mo) n'écrivent dans cette zone ; la
+  table de partitions change, la NVS ne bouge pas.
+- Options › Outils dit « Dans la mémoire de la Tab5 (pas de microSD) ».
+
 ## Depuis la 0.9.10
 
 - Titres des pages et cartes de Messages, Contacts, Options et Carte

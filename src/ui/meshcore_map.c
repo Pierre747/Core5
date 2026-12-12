@@ -146,6 +146,7 @@ typedef struct {
  * basemaps found and the one shown. */
 static struct {
     char root[MESHCORE_STORAGE_PATH_SIZE]; /* card root, "" for none */
+    char internal[MESHCORE_STORAGE_PATH_SIZE]; /* store of a Tab5 without a card (0.9.11), "" for none */
     meshcore_storage_t card;
     meshcore_map_config_t config;
     bool config_ready;
@@ -204,12 +205,29 @@ static void ensure_config(void)
  * Geoapify Dark Matter, and a CARTO key looked lost ("clé API absente").
  * Read when the card is known (before the screens), written when changed.
  * No key in it: the keys stay sealed in core5/keys.bin. */
+/* Where the settings live: the card, else the internal store (0.9.11: a
+ * Tab5 without a card keeps its map settings; tiles stay on the card only). */
+static const char *config_root(void)
+{
+    if (shared.root[0] && shared.card.present)
+        return shared.root;
+    if (shared.internal[0] && meshcore_storage_is_dir(shared.internal))
+        return shared.internal;
+    return NULL;
+}
+
 static bool config_path(char *out, size_t size, bool folder)
 {
-    if (!shared.root[0] || !shared.card.present)
+    const char *root = config_root();
+    if (root == NULL)
         return false;
-    int n = snprintf(out, size, folder ? "%s/core5/config" : "%s/core5/config/map.txt", shared.root);
+    int n = snprintf(out, size, folder ? "%s/core5/config" : "%s/core5/config/map.txt", root);
     return n > 0 && (size_t)n < size;
+}
+
+void meshcore_map_set_internal_storage(const char *root)
+{
+    snprintf(shared.internal, sizeof(shared.internal), "%s", root != NULL ? root : "");
 }
 
 static void load_config(void)
@@ -229,7 +247,8 @@ static void load_config(void)
     shared.config = c;
     shared.config_ready = true;
     snprintf(shared.config_saved, sizeof(shared.config_saved), "%s", (const char *)text);
-    meshcore_notice("map", "settings read from the microSD: basemap %s", c.basemap[0] ? c.basemap : "default");
+    meshcore_notice("map", "settings read from %s: basemap %s", config_root() == shared.internal ? "the Tab5 memory" : "the microSD",
+                    c.basemap[0] ? c.basemap : "default");
 }
 
 static void save_config(void)
@@ -2392,8 +2411,17 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
     shared.locate_ready = meshcore_iplocate_init(&shared.locate, &shared.transport);
     ensure_config();
     char path[MESHCORE_STORAGE_PATH_SIZE + 48];
-    snprintf(path, sizeof(path), "%s/core5/cache/geoapify/quota.txt", shared.root);
-    meshcore_quota_init(&shared.quota, shared.root[0] ? path : NULL, 3000.0, 0.25);
+    /* The Geoapify count of the day: with the cache on the card, else in the
+     * internal store's settings (0.9.11). */
+    const char *quota_root = shared.root[0] ? shared.root : config_root();
+    snprintf(path, sizeof(path), shared.root[0] ? "%s/core5/cache/geoapify/quota.txt" : "%s/core5/config/quota.txt",
+             quota_root != NULL ? quota_root : "");
+    if (!shared.root[0] && quota_root != NULL) {
+        char dir[MESHCORE_STORAGE_PATH_SIZE + 32];
+        snprintf(dir, sizeof(dir), "%s/core5/config", quota_root);
+        (void)meshcore_storage_make_dirs(dir); /* the file is written as the day goes */
+    }
+    meshcore_quota_init(&shared.quota, quota_root != NULL ? path : NULL, 3000.0, 0.25);
     meshcore_fetcher_set_quota(shared.fetcher, &shared.quota);
     meshcore_fetcher_set_memory(shared.fetcher, tile_memory());
     meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);

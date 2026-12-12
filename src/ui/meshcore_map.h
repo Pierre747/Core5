@@ -32,6 +32,10 @@
  * and core5/cache under it. Simulator: MESHCORE_SD or ./sdcard; Tab5:
  * /sdcard. */
 void meshcore_map_set_storage(const char *root);
+/* The store of a Tab5 without a microSD (0.9.11): map settings and the
+ * Geoapify count go there when no card is mounted; tiles never do. Before
+ * meshcore_map_set_storage. NULL: none. */
+void meshcore_map_set_internal_storage(const char *root);
 
 /* Turns the workspace into a backdrop page and fills it; the handle is the
  * map, child of the workspace body. NULL on failure. */

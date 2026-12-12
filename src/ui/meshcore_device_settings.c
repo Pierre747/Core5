@@ -773,7 +773,7 @@ static void refresh_card_secrets(holder_t *h)
     if (!meshcore_device_card_secrets_available()) {
         snprintf(line, sizeof(line), "%s", _("Simulator: nothing encrypted on a microSD here."));
     } else if (!on_card) {
-        snprintf(line, sizeof(line), "%s", _("No usable microSD: keys and passwords kept until the next restart."));
+        snprintf(line, sizeof(line), "%s", _("No usable microSD or internal storage: keys and passwords kept until the next restart."));
     } else {
         char keys[80], wifi[80];
         if (!c.keys_readable)
@@ -788,7 +788,10 @@ static void refresh_card_secrets(holder_t *h)
             snprintf(wifi, sizeof(wifi), "%s", _("Wi-Fi passwords unreadable (another Tab5 or a damaged file)"));
         else
             snprintf(wifi, sizeof(wifi), _("%u Wi-Fi network%s"), c.wifi_networks, c.wifi_networks > 1 ? "x" : "");
-        snprintf(line, sizeof(line), _("On the microSD: %s, %s.%s%s"), keys, wifi, h->card_note[0] ? " " : "", h->card_note);
+        snprintf(line, sizeof(line),
+                 meshcore_device_storage_internal() ? _("In the Tab5 memory (no microSD): %s, %s.%s%s")
+                                                    : _("On the microSD: %s, %s.%s%s"),
+                 keys, wifi, h->card_note[0] ? " " : "", h->card_note);
     }
     meshcore_form_set(h->card_status, line);
 }
@@ -822,7 +825,8 @@ static void refresh_tools(holder_t *h)
         h->card_known = true;
     }
     lv_obj_set_state(h->export_backup, LV_STATE_DISABLED, !h->card);
-    lv_obj_set_state(h->logs, LV_STATE_DISABLED, !h->card);
+    /* Logs are for a computer: on the card only (0.9.11), core5_log.py reads them over USB anyway. */
+    lv_obj_set_state(h->logs, LV_STATE_DISABLED, !h->card || meshcore_device_storage_internal());
     lv_obj_set_state(h->restore, LV_STATE_DISABLED, !h->card || !h->backup_any);
     refresh_card_secrets(h);
 }
@@ -845,7 +849,7 @@ static void backup_now(holder_t *h)
     if (ok)
         snprintf(line, sizeof(line), _("Backup written: %s"), strrchr(path, '/') + 1);
     else
-        snprintf(line, sizeof(line), "%s", _("Backup failed: microSD missing, full or write-protected."));
+        snprintf(line, sizeof(line), "%s", _("Backup failed: storage missing, full or write-protected."));
     meshcore_form_set(h->backup_status, line);
     meshcore_logbook_add("options", ok ? "backup written to the microSD" : "backup failed");
 }
@@ -957,8 +961,8 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (h->reset = meshcore_form_button(row, _("RESET SETTINGS"), false, c, tools_clicked, h)) == NULL)
         return fail(h, "Tools");
     if ((sec = meshcore_form_section(h->holder, _("Backups"), c)) == NULL ||
-        meshcore_form_text(sec, _("Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD. Never an API "
-                                  "key, a Wi-Fi password or a channel key."),
+        meshcore_form_text(sec, _("Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD (without a card: "
+                                  "in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."),
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->export_backup = meshcore_form_button(row, _("EXPORT"), true, c, tools_clicked, h)) == NULL ||

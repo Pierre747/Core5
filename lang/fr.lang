@@ -523,8 +523,8 @@ msgstr "FOND DE CARTE"
 msgid "Backlight"
 msgstr "Rétroéclairage"
 
-msgid "Backup failed: microSD missing, full or write-protected."
-msgstr "Sauvegarde impossible : microSD absente, pleine ou protégée."
+msgid "Backup failed: storage missing, full or write-protected."
+msgstr "Échec de la sauvegarde : stockage absent, plein ou protégé en écriture."
 
 msgid "Backup written: %s"
 msgstr "Sauvegarde écrite : %s"
@@ -1066,6 +1066,9 @@ msgstr "Humidité %s %%\n"
 msgid "IN RANGE"
 msgstr "À PORTÉE"
 
+msgid "In the Tab5 memory (no microSD): %s, %s.%s%s"
+msgstr "Dans la mémoire de la Tab5 (pas de microSD) : %s, %s.%s%s"
+
 msgid "In use: %s. A pack lives on the microSD (core5/lang); a new language applies after a restart."
 msgstr "En service : %s. Un pack est rangé sur la microSD (core5/lang) ; une nouvelle langue s’applique après un redémarrage."
 
@@ -1543,8 +1546,8 @@ msgstr "Aucun répéteur n’a relayé ce message."
 msgid "No unread messages"
 msgstr "Aucun message non lu"
 
-msgid "No usable microSD: keys and passwords kept until the next restart."
-msgstr "Pas de microSD utilisable : clés et mots de passe gardés jusqu’au redémarrage."
+msgid "No usable microSD or internal storage: keys and passwords kept until the next restart."
+msgstr "Ni microSD ni mémoire interne utilisable : clés et mots de passe gardés jusqu’au prochain redémarrage."
 
 msgid "No version published on GitHub (Pierre747/Core5) yet.%s"
 msgstr "Aucune version publiée sur GitHub (Pierre747/Core5) pour l’instant.%s"
@@ -2062,8 +2065,8 @@ msgstr "Service indisponible"
 msgid "Setting kept by the radio module (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG)."
 msgstr "Réglage gardé par le module radio (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG)."
 
-msgid "Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD. Never an API key, a Wi-Fi password or a channel key."
-msgstr "Réglages de CORE5, de la carte et de l’ajout automatique, dans core5/backup sur la microSD. Jamais de clé API, de mot de passe Wi-Fi ni de clé de canal."
+msgid "Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
+msgstr "Réglages de CORE5, de la carte et de l’ajout automatique, dans core5/backup sur la microSD (sans carte : dans la mémoire de la Tab5). Jamais une clé API, un mot de passe Wi-Fi ni une clé de canal."
 
 msgid "Settings refused: frequency 150 to 960 MHz, SF 5 to 12, CR 4/5 to 4/8, power −9 to 22 dBm."
 msgstr "Réglages refusés : fréquence de 150 à 960 MHz, SF 5 à 12, CR 4/5 à 4/8, puissance −9 à 22 dBm."
@@ -2154,6 +2157,9 @@ msgstr "MARDI"
 
 msgid "Tab5 memory"
 msgstr "mémoire de la Tab5"
+
+msgid "Tab5 memory, encrypted for this Tab5"
+msgstr "mémoire de la Tab5, chiffrement propre à cette Tab5"
 
 msgid "Tahiti (UTC−10)"
 msgstr "Tahiti (UTC−10)"

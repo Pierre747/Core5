@@ -65,4 +65,7 @@ esp_err_t tab5_board_power_init(void);
 esp_err_t tab5_board_power_read(uint32_t *pack_mv, int32_t *shunt_uv, bool *usb_c);
 /* The microSD card (SDMMC, 4 bits), FAT, at mount_point. */
 esp_err_t tab5_board_sdcard(const char *mount_point);
+/* The "storage" partition of the flash (0.9.11), FAT with wear levelling,
+ * formatted on first use: the settings of a Tab5 without a microSD. */
+esp_err_t tab5_board_internal_storage(const char *mount_point);
 #endif

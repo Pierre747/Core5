@@ -955,6 +955,15 @@ static bool secrets_recover(meshcore_card_secrets_t *out)
     return secrets_describe(out);
 }
 
+static void h_internal_check(lv_obj_t *holder, meshcore_device_settings_snapshot_t *t)
+{
+    CHECK(meshcore_device_storage_internal());
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, t));
+    CHECK(strstr(t->card_status, "Dans la mémoire de la Tab5 (pas de microSD) : ") == t->card_status);
+    CHECK(lv_obj_has_state(t->logs, LV_STATE_DISABLED) && !lv_obj_has_state(t->export_backup, LV_STATE_DISABLED));
+}
+
 static void test_tools(void)
 {
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_STORAGE));
@@ -1046,10 +1055,16 @@ static void test_tools(void)
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.card_status, "clés API illisibles") != NULL &&
           strstr(t.card_status, "Wi-Fi pas encore démarré") != NULL);
+    /* The Tab5's own store, no card (0.9.11): said so; logs stay for a card. */
+    secrets_fake.keys_readable = true;
+    secrets_fake.wifi_known = true;
+    meshcore_device_set_storage_internal(true);
+    h_internal_check(holder, &t);
+    meshcore_device_set_storage_internal(false);
     /* No card: nothing to read again. */
     secrets_fake.card = false;
     meshcore_settings_update(settings);
-    CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.card_status, "Pas de microSD") == t.card_status &&
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.card_status, "Ni microSD") == t.card_status &&
           lv_obj_has_state(t.card_recover, LV_STATE_DISABLED));
     meshcore_device_set_card_secrets_hooks(NULL, NULL);
 }

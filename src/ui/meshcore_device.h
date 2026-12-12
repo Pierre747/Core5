@@ -35,6 +35,10 @@
  * now and written there at each change. */
 void meshcore_device_set_storage(const char *root);
 const char *meshcore_device_storage(void);
+/* The store is the Tab5's own flash, not a microSD (0.9.11): the same files,
+ * but no map tiles, and texts that say so. */
+void meshcore_device_set_storage_internal(bool internal);
+bool meshcore_device_storage_internal(void);
 /* The language of the settings (0.9.9), once, after set_storage and before
  * any screen is built: English, or the pack core5/lang/<code>.lang of the
  * card (English if it is missing or unreadable). Texts already handed out

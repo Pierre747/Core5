@@ -211,7 +211,18 @@ static void clock_watch(lv_timer_t *t)
  * complete image, which erases the NVS). A file sealed by 0.6.6 with the
  * NVS key is opened once with it, then sealed again with the chip key.
  * Without a card: RAM only, as before. */
-#define WIFI_FILE "/sdcard/core5/wifi.bin"
+static char wifi_path[64] = "/sdcard/core5/wifi.bin";
+static const char *wifi_root = "/sdcard";
+static bool wifi_internal;
+#define WIFI_FILE wifi_path
+
+void tab5_wifi_set_store(const char *root, bool internal)
+{
+    wifi_root = root;
+    wifi_internal = internal;
+    if (root != NULL)
+        snprintf(wifi_path, sizeof(wifi_path), "%s/core5/wifi.bin", root);
+}
 
 static meshcore_wifi_file_t wifi_file;
 static meshcore_wifi_t *manager; /* set once the C6 answered (wait_ready) */
@@ -221,10 +232,11 @@ static void wifi_file_read(void)
     const meshcore_wifi_cipher_t cipher = tab5_secrets_cipher("C5WF");
     switch (meshcore_wifi_file_open(&wifi_file, WIFI_FILE, &cipher)) {
     case MESHCORE_WIFI_FILE_EMPTY:
-        ESP_LOGI(TAG, "Wi-Fi passwords: on the microSD (%s), none yet", WIFI_FILE);
+        ESP_LOGI(TAG, "Wi-Fi passwords: in %s (%s), none yet", wifi_internal ? "the Tab5 memory" : "the microSD", WIFI_FILE);
         break;
     case MESHCORE_WIFI_FILE_READ:
-        ESP_LOGI(TAG, "Wi-Fi passwords: %u network(s) read from the microSD", meshcore_wifi_file_count(&wifi_file));
+        ESP_LOGI(TAG, "Wi-Fi passwords: %u network(s) read from %s", meshcore_wifi_file_count(&wifi_file),
+                 wifi_internal ? "the Tab5 memory" : "the microSD");
         if (tab5_secrets_legacy_opened())
             ESP_LOGI(TAG, "Wi-Fi passwords: sealed again with this chip's key: %s",
                      meshcore_wifi_file_resave(&wifi_file) ? "done" : "FAILED (kept as it was)");
@@ -240,16 +252,19 @@ static void wifi_file_read(void)
 /* The store for the Wi-Fi manager: the card when it is there, else RAM. */
 static meshcore_wifi_store_t wifi_store(meshcore_wifi_memory_t *memory)
 {
-    if (!meshcore_storage_is_dir("/sdcard")) {
-        ESP_LOGW(TAG, "Wi-Fi passwords: no microSD, kept in RAM until restart");
+    if (wifi_root == NULL || !meshcore_storage_is_dir(wifi_root)) {
+        ESP_LOGW(TAG, "Wi-Fi passwords: no microSD and no internal storage, kept in RAM until restart");
         return meshcore_wifi_memory_store(memory);
     }
     if (!tab5_secrets_ready()) {
-        ESP_LOGE(TAG, "Wi-Fi passwords: no key for the microSD, kept in RAM until restart");
+        ESP_LOGE(TAG, "Wi-Fi passwords: no sealing key, kept in RAM until restart");
         return meshcore_wifi_memory_store(memory);
     }
     wifi_file_read();
-    return meshcore_wifi_file_store(&wifi_file);
+    meshcore_wifi_store_t s = meshcore_wifi_file_store(&wifi_file);
+    if (wifi_internal)
+        s.description = N_("Tab5 memory, encrypted for this Tab5");
+    return s;
 }
 
 int tab5_wifi_card_networks(bool *readable)

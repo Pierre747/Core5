@@ -196,6 +196,10 @@ bool meshcore_device_apply_language(void)
 
 const char *meshcore_device_storage(void) { return dev.root; }
 
+static bool storage_internal;
+void meshcore_device_set_storage_internal(bool internal) { storage_internal = internal; }
+bool meshcore_device_storage_internal(void) { return storage_internal && dev.root[0] != '\0'; }
+
 void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent))
 {
     dev.backlight = hook;

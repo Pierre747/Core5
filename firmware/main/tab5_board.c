@@ -452,6 +452,28 @@ esp_err_t tab5_board_touch(esp_lcd_touch_handle_t *touch)
     return esp_lcd_touch_new_i2c_st7123(io, &config, touch);
 }
 
+esp_err_t tab5_board_internal_storage(const char *mount_point)
+{
+    static wl_handle_t wl = WL_INVALID_HANDLE;
+    if (wl != WL_INVALID_HANDLE)
+        return ESP_OK;
+    const esp_vfs_fat_mount_config_t mount = {
+        .format_if_mount_failed = true, /* blank on first use: ours, nothing else lives there */
+        .max_files = 6,
+        .allocation_unit_size = CONFIG_WL_SECTOR_SIZE,
+    };
+    esp_err_t err = esp_vfs_fat_spiflash_mount_rw_wl(mount_point, "storage", &mount, &wl);
+    if (err == ESP_OK) {
+        uint64_t total = 0, free_bytes = 0;
+        (void)esp_vfs_fat_info(mount_point, &total, &free_bytes);
+        ESP_LOGI(TAG, "internal storage: %llu KB, %llu KB free", (unsigned long long)(total / 1024),
+                 (unsigned long long)(free_bytes / 1024));
+    } else {
+        ESP_LOGW(TAG, "internal storage not mounted (%s): settings kept in RAM", esp_err_to_name(err));
+    }
+    return err;
+}
+
 esp_err_t tab5_board_sdcard(const char *mount_point)
 {
     static sd_pwr_ctrl_handle_t power;

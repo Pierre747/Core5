@@ -16,6 +16,10 @@
 #include "esp_err.h"
 
 esp_err_t tab5_wifi_start(meshcore_model_t *model);
+/* Where the sealed passwords live (core5/wifi.bin under root): the microSD,
+ * or the internal store without a card (0.9.11); NULL: RAM only. Before
+ * tab5_wifi_start. */
+void tab5_wifi_set_store(const char *root, bool internal);
 /* Called in the LVGL thread with the network time (Unix seconds) a few
  * seconds after each Wi-Fi connection, then every hour. */
 void tab5_wifi_set_time_hook(void (*hook)(int64_t epoch));

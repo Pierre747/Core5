@@ -924,6 +924,8 @@ static void test_nodes(void)
 
 /* 0.6.10: Options > Carte kept on the microSD (core5/config/map.txt) and read
  * again at start; with no basemap chosen, the provider whose key is entered. */
+static char cmd_flash_buffer[256];
+
 static void test_saved_settings(void)
 {
     char card[] = "/tmp/meshcore-mapcfg-XXXXXX";
@@ -977,6 +979,29 @@ static void test_saved_settings(void)
     /* Not a map settings file: ignored. */
     meshcore_map_config_t parsed = *meshcore_map_config();
     CHECK(!meshcore_map_config_parse_file("basemap=carto/dark_all\n", &parsed) && parsed.cache_mib == 1024);
+    /* No card, the Tab5's own store (0.9.11): the settings go there, the
+     * card's file is not touched; with a card again, the card wins. */
+    char flash[] = "/tmp/meshcore-mapflash-XXXXXX";
+    CHECK(mkdtemp(flash) != NULL);
+    meshcore_map_set_internal_storage(flash);
+    meshcore_map_set_storage(NULL);
+    meshcore_map_config_t inner = *meshcore_map_config();
+    snprintf(inner.basemap, sizeof(inner.basemap), "carto/dark_all");
+    inner.cache_mib = 512;
+    meshcore_map_set_config(&inner);
+    char inner_path[200];
+    snprintf(inner_path, sizeof(inner_path), "%s/core5/config/map.txt", flash);
+    CHECK(meshcore_storage_read(inner_path, text, sizeof(text) - 1, &size));
+    text[size] = '\0';
+    CHECK(strstr((const char *)text, "basemap=carto/dark_all\n") != NULL && strstr((const char *)text, "cache_mib=512\n") != NULL);
+    CHECK(meshcore_storage_read(path, text, sizeof(text) - 1, &size) && strstr((const char *)text, "cache_mib=1024") != NULL);
+    meshcore_map_set_storage(card); /* a card: its settings */
+    CHECK(meshcore_map_config()->cache_mib == 1024);
+    meshcore_map_set_storage(NULL); /* none: the internal store's, read back as at start */
+    CHECK(meshcore_map_config()->cache_mib == 512 && strcmp(meshcore_map_config()->basemap, "carto/dark_all") == 0);
+    meshcore_map_set_internal_storage(NULL);
+    snprintf(cmd_flash_buffer, sizeof(cmd_flash_buffer), "rm -rf '%s'", flash);
+    CHECK(system(cmd_flash_buffer) == 0);
     /* Clean up for the other tests. */
     CHECK(meshcore_keys_erase(keys, MESHCORE_KEY_CARTO) && meshcore_keys_erase(keys, MESHCORE_KEY_GEOAPIFY));
     meshcore_map_set_storage(NULL);

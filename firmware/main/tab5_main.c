@@ -52,6 +52,10 @@
 
 static const char *TAG = "core5";
 #define SD_MOUNT "/sdcard"
+/* The flash's own store (0.9.11), used when there is no microSD. */
+#define FLASH_MOUNT "/flash"
+static const char *store_root; /* SD_MOUNT, FLASH_MOUNT or NULL (RAM only) */
+static bool store_internal;
 #define VALID_EPOCH 1735689600LL /* 2025-01-01: before it, the clock was never set */
 
 static bool time_set; /* the system clock holds a real time */
@@ -95,21 +99,24 @@ static void follow_clock(void)
 /* Options > Horloge et heure: the zone always; a time set by hand when the
  * time is not automatic (then the GPS does not move it). */
 /* ---- Secrets on the microSD (map keys here, Wi-Fi in tab5_wifi.c) ---------- */
-#define KEYS_FILE SD_MOUNT "/core5/keys.bin"
 static meshcore_keys_memory_t key_memory;
 static meshcore_keys_file_t key_file;
 static meshcore_keys_t map_keys;
 static bool keys_on_card;
 
+static const char *store_name(void) { return store_internal ? "the Tab5 memory" : "the microSD"; }
+
 static void keys_file_read(void)
 {
     const meshcore_wifi_cipher_t cipher = tab5_secrets_cipher("C5KY");
-    switch (meshcore_keys_file_open(&key_file, KEYS_FILE, &cipher)) {
+    char path[64];
+    snprintf(path, sizeof(path), "%s/core5/keys.bin", store_root != NULL ? store_root : SD_MOUNT);
+    switch (meshcore_keys_file_open(&key_file, path, &cipher)) {
     case MESHCORE_KEYS_FILE_EMPTY:
-        ESP_LOGI(TAG, "map keys: on the microSD (core5/keys.bin), none yet");
+        ESP_LOGI(TAG, "map keys: in %s (core5/keys.bin), none yet", store_name());
         break;
     case MESHCORE_KEYS_FILE_READ:
-        ESP_LOGI(TAG, "map keys: %u read from the microSD", meshcore_keys_file_count(&key_file));
+        ESP_LOGI(TAG, "map keys: %u read from %s", meshcore_keys_file_count(&key_file), store_name());
         if (tab5_secrets_legacy_opened())
             (void)meshcore_keys_file_resave(&key_file);
         break;
@@ -120,15 +127,19 @@ static void keys_file_read(void)
     }
 }
 
-static meshcore_key_backend_t map_keys_backend(bool card)
+static meshcore_key_backend_t map_keys_backend(void)
 {
-    keys_on_card = card && tab5_secrets_ready();
+    keys_on_card = store_root != NULL && tab5_secrets_ready();
     if (!keys_on_card) {
-        ESP_LOGW(TAG, "map keys: %s, kept in RAM until restart", card ? "no key for the microSD" : "no microSD");
+        ESP_LOGW(TAG, "map keys: %s, kept in RAM until restart",
+                 store_root != NULL ? "no sealing key" : "no microSD and no internal storage");
         return meshcore_keys_memory_backend(&key_memory);
     }
     keys_file_read();
-    return meshcore_keys_file_backend(&key_file);
+    meshcore_key_backend_t b = meshcore_keys_file_backend(&key_file);
+    if (store_internal)
+        b.description = N_("Tab5 memory, encrypted for this Tab5");
+    return b;
 }
 
 /* Options > Outils > Données de la microSD. */
@@ -244,12 +255,12 @@ static void backlight(unsigned int percent) { tab5_board_backlight(percent); }
 
 static bool play_sound(meshcore_sound_t sound, unsigned int volume) { return tab5_audio_play(sound, volume); }
 
-/* Free space on the microSD (FAT has no statvfs here). */
+/* Free space on the microSD or the internal store (FAT has no statvfs here). */
 static uint64_t card_free(const char *path)
 {
-    (void)path;
     uint64_t total = 0, free_bytes = 0;
-    return esp_vfs_fat_info(SD_MOUNT, &total, &free_bytes) == ESP_OK ? free_bytes : 0;
+    const char *mount = path != NULL && strncmp(path, FLASH_MOUNT, strlen(FLASH_MOUNT)) == 0 ? FLASH_MOUNT : SD_MOUNT;
+    return esp_vfs_fat_info(mount, &total, &free_bytes) == ESP_OK ? free_bytes : 0;
 }
 
 static void halt(const char *why)
@@ -393,6 +404,9 @@ void app_main(void)
     if (tab5_board_wifi_power(true) != ESP_OK)
         ESP_LOGW(TAG, "ESP32-C6 (Wi-Fi): could not be powered");
     bool card = tab5_board_sdcard(SD_MOUNT) == ESP_OK;
+    /* No card (0.9.11): the settings go to the flash's own store. */
+    store_internal = !card && tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK;
+    store_root = card ? SD_MOUNT : store_internal ? FLASH_MOUNT : NULL;
 
     lv_init();
     lv_tick_set_cb(uptime_ms);
@@ -402,11 +416,15 @@ void app_main(void)
     if (display == NULL)
         halt("LVGL: no memory for the display");
 
-    /* microSD: Options (core5/config/prefs.txt), backups, logs, map tiles. */
-    if (card)
+    /* microSD: Options (core5/config/prefs.txt), backups, logs, map tiles.
+     * Without it, the internal store keeps everything but the map tiles. */
+    if (store_root != NULL)
         meshcore_storage_set_free_hook(card_free);
+    meshcore_map_set_internal_storage(store_internal ? FLASH_MOUNT : NULL);
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
-    meshcore_device_set_storage(card ? SD_MOUNT : NULL);
+    meshcore_device_set_storage(store_root);
+    meshcore_device_set_storage_internal(store_internal);
+    tab5_wifi_set_store(store_root, store_internal);
     /* Language (0.9.9): before anything shows text, the Wi-Fi notes
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
@@ -420,7 +438,7 @@ void app_main(void)
     /* Map API keys: on the microSD, sealed with this chip's key
      * (core5/keys.bin, tab5_secrets.c), so they survive restarts and updates;
      * RAM only without a card. No pretend answers to key checks. */
-    meshcore_key_backend_t key_backend = map_keys_backend(card);
+    meshcore_key_backend_t key_backend = map_keys_backend();
     meshcore_keys_init(&map_keys, &key_backend, false);
     meshcore_map_set_keys(&map_keys);
     meshcore_device_set_card_secrets_hooks(card_secrets, card_recover);
@@ -476,7 +494,8 @@ void app_main(void)
 
     lv_refr_now(display); /* a first frame before the light comes on */
     tab5_board_backlight(meshcore_device_prefs()->backlight);
-    ESP_LOGI(TAG, "ready: %s, microSD %s", tab5_board_screen_name(), card ? "mounted" : "absent");
+    ESP_LOGI(TAG, "ready: %s, microSD %s%s", tab5_board_screen_name(), card ? "mounted" : "absent",
+             store_internal ? ", settings in the internal storage" : "");
     ESP_LOGI(TAG, "memory left: internal %u KB (largest block %u KB), PSRAM %u KB",
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
              (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
