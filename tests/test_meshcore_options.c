@@ -64,10 +64,14 @@ static void test_prefs(void)
     p.new_contact_alert = false;
     p.screensaver = false;
     p.screen_off_s = 1800;
+    p.dnd_schedule = true;
+    p.dnd_from = 23 * 60 + 30;
+    p.dnd_to = 6 * 60;
+    p.timezone_auto = false;
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 21);
+    CHECK(meshcore_prefs_read(&q, text) == 25);
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(meshcore_prefs_write(&p, text, 20) == 0 && text[0] == '\0'); /* does not fit */
     /* Hostile or odd text: ignored line by line, values clamped. */
@@ -89,6 +93,29 @@ static void test_prefs(void)
     CHECK(meshcore_prefs_read(&q, longline) == 0);
     CHECK(strcmp(meshcore_prefs_layout_name(MESHCORE_LAYOUT_QWERTY), "QWERTY") == 0);
     CHECK(strcmp(meshcore_prefs_theme_name(MESHCORE_THEME_NIGHT), "Vision nocturne") == 0);
+    /* 0.9.8: scheduled Ne pas déranger, 22:00 to 07:00 by default, off;
+     * across midnight, the same day, or never (from = to). */
+    meshcore_prefs_defaults(&q);
+    CHECK(!q.dnd_schedule && q.dnd_from == 1320 && q.dnd_to == 420 && q.timezone_auto);
+    CHECK(!meshcore_prefs_dnd_scheduled_at(&q, 23 * 60));
+    q.dnd_schedule = true;
+    CHECK(meshcore_prefs_dnd_scheduled_at(&q, 22 * 60) && meshcore_prefs_dnd_scheduled_at(&q, 23 * 60 + 59));
+    CHECK(meshcore_prefs_dnd_scheduled_at(&q, 0) && meshcore_prefs_dnd_scheduled_at(&q, 6 * 60 + 59));
+    CHECK(!meshcore_prefs_dnd_scheduled_at(&q, 7 * 60) && !meshcore_prefs_dnd_scheduled_at(&q, 12 * 60) &&
+          !meshcore_prefs_dnd_scheduled_at(&q, 21 * 60 + 59));
+    q.dnd_from = 13 * 60;
+    q.dnd_to = 14 * 60; /* a nap */
+    CHECK(meshcore_prefs_dnd_scheduled_at(&q, 13 * 60 + 30) && !meshcore_prefs_dnd_scheduled_at(&q, 14 * 60) &&
+          !meshcore_prefs_dnd_scheduled_at(&q, 12 * 60 + 59));
+    q.dnd_to = q.dnd_from;
+    CHECK(!meshcore_prefs_dnd_scheduled_at(&q, 13 * 60));
+    CHECK(meshcore_prefs_dnd_step(23 * 60 + 30, 1) == 0 && meshcore_prefs_dnd_step(0, -1) == 23 * 60 + 30 &&
+          meshcore_prefs_dnd_step(7 * 60 + 10, 0) == 7 * 60 && meshcore_prefs_dnd_step(7 * 60 + 20, 0) == 7 * 60 + 30);
+    meshcore_prefs_hour_text(7 * 60 + 30, t, sizeof(t));
+    CHECK(strcmp(t, "07:30") == 0);
+    meshcore_prefs_defaults(&q);
+    CHECK(meshcore_prefs_read(&q, "dnd_from=1500\ndnd_to=95\ndnd_schedule=1\n") == 2 && q.dnd_to == 90 &&
+          q.dnd_from == 1320 && q.dnd_schedule);
 }
 
 /* Nodes already announced (0.8.2): kept on the card, read back, bounded. */

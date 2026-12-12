@@ -169,6 +169,8 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
+    src/app/meshcore_tzauto.c
+    src/app/meshcore_battery_log.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
     src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c
     src/app/meshcore_qr_reader.c)
@@ -198,7 +200,7 @@ endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
     src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_map_nodes.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_screensaver.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c src/ui/meshcore_mesh_options.c
-    src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
+    src/ui/meshcore_pinpad.c src/ui/meshcore_battery_view.c src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
     src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
     src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c
@@ -302,6 +304,18 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_iplocate PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_iplocate PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_iplocate COMMAND test_meshcore_iplocate)
+
+    add_executable(test_meshcore_tzauto tests/test_meshcore_tzauto.c)
+    target_link_libraries(test_meshcore_tzauto PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_tzauto PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_tzauto PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_tzauto COMMAND test_meshcore_tzauto)
+
+    add_executable(test_meshcore_battery_log tests/test_meshcore_battery_log.c)
+    target_link_libraries(test_meshcore_battery_log PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_battery_log PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_battery_log PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_battery_log COMMAND test_meshcore_battery_log)
     add_executable(test_meshcore_sound tests/test_meshcore_sound.c)
     target_link_libraries(test_meshcore_sound PRIVATE meshcore_app m)
     set_target_properties(test_meshcore_sound PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

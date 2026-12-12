@@ -9,6 +9,7 @@
 #include "meshcore_device.h"
 #include "meshcore_form.h"
 #include "meshcore_map.h"
+#include "meshcore_pinpad.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <stdio.h>
@@ -43,6 +44,10 @@ typedef struct {
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     int hour, minute; /* time being set by hand */
+    /* 0.9.8: automatic time zone; PIN code and its sheet. */
+    lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
+    int pin_step, pin_goal;
+    char pin_first[MESHCORE_PIN_MAX + 1];
     /* Bluetooth */
     lv_obj_t *bt, *bt_scan, *bt_status, *bt_paired_box, *bt_found_box, *bt_paired_head, *bt_found_head;
     lv_obj_t *bt_found[MESHCORE_BT_MAX_FOUND], *bt_pair[MESHCORE_BT_MAX_FOUND];
@@ -85,6 +90,9 @@ static void holder_deleted(lv_event_t *e)
         return;
     if (h->timer != NULL)
         lv_timer_delete(h->timer);
+    if (h->pin_sheet != NULL) /* on the top layer: it goes with its holder */
+        lv_obj_delete(h->pin_sheet);
+    memset(h->pin_first, 0, sizeof(h->pin_first));
     lv_obj_set_user_data(obj, NULL);
     lv_free(h);
 }
@@ -150,8 +158,25 @@ static void refresh_display(holder_t *h)
                                             : "Interface language: the full English version comes with the next step.");
     lv_obj_set_state(h->clock_24h, LV_STATE_CHECKED, p->clock_24h);
     meshcore_form_set(h->zone, meshcore_prefs_timezone(p->timezone)->label);
-    lv_obj_set_state(h->zone_less, LV_STATE_DISABLED, p->timezone == 0);
-    lv_obj_set_state(h->zone_more, LV_STATE_DISABLED, p->timezone + 1 >= meshcore_prefs_timezone_count());
+    lv_obj_set_state(h->zone_less, LV_STATE_DISABLED, p->timezone == 0 || p->timezone_auto);
+    lv_obj_set_state(h->zone_more, LV_STATE_DISABLED,
+                     p->timezone + 1 >= meshcore_prefs_timezone_count() || p->timezone_auto);
+    lv_obj_set_state(h->tz_auto, LV_STATE_CHECKED, p->timezone_auto);
+    meshcore_form_set(h->tz_note, p->timezone_auto
+                                      ? "Le fuseau suit la position (GPS, position fixe ou approximative) : France, "
+                                        "Europe, Royaume-Uni, Portugal, outre-mer et est de l’Amérique du Nord. "
+                                        "Ailleurs, il reste tel quel."
+                                      : "Fuseau choisi à la main avec − et +.");
+    bool pin = meshcore_device_pin_set();
+    lv_obj_set_state(h->pin, LV_STATE_CHECKED, pin);
+    lv_obj_set_hidden(h->pin_change, !pin);
+    meshcore_form_set(h->pin_note,
+                      pin ? (p->lock_s == 0 ? "Code demandé au démarrage. Règle « Verrouillage après » pour qu’il soit "
+                                              "demandé aussi après un temps sans toucher."
+                                            : "Code demandé au démarrage et au déverrouillage. Il protège l’écran, pas la "
+                                              "microSD : sans carte, le code ne dure que jusqu’au redémarrage.")
+                          : "4 à 6 chiffres, demandés au démarrage et au déverrouillage. Après 5 erreurs, il faut "
+                            "attendre 30 s.");
     lv_obj_set_state(h->time_auto, LV_STATE_CHECKED, p->time_auto);
     lv_obj_set_hidden(h->time_row, p->time_auto);
     snprintf(t, sizeof(t), "%02d:%02d", h->hour, h->minute);
@@ -174,6 +199,112 @@ static void refresh_display(holder_t *h)
     lv_obj_set_state(h->off_less, LV_STATE_DISABLED, p->screen_off_s == 0);
     lv_obj_set_state(h->off_more, LV_STATE_DISABLED, meshcore_prefs_screen_off_step(p->screen_off_s, 1) == p->screen_off_s);
 }
+
+/* ---- Code PIN (0.9.8): a sheet over everything, its keypad ------------------------------ */
+
+enum { PIN_CURRENT = 1, PIN_NEW, PIN_CONFIRM };
+enum { PIN_GOAL_SET = 1, PIN_GOAL_CHANGE, PIN_GOAL_REMOVE };
+
+static void pin_close(holder_t *h)
+{
+    memset(h->pin_first, 0, sizeof(h->pin_first));
+    h->pin_step = h->pin_goal = 0;
+    if (h->pin_sheet != NULL) {
+        lv_obj_t *sheet = h->pin_sheet;
+        h->pin_sheet = h->pin_pad = NULL;
+        lv_obj_delete_async(sheet); /* may be called from one of its keys */
+    }
+    refresh_display(h);
+}
+
+static void pin_show_step(holder_t *h, const char *message, bool error)
+{
+    meshcore_pinpad_set_title(h->pin_pad, h->pin_step == PIN_CURRENT ? "CODE ACTUEL"
+                                          : h->pin_step == PIN_NEW   ? "NOUVEAU CODE"
+                                                                     : "CONFIRME LE CODE");
+    meshcore_pinpad_set_message(h->pin_pad, message, error);
+}
+
+static void pin_entered(lv_obj_t *pad, const char *pin, void *user_data)
+{
+    (void)pad;
+    holder_t *h = user_data;
+    if (h->pin_step == PIN_CURRENT) {
+        if (!meshcore_device_pin_check(pin)) {
+            unsigned int wait = meshcore_device_pin_wait();
+            char text[64];
+            snprintf(text, sizeof(text), wait > 0 ? "Trop d’essais : attends %u s" : "Code incorrect", wait);
+            pin_show_step(h, text, true);
+            return;
+        }
+        if (h->pin_goal == PIN_GOAL_REMOVE) {
+            bool ok = meshcore_device_pin_change(NULL);
+            pin_close(h);
+            if (!ok)
+                meshcore_form_set(h->pin_note, "Le code n’a pas pu être retiré de la microSD.");
+            return;
+        }
+        h->pin_step = PIN_NEW;
+        pin_show_step(h, "", false);
+    } else if (h->pin_step == PIN_NEW) {
+        snprintf(h->pin_first, sizeof(h->pin_first), "%s", pin);
+        h->pin_step = PIN_CONFIRM;
+        pin_show_step(h, "", false);
+    } else if (h->pin_step == PIN_CONFIRM) {
+        bool same = strcmp(pin, h->pin_first) == 0;
+        memset(h->pin_first, 0, sizeof(h->pin_first));
+        if (!same) {
+            h->pin_step = PIN_NEW;
+            pin_show_step(h, "Les deux codes diffèrent : recommence", true);
+            return;
+        }
+        bool ok = meshcore_device_pin_change(pin);
+        pin_close(h);
+        if (!ok)
+            meshcore_form_set(h->pin_note, "Le code n’a pas pu être enregistré sur la microSD.");
+    }
+}
+
+static void pin_cancel(lv_event_t *e) { pin_close(lv_event_get_user_data(e)); }
+
+static void pin_open(holder_t *h, int goal)
+{
+    if (h->pin_sheet != NULL)
+        return;
+    lv_obj_t *top = lv_layer_top();
+    lv_obj_t *sheet = top != NULL ? lv_obj_create(top) : NULL;
+    if (sheet == NULL)
+        return;
+    meshcore_ui_surface(sheet);
+    lv_obj_set_size(sheet, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(sheet, lv_color_hex(0x05030A), 0);
+    lv_obj_set_style_bg_opa(sheet, LV_OPA_90, 0);
+    lv_obj_set_clickable(sheet, true); /* nothing under it takes the touches */
+    lv_obj_set_flex_flow(sheet, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(sheet, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(sheet, h->compact ? 8 : 16, 0);
+    lv_obj_t *pad = meshcore_pinpad_create(sheet, h->compact, pin_entered, h);
+    if (pad == NULL || meshcore_form_button(sheet, "ANNULER", false, h->compact, pin_cancel, h) == NULL) {
+        lv_obj_delete(sheet);
+        return;
+    }
+    h->pin_sheet = sheet;
+    h->pin_pad = pad;
+    h->pin_goal = goal;
+    h->pin_step = goal == PIN_GOAL_SET ? PIN_NEW : PIN_CURRENT;
+    pin_show_step(h, goal == PIN_GOAL_REMOVE ? "Pour retirer le code" : "", false);
+}
+
+static void pin_switched(lv_event_t *e)
+{
+    holder_t *h = lv_event_get_user_data(e);
+    bool want = lv_obj_has_state(h->pin, LV_STATE_CHECKED), have = meshcore_device_pin_set();
+    if (want != have)
+        pin_open(h, want ? PIN_GOAL_SET : PIN_GOAL_REMOVE);
+    refresh_display(h); /* the switch shows the code in force until the sheet is done */
+}
+
+static void pin_change_clicked(lv_event_t *e) { pin_open(lv_event_get_user_data(e), PIN_GOAL_CHANGE); }
 
 static void display_clicked(lv_event_t *e)
 {
@@ -230,6 +361,8 @@ static void display_changed(lv_event_t *e)
         p.clock_24h = on;
     else if (t == h->time_auto)
         p.time_auto = on;
+    else if (t == h->tz_auto)
+        p.timezone_auto = on;
     else if (t == h->saver)
         p.screensaver = on;
     else if (t == h->volume)
@@ -294,6 +427,8 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     if ((sec = meshcore_form_section(h->holder, "Horloge et heure", c)) == NULL ||
         (h->clock_24h = meshcore_form_switch(sec, "Format 24 heures", c, display_changed, h)) == NULL ||
         !stepper(h, sec, "Fuseau", &h->zone_less, &h->zone, &h->zone_more) ||
+        (h->tz_auto = meshcore_form_switch(sec, "Fuseau d’après la position", c, display_changed, h)) == NULL ||
+        (h->tz_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL ||
         (h->time_auto = meshcore_form_switch(sec, "Heure automatique (Internet ou réseau maillé)", c, display_changed, h)) == NULL ||
         (h->time_row = meshcore_form_row(sec, c)) == NULL)
         return fail(h, "Horloge");
@@ -323,8 +458,12 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         !stepper(h, sec, "Verrouillage après", &h->lock_less, &h->lock, &h->lock_more) ||
         meshcore_form_text(sec, "Veille : l’heure, la date et un résumé à 10 % de luminosité, puis l’écran s’éteint "
                                 "(sans écran de veille : éteint tout de suite). Le premier toucher rallume sans rien "
-                                "déclencher. Verrouillage : touche deux fois l’écran pour le déverrouiller.",
-                           true, 0x81758E, true, c) == NULL)
+                                "déclencher. Verrouillage : touche deux fois l’écran pour le déverrouiller, ou "
+                                "tape le code PIN.",
+                           true, 0x81758E, true, c) == NULL ||
+        (h->pin = meshcore_form_switch(sec, "Code PIN", c, pin_switched, h)) == NULL ||
+        (h->pin_change = meshcore_form_button(sec, "CHANGER LE CODE", false, c, pin_change_clicked, h)) == NULL ||
+        (h->pin_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
         return fail(h, "Veille");
     h->hour = 12;
     remember_sections(h);
@@ -992,6 +1131,11 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->zone_less = h->zone_less;
         out->zone_more = h->zone_more;
         out->time_auto = h->time_auto;
+        out->tz_auto = h->tz_auto;
+        out->pin = h->pin;
+        out->pin_change = h->pin_change;
+        out->pin_pad = h->pin_pad;
+        snprintf(out->pin_note, sizeof(out->pin_note), "%s", h->pin_note ? lv_label_get_text(h->pin_note) : "");
         out->hour_less = h->hour_less;
         out->hour_more = h->hour_more;
         out->minute_less = h->minute_less;

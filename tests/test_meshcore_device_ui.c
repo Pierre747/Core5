@@ -14,6 +14,8 @@
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_gps_link.h"
 #include "ui/meshcore_input.h"
+#include "ui/meshcore_pinpad.h"
+#include "ui/meshcore_battery_view.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_map_settings.h"
 #include "app/meshcore_gps.h"
@@ -309,8 +311,14 @@ static void test_taps(void)
     CHECK(clicks_heard == 3);
     lift(pointer);
     CHECK(clicks_heard == 3);
-    /* Ne pas déranger: still a click (it silences notifications only). */
+    /* Ne pas déranger (0.9.8, Pierre's choice): silent too. */
     p.dnd = true;
+    meshcore_device_set_prefs(&p);
+    CHECK(!meshcore_device_taps_on());
+    touch_at(pointer, button);
+    lift(pointer);
+    CHECK(clicks_heard == 3);
+    p.dnd = false;
     meshcore_device_set_prefs(&p);
     touch_at(pointer, button);
     lift(pointer);
@@ -591,6 +599,20 @@ static void test_display(bool compact)
     unsigned int zone = p->timezone;
     char before[64];
     snprintf(before, sizeof(before), "%s", d.zone);
+    /* 0.9.8: the zone follows the position by default; − and + wait. */
+    CHECK(p->timezone_auto && lv_obj_has_state(d.tz_auto, LV_STATE_CHECKED));
+    CHECK(lv_obj_has_state(d.zone_more, LV_STATE_DISABLED) && lv_obj_has_state(d.zone_less, LV_STATE_DISABLED));
+    meshcore_device_position(51.5074, -0.1278); /* London */
+    CHECK(p->timezone == 1 && strcmp(meshcore_prefs_timezone(p->timezone)->id, "Europe/London") == 0);
+    meshcore_device_position(44.4985, 0.1660); /* Marmande */
+    CHECK(p->timezone == zone);
+    meshcore_device_position(60.1699, 24.9384); /* Helsinki: not covered, nothing changes */
+    CHECK(p->timezone == zone);
+    flip(d.tz_auto);
+    CHECK(!p->timezone_auto && meshcore_device_settings_snapshot(holder, &d) &&
+          !lv_obj_has_state(d.zone_more, LV_STATE_DISABLED));
+    meshcore_device_position(51.5074, -0.1278); /* by hand now: the position changes nothing */
+    CHECK(p->timezone == zone);
     click(d.zone_more);
     CHECK(p->timezone == zone + 1 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.zone, before) != 0);
     CHECK(time_seen.automatic && strcmp(time_seen.zone, meshcore_prefs_timezone(p->timezone)->posix) == 0);
@@ -1183,6 +1205,197 @@ static void test_update(void)
     meshcore_map_set_network(false);
 }
 
+/* 0.9.8: Ne pas déranger on a schedule, the battery curve, the PIN code. */
+#define MIDNIGHT 1797033600LL /* 12 December 2026, 00:00 UTC (TZ=UTC0 here) */
+static int64_t fake_epoch;
+static int64_t fake_clock(void) { return fake_epoch; }
+
+static void type_pin(lv_obj_t *pad, const char *digits)
+{
+    for (const char *c = digits; *c != '\0'; ++c)
+        click(meshcore_pinpad_key(pad, *c));
+    click(meshcore_pinpad_key(pad, '>'));
+}
+
+static void test_v098(void)
+{
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    meshcore_prefs_t saved = *p, q = saved;
+    meshcore_device_set_clock_hook(fake_clock);
+    q.dnd = false;
+    q.sound = true;
+    q.volume = 50;
+    q.touch_sound = true;
+    meshcore_device_set_prefs(&q);
+
+    /* Schedule through Options › Notifications: on, 22:00 to 07:00. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_NOTIFICATIONS));
+    meshcore_settings_snapshot_t ss;
+    CHECK(meshcore_settings_snapshot(settings, &ss) && ss.dnd_schedule != NULL && !shown(ss.dnd_from));
+    fake_epoch = MIDNIGHT + 12 * 3600;
+    flip(ss.dnd_schedule);
+    CHECK(p->dnd_schedule && shown(ss.dnd_from) && strcmp(lv_label_get_text(ss.dnd_from), "22:00") == 0 &&
+          strcmp(lv_label_get_text(ss.dnd_to), "07:00") == 0);
+    click(ss.dnd_from_more);
+    CHECK(p->dnd_from == 22 * 60 + 30 && strcmp(lv_label_get_text(ss.dnd_from), "22:30") == 0);
+    click(ss.dnd_from_less);
+    CHECK(p->dnd_from == 22 * 60 && strstr(lv_label_get_text(ss.dnd_note), "Chaque jour de 22:00 à 07:00") != NULL);
+    /* Noon: nothing; 23:00: silence, no click, no chime, the status icon. */
+    CHECK(!meshcore_device_dnd() && meshcore_device_taps_on());
+    fake_epoch = MIDNIGHT + 23 * 3600;
+    CHECK(meshcore_device_dnd() && !meshcore_device_taps_on() && !meshcore_device_play(MESHCORE_SOUND_MESSAGE, false));
+    char why[48];
+    meshcore_device_dnd_text(why, sizeof(why));
+    CHECK(strcmp(why, "programmé, jusqu’à 07:00") == 0);
+    meshcore_settings_update(settings);
+    CHECK(lv_obj_has_state(ss.dnd, LV_STATE_CHECKED) && strstr(lv_label_get_text(ss.dnd_note), "En ce moment") != NULL);
+    /* Switched off in the window: sound until 07:00, then the schedule again at 22:00. */
+    flip(ss.dnd);
+    CHECK(!meshcore_device_dnd() && !p->dnd && p->dnd_schedule);
+    fake_epoch = MIDNIGHT + 30 * 3600; /* 06:00 the next day */
+    CHECK(!meshcore_device_dnd());
+    fake_epoch = MIDNIGHT + 46 * 3600; /* 22:00 the next day */
+    CHECK(meshcore_device_dnd());
+    /* By hand, at noon: on and off as before. */
+    fake_epoch = MIDNIGHT + 36 * 3600;
+    meshcore_device_set_dnd(true);
+    CHECK(meshcore_device_dnd() && p->dnd);
+    meshcore_device_set_dnd(false);
+    CHECK(!meshcore_device_dnd());
+    /* No date: the schedule waits (the switch still works). */
+    fake_epoch = 0;
+    CHECK(!meshcore_device_dnd() && meshcore_device_now() == 0);
+    flip(ss.dnd_schedule);
+    CHECK(!p->dnd_schedule && !shown(ss.dnd_from));
+
+    /* Battery: a reading every 5 min once the date is known, on the card
+     * (each screen size starts from an empty curve). */
+    char path[160];
+    snprintf(path, sizeof(path), "%s/core5/battery.txt", card);
+    remove(path);
+    meshcore_device_set_storage(card);
+    size_t before = meshcore_battery_log_count(meshcore_device_battery_log());
+    CHECK(before == 0);
+    meshcore_device_battery(true, 80, false, false); /* no date */
+    CHECK(meshcore_battery_log_count(meshcore_device_battery_log()) == before);
+    fake_epoch = MIDNIGHT + 10 * 3600;
+    meshcore_device_battery(true, 80, false, false);
+    meshcore_device_battery(false, 0, false, false); /* no battery: nothing */
+    fake_epoch += 60;
+    meshcore_device_battery(true, 80, false, false);
+    fake_epoch += 300;
+    meshcore_device_battery(true, 79, false, false);
+    CHECK(meshcore_battery_log_count(meshcore_device_battery_log()) == before + 2);
+    CHECK(file_has(path, " 79 0\n"));
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_DIAGNOSTIC));
+    CHECK(meshcore_settings_snapshot(settings, &ss) && ss.battery != NULL && shown(ss.battery));
+    meshcore_battery_view_refresh(ss.battery);
+    meshcore_battery_view_snapshot_t bv;
+    CHECK(meshcore_battery_view_snapshot(ss.battery, &bv) && strcmp(bv.now, "79 % • sur batterie") == 0);
+    CHECK(strstr(bv.left, "30 min") != NULL);
+
+    /* PIN: set in Options (twice), wrong confirmation, then the lock screen. */
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
+    lv_obj_t *holder = part(MESHCORE_SETTINGS_DISPLAY);
+    meshcore_device_settings_snapshot_t d;
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.pin != NULL && d.pin_pad == NULL);
+    CHECK(!meshcore_device_pin_set() && !shown(d.pin_change));
+    flip(d.pin);
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.pin_pad != NULL && !lv_obj_has_state(d.pin, LV_STATE_CHECKED));
+    CHECK(strcmp(meshcore_pinpad_title(d.pin_pad), "NOUVEAU CODE") == 0);
+    click(meshcore_pinpad_key(d.pin_pad, '1'));
+    click(meshcore_pinpad_key(d.pin_pad, '>'));
+    CHECK(strcmp(meshcore_pinpad_message(d.pin_pad), "4 à 6 chiffres") == 0 && meshcore_pinpad_length(d.pin_pad) == 1);
+    click(meshcore_pinpad_key(d.pin_pad, '<'));
+    CHECK(meshcore_pinpad_length(d.pin_pad) == 0);
+    type_pin(d.pin_pad, "2468");
+    CHECK(strcmp(meshcore_pinpad_title(d.pin_pad), "CONFIRME LE CODE") == 0);
+    type_pin(d.pin_pad, "2469");
+    CHECK(strcmp(meshcore_pinpad_title(d.pin_pad), "NOUVEAU CODE") == 0 && !meshcore_device_pin_set());
+    type_pin(d.pin_pad, "2468");
+    type_pin(d.pin_pad, "2468");
+    run(50); /* the sheet goes */
+    CHECK(meshcore_device_pin_set() && meshcore_device_settings_snapshot(holder, &d) && d.pin_pad == NULL);
+    CHECK(lv_obj_has_state(d.pin, LV_STATE_CHECKED) && shown(d.pin_change));
+    snprintf(path, sizeof(path), "%s/core5/config/pin.txt", card);
+    CHECK(file_has(path, "salt=") && file_has(path, "hash=") && !file_has(path, "2468"));
+    CHECK(!meshcore_device_pin_change("12a4") && !meshcore_device_pin_change("123") &&
+          !meshcore_device_pin_change("1234567"));
+    /* Locked: the keypad, no double touch; wrong codes, a wait, then right. */
+    meshcore_device_lock_now();
+    meshcore_device_snapshot_t dev;
+    CHECK(meshcore_device_snapshot(&dev) && dev.locked && dev.pinpad != NULL && shown(dev.pinpad));
+    lv_obj_send_event(dev.lock, LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(dev.lock, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_device_snapshot(&dev) && dev.locked);
+    for (int i = 0; i < 5; ++i)
+        type_pin(dev.pinpad, "1111");
+    CHECK(meshcore_device_pin_wait() > 0 && strncmp(meshcore_pinpad_message(dev.pinpad), "Trop d’essais", 14) == 0);
+    run(300);
+    CHECK(lv_obj_has_state(meshcore_pinpad_key(dev.pinpad, '2'), LV_STATE_DISABLED));
+    CHECK(!meshcore_device_pin_check("2468")); /* even the right one waits */
+    run(31000);
+    CHECK(meshcore_device_pin_wait() == 0 && !lv_obj_has_state(meshcore_pinpad_key(dev.pinpad, '2'), LV_STATE_DISABLED));
+    type_pin(dev.pinpad, "2468");
+    CHECK(meshcore_device_snapshot(&dev) && !dev.locked);
+    /* Change it, then remove it (the current code first each time). */
+    CHECK(meshcore_device_settings_snapshot(holder, &d));
+    click(d.pin_change);
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.pin_pad != NULL &&
+          strcmp(meshcore_pinpad_title(d.pin_pad), "CODE ACTUEL") == 0);
+    type_pin(d.pin_pad, "0000");
+    CHECK(strcmp(meshcore_pinpad_message(d.pin_pad), "Code incorrect") == 0);
+    type_pin(d.pin_pad, "2468");
+    type_pin(d.pin_pad, "135790");
+    type_pin(d.pin_pad, "135790");
+    run(50);
+    CHECK(meshcore_device_pin_check("135790") && !meshcore_device_pin_check("2468"));
+    CHECK(meshcore_device_settings_snapshot(holder, &d));
+    flip(d.pin); /* off: asks the code */
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.pin_pad != NULL && lv_obj_has_state(d.pin, LV_STATE_CHECKED));
+    type_pin(d.pin_pad, "135790");
+    run(50);
+    CHECK(!meshcore_device_pin_set() && meshcore_device_pin_check("") && !file_has(path, "salt="));
+    /* Cancel leaves everything as it was. */
+    CHECK(meshcore_device_settings_snapshot(holder, &d));
+    flip(d.pin);
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.pin_pad != NULL);
+    lv_obj_t *cancel = find_text(lv_obj_get_parent(d.pin_pad), "ANNULER");
+    CHECK(cancel != NULL);
+    click(lv_obj_get_parent(cancel));
+    run(50);
+    CHECK(!meshcore_device_pin_set() && meshcore_device_settings_snapshot(holder, &d) && d.pin_pad == NULL);
+
+    meshcore_device_set_clock_hook(NULL);
+    meshcore_device_set_prefs(&saved);
+}
+
+/* The curve itself: drawn on a display that renders (0.9.8). */
+static void test_battery_curve(void)
+{
+    static uint16_t band[1280 * 36];
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    /* Its refresh timer kept: lv_refr_now() draws through it. */
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, band, NULL, sizeof(band), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush_nothing);
+    meshcore_device_set_clock_hook(fake_clock);
+    fake_epoch = MIDNIGHT + 8 * 3600;
+    for (int i = 0; i < 12; ++i, fake_epoch += 300)
+        meshcore_device_battery(true, (uint8_t)(90 - i), i >= 8, i >= 8); /* on the cable at the end */
+    lv_obj_t *view = meshcore_battery_view_create(lv_display_get_screen_active(display), false);
+    CHECK(view != NULL);
+    lv_obj_update_layout(view);
+    lv_refr_now(display);
+    meshcore_battery_view_snapshot_t bv;
+    CHECK(meshcore_battery_view_snapshot(view, &bv) && bv.points >= 12 && bv.curve != NULL);
+    CHECK(strcmp(bv.now, "79 % • en charge") == 0 && strcmp(bv.left, "Autonomie : sur le câble") == 0);
+    lv_obj_delete(view);
+    meshcore_device_set_clock_hook(NULL);
+    lv_display_delete(display);
+}
+
 static void test_screen(int32_t width, int32_t height)
 {
     lv_display_t *display = lv_display_create(width, height);
@@ -1208,6 +1421,7 @@ static void test_screen(int32_t width, int32_t height)
     test_tools();
     test_gps();
     test_update();
+    test_v098();
     lv_obj_update_layout(nav);
     for (int f = -1; f < MESHCORE_OPTIONS_CATEGORIES; ++f) { /* every page fits, whatever was changed */
         CHECK(meshcore_settings_open(settings, f));
@@ -1225,6 +1439,8 @@ static void test_screen(int32_t width, int32_t height)
 
 int main(void)
 {
+    setenv("TZ", "UTC0", 1); /* the scheduled Ne pas déranger at known hours */
+    tzset();
     lv_init();
     lv_tick_set_cb(clock_now);
     snprintf(card, sizeof(card), "/tmp/meshcore-device-XXXXXX");
@@ -1236,6 +1452,7 @@ int main(void)
     test_screen(320, 480);
     test_screen(1024, 576); /* smaller landscape screen (layout kept from 0.9.0) */
     test_keyboard_redraw();
+    test_battery_curve();
     test_taps();
     test_keyboard_ascii();
     meshcore_update_settings_shutdown();

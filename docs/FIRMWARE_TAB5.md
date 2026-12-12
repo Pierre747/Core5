@@ -276,6 +276,35 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.8
+
+- **Ne pas déranger programmé** : Options › Notifications › « Programmé
+  chaque jour », de 22:00 à 07:00 par défaut, réglable par demi-heure, à
+  l’heure de la Tab5 (il faut une date : réseau ou GPS). Couper Ne pas
+  déranger pendant la plage rend le son jusqu’à la fin de la plage ; la
+  programmation reste. Ne pas déranger fait aussi taire le clic des touches
+  (choix de Pierre). Le journal note le début et la fin.
+- **Fuseau horaire automatique** : Options › Date et heure › « Fuseau
+  d’après la position », activé par défaut. La position (GPS, fixe,
+  pointée ou approximative) choisit parmi les fuseaux de la liste, d’après
+  des contours simplifiés (`src/app/meshcore_tzauto.c`) : France et Europe
+  à l’heure de Paris, Royaume-Uni et Irlande, Portugal, Madère et Canaries,
+  Antilles, Guyane, Réunion, Nouvelle-Calédonie, Polynésie, est de
+  l’Amérique du Nord. Ailleurs, et tout près d’une frontière, le fuseau
+  reste tel quel. Ligne : `fuseau horaire : …, d’après la position`.
+- **Courbe de batterie** : Options › Diagnostic › Batterie. Un relevé
+  toutes les 5 min (dès que la date est connue), 24 h gardées dans
+  `core5/battery.txt`, le temps sur le câble en vert, et l’autonomie
+  estimée d’après la décharge des 3 dernières heures (30 min et 2 % au
+  moins).
+- **Code PIN** : Options › Écran et verrouillage › « Code PIN », 4 à 6
+  chiffres, saisi deux fois. Demandé au démarrage et au déverrouillage
+  (avec « Verrouillage après »). Après 5 erreurs, 30 s d’attente, doublée à
+  chaque nouvelle série (5 min au plus). Gardé comme empreinte salée et
+  étirée (SHA-256, 10 000 tours) dans `core5/config/pin.txt`, jamais en
+  clair, jamais dans les journaux. Il protège l’écran, pas la microSD : en
+  cas d’oubli, supprimer ce fichier depuis un ordinateur retire le code.
+
 ## Depuis la 0.9.7
 
 - **Correctif : des clics manquaient hors du clavier.** Le journal de la

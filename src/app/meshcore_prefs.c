@@ -46,6 +46,36 @@ void meshcore_prefs_defaults(meshcore_prefs_t *p)
     p->new_contact_alert = true;
     p->screensaver = true;
     p->screen_off_s = 600;
+    p->dnd_schedule = false;
+    p->dnd_from = 22 * 60;
+    p->dnd_to = 7 * 60;
+    p->timezone_auto = true;
+}
+
+bool meshcore_prefs_dnd_scheduled_at(const meshcore_prefs_t *p, unsigned int minute)
+{
+    if (p == NULL || !p->dnd_schedule || p->dnd_from == p->dnd_to)
+        return false;
+    minute %= 1440U;
+    if (p->dnd_from < p->dnd_to)
+        return minute >= p->dnd_from && minute < p->dnd_to;
+    return minute >= p->dnd_from || minute < p->dnd_to; /* across midnight */
+}
+
+unsigned int meshcore_prefs_dnd_step(unsigned int minute, int dir)
+{
+    unsigned int m = (minute % 1440U + 15U) / 30U * 30U % 1440U;
+    if (dir > 0)
+        m = (m + 30U) % 1440U;
+    else if (dir < 0)
+        m = (m + 1440U - 30U) % 1440U;
+    return m;
+}
+
+void meshcore_prefs_hour_text(unsigned int minute, char *out, size_t size)
+{
+    if (out != NULL && size > 0)
+        snprintf(out, size, "%02u:%02u", minute % 1440U / 60U, minute % 60U);
 }
 
 static unsigned int step(const unsigned int *steps, size_t n, unsigned int value, int dir)
@@ -119,6 +149,8 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
     p->advert_every_min = meshcore_prefs_advert_step(p->advert_every_min, 0);
     if ((unsigned int)p->advert_position >= MESHCORE_ADVERT_POSITION_COUNT)
         p->advert_position = MESHCORE_ADVERT_POSITION_NONE;
+    p->dnd_from = meshcore_prefs_dnd_step(p->dnd_from, 0);
+    p->dnd_to = meshcore_prefs_dnd_step(p->dnd_to, 0);
 }
 
 static const unsigned int advert_steps[] = {0, 60, 180, 360, 720, 1440};
@@ -167,11 +199,12 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "theme=%s\nsound=%d\nvolume=%u\ntouch_sound=%d\nkeyboard=%s\nlanguage=%s\nclock_24h=%d\n"
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
-                     "screen_off=%u\n",
+                     "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\n",
                      theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], language_ids[c.language],
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
-                     c.new_contact_alert, c.screensaver, c.screen_off_s);
+                     c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
+                     c.timezone_auto);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
@@ -255,6 +288,14 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->new_contact_alert = b;
                 else if (strcmp(k, "screensaver") == 0 && flag(v, &b))
                     p->screensaver = b;
+                else if (strcmp(k, "dnd_schedule") == 0 && flag(v, &b))
+                    p->dnd_schedule = b;
+                else if (strcmp(k, "timezone_auto") == 0 && flag(v, &b))
+                    p->timezone_auto = b;
+                else if (strcmp(k, "dnd_from") == 0 && number(v, 1439, &u))
+                    p->dnd_from = u;
+                else if (strcmp(k, "dnd_to") == 0 && number(v, 1439, &u))
+                    p->dnd_to = u;
                 else if (strcmp(k, "screen_off") == 0 && number(v, 3600, &u))
                     p->screen_off_s = u;
                 else if (strcmp(k, "advert_every") == 0 && number(v, 1440, &u))

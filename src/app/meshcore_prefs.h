@@ -56,6 +56,13 @@ typedef struct {
      * without it, asleep is the screen off at once. */
     bool screensaver;
     unsigned int screen_off_s; /* 0, 60, 300, 600, 1800, 3600 */
+    /* 0.9.8: Ne pas déranger every day from dnd_from to dnd_to (minutes of
+     * the day, steps of 30; across midnight when from > to, never when
+     * equal), on top of the manual switch. */
+    bool dnd_schedule;
+    unsigned int dnd_from, dnd_to;
+    /* 0.9.8: the time zone follows the position (meshcore_tzauto). */
+    bool timezone_auto;
 } meshcore_prefs_t;
 
 /* Allowed automatic advert periods, value -> next one (as sleep_step). */
@@ -70,6 +77,12 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *prefs);
 unsigned int meshcore_prefs_sleep_step(unsigned int seconds, int dir); /* 0, 30, 60, 120, 300, 600 */
 unsigned int meshcore_prefs_lock_step(unsigned int seconds, int dir);  /* 0, 60, 300, 900 */
 unsigned int meshcore_prefs_screen_off_step(unsigned int seconds, int dir); /* 0, 60, 300, 600, 1800, 3600 */
+/* Whether the schedule covers that minute of the day (0..1439). */
+bool meshcore_prefs_dnd_scheduled_at(const meshcore_prefs_t *prefs, unsigned int minute);
+/* Next allowed time of the schedule, 30 min away, wrapping around midnight. */
+unsigned int meshcore_prefs_dnd_step(unsigned int minute, int dir);
+/* "22:00". */
+void meshcore_prefs_hour_text(unsigned int minute, char *out, size_t size);
 /* "jamais", "30 s", "2 min". */
 void meshcore_prefs_duration_text(unsigned int seconds, char *out, size_t size);
 

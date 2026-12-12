@@ -1,9 +1,14 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_device.h"
+#include "app/meshcore_attr.h"
 #include "app/meshcore_logbook.h"
+#include "app/meshcore_random.h"
 #include "app/meshcore_seen.h"
+#include "app/meshcore_sha256.h"
 #include "app/meshcore_storage.h"
+#include "app/meshcore_tzauto.h"
 #include "meshcore_keyboard.h"
+#include "meshcore_pinpad.h"
 #include "meshcore_screensaver.h"
 #include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
@@ -15,6 +20,15 @@
 #define TICK_MS 250U
 #define DOUBLE_TOUCH_MS 450U
 #define SAVER_PERCENT 10U /* backlight of the screensaver */
+#define EPOCH_2026 1767225600LL /* before: the date is not known */
+#define PIN_SALT 16U
+#define PIN_ROUNDS 10000U       /* about 0.1 s on the Tab5 */
+#define PIN_TRIES 5U            /* wrong codes before a wait */
+#define PIN_WAIT_S 30U
+#define PIN_WAIT_MAX_S 300U
+
+static meshcore_battery_log_t battery_log MESHCORE_PSRAM_BSS;
+static char battery_text[MESHCORE_BATTERY_LOG_SAMPLES * MESHCORE_BATTERY_LOG_LINE] MESHCORE_PSRAM_BSS;
 
 static struct {
     meshcore_prefs_t prefs;
@@ -35,6 +49,16 @@ static struct {
     bool (*recover)(meshcore_card_secrets_t *);
     meshcore_bt_t bt;
     bool bt_ready;
+    /* 0.9.8 */
+    int64_t (*now)(void);
+    int64_t dnd_snooze_until; /* the schedule set aside until then (switched off in its window) */
+    bool dnd_was;             /* for the logbook: a change of state */
+    bool battery_loaded;      /* core5/battery.txt read (once the date is known) */
+    bool pin_loaded, pin_has;
+    uint8_t pin_salt[PIN_SALT], pin_hash[MESHCORE_SHA256_SIZE];
+    unsigned int pin_fails;
+    uint32_t pin_wait_until, pin_wait_ms; /* lv_tick; 0: no wait */
+    lv_obj_t *pinpad, *lock_word, *lock_hint;
 } dev;
 
 static void ensure(void)
@@ -124,6 +148,9 @@ void meshcore_device_set_storage(const char *root)
     ensure();
     snprintf(dev.root, sizeof(dev.root), "%s", root != NULL ? root : "");
     meshcore_seen_set_storage(dev.root); /* nodes already announced (0.8.2) */
+    meshcore_battery_log_init(&battery_log); /* read again from this card once the date is known */
+    dev.battery_loaded = false;
+    dev.pin_loaded = false;
     char path[MESHCORE_STORAGE_PATH_SIZE + 32];
     static uint8_t text[2048];
     size_t size = 0;
@@ -151,7 +178,7 @@ void meshcore_device_set_sound_hook(bool (*hook)(meshcore_sound_t, unsigned int)
 
 bool meshcore_device_play(meshcore_sound_t sound, bool force)
 {
-    if (!force && (!dev.prefs.sound || dev.prefs.dnd))
+    if (!force && (!dev.prefs.sound || meshcore_device_dnd()))
         return false;
     if (dev.prefs.volume == 0 || sound >= MESHCORE_SOUND_COUNT)
         return false;
@@ -163,7 +190,10 @@ unsigned int meshcore_device_sounds(void) { return sounds; }
 
 static unsigned int taps;
 
-bool meshcore_device_taps_on(void) { return dev.prefs.sound && dev.prefs.touch_sound && dev.prefs.volume > 0; }
+bool meshcore_device_taps_on(void)
+{
+    return dev.prefs.sound && dev.prefs.touch_sound && dev.prefs.volume > 0 && !meshcore_device_dnd();
+}
 
 bool meshcore_device_tap(void)
 {
@@ -208,6 +238,294 @@ void meshcore_device_set_time(int hour, int minute)
         dev.time(false, meshcore_prefs_timezone(meshcore_device_prefs()->timezone)->posix, hour, minute);
 }
 
+/* ---- Clock, Ne pas déranger, time zone, battery (0.9.8) ---------------------------------- */
+
+void meshcore_device_set_clock_hook(int64_t (*now)(void)) { dev.now = now; }
+
+int64_t meshcore_device_now(void)
+{
+    int64_t t = dev.now != NULL ? dev.now() : (int64_t)time(NULL);
+    return t >= EPOCH_2026 ? t : 0;
+}
+
+/* Minute of the local day and seconds into that minute; false: no date. */
+static bool local_minute(int64_t t, unsigned int *minute, unsigned int *second)
+{
+    time_t tt = (time_t)t;
+    struct tm local;
+    if (t < EPOCH_2026 || localtime_r(&tt, &local) == NULL)
+        return false;
+    *minute = (unsigned int)(local.tm_hour * 60 + local.tm_min) % 1440U;
+    *second = (unsigned int)local.tm_sec % 60U;
+    return true;
+}
+
+/* The schedule covers now (the snooze aside). */
+static bool scheduled_now(int64_t t, unsigned int *minute, unsigned int *second)
+{
+    return dev.prefs.dnd_schedule && local_minute(t, minute, second) &&
+           meshcore_prefs_dnd_scheduled_at(&dev.prefs, *minute);
+}
+
+bool meshcore_device_dnd(void)
+{
+    ensure();
+    if (dev.prefs.dnd)
+        return true;
+    int64_t t = meshcore_device_now();
+    unsigned int minute, second;
+    return t != 0 && t >= dev.dnd_snooze_until && scheduled_now(t, &minute, &second);
+}
+
+void meshcore_device_set_dnd(bool on)
+{
+    ensure();
+    meshcore_prefs_t p = dev.prefs;
+    p.dnd = on;
+    int64_t t = meshcore_device_now();
+    unsigned int minute, second;
+    if (on)
+        dev.dnd_snooze_until = 0;
+    else if (t != 0 && scheduled_now(t, &minute, &second)) /* off until the window ends */
+        dev.dnd_snooze_until = t - second + (int64_t)((dev.prefs.dnd_to + 1440U - minute) % 1440U) * 60;
+    meshcore_device_set_prefs(&p);
+}
+
+void meshcore_device_dnd_text(char *out, size_t size)
+{
+    if (out == NULL || size == 0)
+        return;
+    out[0] = '\0';
+    if (!dev.prefs.dnd && meshcore_device_dnd()) {
+        char hm[8];
+        meshcore_prefs_hour_text(dev.prefs.dnd_to, hm, sizeof(hm));
+        snprintf(out, size, "programmé, jusqu’à %s", hm);
+    }
+}
+
+void meshcore_device_position(double latitude, double longitude)
+{
+    ensure();
+    if (!dev.prefs.timezone_auto)
+        return;
+    int z = meshcore_tzauto_zone(latitude, longitude);
+    if (z < 0 || (unsigned int)z == dev.prefs.timezone)
+        return;
+    meshcore_prefs_t p = dev.prefs;
+    p.timezone = (unsigned int)z;
+    meshcore_device_set_prefs(&p);
+    char line[128];
+    snprintf(line, sizeof(line), "fuseau horaire : %s, d’après la position", meshcore_prefs_timezone(p.timezone)->label);
+    meshcore_logbook_add("options", line);
+}
+
+static bool battery_path(char *out, size_t size)
+{
+    int n = snprintf(out, size, "%s/core5/battery.txt", dev.root);
+    return dev.root[0] != '\0' && n > 0 && (size_t)n < size;
+}
+
+void meshcore_device_battery(bool has_battery, uint8_t level, bool charging, bool external)
+{
+    ensure();
+    int64_t t = meshcore_device_now();
+    if (!has_battery || t == 0)
+        return;
+    char path[MESHCORE_STORAGE_PATH_SIZE + 32];
+    bool card = battery_path(path, sizeof(path)) && meshcore_storage_is_dir(dev.root);
+    if (!dev.battery_loaded) { /* the day before this start, once the date is known */
+        dev.battery_loaded = true;
+        size_t size = 0;
+        if (card && meshcore_storage_read(path, (uint8_t *)battery_text, sizeof(battery_text) - 1, &size)) {
+            battery_text[size] = '\0';
+            meshcore_battery_log_read(&battery_log, battery_text, t);
+        }
+    }
+    if (!meshcore_battery_log_offer(&battery_log, t, level, charging, external) || !card)
+        return;
+    size_t n = meshcore_battery_log_write(&battery_log, battery_text, sizeof(battery_text));
+    if (n == 0 || !meshcore_storage_write_atomic(path, battery_text, n))
+        LV_LOG_WARN("Options: battery curve not written to the microSD");
+}
+
+const meshcore_battery_log_t *meshcore_device_battery_log(void) { return &battery_log; }
+
+/* ---- PIN code (0.9.8) ------------------------------------------------------------------ */
+
+static bool pin_path(char *out, size_t size)
+{
+    int n = snprintf(out, size, "%s/core5/config/pin.txt", dev.root);
+    return dev.root[0] != '\0' && n > 0 && (size_t)n < size;
+}
+
+static bool pin_valid(const char *pin)
+{
+    size_t n = pin != NULL ? strlen(pin) : 0;
+    if (n < MESHCORE_PIN_MIN || n > MESHCORE_PIN_MAX)
+        return false;
+    for (size_t i = 0; i < n; ++i)
+        if (pin[i] < '0' || pin[i] > '9')
+            return false;
+    return true;
+}
+
+/* SHA-256 of salt and code, then PIN_ROUNDS - 1 times of the previous
+ * digest, salt and code: a lookup of every code costs that much more. */
+static void pin_derive(const char *pin, const uint8_t salt[PIN_SALT], uint8_t out[MESHCORE_SHA256_SIZE])
+{
+    uint8_t buf[MESHCORE_SHA256_SIZE + PIN_SALT + MESHCORE_PIN_MAX];
+    size_t n = strlen(pin);
+    memcpy(buf + MESHCORE_SHA256_SIZE, salt, PIN_SALT);
+    memcpy(buf + MESHCORE_SHA256_SIZE + PIN_SALT, pin, n);
+    meshcore_sha256(buf + MESHCORE_SHA256_SIZE, PIN_SALT + n, out);
+    for (unsigned int i = 1; i < PIN_ROUNDS; ++i) {
+        memcpy(buf, out, MESHCORE_SHA256_SIZE);
+        meshcore_sha256(buf, sizeof(buf) - MESHCORE_PIN_MAX + n, out);
+    }
+    volatile uint8_t *v = buf;
+    for (size_t i = 0; i < sizeof(buf); ++i)
+        v[i] = 0;
+}
+
+static void hex(const uint8_t *data, size_t n, char *out)
+{
+    static const char digits[] = "0123456789abcdef";
+    for (size_t i = 0; i < n; ++i) {
+        out[2 * i] = digits[data[i] >> 4];
+        out[2 * i + 1] = digits[data[i] & 15];
+    }
+    out[2 * n] = '\0';
+}
+
+static bool unhex(const char *text, size_t len, uint8_t *out, size_t n)
+{
+    if (len != 2 * n)
+        return false;
+    for (size_t i = 0; i < 2 * n; ++i) {
+        char c = text[i];
+        int v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+        if (v < 0)
+            return false;
+        out[i / 2] = (uint8_t)(i % 2 == 0 ? v << 4 : (out[i / 2] | v));
+    }
+    return true;
+}
+
+/* core5/config/pin.txt: "salt=<32 hex>" and "hash=<64 hex>"; anything
+ * else, or a damaged file: no code (the screen stays usable). */
+static void pin_load(void)
+{
+    if (dev.pin_loaded)
+        return;
+    dev.pin_loaded = true;
+    char path[MESHCORE_STORAGE_PATH_SIZE + 32];
+    uint8_t text[256];
+    size_t size = 0;
+    if (!pin_path(path, sizeof(path)) || !meshcore_storage_read(path, text, sizeof(text) - 1, &size)) {
+        if (dev.root[0] != '\0')
+            dev.pin_has = false; /* a card without the file: no code */
+        return;
+    }
+    text[size] = '\0';
+    if (size == 0) { /* emptied when the code was removed */
+        dev.pin_has = false;
+        return;
+    }
+    const char *salt = strstr((const char *)text, "salt="), *hash = strstr((const char *)text, "hash=");
+    dev.pin_has = salt != NULL && hash != NULL && unhex(salt + 5, strcspn(salt + 5, "\r\n"), dev.pin_salt, PIN_SALT) &&
+                  unhex(hash + 5, strcspn(hash + 5, "\r\n"), dev.pin_hash, MESHCORE_SHA256_SIZE);
+    if (!dev.pin_has)
+        LV_LOG_WARN("Options: PIN file unreadable, no code");
+}
+
+bool meshcore_device_pin_set(void)
+{
+    ensure();
+    pin_load();
+    return dev.pin_has;
+}
+
+bool meshcore_device_pin_change(const char *new_pin)
+{
+    ensure();
+    pin_load();
+    char path[MESHCORE_STORAGE_PATH_SIZE + 32], dir[MESHCORE_STORAGE_PATH_SIZE + 32];
+    bool card = pin_path(path, sizeof(path)) && meshcore_storage_is_dir(dev.root);
+    snprintf(dir, sizeof(dir), "%s/core5/config", dev.root);
+    if (new_pin == NULL || new_pin[0] == '\0') {
+        if (card && meshcore_storage_is_file(path) && !meshcore_storage_write_atomic(path, "", 0))
+            return false;
+        dev.pin_has = false;
+        dev.pin_fails = 0;
+        dev.pin_wait_until = dev.pin_wait_ms = 0;
+        meshcore_logbook_add("options", "code PIN retiré");
+        return true;
+    }
+    uint8_t salt[PIN_SALT], hash[MESHCORE_SHA256_SIZE];
+    if (!pin_valid(new_pin) || !meshcore_random_fill(salt, sizeof(salt)))
+        return false;
+    pin_derive(new_pin, salt, hash);
+    if (card) {
+        char text[16 + 2 * PIN_SALT + 2 * MESHCORE_SHA256_SIZE], s[2 * PIN_SALT + 1], h[2 * MESHCORE_SHA256_SIZE + 1];
+        hex(salt, PIN_SALT, s);
+        hex(hash, MESHCORE_SHA256_SIZE, h);
+        int n = snprintf(text, sizeof(text), "salt=%s\nhash=%s\n", s, h);
+        if (n <= 0 || (size_t)n >= sizeof(text) || !meshcore_storage_make_dirs(dir) ||
+            !meshcore_storage_write_atomic(path, text, (size_t)n))
+            return false;
+    }
+    memcpy(dev.pin_salt, salt, PIN_SALT);
+    memcpy(dev.pin_hash, hash, MESHCORE_SHA256_SIZE);
+    dev.pin_has = true;
+    dev.pin_fails = 0;
+    dev.pin_wait_until = dev.pin_wait_ms = 0;
+    meshcore_logbook_add("options", card ? "code PIN défini (gardé sur la microSD)" : "code PIN défini (sans microSD : jusqu’au redémarrage)");
+    return true;
+}
+
+unsigned int meshcore_device_pin_wait(void)
+{
+    if (dev.pin_wait_ms == 0)
+        return 0;
+    uint32_t gone = lv_tick_elaps(dev.pin_wait_until);
+    if (gone >= dev.pin_wait_ms) {
+        dev.pin_wait_ms = 0;
+        return 0;
+    }
+    return (dev.pin_wait_ms - gone + 999U) / 1000U;
+}
+
+bool meshcore_device_pin_check(const char *pin)
+{
+    ensure();
+    pin_load();
+    if (!dev.pin_has)
+        return true;
+    if (meshcore_device_pin_wait() > 0 || !pin_valid(pin))
+        return false;
+    uint8_t hash[MESHCORE_SHA256_SIZE];
+    pin_derive(pin, dev.pin_salt, hash);
+    uint8_t diff = 0;
+    for (size_t i = 0; i < MESHCORE_SHA256_SIZE; ++i) /* the same time whatever matches */
+        diff |= (uint8_t)(hash[i] ^ dev.pin_hash[i]);
+    if (diff == 0) {
+        dev.pin_fails = 0;
+        return true;
+    }
+    ++dev.pin_fails;
+    if (dev.pin_fails % PIN_TRIES == 0) {
+        unsigned int s = PIN_WAIT_S;
+        for (unsigned int k = dev.pin_fails / PIN_TRIES; k > 1 && s < PIN_WAIT_MAX_S; --k)
+            s *= 2;
+        dev.pin_wait_ms = (s > PIN_WAIT_MAX_S ? PIN_WAIT_MAX_S : s) * 1000U;
+        dev.pin_wait_until = lv_tick_get();
+    }
+    char line[64];
+    snprintf(line, sizeof(line), "code PIN incorrect (%u de suite)", dev.pin_fails);
+    meshcore_logbook_add("options", line);
+    return false;
+}
+
 /* ---- Overlays ------------------------------------------------------------------------- */
 
 static bool detaching;
@@ -223,6 +541,7 @@ static void overlay_deleted(lv_event_t *e)
             lv_timer_delete(dev.timer);
         dev.timer = NULL;
         dev.veil = dev.night = dev.lock = dev.sleep = dev.lock_time = dev.lock_date = dev.saver = NULL;
+        dev.pinpad = dev.lock_word = dev.lock_hint = NULL;
         dev.display = NULL;
         dev.asleep = dev.locked = dev.dark = false;
     }
@@ -320,11 +639,39 @@ static void set_asleep(bool asleep)
                                                                           : "écran en veille (horloge)");
 }
 
+/* The lock screen with or without the PIN keypad: the clock alone in the
+ * middle, or the clock on the left (on top in a narrow screen) and the
+ * keypad on the right (below). */
+static void lock_layout(void)
+{
+    if (dev.lock == NULL || dev.lock_word == NULL)
+        return;
+    bool pin = meshcore_device_pin_set() && dev.pinpad != NULL;
+    bool compact = dev.display != NULL && lv_display_get_horizontal_resolution(dev.display) < 640;
+    if (dev.pinpad != NULL) {
+        lv_obj_set_hidden(dev.pinpad, !pin);
+        meshcore_pinpad_clear(dev.pinpad);
+        meshcore_pinpad_set_title(dev.pinpad, "CODE PIN");
+        meshcore_pinpad_set_message(dev.pinpad, "", false);
+    }
+    int32_t x = pin && !compact ? -300 : 0, y = pin && compact ? -150 : 0;
+    lv_obj_align(dev.lock_word, LV_ALIGN_CENTER, x, y + (compact ? -70 : -110));
+    lv_obj_align(dev.lock_time, LV_ALIGN_CENTER, x, y + (compact ? -30 : -45));
+    lv_obj_align(dev.lock_date, LV_ALIGN_CENTER, x, y + (compact ? 10 : 20));
+    if (pin)
+        lv_obj_align(dev.pinpad, compact ? LV_ALIGN_BOTTOM_MID : LV_ALIGN_RIGHT_MID, compact ? 0 : -160, compact ? -16 : 0);
+    lv_obj_set_hidden(dev.lock_hint, pin && compact);
+    lv_label_set_text(dev.lock_hint, pin ? "Tape ton code PIN" : "Touche deux fois pour déverrouiller");
+    lv_obj_align(dev.lock_hint, pin ? LV_ALIGN_CENTER : LV_ALIGN_BOTTOM_MID, x, pin ? 90 : (compact ? -30 : -60));
+}
+
 static void set_locked(bool locked)
 {
     if (dev.locked == locked)
         return;
     dev.locked = locked;
+    if (locked)
+        lock_layout();
     if (dev.lock != NULL) {
         refresh_lock_time();
         lv_obj_set_hidden(dev.lock, !locked);
@@ -352,6 +699,8 @@ static void sleep_pressed(lv_event_t *e)
 static void lock_clicked(lv_event_t *e)
 {
     (void)e;
+    if (meshcore_device_pin_set()) /* the keypad unlocks, not a double touch */
+        return;
     uint32_t now = lv_tick_get();
     if (dev.last_touch != 0 && lv_tick_diff(now, dev.last_touch) <= DOUBLE_TOUCH_MS) {
         dev.last_touch = 0;
@@ -361,11 +710,49 @@ static void lock_clicked(lv_event_t *e)
     }
 }
 
+static void pin_entered(lv_obj_t *pad, const char *pin, void *user_data)
+{
+    (void)user_data;
+    if (meshcore_device_pin_check(pin)) {
+        meshcore_pinpad_set_message(pad, "", false);
+        set_locked(false);
+        return;
+    }
+    unsigned int wait = meshcore_device_pin_wait();
+    char text[64];
+    if (wait > 0)
+        snprintf(text, sizeof(text), "Trop d’essais : attends %u s", wait);
+    else
+        snprintf(text, sizeof(text), "Code incorrect");
+    meshcore_pinpad_set_message(pad, text, true);
+}
+
+/* While locked with a code: the keys wait out the delay after wrong codes. */
+static void refresh_pin_wait(void)
+{
+    if (!dev.locked || dev.pinpad == NULL || lv_obj_is_hidden(dev.pinpad))
+        return;
+    unsigned int wait = meshcore_device_pin_wait();
+    meshcore_pinpad_set_enabled(dev.pinpad, wait == 0);
+    if (wait > 0) {
+        char text[64];
+        snprintf(text, sizeof(text), "Trop d’essais : attends %u s", wait);
+        meshcore_pinpad_set_message(dev.pinpad, text, true);
+    } else if (strncmp(meshcore_pinpad_message(dev.pinpad), "Trop", 4) == 0) {
+        meshcore_pinpad_set_message(dev.pinpad, "", false);
+    }
+}
+
 static void tick(lv_timer_t *timer)
 {
     (void)timer;
     if (dev.display == NULL)
         return;
+    bool dnd = meshcore_device_dnd();
+    if (dnd != dev.dnd_was) {
+        dev.dnd_was = dnd;
+        meshcore_logbook_add("options", dnd ? "Ne pas déranger : actif" : "Ne pas déranger : terminé");
+    }
     uint32_t idle = lv_display_get_inactive_time(dev.display);
     if (dev.prefs.lock_s != 0 && !dev.locked && idle >= dev.prefs.lock_s * 1000U)
         set_locked(true);
@@ -378,8 +765,10 @@ static void tick(lv_timer_t *timer)
         else
             refresh_saver();
     }
-    if (dev.locked)
+    if (dev.locked) {
         refresh_lock_time();
+        refresh_pin_wait();
+    }
     meshcore_bt_advance(meshcore_device_bt(), lv_tick_get());
 }
 
@@ -420,7 +809,8 @@ bool meshcore_device_attach(lv_display_t *display)
     lv_obj_t *hint = dev.lock_date ? label(dev.lock, compact ? meshcore_typography_micro() : meshcore_typography_mono(),
                                            0x8A7FA3, 1)
                                    : NULL;
-    dev.saver = hint ? meshcore_screensaver_create(dev.sleep, compact) : NULL;
+    dev.pinpad = hint ? meshcore_pinpad_create(dev.lock, compact, pin_entered, NULL) : NULL;
+    dev.saver = dev.pinpad ? meshcore_screensaver_create(dev.sleep, compact) : NULL;
     dev.timer = dev.saver ? lv_timer_create(tick, TICK_MS, NULL) : NULL;
     if (dev.timer == NULL || lv_obj_add_event_cb(dev.sleep, sleep_pressed, LV_EVENT_PRESSED, NULL) == NULL ||
         lv_obj_add_event_cb(dev.lock, lock_clicked, LV_EVENT_CLICKED, NULL) == NULL) {
@@ -432,14 +822,14 @@ bool meshcore_device_attach(lv_display_t *display)
      * violet turns to deep red. */
     lv_obj_set_style_blend_mode(dev.night, LV_BLEND_MODE_MULTIPLY, 0);
     lv_label_set_text(word, "CORE5 • VERROUILLÉ");
-    lv_label_set_text(hint, "Touche deux fois pour déverrouiller");
-    lv_obj_align(word, LV_ALIGN_CENTER, 0, compact ? -70 : -110);
-    lv_obj_align(dev.lock_time, LV_ALIGN_CENTER, 0, compact ? -30 : -45);
-    lv_obj_align(dev.lock_date, LV_ALIGN_CENTER, 0, compact ? 10 : 20);
-    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, compact ? -30 : -60);
+    dev.lock_word = word;
+    dev.lock_hint = hint;
+    lock_layout();
     lv_obj_set_style_border_width(dev.lock, 0, 0);
     lv_obj_set_hidden(dev.saver, true);
     apply();
+    if (meshcore_device_pin_set()) /* a code: asked from the start (0.9.8) */
+        set_locked(true);
     return true;
 }
 
@@ -454,6 +844,7 @@ void meshcore_device_detach(void)
             lv_obj_delete(objs[i]);
     dev.timer = NULL;
     dev.veil = dev.night = dev.lock = dev.sleep = dev.lock_time = dev.lock_date = dev.saver = NULL;
+    dev.pinpad = dev.lock_word = dev.lock_hint = NULL;
     dev.display = NULL;
     dev.asleep = dev.locked = dev.dark = false;
     detaching = false;
@@ -472,6 +863,7 @@ bool meshcore_device_snapshot(meshcore_device_snapshot_t *out)
     out->lock = dev.lock;
     out->dark = dev.asleep && dev.dark;
     out->saver = dev.saver != NULL && !lv_obj_is_hidden(dev.saver) && dev.asleep ? dev.saver : NULL;
+    out->pinpad = dev.pinpad != NULL && !lv_obj_is_hidden(dev.pinpad) ? dev.pinpad : NULL;
     return true;
 }
 

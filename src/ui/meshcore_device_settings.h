@@ -47,6 +47,9 @@ typedef struct {
         *time_auto, *hour_less, *hour_more, *minute_less, *minute_more, *set_time, *backlight, *sleep_less, *sleep_more,
         *lock_less, *lock_more, *saver, *off_less, *off_more;
     char zone[64], time[16], backlight_text[16], sleep[24], lock[24], off[24];
+    /* 0.9.8 */
+    lv_obj_t *tz_auto, *pin, *pin_change, *pin_pad; /* pin_pad: the open sheet's keypad, else NULL */
+    char pin_note[256];
     /* Bluetooth */
     lv_obj_t *bt, *bt_scan, *bt_found[8], *bt_pair[8], *bt_paired[4], *bt_forget[4];
     unsigned int bt_found_rows, bt_paired_rows;

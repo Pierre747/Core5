@@ -2,6 +2,7 @@
 #include "meshcore_options_icons.h"
 #include "app/meshcore_version.h"
 #include "meshcore_device.h"
+#include "meshcore_battery_view.h"
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_wifi.h"
 #include "meshcore_connectivity.h"
@@ -35,6 +36,9 @@ typedef struct {
     /* A category's page. */
     lv_obj_t *page, *page_head, *back, *page_title, *page_summary, *column[CATS];
     lv_obj_t *dnd; /* Notifications: Ne pas déranger */
+    /* 0.9.8: its daily schedule; the battery curve (Diagnostic). */
+    lv_obj_t *dnd_schedule, *dnd_times, *dnd_from_less, *dnd_from, *dnd_from_more, *dnd_to_less, *dnd_to, *dnd_to_more,
+        *dnd_note, *battery;
     lv_timer_t *timer;
     int open; /* category shown, -1 tiles */
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
@@ -449,9 +453,13 @@ static bool quick_on(const settings_t *s, unsigned int q, char *state, size_t si
     case MESHCORE_QUICK_NIGHT:
         snprintf(state, size, "%s", p->theme == MESHCORE_THEME_NIGHT ? "filtre rouge" : "coupée");
         return p->theme == MESHCORE_THEME_NIGHT;
-    case MESHCORE_QUICK_DND:
-        snprintf(state, size, "%s", p->dnd ? "pas de bannière" : "coupé");
-        return p->dnd;
+    case MESHCORE_QUICK_DND: {
+        bool on = meshcore_device_dnd();
+        char why[48];
+        meshcore_device_dnd_text(why, sizeof(why));
+        snprintf(state, size, "%s", !on ? "coupé" : why[0] != '\0' ? why : "silence");
+        return on;
+    }
     case MESHCORE_QUICK_OFFLINE:
         snprintf(state, size, "%s", m->offline_only ? "aucune requête Internet" : "Internet autorisé");
         return m->offline_only;
@@ -506,7 +514,7 @@ static void tile_text(const settings_t *s, unsigned int c, char *out, size_t siz
         break;
     }
     case MESHCORE_OPTIONS_NOTIFICATIONS:
-        snprintf(out, size, "%s", p->dnd ? "Ne pas déranger : actif" : "Bannière des nouveaux messages");
+        snprintf(out, size, "%s", meshcore_device_dnd() ? "Ne pas déranger : actif" : "Bannière des nouveaux messages");
         break;
     case MESHCORE_OPTIONS_POSITION: {
         const meshcore_basemap_t *bm = meshcore_map_current_basemap();
@@ -588,8 +596,7 @@ static void quick_clicked(lv_event_t *e)
         p.theme = p.theme == MESHCORE_THEME_NIGHT ? MESHCORE_THEME_VIOLET : MESHCORE_THEME_NIGHT;
         meshcore_device_set_prefs(&p);
     } else if (t == s->quick[MESHCORE_QUICK_DND]) {
-        p.dnd = !p.dnd;
-        meshcore_device_set_prefs(&p);
+        meshcore_device_set_dnd(!meshcore_device_dnd());
     } else if (t == s->quick[MESHCORE_QUICK_OFFLINE]) {
         m.offline_only = !m.offline_only;
         meshcore_map_set_config(&m);
@@ -826,12 +833,26 @@ static bool build_page(settings_t *s)
     return true;
 }
 
+/* 0.9.8: the schedule switch and its two times, 30 min a step. */
+static void dnd_schedule_changed(lv_event_t *e)
+{
+    settings_t *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    meshcore_prefs_t p = *meshcore_device_prefs();
+    if (t == s->dnd_schedule)
+        p.dnd_schedule = lv_obj_has_state(t, LV_STATE_CHECKED);
+    else if (t == s->dnd_from_less || t == s->dnd_from_more)
+        p.dnd_from = meshcore_prefs_dnd_step(p.dnd_from, t == s->dnd_from_more ? 1 : -1);
+    else if (t == s->dnd_to_less || t == s->dnd_to_more)
+        p.dnd_to = meshcore_prefs_dnd_step(p.dnd_to, t == s->dnd_to_more ? 1 : -1);
+    meshcore_device_set_prefs(&p);
+    meshcore_settings_update(s->frame);
+}
+
 static void dnd_changed(lv_event_t *e)
 {
     settings_t *s = lv_event_get_user_data(e);
-    meshcore_prefs_t p = *meshcore_device_prefs();
-    p.dnd = lv_obj_has_state(s->dnd, LV_STATE_CHECKED);
-    meshcore_device_set_prefs(&p);
+    meshcore_device_set_dnd(lv_obj_has_state(s->dnd, LV_STATE_CHECKED));
     meshcore_settings_update(s->frame);
 }
 
@@ -873,8 +894,21 @@ static bool build_parts(settings_t *s)
     /* Notifications */
     lv_obj_t *sec = meshcore_form_section(col[MESHCORE_OPTIONS_NOTIFICATIONS], "Messages reçus", c);
     if (sec == NULL || (s->dnd = meshcore_form_switch(sec, "Ne pas déranger", c, dnd_changed, s)) == NULL ||
-        meshcore_form_text(sec, "Plus de bannière à l’arrivée d’un message : ils t’attendent, non lus, dans Messages.",
-                           true, 0x81758E, true, c) == NULL)
+        meshcore_form_text(sec, "Plus de bannière ni de son à l’arrivée d’un message : ils t’attendent, non lus, dans "
+                                "Messages. Le clic des touches se tait aussi.",
+                           true, 0x81758E, true, c) == NULL ||
+        (s->dnd_schedule = meshcore_form_switch(sec, "Programmé chaque jour", c, dnd_schedule_changed, s)) == NULL ||
+        (s->dnd_times = lv_obj_create(sec)) == NULL)
+        return false;
+    meshcore_ui_surface(s->dnd_times);
+    lv_obj_set_size(s->dnd_times, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s->dnd_times, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_clickable(s->dnd_times, false);
+    if (!meshcore_form_stepper(s->dnd_times, "De", c, dnd_schedule_changed, s, &s->dnd_from_less, &s->dnd_from,
+                               &s->dnd_from_more) ||
+        !meshcore_form_stepper(s->dnd_times, "À", c, dnd_schedule_changed, s, &s->dnd_to_less, &s->dnd_to,
+                               &s->dnd_to_more) ||
+        (s->dnd_note = meshcore_form_text(s->dnd_times, "", true, 0x81758E, true, c)) == NULL)
         return false;
     /* MeshCore options (0.8.0): adverts, path identifiers, radio survey,
      * new-contact alert. */
@@ -913,6 +947,10 @@ static bool build_parts(settings_t *s)
         !move(logs, col[MESHCORE_OPTIONS_DIAGNOSTIC]))
         return false;
     retitle(tools, "Appareil");
+    /* Batterie (0.9.8): the curve first in Diagnostic. */
+    if ((s->battery = meshcore_battery_view_create(col[MESHCORE_OPTIONS_DIAGNOSTIC], c)) == NULL)
+        return false;
+    lv_obj_move_to_index(s->battery, 0);
     lv_obj_t *danger = meshcore_form_section(col[MESHCORE_OPTIONS_STORAGE], "Zone de danger", c);
     if (danger == NULL || !move(lv_obj_get_parent(ds.reset), danger) ||
         meshcore_form_text(danger, "Remet tous les réglages de CORE5 à zéro. Les messages, les contacts de la radio et "
@@ -1032,7 +1070,26 @@ void meshcore_settings_update(lv_obj_t *settings)
         snprintf(t, sizeof(t), "Clé publique : %02X%02X%02X%02X%02X%02X%02X%02X… (partagée par le QR de Contacts)", key[0],
                  key[1], key[2], key[3], key[4], key[5], key[6], key[7]);
     set_text(s->key, t);
-    lv_obj_set_state(s->dnd, LV_STATE_CHECKED, meshcore_device_prefs()->dnd);
+    lv_obj_set_state(s->dnd, LV_STATE_CHECKED, meshcore_device_dnd());
+    {
+        const meshcore_prefs_t *p = meshcore_device_prefs();
+        char from[8], to[8], why[48], note[200];
+        lv_obj_set_state(s->dnd_schedule, LV_STATE_CHECKED, p->dnd_schedule);
+        lv_obj_set_hidden(s->dnd_times, !p->dnd_schedule);
+        meshcore_prefs_hour_text(p->dnd_from, from, sizeof(from));
+        meshcore_prefs_hour_text(p->dnd_to, to, sizeof(to));
+        meshcore_form_set(s->dnd_from, from);
+        meshcore_form_set(s->dnd_to, to);
+        meshcore_device_dnd_text(why, sizeof(why));
+        if (p->dnd_from == p->dnd_to)
+            snprintf(note, sizeof(note), "Les deux heures sont égales : la plage est vide.");
+        else if (why[0] != '\0')
+            snprintf(note, sizeof(note), "En ce moment : silence %s. Couper l’interrupteur du haut rend le son "
+                                         "jusqu’à la fin de la plage.", why);
+        else
+            snprintf(note, sizeof(note), "Chaque jour de %s à %s, à l’heure de la Tab5.", from, to);
+        meshcore_form_set(s->dnd_note, note);
+    }
     meshcore_mesh_options_update(&s->mesh_options);
     refresh_sheet(s);
     if (s->open < 0) { /* the tiles: their states */
@@ -1167,6 +1224,15 @@ bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t
     out->page = s->page;
     out->back = s->back;
     out->dnd = s->dnd;
+    out->dnd_schedule = s->dnd_schedule;
+    out->dnd_from_less = s->dnd_from_less;
+    out->dnd_from_more = s->dnd_from_more;
+    out->dnd_to_less = s->dnd_to_less;
+    out->dnd_to_more = s->dnd_to_more;
+    out->dnd_from = s->dnd_from;
+    out->dnd_to = s->dnd_to;
+    out->dnd_note = s->dnd_note;
+    out->battery = s->battery;
     for (unsigned int c = 0; c < CATS; ++c) {
         out->tiles[c] = s->tile[c];
         out->columns[c] = s->column[c];

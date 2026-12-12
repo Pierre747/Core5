@@ -11,7 +11,12 @@
  *   screen_off_s more the screen off (hook at 0 %); without the
  *   screensaver, off at once. The first touch only wakes it;
  * - lock: after the delay untouched, a lock screen (time, date); a double
- *   touch unlocks it;
+ *   touch unlocks it, or the PIN code when one is set (0.9.8, also at
+ *   start);
+ * - Ne pas déranger: by hand, or every day in a time window (0.9.8);
+ * - time zone: from the position when automatic (0.9.8, meshcore_tzauto);
+ * - battery curve: a reading every 5 min, 24 h kept (0.9.8,
+ *   core5/battery.txt);
  * - keyboard letters (meshcore_keyboard_set_letters), clock format
  *   (meshcore_statusbar_set_24h), time and time zone (platform hook);
  * - Bluetooth: the shared meshcore_bt_t, advanced by the module's timer.
@@ -20,6 +25,7 @@
  *
  * UI thread only. */
 #include "lvgl/lvgl.h"
+#include "app/meshcore_battery_log.h"
 #include "app/meshcore_bt.h"
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_sound.h"
@@ -49,9 +55,8 @@ void meshcore_device_set_sound_hook(bool (*hook)(meshcore_sound_t sound, unsigne
  * Options (ESSAYER) passes force: heard even in Ne pas déranger. */
 bool meshcore_device_play(meshcore_sound_t sound, bool force);
 /* 0.9.6: a key or a button touched (meshcore_input_watch_taps): the click,
- * when Sons and Clic à chaque toucher are on and the volume above 0. Heard
- * in Ne pas déranger too, like a phone's keyboard: that mode silences
- * notifications. True when handed to the speaker. LVGL thread. */
+ * when Sons and Clic à chaque toucher are on, the volume above 0 and (0.9.8,
+ * Pierre's choice) Ne pas déranger off. True when handed to the speaker. */
 bool meshcore_device_tap(void);
 /* Whether a touch would click now (the speaker can get ready at the press). */
 bool meshcore_device_taps_on(void);
@@ -80,6 +85,43 @@ bool meshcore_device_card_secrets_available(void);
 /* A time set by hand (Options > Horloge et heure). */
 void meshcore_device_set_time(int hour, int minute);
 
+/* 0.9.8: Ne pas déranger in force now: the switch, or the schedule (when
+ * the date is known). Everything that would sound or show a banner asks
+ * this, never prefs->dnd. */
+bool meshcore_device_dnd(void);
+/* The switch of Options and of the quick settings. Off during the
+ * scheduled window: off until the window ends (the schedule stays). */
+void meshcore_device_set_dnd(bool on);
+/* "jusqu'à 07:00" while the schedule holds it, else "". */
+void meshcore_device_dnd_text(char *out, size_t size);
+/* Clock of the module (tests): seconds since 1970; NULL: time(). */
+void meshcore_device_set_clock_hook(int64_t (*now)(void));
+
+/* 0.9.8: where the Tab5 is (GPS, fixed, pointed or approximate position),
+ * from the navigation; with the automatic time zone, the zone follows it. */
+void meshcore_device_position(double latitude, double longitude);
+
+/* 0.9.8: battery level from the model, every second from the navigation;
+ * one reading kept every 5 min once the date is known. */
+void meshcore_device_battery(bool has_battery, uint8_t level, bool charging, bool external);
+/* The 24 h of readings, never NULL. */
+const meshcore_battery_log_t *meshcore_device_battery_log(void);
+/* Now, as the module's clock sees it (0 when the date is not known). */
+int64_t meshcore_device_now(void);
+
+/* 0.9.8: PIN code of the lock screen, 4 to 6 digits, kept as a salted,
+ * stretched SHA-256 in core5/config/pin.txt (only in RAM without a card).
+ * It guards the screen, not the microSD: whoever removes the card can
+ * delete the file. Wrong codes: after 5 in a row, a wait of 30 s, doubled
+ * at each further 5 (5 min at most). */
+bool meshcore_device_pin_set(void);
+/* new_pin "" or NULL: no code. False if the code is not 4 to 6 digits or
+ * cannot be kept. */
+bool meshcore_device_pin_change(const char *new_pin);
+bool meshcore_device_pin_check(const char *pin);
+/* Seconds left before a code may be tried again (0: now). */
+unsigned int meshcore_device_pin_wait(void);
+
 /* Shared Bluetooth state (simulated unless meshcore_device_set_bt_simulated(false)). */
 meshcore_bt_t *meshcore_device_bt(void);
 
@@ -90,6 +132,7 @@ typedef struct {
     bool dark;              /* asleep with the screen off */
     lv_obj_t *sleep, *lock; /* for tests: touch them to wake / unlock */
     lv_obj_t *saver;        /* the screensaver while shown, else NULL */
+    lv_obj_t *pinpad;       /* on the lock screen when a PIN is set, else NULL */
 } meshcore_device_snapshot_t;
 bool meshcore_device_snapshot(meshcore_device_snapshot_t *out);
 /* What the screensaver summarizes (the navigation, which has the model);

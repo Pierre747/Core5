@@ -205,7 +205,7 @@ static void new_contact(notify_t *n)
      * does not keep (not added) comes back as "new" after each start. */
     if (node == NULL || meshcore_seen_check_and_add(node->key))
         return;
-    if (!p->new_contact_alert || p->dnd || (!lv_obj_is_hidden(n->banner) && !n->contact && !n->update))
+    if (!p->new_contact_alert || meshcore_device_dnd() || (!lv_obj_is_hidden(n->banner) && !n->contact && !n->update))
         return;
     char title[96], text[96];
     snprintf(title, sizeof(title), "Nouveau contact • %s", node->name[0] ? node->name : "sans nom");
@@ -261,7 +261,7 @@ void meshcore_notify_update(lv_obj_t *notify)
         return;
     if (n->ops.reading != NULL && n->ops.reading(n->ops.user, where))
         return; /* the user is reading it */
-    if (meshcore_device_prefs()->dnd)
+    if (meshcore_device_dnd())
         return; /* Ne pas déranger: the messages wait in Messages, unread */
     /* Messages still on a banner shown for the same place add up. */
     bool same = !lv_obj_is_hidden(n->banner) && !n->contact && !n->update;
@@ -296,7 +296,7 @@ void meshcore_notify_update(lv_obj_t *notify)
 void meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool beta)
 {
     notify_t *n = state(notify);
-    if (n == NULL || version == NULL || meshcore_device_prefs()->dnd ||
+    if (n == NULL || version == NULL || meshcore_device_dnd() ||
         (!lv_obj_is_hidden(n->banner) && !n->contact && !n->update))
         return; /* Ne pas déranger, or a message banner on screen */
     char title[96];

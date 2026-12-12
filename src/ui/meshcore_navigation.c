@@ -260,8 +260,7 @@ static void page_deleted(lv_event_t *e)
 /* Ne pas déranger and Hors ligne, as icons beside the clock (0.9.1). */
 static void sync_modes(navigation_t *s)
 {
-    const meshcore_prefs_t *p = meshcore_device_prefs();
-    meshcore_chrome_set_modes(s->chrome, (p->dnd ? MESHCORE_STATUSBAR_DND : 0U) |
+    meshcore_chrome_set_modes(s->chrome, (meshcore_device_dnd() ? MESHCORE_STATUSBAR_DND : 0U) |
                                              (meshcore_map_config()->offline_only ? MESHCORE_STATUSBAR_OFFLINE : 0U));
 }
 
@@ -276,6 +275,13 @@ static void mesh_tick(lv_timer_t *t)
     meshcore_mesh_auto_input_t in = {.advert_every_min = p->advert_every_min, .position = p->advert_position};
     meshcore_map_position_t where;
     meshcore_map_position(&where);
+    /* 0.9.8: the time zone follows any position (even approximate), the
+     * battery curve gets its reading. */
+    if (where.source != MESHCORE_MAP_POSITION_NONE)
+        meshcore_device_position(where.point.latitude, where.point.longitude);
+    const meshcore_device_status_t *power = meshcore_model_device(s->model);
+    if (power != NULL)
+        meshcore_device_battery(power->has_battery, power->battery_percent, power->charging, power->external_power);
     if (where.source == MESHCORE_MAP_POSITION_GPS || where.source == MESHCORE_MAP_POSITION_FIXED) {
         in.has_point = true;
         in.latitude_e6 = (int32_t)(where.point.latitude * 1e6 + (where.point.latitude >= 0 ? 0.5 : -0.5));

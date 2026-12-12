@@ -97,6 +97,9 @@ typedef struct {
     lv_obj_t *edit, *field, *save, *cancel, *advertise; /* for tests */
     int open;                            /* category shown, -1 tiles */
     lv_obj_t *landing, *page, *back, *dnd;
+    /* 0.9.8 */
+    lv_obj_t *dnd_schedule, *dnd_from_less, *dnd_from_more, *dnd_to_less, *dnd_to_more, *dnd_from, *dnd_to, *dnd_note;
+    lv_obj_t *battery; /* meshcore_battery_view */
     lv_obj_t *tiles[MESHCORE_OPTIONS_CATEGORIES], *columns[MESHCORE_OPTIONS_CATEGORIES];
     lv_obj_t *quick[MESHCORE_QUICK_COUNT];
     bool quick_on[MESHCORE_QUICK_COUNT];
