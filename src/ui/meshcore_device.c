@@ -161,6 +161,18 @@ bool meshcore_device_play(meshcore_sound_t sound, bool force)
 
 unsigned int meshcore_device_sounds(void) { return sounds; }
 
+static unsigned int taps;
+
+bool meshcore_device_tap(void)
+{
+    if (!dev.prefs.sound || !dev.prefs.touch_sound || dev.prefs.volume == 0)
+        return false;
+    ++taps;
+    return sound_hook != NULL && sound_hook(MESHCORE_SOUND_CLICK, dev.prefs.volume);
+}
+
+unsigned int meshcore_device_taps(void) { return taps; }
+
 void meshcore_device_set_card_secrets_hooks(bool (*describe)(meshcore_card_secrets_t *),
                                             bool (*recover)(meshcore_card_secrets_t *))
 {

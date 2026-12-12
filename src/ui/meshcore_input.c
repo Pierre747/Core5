@@ -1,4 +1,5 @@
 #include "meshcore_input.h"
+#include "lvgl/src/misc/lv_event_private.h" /* event filters: which objects answer a click */
 #include <string.h>
 
 /* The object a press at point would reach, in LVGL's own order. */
@@ -99,4 +100,84 @@ bool meshcore_input_fingers(meshcore_input_fingers_t *out)
     if (out->count > 10)
         out->count = 10;
     return true;
+}
+
+/* Taps (0.9.6). */
+static void (*tap_cb)(void);
+static lv_indev_t *tap_indev;
+
+static bool is_matrix(lv_obj_t *obj)
+{
+    return lv_obj_check_type(obj, &lv_buttonmatrix_class) || lv_obj_check_type(obj, &lv_keyboard_class);
+}
+
+static bool listens_for_click(lv_obj_t *obj)
+{
+    uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; ++i) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (d == NULL)
+            continue;
+        uint32_t f = d->filter & ~(uint32_t)LV_EVENT_PREPROCESS;
+        if (f == LV_EVENT_CLICKED || f == LV_EVENT_SHORT_CLICKED || f == LV_EVENT_SINGLE_CLICKED ||
+            f == LV_EVENT_VALUE_CHANGED)
+            return true;
+    }
+    return false;
+}
+
+bool meshcore_input_tappable(lv_obj_t *obj)
+{
+    if (obj == NULL || lv_obj_check_type(obj, &lv_slider_class) || lv_obj_has_state(obj, LV_STATE_DISABLED))
+        return false;
+    if (lv_obj_check_type(obj, &lv_switch_class) || lv_obj_check_type(obj, &lv_checkbox_class) ||
+        lv_obj_check_type(obj, &lv_button_class))
+        return true;
+    for (lv_obj_t *o = obj; o != NULL; o = lv_obj_get_parent(o)) {
+        if (listens_for_click(o))
+            return true;
+        if (!lv_obj_is_event_bubble(o))
+            break;
+    }
+    return false;
+}
+
+static void tap_event(lv_event_t *e)
+{
+    if (tap_cb == NULL)
+        return;
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t *obj = lv_event_get_param(e);
+    if (obj == NULL)
+        return;
+    if (is_matrix(obj)) {
+        /* Key down, at once (the matrix has not taken the press yet). */
+        if (code == LV_EVENT_PRESSED && !lv_obj_has_state(obj, LV_STATE_DISABLED))
+            tap_cb();
+        return;
+    }
+    if (code == LV_EVENT_CLICKED && meshcore_input_tappable(obj))
+        tap_cb();
+}
+
+static void tap_indev_deleted(lv_event_t *e)
+{
+    (void)e;
+    tap_indev = NULL; /* its callbacks go with it */
+}
+
+void meshcore_input_watch_taps(lv_indev_t *indev, void (*tap)(void))
+{
+    if (tap_indev != NULL) {
+        lv_indev_remove_event_cb_with_user_data(tap_indev, tap_event, NULL);
+        lv_indev_remove_event_cb_with_user_data(tap_indev, tap_indev_deleted, NULL);
+        tap_indev = NULL;
+    }
+    tap_cb = tap;
+    if (indev == NULL || tap == NULL)
+        return;
+    lv_indev_add_event_cb(indev, tap_event, LV_EVENT_PRESSED, NULL);
+    lv_indev_add_event_cb(indev, tap_event, LV_EVENT_CLICKED, NULL);
+    lv_indev_add_event_cb(indev, tap_indev_deleted, LV_EVENT_DELETE, NULL);
+    tap_indev = indev;
 }

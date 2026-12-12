@@ -13,6 +13,7 @@
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_gps_link.h"
+#include "ui/meshcore_input.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_map_settings.h"
 #include "app/meshcore_gps.h"
@@ -197,6 +198,146 @@ static void test_keyboard_redraw(void)
         CHECK(invalidated > 0 && invalidated < whole / 10);
     }
     lv_indev_delete(pointer);
+    lv_obj_delete(kb);
+    lv_display_delete(display);
+}
+
+/* 0.9.6: the touch click. Keys click at key down, once; things that answer
+ * a click click when clicked; empty ground, sliders, disabled buttons and
+ * scrolls do not. The setting, the volume and Sons decide; Ne pas déranger
+ * does not. */
+static unsigned int clicks_heard;
+static bool hear(meshcore_sound_t sound, unsigned int volume)
+{
+    (void)volume;
+    if (sound == MESHCORE_SOUND_CLICK)
+        ++clicks_heard;
+    return true;
+}
+static void nothing(lv_event_t *e) { (void)e; }
+static void device_tap(void) { (void)meshcore_device_tap(); }
+static void touch_at(lv_indev_t *pointer, lv_obj_t *obj)
+{
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    pointer_at = (lv_point_t){(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
+    pointer_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(pointer);
+}
+static void lift(lv_indev_t *pointer)
+{
+    pointer_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(pointer);
+}
+static void test_taps(void)
+{
+    static uint16_t band[1280 * 36];
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_delete_refr_timer(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, band, NULL, sizeof(band), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush_nothing);
+    lv_indev_t *pointer = lv_indev_create();
+    CHECK(pointer);
+    lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(pointer, pointer_read);
+    lv_indev_set_display(pointer, display);
+    lv_timer_pause(lv_indev_get_read_timer(pointer));
+    meshcore_device_set_sound_hook(hear);
+    meshcore_input_watch_taps(pointer, device_tap);
+    meshcore_prefs_t saved = *meshcore_device_prefs(), p = saved;
+    p.sound = true;
+    p.volume = 50;
+    p.touch_sound = true;
+    p.dnd = false;
+    meshcore_device_set_prefs(&p);
+    lv_obj_t *screen = lv_display_get_screen_active(display);
+    lv_obj_t *button = lv_obj_create(screen), *inner = lv_obj_create(button), *ground = lv_obj_create(screen);
+    lv_obj_t *slider = lv_slider_create(screen), *off = lv_obj_create(screen);
+    lv_obj_set_size(button, 200, 100);
+    lv_obj_set_pos(button, 20, 20);
+    lv_obj_add_event_cb(button, nothing, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_size(inner, 80, 40);
+    lv_obj_center(inner);
+    lv_obj_set_event_bubble(inner, true); /* hands its events to the button */
+    lv_obj_set_size(ground, 200, 100);
+    lv_obj_set_pos(ground, 300, 20);
+    lv_obj_set_size(slider, 200, 20);
+    lv_obj_set_pos(slider, 560, 60);
+    lv_obj_add_event_cb(slider, nothing, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_set_size(off, 200, 100);
+    lv_obj_set_pos(off, 820, 20);
+    lv_obj_add_event_cb(off, nothing, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_state(off, LV_STATE_DISABLED);
+    lv_obj_t *kb = meshcore_keyboard_create(screen, false, keyboard_cb, NULL);
+    CHECK(kb);
+    meshcore_keyboard_show(kb, true);
+    lv_obj_update_layout(screen);
+    unsigned int taps = meshcore_device_taps();
+    CHECK(meshcore_input_tappable(button) && meshcore_input_tappable(inner));
+    CHECK(!meshcore_input_tappable(ground) && !meshcore_input_tappable(slider) && !meshcore_input_tappable(off));
+    /* A button: one click, when it is clicked (not at the press). */
+    clicks_heard = 0;
+    touch_at(pointer, button);
+    CHECK(clicks_heard == 0);
+    lift(pointer);
+    CHECK(clicks_heard == 1 && meshcore_device_taps() == taps + 1);
+    /* Its inner part hands the click up: one click. */
+    touch_at(pointer, inner);
+    lift(pointer);
+    CHECK(clicks_heard == 2);
+    /* Empty ground, a slider, a disabled button: none. */
+    touch_at(pointer, ground);
+    lift(pointer);
+    touch_at(pointer, slider);
+    lift(pointer);
+    touch_at(pointer, off);
+    lift(pointer);
+    CHECK(clicks_heard == 2);
+    /* A key: at key down, once. */
+    lv_area_t c;
+    lv_obj_get_coords(kb, &c);
+    pointer_at = (lv_point_t){c.x1 + 60, c.y1 + 40};
+    pointer_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(pointer);
+    CHECK(clicks_heard == 3);
+    lift(pointer);
+    CHECK(clicks_heard == 3);
+    /* Ne pas déranger: still a click (it silences notifications only). */
+    p.dnd = true;
+    meshcore_device_set_prefs(&p);
+    touch_at(pointer, button);
+    lift(pointer);
+    CHECK(clicks_heard == 4);
+    /* The setting off, Sons off, or the volume at 0: none. */
+    p.touch_sound = false;
+    meshcore_device_set_prefs(&p);
+    touch_at(pointer, button);
+    lift(pointer);
+    p.touch_sound = true;
+    p.sound = false;
+    meshcore_device_set_prefs(&p);
+    touch_at(pointer, button);
+    lift(pointer);
+    p.sound = true;
+    p.volume = 0;
+    meshcore_device_set_prefs(&p);
+    touch_at(pointer, button);
+    lift(pointer);
+    CHECK(clicks_heard == 4);
+    /* No watcher: none; the indev deleted: forgotten (no use after free). */
+    p.volume = 50;
+    meshcore_device_set_prefs(&p);
+    meshcore_input_watch_taps(NULL, NULL);
+    touch_at(pointer, button);
+    lift(pointer);
+    CHECK(clicks_heard == 4);
+    meshcore_input_watch_taps(pointer, device_tap);
+    lv_indev_delete(pointer);
+    meshcore_input_watch_taps(NULL, NULL);
+    meshcore_device_set_prefs(&saved);
+    meshcore_device_set_sound_hook(NULL);
     lv_obj_delete(kb);
     lv_display_delete(display);
 }
@@ -1089,6 +1230,7 @@ int main(void)
     test_screen(320, 480);
     test_screen(1024, 576); /* smaller landscape screen (layout kept from 0.9.0) */
     test_keyboard_redraw();
+    test_taps();
     test_keyboard_ascii();
     meshcore_update_settings_shutdown();
     meshcore_device_set_storage(NULL);

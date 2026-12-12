@@ -276,6 +276,22 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.6
+
+- **Clic au toucher** : Options › Écran et verrouillage › Son › « Clic à chaque toucher »
+  (coupé par défaut). Un petit son sec de 18 ms, fait dans le code (aucun
+  enregistrement), distinct des carillons : un « tic » clair vers 3,4 kHz
+  sur un souffle très court, plus discret que le carillon au même volume.
+  Les touches du clavier cliquent dès l'appui ; les boutons, tuiles et
+  interrupteurs au clic (pas en faisant défiler, pas sur la carte, ni sur
+  un curseur ou un fond vide). Il suit le volume et l'interrupteur Sons,
+  et reste audible en Ne pas déranger, qui ne coupe que les
+  notifications. Passer l'interrupteur sur oui fait entendre le clic.
+- **Haut-parleur** : l'amplificateur reste allumé 1,5 s après le dernier
+  son, pour que les touches s'enchaînent sans attente ni « pop ». Un clic
+  qui tomberait pendant un carillon est abandonné (en retard, il gênerait).
+  Le journal compte les clics par 50 au lieu d'une ligne par son.
+
 ## Depuis la 0.9.5
 
 - **Pincer pour zoomer** : deux doigts sur la carte. Écartés d'une fois et

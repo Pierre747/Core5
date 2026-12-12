@@ -237,6 +237,8 @@ static void display_changed(lv_event_t *e)
     else if (t == h->backlight)
         p.backlight = (unsigned int)lv_slider_get_value(t);
     meshcore_device_set_prefs(&p);
+    if (t == h->touch_sound && on)
+        meshcore_device_tap(); /* switched on: the click, to hear it (the touch came before) */
     refresh_display(h);
 }
 
@@ -268,12 +270,11 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->touch_sound = meshcore_form_switch(sec, "Clic à chaque toucher", c, display_changed, h)) == NULL ||
         (h->sound_test = meshcore_form_button(sec, "ESSAYER", false, c, sound_test, h)) == NULL ||
         meshcore_form_text(sec, "Un carillon à chaque nouveau message ou nouveau contact, par le haut-parleur de la "
-                                "Tab5. Muet en Ne pas déranger et dans la conversation ouverte ; le simulateur reste "
-                                "muet.",
+                                "Tab5. Muet en Ne pas déranger et dans la conversation ouverte. Le clic, un petit son "
+                                "sec à chaque touche du clavier et à chaque bouton, reste audible en Ne pas déranger. "
+                                "Le simulateur reste muet.",
                            true, 0x81758E, true, c) == NULL)
         return fail(h, "Son");
-    /* The click at each touch waits: one sound per notification for now. */
-    lv_obj_set_hidden(lv_obj_get_parent(h->touch_sound), true);
     /* Clavier */
     if ((sec = meshcore_form_section(h->holder, "Clavier", c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL)
         return fail(h, "Clavier");

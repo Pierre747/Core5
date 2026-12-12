@@ -48,6 +48,13 @@ void meshcore_device_set_sound_hook(bool (*hook)(meshcore_sound_t sound, unsigne
  * déranger off; true when it was handed to the speaker. The test of
  * Options (ESSAYER) passes force: heard even in Ne pas déranger. */
 bool meshcore_device_play(meshcore_sound_t sound, bool force);
+/* 0.9.6: a key or a button touched (meshcore_input_watch_taps): the click,
+ * when Sons and Clic à chaque toucher are on and the volume above 0. Heard
+ * in Ne pas déranger too, like a phone's keyboard: that mode silences
+ * notifications. True when handed to the speaker. LVGL thread. */
+bool meshcore_device_tap(void);
+/* Taps that asked for a click since start (tests). */
+unsigned int meshcore_device_taps(void);
 /* Sounds asked of the speaker since the start (tests). */
 unsigned int meshcore_device_sounds(void);
 /* Secrets on the microSD (Tab5: map API keys and Wi-Fi passwords, sealed

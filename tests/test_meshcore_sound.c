@@ -46,7 +46,36 @@ int main(void)
          * ends at 0 and never jumps between two samples. */
         CHECK(peak > 6000 && peak <= 16384);
         CHECK(abs(whole[0]) < 200 && abs(whole[total - 1]) < 200);
-        CHECK(jump < 8000); /* a 3.1 kHz harmonic moves ~5600 a sample; a click is a full-scale step */
+        if (s != MESHCORE_SOUND_CLICK)
+            CHECK(jump < 8000); /* a 3.1 kHz harmonic moves ~5600 a sample; a click is a full-scale step */
+        else
+            CHECK(jump < 16000); /* the touch click is meant to be sharp, not a full-scale step */
+    }
+    /* 0.9.6: the touch click is short and dry, quieter than the chimes,
+     * nearly all of it in the first 6 ms. */
+    {
+        size_t total = meshcore_sound_frames(MESHCORE_SOUND_CLICK, rate);
+        CHECK(total == 18U * 24U);
+        static int16_t c[18 * 24];
+        CHECK(meshcore_sound_render(MESHCORE_SOUND_CLICK, rate, 0, c, total) == total);
+        double head = 0, all = 0;
+        int peak = 0;
+        for (size_t i = 0; i < total; ++i) {
+            double e = (double)c[i] * c[i];
+            all += e;
+            if (i < 6U * 24U)
+                head += e;
+            int a = c[i] < 0 ? -c[i] : c[i];
+            peak = a > peak ? a : peak;
+        }
+        CHECK(head > 0.95 * all);
+        int chime = 0;
+        size_t m = meshcore_sound_frames(MESHCORE_SOUND_MESSAGE, rate);
+        CHECK(meshcore_sound_render(MESHCORE_SOUND_MESSAGE, rate, 0, buf, m) == m);
+        for (size_t i = 0; i < m; ++i)
+            chime = abs(buf[i]) > chime ? abs(buf[i]) : chime;
+        CHECK(peak < chime);
+        CHECK(meshcore_sound_frames(MESHCORE_SOUND_CLICK, 0) == 0);
     }
     CHECK(meshcore_sound_render(MESHCORE_SOUND_MESSAGE, rate, 0, NULL, 10) == 0);
     /* Volume: 100 % = 0 dB, 50 % = -12 dB, 10 % = -40 dB, 0 = -96 dB; never louder as it goes down. */
@@ -55,6 +84,6 @@ int main(void)
     CHECK(meshcore_sound_dac_volume(0) == 0xC0 && meshcore_sound_dac_volume(1) == 160);
     for (unsigned int v = 1; v <= 100; ++v)
         CHECK(meshcore_sound_dac_volume(v) <= meshcore_sound_dac_volume(v - 1));
-    puts("sound: chimes, chunks, bounds, no click, volume curve passed");
+    puts("sound: chimes, touch click, chunks, bounds, no click, volume curve passed");
     return EXIT_SUCCESS;
 }

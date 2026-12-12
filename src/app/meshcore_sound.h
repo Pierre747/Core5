@@ -11,6 +11,12 @@ typedef enum {
     MESHCORE_SOUND_MESSAGE = 0, /* a message: two notes, up */
     MESHCORE_SOUND_CONTACT,     /* a new node: three quick notes, up */
     MESHCORE_SOUND_UPDATE,      /* a new version: one soft note */
+    /* 0.9.6: the touch click (keys, buttons): 18 ms, dry, nothing like the
+     * chimes. A bright tick (resonance near 3.4 kHz) on a short noise
+     * burst, with a faint low knock: the feel of a phone keyboard key,
+     * made in code (no recorded sound). Peaks at about a third of full
+     * scale: quieter than the chimes at the same volume. */
+    MESHCORE_SOUND_CLICK,
     MESHCORE_SOUND_COUNT
 } meshcore_sound_t;
 

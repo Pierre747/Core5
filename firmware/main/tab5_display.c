@@ -38,6 +38,7 @@
 #include "esp_log.h"
 #include "app/meshcore_touch.h"
 #include "ui/meshcore_input.h"
+#include "ui/meshcore_device.h"
 #include <string.h>
 
 static const char *TAG = "tab5-lvgl";
@@ -499,6 +500,9 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
     data->continue_reading = more;
 }
 
+/* Touch click (0.9.6): keys and buttons, when the setting is on. */
+static void touch_tap(void) { (void)meshcore_device_tap(); }
+
 /* meshcore_input fingers source (LVGL task): the panel's two first
  * contacts turned like LVGL turns the pointer (lv_indev.c). */
 static bool touch_fingers(meshcore_input_fingers_t *out)
@@ -623,6 +627,7 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
             meshcore_touch_queue_init(&touch_queue);
             touch_display = display;
             meshcore_input_set_fingers_source(touch_fingers);
+            meshcore_input_watch_taps(indev, touch_tap);
             /* Core 1, above the camera (3): a read takes a few ms of I2C at most. */
             if (xTaskCreatePinnedToCore(touch_task, "touch", 4096, NULL, 5, NULL, 1) != pdPASS)
                 ESP_LOGE(TAG, "touch: no memory for the polling task: no touch input");

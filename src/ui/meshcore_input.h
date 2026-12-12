@@ -42,4 +42,17 @@ void meshcore_input_set_fingers_source(meshcore_input_fingers_cb_t source);
 /* False (count 0, no pinch) without a source. */
 bool meshcore_input_fingers(meshcore_input_fingers_t *out);
 
+/* Taps (0.9.6, the touch click): tap() is called
+ * - when a keyboard or button matrix is pressed (at once, key down, as a
+ *   phone keyboard);
+ * - when anything else that answers a click is clicked: an object, or one
+ *   it hands its events up to, listening for CLICKED, SHORT_CLICKED or
+ *   VALUE_CHANGED (CORE5's buttons and tiles are plain objects). Not a
+ *   scroll, not the map (it listens for every event, not for clicks), not
+ *   a slider, not a click on empty ground.
+ * One indev at a time (NULL: none). */
+void meshcore_input_watch_taps(lv_indev_t *indev, void (*tap)(void));
+/* What a click on obj would do (tests): true if it would tap. */
+bool meshcore_input_tappable(lv_obj_t *obj);
+
 #endif

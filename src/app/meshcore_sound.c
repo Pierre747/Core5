@@ -21,8 +21,42 @@ static const note_t *notes(meshcore_sound_t s, size_t *n)
     }
 }
 
+#define CLICK_MS 18U
+
+/* Noise that depends only on the frame: any chunk size, same sound. */
+static float noise_at(uint32_t i)
+{
+    uint32_t x = i * 0x9E3779B1U + 0x7F4A7C15U;
+    x ^= x >> 15;
+    x *= 0x2C1B3C6DU;
+    x ^= x >> 12;
+    x *= 0x297A2D39U;
+    x ^= x >> 15;
+    return (float)(x & 0xFFFFU) / 32768.0f - 1.0f;
+}
+
+static float click_at(uint32_t frame, uint32_t rate)
+{
+    const float two_pi = 6.28318530718f;
+    float t = (float)frame / (float)rate, len = CLICK_MS / 1000.0f;
+    if (t >= len)
+        return 0.0f;
+    /* High-passed noise (a difference of two): the "t" of the tick. */
+    float hiss = (noise_at(frame) - noise_at(frame + 0x55555U)) * 0.5f * expf(-t / 0.0010f);
+    float ring = sinf(two_pi * 3400.0f * t) * expf(-t / 0.0022f);  /* the plastic "ick" */
+    float knock = sinf(two_pi * 1350.0f * t) * expf(-t / 0.0040f); /* a little body */
+    float v = 0.55f * hiss + 0.50f * ring + 0.15f * knock;
+    if (t < 0.00025f) /* a quarter of a millisecond up: crisp, no DC step */
+        v *= t / 0.00025f;
+    if (len - t < 0.002f)
+        v *= (len - t) / 0.002f;
+    return v;
+}
+
 size_t meshcore_sound_frames(meshcore_sound_t s, uint32_t rate)
 {
+    if (s == MESHCORE_SOUND_CLICK)
+        return rate == 0 ? 0 : (size_t)((uint64_t)CLICK_MS * rate / 1000U);
     size_t n;
     const note_t *list = notes(s, &n);
     if (list == NULL || rate == 0)
@@ -37,6 +71,21 @@ size_t meshcore_sound_frames(meshcore_sound_t s, uint32_t rate)
 size_t meshcore_sound_render(meshcore_sound_t s, uint32_t rate, size_t offset, int16_t *out, size_t count)
 {
     size_t n, total = meshcore_sound_frames(s, rate);
+    if (s == MESHCORE_SOUND_CLICK) {
+        if (out == NULL || offset >= total)
+            return 0;
+        if (count > total - offset)
+            count = total - offset;
+        for (size_t f = 0; f < count; ++f) {
+            float sample = click_at((uint32_t)(offset + f), rate) * 0.60f * 32767.0f;
+            if (sample > 16383.0f)
+                sample = 16383.0f;
+            if (sample < -16384.0f)
+                sample = -16384.0f;
+            out[f] = (int16_t)lrintf(sample);
+        }
+        return count;
+    }
     const note_t *list = notes(s, &n);
     if (list == NULL || out == NULL || offset >= total)
         return 0;

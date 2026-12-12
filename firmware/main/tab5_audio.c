@@ -20,6 +20,9 @@ static const char *TAG = "audio";
 #define CHUNK_FRAMES  240U  /* 10 ms */
 #define AMP_SETTLE_MS 20U   /* NS4150B on before the first sample */
 #define TAIL_MS       60U   /* silence before the amplifier goes off (no pop) */
+/* 0.9.6: the amplifier stays on this long after the last sound, so that
+ * key clicks while typing start at once (no 20 ms settle, no pop each). */
+#define AMP_HOLD_MS   1500U
 
 typedef struct {
     uint8_t sound, volume;
@@ -28,6 +31,8 @@ typedef struct {
 static i2c_master_dev_handle_t codec;
 static i2s_chan_handle_t tx;
 static QueueHandle_t queue;
+static volatile bool chime_playing; /* a click never waits behind a chime */
+static volatile uint32_t clicks_played, clicks_dropped;
 
 static esp_err_t reg(uint8_t r, uint8_t v)
 {
@@ -72,14 +77,29 @@ static void player(void *arg)
     (void)arg;
     static int16_t mono[CHUNK_FRAMES], stereo[CHUNK_FRAMES * 2U];
     request_t rq;
+    bool amp = false;
+    int volume = -1;
     for (;;) {
-        if (xQueueReceive(queue, &rq, portMAX_DELAY) != pdTRUE)
+        if (xQueueReceive(queue, &rq, amp ? pdMS_TO_TICKS(AMP_HOLD_MS) : portMAX_DELAY) != pdTRUE) {
+            if (amp) { /* quiet for a while: auto_clear has played zeros, the amplifier goes off */
+                tab5_board_speaker(false);
+                amp = false;
+            }
             continue;
-        if (reg(0x1A, meshcore_sound_dac_volume(rq.volume)) != ESP_OK ||
-            reg(0x1B, meshcore_sound_dac_volume(rq.volume)) != ESP_OK)
-            ESP_LOGW(TAG, "volume not set");
-        tab5_board_speaker(true);
-        vTaskDelay(pdMS_TO_TICKS(AMP_SETTLE_MS));
+        }
+        bool click = rq.sound == MESHCORE_SOUND_CLICK;
+        if ((int)rq.volume != volume) {
+            if (reg(0x1A, meshcore_sound_dac_volume(rq.volume)) != ESP_OK ||
+                reg(0x1B, meshcore_sound_dac_volume(rq.volume)) != ESP_OK)
+                ESP_LOGW(TAG, "volume not set");
+            volume = rq.volume;
+        }
+        if (!amp) {
+            tab5_board_speaker(true);
+            vTaskDelay(pdMS_TO_TICKS(AMP_SETTLE_MS));
+            amp = true;
+        }
+        chime_playing = !click;
         size_t offset = 0, n;
         int64_t t0 = esp_timer_get_time();
         while ((n = meshcore_sound_render((meshcore_sound_t)rq.sound, RATE_HZ, offset, mono, CHUNK_FRAMES)) > 0) {
@@ -90,11 +110,18 @@ static void player(void *arg)
                 break;
             offset += n;
         }
-        /* Silence, then the amplifier off (auto_clear plays zeros meanwhile). */
-        vTaskDelay(pdMS_TO_TICKS(TAIL_MS + 1000U * CHUNK_FRAMES * 3U / RATE_HZ));
-        tab5_board_speaker(false);
+        chime_playing = false;
+        if (click) { /* no line per key: counted, told every 50 */
+            if (++clicks_played % 50U == 0U)
+                ESP_LOGI(TAG, "%u touch clicks played (%u dropped behind a chime)", (unsigned)clicks_played,
+                         (unsigned)clicks_dropped);
+            continue;
+        }
         ESP_LOGI(TAG, "sound %u played at %u %% (%u ms)", rq.sound, rq.volume,
                  (unsigned)((esp_timer_get_time() - t0) / 1000));
+        /* Silence after a chime (auto_clear plays zeros); the amplifier goes
+         * off AMP_HOLD_MS later if nothing follows. */
+        vTaskDelay(pdMS_TO_TICKS(TAIL_MS + 1000U * CHUNK_FRAMES * 3U / RATE_HZ));
     }
 }
 
@@ -164,5 +191,9 @@ bool tab5_audio_play(meshcore_sound_t sound, unsigned int volume)
     if (queue == NULL || sound >= MESHCORE_SOUND_COUNT)
         return false;
     request_t rq = {(uint8_t)sound, (uint8_t)(volume > 100U ? 100U : volume)};
+    if (sound == MESHCORE_SOUND_CLICK && (chime_playing || uxQueueMessagesWaiting(queue) > 0)) {
+        ++clicks_dropped; /* late, a click is worse than none */
+        return false;
+    }
     return xQueueSend(queue, &rq, 0) == pdTRUE;
 }

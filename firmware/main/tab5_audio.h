@@ -11,6 +11,8 @@
 /* Codec set up and a player task started; the amplifier stays off. */
 esp_err_t tab5_audio_init(void);
 /* Queues the sound (one waits; more are dropped: never a stack of chimes).
- * Any thread. volume 0..100. False: not initialised or the queue is full. */
+ * Any thread. volume 0..100. False: not initialised or the queue is full.
+ * A click (0.9.6) is dropped when a chime plays or anything waits: it
+ * would come late. The amplifier stays on 1.5 s after the last sound. */
 bool tab5_audio_play(meshcore_sound_t sound, unsigned int volume);
 #endif
