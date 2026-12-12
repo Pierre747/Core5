@@ -276,6 +276,14 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.10
+
+- Titres des pages et cartes de Messages, Contacts, Options et Carte
+  traduits par les packs (en espagnol : MENSAJES, CONTACTOS, CANALES, MD,
+  SALAS…) ; le français garde les mots anglais d’avant (CHANNELS, DM, ROOMS).
+- Redémarrage sans écran cyan : rétroéclairage coupé avant le redémarrage
+  et tenu éteint dès le début du démarrage, jusqu’à la première image.
+
 ## Depuis la 0.9.9 (première version livrable : anglais américain)
 
 - **L’interface est en anglais américain**, écrite dans le code

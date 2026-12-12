@@ -103,6 +103,12 @@ esp_err_t tab5_board_init(void)
 {
     if (i2c != NULL)
         return ESP_OK;
+    /* Backlight held off until the first frame (0.9.9): after a software
+     * restart the pin is left floating until backlight_init, and the panel,
+     * not yet set up, showed a cyan screen that looked like a crash. */
+    gpio_reset_pin(BACKLIGHT_GPIO);
+    gpio_set_direction(BACKLIGHT_GPIO, GPIO_MODE_OUTPUT);
+    gpio_set_level(BACKLIGHT_GPIO, 0);
     const i2c_master_bus_config_t bus = {
         .i2c_port = I2C_PORT,
         .sda_io_num = I2C_SDA,

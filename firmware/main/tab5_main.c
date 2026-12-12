@@ -233,7 +233,10 @@ static void clock_tick(lv_timer_t *t)
 static void restart_now(void)
 {
     ESP_LOGI(TAG, "restart asked from Options (language)");
-    vTaskDelay(pdMS_TO_TICKS(200)); /* the serial log gets out */
+    /* Light off first: without it, the panel shows a cyan screen while the
+     * chip resets, which looks like a crash (0.9.9 log). */
+    tab5_board_backlight(0);
+    vTaskDelay(pdMS_TO_TICKS(200)); /* the serial log gets out, the light fades */
     esp_restart();
 }
 

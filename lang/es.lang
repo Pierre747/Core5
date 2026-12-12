@@ -514,6 +514,9 @@ msgstr "B"
 msgid "BACK"
 msgstr "VOLVER"
 
+msgid "BANDWIDTH"
+msgstr "ANCHO DE BANDA"
+
 msgid "BASEMAP"
 msgstr "MAPA BASE"
 
@@ -601,6 +604,9 @@ msgstr "CANAL • PRIVADO"
 msgid "CHANNEL • PUBLIC"
 msgstr "CANAL • PÚBLICO"
 
+msgid "CHANNELS"
+msgstr "CANALES"
+
 msgid "CHOSEN"
 msgstr "ELEGIDOS"
 
@@ -615,6 +621,9 @@ msgstr "CLIENTES"
 
 msgid "CLOSE"
 msgstr "CERRAR"
+
+msgid "CODING RATE"
+msgstr "TASA DE CODIFICACIÓN"
 
 msgid "COMPANION"
 msgstr "COMPAÑERO"
@@ -636,6 +645,9 @@ msgstr "CONEXIÓN"
 
 msgid "CONTACT • %s"
 msgstr "CONTACTO • %s"
+
+msgid "CONTACTS"
+msgstr "CONTACTOS"
 
 msgid "COPIED"
 msgstr "COPIADO"
@@ -795,6 +807,12 @@ msgstr "DESCONECTAR"
 
 msgid "DISPLAY AND LOCK"
 msgstr "PANTALLA Y BLOQUEO"
+
+msgid "DISPLAY MODE"
+msgstr "MODO DE VISTA"
+
+msgid "DM"
+msgstr "MD"
 
 msgid "DOWNLOAD THE AREA"
 msgstr "DESCARGAR LA ZONA"
@@ -1162,6 +1180,9 @@ msgstr "ÚLTIMA SEÑAL"
 msgid "LINK     %s"
 msgstr "ENLACE   %s"
 
+msgid "LINK TYPE"
+msgstr "TIPO DE ENLACE"
+
 msgid "LOCKED"
 msgstr "BLOQUEADO"
 
@@ -1246,6 +1267,9 @@ msgstr "MAPA"
 msgid "MAP      %s"
 msgstr "MAPA     %s"
 
+msgid "MAP LAYER"
+msgstr "CAPA DEL MAPA"
+
 msgid "MARCH"
 msgstr "MARZO"
 
@@ -1254,6 +1278,9 @@ msgstr "MAYO"
 
 msgid "MEMORY"
 msgstr "MEMORIA"
+
+msgid "MESSAGES"
+msgstr "MENSAJES"
 
 msgid "MICROSD"
 msgstr "MICROSD"
@@ -1563,6 +1590,12 @@ msgstr "SIN CONEXIÓN"
 
 msgid "ONLINE"
 msgstr "EN LÍNEA"
+
+msgid "OPERATING FREQUENCY"
+msgstr "FRECUENCIA DE TRABAJO"
+
+msgid "OPTIONS"
+msgstr "OPCIONES"
 
 msgid "OSMF tile policy • ODbL"
 msgstr "Normas de teselas de la OSMF • ODbL"
@@ -1938,6 +1971,9 @@ msgstr "SIMULACIÓN"
 
 msgid "SNR %s%d%c%d dB"
 msgstr "SNR %s%d%c%d dB"
+
+msgid "SPREADING FACTOR"
+msgstr "FACTOR DE DISPERSIÓN"
 
 msgid "STATUS"
 msgstr "ESTADO"
