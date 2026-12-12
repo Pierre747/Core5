@@ -39,6 +39,7 @@
 #include "app/meshcore_touch.h"
 #include "ui/meshcore_input.h"
 #include "ui/meshcore_device.h"
+#include "tab5_audio.h"
 #include <string.h>
 
 static const char *TAG = "tab5-lvgl";
@@ -60,6 +61,11 @@ static const char *TAG = "tab5-lvgl";
 #define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
 #define FLUSH_TIMEOUT_MS 100           /* a band takes a few ms: 100 ms means lost */
 #define PPA_RETRY_MS 15000             /* after a loss, the PPA is tried again this much later */
+/* 0.9.7: a PPA tried again and lost within PPA_RELAPSE_MS is stuck: the
+ * next try waits twice as long, up to PPA_RETRY_MAX_MS (0.9.6: once stuck,
+ * every retry was lost at once, a 100 ms stall every 15 s). */
+#define PPA_RELAPSE_MS 2000
+#define PPA_RETRY_MAX_MS 600000
 /* 0.9.4: as often as it is lost (0.9.3 log: 4 losses in 2 min while the map
  * moved; after the third, the CPU turned the screen for the rest of the
  * session, a frame or two a second slower). */
@@ -83,6 +89,8 @@ typedef struct {
     ppa_client_handle_t ppa_saved; /* the PPA, while the CPU stands in for it */
     int64_t lost_at;         /* when the last transfer was lost */
     unsigned int retries;    /* PPA tried again after a loss */
+    uint32_t retry_ms;       /* wait before the next try (doubles while it stays stuck) */
+    int64_t retried_at;      /* when the PPA was last tried again, 0: never */
     lv_area_t last;          /* panel area of the pending transfer, for the log */
 } glue_t;
 
@@ -242,6 +250,14 @@ static void flush_wait(lv_display_t *display)
         glue.ppa_saved = glue.ppa;
     glue.ppa = NULL;
     glue.lost_at = esp_timer_get_time();
+    if (glue.retry_ms == 0)
+        glue.retry_ms = PPA_RETRY_MS;
+    if (glue.retried_at != 0 && glue.lost_at - glue.retried_at < (int64_t)PPA_RELAPSE_MS * 1000) {
+        glue.retry_ms = glue.retry_ms * 2U > PPA_RETRY_MAX_MS ? PPA_RETRY_MAX_MS : glue.retry_ms * 2U;
+        ESP_LOGW(TAG, "PPA lost again right after being tried: stuck, next try in %u s", (unsigned)(glue.retry_ms / 1000U));
+    } else {
+        glue.retry_ms = PPA_RETRY_MS; /* it had worked a while: the short wait again */
+    }
     if (glue.fb != NULL)
         glue.direct = true;
     /* The lost area may be missing: draw everything again, after this refresh
@@ -263,8 +279,10 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     xSemaphoreTake(glue.done, 0); /* no stale "done" from an earlier transfer */
     /* 0.5.3: one lost PPA transfer left the CPU turning for good (up to
      * 450 ms a frame). The PPA gets another chance a little later. */
-    if (glue.direct && glue.ppa_saved != NULL && t0 - glue.lost_at > (int64_t)PPA_RETRY_MS * 1000) {
+    if (glue.direct && glue.ppa_saved != NULL &&
+        t0 - glue.lost_at > (int64_t)(glue.retry_ms != 0 ? glue.retry_ms : PPA_RETRY_MS) * 1000) {
         ++glue.retries;
+        glue.retried_at = t0;
         /* The lost transfer still counts as pending in the old client (0.6.1:
          * "exceed maximum pending transactions"): it is released if it has
          * ended since, else left aside and a new client is opened. If the
@@ -502,6 +520,13 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
 
 /* Touch click (0.9.6): keys and buttons, when the setting is on. */
 static void touch_tap(void) { (void)meshcore_device_tap(); }
+/* 0.9.7: the amplifier switched on at the finger down, so that the click
+ * at the release is heard (0.9.6: lost in the amplifier's start). */
+static void touch_press(void)
+{
+    if (meshcore_device_taps_on())
+        tab5_audio_wake();
+}
 
 /* meshcore_input fingers source (LVGL task): the panel's two first
  * contacts turned like LVGL turns the pointer (lv_indev.c). */
@@ -627,7 +652,7 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
             meshcore_touch_queue_init(&touch_queue);
             touch_display = display;
             meshcore_input_set_fingers_source(touch_fingers);
-            meshcore_input_watch_taps(indev, touch_tap);
+            meshcore_input_watch_taps(indev, touch_tap, touch_press);
             /* Core 1, above the camera (3): a read takes a few ms of I2C at most. */
             if (xTaskCreatePinnedToCore(touch_task, "touch", 4096, NULL, 5, NULL, 1) != pdPASS)
                 ESP_LOGE(TAG, "touch: no memory for the polling task: no touch input");

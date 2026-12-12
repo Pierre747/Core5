@@ -12,7 +12,11 @@
 esp_err_t tab5_audio_init(void);
 /* Queues the sound (one waits; more are dropped: never a stack of chimes).
  * Any thread. volume 0..100. False: not initialised or the queue is full.
- * A click (0.9.6) is dropped when a chime plays or anything waits: it
- * would come late. The amplifier stays on 1.5 s after the last sound. */
+ * A click (0.9.6) is dropped when a chime plays or two requests wait: it
+ * would come late. */
 bool tab5_audio_play(meshcore_sound_t sound, unsigned int volume);
+/* 0.9.7: a finger went down and a click may follow: the amplifier is
+ * switched on now (no sound), so that it has started by the release. Any
+ * thread. It goes off 3 s after the last sound or wake. */
+void tab5_audio_wake(void);
 #endif

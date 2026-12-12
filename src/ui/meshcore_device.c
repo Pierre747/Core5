@@ -163,9 +163,11 @@ unsigned int meshcore_device_sounds(void) { return sounds; }
 
 static unsigned int taps;
 
+bool meshcore_device_taps_on(void) { return dev.prefs.sound && dev.prefs.touch_sound && dev.prefs.volume > 0; }
+
 bool meshcore_device_tap(void)
 {
-    if (!dev.prefs.sound || !dev.prefs.touch_sound || dev.prefs.volume == 0)
+    if (!meshcore_device_taps_on())
         return false;
     ++taps;
     return sound_hook != NULL && sound_hook(MESHCORE_SOUND_CLICK, dev.prefs.volume);

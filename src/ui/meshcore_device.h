@@ -53,6 +53,8 @@ bool meshcore_device_play(meshcore_sound_t sound, bool force);
  * in Ne pas déranger too, like a phone's keyboard: that mode silences
  * notifications. True when handed to the speaker. LVGL thread. */
 bool meshcore_device_tap(void);
+/* Whether a touch would click now (the speaker can get ready at the press). */
+bool meshcore_device_taps_on(void);
 /* Taps that asked for a click since start (tests). */
 unsigned int meshcore_device_taps(void);
 /* Sounds asked of the speaker since the start (tests). */

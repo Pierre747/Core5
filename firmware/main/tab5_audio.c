@@ -18,11 +18,17 @@ static const char *TAG = "audio";
 #define ES8388_ADDR   0x10
 #define RATE_HZ       24000U
 #define CHUNK_FRAMES  240U  /* 10 ms */
-#define AMP_SETTLE_MS 20U   /* NS4150B on before the first sample */
+/* NS4150B on before the first sample. 0.9.7: 80 ms, not 20: an 18 ms
+ * click right after switching on was lost in the amplifier's start (0.9.6:
+ * the keyboard clicked, keys following each other with the amplifier
+ * held on; a menu touched after a pause did not). The touch wakes it at
+ * the press (tab5_audio_wake), so a click at the release finds it ready. */
+#define AMP_READY_MS  80U
 #define TAIL_MS       60U   /* silence before the amplifier goes off (no pop) */
-/* 0.9.6: the amplifier stays on this long after the last sound, so that
- * key clicks while typing start at once (no 20 ms settle, no pop each). */
-#define AMP_HOLD_MS   1500U
+/* The amplifier stays on this long after the last sound or touch: key
+ * clicks while typing start at once. */
+#define AMP_HOLD_MS   3000U
+#define WAKE          MESHCORE_SOUND_COUNT /* request: amplifier on, no sound */
 
 typedef struct {
     uint8_t sound, volume;
@@ -32,7 +38,7 @@ static i2c_master_dev_handle_t codec;
 static i2s_chan_handle_t tx;
 static QueueHandle_t queue;
 static volatile bool chime_playing; /* a click never waits behind a chime */
-static volatile uint32_t clicks_played, clicks_dropped;
+static volatile uint32_t clicks_played, clicks_dropped, clicks_cold;
 
 static esp_err_t reg(uint8_t r, uint8_t v)
 {
@@ -79,11 +85,20 @@ static void player(void *arg)
     request_t rq;
     bool amp = false;
     int volume = -1;
+    int64_t amp_on_at = 0;
     for (;;) {
         if (xQueueReceive(queue, &rq, amp ? pdMS_TO_TICKS(AMP_HOLD_MS) : portMAX_DELAY) != pdTRUE) {
             if (amp) { /* quiet for a while: auto_clear has played zeros, the amplifier goes off */
                 tab5_board_speaker(false);
                 amp = false;
+            }
+            continue;
+        }
+        if (rq.sound == WAKE) { /* a finger down: the amplifier gets ready */
+            if (!amp) {
+                tab5_board_speaker(true);
+                amp_on_at = esp_timer_get_time();
+                amp = true;
             }
             continue;
         }
@@ -96,8 +111,14 @@ static void player(void *arg)
         }
         if (!amp) {
             tab5_board_speaker(true);
-            vTaskDelay(pdMS_TO_TICKS(AMP_SETTLE_MS));
+            amp_on_at = esp_timer_get_time();
             amp = true;
+        }
+        int64_t warm_ms = (esp_timer_get_time() - amp_on_at) / 1000;
+        if (warm_ms < (int64_t)AMP_READY_MS) { /* still starting: wait, late rather than lost */
+            if (click)
+                ++clicks_cold;
+            vTaskDelay(pdMS_TO_TICKS(AMP_READY_MS - (uint32_t)warm_ms));
         }
         chime_playing = !click;
         size_t offset = 0, n;
@@ -113,8 +134,8 @@ static void player(void *arg)
         chime_playing = false;
         if (click) { /* no line per key: counted, told every 50 */
             if (++clicks_played % 50U == 0U)
-                ESP_LOGI(TAG, "%u touch clicks played (%u dropped behind a chime)", (unsigned)clicks_played,
-                         (unsigned)clicks_dropped);
+                ESP_LOGI(TAG, "%u touch clicks played (%u waited for the amplifier, %u dropped behind a chime)",
+                         (unsigned)clicks_played, (unsigned)clicks_cold, (unsigned)clicks_dropped);
             continue;
         }
         ESP_LOGI(TAG, "sound %u played at %u %% (%u ms)", rq.sound, rq.volume,
@@ -159,7 +180,7 @@ esp_err_t tab5_audio_init(void)
     if ((err = codec_start()) != ESP_OK)
         goto fail;
     tab5_board_speaker(false);
-    queue = xQueueCreate(2, sizeof(request_t));
+    queue = xQueueCreate(4, sizeof(request_t));
     /* Its stack in PSRAM: it only renders samples and waits. */
     if (queue == NULL || xTaskCreatePinnedToCoreWithCaps(player, "audio", 4096, NULL, 4, NULL, 1,
                                                          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
@@ -191,9 +212,17 @@ bool tab5_audio_play(meshcore_sound_t sound, unsigned int volume)
     if (queue == NULL || sound >= MESHCORE_SOUND_COUNT)
         return false;
     request_t rq = {(uint8_t)sound, (uint8_t)(volume > 100U ? 100U : volume)};
-    if (sound == MESHCORE_SOUND_CLICK && (chime_playing || uxQueueMessagesWaiting(queue) > 0)) {
+    if (sound == MESHCORE_SOUND_CLICK && (chime_playing || uxQueueMessagesWaiting(queue) > 1)) {
         ++clicks_dropped; /* late, a click is worse than none */
         return false;
     }
     return xQueueSend(queue, &rq, 0) == pdTRUE;
+}
+
+void tab5_audio_wake(void)
+{
+    if (queue == NULL)
+        return;
+    request_t rq = {WAKE, 0};
+    (void)xQueueSend(queue, &rq, 0); /* full: something plays, the amplifier is on */
 }

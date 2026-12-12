@@ -276,6 +276,22 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.7
+
+- **Correctif : des clics manquaient hors du clavier.** Le journal de la
+  0.9.6 montre que les clics étaient bien joués (50 pour 49 appuis), mais
+  après une pause l'amplificateur venait seulement de s'allumer et avalait
+  les 18 ms du clic. Sur le clavier, les touches se suivaient avec
+  l'amplificateur déjà allumé. Désormais il s'allume dès que le doigt se
+  pose, et un son attend 80 ms après l'allumage avant de partir (contre
+  20 ms). Il reste allumé 3 s après le dernier son.
+- **Écran : le PPA bloqué n'est plus relancé toutes les 15 s.** Une fois
+  bloqué, chaque nouvel essai était perdu aussitôt (100 ms d'arrêt de
+  l'image toutes les 15 s, 6 fois en deux minutes en 0.9.6). Un essai
+  perdu en moins de 2 s double l'attente du suivant, jusqu'à 10 min ; le
+  processeur tourne l'image en attendant. Ligne : `PPA lost again right
+  after being tried: stuck, next try in N s`.
+
 ## Depuis la 0.9.6
 
 - **Clic au toucher** : Options › Écran et verrouillage › Son › « Clic à chaque toucher »

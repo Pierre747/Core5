@@ -216,6 +216,8 @@ static bool hear(meshcore_sound_t sound, unsigned int volume)
 }
 static void nothing(lv_event_t *e) { (void)e; }
 static void device_tap(void) { (void)meshcore_device_tap(); }
+static unsigned int presses_seen;
+static void count_press(void) { ++presses_seen; }
 static void touch_at(lv_indev_t *pointer, lv_obj_t *obj)
 {
     lv_area_t a;
@@ -245,7 +247,7 @@ static void test_taps(void)
     lv_indev_set_display(pointer, display);
     lv_timer_pause(lv_indev_get_read_timer(pointer));
     meshcore_device_set_sound_hook(hear);
-    meshcore_input_watch_taps(pointer, device_tap);
+    meshcore_input_watch_taps(pointer, device_tap, count_press);
     meshcore_prefs_t saved = *meshcore_device_prefs(), p = saved;
     p.sound = true;
     p.volume = 50;
@@ -277,10 +279,12 @@ static void test_taps(void)
     unsigned int taps = meshcore_device_taps();
     CHECK(meshcore_input_tappable(button) && meshcore_input_tappable(inner));
     CHECK(!meshcore_input_tappable(ground) && !meshcore_input_tappable(slider) && !meshcore_input_tappable(off));
-    /* A button: one click, when it is clicked (not at the press). */
+    /* A button: one click, when it is clicked (not at the press); the
+     * press is told first (the speaker gets ready). */
     clicks_heard = 0;
+    presses_seen = 0;
     touch_at(pointer, button);
-    CHECK(clicks_heard == 0);
+    CHECK(clicks_heard == 0 && presses_seen == 1);
     lift(pointer);
     CHECK(clicks_heard == 1 && meshcore_device_taps() == taps + 1);
     /* Its inner part hands the click up: one click. */
@@ -290,6 +294,7 @@ static void test_taps(void)
     /* Empty ground, a slider, a disabled button: none. */
     touch_at(pointer, ground);
     lift(pointer);
+    CHECK(presses_seen == 3); /* every finger down, even on empty ground */
     touch_at(pointer, slider);
     lift(pointer);
     touch_at(pointer, off);
@@ -323,19 +328,20 @@ static void test_taps(void)
     p.sound = true;
     p.volume = 0;
     meshcore_device_set_prefs(&p);
+    CHECK(!meshcore_device_taps_on());
     touch_at(pointer, button);
     lift(pointer);
     CHECK(clicks_heard == 4);
     /* No watcher: none; the indev deleted: forgotten (no use after free). */
     p.volume = 50;
     meshcore_device_set_prefs(&p);
-    meshcore_input_watch_taps(NULL, NULL);
+    meshcore_input_watch_taps(NULL, NULL, NULL);
     touch_at(pointer, button);
     lift(pointer);
     CHECK(clicks_heard == 4);
-    meshcore_input_watch_taps(pointer, device_tap);
+    meshcore_input_watch_taps(pointer, device_tap, count_press);
     lv_indev_delete(pointer);
-    meshcore_input_watch_taps(NULL, NULL);
+    meshcore_input_watch_taps(NULL, NULL, NULL);
     meshcore_device_set_prefs(&saved);
     meshcore_device_set_sound_hook(NULL);
     lv_obj_delete(kb);

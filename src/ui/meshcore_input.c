@@ -104,6 +104,7 @@ bool meshcore_input_fingers(meshcore_input_fingers_t *out)
 
 /* Taps (0.9.6). */
 static void (*tap_cb)(void);
+static void (*press_cb)(void);
 static lv_indev_t *tap_indev;
 
 static bool is_matrix(lv_obj_t *obj)
@@ -148,6 +149,8 @@ static void tap_event(lv_event_t *e)
         return;
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t *obj = lv_event_get_param(e);
+    if (code == LV_EVENT_PRESSED && press_cb != NULL)
+        press_cb();
     if (obj == NULL)
         return;
     if (is_matrix(obj)) {
@@ -166,7 +169,7 @@ static void tap_indev_deleted(lv_event_t *e)
     tap_indev = NULL; /* its callbacks go with it */
 }
 
-void meshcore_input_watch_taps(lv_indev_t *indev, void (*tap)(void))
+void meshcore_input_watch_taps(lv_indev_t *indev, void (*tap)(void), void (*press)(void))
 {
     if (tap_indev != NULL) {
         lv_indev_remove_event_cb_with_user_data(tap_indev, tap_event, NULL);
@@ -174,6 +177,7 @@ void meshcore_input_watch_taps(lv_indev_t *indev, void (*tap)(void))
         tap_indev = NULL;
     }
     tap_cb = tap;
+    press_cb = tap != NULL ? press : NULL;
     if (indev == NULL || tap == NULL)
         return;
     lv_indev_add_event_cb(indev, tap_event, LV_EVENT_PRESSED, NULL);

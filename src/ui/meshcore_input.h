@@ -50,8 +50,10 @@ bool meshcore_input_fingers(meshcore_input_fingers_t *out);
  *   VALUE_CHANGED (CORE5's buttons and tiles are plain objects). Not a
  *   scroll, not the map (it listens for every event, not for clicks), not
  *   a slider, not a click on empty ground.
+ * press() (may be NULL) is called at every finger down, before any tap:
+ * the platform can get its speaker ready (0.9.7).
  * One indev at a time (NULL: none). */
-void meshcore_input_watch_taps(lv_indev_t *indev, void (*tap)(void));
+void meshcore_input_watch_taps(lv_indev_t *indev, void (*tap)(void), void (*press)(void));
 /* What a click on obj would do (tests): true if it would tap. */
 bool meshcore_input_tappable(lv_obj_t *obj);
 
