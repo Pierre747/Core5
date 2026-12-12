@@ -939,7 +939,7 @@ static void test_fields(void)
     pump(3);
     button(first, false);
     pump(5);
-    CHECK(strlen(text_of(field)) == 31 && strncmp(text_of(field), secret, 30) == 0 && text_of(field)[30] == 'a');
+    CHECK(strlen(text_of(field)) == 31 && strncmp(text_of(field), secret, 30) == 0 && text_of(field)[30] == 'q');
     /* Its erase key with a selection removes the selection. */
     key_mod(SDLK_LEFT, KMOD_LSHIFT);
     CHECK(selected(field, 30, 31));

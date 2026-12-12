@@ -1,4 +1,5 @@
 #include "meshcore_contacts.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_motion.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_home.h"
@@ -95,22 +96,22 @@ void meshcore_contacts_discovery_text(const meshcore_model_t *m, char out[MESHCO
     switch (meshcore_model_discovery_state(m)) {
     case MESHCORE_ACTION_QUEUED:
     case MESHCORE_ACTION_RUNNING:
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Découverte en cours… %u réponse%s", (unsigned int)n,
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("Discovery running… %u answer%s"), (unsigned int)n,
                  n > 1 ? "s" : "");
         return;
     case MESHCORE_ACTION_FAILED:
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Découverte impossible : vérifie le module radio");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Discovery failed: check the radio module"));
         return;
     case MESHCORE_ACTION_IDLE:
         break;
     }
     if (!meshcore_model_discovery_done(m, &started))
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Discover : cherche les nœuds à portée directe");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Discover: looks for nodes in direct range"));
     else if (age_of(m, started, age))
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%u nœud%s à portée directe • %s", (unsigned int)n,
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("%u node%s in direct range • %s"), (unsigned int)n,
                  n > 1 ? "s" : "", age);
     else
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%u nœud%s à portée directe", (unsigned int)n, n > 1 ? "s" : "");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("%u node%s in direct range"), (unsigned int)n, n > 1 ? "s" : "");
 }
 
 void meshcore_contacts_advert_text(const meshcore_model_t *m, char out[MESHCORE_CONTACTS_TEXT_SIZE])
@@ -122,21 +123,21 @@ void meshcore_contacts_advert_text(const meshcore_model_t *m, char out[MESHCORE_
     switch (meshcore_model_advert_state(m)) {
     case MESHCORE_ACTION_QUEUED:
     case MESHCORE_ACTION_RUNNING:
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Annonce en cours…");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Advertising…"));
         return;
     case MESHCORE_ACTION_FAILED:
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Annonce impossible : vérifie le module radio");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Advert failed: check the radio module"));
         return;
     case MESHCORE_ACTION_IDLE:
         break;
     }
     if (!meshcore_model_self_advert(m, &when) || !age_of(m, when, age))
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Advertise : annonce ce nœud (appui long : flood)");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Advertise: announces this node (long press: flood)"));
     else if (scoped)
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Dernière annonce %s • %s", age,
-                 scope == MESHCORE_ADVERT_FLOOD ? "flood" : "0 saut");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("Last advert %s • %s"), age,
+                 scope == MESHCORE_ADVERT_FLOOD ? "flood" : _("0 hop"));
     else
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "Dernière annonce %s", age);
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("Last advert %s"), age);
 }
 
 /* ---- Small helpers -------------------------------------------------------- */
@@ -482,11 +483,11 @@ static const char *type_name(meshcore_node_type_t type)
 {
     switch (type) {
     /* Same words as the cards (CLIENTS, RÉPÉTEURS, ROOMS). */
-    case MESHCORE_NODE_CHAT: return "CLIENT";
-    case MESHCORE_NODE_REPEATER: return "RÉPÉTEUR";
-    case MESHCORE_NODE_ROOM: return "ROOM";
-    case MESHCORE_NODE_SENSOR: return "CAPTEUR";
-    default: return "NŒUD";
+    case MESHCORE_NODE_CHAT: return _("CLIENT");
+    case MESHCORE_NODE_REPEATER: return _("REPEATER");
+    case MESHCORE_NODE_ROOM: return _("ROOM");
+    case MESHCORE_NODE_SENSOR: return _("SENSOR");
+    default: return _("NODE");
     }
 }
 
@@ -628,15 +629,15 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
     if (n->name[0] != '\0')
         snprintf(shown, sizeof(shown), "%s", n->name);
     else
-        snprintf(shown, sizeof(shown), "%s %02X%02X%02X", n->type == MESHCORE_NODE_REPEATER ? "Répéteur"
-                                                         : n->type == MESHCORE_NODE_SENSOR   ? "Capteur"
-                                                         : n->type == MESHCORE_NODE_ROOM     ? "Room"
-                                                         : n->type == MESHCORE_NODE_CHAT     ? "Client"
-                                                                                             : "Nœud",
+        snprintf(shown, sizeof(shown), "%s %02X%02X%02X", n->type == MESHCORE_NODE_REPEATER ? _("Repeater")
+                                                         : n->type == MESHCORE_NODE_SENSOR   ? _("Sensor")
+                                                         : n->type == MESHCORE_NODE_ROOM     ? _("Room")
+                                                         : n->type == MESHCORE_NODE_CHAT     ? _("Client")
+                                                                                             : _("Node"),
                  n->key[0], n->key[1], n->key[2]);
-    snprintf(info, sizeof(info), "%s%s%s%s • %s", n->favourite ? "FAVORI • " : "", n->pending ? "NON AJOUTÉ • " : "",
+    snprintf(info, sizeof(info), "%s%s%s%s • %s", n->favourite ? _("FAVORITE • ") : "", n->pending ? _("NOT ADDED • ") : "",
              type_name(n->type),
-             n->name[0] == '\0' ? " • nom à la prochaine annonce" : signal, age);
+             n->name[0] == '\0' ? _(" • name with the next advert") : signal, age);
     int32_t x = s->compact ? 44 : 74;
     lv_obj_t *name = text(row, shown, meshcore_typography_navigation(s->compact ? 320 : 1280),
                           n->name[0] != '\0' ? 0xEFE6FF : 0xB4A7C8);
@@ -652,7 +653,7 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
     lv_obj_set_pos(line, x, s->compact ? 27 : 35);
     if (d != NULL) {
         lv_obj_t *tag = box(row, false);
-        lv_obj_t *word = tag ? text(tag, "À PORTÉE", meshcore_typography_mono(), 0xF3EFFF) : NULL;
+        lv_obj_t *word = tag ? text(tag, _("IN RANGE"), meshcore_typography_mono(), 0xF3EFFF) : NULL;
         char snr[16], value[24];
         snr_text(d->snr_tenth_db, snr, sizeof(snr));
         snprintf(value, sizeof(value), "SNR %s", snr);
@@ -715,13 +716,13 @@ static void build_list(contacts_t *s, bool force)
             LV_LOG_ERROR("Cannot build the node list");
             break;
         }
-    static const char *const kinds[3] = {"Clients : compagnons et applications • ",
-                                         "Répéteurs : relaient les paquets du réseau • ",
-                                         "Rooms : serveurs de salons • "};
+    static const char *const kinds[3] = {N_("Clients: companions and apps • "),
+                                         N_("Repeaters: relay the packets of the mesh • "),
+                                         N_("Rooms: room servers • ")};
     char note[224];
-    snprintf(note, sizeof(note), "%s%sDiscover : requête 0 saut, seuls les nœuds à portée directe répondent%s",
-             n == 0 ? (s->filter >= 0 ? "Aucun nœud de ce type • " : "Aucun nœud entendu • ") : "",
-             s->filter >= 0 ? kinds[s->filter] : "", simulated ? " • données fictives" : "");
+    snprintf(note, sizeof(note), _("%s%sDiscover: 0-hop request, only nodes in direct range answer%s"),
+             n == 0 ? (s->filter >= 0 ? _("No node of this type • ") : _("No node heard • ")) : "",
+             s->filter >= 0 ? _(kinds[s->filter]) : "", simulated ? _(" • made-up data") : "");
     lv_obj_t *label = text(s->list, note, meshcore_typography_mono(), n == 0 ? 0x9D96B3 : 0x6F6585);
     if (label != NULL) {
         lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
@@ -847,10 +848,10 @@ static void qr_clicked(lv_event_t *e)
     if (s->model == NULL || !own_link(s, url))
         return;
     const uint8_t *k = meshcore_model_self_key(s->model);
-    snprintf(detail, sizeof(detail), "%s\nClé %02x%02x%02x%02x…%02x%02x%02x%02x", meshcore_model_self_name(s->model), k[0],
+    snprintf(detail, sizeof(detail), _("%s\nKey %02x%02x%02x%02x…%02x%02x%02x%02x"), meshcore_model_self_name(s->model), k[0],
              k[1], k[2], k[3], k[28], k[29], k[30], k[31]);
-    meshcore_share_show(s->share, "MON CONTACT", url, detail,
-                        "Scanne ce code avec l’appli MeshCore (ou un autre CORE5) pour m’ajouter en contact.");
+    meshcore_share_show(s->share, _("MY CONTACT"), url, detail,
+                        _("Scan this code with the MeshCore app (or another CORE5) to add me as a contact."));
 }
 
 /* ---- Scanning a code ------------------------------------------------------------ */
@@ -965,9 +966,13 @@ static bool build_menu(contacts_t *s)
     lv_obj_set_style_shadow_color(s->menu, lv_color_hex(0x000000), 0);
     lv_obj_set_style_shadow_opa(s->menu, 150, 0);
     lv_obj_t *hint = NULL;
-    if (menu_option(s, LV_SYMBOL_WIFI "  À proximité • 0 saut", zero_hop_clicked) == NULL ||
-        menu_option(s, LV_SYMBOL_SHUFFLE "  Tout le réseau • flood", flood_clicked) == NULL ||
-        (hint = text(s->menu, "Le flood est relayé par les répéteurs et occupe davantage le canal.",
+    if (menu_option(s, _(""
+                         LV_SYMBOL_WIFI
+                         "  Nearby • 0 hop"), zero_hop_clicked) == NULL ||
+        menu_option(s, _(""
+                         LV_SYMBOL_SHUFFLE
+                         "  Whole mesh • flood"), flood_clicked) == NULL ||
+        (hint = text(s->menu, _("A flood is relayed by the repeaters and takes more airtime."),
                      meshcore_typography_mono(), 0x7F7598)) == NULL)
         return false;
     lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
@@ -1067,9 +1072,9 @@ lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
     lv_obj_t *pills = box(strip, false);
     s->scan_button = pills ? pill(pills, c) : NULL;
     s->qr_button = s->scan_button ? pill(pills, c) : NULL;
-    lv_obj_t *qr_word = s->qr_button ? text(s->qr_button, "MON QR", meshcore_typography_mono(), 0xD9C4FF) : NULL;
+    lv_obj_t *qr_word = s->qr_button ? text(s->qr_button, _("MY QR"), meshcore_typography_mono(), 0xD9C4FF) : NULL;
     lv_obj_t *scan_word =
-        qr_word && !c ? text(s->scan_button, "SCANNER", meshcore_typography_mono(), 0xD9C4FF) : NULL;
+        qr_word && !c ? text(s->scan_button, _("SCAN"), meshcore_typography_mono(), 0xD9C4FF) : NULL;
     s->share = meshcore_share_create(workspace, c);
     s->scanner = s->share ? meshcore_scanner_create(workspace, c) : NULL;
     s->node_sheet = s->scanner ? meshcore_node_sheet_create(workspace, c) : NULL;

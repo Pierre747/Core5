@@ -61,12 +61,12 @@ void meshcore_gps_link_poll(void)
                 meshcore_map_set_position(shown, true);
         }
         if (!fix_given)
-            meshcore_trace("gps", "GPS : fix avec %u satellites", (unsigned int)g.fix.satellites);
+            meshcore_trace("gps", "GPS: fix with %u satellites", (unsigned int)g.fix.satellites);
         fix_given = true;
     } else if (fix_given) {
         fix_given = false;
         meshcore_map_gps_lost();
-        meshcore_trace("gps", "%s", st == MESHCORE_GPS_LINK_SILENT ? "GPS : module muet" : "GPS : fix perdu");
+        meshcore_trace("gps", "%s", st == MESHCORE_GPS_LINK_SILENT ? "GPS: module silent" : "GPS: fix lost");
     }
     seen_serial = g.serial;
     if (time_hook != NULL && g.fix.has_time && st != MESHCORE_GPS_LINK_ABSENT && st != MESHCORE_GPS_LINK_SILENT &&

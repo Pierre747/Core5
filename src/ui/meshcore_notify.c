@@ -1,4 +1,5 @@
 #include "meshcore_notify.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_seen.h"
 #include "meshcore_device.h"
 #include "meshcore_typography.h"
@@ -180,11 +181,11 @@ static void show(notify_t *n)
 static const char *kind_text(meshcore_node_type_t t)
 {
     switch (t) {
-    case MESHCORE_NODE_CHAT: return "Compagnon";
-    case MESHCORE_NODE_REPEATER: return "Répéteur";
-    case MESHCORE_NODE_ROOM: return "Room";
-    case MESHCORE_NODE_SENSOR: return "Capteur";
-    default: return "Nœud";
+    case MESHCORE_NODE_CHAT: return _("Companion");
+    case MESHCORE_NODE_REPEATER: return _("Repeater");
+    case MESHCORE_NODE_ROOM: return _("Room");
+    case MESHCORE_NODE_SENSOR: return _("Sensor");
+    default: return _("Node");
     }
 }
 
@@ -208,9 +209,9 @@ static void new_contact(notify_t *n)
     if (!p->new_contact_alert || meshcore_device_dnd() || (!lv_obj_is_hidden(n->banner) && !n->contact && !n->update))
         return;
     char title[96], text[96];
-    snprintf(title, sizeof(title), "Nouveau contact • %s", node->name[0] ? node->name : "sans nom");
-    snprintf(text, sizeof(text), "%s entendu pour la première fois%s", kind_text(node->type),
-             node->pending ? " (pas encore dans les contacts de la radio)" : "");
+    snprintf(title, sizeof(title), _("New contact • %s"), node->name[0] ? node->name : _("unnamed"));
+    snprintf(text, sizeof(text), _("%s heard for the first time%s"), kind_text(node->type),
+             node->pending ? _(" (not in the radio contacts yet)") : "");
     lv_label_set_text(n->title, title);
     lv_label_set_text(n->text, text);
     n->contact = true;
@@ -270,13 +271,13 @@ void meshcore_notify_update(lv_obj_t *notify)
     const meshcore_conversation_t *conv = meshcore_model_conversation(model, where);
     char title[96], text[MESHCORE_MODEL_NAME_SIZE + MESHCORE_MODEL_TEXT_SIZE + 4];
     if (total == 1)
-        snprintf(title, sizeof(title), "Nouveau message • %s", conv->name);
+        snprintf(title, sizeof(title), _("New message • %s"), conv->name);
     else if (together)
-        snprintf(title, sizeof(title), "%u nouveaux messages • %s", total, conv->name);
+        snprintf(title, sizeof(title), _("%u new messages • %s"), total, conv->name);
     else
-        snprintf(title, sizeof(title), "%u nouveaux messages • dernier : %s", total, conv->name);
+        snprintf(title, sizeof(title), _("%u new messages • last: %s"), total, conv->name);
     if (conv->type != MESHCORE_CONVERSATION_DIRECT && latest->sender[0] != '\0')
-        snprintf(text, sizeof(text), "%s : %s", latest->sender, latest->text);
+        snprintf(text, sizeof(text), _("%s: %s"), latest->sender, latest->text);
     else
         snprintf(text, sizeof(text), "%s", latest->text);
     for (char *p = text; *p != '\0'; ++p) /* one line: no line breaks */
@@ -300,9 +301,9 @@ void meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool bet
         (!lv_obj_is_hidden(n->banner) && !n->contact && !n->update))
         return; /* Ne pas déranger, or a message banner on screen */
     char title[96];
-    snprintf(title, sizeof(title), "Nouvelle version disponible • CORE5 %s%s", version, beta ? " (bêta)" : "");
+    snprintf(title, sizeof(title), _("New version available • CORE5 %s%s"), version, beta ? _(" (beta)") : "");
     lv_label_set_text(n->title, title);
-    lv_label_set_text(n->text, "Touche pour les détails ; elle s’installe par USB avec le paquet de flash.");
+    lv_label_set_text(n->text, _("Touch for details; it is installed over USB with the flash package."));
     n->contact = false;
     n->update = true;
     n->count = 0;

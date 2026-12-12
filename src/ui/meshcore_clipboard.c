@@ -36,8 +36,8 @@ static bool ram_set(void *context, const char *text)
     return true;
 }
 
-static const meshcore_clipboard_backend_t ram_backend = {"mémoire", ram_has, ram_get, ram_set, NULL};
-static meshcore_clipboard_backend_t current = {"mémoire", ram_has, ram_get, ram_set, NULL};
+static const meshcore_clipboard_backend_t ram_backend = {"memory", ram_has, ram_get, ram_set, NULL};
+static meshcore_clipboard_backend_t current = {"memory", ram_has, ram_get, ram_set, NULL};
 
 void meshcore_clipboard_set_backend(const meshcore_clipboard_backend_t *backend)
 {

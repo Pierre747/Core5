@@ -1,4 +1,5 @@
 #include "meshcore_overlay.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
@@ -318,15 +319,15 @@ bool meshcore_overlay_confirm(lv_obj_t *root, void (*discard)(void *user), void 
     lv_obj_t *panel = lv_obj_create(card);
     if (panel != NULL)
         meshcore_ui_surface(panel);
-    lv_obj_t *title = panel ? label(panel, "Abandonner la saisie ?", meshcore_typography_controls(), 0xE2CCFF) : NULL;
-    lv_obj_t *text = title ? label(panel, "Le texte saisi sera effacé.",
+    lv_obj_t *title = panel ? label(panel, _("Discard what you typed?"), meshcore_typography_controls(), 0xE2CCFF) : NULL;
+    lv_obj_t *text = title ? label(panel, _("The text you typed will be erased."),
                                    c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xB7A3CF)
                            : NULL;
     lv_obj_t *row = text ? lv_obj_create(panel) : NULL;
     if (row != NULL)
         meshcore_ui_surface(row);
-    lv_obj_t *keep = row ? button(row, "CONTINUER", true, c, keep_clicked) : NULL;
-    lv_obj_t *drop = keep ? button(row, "ABANDONNER", false, c, discard_clicked) : NULL;
+    lv_obj_t *keep = row ? button(row, _("KEEP EDITING"), true, c, keep_clicked) : NULL;
+    lv_obj_t *drop = keep ? button(row, _("DISCARD"), false, c, discard_clicked) : NULL;
     if (drop == NULL) {
         lv_obj_delete(card);
         return false;

@@ -1,0 +1,79 @@
+#ifndef MESHCORE_LANG_H
+#define MESHCORE_LANG_H
+/* Language packs on the microSD (0.9.9): core5/lang/<code>.lang, read by
+ * meshcore_i18n. CORE5 speaks US English by itself; French and Spanish are
+ * packs, downloaded from the CORE5 repository (lang/<code>.lang of the
+ * release branch) or copied by hand onto the card.
+ *
+ * The language in use is chosen at start (meshcore_lang_apply, before the
+ * screens are built): a new choice applies after a restart.
+ *
+ * A download runs in its own thread (it blocks on the network), checks the
+ * whole pack (meshcore_i18n_check: header, UTF-8, printf conversions) and
+ * writes it atomically; a pack that is not the language asked for, or that
+ * holds no usable translation, never reaches the card. Plain C. */
+#include "meshcore_http.h"
+#include "meshcore_i18n.h"
+#include <pthread.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+#define MESHCORE_LANG_FILE_MAX (256U * 1024U) /* largest pack read or downloaded */
+#define MESHCORE_LANG_MAX 8U                  /* languages listed in Options */
+#define MESHCORE_LANG_HOST "raw.githubusercontent.com"
+#define MESHCORE_LANG_BRANCH "refs/heads/dev/core5"
+
+typedef struct {
+    char code[MESHCORE_I18N_CODE_SIZE];
+    char name[MESHCORE_I18N_NAME_SIZE];
+    bool on_card;      /* core5/lang/<code>.lang is there and readable */
+    bool downloadable; /* a pack of the CORE5 repository */
+} meshcore_lang_entry_t;
+
+/* "en", "fr", "pt-br": 2 to 8 of a-z, 0-9, '-'. */
+bool meshcore_lang_code_valid(const char *code);
+/* <root>/core5/lang/<code>.lang; false if it does not fit or the code is bad. */
+bool meshcore_lang_path(const char *root, const char *code, char *out, size_t size);
+/* Uses the language code at start: English for "en" (or no card, no pack,
+ * an unreadable pack); else loads the pack. True when the language asked
+ * for is the one in use. stats may be NULL. */
+bool meshcore_lang_apply(const char *root, const char *code, meshcore_i18n_stats_t *stats);
+/* English first, then the packs of the card, then the packs of the
+ * repository that are not on the card. Returns the count. */
+size_t meshcore_lang_list(const char *root, meshcore_lang_entry_t *out, size_t max);
+
+typedef enum {
+    MESHCORE_LANG_IDLE = 0,
+    MESHCORE_LANG_RUNNING,
+    MESHCORE_LANG_DONE,      /* written to the card */
+    MESHCORE_LANG_NO_CARD,   /* no microSD, or not writable */
+    MESHCORE_LANG_NOT_FOUND, /* 404 */
+    MESHCORE_LANG_BAD_PACK,  /* not a pack, another language, nothing usable */
+    MESHCORE_LANG_FAILED,    /* network, TLS, server */
+} meshcore_lang_state_t;
+
+typedef struct {
+    meshcore_lang_state_t state;
+    char code[MESHCORE_I18N_CODE_SIZE];
+    unsigned int taken, refused; /* DONE: translations of the pack */
+    int http_status;
+} meshcore_lang_result_t;
+
+typedef struct {
+    meshcore_http_transport_t transport;
+    char repository[64];
+    char root[256];
+    char code[MESHCORE_I18N_CODE_SIZE];
+    pthread_mutex_t lock;
+    pthread_t thread;
+    bool ready, started, running;
+    meshcore_lang_result_t result;
+} meshcore_lang_download_t;
+
+bool meshcore_lang_download_init(meshcore_lang_download_t *d, const meshcore_http_transport_t *transport,
+                                 const char *repository);
+/* Starts downloading <code> to <root>/core5/lang; false while one runs. */
+bool meshcore_lang_download_start(meshcore_lang_download_t *d, const char *root, const char *code);
+meshcore_lang_result_t meshcore_lang_download_result(meshcore_lang_download_t *d);
+void meshcore_lang_download_deinit(meshcore_lang_download_t *d);
+#endif

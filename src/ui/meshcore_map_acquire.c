@@ -1,4 +1,5 @@
 #include "meshcore_map_acquire.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_map_draw.h"
 #include "meshcore_typography.h"
 #include <math.h>
@@ -190,12 +191,12 @@ void meshcore_acquire_draw(const meshcore_acquire_t *a, lv_layer_t *layer, const
         if (tp < 560U)
             ring(layer, cx, cy, (int32_t)((20.0f + (float)tp * 0.45f) * k), 0, 360, 3, PALE,
                  opa_of(f, 220.0f * (1.0f - (float)tp / 560.0f)));
-        const char *word = "VERROUILLÉ";
+        const char *word = _("LOCKED");
         int32_t ww = width_of(word, strlen(word), big, 4);
         text(layer, big, cx - ww / 2, cy - d - lv_font_get_line_height(big) - (int32_t)(10 * k), word, strlen(word),
              WHITE, opa_of(f, 255), 4);
     } else if (fail) {
-        const char *word = "ACQUISITION IMPOSSIBLE";
+        const char *word = _("ACQUISITION FAILED");
         int32_t ww = width_of(word, strlen(word), big, 3);
         text(layer, big, cx - ww / 2, cy - d - lv_font_get_line_height(big) - (int32_t)(8 * k), word, strlen(word),
              PINK, opa_of(f, 255), 3);
@@ -207,11 +208,11 @@ void meshcore_acquire_draw(const meshcore_acquire_t *a, lv_layer_t *layer, const
     char lines[5][96];
     static const char dots[4][4] = {"", ".", "..", "..."};
     snprintf(lines[0], sizeof(lines[0]), "%s%s",
-             search ? "ACQUISITION" : lock ? "CIBLE ACQUISE" : "AUCUNE TUILE REÇUE", search ? dots[(t / 300U) % 4U] : "");
-    snprintf(lines[1], sizeof(lines[1]), "FOND     %s", a->basemap);
-    snprintf(lines[2], sizeof(lines[2]), "LIAISON  %s", a->link);
-    snprintf(lines[3], sizeof(lines[3]), "TUILES   %02u/%02u", a->drawn, a->wanted);
-    snprintf(lines[4], sizeof(lines[4]), "SECTEUR  %s", a->sector);
+             search ? _("ACQUISITION") : lock ? _("TARGET ACQUIRED") : _("NO TILE RECEIVED"), search ? dots[(t / 300U) % 4U] : "");
+    snprintf(lines[1], sizeof(lines[1]), _("MAP      %s"), a->basemap);
+    snprintf(lines[2], sizeof(lines[2]), _("LINK     %s"), a->link);
+    snprintf(lines[3], sizeof(lines[3]), _("TILES    %02u/%02u"), a->drawn, a->wanted);
+    snprintf(lines[4], sizeof(lines[4]), _("SECTOR   %s"), a->sector);
     /* Layout: measure the text block, then put it to the right of the sector
        without reaching the zoom column, else to its left, else under it. A dark plate keeps it readable
        over any basemap. */

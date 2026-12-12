@@ -1,4 +1,5 @@
 #include "meshcore_map_settings.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_gps_link.h"
 #include "app/meshcore_tile_job.h"
 #include "meshcore_field.h"
@@ -351,24 +352,23 @@ static void refresh_keys(sheet_t *s)
             /* What the provider actually said, and what to look for. */
             snprintf(text, sizeof(text), "%s",
                      id == MESHCORE_KEY_CARTO
-                         ? "Invalide : CARTO ne reconnaît pas cette clé (il répond comme sans clé). Vérifie chaque "
-                           "caractère, majuscules comprises : MODIFIER la rouvre pour la corriger."
-                         : "Invalide : Geoapify refuse cette clé. Vérifie chaque caractère : MODIFIER la rouvre pour "
-                           "la corriger.");
+                         ? _("Invalid: CARTO does not recognize this key (it answers as without a key). Check every "
+                             "character, capitals included: EDIT reopens it to fix it.")
+                         : _("Invalid: Geoapify refuses this key. Check every character: EDIT reopens it to fix it."));
         set_text(s->key_status[i], text);
         lv_obj_set_style_text_color(s->key_status[i], lv_color_hex(key_color(info)), 0);
         if (!has && s->revealed[i])
             hide_key(s, id);
         if (!s->revealed[i]) {
             meshcore_keys_masked(keys, id, text, sizeof(text));
-            set_text(s->key_masked[i], has ? text : "Aucune clé");
+            set_text(s->key_masked[i], has ? text : _("No key"));
         }
         lv_obj_set_hidden(s->key_show[i], !has);
         lv_obj_set_hidden(s->key_delete[i], !has);
         lv_obj_set_hidden(s->key_check[i], !has);
-        button_text(s->key_show[i], s->revealed[i] ? "MASQUER" : "AFFICHER");
-        button_text(s->key_edit[i], has ? "MODIFIER" : "SAISIR");
-        button_text(s->key_delete[i], s->confirming[i] ? "CONFIRMER" : "SUPPRIMER");
+        button_text(s->key_show[i], s->revealed[i] ? _("HIDE") : _("SHOW"));
+        button_text(s->key_edit[i], has ? _("EDIT") : _("ENTER"));
+        button_text(s->key_delete[i], s->confirming[i] ? _("CONFIRM") : _("DELETE"));
         lv_obj_set_style_border_color(s->key_delete[i], lv_color_hex(s->confirming[i] ? 0xFF8FB5 : 0x7B5BB0), 0);
         bool can = keys->test_answers || meshcore_map_online();
         lv_obj_set_state(s->key_check[i], LV_STATE_DISABLED, strict || !can || info->status == MESHCORE_KEY_CHECKING);
@@ -377,23 +377,22 @@ static void refresh_keys(sheet_t *s)
     for (unsigned int k = 0; k < 4; ++k)
         lv_obj_set_state(s->answer[k], LV_STATE_CHECKED, s->answer_choice == k);
     set_text(s->check_note,
-             strict ? "Hors ligne strict : aucune requête Internet, donc aucune vérification."
+             strict ? _("Strict offline: no Internet requests, so no check.")
              : keys->test_answers
-                 ? "Mode test : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test simulé ». Une "
-                   "clé n’est jamais déclarée valide sans réponse du fournisseur."
-             : !meshcore_map_online() ? "Pas d’accès Internet : vérification impossible pour l’instant."
-                                      : "VÉRIFIER demande une vraie tuile au fournisseur ; la clé n’est déclarée valide "
-                                        "qu’après sa réponse.");
+                 ? _("Test mode: VERIFY returns the test answer chosen above, marked “simulated test”. A key is never "
+                     "declared valid without an answer from the provider.")
+             : !meshcore_map_online() ? _("No Internet access: cannot check for now.")
+                                      : _("VERIFY asks the provider for a real tile; the key is only declared valid after its answer."));
     char note[256];
     if (keys->backend.persistent)
         snprintf(note, sizeof(note),
-                 "Clés conservées sur la %s (fichier illisible sur un autre appareil), jamais dans les journaux "
-                 "ni les sauvegardes ; seuls les quatre derniers caractères s’affichent.",
-                 keys->backend.description);
+                 _("Keys kept on the %s (a file unreadable on another device), never in logs or backups; only the "
+                   "last four characters are shown."),
+                 _(keys->backend.description));
     else
-        snprintf(note, sizeof(note),
-                 "Simulateur : clés gardées en mémoire vive uniquement, jamais écrites sur disque ni dans les "
-                 "journaux. Elles sont oubliées à la fermeture du simulateur.");
+        snprintf(note, sizeof(note), "%s",
+                 _("Simulator: keys kept in RAM only, never written to disk or to the logs. They are forgotten when "
+                   "the simulator closes."));
     set_text(s->keys_note, note);
 }
 
@@ -587,14 +586,14 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
 {
     char title[48];
     s->editing = id;
-    snprintf(title, sizeof(title), "CLÉ %s",
+    snprintf(title, sizeof(title), _("%s KEY"),
              id == MESHCORE_KEY_CARTO ? "CARTO" : "GEOAPIFY");
     set_text(s->editor_title, title);
     s->editing_position = false;
     wipe_field(s->field);
     meshcore_field_set_sensitive(s->field, true);
     s->editor_reveal = meshcore_field_eye(s->field);
-    lv_textarea_set_placeholder_text(s->field, "clé personnelle");
+    lv_textarea_set_placeholder_text(s->field, _("personal key"));
     meshcore_field_mask(s->field);
     /* MODIFIER starts from the key saved, masked (the eye shows it): a
      * mistyped character is fixed in place, not the whole key typed again
@@ -607,10 +606,10 @@ static void open_editor(sheet_t *s, meshcore_key_id_t id)
     }
     meshcore_keys_wipe(key, sizeof(key));
     editor_status(s,
-                  prefilled ? "Ta clé actuelle : l’œil l’affiche, corrige le caractère fautif puis ENREGISTRER."
+                  prefilled ? _("Your current key: the eye shows it, fix the wrong character then SAVE.")
                   : meshcore_map_keys()->backend.persistent
-                      ? "Ta clé personnelle, telle que le fournisseur te l’a donnée."
-                      : "Simulateur : gardée en mémoire vive, oubliée à la fermeture.",
+                      ? _("Your personal key, as the provider gave it to you.")
+                      : _("Simulator: kept in RAM, forgotten on close."),
                   false);
     lv_obj_set_hidden(s->editor, false);
     lv_obj_move_foreground(s->editor);
@@ -683,8 +682,8 @@ static bool build_editor(sheet_t *s)
     meshcore_ui_text_cursor(s->field);
     s->editor_status = s->field ? text(s->editor_panel, "", small(s), 0x8A82A0, true) : NULL;
     lv_obj_t *row = s->editor_status ? row_of(s->editor_panel, c) : NULL;
-    s->editor_cancel = row ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;
-    s->editor_save = s->editor_cancel ? button(s, row, "ENREGISTRER", true, editor_save_clicked) : NULL;
+    s->editor_cancel = row ? button(s, row, _("CANCEL"), false, editor_cancel_clicked) : NULL;
+    s->editor_save = s->editor_cancel ? button(s, row, _("SAVE"), true, editor_save_clicked) : NULL;
     s->keyboard = s->editor_save ? meshcore_keyboard_create(s->editor, c, editor_keyboard, s) : NULL;
     if (s->keyboard == NULL || lv_obj_add_event_cb(s->field, field_event, LV_EVENT_VALUE_CHANGED, s) == NULL ||
         lv_obj_add_event_cb(s->field, wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL ||
@@ -707,7 +706,7 @@ static bool build_editor(sheet_t *s)
     lv_textarea_set_one_line(s->field, true);
     lv_textarea_set_password_show_time(s->field, 0); /* no last character shown */
     lv_textarea_set_max_length(s->field, MESHCORE_KEY_MAX + 8U);
-    lv_textarea_set_placeholder_text(s->field, "clé personnelle");
+    lv_textarea_set_placeholder_text(s->field, _("personal key"));
     lv_obj_set_size(s->field, lv_pct(100), c ? 32 : 44);
     lv_obj_set_scroll_on_focus(s->field, false);
     lv_obj_set_style_text_font(s->field, c ? meshcore_typography_mono() : meshcore_typography_terminal(), 0);
@@ -733,7 +732,7 @@ static bool build_editor(sheet_t *s)
 static bool build_keys(sheet_t *s)
 {
     bool c = s->compact;
-    if (heading(s, "CLÉS API") == NULL)
+    if (heading(s, _("API KEYS")) == NULL)
         return false;
     for (unsigned int i = 0; i < KEYS; ++i) {
         lv_obj_t *head = row_of(s->content, c);
@@ -744,10 +743,10 @@ static bool build_keys(sheet_t *s)
         lv_obj_t *row = s->key_status[i] ? row_of(s->content, c) : NULL;
         s->key_masked[i] = row ? text(row, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xCBB8EA, false)
                                : NULL;
-        s->key_show[i] = s->key_masked[i] ? button(s, row, "AFFICHER", false, show_clicked) : NULL;
-        s->key_edit[i] = s->key_show[i] ? button(s, row, "SAISIR", true, edit_key_clicked) : NULL;
-        s->key_delete[i] = s->key_edit[i] ? button(s, row, "SUPPRIMER", false, delete_clicked) : NULL;
-        s->key_check[i] = s->key_delete[i] ? button(s, row, "VÉRIFIER", false, check_clicked) : NULL;
+        s->key_show[i] = s->key_masked[i] ? button(s, row, _("SHOW"), false, show_clicked) : NULL;
+        s->key_edit[i] = s->key_show[i] ? button(s, row, _("ENTER"), true, edit_key_clicked) : NULL;
+        s->key_delete[i] = s->key_edit[i] ? button(s, row, _("DELETE"), false, delete_clicked) : NULL;
+        s->key_check[i] = s->key_delete[i] ? button(s, row, _("VERIFY"), false, check_clicked) : NULL;
         if (s->key_check[i] == NULL || lv_obj_add_event_cb(s->key_masked[i], wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL)
             return false;
         lv_obj_set_style_pad_top(head, c ? 2 : 6, 0);
@@ -755,11 +754,11 @@ static bool build_keys(sheet_t *s)
         lv_obj_set_width(s->key_masked[i], lv_pct(100)); /* a revealed key wraps on its own line */
     }
     s->answer_row = row_of(s->content, c);
-    if (s->answer_row == NULL || text(s->answer_row, "Réponse de test", small(s), 0xE6DCF7, false) == NULL)
+    if (s->answer_row == NULL || text(s->answer_row, _("Test answer"), small(s), 0xE6DCF7, false) == NULL)
         return false;
-    static const char *labels[4] = {"ACCEPTÉE", "REFUSÉE", "QUOTA", "INDISPONIBLE"};
+    static const char *labels[4] = {N_("ACCEPTED"), N_("REFUSED"), N_("QUOTA"), N_("UNAVAILABLE")};
     for (unsigned int k = 0; k < 4; ++k)
-        if ((s->answer[k] = button(s, s->answer_row, labels[k], false, answer_clicked)) == NULL)
+        if ((s->answer[k] = button(s, s->answer_row, _(labels[k]), false, answer_clicked)) == NULL)
             return false;
     s->check_note = text(s->content, "", small(s), 0x81758E, true);
     s->keys_note = s->check_note ? text(s->content, "", small(s), 0xCBB8EA, true) : NULL;
@@ -788,46 +787,46 @@ static void refresh_position(sheet_t *s)
     char detail[160] = "", sats[64] = "", hdop[24] = "", clock[40] = "";
     /* Satellites used (GGA) out of those in view (GSV), the module's UTC (0.8.0). */
     if (gps.satellites > 0 && gps.in_view > 0)
-        snprintf(sats, sizeof(sats), " %u satellites utilisés sur %u visibles", gps.satellites, gps.in_view);
+        snprintf(sats, sizeof(sats), _(" %u satellites used out of %u in view"), gps.satellites, gps.in_view);
     else if (gps.in_view > 0)
-        snprintf(sats, sizeof(sats), " %u satellites visibles", gps.in_view);
+        snprintf(sats, sizeof(sats), _(" %u satellites in view"), gps.in_view);
     else if (gps.satellites > 0)
-        snprintf(sats, sizeof(sats), " %u satellites", gps.satellites);
+        snprintf(sats, sizeof(sats), _(" %u satellites"), gps.satellites);
     if (gps.hdop > 0.0f)
         snprintf(hdop, sizeof(hdop), "%sHDOP %.1f", sats[0] ? ", " : " ", (double)gps.hdop);
     if (gps.has_time)
-        snprintf(clock, sizeof(clock), "%sheure GPS %02u:%02u:%02u UTC", sats[0] || hdop[0] ? ", " : " ",
+        snprintf(clock, sizeof(clock), _("%sGPS time %02u:%02u:%02u UTC"), sats[0] || hdop[0] ? ", " : " ",
                  (unsigned)gps.hour, (unsigned)gps.minute, (unsigned)gps.second);
     if (sats[0] || hdop[0] || clock[0])
         snprintf(detail, sizeof(detail), "%s%s%s.", sats, hdop, clock);
     const char *hint = meshcore_gps_link_hint();
     if (!c->gps_enabled)
-        snprintf(line, sizeof(line), "GPS désactivé : ta position est la position fixe ci-dessous, ou un point touché sur "
-                                     "la carte (le plus récent des deux).");
+        snprintf(line, sizeof(line), "%s", _("GPS off: your position is the fixed position below, or a point touched on the map (the more "
+                                       "recent of the two)."));
     else if (pos.gps_fix) {
         meshcore_geo_format(pos.point, where);
-        snprintf(line, sizeof(line), "GPS actif : position reçue (%s).%s Elle passe avant la position fixe.", where, detail);
+        snprintf(line, sizeof(line), _("GPS on: position received (%s).%s It comes before the fixed position."), where, detail);
     } else if (gps.state == MESHCORE_GPS_LINK_SEARCHING)
-        snprintf(line, sizeof(line), "GPS actif : le module répond et cherche les satellites.%s En attendant, la position "
-                                     "fixe ou un point touché sur la carte sert de position.", detail);
+        snprintf(line, sizeof(line), _("GPS on: the module answers and looks for satellites.%s Meanwhile, the fixed position or a point "
+                                       "touched on the map is used."), detail);
     else if (gps.state == MESHCORE_GPS_LINK_SILENT)
-        snprintf(line, sizeof(line), "GPS actif, mais le module ne dit plus rien depuis quelques secondes.%s%s", hint ? " " : "",
+        snprintf(line, sizeof(line), _("GPS on, but the module has said nothing for a few seconds.%s%s"), hint ? " " : "",
                  hint ? hint : "");
     else
-        snprintf(line, sizeof(line), "GPS actif, aucun module GPS ne répond : en attendant, la position fixe ou un point "
-                                     "touché sur la carte sert de position.%s%s", hint ? " " : "", hint ? hint : "");
+        snprintf(line, sizeof(line), _("GPS on, no GPS module answers: meanwhile, the fixed position or a point touched on the map is "
+                                       "used.%s%s"), hint ? " " : "", hint ? hint : "");
     set_text(s->gps_note, line);
     /* Always a count (0.8.1): satellites the module uses for its fix, 0 without. */
     unsigned int used = gps.state == MESHCORE_GPS_LINK_FIX ? gps.satellites : 0U;
     if (!c->gps_enabled)
-        snprintf(line, sizeof(line), "Satellites connectés : %u (GPS désactivé)", used);
+        snprintf(line, sizeof(line), _("Satellites connected: %u (GPS off)"), used);
     else if (gps.in_view > 0)
-        snprintf(line, sizeof(line), "Satellites connectés : %u (%u visibles)", used, gps.in_view);
+        snprintf(line, sizeof(line), _("Satellites connected: %u (%u in view)"), used, gps.in_view);
     else
-        snprintf(line, sizeof(line), "Satellites connectés : %u", used);
+        snprintf(line, sizeof(line), _("Satellites connected: %u"), used);
     set_text(s->gps_sats, line);
     if (!c->fixed_set) {
-        snprintf(line, sizeof(line), "Aucune position fixe.");
+        snprintf(line, sizeof(line), "%s", _("No fixed position."));
     } else {
         meshcore_geo_format_copy(c->fixed, where);
         snprintf(line, sizeof(line), "%s", where);
@@ -836,32 +835,30 @@ static void refresh_position(sheet_t *s)
     /* Approximate position (0.9.2). */
     lv_obj_set_state(s->ip, LV_STATE_CHECKED, c->ip_position);
     if (!c->ip_position)
-        snprintf(line, sizeof(line), "Coupée : sans GPS ni position fixe, la carte n’a pas de position.");
+        snprintf(line, sizeof(line), "%s", _("Off: without GPS or a fixed position, the map has no position."));
     else if (pos.source == MESHCORE_MAP_POSITION_APPROX && pos.place[0] != '\0')
-        snprintf(line, sizeof(line), "Zone approximative : %s, d’après ton adresse Internet. Pour la carte seulement : "
-                                     "jamais envoyée sur le réseau maillé.", pos.place);
+        snprintf(line, sizeof(line), _("Approximate area: %s, from your Internet address. For the map only: never sent on the mesh."), pos.place);
     else if (pos.source == MESHCORE_MAP_POSITION_APPROX)
-        snprintf(line, sizeof(line), "Zone approximative d’après ton adresse Internet. Pour la carte seulement : jamais "
-                                     "envoyée sur le réseau maillé.");
+        snprintf(line, sizeof(line), "%s", _("Approximate area from your Internet address. For the map only: never sent on the mesh."));
     else
-        snprintf(line, sizeof(line), "Sans GPS ni position fixe, la ville de ton adresse Internet (%s) sert de zone "
-                                     "approximative sur la carte. Jamais envoyée sur le réseau maillé.",
-                 meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY) ? "Geoapify, avec ta clé"
-                                                                               : "FreeIPAPI, sans clé");
+        snprintf(line, sizeof(line), _("Without GPS or a fixed position, the town of your Internet address (%s) is used as an "
+                                       "approximate area on the map. Never sent on the mesh."),
+                 meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY) ? _("Geoapify, with your key")
+                                                                               : _("FreeIPAPI, no key"));
     set_text(s->ip_note, line);
-    button_text(s->fixed_edit, c->fixed_set ? "MODIFIER" : "SAISIR");
+    button_text(s->fixed_edit, c->fixed_set ? _("EDIT") : _("ENTER"));
     lv_obj_set_hidden(s->fixed_clear, !c->fixed_set);
 }
 
 #define POSITION_HELP                                                                                                 \
-    "Colle les coordonnées copiées d’un appui long sur la carte, ou tape-les : 44.49850 N, 0.16600 E ou 44.4985, "   \
-    "0.166 (latitude puis longitude ; S et W pour le sud et l’ouest). Aucune connexion nécessaire."
+    "Paste the coordinates copied from a long press on the map, or type them: 44.49850 N, 0.16600 E or 44.4985, "     \
+    "0.166 (latitude then longitude; S and W for south and west). No connection needed."
 
 static void open_position_editor(sheet_t *s)
 {
     const meshcore_map_config_t *c = meshcore_map_config();
     s->editing_position = true;
-    set_text(s->editor_title, "POSITION FIXE");
+    set_text(s->editor_title, _("FIXED POSITION"));
     wipe_field(s->field);
     meshcore_field_set_sensitive(s->field, false); /* coordinates, copied and pasted freely */
     s->editor_reveal = meshcore_field_eye(s->field);
@@ -870,7 +867,7 @@ static void open_position_editor(sheet_t *s)
     if (c->fixed_set)
         meshcore_geo_format_copy(c->fixed, s->position_initial);
     lv_textarea_set_text(s->field, s->position_initial);
-    editor_status(s, POSITION_HELP, false);
+    editor_status(s, _(POSITION_HELP), false);
     lv_obj_set_hidden(s->editor, false);
     lv_obj_move_foreground(s->editor);
     meshcore_overlay_shown(s->editor, &editor_ops, s);
@@ -887,7 +884,7 @@ static void position_save(sheet_t *s)
 {
     meshcore_geo_point_t p;
     if (!meshcore_geo_parse(lv_textarea_get_text(s->field), &p)) {
-        editor_status(s, "Coordonnées illisibles. Exemple : 44.49850 N, 0.16600 E (latitude puis longitude).", true);
+        editor_status(s, _("Unreadable coordinates. Example: 44.49850 N, 0.16600 E (latitude then longitude)."), true);
         return;
     }
     set_fixed(p);
@@ -911,24 +908,23 @@ static void fixed_clear_clicked(lv_event_t *e)
 static bool build_position(sheet_t *s, lv_obj_t *column)
 {
     bool c = s->compact;
-    lv_obj_t *row, *p = meshcore_form_section(column, "GPS", c);
+    lv_obj_t *row, *p = meshcore_form_section(column, _("GPS"), c);
     if (p == NULL ||
-        (s->gps = toggle(s, p, "GPS : utiliser le module GPS quand il y en a un", switch_changed)) == NULL ||
+        (s->gps = toggle(s, p, _("GPS: use the GPS module when there is one"), switch_changed)) == NULL ||
         (s->gps_sats = text(p, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xF0E8FF, true)) ==
             NULL ||
         (s->gps_note = text(p, "", small(s), 0x81758E, true)) == NULL || (row = row_of(p, c)) == NULL ||
-        text(row, "Position fixe", small(s), 0xE6DCF7, false) == NULL ||
-        (s->fixed_edit = button(s, row, "SAISIR", true, fixed_edit_clicked)) == NULL ||
-        (s->fixed_clear = button(s, row, "EFFACER", false, fixed_clear_clicked)) == NULL ||
+        text(row, _("Fixed position"), small(s), 0xE6DCF7, false) == NULL ||
+        (s->fixed_edit = button(s, row, _("ENTER"), true, fixed_edit_clicked)) == NULL ||
+        (s->fixed_clear = button(s, row, _("CLEAR"), false, fixed_clear_clicked)) == NULL ||
         (s->fixed_text = text(p, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xCBB8EA,
                               true)) == NULL ||
-        (s->ip = toggle(s, p, "Position approximative par Internet (IP)", switch_changed)) == NULL ||
+        (s->ip = toggle(s, p, _("Approximate position from the Internet (IP)"), switch_changed)) == NULL ||
         (s->ip_note = text(p, "", small(s), 0x81758E, true)) == NULL ||
         (s->position_note = text(p,
-                                 "Sur la carte : une touche recentre ; sans position GPS, elle pointe aussi ta position et "
-                                 "le viseur s’y verrouille. Un appui long donne les coordonnées du lieu, à copier puis "
-                                 "coller ici. Ta position reste sur l’appareil : rien n’est envoyé sur le réseau "
-                                 "maillé.",
+                                 _("On the map: a touch recenters; without a GPS position, it also points out your position and the "
+                                   "reticle locks on it. A long press gives the coordinates of the place, to copy then paste here. "
+                                   "Your position stays on the device: nothing is sent on the mesh."),
                                  small(s), 0x81758E, true)) == NULL)
         return false;
     s->gps_section = p;
@@ -942,7 +938,7 @@ lv_obj_t *meshcore_map_settings_gps(lv_obj_t *section, lv_obj_t *column)
     if (s == NULL || column == NULL || s->gps_section != NULL)
         return NULL;
     if (!build_position(s, column)) {
-        LV_LOG_ERROR("Cannot assemble Options > Système > GPS");
+        LV_LOG_ERROR("Cannot assemble Options > System > GPS");
         return NULL;
     }
     return s->gps_section;
@@ -953,17 +949,17 @@ lv_obj_t *meshcore_map_settings_gps(lv_obj_t *section, lv_obj_t *column)
 static void basemap_tag(const meshcore_basemap_t *b, char *out, size_t size)
 {
     if (!b->usable)
-        snprintf(out, size, "invalide : %s", b->problem);
+        snprintf(out, size, _("invalid: %s"), b->problem);
     else if (b->provider == MESHCORE_PROVIDER_CARTO)
-        snprintf(out, size, "en ligne, clé personnelle • cache 30 jours au plus • pas de préchargement");
+        snprintf(out, size, "%s", _("online, personal key • cache 30 days at most • no prefetch"));
     else if (b->provider == MESHCORE_PROVIDER_OSM)
-        snprintf(out, size, "en ligne, sans clé%s • pas de zone ni de préchargement (règles OSM)",
-                 b->darken ? " • assombrie sur la Tab5" : "");
+        snprintf(out, size, _("online, no key%s • no area download or prefetch (OSM rules)"),
+                 b->darken ? _(" • darkened on the Tab5") : "");
     else if (b->online)
-        snprintf(out, size, "%s • en ligne, clé personnelle • zones permanentes autorisées",
-                 b->local ? "tuiles sur la microSD" : "rien sur la microSD");
+        snprintf(out, size, _("%s • online, personal key • permanent areas allowed"),
+                 b->local ? _("tiles on the microSD") : _("nothing on the microSD"));
     else
-        snprintf(out, size, "microSD • zooms %u–%u • %s", b->min_zoom, b->max_zoom,
+        snprintf(out, size, _("microSD • zooms %u–%u • %s"), b->min_zoom, b->max_zoom,
                  b->format == MESHCORE_TILE_FORMAT_PNG ? "PNG" : b->format == MESHCORE_TILE_FORMAT_JPEG ? "JPEG" : "BIN");
 }
 
@@ -1009,8 +1005,8 @@ static void build_lists(sheet_t *s)
     }
     if (s->permanent_rows == 0)
         text(s->permanent,
-             meshcore_map_card_present() ? "Aucune carte permanente sur la microSD (dossier core5/maps)."
-                                         : "microSD absente.",
+             meshcore_map_card_present() ? _("No permanent map on the microSD (folder core5/maps).")
+                                         : _("No microSD."),
              small(s), 0x81758E, true);
 }
 
@@ -1019,7 +1015,7 @@ static void build_lists(sheet_t *s)
 static const char *indicator_word(void)
 {
     const meshcore_map_config_t *c = meshcore_map_config();
-    return c->offline_only ? "HORS LIGNE STRICT" : meshcore_map_online() && meshcore_map_network_real() ? "EN LIGNE" : "HORS LIGNE";
+    return c->offline_only ? _("STRICT OFFLINE") : meshcore_map_online() && meshcore_map_network_real() ? _("ONLINE") : _("OFFLINE");
 }
 
 static void summary_text(char *out, size_t size)
@@ -1028,7 +1024,7 @@ static void summary_text(char *out, size_t size)
     char used[24], max[24];
     meshcore_map_format_bytes(cache_used(false), used, sizeof(used));
     meshcore_map_format_bytes((uint64_t)meshcore_map_config()->cache_mib << 20, max, sizeof(max));
-    snprintf(out, size, "%s • %s • cache %s / %s", b ? b->name : "Aucun fond", indicator_word(), used, max);
+    snprintf(out, size, "%s • %s • cache %s / %s", b ? b->name : _("No basemap"), indicator_word(), used, max);
 }
 
 static void refresh(sheet_t *s)
@@ -1043,8 +1039,8 @@ static void refresh(sheet_t *s)
     for (unsigned int i = 0; i < s->rows; ++i)
         lv_obj_set_state(s->row[i], LV_STATE_CHECKED, b != NULL && strcmp(s->ids[i], b->id) == 0);
     snprintf(line, sizeof(line), "%s • %s", indicator_word(),
-             meshcore_map_online() ? "les tuiles manquantes viennent du fournisseur et restent en cache."
-                                   : "la microSD et le cache suffisent hors ligne.");
+             meshcore_map_online() ? _("missing tiles come from the provider and stay in the cache.")
+                                   : _("the microSD and the cache are enough offline."));
     set_text(s->indicator, line);
     lv_obj_set_state(s->strict, LV_STATE_CHECKED, c->offline_only);
     lv_obj_set_state(s->keep, LV_STATE_CHECKED, c->auto_cache);
@@ -1054,24 +1050,24 @@ static void refresh(sheet_t *s)
     lv_obj_set_state(s->cache_less, LV_STATE_DISABLED, meshcore_map_cache_step(c->cache_mib, -1) == c->cache_mib);
     lv_obj_set_state(s->cache_more, LV_STATE_DISABLED, meshcore_map_cache_step(c->cache_mib, 1) == c->cache_mib);
     meshcore_map_format_bytes(cache_used(false), a, sizeof(a));
-    snprintf(line, sizeof(line), "Utilisé : %s. Les cartes permanentes (core5/maps) ne sont jamais effacées seules.", a);
+    snprintf(line, sizeof(line), _("Used: %s. Permanent maps (core5/maps) are never erased by themselves."), a);
     set_text(s->used, line);
 
     bool prefetch_ok = b != NULL && b->prefetch_allowed;
     lv_obj_set_state(s->prefetch, LV_STATE_CHECKED, c->prefetch && prefetch_ok);
     lv_obj_set_state(s->prefetch, LV_STATE_DISABLED, !prefetch_ok || c->offline_only);
     if (b == NULL || !b->online)
-        snprintf(line, sizeof(line), "Carte locale : rien à précharger.");
+        snprintf(line, sizeof(line), "%s", _("Local map: nothing to prefetch."));
     else if (!prefetch_ok)
-        snprintf(line, sizeof(line), "%s n’autorise pas le préchargement.",
+        snprintf(line, sizeof(line), _("%s does not allow prefetching."),
                  b->provider == MESHCORE_PROVIDER_CARTO ? "CARTO"
                  : b->provider == MESHCORE_PROVIDER_OSM ? "OpenStreetMap"
                                                         : b->name);
     else if (c->offline_only)
-        snprintf(line, sizeof(line), "Hors ligne strict : aucun préchargement.");
+        snprintf(line, sizeof(line), "%s", _("Strict offline: no prefetch."));
     else
-        snprintf(line, sizeof(line), "Autour de la position GPS (jamais d’une position par défaut), seulement les tuiles "
-                                     "manquantes, dans le quota ; à nouveau après un déplacement de la moitié du rayon.");
+        snprintf(line, sizeof(line), "%s", _("Around the GPS position (never a default position), only the missing tiles, within the quota; "
+                                       "again after moving half the radius."));
     set_text(s->prefetch_note, line);
     for (size_t i = 0; i < 4; ++i)
         lv_obj_set_state(s->radius[i], LV_STATE_CHECKED, c->radius_km == radii[i]);
@@ -1093,7 +1089,7 @@ static void refresh(sheet_t *s)
                                  estimate, sizeof(estimate));
     char where[MESHCORE_GEO_TEXT_SIZE];
     meshcore_geo_format(centre, where);
-    snprintf(line, sizeof(line), "Autour du centre de la carte (%s), %u km : %s", where, c->radius_km, estimate);
+    snprintf(line, sizeof(line), _("Around the center of the map (%s), %u km: %s"), where, c->radius_km, estimate);
     set_text(s->estimate, line);
     refresh_zone(s);
 }
@@ -1107,27 +1103,26 @@ static void refresh_zone(sheet_t *s)
     const char *refusal = meshcore_map_zone_refusal();
     char line[200], count[32], total[32];
     if (js.active) {
-        set_text(s->download_note, "Une seule zone à la fois ; seules les tuiles manquantes sont demandées.");
+        set_text(s->download_note, _("One area at a time; only the missing tiles are requested."));
     } else {
         set_text(s->download_note, refusal != NULL ? refusal
-                                                   : "Zone gardée sur la microSD (core5/maps/geoapify), seulement les "
-                                                     "tuiles manquantes, dans le quota du jour.");
+                                                   : _("Area kept on the microSD (core5/maps/geoapify), only the missing tiles, within the daily quota."));
     }
     lv_obj_set_state(s->download, LV_STATE_DISABLED, js.active || refusal != NULL);
     int32_t value = js.total ? (int32_t)(js.done * 1000U / js.total) : 0;
     lv_bar_set_value(s->progress, js.active ? value : 0, LV_ANIM_OFF);
     if (!js.active) {
-        snprintf(line, sizeof(line), "Aucun téléchargement en cours.");
+        snprintf(line, sizeof(line), "%s", _("No download running."));
     } else {
-        static const char *const reasons[] = {"", "en pause", "en pause : pas de connexion", "en pause : quota du jour",
-                                              "arrêté : clé refusée", "arrêté : microSD pleine", "non autorisé",
-                                              "en pause : erreurs répétées"};
+        static const char *const reasons[] = {"", N_("paused"), N_("paused: no connection"), N_("paused: daily quota"),
+                                              N_("stopped: key refused"), N_("stopped: microSD full"), N_("not allowed"),
+                                              N_("paused: repeated errors")};
         meshcore_map_format_count(js.done, count, sizeof(count));
         meshcore_map_format_count(js.total, total, sizeof(total));
-        const char *what = js.state == MESHCORE_JOB_DONE ? "terminé"
-                           : js.state == MESHCORE_JOB_RUNNING ? "en cours"
-                           : (unsigned int)js.reason < 8 ? reasons[js.reason] : "en pause";
-        snprintf(line, sizeof(line), "%s %s : %s / %s tuiles • %llu téléchargées • %llu déjà là", js.permanent ? "Zone" : "Préchargement",
+        const char *what = js.state == MESHCORE_JOB_DONE ? _("done")
+                           : js.state == MESHCORE_JOB_RUNNING ? _("running")
+                           : (unsigned int)js.reason < 8 ? _(reasons[js.reason]) : _("paused");
+        snprintf(line, sizeof(line), _("%s %s: %s / %s tiles • %llu downloaded • %llu already there"), js.permanent ? _("Area") : _("Prefetch"),
                  what, count, total, (unsigned long long)js.fetched, (unsigned long long)js.skipped);
     }
     set_text(s->progress_note, line);
@@ -1174,8 +1169,8 @@ static bool build_sheet(sheet_t *s)
     s->scrim = box(s->workspace, true);
     s->panel = s->scrim ? box(s->scrim, false) : NULL;
     lv_obj_t *head = s->panel ? row_of(s->panel, c) : NULL;
-    lv_obj_t *title = head ? text(head, "CARTE", meshcore_typography_controls(), 0xE2CCFF, false) : NULL;
-    s->close = title ? button(s, head, c ? LV_SYMBOL_CLOSE : "FERMER", false, close_clicked) : NULL;
+    lv_obj_t *title = head ? text(head, _("MAP"), meshcore_typography_controls(), 0xE2CCFF, false) : NULL;
+    s->close = title ? button(s, head, c ? LV_SYMBOL_CLOSE : _("CLOSE"), false, close_clicked) : NULL;
     s->content = s->close ? box(s->panel, false) : NULL;
     if (s->content == NULL || lv_obj_add_event_cb(s->scrim, scrim_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
@@ -1208,15 +1203,15 @@ static bool build_sheet(sheet_t *s)
         return false;
 
     /* FOND DE CARTE */
-    if (heading(s, "FOND DE CARTE") == NULL || (s->basemaps = box(s->content, false)) == NULL)
+    if (heading(s, _("BASEMAP")) == NULL || (s->basemaps = box(s->content, false)) == NULL)
         return false;
     lv_obj_set_size(s->basemaps, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(s->basemaps, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s->basemaps, c ? 3 : 6, 0);
 
     /* CONNEXION */
-    if (heading(s, "CONNEXION") == NULL || (s->indicator = text(s->content, "", small(s), 0xCBB8EA, true)) == NULL ||
-        (s->strict = toggle(s, s->content, "Hors ligne strict : aucune requête Internet", switch_changed)) == NULL)
+    if (heading(s, _("CONNECTION")) == NULL || (s->indicator = text(s->content, "", small(s), 0xCBB8EA, true)) == NULL ||
+        (s->strict = toggle(s, s->content, _("Strict offline: no Internet requests"), switch_changed)) == NULL)
         return false;
 
     /* CLÉS API */
@@ -1225,20 +1220,20 @@ static bool build_sheet(sheet_t *s)
 
     /* CACHE TEMPORAIRE */
     lv_obj_t *size_row;
-    if (heading(s, "CACHE TEMPORAIRE") == NULL ||
-        (s->keep = toggle(s, s->content, "Garder les tuiles vues en ligne", switch_changed)) == NULL ||
-        (size_row = row_of(s->content, c)) == NULL || text(size_row, "Taille maximale", small(s), 0xE6DCF7, false) == NULL ||
+    if (heading(s, _("TEMPORARY CACHE")) == NULL ||
+        (s->keep = toggle(s, s->content, _("Keep the tiles seen online"), switch_changed)) == NULL ||
+        (size_row = row_of(s->content, c)) == NULL || text(size_row, _("Maximum size"), small(s), 0xE6DCF7, false) == NULL ||
         !stepper(s, size_row, &s->cache_less, &s->cache_value, &s->cache_more) ||
         (s->used = text(s->content, "", small(s), 0x9D8CBD, true)) == NULL ||
-        (s->clear = button(s, s->content, "VIDER LE CACHE", false, clear_clicked)) == NULL)
+        (s->clear = button(s, s->content, _("EMPTY THE CACHE"), false, clear_clicked)) == NULL)
         return false;
 
     /* PRÉCHARGEMENT ET ZONES */
     lv_obj_t *radius_row, *zoom_row, *job_row;
-    if (heading(s, "PRÉCHARGEMENT ET ZONES") == NULL ||
-        (s->prefetch = toggle(s, s->content, "Préchargement autour de la position GPS", switch_changed)) == NULL ||
+    if (heading(s, _("PREFETCH AND AREAS")) == NULL ||
+        (s->prefetch = toggle(s, s->content, _("Prefetch around the GPS position"), switch_changed)) == NULL ||
         (s->prefetch_note = text(s->content, "", small(s), 0x81758E, true)) == NULL ||
-        (radius_row = row_of(s->content, c)) == NULL || text(radius_row, "Rayon", small(s), 0xE6DCF7, false) == NULL)
+        (radius_row = row_of(s->content, c)) == NULL || text(radius_row, _("Radius"), small(s), 0xE6DCF7, false) == NULL)
         return false;
     for (size_t i = 0; i < 4; ++i) {
         static const char *labels[4] = {"5 km", "10 km", "25 km", "50 km"};
@@ -1246,20 +1241,20 @@ static bool build_sheet(sheet_t *s)
             return false;
     }
     lv_obj_t *zoom_max_row;
-    if ((zoom_row = row_of(s->content, c)) == NULL || text(zoom_row, "Zoom de", small(s), 0xE6DCF7, false) == NULL ||
+    if ((zoom_row = row_of(s->content, c)) == NULL || text(zoom_row, _("Zoom from"), small(s), 0xE6DCF7, false) == NULL ||
         !stepper(s, zoom_row, &s->zoom_min_less, &s->zoom_value, &s->zoom_min_more) ||
         (zoom_max_row = c ? row_of(s->content, c) : zoom_row) == NULL ||
-        text(zoom_max_row, "à", small(s), 0xE6DCF7, false) == NULL ||
+        text(zoom_max_row, _("to"), small(s), 0xE6DCF7, false) == NULL ||
         !stepper(s, zoom_max_row, &s->zoom_max_less, &s->zoom_max_value, &s->zoom_max_more) ||
         (s->estimate = text(s->content, "", small(s), 0xCBB8EA, true)) == NULL ||
-        (s->download = button(s, s->content, "TÉLÉCHARGER LA ZONE", true, download_clicked)) == NULL ||
+        (s->download = button(s, s->content, _("DOWNLOAD THE AREA"), true, download_clicked)) == NULL ||
         (s->download_note = text(s->content, "", small(s), 0x81758E, true)) == NULL ||
         (s->progress = lv_bar_create(s->content)) == NULL ||
-        (s->progress_note = text(s->content, "Aucun téléchargement en cours.", small(s), 0x81758E, true)) == NULL ||
+        (s->progress_note = text(s->content, _("No download running."), small(s), 0x81758E, true)) == NULL ||
         (job_row = row_of(s->content, c)) == NULL ||
-        (s->pause = button(s, job_row, "PAUSE", false, job_clicked)) == NULL ||
-        (s->resume = button(s, job_row, "REPRENDRE", false, job_clicked)) == NULL ||
-        (s->cancel = button(s, job_row, "ANNULER", false, job_clicked)) == NULL)
+        (s->pause = button(s, job_row, _("PAUSE"), false, job_clicked)) == NULL ||
+        (s->resume = button(s, job_row, _("RESUME"), false, job_clicked)) == NULL ||
+        (s->cancel = button(s, job_row, _("CANCEL"), false, job_clicked)) == NULL)
         return false;
     lv_obj_set_size(s->progress, lv_pct(100), c ? 6 : 10);
     lv_bar_set_range(s->progress, 0, 1000);
@@ -1268,7 +1263,7 @@ static bool build_sheet(sheet_t *s)
     lv_obj_set_style_bg_color(s->progress, lv_color_hex(0x9A5DFF), LV_PART_INDICATOR);
 
     /* CARTES PERMANENTES */
-    if (heading(s, "CARTES PERMANENTES") == NULL || (s->permanent = box(s->content, false)) == NULL)
+    if (heading(s, _("PERMANENT MAPS")) == NULL || (s->permanent = box(s->content, false)) == NULL)
         return false;
     lv_obj_set_size(s->permanent, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(s->permanent, LV_FLEX_FLOW_COLUMN);
@@ -1328,10 +1323,10 @@ lv_obj_t *meshcore_map_settings_create(lv_obj_t *column, lv_obj_t *workspace)
     lv_obj_set_style_border_width(s->section, 1, 0);
     lv_obj_set_style_border_color(s->section, lv_color_hex(0x352344), 0);
     lv_obj_set_flex_flow(s->section, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t *head = meshcore_ui_label(s->section, "Carte", meshcore_typography_brand(), 0xC4A1FF);
+    lv_obj_t *head = meshcore_ui_label(s->section, _("Map"), meshcore_typography_brand(), 0xC4A1FF);
     lv_obj_t *row = head ? box(s->section, false) : NULL;
     s->name = row ? text(row, "", meshcore_typography_navigation(c ? 320 : 1280), 0xF0E8FF, false) : NULL;
-    s->configure = s->name ? button(s, row, c ? LV_SYMBOL_SETTINGS : "RÉGLER", true, configure_clicked) : NULL;
+    s->configure = s->name ? button(s, row, c ? LV_SYMBOL_SETTINGS : _("SET"), true, configure_clicked) : NULL;
     s->summary = s->configure ? text(s->section, "", small(s), 0x81758E, true) : NULL;
     if (s->summary == NULL || !build_sheet(s) || !build_editor(s)) {
         LV_LOG_ERROR("Cannot assemble Options > Carte");

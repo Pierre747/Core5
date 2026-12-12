@@ -1,4 +1,5 @@
 #include "meshcore_bt.h"
+#include "meshcore_i18n.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -10,7 +11,7 @@ static const struct {
 } pretend[] = {
     {"Logitech K380", "F4:73:35:1A:2B:01", MESHCORE_BT_KEYBOARD, -52},
     {"MX Anywhere 3S", "D2:41:8C:77:10:5E", MESHCORE_BT_MOUSE, -58},
-    {"Clavier Rapoo E9350", "C8:2E:47:90:AA:13", MESHCORE_BT_KEYBOARD, -71},
+    {"Rapoo E9350 Keyboard", "C8:2E:47:90:AA:13", MESHCORE_BT_KEYBOARD, -71},
     {"JBL Flip 6", "B8:F6:53:02:4C:9D", MESHCORE_BT_OTHER, -66},
 };
 #define PRETEND_COUNT (sizeof(pretend) / sizeof(pretend[0]))
@@ -55,7 +56,7 @@ void meshcore_bt_set_enabled(meshcore_bt_t *bt, bool enabled, uint32_t now_ms)
     for (size_t i = 0; i < bt->paired_count; ++i)
         bt->paired[i].state = MESHCORE_BT_AWAY;
     bt->sim_reconnect = enabled && bt->simulated && bt->paired_count > 0 ? now_ms + 800U : 0; /* they come back by themselves */
-    say(bt, enabled ? "Bluetooth activé." : "Bluetooth désactivé : appareils déconnectés, appairages gardés.");
+    say(bt, enabled ? _("Bluetooth on.") : _("Bluetooth off: devices disconnected, pairings kept."));
 }
 
 static bool valid_text(const char *s, size_t size)
@@ -112,7 +113,7 @@ bool meshcore_bt_scan(meshcore_bt_t *bt, uint32_t now_ms)
     bt->scan_until = now_ms + MESHCORE_BT_SCAN_MS;
     bt->sim_shown = 0;
     bt->sim_next = now_ms + PRETEND_EVERY_MS;
-    say(bt, "Recherche des claviers et souris à proximité…");
+    say(bt, _("Searching for nearby keyboards and mice…"));
     return true;
 }
 
@@ -123,20 +124,20 @@ bool meshcore_bt_pair(meshcore_bt_t *bt, size_t index, uint32_t now_ms)
     meshcore_bt_device_t *d = &bt->found[index];
     if (d->kind == MESHCORE_BT_OTHER) {
         d->state = MESHCORE_BT_REFUSED;
-        say(bt, "Seuls les claviers et les souris sont pris en charge.");
+        say(bt, _("Only keyboards and mice are supported."));
         return false;
     }
     if (paired_by(bt, d->address) != NULL)
         return false;
     if (bt->paired_count >= MESHCORE_BT_MAX_PAIRED) {
-        say(bt, "Quatre appareils appairés au plus : oublie-en un d’abord.");
+        say(bt, _("Four paired devices at most: forget one first."));
         return false;
     }
     d->state = MESHCORE_BT_PAIRING;
     snprintf(bt->pairing, sizeof(bt->pairing), "%s", d->address);
     bt->pair_due = now_ms + MESHCORE_BT_PAIR_MS;
     char text[96];
-    snprintf(text, sizeof(text), "Appairage de %s…", d->name);
+    snprintf(text, sizeof(text), _("Pairing %s…"), d->name);
     say(bt, text);
     return true;
 }
@@ -153,10 +154,10 @@ bool meshcore_bt_pair_result(meshcore_bt_t *bt, const char *address, bool ok)
     if (ok && bt->paired_count < MESHCORE_BT_MAX_PAIRED) {
         d->state = MESHCORE_BT_CONNECTED;
         bt->paired[bt->paired_count++] = *d;
-        snprintf(text, sizeof(text), "%s connecté.", d->name);
+        snprintf(text, sizeof(text), _("%s connected."), d->name);
     } else {
         d->state = MESHCORE_BT_REFUSED;
-        snprintf(text, sizeof(text), "Échec de l’appairage avec %s.", d->name);
+        snprintf(text, sizeof(text), _("Pairing with %s failed."), d->name);
     }
     say(bt, text);
     return true;
@@ -182,7 +183,7 @@ bool meshcore_bt_forget(meshcore_bt_t *bt, size_t index)
     if (f != NULL)
         f->state = MESHCORE_BT_SEEN;
     char text[96];
-    snprintf(text, sizeof(text), "%s oublié.", bt->paired[index].name);
+    snprintf(text, sizeof(text), _("%s forgotten."), bt->paired[index].name);
     memmove(&bt->paired[index], &bt->paired[index + 1], (bt->paired_count - index - 1U) * sizeof(bt->paired[0]));
     --bt->paired_count;
     memset(&bt->paired[bt->paired_count], 0, sizeof(bt->paired[0]));
@@ -221,7 +222,7 @@ bool meshcore_bt_advance(meshcore_bt_t *bt, uint32_t now_ms)
         bt->scanning = false;
         bt->sim_next = 0;
         char text[96];
-        snprintf(text, sizeof(text), bt->found_count ? "Recherche terminée : %u appareil%s." : "Recherche terminée : rien trouvé.",
+        snprintf(text, sizeof(text), bt->found_count ? _("Search done: %u device%s.") : _("Search done: nothing found."),
                  (unsigned int)bt->found_count, bt->found_count > 1 ? "s" : "");
         say(bt, text);
         changed = true;
@@ -240,21 +241,21 @@ unsigned int meshcore_bt_connected(const meshcore_bt_t *bt, meshcore_bt_kind_t k
 
 const char *meshcore_bt_kind_name(meshcore_bt_kind_t kind)
 {
-    return kind == MESHCORE_BT_KEYBOARD ? "Clavier" : kind == MESHCORE_BT_MOUSE ? "Souris" : "Autre appareil";
+    return kind == MESHCORE_BT_KEYBOARD ? _("Keyboard") : kind == MESHCORE_BT_MOUSE ? _("Mouse") : _("Other device");
 }
 
 const char *meshcore_bt_state_name(meshcore_bt_state_t state)
 {
     switch (state) {
     case MESHCORE_BT_PAIRING:
-        return "appairage…";
+        return _("pairing…");
     case MESHCORE_BT_CONNECTED:
-        return "connecté";
+        return _("connected");
     case MESHCORE_BT_AWAY:
-        return "appairé, hors de portée";
+        return _("paired, out of range");
     case MESHCORE_BT_REFUSED:
-        return "refusé";
+        return _("refused");
     default:
-        return "trouvé";
+        return _("found");
     }
 }

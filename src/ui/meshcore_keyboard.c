@@ -10,7 +10,7 @@
 #define KEY_BACK LV_SYMBOL_BACKSPACE
 #define KEY_HIDE LV_SYMBOL_DOWN
 #define KEY_ENTER LV_SYMBOL_NEW_LINE
-#define KEY_SPACE "espace"
+#define KEY_SPACE "space"
 #define KEY_DIGITS "?123"
 #define KEY_LETTERS "abc"
 #define KEY_SYMBOLS "#+="

@@ -28,8 +28,9 @@ static void test_prefs(void)
 {
     meshcore_prefs_t p, q;
     meshcore_prefs_defaults(&p);
-    CHECK(p.theme == MESHCORE_THEME_VIOLET && p.layout == MESHCORE_LAYOUT_AZERTY && p.language == MESHCORE_LANGUAGE_FR);
-    CHECK(p.clock_24h && p.backlight == 80 && p.sleep_s == 0 && p.lock_s == 0 && !p.bluetooth && p.update_check);
+    CHECK(p.theme == MESHCORE_THEME_VIOLET && p.layout == MESHCORE_LAYOUT_QWERTY && strcmp(p.language, "en") == 0);
+    /* US English out of the box (0.9.9): QWERTY, 12-hour clock. */
+    CHECK(!p.clock_24h && p.backlight == 80 && p.sleep_s == 0 && p.lock_s == 0 && !p.bluetooth && p.update_check);
     CHECK(strcmp(meshcore_prefs_timezone(p.timezone)->id, "Europe/Paris") == 0 && meshcore_prefs_timezone_count() >= 8);
     CHECK(meshcore_prefs_timezone(99) == NULL);
     /* Steps. */
@@ -50,8 +51,8 @@ static void test_prefs(void)
     /* Round trip. */
     p.theme = MESHCORE_THEME_NIGHT;
     p.layout = MESHCORE_LAYOUT_QWERTZ;
-    p.language = MESHCORE_LANGUAGE_EN;
-    p.clock_24h = false;
+    snprintf(p.language, sizeof(p.language), "fr");
+    p.clock_24h = true;
     p.timezone = 7;
     p.backlight = 35;
     p.sleep_s = 120;
@@ -78,8 +79,8 @@ static void test_prefs(void)
     meshcore_prefs_defaults(&q);
     CHECK(meshcore_prefs_read(&q, "theme=pink\nbacklight=500\nbacklight=3\nsleep=45\nvolume=-1\nkeyboard=dvorak\n"
                                   "timezone=Mars/Olympus\nbluetooth=yes\n# comment\n=\nlanguage=en\r\nnope\n") == 3);
-    CHECK(q.theme == MESHCORE_THEME_VIOLET && q.backlight == 10 && q.sleep_s == 30 && q.layout == MESHCORE_LAYOUT_AZERTY);
-    CHECK(q.language == MESHCORE_LANGUAGE_EN && !q.bluetooth && q.volume == 60);
+    CHECK(q.theme == MESHCORE_THEME_VIOLET && q.backlight == 10 && q.sleep_s == 30 && q.layout == MESHCORE_LAYOUT_QWERTY);
+    CHECK(strcmp(q.language, "en") == 0 && !q.bluetooth && q.volume == 60);
     meshcore_prefs_defaults(&q);
     CHECK(meshcore_prefs_read(&q, "screen_off=99999\nscreensaver=2\n") == 0 && q.screen_off_s == 600 && q.screensaver);
     CHECK(meshcore_prefs_read(&q, "screen_off=2000\nscreensaver=0\n") == 2 && q.screen_off_s == 1800 && !q.screensaver);
@@ -87,6 +88,16 @@ static void test_prefs(void)
      * older prefs.txt, is ignored. */
     meshcore_prefs_defaults(&q);
     CHECK(meshcore_prefs_read(&q, "ui_scale=125\n") == 0);
+    /* Language codes (0.9.9): a pack name, never a path; an older
+     * language=fr stays French (the pack decides at start). */
+    meshcore_prefs_defaults(&q);
+    CHECK(meshcore_prefs_read(&q, "language=fr\n") == 1 && strcmp(q.language, "fr") == 0);
+    CHECK(meshcore_prefs_read(&q, "language=pt-br\n") == 1 && strcmp(q.language, "pt-br") == 0);
+    CHECK(meshcore_prefs_read(&q, "language=../x\nlanguage=F\nlanguage=toolongcode\nlanguage=\n") == 0 &&
+          strcmp(q.language, "pt-br") == 0);
+    memset(q.language, 'x', sizeof(q.language)); /* no terminator: back to English */
+    meshcore_prefs_sanitize(&q);
+    CHECK(strcmp(q.language, "en") == 0 && q.language[sizeof(q.language) - 1] == '\0');
     char longline[400];
     memset(longline, 'a', sizeof(longline) - 1);
     longline[sizeof(longline) - 1] = '\0';
@@ -174,7 +185,7 @@ static void test_backup(const char *dir)
     b.autoadd = (meshcore_autoadd_t){true, MESHCORE_AUTOADD_REPEATER | MESHCORE_AUTOADD_SENSOR, 3};
     char text[MESHCORE_BACKUP_MAX];
     size_t n = meshcore_backup_compose(&b, text, sizeof(text));
-    CHECK(n > 0 && strstr(text, "Aucune clé API") != NULL && strstr(text, "fixed=44.498500,0.166000") != NULL);
+    CHECK(n > 0 && strstr(text, "No API key") != NULL && strstr(text, "fixed=44.498500,0.166000") != NULL);
     CHECK(strstr(text, "key") == NULL || strstr(text, "key=") == NULL); /* no key field at all */
     memset(&r, 0, sizeof(r));
     meshcore_prefs_defaults(&r.prefs);
@@ -198,10 +209,17 @@ static void test_backup(const char *dir)
     /* Paths. */
     char path[300];
     CHECK(!meshcore_backup_latest_path(dir, path, sizeof(path)));
-    CHECK(meshcore_backup_next_path(dir, path, sizeof(path)) && strstr(path, "core5-sauvegarde-001.txt") != NULL);
+    CHECK(meshcore_backup_next_path(dir, path, sizeof(path)) && strstr(path, "core5-backup-001.txt") != NULL);
     CHECK(meshcore_storage_write_atomic(path, text, n));
     CHECK(meshcore_backup_next_path(dir, path, sizeof(path)) && strstr(path, "-002.txt") != NULL);
-    CHECK(meshcore_backup_latest_path(dir, path, sizeof(path)) && strstr(path, "-001.txt") != NULL);
+    CHECK(meshcore_backup_latest_path(dir, path, sizeof(path)) && strstr(path, "core5-backup-001.txt") != NULL);
+    /* A backup of an older version (French name) counts and is found (0.9.9). */
+    char older[320];
+    snprintf(older, sizeof(older), "%s/core5-sauvegarde-002.txt", dir);
+    CHECK(meshcore_storage_write_atomic(older, text, n));
+    CHECK(meshcore_backup_latest_path(dir, path, sizeof(path)) && strcmp(path, older) == 0);
+    CHECK(meshcore_backup_next_path(dir, path, sizeof(path)) && strstr(path, "core5-backup-003.txt") != NULL);
+    CHECK(remove(older) == 0);
 }
 
 static uint32_t fake_uptime(void) { return 12345; }

@@ -1,4 +1,5 @@
 #include "meshcore_map_reticle.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_motion.h"
 #include "meshcore_map_draw.h"
 #include "meshcore_typography.h"
@@ -171,9 +172,9 @@ void meshcore_reticle_draw(const meshcore_reticle_t *r, lv_layer_t *layer, int32
     const lv_font_t *head = compact ? meshcore_typography_micro() : meshcore_typography_mono();
     const lv_font_t *body = compact ? meshcore_typography_micro() : meshcore_typography_mono();
     int32_t lh = lv_font_get_line_height(body) + (compact ? 1 : 3);
-    const char *tag = kind == MESHCORE_RETICLE_GPS     ? "POSITION GPS"
-                      : kind == MESHCORE_RETICLE_FIXED ? "POSITION FIXE"
-                                                       : "POSITION POINTÉE";
+    const char *tag = kind == MESHCORE_RETICLE_GPS     ? _("GPS POSITION")
+                      : kind == MESHCORE_RETICLE_FIXED ? _("FIXED POSITION")
+                                                       : _("POINTED POSITION");
     const char *coords = coordinates != NULL ? coordinates : "";
     int lines = 2;
     int32_t px = x + (int32_t)(52 * k), py = y - (int32_t)(tight) - (int32_t)(2 * k);

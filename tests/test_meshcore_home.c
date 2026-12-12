@@ -32,7 +32,7 @@ static void check_layout(int32_t width, int32_t height)
             CHECK(find_text(home, "OPERATING FREQUENCY") && find_text(home, "SPREADING FACTOR"));
             CHECK(find_text(home, "CODING RATE") && find_text(home, "BANDWIDTH"));
         } else { /* the 32 px strip: the short names beside the values */
-            CHECK(find_text(home, "FRÉQUENCE") && find_text(home, "SF") && find_text(home, "CR") && find_text(home, "BW"));
+            CHECK(find_text(home, "FRÉQ.") && find_text(home, "SF") && find_text(home, "CR") && find_text(home, "BW"));
             CHECK(!find_text(home, "OPERATING FREQUENCY"));
         }
         if (width < 640 || width >= 1200) {

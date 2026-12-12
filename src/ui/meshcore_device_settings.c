@@ -1,4 +1,6 @@
 #include "meshcore_device_settings.h"
+#include "app/meshcore_i18n.h"
+#include "app/meshcore_lang.h"
 #include "app/meshcore_backup.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_storage.h"
@@ -10,6 +12,7 @@
 #include "meshcore_form.h"
 #include "meshcore_map.h"
 #include "meshcore_pinpad.h"
+#include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <stdio.h>
@@ -28,6 +31,10 @@ static bool auto_ran;
 static char auto_told[24]; /* as meshcore_update_release_t.tag */
 static void (*auto_notice)(void *, const char *, bool);
 static void *auto_notice_context;
+/* Language packs (0.9.9): one download at a time for the program, its
+ * thread outlives the screens like the update check's. */
+static meshcore_lang_download_t lang_download;
+static bool lang_download_ready;
 #define TICK_MS 300U
 
 typedef enum { DISPLAY, BLUETOOTH, TOOLS, UPDATE } kind_t;
@@ -39,11 +46,17 @@ typedef struct {
     lv_timer_t *timer;
     meshcore_model_t *model; /* borrowed (tools) */
     /* display */
-    lv_obj_t *theme[2], *sound, *volume, *volume_text, *touch_sound, *sound_test, *layout[3], *language[2], *language_note,
+    lv_obj_t *theme[2], *sound, *volume, *volume_text, *touch_sound, *sound_test, *layout[3], *language_note,
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     int hour, minute; /* time being set by hand */
+    /* 0.9.9: languages, English then the packs (card, then repository). */
+    meshcore_lang_entry_t langs[MESHCORE_LANG_MAX];
+    unsigned int lang_count;
+    lv_obj_t *lang_pick[MESHCORE_LANG_MAX], *lang_get[MESHCORE_LANG_MAX], *restart;
+    bool lang_waiting; /* a download asked from here is running */
+    char lang_message[160];
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
     int pin_step, pin_goal;
@@ -138,6 +151,129 @@ static meshcore_prefs_t prefs_copy(void) { return *meshcore_device_prefs(); }
 
 /* ---- Affichage et verrouillage -------------------------------------------------------- */
 
+/* ---- Langue (0.9.9) -------------------------------------------------------------------- */
+
+static void language_clicked(lv_event_t *e);
+static void refresh_display(holder_t *h);
+
+static const char *download_text(meshcore_lang_state_t s)
+{
+    switch (s) {
+    case MESHCORE_LANG_RUNNING: return _("Downloading…");
+    case MESHCORE_LANG_NO_CARD: return _("Download failed: no microSD, or it cannot be written.");
+    case MESHCORE_LANG_NOT_FOUND: return _("Download failed: this pack is not in the CORE5 repository.");
+    case MESHCORE_LANG_BAD_PACK: return _("Download refused: the file is not a valid pack of this language.");
+    case MESHCORE_LANG_FAILED: return _("Download failed: no Internet access or no answer.");
+    default: return "";
+    }
+}
+
+static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
+{
+    unsigned int chosen = 0;
+    for (unsigned int i = 0; i < h->lang_count; ++i) {
+        const meshcore_lang_entry_t *l = &h->langs[i];
+        if (strcmp(l->code, p->language) == 0)
+            chosen = i;
+        lv_obj_set_hidden(h->lang_pick[i], !l->on_card);
+        lv_obj_set_hidden(h->lang_get[i], l->on_card || !l->downloadable);
+        lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, h->lang_waiting || !lang_download_ready ||
+                                                                meshcore_device_storage()[0] == '\0');
+    }
+    meshcore_form_choose(h->lang_pick, h->lang_count, chosen);
+    /* The pack is read at start: a new choice waits for a restart. */
+    bool pending = strcmp(p->language, meshcore_i18n_code()) != 0;
+    lv_obj_set_hidden(h->restart, !pending || !meshcore_device_can_restart());
+    char note[400];
+    int n = snprintf(note, sizeof(note), _("In use: %s. A pack lives on the microSD (core5/lang); a new language applies after a restart."),
+                     meshcore_i18n_name());
+    if (pending && n > 0 && (size_t)n < sizeof(note))
+        n += snprintf(note + n, sizeof(note) - (size_t)n, "%s",
+                      meshcore_device_can_restart() ? _(" Restart to switch.") : _(" Restart CORE5 to switch."));
+    if (h->lang_message[0] != '\0' && n > 0 && (size_t)n < sizeof(note))
+        snprintf(note + n, sizeof(note) - (size_t)n, "\n%s", h->lang_message);
+    meshcore_form_set(h->language_note, note);
+}
+
+static void language_list(holder_t *h)
+{
+    h->lang_count = (unsigned int)meshcore_lang_list(meshcore_device_storage(), h->langs, MESHCORE_LANG_MAX);
+}
+
+static bool language_section(holder_t *h, lv_obj_t *sec, lv_obj_t *row)
+{
+    bool c = h->compact;
+    language_list(h);
+    lv_obj_t *get_row = meshcore_form_row(sec, c);
+    if (get_row == NULL)
+        return false;
+    /* Every language listed gets both buttons, shown as the card allows:
+     * a download only changes which one is visible. */
+    for (unsigned int i = 0; i < h->lang_count; ++i) {
+        char label[MESHCORE_I18N_NAME_SIZE + 24];
+        snprintf(label, sizeof(label), _("GET %s"), h->langs[i].name);
+        if ((h->lang_pick[i] = meshcore_form_button(row, h->langs[i].name, false, c, language_clicked, h)) == NULL ||
+            (h->lang_get[i] = meshcore_form_button(get_row, label, false, c, language_clicked, h)) == NULL)
+            return false;
+    }
+    return (h->language_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) != NULL &&
+           (h->restart = meshcore_form_button(sec, _("RESTART"), true, c, language_clicked, h)) != NULL;
+}
+
+static void language_clicked(lv_event_t *e)
+{
+    holder_t *h = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    if (t == h->restart) {
+        meshcore_device_restart();
+        return;
+    }
+    for (unsigned int i = 0; i < h->lang_count; ++i) {
+        if (t == h->lang_pick[i]) {
+            meshcore_prefs_t p = prefs_copy();
+            snprintf(p.language, sizeof(p.language), "%s", h->langs[i].code);
+            meshcore_device_set_prefs(&p);
+            h->lang_message[0] = '\0';
+        } else if (t == h->lang_get[i] && !h->lang_waiting) {
+            if (meshcore_lang_download_start(&lang_download, meshcore_device_storage(), h->langs[i].code)) {
+                h->lang_waiting = true;
+                snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(MESHCORE_LANG_RUNNING));
+            } else {
+                snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(MESHCORE_LANG_FAILED));
+            }
+        }
+    }
+    refresh_display(h);
+}
+
+/* Display holder timer: follows a download asked from it. */
+static void display_tick(lv_timer_t *timer)
+{
+    holder_t *h = lv_timer_get_user_data(timer);
+    if (!h->lang_waiting)
+        return;
+    meshcore_lang_result_t r = meshcore_lang_download_result(&lang_download);
+    if (r.state == MESHCORE_LANG_RUNNING)
+        return;
+    h->lang_waiting = false;
+    if (r.state == MESHCORE_LANG_DONE) {
+        snprintf(h->lang_message, sizeof(h->lang_message), _("Pack %s downloaded: %u texts. Choose it, then restart."), r.code,
+                 r.taken);
+        char line[96];
+        snprintf(line, sizeof(line), "language pack %s downloaded: %u texts, %u set aside", r.code, r.taken, r.refused);
+        meshcore_logbook_add("options", line);
+        for (unsigned int i = 0; i < h->lang_count; ++i) /* the same buttons: one more on the card */
+            if (strcmp(h->langs[i].code, r.code) == 0)
+                h->langs[i].on_card = true;
+    } else {
+        snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(r.state));
+        char line[96];
+        snprintf(line, sizeof(line), "language pack %s not downloaded (state %d, HTTP %d)", r.code, (int)r.state, r.http_status);
+        meshcore_logbook_add("options", line);
+    }
+    refresh_display(h);
+}
+
 static void refresh_display(holder_t *h)
 {
     const meshcore_prefs_t *p = meshcore_device_prefs();
@@ -152,34 +288,29 @@ static void refresh_display(holder_t *h)
     lv_obj_set_state(h->touch_sound, LV_STATE_DISABLED, !p->sound);
     lv_obj_set_state(h->sound_test, LV_STATE_DISABLED, p->volume == 0);
     meshcore_form_choose(h->layout, 3, p->layout);
-    meshcore_form_choose(h->language, 2, p->language);
-    meshcore_form_set(h->language_note, p->language == MESHCORE_LANGUAGE_FR
-                                            ? "Langue de l’interface. L’anglais complet arrive avec l’étape suivante."
-                                            : "Interface language: the full English version comes with the next step.");
+    refresh_language(h, p);
     lv_obj_set_state(h->clock_24h, LV_STATE_CHECKED, p->clock_24h);
-    meshcore_form_set(h->zone, meshcore_prefs_timezone(p->timezone)->label);
+    meshcore_form_set(h->zone, _(meshcore_prefs_timezone(p->timezone)->label));
     lv_obj_set_state(h->zone_less, LV_STATE_DISABLED, p->timezone == 0 || p->timezone_auto);
     lv_obj_set_state(h->zone_more, LV_STATE_DISABLED,
                      p->timezone + 1 >= meshcore_prefs_timezone_count() || p->timezone_auto);
     lv_obj_set_state(h->tz_auto, LV_STATE_CHECKED, p->timezone_auto);
     meshcore_form_set(h->tz_note, p->timezone_auto
-                                      ? "Le fuseau suit la position (GPS, position fixe ou approximative) : France, "
-                                        "Europe, Royaume-Uni, Portugal, outre-mer et est de l’Amérique du Nord. "
-                                        "Ailleurs, il reste tel quel."
-                                      : "Fuseau choisi à la main avec − et +.");
+                                      ? _("The time zone follows the position (GPS, fixed or approximate): France, Europe, United Kingdom, "
+                                          "Portugal, French overseas territories and eastern North America. Anywhere else, it stays as it "
+                                          "is.")
+                                      : _("Time zone chosen by hand with − and +."));
     bool pin = meshcore_device_pin_set();
     lv_obj_set_state(h->pin, LV_STATE_CHECKED, pin);
     lv_obj_set_hidden(h->pin_change, !pin);
     meshcore_form_set(h->pin_note,
-                      pin ? (p->lock_s == 0 ? "Code demandé au démarrage. Règle « Verrouillage après » pour qu’il soit "
-                                              "demandé aussi après un temps sans toucher."
-                                            : "Code demandé au démarrage et au déverrouillage. Il protège l’écran, pas la "
-                                              "microSD : sans carte, le code ne dure que jusqu’au redémarrage.")
-                          : "4 à 6 chiffres, demandés au démarrage et au déverrouillage. Après 5 erreurs, il faut "
-                            "attendre 30 s.");
+                      pin ? (p->lock_s == 0 ? _("Code asked at startup. Set “Lock after” to have it asked after a while untouched too.")
+                                            : _("Code asked at startup and to unlock. It protects the screen, not the microSD: without a card, "
+                                                "the code only lasts until the next restart."))
+                          : _("4 to 6 digits, asked at startup and to unlock. After 5 mistakes, you have to wait 30 s."));
     lv_obj_set_state(h->time_auto, LV_STATE_CHECKED, p->time_auto);
     lv_obj_set_hidden(h->time_row, p->time_auto);
-    snprintf(t, sizeof(t), "%02d:%02d", h->hour, h->minute);
+    meshcore_statusbar_hm_text((unsigned int)h->hour, (unsigned int)h->minute, t, sizeof(t));
     meshcore_form_set(h->time, t);
     lv_slider_set_value(h->backlight, (int32_t)p->backlight, LV_ANIM_OFF);
     snprintf(t, sizeof(t), "%u %%", p->backlight);
@@ -219,9 +350,9 @@ static void pin_close(holder_t *h)
 
 static void pin_show_step(holder_t *h, const char *message, bool error)
 {
-    meshcore_pinpad_set_title(h->pin_pad, h->pin_step == PIN_CURRENT ? "CODE ACTUEL"
-                                          : h->pin_step == PIN_NEW   ? "NOUVEAU CODE"
-                                                                     : "CONFIRME LE CODE");
+    meshcore_pinpad_set_title(h->pin_pad, h->pin_step == PIN_CURRENT ? _("CURRENT CODE")
+                                          : h->pin_step == PIN_NEW   ? _("NEW CODE")
+                                                                     : _("CONFIRM THE CODE"));
     meshcore_pinpad_set_message(h->pin_pad, message, error);
 }
 
@@ -233,7 +364,7 @@ static void pin_entered(lv_obj_t *pad, const char *pin, void *user_data)
         if (!meshcore_device_pin_check(pin)) {
             unsigned int wait = meshcore_device_pin_wait();
             char text[64];
-            snprintf(text, sizeof(text), wait > 0 ? "Trop d’essais : attends %u s" : "Code incorrect", wait);
+            snprintf(text, sizeof(text), wait > 0 ? _("Too many tries: wait %u s") : _("Wrong code"), wait);
             pin_show_step(h, text, true);
             return;
         }
@@ -241,7 +372,7 @@ static void pin_entered(lv_obj_t *pad, const char *pin, void *user_data)
             bool ok = meshcore_device_pin_change(NULL);
             pin_close(h);
             if (!ok)
-                meshcore_form_set(h->pin_note, "Le code n’a pas pu être retiré de la microSD.");
+                meshcore_form_set(h->pin_note, _("The code could not be removed from the microSD."));
             return;
         }
         h->pin_step = PIN_NEW;
@@ -255,13 +386,13 @@ static void pin_entered(lv_obj_t *pad, const char *pin, void *user_data)
         memset(h->pin_first, 0, sizeof(h->pin_first));
         if (!same) {
             h->pin_step = PIN_NEW;
-            pin_show_step(h, "Les deux codes diffèrent : recommence", true);
+            pin_show_step(h, _("The two codes differ: try again"), true);
             return;
         }
         bool ok = meshcore_device_pin_change(pin);
         pin_close(h);
         if (!ok)
-            meshcore_form_set(h->pin_note, "Le code n’a pas pu être enregistré sur la microSD.");
+            meshcore_form_set(h->pin_note, _("The code could not be saved to the microSD."));
     }
 }
 
@@ -284,7 +415,7 @@ static void pin_open(holder_t *h, int goal)
     lv_obj_set_flex_align(sheet, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(sheet, h->compact ? 8 : 16, 0);
     lv_obj_t *pad = meshcore_pinpad_create(sheet, h->compact, pin_entered, h);
-    if (pad == NULL || meshcore_form_button(sheet, "ANNULER", false, h->compact, pin_cancel, h) == NULL) {
+    if (pad == NULL || meshcore_form_button(sheet, _("CANCEL"), false, h->compact, pin_cancel, h) == NULL) {
         lv_obj_delete(sheet);
         return;
     }
@@ -292,7 +423,7 @@ static void pin_open(holder_t *h, int goal)
     h->pin_pad = pad;
     h->pin_goal = goal;
     h->pin_step = goal == PIN_GOAL_SET ? PIN_NEW : PIN_CURRENT;
-    pin_show_step(h, goal == PIN_GOAL_REMOVE ? "Pour retirer le code" : "", false);
+    pin_show_step(h, goal == PIN_GOAL_REMOVE ? _("To remove the code") : "", false);
 }
 
 static void pin_switched(lv_event_t *e)
@@ -314,8 +445,6 @@ static void display_clicked(lv_event_t *e)
     for (unsigned int i = 0; i < 2; ++i) {
         if (t == h->theme[i])
             p.theme = (meshcore_theme_t)i;
-        if (t == h->language[i])
-            p.language = (meshcore_language_t)i;
     }
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
@@ -388,84 +517,82 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     bool c = compact;
     lv_obj_t *sec, *row;
     /* Thème */
-    if ((sec = meshcore_form_section(h->holder, "Thème", c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->theme[0] = meshcore_form_button(row, "VIOLET", false, c, display_clicked, h)) == NULL ||
-        (h->theme[1] = meshcore_form_button(row, "VISION NOCTURNE", false, c, display_clicked, h)) == NULL ||
-        meshcore_form_text(sec, "Vision nocturne : un filtre rouge sur tout l’écran garde ta vision de nuit.", true,
+    if ((sec = meshcore_form_section(h->holder, _("Theme"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->theme[0] = meshcore_form_button(row, _("VIOLET"), false, c, display_clicked, h)) == NULL ||
+        (h->theme[1] = meshcore_form_button(row, _("NIGHT VISION"), false, c, display_clicked, h)) == NULL ||
+        meshcore_form_text(sec, _("Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."), true,
                            0x81758E, true, c) == NULL)
-        return fail(h, "Thème");
+        return fail(h, "Theme");
     /* Son */
-    if ((sec = meshcore_form_section(h->holder, "Son", c)) == NULL ||
-        (h->sound = meshcore_form_switch(sec, "Sons", c, display_changed, h)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        meshcore_form_text(row, "Volume", true, 0xE6DCF7, false, c) == NULL ||
+    if ((sec = meshcore_form_section(h->holder, _("Sound"), c)) == NULL ||
+        (h->sound = meshcore_form_switch(sec, _("Sounds"), c, display_changed, h)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
+        meshcore_form_text(row, _("Volume"), true, 0xE6DCF7, false, c) == NULL ||
         (h->volume = meshcore_form_slider(row, 0, 100, c, display_changed, h)) == NULL ||
         (h->volume_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL ||
-        (h->touch_sound = meshcore_form_switch(sec, "Clic à chaque toucher", c, display_changed, h)) == NULL ||
-        (h->sound_test = meshcore_form_button(sec, "ESSAYER", false, c, sound_test, h)) == NULL ||
-        meshcore_form_text(sec, "Un carillon à chaque nouveau message ou nouveau contact, par le haut-parleur de la "
-                                "Tab5. Muet en Ne pas déranger et dans la conversation ouverte. Le clic, un petit son "
-                                "sec à chaque touche du clavier et à chaque bouton, reste audible en Ne pas déranger. "
-                                "Le simulateur reste muet.",
+        (h->touch_sound = meshcore_form_switch(sec, _("Click on every touch"), c, display_changed, h)) == NULL ||
+        (h->sound_test = meshcore_form_button(sec, _("TRY"), false, c, sound_test, h)) == NULL ||
+        meshcore_form_text(sec, _("A chime for every new message or new contact, through the Tab5 speaker. Silent in Do Not "
+                                  "Disturb and in the open conversation. The click, a short dry sound on every key and button, is "
+                                  "silent in Do Not Disturb too. The simulator stays silent."),
                            true, 0x81758E, true, c) == NULL)
-        return fail(h, "Son");
+        return fail(h, "Sound");
     /* Clavier */
-    if ((sec = meshcore_form_section(h->holder, "Clavier", c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL)
-        return fail(h, "Clavier");
+    if ((sec = meshcore_form_section(h->holder, _("Keyboard"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL)
+        return fail(h, "Keyboard");
     for (unsigned int i = 0; i < 3; ++i)
         if ((h->layout[i] = meshcore_form_button(row, meshcore_prefs_layout_name((meshcore_layout_t)i), false, c,
                                                  display_clicked, h)) == NULL)
-            return fail(h, "Clavier");
-    if (meshcore_form_text(sec, "Disposition du clavier CORE5 à l’écran et des claviers Bluetooth.", true, 0x81758E, true, c) == NULL)
-        return fail(h, "Clavier");
+            return fail(h, "Keyboard");
+    if (meshcore_form_text(sec, _("Layout of the CORE5 on-screen keyboard and of Bluetooth keyboards."), true, 0x81758E, true, c) == NULL)
+        return fail(h, "Keyboard");
     /* Langue */
-    if ((sec = meshcore_form_section(h->holder, "Langue", c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->language[0] = meshcore_form_button(row, "FRANÇAIS", false, c, display_clicked, h)) == NULL ||
-        (h->language[1] = meshcore_form_button(row, "ENGLISH", false, c, display_clicked, h)) == NULL ||
-        (h->language_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
-        return fail(h, "Langue");
+    if ((sec = meshcore_form_section(h->holder, _("Language"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
+        !language_section(h, sec, row))
+        return fail(h, "Language");
     /* Horloge et heure */
-    if ((sec = meshcore_form_section(h->holder, "Horloge et heure", c)) == NULL ||
-        (h->clock_24h = meshcore_form_switch(sec, "Format 24 heures", c, display_changed, h)) == NULL ||
-        !stepper(h, sec, "Fuseau", &h->zone_less, &h->zone, &h->zone_more) ||
-        (h->tz_auto = meshcore_form_switch(sec, "Fuseau d’après la position", c, display_changed, h)) == NULL ||
+    if ((sec = meshcore_form_section(h->holder, _("Clock and time"), c)) == NULL ||
+        (h->clock_24h = meshcore_form_switch(sec, _("24-hour format"), c, display_changed, h)) == NULL ||
+        !stepper(h, sec, _("Time zone"), &h->zone_less, &h->zone, &h->zone_more) ||
+        (h->tz_auto = meshcore_form_switch(sec, _("Time zone from the position"), c, display_changed, h)) == NULL ||
         (h->tz_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL ||
-        (h->time_auto = meshcore_form_switch(sec, "Heure automatique (Internet ou réseau maillé)", c, display_changed, h)) == NULL ||
+        (h->time_auto = meshcore_form_switch(sec, _("Automatic time (Internet or mesh)"), c, display_changed, h)) == NULL ||
         (h->time_row = meshcore_form_row(sec, c)) == NULL)
-        return fail(h, "Horloge");
+        return fail(h, "Clock");
     lv_obj_set_style_text_font(h->zone, c ? meshcore_typography_micro() : meshcore_typography_mono(), 0);
-    if (!stepper(h, h->time_row, "Heure", &h->hour_less, &h->time, &h->hour_more) ||
-        (h->minute_less = meshcore_form_button(h->time_row, "− MIN", false, c, display_clicked, h)) == NULL ||
-        (h->minute_more = meshcore_form_button(h->time_row, "+ MIN", false, c, display_clicked, h)) == NULL ||
-        (h->set_time = meshcore_form_button(h->time_row, "RÉGLER", true, c, display_clicked, h)) == NULL)
-        return fail(h, "Horloge");
+    if (!stepper(h, h->time_row, _("Time"), &h->hour_less, &h->time, &h->hour_more) ||
+        (h->minute_less = meshcore_form_button(h->time_row, _("− MIN"), false, c, display_clicked, h)) == NULL ||
+        (h->minute_more = meshcore_form_button(h->time_row, _("+ MIN"), false, c, display_clicked, h)) == NULL ||
+        (h->set_time = meshcore_form_button(h->time_row, _("SET"), true, c, display_clicked, h)) == NULL)
+        return fail(h, "Clock");
     /* Affichage */
-    if ((sec = meshcore_form_section(h->holder, "Affichage", c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        meshcore_form_text(row, "Rétroéclairage", true, 0xE6DCF7, false, c) == NULL ||
+    if ((sec = meshcore_form_section(h->holder, _("Display"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
+        meshcore_form_text(row, _("Backlight"), true, 0xE6DCF7, false, c) == NULL ||
         (h->backlight = meshcore_form_slider(row, 10, 100, c, display_changed, h)) == NULL ||
         (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL)
-        return fail(h, "Affichage");
+        return fail(h, "Display");
     /* Veille et verrouillage */
-    if ((sec = meshcore_form_section(h->holder, "Veille et verrouillage", c)) == NULL ||
-        !stepper(h, sec, "Mise en veille après", &h->sleep_less, &h->sleep, &h->sleep_more) ||
-        (h->saver = meshcore_form_switch(sec, "Écran de veille : heure et résumé", c, display_changed, h)) == NULL ||
+    if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
+        !stepper(h, sec, _("Sleep after"), &h->sleep_less, &h->sleep, &h->sleep_more) ||
+        (h->saver = meshcore_form_switch(sec, _("Screensaver: time and summary"), c, display_changed, h)) == NULL ||
         (h->off_row = lv_obj_create(sec)) == NULL)
-        return fail(h, "Veille");
+        return fail(h, "Sleep");
     meshcore_ui_surface(h->off_row);
     lv_obj_set_size(h->off_row, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(h->off_row, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_clickable(h->off_row, false);
-    if (!stepper(h, h->off_row, "Puis écran éteint après", &h->off_less, &h->off, &h->off_more) ||
-        !stepper(h, sec, "Verrouillage après", &h->lock_less, &h->lock, &h->lock_more) ||
-        meshcore_form_text(sec, "Veille : l’heure, la date et un résumé à 10 % de luminosité, puis l’écran s’éteint "
-                                "(sans écran de veille : éteint tout de suite). Le premier toucher rallume sans rien "
-                                "déclencher. Verrouillage : touche deux fois l’écran pour le déverrouiller, ou "
-                                "tape le code PIN.",
+    if (!stepper(h, h->off_row, _("Then screen off after"), &h->off_less, &h->off, &h->off_more) ||
+        !stepper(h, sec, _("Lock after"), &h->lock_less, &h->lock, &h->lock_more) ||
+        meshcore_form_text(sec, _("Sleep: the time, the date and a summary on a dimmed screen, then the screen turns off (without "
+                                  "the screensaver: off at once). The first touch wakes it without triggering anything. Lock: "
+                                  "double-tap the screen to unlock it, or enter the PIN code."),
                            true, 0x81758E, true, c) == NULL ||
-        (h->pin = meshcore_form_switch(sec, "Code PIN", c, pin_switched, h)) == NULL ||
-        (h->pin_change = meshcore_form_button(sec, "CHANGER LE CODE", false, c, pin_change_clicked, h)) == NULL ||
+        (h->pin = meshcore_form_switch(sec, _("PIN code"), c, pin_switched, h)) == NULL ||
+        (h->pin_change = meshcore_form_button(sec, _("CHANGE THE CODE"), false, c, pin_change_clicked, h)) == NULL ||
         (h->pin_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
-        return fail(h, "Veille");
+        return fail(h, "Sleep");
     h->hour = 12;
+    if ((h->timer = lv_timer_create(display_tick, TICK_MS, h)) == NULL)
+        return fail(h, "Display");
     remember_sections(h);
     refresh_display(h);
     return h->holder;
@@ -489,12 +616,12 @@ static void refresh_bt(holder_t *h)
     meshcore_bt_t *bt = meshcore_device_bt();
     lv_obj_set_state(h->bt, LV_STATE_CHECKED, bt->enabled);
     lv_obj_set_state(h->bt_scan, LV_STATE_DISABLED, !bt->enabled || bt->scanning);
-    meshcore_form_set_button(h->bt_scan, bt->scanning ? "RECHERCHE…" : "RECHERCHER");
+    meshcore_form_set_button(h->bt_scan, bt->scanning ? _("SEARCHING…") : _("SEARCH"));
     char status[160];
     if (!bt->enabled)
-        snprintf(status, sizeof(status), "Bluetooth désactivé.");
+        snprintf(status, sizeof(status), "%s", _("Bluetooth off."));
     else
-        snprintf(status, sizeof(status), "%s", bt->message[0] ? bt->message : "Bluetooth activé : lance une recherche.");
+        snprintf(status, sizeof(status), "%s", bt->message[0] ? bt->message : _("Bluetooth on: start a search."));
     meshcore_form_set(h->bt_status, status);
     char seen[sizeof(h->bt_seen)];
     bt_signature(bt, seen, sizeof(seen));
@@ -516,7 +643,7 @@ static void refresh_bt(holder_t *h)
         h->bt_paired[i] = r ? meshcore_form_text(r, line, true, d->state == MESHCORE_BT_CONNECTED ? 0x7FE0B0 : 0xCBB8EA,
                                                  false, h->compact)
                             : NULL;
-        h->bt_forget[i] = h->bt_paired[i] ? meshcore_form_button(r, "OUBLIER", false, h->compact, bt_clicked, h) : NULL;
+        h->bt_forget[i] = h->bt_paired[i] ? meshcore_form_button(r, _("FORGET"), false, h->compact, bt_clicked, h) : NULL;
         if (h->bt_forget[i] != NULL)
             h->bt_paired_rows = (unsigned int)i + 1U;
     }
@@ -528,7 +655,7 @@ static void refresh_bt(holder_t *h)
         h->bt_found[i] = r ? meshcore_form_text(r, line, true, d->kind == MESHCORE_BT_OTHER ? 0x81758E : 0xE6DCF7, false,
                                                 h->compact)
                            : NULL;
-        h->bt_pair[i] = h->bt_found[i] ? meshcore_form_button(r, "APPAIRER", true, h->compact, bt_clicked, h) : NULL;
+        h->bt_pair[i] = h->bt_found[i] ? meshcore_form_button(r, _("PAIR"), true, h->compact, bt_clicked, h) : NULL;
         if (h->bt_pair[i] == NULL)
             continue;
         h->bt_found_rows = (unsigned int)i + 1U;
@@ -537,7 +664,7 @@ static void refresh_bt(holder_t *h)
                              d->state == MESHCORE_BT_PAIRING || bt->pairing[0] != '\0');
     }
     if (bt->found_count == 0 && bt->enabled)
-        meshcore_form_text(h->bt_found_box, bt->scanning ? "Recherche en cours…" : "Aucun appareil trouvé pour l’instant.",
+        meshcore_form_text(h->bt_found_box, bt->scanning ? _("Searching…") : _("No device found yet."),
                            true, 0x81758E, true, h->compact);
     /* An empty list takes no room (and has no zero-height box in the layout). */
     show(h->bt_paired_box, lv_obj_get_child_count(h->bt_paired_box) > 0);
@@ -605,16 +732,16 @@ lv_obj_t *meshcore_bluetooth_settings_create(lv_obj_t *column, bool compact)
     if (h == NULL)
         return NULL;
     bool c = compact;
-    lv_obj_t *sec = meshcore_form_section(h->holder, "Bluetooth", c), *row;
-    if (sec == NULL || (h->bt = meshcore_form_switch(sec, "Bluetooth : clavier et souris", c, bt_switched, h)) == NULL ||
+    lv_obj_t *sec = meshcore_form_section(h->holder, _("Bluetooth"), c), *row;
+    if (sec == NULL || (h->bt = meshcore_form_switch(sec, _("Bluetooth: keyboard and mouse"), c, bt_switched, h)) == NULL ||
         (h->bt_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->bt_scan = meshcore_form_button(row, "RECHERCHER", true, c, bt_clicked, h)) == NULL ||
-        (h->bt_paired_head = meshcore_form_text(sec, "APPAIRÉS", true, 0x9D8CBD, false, c)) == NULL ||
+        (h->bt_scan = meshcore_form_button(row, _("SEARCH"), true, c, bt_clicked, h)) == NULL ||
+        (h->bt_paired_head = meshcore_form_text(sec, _("PAIRED"), true, 0x9D8CBD, false, c)) == NULL ||
         (h->bt_paired_box = meshcore_form_section(sec, NULL, c)) == NULL ||
-        (h->bt_found_head = meshcore_form_text(sec, "À PROXIMITÉ", true, 0x9D8CBD, false, c)) == NULL ||
+        (h->bt_found_head = meshcore_form_text(sec, _("NEARBY"), true, 0x9D8CBD, false, c)) == NULL ||
         (h->bt_found_box = meshcore_form_section(sec, NULL, c)) == NULL ||
-        meshcore_form_text(sec, "Claviers et souris Bluetooth basse consommation (HID), par le module ESP32-C6. Le "
-                                "clavier suit la disposition choisie dans Affichage. Simulateur : appareils fictifs.",
+        meshcore_form_text(sec, _("Bluetooth Low Energy keyboards and mice (HID), through the ESP32-C6 module. The keyboard "
+                                  "follows the layout chosen in Display. Simulator: made-up devices."),
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, TICK_MS, h)) == NULL)
         return fail(h, "Bluetooth");
@@ -644,24 +771,24 @@ static void refresh_card_secrets(holder_t *h)
     bool on_card = meshcore_device_card_secrets(&c);
     lv_obj_set_state(h->card_recover, LV_STATE_DISABLED, !on_card);
     if (!meshcore_device_card_secrets_available()) {
-        snprintf(line, sizeof(line), "Simulateur : rien de chiffré sur une microSD ici.");
+        snprintf(line, sizeof(line), "%s", _("Simulator: nothing encrypted on a microSD here."));
     } else if (!on_card) {
-        snprintf(line, sizeof(line), "Pas de microSD utilisable : clés et mots de passe gardés jusqu’au redémarrage.");
+        snprintf(line, sizeof(line), "%s", _("No usable microSD: keys and passwords kept until the next restart."));
     } else {
         char keys[80], wifi[80];
         if (!c.keys_readable)
-            snprintf(keys, sizeof(keys), "clés API illisibles (autre Tab5 ou fichier abîmé)");
+            snprintf(keys, sizeof(keys), "%s", _("API keys unreadable (another Tab5 or a damaged file)"));
         else if (c.keys == 0)
-            snprintf(keys, sizeof(keys), "aucune clé API");
+            snprintf(keys, sizeof(keys), "%s", _("no API key"));
         else
-            snprintf(keys, sizeof(keys), "%u clé%s API", c.keys, c.keys > 1 ? "s" : "");
+            snprintf(keys, sizeof(keys), _("%u API key%s"), c.keys, c.keys > 1 ? "s" : "");
         if (!c.wifi_known)
-            snprintf(wifi, sizeof(wifi), "Wi-Fi pas encore démarré");
+            snprintf(wifi, sizeof(wifi), "%s", _("Wi-Fi not started yet"));
         else if (!c.wifi_readable)
-            snprintf(wifi, sizeof(wifi), "mots de passe Wi-Fi illisibles (autre Tab5 ou fichier abîmé)");
+            snprintf(wifi, sizeof(wifi), "%s", _("Wi-Fi passwords unreadable (another Tab5 or a damaged file)"));
         else
-            snprintf(wifi, sizeof(wifi), "%u réseau%s Wi-Fi", c.wifi_networks, c.wifi_networks > 1 ? "x" : "");
-        snprintf(line, sizeof(line), "Sur la microSD : %s, %s.%s%s", keys, wifi, h->card_note[0] ? " " : "", h->card_note);
+            snprintf(wifi, sizeof(wifi), _("%u Wi-Fi network%s"), c.wifi_networks, c.wifi_networks > 1 ? "x" : "");
+        snprintf(line, sizeof(line), _("On the microSD: %s, %s.%s%s"), keys, wifi, h->card_note[0] ? " " : "", h->card_note);
     }
     meshcore_form_set(h->card_status, line);
 }
@@ -674,7 +801,7 @@ static void refresh_tools(holder_t *h)
         lv_mem_monitor(&mem);
         uint32_t up = lv_tick_get() / 1000U;
         char info[160];
-        snprintf(info, sizeof(info), "CORE5 %s • LVGL %d.%d • mémoire libre %lu Kio • en marche depuis %lu h %02lu min",
+        snprintf(info, sizeof(info), _("CORE5 %s • LVGL %d.%d • free memory %lu KiB • up for %lu h %02lu min"),
                  MESHCORE_CORE5_VERSION, LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, (unsigned long)(mem.free_size / 1024U),
                  (unsigned long)(up / 3600U), (unsigned long)(up / 60U % 60U));
         meshcore_form_set(h->info, info);
@@ -685,8 +812,8 @@ static void refresh_tools(holder_t *h)
         h->reset_at = 0;
     if (!restoring)
         h->restore_at = 0;
-    meshcore_form_set_button(h->reset, resetting ? "CONFIRMER" : "RÉINITIALISER LES RÉGLAGES");
-    meshcore_form_set_button(h->restore, restoring ? "CONFIRMER" : "RESTAURER");
+    meshcore_form_set_button(h->reset, resetting ? _("CONFIRM") : _("RESET SETTINGS"));
+    meshcore_form_set_button(h->restore, restoring ? _("CONFIRM") : _("RESTORE"));
     if (!h->card_known) {
         char dir[MESHCORE_STORAGE_PATH_SIZE + 32];
         char latest[MESHCORE_STORAGE_PATH_SIZE + 64];
@@ -716,11 +843,11 @@ static void backup_now(holder_t *h)
     bool ok = n > 0 && card_dir("backup", dir, sizeof(dir)) && meshcore_storage_make_dirs(dir) &&
               meshcore_backup_next_path(dir, path, sizeof(path)) && meshcore_storage_write_atomic(path, text, n);
     if (ok)
-        snprintf(line, sizeof(line), "Sauvegarde écrite : %s", strrchr(path, '/') + 1);
+        snprintf(line, sizeof(line), _("Backup written: %s"), strrchr(path, '/') + 1);
     else
-        snprintf(line, sizeof(line), "Sauvegarde impossible : microSD absente, pleine ou protégée.");
+        snprintf(line, sizeof(line), "%s", _("Backup failed: microSD missing, full or write-protected."));
     meshcore_form_set(h->backup_status, line);
-    meshcore_logbook_add("options", ok ? "sauvegarde écrite sur la microSD" : "sauvegarde impossible");
+    meshcore_logbook_add("options", ok ? "backup written to the microSD" : "backup failed");
 }
 
 static void restore_now(holder_t *h)
@@ -744,13 +871,13 @@ static void restore_now(holder_t *h)
         meshcore_map_set_config(&b.map);
         if (b.has_autoadd && h->model != NULL)
             meshcore_model_set_autoadd(h->model, &b.autoadd); /* sent to the radio */
-        snprintf(line, sizeof(line), "Restaurée depuis %s (%u parties). Clés et mots de passe restent à saisir.",
+        snprintf(line, sizeof(line), _("Restored from %s (%u parts). Keys and passwords still have to be entered."),
                  strrchr(path, '/') + 1, sections);
     } else {
-        snprintf(line, sizeof(line), "Restauration impossible : aucune sauvegarde CORE5 lisible sur la microSD.");
+        snprintf(line, sizeof(line), "%s", _("Restore failed: no readable CORE5 backup on the microSD."));
     }
     meshcore_form_set(h->backup_status, line);
-    meshcore_logbook_add("options", ok ? "sauvegarde restaurée" : "restauration impossible");
+    meshcore_logbook_add("options", ok ? "backup restored" : "restore failed");
 }
 
 static void logs_now(holder_t *h)
@@ -759,7 +886,7 @@ static void logs_now(holder_t *h)
     bool ok = card_dir("logs", dir, sizeof(dir)) && meshcore_storage_make_dirs(dir);
     unsigned int n = 1;
     for (; ok && n <= 999; ++n) {
-        snprintf(path, sizeof(path), "%s/core5-journal-%03u.txt", dir, n);
+        snprintf(path, sizeof(path), "%s/core5-log-%03u.txt", dir, n);
         if (!meshcore_storage_is_file(path))
             break;
     }
@@ -770,17 +897,17 @@ static void logs_now(holder_t *h)
         meshcore_prefs_write(meshcore_device_prefs(), prefs, sizeof(prefs));
         const meshcore_radio_config_t *r = h->model != NULL ? meshcore_model_radio(h->model) : NULL;
         snprintf(header, sizeof(header),
-                 "# Journal CORE5 %s (aucune clé, aucun mot de passe)\n# radio : %lu Hz, BW %lu Hz, SF%u, CR 4/%u\n%s",
+                 "# CORE5 log %s (no keys, no passwords)\n# radio: %lu Hz, BW %lu Hz, SF%u, CR 4/%u\n%s",
                  MESHCORE_CORE5_VERSION, r ? (unsigned long)r->frequency_hz : 0UL, r ? (unsigned long)r->bandwidth_hz : 0UL,
                  r ? r->spreading_factor : 0U, r ? r->coding_rate : 0U, prefs);
-        meshcore_logbook_add("options", "journal écrit sur la microSD");
+        meshcore_logbook_add("options", "log written to the microSD");
         ok = meshcore_logbook_write(path, header);
     }
     if (ok)
-        snprintf(line, sizeof(line), "Journal écrit : %s (%u lignes).", strrchr(path, '/') + 1,
+        snprintf(line, sizeof(line), _("Log written: %s (%u lines)."), strrchr(path, '/') + 1,
                  (unsigned int)meshcore_logbook_count());
     else
-        snprintf(line, sizeof(line), "Journal impossible : microSD absente, pleine ou protégée.");
+        snprintf(line, sizeof(line), "%s", _("Log failed: microSD missing, full or write-protected."));
     meshcore_form_set(h->logs_status, line);
 }
 
@@ -796,7 +923,7 @@ static void tools_clicked(lv_event_t *e)
             meshcore_prefs_t p;
             meshcore_prefs_defaults(&p);
             meshcore_device_set_prefs(&p);
-            meshcore_form_set(h->backup_status, "Réglages d’affichage et du système remis par défaut.");
+            meshcore_form_set(h->backup_status, _("Display and system settings back to their defaults."));
         }
     } else if (t == h->restore) {
         if (!meshcore_form_armed(h->restore_at, CONFIRM_MS)) {
@@ -812,7 +939,7 @@ static void tools_clicked(lv_event_t *e)
     } else if (t == h->card_recover) {
         meshcore_card_secrets_t c;
         snprintf(h->card_note, sizeof(h->card_note), "%s",
-                 meshcore_device_card_recover(&c) ? "Relu à l’instant." : "Relecture impossible.");
+                 meshcore_device_card_recover(&c) ? _("Read again just now.") : _("Could not read it again."));
     }
     h->card_known = false; /* an export may have added a backup, a card may have gone */
     refresh_tools(h);
@@ -825,37 +952,37 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         return NULL;
     bool c = compact;
     lv_obj_t *sec, *row;
-    if ((sec = meshcore_form_section(h->holder, "Outils", c)) == NULL ||
+    if ((sec = meshcore_form_section(h->holder, _("Tools"), c)) == NULL ||
         (h->info = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->reset = meshcore_form_button(row, "RÉINITIALISER LES RÉGLAGES", false, c, tools_clicked, h)) == NULL)
-        return fail(h, "Outils");
-    if ((sec = meshcore_form_section(h->holder, "Sauvegardes", c)) == NULL ||
-        meshcore_form_text(sec, "Réglages de CORE5, de la carte et de l’ajout automatique, dans core5/backup sur la "
-                                "microSD. Jamais de clé API, de mot de passe Wi-Fi ni de clé de canal.",
+        (h->reset = meshcore_form_button(row, _("RESET SETTINGS"), false, c, tools_clicked, h)) == NULL)
+        return fail(h, "Tools");
+    if ((sec = meshcore_form_section(h->holder, _("Backups"), c)) == NULL ||
+        meshcore_form_text(sec, _("Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD. Never an API "
+                                  "key, a Wi-Fi password or a channel key."),
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->export_backup = meshcore_form_button(row, "EXPORTER", true, c, tools_clicked, h)) == NULL ||
-        (h->restore = meshcore_form_button(row, "RESTAURER", false, c, tools_clicked, h)) == NULL ||
+        (h->export_backup = meshcore_form_button(row, _("EXPORT"), true, c, tools_clicked, h)) == NULL ||
+        (h->restore = meshcore_form_button(row, _("RESTORE"), false, c, tools_clicked, h)) == NULL ||
         (h->backup_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL)
-        return fail(h, "Sauvegardes");
-    if ((sec = meshcore_form_section(h->holder, "Données de la microSD", c)) == NULL ||
-        meshcore_form_text(sec, "Clés API de la carte et mots de passe Wi-Fi, chiffrés pour cette Tab5 dans core5 sur "
-                                "la microSD : relus à chaque démarrage, après une mise à jour aussi. RÉCUPÉRER les "
-                                "relit maintenant (carte insérée après le démarrage, par exemple).",
+        return fail(h, "Backups");
+    if ((sec = meshcore_form_section(h->holder, _("microSD data"), c)) == NULL ||
+        meshcore_form_text(sec, _("Map API keys and Wi-Fi passwords, encrypted for this Tab5 in core5 on the microSD: read at "
+                                  "every startup, after an update too. RECOVER reads them now (a card inserted after startup, for "
+                                  "example)."),
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->card_recover = meshcore_form_button(row, "RÉCUPÉRER", true, c, tools_clicked, h)) == NULL ||
+        (h->card_recover = meshcore_form_button(row, _("RECOVER"), true, c, tools_clicked, h)) == NULL ||
         (h->card_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL)
-        return fail(h, "Données de la microSD");
-    if ((sec = meshcore_form_section(h->holder, "Journaux", c)) == NULL ||
-        meshcore_form_text(sec, "Les derniers événements (carte, réseau, réglages) dans core5/logs sur la microSD, pour "
-                                "un signalement de bug. Clés et mots de passe effacés de chaque ligne.",
+        return fail(h, "microSD data");
+    if ((sec = meshcore_form_section(h->holder, _("Logs"), c)) == NULL ||
+        meshcore_form_text(sec, _("The latest events (map, network, settings) in core5/logs on the microSD, for a bug report. Keys "
+                                  "and passwords are wiped from every line."),
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->logs = meshcore_form_button(row, "GÉNÉRER LES JOURNAUX", true, c, tools_clicked, h)) == NULL ||
+        (h->logs = meshcore_form_button(row, _("WRITE THE LOGS"), true, c, tools_clicked, h)) == NULL ||
         (h->logs_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
         (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
-        return fail(h, "Journaux");
+        return fail(h, "Logs");
     remember_sections(h);
     refresh_tools(h);
     return h->holder;
@@ -875,6 +1002,8 @@ void meshcore_update_settings_set_transport(const meshcore_http_transport_t *t)
     if (updates_ready || t == NULL)
         return;
     updates_ready = meshcore_update_check_init(&updates, t, MESHCORE_CORE5_REPOSITORY, MESHCORE_CORE5_VERSION);
+    if (!lang_download_ready)
+        lang_download_ready = meshcore_lang_download_init(&lang_download, t, MESHCORE_CORE5_REPOSITORY);
 }
 
 void meshcore_update_settings_shutdown(void)
@@ -882,6 +1011,9 @@ void meshcore_update_settings_shutdown(void)
     if (updates_ready)
         meshcore_update_check_deinit(&updates);
     updates_ready = false;
+    if (lang_download_ready)
+        meshcore_lang_download_deinit(&lang_download);
+    lang_download_ready = false;
 }
 
 /* "2026-12-11" → "11/12/2026". */
@@ -898,37 +1030,42 @@ static void result_text(const meshcore_update_result_t *r, char *line, size_t si
     char date[16], when[24] = "", beta[160] = "";
     french_date(r->newest.date, date, sizeof(date));
     if (r->newest.date[0])
-        snprintf(when, sizeof(when), ", le %s", date);
+        snprintf(when, sizeof(when), _(", on %s"), date);
     if (r->betas_hidden) {
         french_date(r->newest_beta.date, date, sizeof(date));
-        snprintf(beta, sizeof(beta), " Une bêta plus récente existe (%s) : active « Proposer aussi les versions bêta ».",
+        snprintf(beta, sizeof(beta), _(" A newer beta exists (%s): turn on “Offer beta versions too”."),
                  r->newest_beta.tag);
     }
     switch (r->state) {
     case MESHCORE_UPDATE_NEWER:
-        snprintf(line, size, "Nouvelle version disponible : %s%s%s. Elle s’installe encore par USB : paquet de flash "
-                             "sur github.com/" MESHCORE_CORE5_REPOSITORY "/releases.%s",
-                 r->newest.tag, r->newest.prerelease ? " (bêta)" : "", when, beta);
+        snprintf(line, size, _("New version available: %s%s%s. It is still installed over USB: flash package on github.com/"
+                               MESHCORE_CORE5_REPOSITORY
+                               "/releases.%s"),
+                 r->newest.tag, r->newest.prerelease ? _(" (beta)") : "", when, beta);
         break;
     case MESHCORE_UPDATE_UP_TO_DATE:
-        snprintf(line, size, "CORE5 %s est à jour : c’est la dernière version publiée%s.%s", MESHCORE_CORE5_VERSION, when,
+        snprintf(line, size, _("CORE5 %s is up to date: it is the latest published version%s.%s"), MESHCORE_CORE5_VERSION, when,
                  beta);
         break;
     case MESHCORE_UPDATE_AHEAD:
-        snprintf(line, size, "CORE5 %s est plus récente que la dernière version publiée (%s%s).%s",
+        snprintf(line, size, _("CORE5 %s is newer than the latest published version (%s%s).%s"),
                  MESHCORE_CORE5_VERSION, r->newest.tag, when, beta);
         break;
     case MESHCORE_UPDATE_NOTHING:
-        snprintf(line, size, "Aucune version publiée sur GitHub (" MESHCORE_CORE5_REPOSITORY ") pour l’instant.%s", beta);
+        snprintf(line, size, _("No version published on GitHub ("
+                               MESHCORE_CORE5_REPOSITORY
+                               ") yet.%s"), beta);
         break;
     case MESHCORE_UPDATE_NOT_FOUND:
-        snprintf(line, size, "%s", "Dépôt " MESHCORE_CORE5_REPOSITORY " introuvable sur GitHub : il est peut-être privé.");
+        snprintf(line, size, "%s", _("Repository "
+                                     MESHCORE_CORE5_REPOSITORY
+                                     " not found on GitHub: it may be private."));
         break;
     case MESHCORE_UPDATE_LIMITED:
-        snprintf(line, size, "%s", "GitHub limite les vérifications (60 par heure) : réessaie plus tard.");
+        snprintf(line, size, "%s", _("GitHub limits checks (60 per hour): try again later."));
         break;
     default:
-        snprintf(line, size, "%s", "Vérification impossible (réseau ou serveur GitHub) : réessaie plus tard.");
+        snprintf(line, size, "%s", _("Check failed (network or GitHub server): try again later."));
         break;
     }
 }
@@ -971,7 +1108,7 @@ static void auto_update(holder_t *h)
     auto_ran = true;
     auto_last_ms = now;
     h->checking = h->auto_run = true;
-    meshcore_notice("mise à jour", "vérification automatique lancée");
+    meshcore_notice("update", "automatic check started");
 }
 
 static void refresh_update(holder_t *h)
@@ -997,15 +1134,19 @@ static void refresh_update(holder_t *h)
             time_t now = time(NULL);
             struct tm local;
             if (now > 1600000000 && localtime_r(&now, &local) != NULL)
-                snprintf(clock, sizeof(clock), " (vérifié à %02d:%02d)", local.tm_hour, local.tm_min);
+            {
+                char hm[12];
+                meshcore_statusbar_hm_text((unsigned int)local.tm_hour, (unsigned int)local.tm_min, hm, sizeof(hm));
+                snprintf(clock, sizeof(clock), _(" (checked at %s)"), hm);
+            }
             result_text(&r, line, sizeof(line) - sizeof(clock));
-            meshcore_notice("mise à jour", "réponse de GitHub : HTTP %d, %s", r.http_status, line);
+            meshcore_notice("update", "GitHub answer: HTTP %d, %s", r.http_status, line);
             strncat(line, clock, sizeof(line) - strlen(line) - 1);
             meshcore_form_set(h->update_status, line);
         }
     }
     lv_obj_set_state(h->check, LV_STATE_DISABLED, h->checking);
-    meshcore_form_set_button(h->check, h->checking ? "RECHERCHE…" : "RECHERCHER");
+    meshcore_form_set_button(h->check, h->checking ? _("SEARCHING…") : _("SEARCH"));
 }
 
 static void update_clicked(lv_event_t *e)
@@ -1019,29 +1160,28 @@ static void update_clicked(lv_event_t *e)
     const meshcore_wifi_t *wifi = meshcore_connectivity_wifi();
     const meshcore_wifi_status_t *ws = wifi != NULL ? meshcore_wifi_status(wifi) : NULL;
     if (!updates_ready)
-        why = "Pas de connexion réseau sur cet appareil.";
+        why = _("No network connection on this device.");
     else if (meshcore_map_config()->offline_only)
-        why = "Mode Hors ligne actif (réglages rapides des Options) : aucune requête Internet. Désactive-le pour "
-              "vérifier.";
+        why = _("Offline mode on (Options quick settings): no Internet requests. Turn it off to check.");
     else if (!meshcore_map_network())
         why = ws == NULL || ws->link != MESHCORE_WIFI_LINK_CONNECTED
-                  ? "Wi-Fi non connecté : vérification impossible pour l’instant."
+                  ? _("Wi-Fi not connected: cannot check for now.")
               : ws->internet == MESHCORE_INTERNET_NONE
-                  ? "Wi-Fi connecté, mais Internet ne répond pas (dernier test) : réessaie dans un instant."
-                  : "Accès Internet en cours de vérification : réessaie dans quelques secondes.";
-    meshcore_notice("mise à jour", "RECHERCHER : %s (Internet %s, Hors ligne %s, Wi-Fi %s)", why ? "refusé" : "lancé",
-                   meshcore_map_network() ? "oui" : "non", meshcore_map_config()->offline_only ? "oui" : "non",
-                   ws == NULL ? "absent" : ws->link == MESHCORE_WIFI_LINK_CONNECTED ? "connecté" : "non connecté");
+                  ? _("Wi-Fi connected, but the Internet does not answer (last test): try again in a moment.")
+                  : _("Internet access being checked: try again in a few seconds.");
+    meshcore_notice("update", "SEARCH: %s (Internet %s, Offline %s, Wi-Fi %s)", why ? "refused" : "started",
+                   meshcore_map_network() ? "yes" : "no", meshcore_map_config()->offline_only ? "yes" : "no",
+                   ws == NULL ? "missing" : ws->link == MESHCORE_WIFI_LINK_CONNECTED ? "connected" : "not connected");
     if (why != NULL) {
         meshcore_form_set(h->update_status, why);
         return;
     }
     if (!meshcore_update_check_start(&updates, meshcore_device_prefs()->update_beta)) {
-        meshcore_form_set(h->update_status, "Une vérification est déjà en cours, réessaie dans un instant.");
+        meshcore_form_set(h->update_status, _("A check is already running, try again in a moment."));
         return;
     }
     h->checking = true;
-    meshcore_form_set(h->update_status, "Recherche d’une nouvelle version sur GitHub…");
+    meshcore_form_set(h->update_status, _("Looking for a new version on GitHub…"));
     refresh_update(h);
 }
 
@@ -1062,21 +1202,21 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
         return NULL;
     bool c = compact;
     char version[96];
-    snprintf(version, sizeof(version), "Version installée : CORE5 %s", MESHCORE_CORE5_VERSION);
-    lv_obj_t *sec = meshcore_form_section(h->holder, "Mise à jour", c), *row;
+    snprintf(version, sizeof(version), _("Installed version: CORE5 %s"), MESHCORE_CORE5_VERSION);
+    lv_obj_t *sec = meshcore_form_section(h->holder, _("Update"), c), *row;
     if (sec == NULL || meshcore_form_text(sec, version, false, 0xF0E8FF, true, c) == NULL ||
-        (h->update_status = meshcore_form_text(sec, "Dernière vérification : jamais.", true, 0xCBB8EA, true, c)) == NULL ||
+        (h->update_status = meshcore_form_text(sec, _("Last check: never."), true, 0xCBB8EA, true, c)) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->check = meshcore_form_button(row, "RECHERCHER", true, c, update_clicked, h)) == NULL ||
-        (h->auto_check = meshcore_form_switch(sec, "Rechercher les mises à jour automatiquement", c, update_switched, h)) == NULL ||
-        (h->beta = meshcore_form_switch(sec, "Proposer aussi les versions bêta", c, update_switched, h)) == NULL ||
-        meshcore_form_text(sec, "RECHERCHER compare cette version aux « Releases » publiées sur GitHub ("
-                                MESHCORE_CORE5_REPOSITORY "). En automatique : une minute après le démarrage, puis une "
-                                "fois par jour, un bandeau quand une nouvelle version paraît. Rien n’est téléchargé : "
-                                "la mise à jour se fait encore par USB, avec le paquet de flash.",
+        (h->check = meshcore_form_button(row, _("SEARCH"), true, c, update_clicked, h)) == NULL ||
+        (h->auto_check = meshcore_form_switch(sec, _("Check for updates automatically"), c, update_switched, h)) == NULL ||
+        (h->beta = meshcore_form_switch(sec, _("Offer beta versions too"), c, update_switched, h)) == NULL ||
+        meshcore_form_text(sec, _("SEARCH compares this version with the “Releases” published on GitHub ("
+                                  MESHCORE_CORE5_REPOSITORY
+                                  "). Automatic: one minute after startup, then once a day, a banner when a new version comes out. "
+                                  "Nothing is downloaded: updates are still done over USB, with the flash package."),
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, 150, h)) == NULL)
-        return fail(h, "Mise à jour");
+        return fail(h, "Update");
     remember_sections(h);
     refresh_update(h);
     return h->holder;
@@ -1126,7 +1266,13 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->touch_sound = h->touch_sound;
         out->sound_test = h->sound_test;
         memcpy(out->layout, h->layout, sizeof(out->layout));
-        memcpy(out->language, h->language, sizeof(out->language));
+        memcpy(out->language, h->lang_pick, sizeof(out->language));
+        memcpy(out->language_get, h->lang_get, sizeof(out->language_get));
+        out->language_count = h->lang_count;
+        for (unsigned int i = 0; i < h->lang_count && i < 8U; ++i)
+            snprintf(out->language_code[i], sizeof(out->language_code[i]), "%s", h->langs[i].code);
+        out->restart = h->restart;
+        snprintf(out->language_note, sizeof(out->language_note), "%s", h->language_note ? lv_label_get_text(h->language_note) : "");
         out->clock_24h = h->clock_24h;
         out->zone_less = h->zone_less;
         out->zone_more = h->zone_more;

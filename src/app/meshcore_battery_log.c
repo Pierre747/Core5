@@ -1,4 +1,5 @@
 #include "meshcore_battery_log.h"
+#include "meshcore_i18n.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,17 +87,17 @@ void meshcore_battery_log_left_text(int minutes, char *out, size_t size)
     if (minutes < 0) {
         out[0] = '\0';
     } else if (minutes < 60) {
-        snprintf(out, size, "Encore environ %d min", minutes < 5 ? 5 : minutes / 5 * 5);
+        snprintf(out, size, _("About %d min left"), minutes < 5 ? 5 : minutes / 5 * 5);
     } else if (minutes < 600) { /* to the half hour */
         int h = minutes / 60, r = minutes % 60;
         if (r >= 45)
-            snprintf(out, size, "Encore environ %d h", h + 1);
+            snprintf(out, size, _("About %d h left"), h + 1);
         else if (r >= 15)
-            snprintf(out, size, "Encore environ %d h 30", h);
+            snprintf(out, size, _("About %d h 30 left"), h);
         else
-            snprintf(out, size, "Encore environ %d h", h);
+            snprintf(out, size, _("About %d h left"), h);
     } else {
-        snprintf(out, size, "Encore environ %d h", (minutes + 30) / 60);
+        snprintf(out, size, _("About %d h left"), (minutes + 30) / 60);
     }
 }
 

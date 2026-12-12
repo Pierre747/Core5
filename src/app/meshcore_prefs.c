@@ -1,4 +1,5 @@
 #include "meshcore_prefs.h"
+#include "meshcore_i18n.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,16 +9,16 @@ static const unsigned int lock_steps[] = {0, 60, 300, 900};
 static const unsigned int screen_off_steps[] = {0, 60, 300, 600, 1800, 3600};
 
 static const meshcore_timezone_t zones[] = {
-    {"Europe/Paris", "Paris, Bruxelles, Berlin (CET/CEST)", "CET-1CEST,M3.5.0,M10.5.0/3"},
-    {"Europe/London", "Londres, Dublin (GMT/BST)", "GMT0BST,M3.5.0/1,M10.5.0"},
-    {"Europe/Lisbon", "Lisbonne, Canaries (WET/WEST)", "WET0WEST,M3.5.0/1,M10.5.0"},
-    {"UTC", "UTC (temps universel)", "UTC0"},
-    {"America/Toronto", "Montréal, New York (EST/EDT)", "EST5EDT,M3.2.0,M11.1.0"},
-    {"America/Martinique", "Martinique, Guadeloupe (AST)", "AST4"},
-    {"America/Cayenne", "Guyane (UTC−3)", "<-03>3"},
-    {"Indian/Reunion", "La Réunion (UTC+4)", "<+04>-4"},
-    {"Pacific/Noumea", "Nouméa (UTC+11)", "<+11>-11"},
-    {"Pacific/Tahiti", "Tahiti (UTC−10)", "<-10>10"},
+    {"Europe/Paris", N_("Paris, Brussels, Berlin (CET/CEST)"), "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Europe/London", N_("London, Dublin (GMT/BST)"), "GMT0BST,M3.5.0/1,M10.5.0"},
+    {"Europe/Lisbon", N_("Lisbon, Canary Islands (WET/WEST)"), "WET0WEST,M3.5.0/1,M10.5.0"},
+    {"UTC", N_("UTC (universal time)"), "UTC0"},
+    {"America/Toronto", N_("Montreal, New York (EST/EDT)"), "EST5EDT,M3.2.0,M11.1.0"},
+    {"America/Martinique", N_("Martinique, Guadeloupe (AST)"), "AST4"},
+    {"America/Cayenne", N_("French Guiana (UTC−3)"), "<-03>3"},
+    {"Indian/Reunion", N_("Réunion (UTC+4)"), "<+04>-4"},
+    {"Pacific/Noumea", N_("Nouméa (UTC+11)"), "<+11>-11"},
+    {"Pacific/Tahiti", N_("Tahiti (UTC−10)"), "<-10>10"},
 };
 
 void meshcore_prefs_defaults(meshcore_prefs_t *p)
@@ -29,9 +30,9 @@ void meshcore_prefs_defaults(meshcore_prefs_t *p)
     p->sound = true;
     p->volume = 60;
     p->touch_sound = false;
-    p->layout = MESHCORE_LAYOUT_AZERTY;
-    p->language = MESHCORE_LANGUAGE_FR;
-    p->clock_24h = true;
+    p->layout = MESHCORE_LAYOUT_QWERTY; /* US English out of the box (0.9.9) */
+    snprintf(p->language, sizeof(p->language), "en");
+    p->clock_24h = false;
     p->timezone = 0;
     p->time_auto = true;
     p->backlight = 80;
@@ -116,11 +117,23 @@ void meshcore_prefs_duration_text(unsigned int s, char *out, size_t size)
     if (out == NULL || size == 0)
         return;
     if (s == 0)
-        snprintf(out, size, "jamais");
+        snprintf(out, size, "%s", _("never"));
     else if (s < 60)
         snprintf(out, size, "%u s", s);
     else
         snprintf(out, size, "%u min", s / 60);
+}
+
+/* 2 to 8 of a-z, 0-9, '-' (the rule of meshcore_lang). */
+static bool language_valid(const char *code)
+{
+    size_t n = strlen(code);
+    if (n < 2 || n >= MESHCORE_PREFS_LANGUAGE_SIZE)
+        return false;
+    for (size_t i = 0; i < n; ++i)
+        if (!((code[i] >= 'a' && code[i] <= 'z') || (code[i] >= '0' && code[i] <= '9') || code[i] == '-'))
+            return false;
+    return true;
 }
 
 void meshcore_prefs_sanitize(meshcore_prefs_t *p)
@@ -130,9 +143,15 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
     if ((unsigned int)p->theme >= MESHCORE_THEME_COUNT)
         p->theme = MESHCORE_THEME_VIOLET;
     if ((unsigned int)p->layout >= MESHCORE_LAYOUT_COUNT)
-        p->layout = MESHCORE_LAYOUT_AZERTY;
-    if ((unsigned int)p->language >= MESHCORE_LANGUAGE_COUNT)
-        p->language = MESHCORE_LANGUAGE_FR;
+        p->layout = MESHCORE_LAYOUT_QWERTY;
+    /* A code, then zeros: two equal settings compare equal byte for byte. */
+    char code[MESHCORE_PREFS_LANGUAGE_SIZE];
+    memset(code, 0, sizeof(code));
+    if (memchr(p->language, '\0', sizeof(p->language)) != NULL && language_valid(p->language))
+        memcpy(code, p->language, strlen(p->language));
+    else
+        memcpy(code, "en", 2);
+    memcpy(p->language, code, sizeof(code));
     if (p->volume > 100)
         p->volume = 100;
     p->volume = (p->volume + 5) / 10 * 10;
@@ -177,16 +196,13 @@ const meshcore_timezone_t *meshcore_prefs_timezone(size_t i)
 }
 
 static const char *const layouts[] = {"AZERTY", "QWERTY", "QWERTZ"};
-static const char *const languages[] = {"Français", "English"};
-static const char *const themes[] = {"Violet", "Vision nocturne"};
+static const char *const themes[] = {N_("Violet"), N_("Night vision")};
 static const char *const theme_ids[] = {"violet", "night"};
-static const char *const language_ids[] = {"fr", "en"};
 static const char *const layout_ids[] = {"azerty", "qwerty", "qwertz"};
 static const char *const position_ids[] = {"none", "approx", "exact"};
 
 const char *meshcore_prefs_layout_name(meshcore_layout_t l) { return (unsigned int)l < 3 ? layouts[l] : "?"; }
-const char *meshcore_prefs_language_name(meshcore_language_t l) { return (unsigned int)l < 2 ? languages[l] : "?"; }
-const char *meshcore_prefs_theme_name(meshcore_theme_t t) { return (unsigned int)t < 2 ? themes[t] : "?"; }
+const char *meshcore_prefs_theme_name(meshcore_theme_t t) { return (unsigned int)t < 2 ? _(themes[t]) : "?"; }
 
 size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
 {
@@ -200,7 +216,7 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
                      "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\n",
-                     theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], language_ids[c.language],
+                     theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
@@ -266,8 +282,10 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->theme = (meshcore_theme_t)i;
                 else if (strcmp(k, "keyboard") == 0 && (i = pick(v, layout_ids, 3)) >= 0)
                     p->layout = (meshcore_layout_t)i;
-                else if (strcmp(k, "language") == 0 && (i = pick(v, language_ids, 2)) >= 0)
-                    p->language = (meshcore_language_t)i;
+                else if (strcmp(k, "language") == 0 && language_valid(v)) {
+                    memset(p->language, 0, sizeof(p->language));
+                    memcpy(p->language, v, strlen(v));
+                }
                 else if (strcmp(k, "sound") == 0 && flag(v, &b))
                     p->sound = b;
                 else if (strcmp(k, "touch_sound") == 0 && flag(v, &b))

@@ -1,4 +1,5 @@
 #include "meshcore_settings.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_options_icons.h"
 #include "app/meshcore_version.h"
 #include "meshcore_device.h"
@@ -15,6 +16,7 @@
 #include "meshcore_keyboard.h"
 #include "meshcore_map_settings.h"
 #include "meshcore_wifi_settings.h"
+#include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
@@ -98,8 +100,7 @@ static void set_status(settings_t *s, const char *value, bool failed)
 {
     s->failed = failed && value != NULL;
     lv_label_set_text(s->status, value ? value
-                                       : "Visible par les autres nœuds dans tes annonces. 31 octets au plus "
-                                         "(un accent en compte deux).");
+                                       : _("Seen by the other nodes in your adverts. 31 bytes at most (an accented letter counts as two)."));
     lv_obj_set_style_text_color(s->status, lv_color_hex(s->failed ? 0xFF8FB5 : 0x8A82A0), 0);
 }
 
@@ -182,22 +183,22 @@ static void save(settings_t *s)
     char name[MESHCORE_MODEL_NAME_SIZE];
     const char *error = NULL;
     if (s->model == NULL)
-        error = "Aucun module radio : impossible de renommer.";
+        error = _("No radio module: cannot rename.");
     else if (!trimmed(lv_textarea_get_text(s->field), name))
-        error = "Donne un nom au nœud (31 octets au plus).";
+        error = _("Give the node a name (31 bytes at most).");
     else if (strcmp(name, meshcore_model_self_name(s->model)) == 0)
-        error = "C’est déjà le nom de ce nœud.";
+        error = _("That is already the name of this node.");
     else if (!meshcore_model_name_valid(name))
-        error = "Nom invalide : caractères non pris en charge.";
+        error = _("Invalid name: characters not supported.");
     else if (!meshcore_model_request_name(s->model, name))
-        error = "Un changement de nom est déjà en cours, réessaie dans un instant.";
+        error = _("A name change is already running, try again in a moment.");
     if (error != NULL) {
         set_status(s, error, true);
         return;
     }
     s->waiting = true;
     show_keyboard(s, false);
-    set_status(s, "Envoi au module radio…", false);
+    set_status(s, _("Sending to the radio module…"), false);
     refresh_sheet(s);
 }
 
@@ -290,7 +291,7 @@ static bool build_sheet(settings_t *s)
     meshcore_ui_shadow(s->panel, 40, 0);
     lv_obj_set_style_shadow_color(s->panel, lv_color_hex(0x9A5DFF), 0);
     lv_obj_set_style_shadow_opa(s->panel, 70, 0);
-    lv_obj_t *title = text(s->panel, "NOM DU NŒUD", meshcore_typography_controls(), 0xE2CCFF);
+    lv_obj_t *title = text(s->panel, _("NODE NAME"), meshcore_typography_controls(), 0xE2CCFF);
     s->field = lv_textarea_create(s->panel);
     s->status = text(s->panel, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x8A82A0);
     lv_obj_t *row = box(s->panel, false);
@@ -322,8 +323,8 @@ static bool build_sheet(settings_t *s)
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 8, 0);
-    s->cancel = button(s, row, "FERMER", false, cancel_clicked);
-    s->save = s->cancel ? button(s, row, "ENREGISTRER", true, save_clicked) : NULL;
+    s->cancel = button(s, row, _("CLOSE"), false, cancel_clicked);
+    s->save = s->cancel ? button(s, row, _("SAVE"), true, save_clicked) : NULL;
     s->keyboard = s->save ? meshcore_keyboard_create(s->scrim, c, keyboard_action, s) : NULL;
     if (s->keyboard == NULL)
         return false;
@@ -353,14 +354,14 @@ static bool build_identity(settings_t *s, lv_obj_t *column, const lv_font_t *sma
 {
     bool c = s->compact;
     lv_obj_t *identity = section(column, c);
-    lv_obj_t *head = identity ? meshcore_ui_label(identity, "Nœud", meshcore_typography_brand(), 0xC4A1FF) : NULL;
+    lv_obj_t *head = identity ? meshcore_ui_label(identity, _("Node"), meshcore_typography_brand(), 0xC4A1FF) : NULL;
     lv_obj_t *row = head ? box(identity, false) : NULL;
-    lv_obj_t *caption = row ? meshcore_ui_label(row, "NOM", small, 0x9D8CBD) : NULL;
+    lv_obj_t *caption = row ? meshcore_ui_label(row, _("NAME"), small, 0x9D8CBD) : NULL;
     s->name = caption ? text(row, "", meshcore_typography_navigation(c ? 320 : 1280), 0xF0E8FF) : NULL;
     /* Compact: the pictograms alone (antenna: advertise; pencil: edit). */
-    s->advertise = s->name ? button(s, row, c ? LV_SYMBOL_WIFI : LV_SYMBOL_WIFI " ANNONCER", false, advertise_clicked)
+    s->advertise = s->name ? button(s, row, c ? LV_SYMBOL_WIFI : _(LV_SYMBOL_WIFI " ADVERTISE"), false, advertise_clicked)
                            : NULL;
-    s->edit = s->advertise ? button(s, row, c ? LV_SYMBOL_EDIT : "MODIFIER", true, edit_clicked) : NULL;
+    s->edit = s->advertise ? button(s, row, c ? LV_SYMBOL_EDIT : _("EDIT"), true, edit_clicked) : NULL;
     s->note = s->edit ? meshcore_ui_label(identity, "", small, 0x81758E) : NULL;
     s->key = s->note ? meshcore_ui_label(identity, "", small, 0xCBB8EA) : NULL;
     if (s->key == NULL)
@@ -395,30 +396,30 @@ static const struct {
     meshcore_options_icon_t icon;
     uint32_t hue;
 } cats[CATS] = {
-    {"Profil et annonces", "nom, clé publique, annonce automatique, position", "Profil", MESHCORE_OPTIONS_ICON_USER, VIOLET},
-    {"Radio LoRa", "réglages LoRa, identifiants de chemin, relevé radio", "Radio", MESHCORE_OPTIONS_ICON_TOWER, AMBER},
-    {"Contacts", "ajout automatique, favoris, nettoyage", "Contacts", MESHCORE_OPTIONS_ICON_USERS, VIOLET},
-    {"Notifications", "ne pas déranger, nouveaux contacts", "Alertes", MESHCORE_OPTIONS_ICON_BELL, VIOLET},
-    {"Position et carte", "GPS, position fixe, fond de carte", "Position", MESHCORE_OPTIONS_ICON_PIN, CYAN},
-    {"Wi-Fi", "réseaux, accès Internet", "Wi-Fi", MESHCORE_OPTIONS_ICON_WIFI, CYAN},
-    {"Date et heure", "fuseau, heure automatique ou manuelle", "Heure", MESHCORE_OPTIONS_ICON_CLOCK, CYAN},
-    {"Stockage et sauvegardes", "sauvegardes, données de la microSD, réinitialisation", "Stockage", MESHCORE_OPTIONS_ICON_CARD,
+    {N_("Profile and adverts"), N_("name, public key, automatic advert, position"), N_("Profile"), MESHCORE_OPTIONS_ICON_USER, VIOLET},
+    {N_("LoRa radio"), N_("LoRa settings, path identifiers, radio survey"), N_("Radio"), MESHCORE_OPTIONS_ICON_TOWER, AMBER},
+    {N_("Contacts"), N_("auto-add, favorites, cleanup"), N_("Contacts"), MESHCORE_OPTIONS_ICON_USERS, VIOLET},
+    {N_("Notifications"), N_("do not disturb, new contacts"), N_("Alerts"), MESHCORE_OPTIONS_ICON_BELL, VIOLET},
+    {N_("Position and map"), N_("GPS, fixed position, basemap"), N_("Position"), MESHCORE_OPTIONS_ICON_PIN, CYAN},
+    {N_("Wi-Fi"), N_("networks, Internet access"), N_("Wi-Fi"), MESHCORE_OPTIONS_ICON_WIFI, CYAN},
+    {N_("Date and time"), N_("time zone, automatic or manual time"), N_("Time"), MESHCORE_OPTIONS_ICON_CLOCK, CYAN},
+    {N_("Storage and backups"), N_("backups, microSD data, reset"), N_("Storage"), MESHCORE_OPTIONS_ICON_CARD,
      GREY},
-    {"Écran et verrouillage", "thème, rétroéclairage, veille", "Écran", MESHCORE_OPTIONS_ICON_SUN, GREY},
-    {"Clavier et langue", "disposition du clavier, langue", "Clavier", MESHCORE_OPTIONS_ICON_KEYBOARD, GREY},
-    {"Diagnostic", "mémoire, fonctionnement, journaux", "Diagnostic", MESHCORE_OPTIONS_ICON_PULSE, GREY},
-    {"Mise à jour et à propos", "version installée", "À propos", MESHCORE_OPTIONS_ICON_UPDATE, GREY},
+    {N_("Screen and lock"), N_("theme, backlight, sleep"), N_("Screen"), MESHCORE_OPTIONS_ICON_SUN, GREY},
+    {N_("Keyboard and language"), N_("keyboard layout, language"), N_("Keyboard"), MESHCORE_OPTIONS_ICON_KEYBOARD, GREY},
+    {N_("Diagnostics"), N_("memory, uptime, logs"), N_("Diagnostics"), MESHCORE_OPTIONS_ICON_PULSE, GREY},
+    {N_("Update and about"), N_("installed version"), N_("About"), MESHCORE_OPTIONS_ICON_UPDATE, GREY},
 };
 
 static const struct {
     const char *name;
     meshcore_options_icon_t icon;
 } quicks[QUICKS] = {
-    {"Wi-Fi", MESHCORE_OPTIONS_ICON_WIFI},
-    {"GPS", MESHCORE_OPTIONS_ICON_PIN},
-    {"Vision nocturne", MESHCORE_OPTIONS_ICON_MOON},
-    {"Ne pas déranger", MESHCORE_OPTIONS_ICON_BELL_OFF},
-    {"Hors ligne", MESHCORE_OPTIONS_ICON_CLOUD_OFF},
+    {N_("Wi-Fi"), MESHCORE_OPTIONS_ICON_WIFI},
+    {N_("GPS"), MESHCORE_OPTIONS_ICON_PIN},
+    {N_("Night vision"), MESHCORE_OPTIONS_ICON_MOON},
+    {N_("Do not disturb"), MESHCORE_OPTIONS_ICON_BELL_OFF},
+    {N_("Offline"), MESHCORE_OPTIONS_ICON_CLOUD_OFF},
 };
 
 /* A label's text, changed only when it differs (no needless redraw). */
@@ -438,30 +439,30 @@ static bool quick_on(const settings_t *s, unsigned int q, char *state, size_t si
     case MESHCORE_QUICK_WIFI: {
         const meshcore_wifi_status_t *w = wifi ? meshcore_wifi_status(wifi) : NULL;
         if (w == NULL)
-            snprintf(state, size, "%s", "indisponible");
+            snprintf(state, size, "%s", _("unavailable"));
         else if (!w->enabled)
-            snprintf(state, size, "%s", "coupé");
+            snprintf(state, size, "%s", _("off"));
         else if (w->link == MESHCORE_WIFI_LINK_CONNECTED)
             snprintf(state, size, "%s", w->ssid);
         else
-            snprintf(state, size, "%s", "activé, non connecté");
+            snprintf(state, size, "%s", _("on, not connected"));
         return w != NULL && w->enabled;
     }
     case MESHCORE_QUICK_GPS:
-        snprintf(state, size, "%s", m->gps_enabled ? "activé" : "coupé");
+        snprintf(state, size, "%s", m->gps_enabled ? _("on") : _("off"));
         return m->gps_enabled;
     case MESHCORE_QUICK_NIGHT:
-        snprintf(state, size, "%s", p->theme == MESHCORE_THEME_NIGHT ? "filtre rouge" : "coupée");
+        snprintf(state, size, "%s", p->theme == MESHCORE_THEME_NIGHT ? _("red filter") : _("off"));
         return p->theme == MESHCORE_THEME_NIGHT;
     case MESHCORE_QUICK_DND: {
         bool on = meshcore_device_dnd();
         char why[48];
         meshcore_device_dnd_text(why, sizeof(why));
-        snprintf(state, size, "%s", !on ? "coupé" : why[0] != '\0' ? why : "silence");
+        snprintf(state, size, "%s", !on ? _("off") : why[0] != '\0' ? why : _("silent"));
         return on;
     }
     case MESHCORE_QUICK_OFFLINE:
-        snprintf(state, size, "%s", m->offline_only ? "aucune requête Internet" : "Internet autorisé");
+        snprintf(state, size, "%s", m->offline_only ? _("no Internet requests") : _("Internet allowed"));
         return m->offline_only;
     default:
         state[0] = '\0';
@@ -479,78 +480,78 @@ static void tile_text(const settings_t *s, unsigned int c, char *out, size_t siz
         const char *name = m ? meshcore_model_self_name(m) : "";
         char every[32];
         meshcore_mesh_options_advert_text(p->advert_every_min, every, sizeof(every));
-        static const char *const where[] = {"sans position", "position ~1 km", "position exacte"};
+        static const char *const where[] = {N_("no position"), N_("position ~1 km"), N_("exact position")};
         if (!name[0])
-            snprintf(out, size, "%s", "aucun module radio");
+            snprintf(out, size, "%s", _("no radio module"));
         else if (p->advert_every_min == 0 && p->advert_position == MESHCORE_ADVERT_POSITION_NONE)
             snprintf(out, size, "%s", name);
         else
-            snprintf(out, size, "%s • annonce %s, %s", name, p->advert_every_min ? every : "à la main",
-                     where[(unsigned int)p->advert_position % 3U]);
+            snprintf(out, size, _("%s • advert %s, %s"), name, p->advert_every_min ? every : _("by hand"),
+                     _(where[(unsigned int)p->advert_position % 3U]));
         break;
     }
     case MESHCORE_OPTIONS_RADIO: {
         const meshcore_radio_config_t *r = m ? meshcore_model_radio(m) : NULL;
         if (r == NULL || r->frequency_hz == 0) {
-            snprintf(out, size, "%s", "aucun module radio");
+            snprintf(out, size, "%s", _("no radio module"));
             break;
         }
         meshcore_workspace_format_frequency(r->frequency_hz, a);
         meshcore_workspace_format_bandwidth(r->bandwidth_hz, b);
         if (r->has_tx_power)
-            snprintf(out, size, "%s MHz • SF%u • %s kHz • %d dBm", a, r->spreading_factor, b, r->tx_power_dbm);
+            snprintf(out, size, _("%s MHz • SF%u • %s kHz • %d dBm"), a, r->spreading_factor, b, r->tx_power_dbm);
         else
-            snprintf(out, size, "%s MHz • SF%u • %s kHz", a, r->spreading_factor, b);
+            snprintf(out, size, _("%s MHz • SF%u • %s kHz"), a, r->spreading_factor, b);
         break;
     }
     case MESHCORE_OPTIONS_CONTACTS: {
         if (m == NULL) {
-            snprintf(out, size, "%s", "aucun module radio");
+            snprintf(out, size, "%s", _("no radio module"));
             break;
         }
         const meshcore_autoadd_t *aa = meshcore_model_autoadd(m);
-        const char *mode = !aa->manual ? "tous" : (aa->config & MESHCORE_AUTOADD_ALL_TYPES) ? "choisis" : "aucun";
-        snprintf(out, size, "Ajout auto : %s • %u nœuds", mode, (unsigned int)meshcore_model_node_count(m));
+        const char *mode = !aa->manual ? _("all") : (aa->config & MESHCORE_AUTOADD_ALL_TYPES) ? _("chosen") : _("none");
+        snprintf(out, size, _("Auto-add: %s • %u nodes"), mode, (unsigned int)meshcore_model_node_count(m));
         break;
     }
     case MESHCORE_OPTIONS_NOTIFICATIONS:
-        snprintf(out, size, "%s", meshcore_device_dnd() ? "Ne pas déranger : actif" : "Bannière des nouveaux messages");
+        snprintf(out, size, "%s", meshcore_device_dnd() ? _("Do not disturb: on") : _("Banner for new messages"));
         break;
     case MESHCORE_OPTIONS_POSITION: {
         const meshcore_basemap_t *bm = meshcore_map_current_basemap();
-        snprintf(out, size, "GPS %s • %s", meshcore_map_config()->gps_enabled ? "activé" : "coupé",
-                 bm != NULL ? bm->name : "aucun fond");
+        snprintf(out, size, _("GPS %s • %s"), meshcore_map_config()->gps_enabled ? _("on") : _("off"),
+                 bm != NULL ? bm->name : _("no basemap"));
         break;
     }
     case MESHCORE_OPTIONS_NETWORK: {
         meshcore_wifi_t *wifi = meshcore_connectivity_wifi();
         const meshcore_wifi_status_t *w = wifi ? meshcore_wifi_status(wifi) : NULL;
         if (w == NULL)
-            snprintf(out, size, "%s", "module Wi-Fi absent");
+            snprintf(out, size, "%s", _("no Wi-Fi module"));
         else if (!w->enabled)
-            snprintf(out, size, "%s", "Wi-Fi coupé");
+            snprintf(out, size, "%s", _("Wi-Fi off"));
         else if (w->link == MESHCORE_WIFI_LINK_CONNECTED)
-            snprintf(out, size, "%s • %s", w->ssid,
-                     w->internet == MESHCORE_INTERNET_OK ? "Internet OK" : "sans Internet");
+            snprintf(out, size, _("%s • %s"), w->ssid,
+                     w->internet == MESHCORE_INTERNET_OK ? _("Internet OK") : _("no Internet"));
         else
-            snprintf(out, size, "%u réseau(x) connu(s)", (unsigned int)w->known_count);
+            snprintf(out, size, _("%u known network(s)"), (unsigned int)w->known_count);
         break;
     }
     case MESHCORE_OPTIONS_CLOCK:
-        snprintf(out, size, "%s • %s", p->time_auto ? "Automatique" : "Manuelle",
-                 meshcore_prefs_timezone(p->timezone)->label);
+        snprintf(out, size, _("%s • %s"), p->time_auto ? _("Automatic") : _("Manual"),
+                 _(meshcore_prefs_timezone(p->timezone)->label));
         break;
     case MESHCORE_OPTIONS_STORAGE:
-        snprintf(out, size, "%s", meshcore_map_card_present() ? "microSD présente" : "aucune microSD");
+        snprintf(out, size, "%s", meshcore_map_card_present() ? _("microSD present") : _("no microSD"));
         break;
     case MESHCORE_OPTIONS_SCREEN:
-        snprintf(out, size, "%s • %u %%", meshcore_prefs_theme_name(p->theme), p->backlight);
+        snprintf(out, size, _("%s • %u %%"), meshcore_prefs_theme_name(p->theme), p->backlight);
         break;
     case MESHCORE_OPTIONS_KEYBOARD:
-        snprintf(out, size, "%s • %s", meshcore_prefs_layout_name(p->layout), meshcore_prefs_language_name(p->language));
+        snprintf(out, size, _("%s • %s"), meshcore_prefs_layout_name(p->layout), meshcore_i18n_name());
         break;
     case MESHCORE_OPTIONS_DIAGNOSTIC:
-        snprintf(out, size, "%s", "Mémoire, journaux");
+        snprintf(out, size, "%s", _("Memory, logs"));
         break;
     case MESHCORE_OPTIONS_ABOUT:
         snprintf(out, size, "CORE5 %s", MESHCORE_CORE5_VERSION);
@@ -656,8 +657,8 @@ static void show_page(settings_t *s, int category)
     for (int c = 0; c < CATS; ++c)
         lv_obj_set_hidden(s->column[c], c != category);
     if (category >= 0) {
-        set_text(s->page_title, cats[category].name);
-        set_text(s->page_summary, cats[category].summary);
+        set_text(s->page_title, _(cats[category].name));
+        set_text(s->page_summary, _(cats[category].summary));
         lv_obj_scroll_to_y(s->column[category], 0, LV_ANIM_OFF);
     }
     meshcore_settings_update(s->frame);
@@ -750,7 +751,7 @@ static bool build_landing(settings_t *s)
         /* One line each, cut with "…" rather than wrapped. */
         lv_obj_set_height(s->quick_name[q], lv_font_get_line_height(meshcore_typography_controls()));
         lv_obj_set_height(s->quick_state[q], lv_font_get_line_height(meshcore_typography_micro()));
-        lv_label_set_text_static(s->quick_name[q], quicks[q].name);
+        lv_label_set_text_static(s->quick_name[q], _(quicks[q].name));
         lv_obj_set_hidden(s->quick_name[q], c); /* compact: the icon alone */
         lv_obj_set_hidden(s->quick_state[q], c);
     }
@@ -783,7 +784,7 @@ static bool build_landing(settings_t *s)
         s->tile_state[i] = wrap_label(b, c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xA99DBE, c);
         if (s->tile_state[i] == NULL)
             return false;
-        lv_label_set_text_static(s->tile_name[i], c || s->narrow ? cats[i].brief : cats[i].name);
+        lv_label_set_text_static(s->tile_name[i], _(c || s->narrow ? cats[i].brief : cats[i].name));
         lv_obj_set_hidden(s->tile_state[i], c || s->narrow);
     }
     return true;
@@ -794,7 +795,7 @@ static bool build_page(settings_t *s)
     bool c = s->compact;
     s->page = meshcore_ui_panel(s->frame);
     s->page_head = s->page ? meshcore_ui_panel(s->page) : NULL;
-    s->back = s->page_head ? button(s, s->page_head, c ? LV_SYMBOL_LEFT : LV_SYMBOL_LEFT " OPTIONS", false, back_clicked)
+    s->back = s->page_head ? button(s, s->page_head, c ? LV_SYMBOL_LEFT : _(LV_SYMBOL_LEFT " OPTIONS"), false, back_clicked)
                            : NULL;
     s->page_title = s->back ? text(s->page_head, "", c ? meshcore_typography_controls() : meshcore_typography_section(),
                                    0xF2ECFF)
@@ -892,21 +893,21 @@ static bool build_parts(settings_t *s)
     if (s->mesh == NULL || !move(child(s->mesh, 1), col[MESHCORE_OPTIONS_CONTACTS]))
         return false;
     /* Notifications */
-    lv_obj_t *sec = meshcore_form_section(col[MESHCORE_OPTIONS_NOTIFICATIONS], "Messages reçus", c);
-    if (sec == NULL || (s->dnd = meshcore_form_switch(sec, "Ne pas déranger", c, dnd_changed, s)) == NULL ||
-        meshcore_form_text(sec, "Plus de bannière ni de son à l’arrivée d’un message : ils t’attendent, non lus, dans "
-                                "Messages. Le clic des touches se tait aussi.",
+    lv_obj_t *sec = meshcore_form_section(col[MESHCORE_OPTIONS_NOTIFICATIONS], _("Received messages"), c);
+    if (sec == NULL || (s->dnd = meshcore_form_switch(sec, N_("Do not disturb"), c, dnd_changed, s)) == NULL ||
+        meshcore_form_text(sec, _("No more banner or sound when a message arrives: they wait for you, unread, in Messages. The key "
+                                  "click goes quiet too."),
                            true, 0x81758E, true, c) == NULL ||
-        (s->dnd_schedule = meshcore_form_switch(sec, "Programmé chaque jour", c, dnd_schedule_changed, s)) == NULL ||
+        (s->dnd_schedule = meshcore_form_switch(sec, _("Scheduled every day"), c, dnd_schedule_changed, s)) == NULL ||
         (s->dnd_times = lv_obj_create(sec)) == NULL)
         return false;
     meshcore_ui_surface(s->dnd_times);
     lv_obj_set_size(s->dnd_times, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(s->dnd_times, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_clickable(s->dnd_times, false);
-    if (!meshcore_form_stepper(s->dnd_times, "De", c, dnd_schedule_changed, s, &s->dnd_from_less, &s->dnd_from,
+    if (!meshcore_form_stepper(s->dnd_times, _("From"), c, dnd_schedule_changed, s, &s->dnd_from_less, &s->dnd_from,
                                &s->dnd_from_more) ||
-        !meshcore_form_stepper(s->dnd_times, "À", c, dnd_schedule_changed, s, &s->dnd_to_less, &s->dnd_to,
+        !meshcore_form_stepper(s->dnd_times, _("To"), c, dnd_schedule_changed, s, &s->dnd_to_less, &s->dnd_to,
                                &s->dnd_to_more) ||
         (s->dnd_note = meshcore_form_text(s->dnd_times, "", true, 0x81758E, true, c)) == NULL)
         return false;
@@ -946,18 +947,17 @@ static bool build_parts(settings_t *s)
     if (!meshcore_device_settings_snapshot(s->tools, &ds) || ds.reset == NULL || !move(tools, col[MESHCORE_OPTIONS_DIAGNOSTIC]) ||
         !move(logs, col[MESHCORE_OPTIONS_DIAGNOSTIC]))
         return false;
-    retitle(tools, "Appareil");
+    retitle(tools, _("Device"));
     /* Batterie (0.9.8): the curve first in Diagnostic. */
     if ((s->battery = meshcore_battery_view_create(col[MESHCORE_OPTIONS_DIAGNOSTIC], c)) == NULL)
         return false;
     lv_obj_move_to_index(s->battery, 0);
-    lv_obj_t *danger = meshcore_form_section(col[MESHCORE_OPTIONS_STORAGE], "Zone de danger", c);
+    lv_obj_t *danger = meshcore_form_section(col[MESHCORE_OPTIONS_STORAGE], _("Danger zone"), c);
     if (danger == NULL || !move(lv_obj_get_parent(ds.reset), danger) ||
-        meshcore_form_text(danger, "Remet tous les réglages de CORE5 à zéro. Les messages, les contacts de la radio et "
-                                   "les données de la microSD restent.",
+        meshcore_form_text(danger, _("Resets all CORE5 settings. Messages, the radio contacts and the microSD data stay."),
                            true, 0x81758E, true, c) == NULL)
         return false;
-    retitle(danger, "Zone de danger");
+    retitle(danger, _("Danger zone"));
     /* Mise à jour et à propos: the version, RECHERCHER (GitHub Releases,
      * 0.8.1) and the automatic check (0.9.0). */
     if ((s->update = meshcore_update_settings_create(col[MESHCORE_OPTIONS_ABOUT], c)) == NULL)
@@ -1051,7 +1051,7 @@ void meshcore_settings_update(lv_obj_t *settings)
             close_sheet(s);
         } else if (st == MESHCORE_ACTION_FAILED) {
             s->waiting = false;
-            set_status(s, "Échec : le module radio n’a pas enregistré le nom. Vérifie la connexion.", true);
+            set_status(s, _("Failed: the radio module did not save the name. Check the connection."), true);
         }
     }
     bool advert_busy = s->model != NULL && (meshcore_model_advert_state(s->model) == MESHCORE_ACTION_QUEUED ||
@@ -1059,35 +1059,36 @@ void meshcore_settings_update(lv_obj_t *settings)
     lv_obj_set_hidden(s->advertise, !s->renamed);
     lv_obj_set_state(s->advertise, LV_STATE_DISABLED, advert_busy);
     lv_obj_set_state(s->edit, LV_STATE_DISABLED, s->model == NULL);
-    const char *note = s->model == NULL ? "Aucun module radio : nom indisponible."
-                       : s->renamed     ? "Nom enregistré : les autres le verront à ta prochaine annonce."
-                       : advert_busy    ? "Annonce en cours…"
-                                        : "Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME).";
+    const char *note = s->model == NULL ? _("No radio module: name unavailable.")
+                       : s->renamed     ? _("Name saved: the others will see it with your next advert.")
+                       : advert_busy    ? _("Advertising…")
+                                        : _("The name the other nodes see in your adverts (CMD_SET_ADVERT_NAME).");
     set_text(s->note, note);
     const uint8_t *key = s->model ? meshcore_model_self_key(s->model) : NULL;
-    char t[96] = "Clé publique : inconnue (aucun module radio).";
+    char t[96];
+    snprintf(t, sizeof(t), "%s", _("Public key: unknown (no radio module)."));
     if (key != NULL)
-        snprintf(t, sizeof(t), "Clé publique : %02X%02X%02X%02X%02X%02X%02X%02X… (partagée par le QR de Contacts)", key[0],
+        snprintf(t, sizeof(t), _("Public key: %02X%02X%02X%02X%02X%02X%02X%02X… (shared by the Contacts QR code)"), key[0],
                  key[1], key[2], key[3], key[4], key[5], key[6], key[7]);
     set_text(s->key, t);
     lv_obj_set_state(s->dnd, LV_STATE_CHECKED, meshcore_device_dnd());
     {
         const meshcore_prefs_t *p = meshcore_device_prefs();
-        char from[8], to[8], why[48], note[200];
+        char from[12], to[12], why[48], note[200];
         lv_obj_set_state(s->dnd_schedule, LV_STATE_CHECKED, p->dnd_schedule);
         lv_obj_set_hidden(s->dnd_times, !p->dnd_schedule);
-        meshcore_prefs_hour_text(p->dnd_from, from, sizeof(from));
-        meshcore_prefs_hour_text(p->dnd_to, to, sizeof(to));
+        meshcore_statusbar_hm_text(p->dnd_from / 60U, p->dnd_from % 60U, from, sizeof(from));
+        meshcore_statusbar_hm_text(p->dnd_to / 60U, p->dnd_to % 60U, to, sizeof(to));
         meshcore_form_set(s->dnd_from, from);
         meshcore_form_set(s->dnd_to, to);
         meshcore_device_dnd_text(why, sizeof(why));
         if (p->dnd_from == p->dnd_to)
-            snprintf(note, sizeof(note), "Les deux heures sont égales : la plage est vide.");
+            snprintf(note, sizeof(note), "%s", _("Both times are equal: the window is empty."));
         else if (why[0] != '\0')
-            snprintf(note, sizeof(note), "En ce moment : silence %s. Couper l’interrupteur du haut rend le son "
-                                         "jusqu’à la fin de la plage.", why);
+            snprintf(note, sizeof(note), _("Right now: silence %s. Turning off the switch above brings the sound back until the end of the "
+                                           "window."), why);
         else
-            snprintf(note, sizeof(note), "Chaque jour de %s à %s, à l’heure de la Tab5.", from, to);
+            snprintf(note, sizeof(note), _("Every day from %s to %s, on the Tab5 clock."), from, to);
         meshcore_form_set(s->dnd_note, note);
     }
     meshcore_mesh_options_update(&s->mesh_options);

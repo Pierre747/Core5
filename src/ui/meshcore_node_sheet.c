@@ -1,4 +1,5 @@
 #include "meshcore_node_sheet.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_geo.h"
 #include "meshcore_home.h"
 #include "meshcore_typography.h"
@@ -37,7 +38,7 @@ static void duration(uint32_t s, char *out, size_t size)
 {
     uint32_t d = s / 86400U, h = s % 86400U / 3600U, m = s % 3600U / 60U;
     if (d > 0)
-        snprintf(out, size, "%lu j %lu h", (unsigned long)d, (unsigned long)h);
+        snprintf(out, size, _("%lu d %lu h"), (unsigned long)d, (unsigned long)h);
     else if (h > 0)
         snprintf(out, size, "%lu h %lu min", (unsigned long)h, (unsigned long)m);
     else
@@ -57,7 +58,7 @@ static void count(uint32_t v, char *out, size_t size)
 static void tenths(int32_t v, char *out, size_t size)
 {
     int32_t a = v < 0 ? -v : v;
-    snprintf(out, size, "%s%ld,%ld", v < 0 ? "−" : "", (long)(a / 10), (long)(a % 10));
+    snprintf(out, size, "%s%ld%c%ld", v < 0 ? "−" : "", (long)(a / 10), meshcore_i18n_decimal(), (long)(a % 10));
 }
 
 static void append(char *out, size_t size, size_t *used, const char *format, ...)
@@ -84,28 +85,28 @@ void meshcore_node_status_text(const meshcore_node_status_t *st, char *out, size
     if (st->type == MESHCORE_NODE_SENSOR) {
         if (st->has_temperature) {
             tenths(st->temperature_tenth_c, a, sizeof(a));
-            append(out, size, &used, "Température %s °C\n", a);
+            append(out, size, &used, _("Temperature %s °C\n"), a);
         }
         if (st->has_humidity) {
             tenths(st->humidity_tenth_percent, a, sizeof(a));
-            append(out, size, &used, "Humidité %s %%\n", a);
+            append(out, size, &used, _("Humidity %s %%\n"), a);
         }
         if (st->has_pressure) {
             tenths(st->pressure_tenth_hpa, a, sizeof(a));
-            append(out, size, &used, "Pression %s hPa\n", a);
+            append(out, size, &used, _("Pressure %s hPa\n"), a);
         }
         if (st->has_voltage)
-            append(out, size, &used, "Tension %u,%02u V\n", st->voltage_mv / 1000U, st->voltage_mv % 1000U / 10U);
+            append(out, size, &used, _("Voltage %u%c%02u V\n"), st->voltage_mv / 1000U, meshcore_i18n_decimal(), st->voltage_mv % 1000U / 10U);
         if (used == 0)
-            append(out, size, &used, "Aucune mesure renvoyée\n");
+            append(out, size, &used, _("No reading returned\n"));
     } else {
         duration(st->uptime_s, a, sizeof(a));
-        append(out, size, &used, "Batterie %u,%02u V • en service depuis %s\n", st->battery_mv / 1000U, st->battery_mv % 1000U / 10U, a);
+        append(out, size, &used, _("Battery %u%c%02u V • running for %s\n"), st->battery_mv / 1000U, meshcore_i18n_decimal(), st->battery_mv % 1000U / 10U, a);
         count(st->packets_received, b, sizeof(b));
         count(st->packets_sent, c, sizeof(c));
-        append(out, size, &used, "Paquets reçus %s • émis %s\n", b, c);
+        append(out, size, &used, _("Packets received %s • sent %s\n"), b, c);
         duration(st->airtime_s, a, sizeof(a));
-        append(out, size, &used, "Temps d’antenne %s • bruit %d dBm\n", a, (int)st->noise_floor_dbm);
+        append(out, size, &used, _("Airtime %s • noise %d dBm\n"), a, (int)st->noise_floor_dbm);
     }
     if (used > 0 && out[used - 1] == '\n')
         out[used - 1] = '\0';
@@ -113,11 +114,11 @@ void meshcore_node_status_text(const meshcore_node_status_t *st, char *out, size
 
 static const char *type_name(meshcore_node_type_t t)
 {
-    return t == MESHCORE_NODE_REPEATER ? "RÉPÉTEUR"
-           : t == MESHCORE_NODE_SENSOR ? "CAPTEUR"
-           : t == MESHCORE_NODE_ROOM   ? "ROOM"
-           : t == MESHCORE_NODE_CHAT   ? "CLIENT"
-                                       : "NŒUD";
+    return t == MESHCORE_NODE_REPEATER ? _("REPEATER")
+           : t == MESHCORE_NODE_SENSOR ? _("SENSOR")
+           : t == MESHCORE_NODE_ROOM   ? _("ROOM")
+           : t == MESHCORE_NODE_CHAT   ? _("CLIENT")
+                                       : _("NODE");
 }
 
 static bool asks(meshcore_node_type_t t) { return t == MESHCORE_NODE_REPEATER || t == MESHCORE_NODE_SENSOR; }
@@ -144,29 +145,29 @@ static void fill(sheet_t *s)
     else
         snprintf(title, sizeof(title), "%s %02X%02X%02X", type_name(n->type), n->key[0], n->key[1], n->key[2]);
     lv_label_set_text(s->title, title);
-    size_t used = (size_t)snprintf(facts, sizeof(facts), "%s • clé %02x%02x%02x%02x%02x%02x…", type_name(n->type),
+    size_t used = (size_t)snprintf(facts, sizeof(facts), _("%s • key %02x%02x%02x%02x%02x%02x…"), type_name(n->type),
                                    n->key[0], n->key[1], n->key[2], n->key[3], n->key[4], n->key[5]);
     uint32_t now = 0;
     if (n->has_signal) {
         int a = n->snr_tenth_db < 0 ? -n->snr_tenth_db : n->snr_tenth_db;
-        snprintf(line, sizeof(line), "\nSignal %d dBm • SNR %s%d,%d dB", (int)n->rssi_dbm, n->snr_tenth_db < 0 ? "−" : "",
-                 a / 10, a % 10);
+        snprintf(line, sizeof(line), _("\nSignal %d dBm • SNR %s%d%c%d dB"), (int)n->rssi_dbm, n->snr_tenth_db < 0 ? "−" : "",
+                 a / 10, meshcore_i18n_decimal(), a % 10);
         used += (size_t)snprintf(facts + used, sizeof(facts) - used, "%s", line);
     }
     if (n->last_heard_ms != 0 && meshcore_model_now(s->model, &now) && used < sizeof(facts)) {
         char age[MESHCORE_HOME_TEXT_SIZE];
         meshcore_home_format_age((int32_t)(now - n->last_heard_ms) < 0 ? 0U : now - n->last_heard_ms, age);
-        used += (size_t)snprintf(facts + used, sizeof(facts) - used, "\nEntendu %s", age);
+        used += (size_t)snprintf(facts + used, sizeof(facts) - used, _("\nHeard %s"), age);
     }
     if (n->has_location && used < sizeof(facts)) {
         char where[MESHCORE_GEO_TEXT_SIZE];
         meshcore_geo_format((meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6}, where);
-        used += (size_t)snprintf(facts + used, sizeof(facts) - used, "\nPosition annoncée %s", where);
+        used += (size_t)snprintf(facts + used, sizeof(facts) - used, _("\nAdvertised position %s"), where);
     }
     if (n->has_battery && used < sizeof(facts))
-        used += (size_t)snprintf(facts + used, sizeof(facts) - used, "\nBatterie annoncée %u %%", n->battery_percent);
+        used += (size_t)snprintf(facts + used, sizeof(facts) - used, _("\nAdvertised battery %u %%"), n->battery_percent);
     if (n->pending && used < sizeof(facts)) /* 0.8.2 */
-        snprintf(facts + used, sizeof(facts) - used, "\nPas dans les contacts de la radio : oublié au redémarrage");
+        snprintf(facts + used, sizeof(facts) - used, "%s", _("\nNot in the radio contacts: forgotten on restart"));
     lv_label_set_text(s->facts, facts);
     char answer[256];
     meshcore_node_status_text(meshcore_model_node_status(s->model, s->key), answer, sizeof(answer));
@@ -179,19 +180,19 @@ static void fill(sheet_t *s)
     if (n->pending) {
         meshcore_action_state_t add = meshcore_model_contact_state(s->model);
         bool add_busy = add == MESHCORE_ACTION_QUEUED || add == MESHCORE_ACTION_RUNNING;
-        lv_label_set_text(s->favourite_label, s->compact ? "AJOUTER" : "AJOUTER AUX CONTACTS");
+        lv_label_set_text(s->favourite_label, s->compact ? _("ADD") : _("ADD TO CONTACTS"));
         lv_obj_set_state(s->favourite, LV_STATE_CHECKED, false);
         lv_obj_set_state(s->favourite, LV_STATE_DISABLED, add_busy || !linked || n->name[0] == '\0');
     } else {
         meshcore_action_state_t fav = meshcore_model_favourite_state(s->model);
         bool fav_busy = fav == MESHCORE_ACTION_QUEUED || fav == MESHCORE_ACTION_RUNNING;
-        lv_label_set_text(s->favourite_label, n->favourite ? (s->compact ? "FAVORI −" : "RETIRER DES FAVORIS")
-                                                           : (s->compact ? "FAVORI +" : "AJOUTER AUX FAVORIS"));
+        lv_label_set_text(s->favourite_label, n->favourite ? (s->compact ? _("FAVORITE −") : _("REMOVE FROM FAVORITES"))
+                                                           : (s->compact ? _("FAVORITE +") : _("ADD TO FAVORITES")));
         lv_obj_set_state(s->favourite, LV_STATE_CHECKED, n->favourite);
         lv_obj_set_state(s->favourite, LV_STATE_DISABLED, fav_busy || !linked);
     }
-    lv_label_set_text(s->request_label, n->type == MESHCORE_NODE_SENSOR ? (s->compact ? "MESURES" : "DEMANDER LES MESURES")
-                                                                        : (s->compact ? "STATUT" : "DEMANDER LE STATUT"));
+    lv_label_set_text(s->request_label, n->type == MESHCORE_NODE_SENSOR ? (s->compact ? _("READINGS") : _("ASK FOR READINGS"))
+                                                                        : (s->compact ? _("STATUS") : _("ASK FOR STATUS")));
     lv_obj_set_state(s->request, LV_STATE_DISABLED, s->waiting);
 }
 
@@ -201,11 +202,11 @@ static void request_clicked(lv_event_t *e)
     if (s->waiting || s->model == NULL)
         return;
     if (!meshcore_model_request_status(s->model, s->key)) {
-        set_status(s, "Une demande est déjà en cours, réessaie dans un instant.", true);
+        set_status(s, _("A request is already running, try again in a moment."), true);
         return;
     }
     s->waiting = true;
-    set_status(s, "Demande envoyée, en attente de la réponse du nœud…", false);
+    set_status(s, _("Request sent, waiting for the node’s answer…"), false);
     fill(s);
 }
 
@@ -217,24 +218,23 @@ static void favourite_clicked(lv_event_t *e)
         return;
     if (n->pending) { /* AJOUTER AUX CONTACTS */
         if (!meshcore_model_request_adopt(s->model, s->key)) {
-            set_status(s, n->name[0] == '\0' ? "Nom pas encore reçu : attends sa prochaine annonce."
-                                             : "Un ajout est déjà en cours, réessaie dans un instant.",
+            set_status(s, n->name[0] == '\0' ? _("Name not received yet: wait for its next advert.")
+                                             : _("An addition is already running, try again in a moment."),
                        true);
             return;
         }
         s->adopting = true;
-        set_status(s, "Ajout aux contacts de la radio…", false);
+        set_status(s, _("Adding to the radio contacts…"), false);
         fill(s);
         return;
     }
     if (!meshcore_model_request_favourite(s->model, s->key, !n->favourite)) {
-        set_status(s, n->pending ? "Ce nœud n'est pas dans les contacts de la radio : pas de favori possible."
-                                 : "Une modification est déjà en cours, réessaie dans un instant.",
+        set_status(s, n->pending ? _("This node is not in the radio contacts: it cannot be a favorite.")
+                                 : _("A change is already running, try again in a moment."),
                    true);
         return;
     }
-    set_status(s, n->favourite ? "Retrait des favoris…" : "Ajout aux favoris : gardé par le nettoyage et quand la radio "
-                                                         "est pleine.",
+    set_status(s, n->favourite ? _("Removing from favorites…") : _("Adding to favorites: kept by the cleanup and when the radio is full."),
                false);
     fill(s);
 }
@@ -343,11 +343,11 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(row, 8, 0);
     lv_obj_set_style_margin_top(row, compact ? 2 : 6, 0);
-    s->close = button(s, row, "FERMER", false, NULL, close_clicked);
-    s->request = s->close ? button(s, row, "DEMANDER LE STATUT", true, &s->request_label, request_clicked) : NULL;
+    s->close = button(s, row, _("CLOSE"), false, NULL, close_clicked);
+    s->request = s->close ? button(s, row, _("ASK FOR STATUS"), true, &s->request_label, request_clicked) : NULL;
     /* The favourite mark on its own line, above the other buttons. */
     lv_obj_t *fav_row = s->request ? lv_obj_create(s->card) : NULL;
-    s->favourite = fav_row ? button(s, fav_row, "AJOUTER AUX FAVORIS", false, &s->favourite_label, favourite_clicked)
+    s->favourite = fav_row ? button(s, fav_row, _("ADD TO FAVORITES"), false, &s->favourite_label, favourite_clicked)
                            : NULL;
     if (s->favourite == NULL)
         goto fail;
@@ -415,28 +415,24 @@ void meshcore_node_sheet_update(lv_obj_t *sheet)
         } else if (st == MESHCORE_ACTION_FAILED) {
             s->waiting = false;
             static const char *const why[] = {
-                [MESHCORE_STATUS_FAIL_NONE] = "Pas de réponse du nœud.",
-                [MESHCORE_STATUS_FAIL_NO_ANSWER] = "Pas de réponse du nœud dans le délai : hors de portée, ou "
-                                                   "message perdu. Réessaie.",
-                [MESHCORE_STATUS_FAIL_LOGIN_REFUSED] = "Le nœud refuse la connexion invité : il demande un mot de "
-                                                       "passe.",
-                [MESHCORE_STATUS_FAIL_NOT_CONTACT] = "Ce nœud n'est pas dans les contacts de la radio : ajoute-le "
-                                                     "d'abord.",
-                [MESHCORE_STATUS_FAIL_NO_RADIO] = "Module radio absent.",
+                [MESHCORE_STATUS_FAIL_NONE] = N_("No answer from the node."),
+                [MESHCORE_STATUS_FAIL_NO_ANSWER] = N_("No answer from the node in time: out of range, or message lost. Try again."),
+                [MESHCORE_STATUS_FAIL_LOGIN_REFUSED] = N_("The node refuses guest login: it asks for a password."),
+                [MESHCORE_STATUS_FAIL_NOT_CONTACT] = N_("This node is not in the radio contacts: add it first."),
+                [MESHCORE_STATUS_FAIL_NO_RADIO] = N_("No radio module."),
             };
             meshcore_status_failure_t f = meshcore_model_status_failure(s->model);
-            set_status(s, why[f <= MESHCORE_STATUS_FAIL_NO_RADIO ? f : MESHCORE_STATUS_FAIL_NONE], true);
+            set_status(s, _(why[f <= MESHCORE_STATUS_FAIL_NO_RADIO ? f : MESHCORE_STATUS_FAIL_NONE]), true);
         }
     }
     if (s->adopting && s->model != NULL) {
         meshcore_action_state_t st = meshcore_model_contact_state(s->model);
         if (st == MESHCORE_ACTION_IDLE) {
             s->adopting = false;
-            set_status(s, "Ajouté aux contacts de la radio : il y reste, même après un redémarrage.", false);
+            set_status(s, _("Added to the radio contacts: it stays there, even after a restart."), false);
         } else if (st == MESHCORE_ACTION_FAILED) {
             s->adopting = false;
-            set_status(s, "La radio ne l'a pas ajouté (liste pleine, ou clé à réentendre) : réessaie après sa "
-                          "prochaine annonce.",
+            set_status(s, _("The radio did not add it (list full, or key to hear again): try again after its next advert."),
                        true);
         }
     }

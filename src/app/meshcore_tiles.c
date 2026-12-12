@@ -554,7 +554,7 @@ static bool from_folder(meshcore_tiles_t *t, job_t *job, const char *dir, bool c
         meshcore_clock_reading_t now = job->has_clock ? job->now : (meshcore_clock_reading_t){(int64_t)time(NULL), true};
         if (!meshcore_tile_cache_fresh((int64_t)st.st_mtime, now, job->base.cache_days, job->base.cache_strict)) {
             ++job->expired;
-            meshcore_trace("cache", "%u/%lu/%lu : copie de la microSD expirée", z, (unsigned long)x, (unsigned long)y);
+            meshcore_trace("cache", "%u/%lu/%lu: microSD copy expired", z, (unsigned long)x, (unsigned long)y);
             /* Proven too old: the provider's limit says it goes now. */
             if (now.trusted && now.now - (int64_t)st.st_mtime > (int64_t)job->base.cache_days * 86400 &&
                 remove(path) == 0)
@@ -566,14 +566,14 @@ static bool from_folder(meshcore_tiles_t *t, job_t *job, const char *dir, bool c
     if (!meshcore_storage_read(path, t->file, MESHCORE_TILE_FILE_MAX, &size) ||
         !decode_for(t, job, size, pixels)) {
         ++job->corrupt;
-        meshcore_trace(cache ? "cache" : "tuiles", "%u/%lu/%lu : fichier illisible (%zu o)%s", z, (unsigned long)x,
-                       (unsigned long)y, size, cache ? ", effacé" : "");
+        meshcore_trace(cache ? "cache" : "tiles", "%u/%lu/%lu: unreadable file (%zu B)%s", z, (unsigned long)x,
+                       (unsigned long)y, size, cache ? ", erased" : "");
         if (cache && remove(path) == 0) /* a cached copy comes again from the server */
             ++job->removed;
         return false;
     }
     if (cache)
-        meshcore_trace("cache", "%u/%lu/%lu : lue sur la microSD (%zu o)", z, (unsigned long)x, (unsigned long)y, size);
+        meshcore_trace("cache", "%u/%lu/%lu: read from the microSD (%zu B)", z, (unsigned long)x, (unsigned long)y, size);
     return true;
 }
 
@@ -586,7 +586,7 @@ static bool from_memory(meshcore_tiles_t *t, job_t *job, unsigned int z, uint32_
     if (!decode_for(t, job, size, pixels)) {
         char what[64];
         meshcore_trace_describe_image(t->file, size, what, sizeof(what));
-        meshcore_trace("tuiles", "%u/%lu/%lu : copie en mémoire illisible (%s), oubliée", z, (unsigned long)x,
+        meshcore_trace("tiles", "%u/%lu/%lu: unreadable copy in memory (%s), forgotten", z, (unsigned long)x,
                        (unsigned long)y, what);
         meshcore_tile_memory_remove(job->memory, job->base.id, z, x, y);
         ++job->corrupt;
@@ -737,17 +737,17 @@ static void work_slot(meshcore_tiles_t *t, size_t index, uint64_t key, uint32_t 
     }
     pthread_mutex_unlock(&t->lock);
     if (meshcore_trace_enabled()) {
-        static const char *const from[] = {"rien", "carte permanente", "cache microSD", "zoom inférieur agrandi",
-                                           "mémoire (téléchargée)"};
+        static const char *const from[] = {"nothing", "permanent map", "microSD cache", "lower zoom enlarged",
+                                           "memory (downloaded)"};
         if (!ok)
-            meshcore_trace("tuiles", "%s %u/%lu/%lu : aucune tuile, quadrillage", job.base.id, z, (unsigned long)x,
+            meshcore_trace("tiles", "%s %u/%lu/%lu: no tile, grid", job.base.id, z, (unsigned long)x,
                            (unsigned long)y);
         else if (source == MESHCORE_TILE_SOURCE_PARENT)
-            meshcore_trace("tuiles", "%s %u/%lu/%lu : prête pour le rendu, %s (%u niveau%s, %s)", job.base.id, z,
+            meshcore_trace("tiles", "%s %u/%lu/%lu: ready to render, %s (%u level%s, %s)", job.base.id, z,
                            (unsigned long)x, (unsigned long)y, from[source], levels, levels > 1 ? "x" : "",
                            from[parent_source]);
         else
-            meshcore_trace("tuiles", "%s %u/%lu/%lu : décodée 256×256, prête pour le rendu (%s)", job.base.id, z,
+            meshcore_trace("tiles", "%s %u/%lu/%lu: decoded 256×256, ready to render (%s)", job.base.id, z,
                            (unsigned long)x, (unsigned long)y, from[source]);
     }
 }

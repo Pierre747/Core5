@@ -19,7 +19,7 @@ typedef enum {
     MESHCORE_LAYOUT_QWERTZ,
     MESHCORE_LAYOUT_COUNT
 } meshcore_layout_t;
-typedef enum { MESHCORE_LANGUAGE_FR = 0, MESHCORE_LANGUAGE_EN, MESHCORE_LANGUAGE_COUNT } meshcore_language_t;
+#define MESHCORE_PREFS_LANGUAGE_SIZE 9 /* a language code: "en", "fr", "pt-br" (meshcore_lang) */
 
 /* Position put in this node's adverts: none, rounded to 0.01 degree
  * (about 1 km), or as the GPS / the fixed position gives it. */
@@ -36,7 +36,7 @@ typedef struct {
     unsigned int volume;     /* 0..100 in steps of 10 */
     bool touch_sound;        /* a click on each touch */
     meshcore_layout_t layout; /* CORE5 keyboard and Bluetooth keyboards */
-    meshcore_language_t language;
+    char language[MESHCORE_PREFS_LANGUAGE_SIZE]; /* "en" built in, else a pack of the card; used at start */
     bool clock_24h;
     unsigned int timezone;   /* index in meshcore_prefs_timezone() */
     bool time_auto;          /* time from the network (NTP) or the mesh */
@@ -93,9 +93,8 @@ typedef struct {
 } meshcore_timezone_t;
 size_t meshcore_prefs_timezone_count(void);
 const meshcore_timezone_t *meshcore_prefs_timezone(size_t index);
-/* "AZERTY", "QWERTY", "QWERTZ"; "Français", "English"; "Violet", "Vision nocturne". */
+/* "AZERTY", "QWERTY", "QWERTZ"; "Violet", "Night vision" (translated). */
 const char *meshcore_prefs_layout_name(meshcore_layout_t layout);
-const char *meshcore_prefs_language_name(meshcore_language_t language);
 const char *meshcore_prefs_theme_name(meshcore_theme_t theme);
 
 /* "theme=violet\n..." into out; the length, or 0 when it does not fit. */

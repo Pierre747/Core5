@@ -1,4 +1,5 @@
 #include "meshcore_http.h"
+#include "meshcore_i18n.h"
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -239,15 +240,15 @@ meshcore_key_answer_t meshcore_http_key_answer(meshcore_http_verdict_t v)
 
 void meshcore_http_describe(const meshcore_http_response_t *r, char *out, size_t size)
 {
-    static const char *const texts[] = {"", "Serveur introuvable (DNS)", "Connexion refusée ou impossible",
-                                        "TLS : certificat ou chiffrement refusé", "Délai dépassé",
-                                        "Réponse illisible", "Réponse trop grande", "Annulé"};
+    static const char *const texts[] = {"", N_("Server not found (DNS)"), N_("Connection refused or impossible"),
+                                        N_("TLS: certificate or encryption refused"), N_("Timed out"),
+                                        N_("Unreadable answer"), N_("Answer too large"), N_("Canceled")};
     if (out == NULL || size == 0)
         return;
     if (r == NULL)
         snprintf(out, size, "—");
     else if (r->outcome != MESHCORE_HTTP_DONE && (unsigned int)r->outcome < sizeof(texts) / sizeof(texts[0]))
-        snprintf(out, size, "%s", texts[r->outcome]);
+        snprintf(out, size, "%s", _(texts[r->outcome]));
     else
         snprintf(out, size, "HTTP %d", r->status);
 }

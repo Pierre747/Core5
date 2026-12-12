@@ -34,7 +34,19 @@
 /* Microsd root (copied, NULL none): prefs read from core5/config/prefs.txt
  * now and written there at each change. */
 void meshcore_device_set_storage(const char *root);
-const char *meshcore_device_storage(void); /* "" none */
+const char *meshcore_device_storage(void);
+/* The language of the settings (0.9.9), once, after set_storage and before
+ * any screen is built: English, or the pack core5/lang/<code>.lang of the
+ * card (English if it is missing or unreadable). Texts already handed out
+ * by _() die with a new pack: never call it once screens exist. True when
+ * the language asked for is in use. */
+bool meshcore_device_apply_language(void);
+/* Restart of the program (0.9.9: a new language): the Tab5 sets it
+ * (esp_restart); without a hook (simulator, tests) there is none. */
+void meshcore_device_set_restart_hook(void (*hook)(void));
+bool meshcore_device_can_restart(void);
+/* Settings already saved: calls the hook; false without one. */
+bool meshcore_device_restart(void); /* "" none */
 const meshcore_prefs_t *meshcore_device_prefs(void);
 /* Sanitized, applied, saved. */
 void meshcore_device_set_prefs(const meshcore_prefs_t *prefs);

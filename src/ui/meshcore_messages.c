@@ -1,4 +1,5 @@
 #include "meshcore_messages.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_channel_sheet.h"
 #include "meshcore_home.h"
@@ -6,6 +7,7 @@
 #include "meshcore_keyboard.h"
 #include "meshcore_share.h"
 #include "meshcore_scanner.h"
+#include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
@@ -130,10 +132,13 @@ static void message_time(const meshcore_model_t *m, const meshcore_message_t *ms
     uint32_t now = 0, days = 0;
     if (meshcore_model_message_clock(m, msg, &hour, &minute, &days)) {
         if (days > 1)
-            snprintf(out, MESHCORE_HOME_TEXT_SIZE, "il y a %u j", (unsigned int)(days > 999U ? 999U : days));
+            snprintf(out, MESHCORE_HOME_TEXT_SIZE, _("%u d ago"), (unsigned int)(days > 999U ? 999U : days));
         else
-            snprintf(out, MESHCORE_HOME_TEXT_SIZE, "%s%02u:%02u", days == 1 ? "hier " : "", (unsigned int)hour,
-                     (unsigned int)minute);
+        {
+            char hm[12];
+            meshcore_statusbar_hm_text(hour, minute, hm, sizeof(hm)); /* 12 or 24 h, as the clock */
+            snprintf(out, MESHCORE_HOME_TEXT_SIZE, "%s%s", days == 1 ? _("yesterday ") : "", hm);
+        }
     }
     else if (meshcore_model_now(m, &now))
         meshcore_home_format_age((int32_t)(now - msg->time_ms) < 0 ? 0U : now - msg->time_ms, out);
@@ -151,38 +156,45 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
     char when[MESHCORE_HOME_TEXT_SIZE], tries[24] = "";
     message_time(m, msg, when);
     if (msg->status != MESHCORE_MESSAGE_RECEIVED && msg->attempts > 1)
-        snprintf(tries, sizeof(tries), " • %u essais", (unsigned int)msg->attempts);
+        snprintf(tries, sizeof(tries), _(" • %u tries"), (unsigned int)msg->attempts);
     switch (msg->status) {
     case MESHCORE_MESSAGE_RECEIVED:
         if (!msg->has_hops)
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s", when);
         else if (msg->hops == 0)
-            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • direct", when);
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • direct"), when);
         else
-            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • %u saut%s", when, (unsigned int)msg->hops,
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • %u hop%s"), when, (unsigned int)msg->hops,
                      msg->hops > 1 ? "s" : "");
         break;
     case MESHCORE_MESSAGE_PENDING:
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • envoi…%s", when, tries);
+        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • sending…%s"), when, tries);
         break;
     case MESHCORE_MESSAGE_DELIVERED: /* two ticks: the recipient acknowledged */
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • reçu " TICK TICK "%s", when, tries);
+        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • received "
+                                                       TICK
+                                                       TICK
+                                                       "%s"), when, tries);
         break;
     case MESHCORE_MESSAGE_SENT: /* one tick: left the radio */
         if (msg->unrelayed) /* channel: no repeater passed it on */
-            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • aucun relais entendu%s • appui long pour renvoyer", when,
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • no relay heard%s • long press to resend"), when,
                      tries);
         else if (msg->relays > 0)
-            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • diffusé " TICK " • relayé %u fois%s", when,
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • broadcast "
+                                                           TICK
+                                                           " • relayed %u times%s"), when,
                      (unsigned int)msg->relays, tries);
         else
-            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • %s " TICK "%s", when,
-                     c->type == MESHCORE_CONVERSATION_DIRECT ? "envoyé"
-                     : c->type == MESHCORE_CONVERSATION_ROOM ? "envoyé au salon" : "diffusé",
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • %s "
+                                                           TICK
+                                                           "%s"), when,
+                     c->type == MESHCORE_CONVERSATION_DIRECT ? _("sent")
+                     : c->type == MESHCORE_CONVERSATION_ROOM ? _("sent to the room") : _("broadcast"),
                      tries);
         break;
     case MESHCORE_MESSAGE_FAILED:
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, "%s • non reçu%s • appui long pour renvoyer", when, tries);
+        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received%s • long press to resend"), when, tries);
         break;
     }
 }
@@ -219,13 +231,13 @@ static size_t sorted(const messages_t *s, size_t order[MESHCORE_MODEL_MAX_CONVER
 static void preview_text(const meshcore_conversation_t *c, const meshcore_message_t *last, char *out, size_t size)
 {
     if (last == NULL)
-        snprintf(out, size, "Aucun message");
+        snprintf(out, size, "%s", _("No messages"));
     else if (last->status != MESHCORE_MESSAGE_RECEIVED)
-        snprintf(out, size, "Vous : %s", last->text);
+        snprintf(out, size, _("You: %s"), last->text);
     else if (c->type == MESHCORE_CONVERSATION_DIRECT)
         snprintf(out, size, "%s", last->text);
     else
-        snprintf(out, size, "%s : %s", last->sender, last->text);
+        snprintf(out, size, _("%s: %s"), last->sender, last->text);
 }
 
 static bool add_row(messages_t *s, size_t index, const char *when)
@@ -345,12 +357,12 @@ static void build_list(messages_t *s, bool force)
             LV_LOG_ERROR("Cannot build the conversation list");
             break;
         }
-    static const char *const notes[] = {"Canaux : diffusion sans accusé de réception",
-                                        "Messages directs : accusé de réception à la livraison",
-                                        "Salons : le serveur garde l’historique"};
+    static const char *const notes[] = {N_("Channels: broadcast without delivery receipt"),
+                                        N_("Direct messages: receipt on delivery"),
+                                        N_("Rooms: the server keeps the history")};
     char note[128];
-    snprintf(note, sizeof(note), "%s%s%s", n == 0 ? "Aucune conversation • " : "", notes[s->filter],
-             simulated ? " • données fictives" : "");
+    snprintf(note, sizeof(note), "%s%s%s", n == 0 ? _("No conversations • ") : "", _(notes[s->filter]),
+             simulated ? _(" • made-up data") : "");
     lv_obj_t *label = text(s->list, note, meshcore_typography_mono(), n == 0 ? 0x9D96B3 : 0x6F6585);
     if (label != NULL) {
         lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
@@ -380,19 +392,25 @@ static void close_row_menu(messages_t *s)
 /* Deleting the conversation itself, per type (see meshcore_model_request_remove). */
 static const char *remove_label(meshcore_conversation_type_t type)
 {
-    return type == MESHCORE_CONVERSATION_CHANNEL  ? LV_SYMBOL_CLOSE "  Supprimer le canal"
-           : type == MESHCORE_CONVERSATION_ROOM ? LV_SYMBOL_CLOSE "  Retirer la room"
-                                                : LV_SYMBOL_CLOSE "  Retirer le contact";
+    return type == MESHCORE_CONVERSATION_CHANNEL  ? _(""
+                                                      LV_SYMBOL_CLOSE
+                                                      "  Delete the channel")
+           : type == MESHCORE_CONVERSATION_ROOM ? _(""
+                                                    LV_SYMBOL_CLOSE
+                                                    "  Remove the room")
+                                                : _(""
+                                                    LV_SYMBOL_CLOSE
+                                                    "  Remove the contact");
 }
 
 static void local_only(const meshcore_conversation_t *c, char *out, size_t size)
 {
     if (c->type == MESHCORE_CONVERSATION_DIRECT)
-        snprintf(out, size, "Sur cet appareil uniquement : %s garde ses messages.", c->name);
+        snprintf(out, size, _("On this device only: %s keeps their messages."), c->name);
     else if (c->type == MESHCORE_CONVERSATION_ROOM)
-        snprintf(out, size, "Sur cet appareil uniquement : le serveur du salon garde son historique.");
+        snprintf(out, size, "%s", _("On this device only: the room server keeps its history."));
     else
-        snprintf(out, size, "Sur cet appareil uniquement : les autres membres gardent leurs messages.");
+        snprintf(out, size, "%s", _("On this device only: the other members keep their messages."));
 }
 
 /* Places the sheet inside the body: next to the row, or centered. */
@@ -454,29 +472,35 @@ static void show_confirm(messages_t *s, bool remove)
     s->removing = remove;
     if (remove) {
         bool channel = c->type == MESHCORE_CONVERSATION_CHANNEL;
-        lv_label_set_text(s->confirm_title, channel ? "Supprimer le canal ?"
-                                            : c->type == MESHCORE_CONVERSATION_ROOM ? "Retirer la room ?"
-                                                                                    : "Retirer le contact ?");
-        lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), channel ? LV_SYMBOL_CLOSE "  Supprimer"
-                                                                          : LV_SYMBOL_CLOSE "  Retirer");
+        lv_label_set_text(s->confirm_title, channel ? _("Delete the channel?")
+                                            : c->type == MESHCORE_CONVERSATION_ROOM ? _("Remove the room?")
+                                                                                    : _("Remove the contact?"));
+        lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), channel ? _(""
+                                                                              LV_SYMBOL_CLOSE
+                                                                              "  Delete")
+                                                                          : _(""
+                                                                              LV_SYMBOL_CLOSE
+                                                                              "  Remove"));
         if (channel)
             snprintf(text, sizeof(text),
-                     "« %s » quitte le module radio avec son historique. Pour revenir : son nom et sa clé, ou "
-                     "son QR.",
+                     _("“%s” leaves the radio module with its history. To come back: its name and key, or its QR code."),
                      c->name);
         else
             snprintf(text, sizeof(text),
-                     "« %s » quitte les contacts du module radio, avec la conversation. Une nouvelle annonce peut "
-                     "le faire revenir.",
+                     _("“%s” leaves the contacts of the radio module, with the conversation. A new advert can bring it "
+                       "back."),
                      c->name);
     } else if (c->count == 0)
-        snprintf(text, sizeof(text), "« %s » ne contient aucun message.\n%s", c->name, hint);
+        snprintf(text, sizeof(text), _("“%s” holds no messages.\n%s"), c->name, hint);
     else
-        snprintf(text, sizeof(text), "« %s » : %u message%s effacé%s de cet appareil.\n%s", c->name,
-                 (unsigned int)c->count, c->count > 1 ? "s" : "", c->count > 1 ? "s" : "", hint);
+        snprintf(text, sizeof(text), c->count > 1 ? _("“%s”: %u messages erased from this device.\n%s")
+                                                   : _("“%s”: %u message erased from this device.\n%s"),
+                 c->name, (unsigned int)c->count, hint);
     if (!remove) {
-        lv_label_set_text(s->confirm_title, "Supprimer l’historique ?");
-        lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), LV_SYMBOL_TRASH "  Effacer");
+        lv_label_set_text(s->confirm_title, _("Delete the history?"));
+        lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), _(""
+                                                                    LV_SYMBOL_TRASH
+                                                                    "  Erase"));
     }
     lv_label_set_text(s->confirm_text, text);
     if (s->menu_row != NULL)
@@ -515,19 +539,19 @@ static void share_channel(messages_t *s, size_t index)
     }
     grouped[k] = '\0';
     char detail[MESHCORE_MODEL_NAME_SIZE + 64];
-    snprintf(detail, sizeof(detail), "%s\nClé :\n%s", c->name, grouped);
-    const char *hint = "Qui scanne ce code lit le canal : montre-le seulement aux membres.";
+    snprintf(detail, sizeof(detail), _("%s\nKey:\n%s"), c->name, grouped);
+    const char *hint = _("Whoever scans this code reads the channel: show it to members only.");
     switch (meshcore_channel_kind(c->name, c->secret)) {
     case MESHCORE_CHANNEL_PUBLIC:
-        hint = "Le canal ouvert à tous, déjà présent sur la plupart des appareils.";
+        hint = _("The channel open to all, already on most devices.");
         break;
     case MESHCORE_CHANNEL_HASHTAG:
-        hint = "Clé tirée du nom : toute personne qui connaît le nom peut lire ce canal.";
+        hint = _("Key made from the name: anyone who knows the name can read this channel.");
         break;
     case MESHCORE_CHANNEL_PRIVATE:
         break;
     }
-    meshcore_share_show(s->share, "PARTAGER LE CANAL", url, detail, hint);
+    meshcore_share_show(s->share, _("SHARE THE CHANNEL"), url, detail, hint);
 }
 
 static void close_menu(messages_t *s);
@@ -655,9 +679,11 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     bool unrelayed = msg->unrelayed && msg->status == MESHCORE_MESSAGE_SENT;
     lv_obj_set_hidden(s->menu_resend, !(failed || unrelayed));
     lv_obj_set_hidden(s->menu_hint, !(failed || unrelayed));
-    lv_label_set_text(s->menu_hint, unrelayed ? "Aucun répéteur n’a relayé ce message."
-                                              : "Aucun accusé de réception du destinataire.");
-    lv_label_set_text(lv_obj_get_child(s->menu_delete, 0), LV_SYMBOL_TRASH "  Supprimer");
+    lv_label_set_text(s->menu_hint, unrelayed ? _("No repeater relayed this message.")
+                                              : _("No delivery receipt from the recipient."));
+    lv_label_set_text(lv_obj_get_child(s->menu_delete, 0), _(""
+                                                             LV_SYMBOL_TRASH
+                                                             "  Delete"));
     s->menu_id = id;
     s->menu_bubble = bubble;
     lv_obj_set_style_border_width(bubble, 2, 0);
@@ -774,7 +800,7 @@ static void build_history(messages_t *s, bool force)
         }
     }
     if (c->count == 0) {
-        lv_obj_t *empty = text(s->history, "AUCUN MESSAGE", meshcore_typography_mono(), 0x7D7394);
+        lv_obj_t *empty = text(s->history, _("NO MESSAGES"), meshcore_typography_mono(), 0x7D7394);
         if (empty != NULL)
             lv_obj_set_align(empty, LV_ALIGN_CENTER);
     }
@@ -793,16 +819,16 @@ static void head_texts(messages_t *s)
         return;
     char meta[96];
     if (c->type == MESHCORE_CONVERSATION_CHANNEL) {
-        snprintf(meta, sizeof(meta), "%s • CLÉ PARTAGÉE • SANS ACCUSÉ", c->channel == 0 ? "CANAL PUBLIC" : "CANAL PRIVÉ");
+        snprintf(meta, sizeof(meta), _("%s • SHARED KEY • NO RECEIPT"), c->channel == 0 ? _("PUBLIC CHANNEL") : _("PRIVATE CHANNEL"));
     } else if (c->type == MESHCORE_CONVERSATION_ROOM) {
-        snprintf(meta, sizeof(meta), "SALON • HISTORIQUE CONSERVÉ PAR LE SERVEUR");
+        snprintf(meta, sizeof(meta), "%s", _("ROOM • HISTORY KEPT BY THE SERVER"));
     } else {
         const meshcore_node_t *node = meshcore_model_find_node(s->model, c->key);
         if (node != NULL && node->has_signal)
-            snprintf(meta, sizeof(meta), "MESSAGE DIRECT • %d dBm • %d.%d dB", (int)node->rssi_dbm,
+            snprintf(meta, sizeof(meta), _("DIRECT MESSAGE • %d dBm • %d.%d dB"), (int)node->rssi_dbm,
                      node->snr_tenth_db / 10, (node->snr_tenth_db < 0 ? -node->snr_tenth_db : node->snr_tenth_db) % 10);
         else
-            snprintf(meta, sizeof(meta), "MESSAGE DIRECT • ACCUSÉ DE RÉCEPTION");
+            snprintf(meta, sizeof(meta), "%s", _("DIRECT MESSAGE • DELIVERY RECEIPT"));
     }
     if (strcmp(lv_label_get_text(s->name), c->name) != 0)
         lv_label_set_text(s->name, c->name);
@@ -839,7 +865,7 @@ static void apply_login(messages_t *s)
         meshcore_action_state_t st = meshcore_model_login_state(s->model);
         if (st == MESHCORE_ACTION_FAILED || (st == MESHCORE_ACTION_IDLE && login)) {
             s->logging = false;
-            set_login_note(s, "Connexion refusée : mot de passe incorrect ou salon injoignable.", true);
+            set_login_note(s, _("Login refused: wrong password or room out of reach."), true);
             lv_textarea_set_text(s->input, "");
         } else if (st == MESHCORE_ACTION_IDLE) {
             s->logging = false;
@@ -849,12 +875,12 @@ static void apply_login(messages_t *s)
         s->login = login;
         lv_textarea_set_text(s->input, "");
         meshcore_field_set_sensitive(s->input, login);
-        lv_textarea_set_placeholder_text(s->input, login ? "Mot de passe (vide : accès invité)" : "Écrire un message…");
-        lv_label_set_text(lv_obj_get_child(s->send, 0), login ? "CONNEXION" : "ENVOYER");
+        lv_textarea_set_placeholder_text(s->input, login ? _("Password (empty: guest access)") : _("Write a message…"));
+        lv_label_set_text(lv_obj_get_child(s->send, 0), login ? _("LOG IN") : _("SEND"));
         s->limit = login ? MESHCORE_MODEL_PASSWORD_SIZE - 1U : meshcore_model_text_limit(s->model, s->conversation);
         if (login)
-            set_login_note(s, "Ce salon demande une connexion pour lire et écrire. Saisis son mot de passe, ou "
-                              "laisse vide pour l’accès invité.",
+            set_login_note(s, _("This room asks for a login to read and write. Enter its password, or leave it empty for guest "
+                                "access."),
                            false);
     }
     lv_obj_set_hidden(s->login_note, !login);
@@ -869,7 +895,7 @@ static void send_now(messages_t *s)
     if (s->login) { /* the password as typed, spaces included */
         if (!s->logging && meshcore_model_request_login(s->model, s->conversation, lv_textarea_get_text(s->input))) {
             s->logging = true;
-            set_login_note(s, "Connexion au salon…", false);
+            set_login_note(s, _("Logging in to the room…"), false);
             update_counter(s);
         }
         return;
@@ -935,7 +961,9 @@ static void delete_clicked(lv_event_t *e)
     if (!s->delete_armed || lv_tick_elaps(s->delete_at) > DELETE_CONFIRM_MS) {
         s->delete_armed = true;
         s->delete_at = lv_tick_get();
-        lv_label_set_text(lv_obj_get_child(s->menu_delete, 0), LV_SYMBOL_TRASH "  Confirmer");
+        lv_label_set_text(lv_obj_get_child(s->menu_delete, 0), _(""
+                                                                 LV_SYMBOL_TRASH
+                                                                 "  Confirm"));
         return;
     }
     close_menu(s);
@@ -1103,7 +1131,9 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_border_side(head, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_set_style_border_width(head, 1, 0);
     lv_obj_set_style_border_color(head, lv_color_hex(0x2F2540), 0);
-    lv_obj_t *back = button(head, LV_SYMBOL_LEFT "  Retour", 0xE0CDFC, 0x1B1426, 0x514269);
+    lv_obj_t *back = button(head, _(""
+                                    LV_SYMBOL_LEFT
+                                    "  Back"), 0xE0CDFC, 0x1B1426, 0x514269);
     lv_obj_t *titles = box(head, false);
     if (back == NULL || titles == NULL || lv_obj_add_event_cb(back, back_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
@@ -1132,7 +1162,7 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_hidden(s->login_note, true);
     /* Channel conversations: its QR code, one touch away (the pictogram
      * alone in compact). */
-    s->chat_share = button(head, c ? "" : "PARTAGER", 0xE0CDFC, 0x1B1426, 0x6F55A0);
+    s->chat_share = button(head, c ? "" : _("SHARE"), 0xE0CDFC, 0x1B1426, 0x6F55A0);
     if (s->chat_share == NULL || lv_obj_add_event_cb(s->chat_share, chat_share_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->chat_share, draw_qr_icon, LV_EVENT_DRAW_MAIN_END, s) == NULL)
         return false;
@@ -1174,7 +1204,7 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     if (s->input == NULL)
         return false;
     lv_textarea_set_one_line(s->input, true);
-    lv_textarea_set_placeholder_text(s->input, "Écrire un message…");
+    lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
     lv_obj_set_height(s->input, c ? 34 : 48);
     lv_obj_set_flex_grow(s->input, 1);
     lv_obj_set_scroll_on_focus(s->input, false);
@@ -1193,7 +1223,7 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     if (!meshcore_field_setup(s->input, false)) /* a room password turns it sensitive */
         return false;
     s->count = text(composer, "0/0", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x7F7598);
-    s->send = button(composer, "ENVOYER", 0xFFFFFF, 0x5B31A8, 0x9A6BE8);
+    s->send = button(composer, _("SEND"), 0xFFFFFF, 0x5B31A8, 0x9A6BE8);
     if (s->count == NULL || s->send == NULL)
         return false;
     lv_obj_set_size(s->send, LV_SIZE_CONTENT, c ? 34 : 48);
@@ -1234,9 +1264,13 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     meshcore_ui_shadow(s->menu, 24, 0);
     lv_obj_set_style_shadow_color(s->menu, lv_color_hex(0x000000), 0);
     lv_obj_set_style_shadow_opa(s->menu, 150, 0);
-    lv_obj_t *resend = button(s->menu, LV_SYMBOL_REFRESH "  Renvoyer", 0xFFC3CB, 0x120C1E, 0);
-    lv_obj_t *hint = text(s->menu, "Aucun accusé de réception du destinataire.", meshcore_typography_mono(), 0x7F7598);
-    lv_obj_t *erase = button(s->menu, LV_SYMBOL_TRASH "  Supprimer", 0xECE4FB, 0x120C1E, 0);
+    lv_obj_t *resend = button(s->menu, _(""
+                                         LV_SYMBOL_REFRESH
+                                         "  Resend"), 0xFFC3CB, 0x120C1E, 0);
+    lv_obj_t *hint = text(s->menu, _("No delivery receipt from the recipient."), meshcore_typography_mono(), 0x7F7598);
+    lv_obj_t *erase = button(s->menu, _(""
+                                        LV_SYMBOL_TRASH
+                                        "  Delete"), 0xECE4FB, 0x120C1E, 0);
     if (resend == NULL || hint == NULL || erase == NULL ||
         lv_obj_add_event_cb(resend, resend_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(erase, delete_clicked, LV_EVENT_CLICKED, s) == NULL)
@@ -1298,7 +1332,9 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
         return false;
     lv_obj_set_size(s->sheet_menu, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     column(s->sheet_menu, 4);
-    s->share_item = button(s->sheet_menu, LV_SYMBOL_EYE_OPEN "  Partager le canal (QR)", 0xE0CDFC, 0x120C1E, 0);
+    s->share_item = button(s->sheet_menu, _(""
+                                            LV_SYMBOL_EYE_OPEN
+                                            "  Share the channel (QR)"), 0xE0CDFC, 0x120C1E, 0);
     if (s->share_item == NULL || lv_obj_add_event_cb(s->share_item, share_asked, LV_EVENT_CLICKED, s) == NULL)
         return false;
     lv_obj_set_size(s->share_item, menu_width, c ? 40 : 52);
@@ -1306,7 +1342,9 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
     lv_obj_set_style_bg_color(s->share_item, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
     lv_obj_set_align(lv_obj_get_child(s->share_item, 0), LV_ALIGN_LEFT_MID);
     lv_obj_set_x(lv_obj_get_child(s->share_item, 0), 14);
-    lv_obj_t *clear = button(s->sheet_menu, LV_SYMBOL_TRASH "  Supprimer l’historique", 0xFF9AA6, 0x120C1E, 0);
+    lv_obj_t *clear = button(s->sheet_menu, _(""
+                                              LV_SYMBOL_TRASH
+                                              "  Delete the history"), 0xFF9AA6, 0x120C1E, 0);
     s->sheet_hint = text(s->sheet_menu, "", meshcore_typography_mono(), 0x7F7598);
     if (clear == NULL || s->sheet_hint == NULL || lv_obj_add_event_cb(clear, clear_asked, LV_EVENT_CLICKED, s) == NULL)
         return false;
@@ -1338,7 +1376,7 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
     column(s->sheet_confirm, c ? 6 : 12);
     lv_obj_set_style_pad_all(s->sheet_confirm, c ? 6 : 14, 0);
     lv_obj_set_hidden(s->sheet_confirm, true);
-    lv_obj_t *title = text(s->sheet_confirm, "Supprimer l’historique ?", meshcore_typography_navigation(c ? 320 : 1280),
+    lv_obj_t *title = text(s->sheet_confirm, _("Delete the history?"), meshcore_typography_navigation(c ? 320 : 1280),
                            0xF3EFFF);
     s->confirm_title = title;
     s->confirm_text = text(s->sheet_confirm, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xB4A7C8);
@@ -1353,8 +1391,10 @@ static bool build_sheet(messages_t *s, lv_obj_t *body)
     lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(actions, 10, 0);
     lv_obj_set_style_pad_top(actions, 4, 0);
-    lv_obj_t *cancel = button(actions, "Annuler", 0xE0CDFC, 0x1B1426, 0x514269);
-    lv_obj_t *erase = button(actions, LV_SYMBOL_TRASH "  Effacer", 0xFFC3CB, 0x5A1E2C, 0xFF9AA6);
+    lv_obj_t *cancel = button(actions, _("Cancel"), 0xE0CDFC, 0x1B1426, 0x514269);
+    lv_obj_t *erase = button(actions, _(""
+                                        LV_SYMBOL_TRASH
+                                        "  Erase"), 0xFFC3CB, 0x5A1E2C, 0xFF9AA6);
     s->confirm_action = erase;
     if (cancel == NULL || erase == NULL || lv_obj_add_event_cb(cancel, sheet_cancel, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(erase, erase_confirmed, LV_EVENT_CLICKED, s) == NULL)
@@ -1412,8 +1452,8 @@ lv_obj_t *meshcore_messages_create(lv_obj_t *workspace)
         goto fail;
     /* Header: mark everything read, add a channel; then their overlays. */
     lv_obj_t *header = meshcore_workspace_header(workspace);
-    s->read_all = header ? header_button(s, header, LV_SYMBOL_OK, "TOUT LU", false) : NULL;
-    s->add_channel = header ? header_button(s, header, LV_SYMBOL_PLUS, "CANAL", true) : NULL;
+    s->read_all = header ? header_button(s, header, LV_SYMBOL_OK, _("ALL READ"), false) : NULL;
+    s->add_channel = header ? header_button(s, header, LV_SYMBOL_PLUS, _("CHANNEL"), true) : NULL;
     s->channels = meshcore_channel_sheet_create(workspace, s->compact, channel_added, s);
     s->share = meshcore_share_create(workspace, s->compact);
     s->scanner = meshcore_scanner_create(workspace, s->compact);
@@ -1523,8 +1563,8 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
     s->limit = meshcore_model_text_limit(s->model, conversation);
     s->login = s->logging = false;
     meshcore_field_set_sensitive(s->input, false);
-    lv_textarea_set_placeholder_text(s->input, "Écrire un message…");
-    lv_label_set_text(lv_obj_get_child(s->send, 0), "ENVOYER");
+    lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
+    lv_label_set_text(lv_obj_get_child(s->send, 0), _("SEND"));
     apply_login(s); /* a room not logged in asks its password first */
     head_texts(s);
     meshcore_workspace_set_staged(s->workspace, true);

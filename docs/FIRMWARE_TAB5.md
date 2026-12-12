@@ -276,6 +276,45 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.9 (première version livrable : anglais américain)
+
+- **L’interface est en anglais américain**, écrite dans le code
+  (`_("…")`, `src/app/meshcore_i18n.h`). Les réglages d’usine suivent :
+  clavier **QWERTY**, horloge **12 h** (AM/PM), y compris les heures des
+  messages, de Ne pas déranger et de « Heure ». Un `prefs.txt` existant
+  garde ses choix (AZERTY, 24 h…).
+- **Langues en packs sur la microSD** : `core5/lang/<code>.lang`, lu au
+  démarrage avant les écrans. Options › Clavier et langue › Langue :
+  English (intégré), puis les packs de la carte, puis « GET Français » /
+  « GET Español » qui téléchargent `lang/<code>.lang` du dépôt
+  (`raw.githubusercontent.com/Pierre747/Core5/refs/heads/dev/core5/…`). Un
+  pack est vérifié en entier avant d’être écrit (en-tête, UTF-8, mêmes
+  conversions printf dans le même ordre, `%n` refusé) : un fichier d’une
+  autre langue ou abîmé n’arrive jamais sur la carte. Le choix s’applique
+  après un redémarrage (bouton REDÉMARRER sur la Tab5). Les packs sont
+  aussi dans le paquet de flash, dossier `lang/` : les copier dans
+  `core5/lang/` de la carte marche hors ligne.
+- **Ancien réglage `language=fr`** : il reste ; sans `core5/lang/fr.lang`
+  sur la carte, la Tab5 démarre en anglais (journal : `language: fr pack
+  missing or unreadable, English used`).
+- **Format d’un pack** (`lang/fr.lang`, `lang/es.lang`) : lignes `@code`,
+  `@name`, `@decimal`, `@date` (jetons `{weekday} {month} {day} {dd} {mm}
+  {year}`), puis des paires `msgid "anglais"` / `msgstr "traduction"`
+  (échappements C). Les packs sont produits depuis les tables de
+  traduction ; une paire refusée laisse le texte anglais.
+- **Polices** : ñ Ñ ¿ ¡ viennent d’un supplément (`tools/fonts/supplement.py`,
+  FreeType comme lv_font_conv, `--verify` compare 704 glyphes : 690
+  identiques), chaîné après chaque police texte par
+  `meshcore_typography.c`. Les polices générées ne changent pas.
+- **Fichiers** : les sauvegardes s’appellent `core5-backup-NNN.txt` et les
+  journaux `core5-log-NNN.txt` ; les anciennes `core5-sauvegarde-NNN.txt`
+  sont toujours lues (même numérotation). Le journal série et les traces
+  de la carte sont en anglais.
+- **Tests** : les anciens tests lisent l’interface en français (pack chargé
+  avant `main`, `tests/support/meshcore_test_french.c`) ;
+  `test_meshcore_english` parcourt chaque onglet et chaque page d’Options à
+  1280 × 720 et 320 × 480 sans pack : aucun texte français.
+
 ## Depuis la 0.9.8
 
 - **Ne pas déranger programmé** : Options › Notifications › « Programmé

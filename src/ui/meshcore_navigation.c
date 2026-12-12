@@ -1,4 +1,5 @@
 #include "meshcore_navigation.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_chrome.h"
 #include "meshcore_home.h"
 #include "meshcore_map.h"
@@ -32,7 +33,7 @@ typedef struct {
     lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
     meshcore_mesh_auto_t mesh_auto;
 } navigation_t;
-static const char *const names[] = {"Accueil", "Messages", "Contacts", "Carte", "Options"};
+static const char *const names[] = {N_("Home"), N_("Messages"), N_("Contacts"), N_("Map"), N_("Options")};
 static void bubble_presses(lv_obj_t *object)
 {
     lv_obj_set_event_bubble(object, true);
@@ -464,7 +465,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     if (lv_obj_add_event_cb(content, content_event, LV_EVENT_ALL, nav) == NULL)
         goto fail;
     for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
-        lv_obj_t *page = lv_tabview_add_tab(nav, names[i]);
+        lv_obj_t *page = lv_tabview_add_tab(nav, _(names[i]));
         if (!page)
             goto fail;
         surface(page);
@@ -496,7 +497,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
                 meshcore_contacts_set_open(s->contacts, open_from_contacts, nav);
             } else {
                 lv_obj_t *label =
-                    meshcore_ui_label(body, "Espace réservé", meshcore_typography_section(), 0xB7A3CF);
+                    meshcore_ui_label(body, _("Placeholder"), meshcore_typography_section(), 0xB7A3CF);
                 if (!label)
                     goto fail;
                 lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);

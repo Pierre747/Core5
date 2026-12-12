@@ -427,13 +427,14 @@ int main(void)
     __atomic_store_n(&serve, SERVE_TILE, __ATOMIC_SEQ_CST);
 
     /* Diagnostics: every step told, never a key. */
-    CHECK(traced("fond : Geoapify Dark Matter violet") || traced("geoapify/dark-matter-purple-roads"));
-    CHECK(traced("→ requête n°") && traced("← réponse n°") && traced("HTTP 200"));
-    CHECK(traced("type « image/png »") && traced("PNG 256×256 RVB 8 bits") && traced("PNG 256×256 palette 8 bits"));
-    CHECK(traced("décodée 256×256") && traced("gardée en mémoire") && traced("pas écrite sur la microSD (pas de microSD)"));
-    CHECK(traced("prête pour le rendu (mémoire (téléchargée))") && traced("reçue : redessin demandé"));
-    CHECK(traced("affichées (mémoire") && traced("centre 48.8566 2.3522, Z12"));
-    CHECK(traced("HTTP 503") && traced("décodage impossible"));
+    /* The trace is in English (0.9.9), like the serial log. */
+    CHECK(traced("basemap: Geoapify Dark Matter violet") || traced("geoapify/dark-matter-purple-roads"));
+    CHECK(traced("→ request #") && traced("← answer #") && traced("HTTP 200"));
+    CHECK(traced("type “image/png”") && traced("PNG 256×256 RGB 8 bits") && traced("PNG 256×256 palette 8 bits"));
+    CHECK(traced("decoded 256×256") && traced("kept in memory") && traced("not written to the microSD (no microSD)"));
+    CHECK(traced("ready to render (memory (downloaded))") && traced("received: redraw asked"));
+    CHECK(traced("shown (memory") && traced("center 48.8566 2.3522, Z12"));
+    CHECK(traced("HTTP 503") && traced("cannot decode"));
     pthread_mutex_lock(&lines_lock);
     CHECK(strstr(lines, GEO_KEY) == NULL && strstr(lines, CARTO_KEY) == NULL && strstr(lines, "6dc7fb95") == NULL &&
           strstr(lines, "carto-key") == NULL && strstr(lines, "apiKey=") == NULL && strstr(lines, "key=") == NULL);

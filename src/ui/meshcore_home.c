@@ -1,4 +1,5 @@
 #include "meshcore_home.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_radar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
@@ -65,13 +66,13 @@ void meshcore_home_format_age(uint32_t age_ms, char out[MESHCORE_HOME_TEXT_SIZE]
 {
     uint32_t minutes = age_ms / 60000U;
     if (minutes == 0)
-        snprintf(out, MESHCORE_HOME_TEXT_SIZE, "à l'instant");
+        snprintf(out, MESHCORE_HOME_TEXT_SIZE, "%s", _("just now"));
     else if (minutes < 60U)
-        snprintf(out, MESHCORE_HOME_TEXT_SIZE, "il y a %lu min", (unsigned long)minutes);
+        snprintf(out, MESHCORE_HOME_TEXT_SIZE, _("%lu min ago"), (unsigned long)minutes);
     else if (minutes < 24U * 60U)
-        snprintf(out, MESHCORE_HOME_TEXT_SIZE, "il y a %lu h", (unsigned long)(minutes / 60U));
+        snprintf(out, MESHCORE_HOME_TEXT_SIZE, _("%lu h ago"), (unsigned long)(minutes / 60U));
     else
-        snprintf(out, MESHCORE_HOME_TEXT_SIZE, "il y a %lu j", (unsigned long)(minutes / (24U * 60U)));
+        snprintf(out, MESHCORE_HOME_TEXT_SIZE, _("%lu d ago"), (unsigned long)(minutes / (24U * 60U)));
 }
 
 void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE_HOME_TEXT_SIZE])
@@ -85,11 +86,11 @@ void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE
     size_t heard = meshcore_model_heard_within(m, 3600000U, now);
     size_t repeaters = meshcore_model_heard_type_within(m, MESHCORE_NODE_REPEATER, 3600000U, now);
     if (heard == 0)
-        snprintf(out[0], MESHCORE_HOME_TEXT_SIZE, "aucun");
+        snprintf(out[0], MESHCORE_HOME_TEXT_SIZE, "%s", _("none"));
     else if (repeaters == 0)
         snprintf(out[0], MESHCORE_HOME_TEXT_SIZE, "%u", (unsigned int)heard);
     else
-        snprintf(out[0], MESHCORE_HOME_TEXT_SIZE, "%u dont %u répéteur%s", (unsigned int)heard,
+        snprintf(out[0], MESHCORE_HOME_TEXT_SIZE, _("%u including %u repeater%s"), (unsigned int)heard,
                  (unsigned int)repeaters, repeaters > 1 ? "s" : "");
     /* Last packet received with signal data: RSSI, SNR and its age. */
     const meshcore_node_t *last = meshcore_model_last_signal(m);
@@ -108,16 +109,16 @@ void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE
     }
     unsigned int unread = meshcore_model_unread(m);
     if (unread == 0)
-        snprintf(out[2], MESHCORE_HOME_TEXT_SIZE, "aucun");
+        snprintf(out[2], MESHCORE_HOME_TEXT_SIZE, "%s", _("none"));
     else
         snprintf(out[2], MESHCORE_HOME_TEXT_SIZE, "%u", unread);
     uint32_t advert;
     meshcore_advert_scope_t scope;
     meshcore_action_state_t state = meshcore_model_advert_state(m);
     if (state == MESHCORE_ACTION_QUEUED || state == MESHCORE_ACTION_RUNNING) {
-        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "en cours…");
+        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "%s", _("running…"));
     } else if (state == MESHCORE_ACTION_FAILED) {
-        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "échec");
+        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "%s", _("failed"));
     } else if (meshcore_model_self_advert(m, &advert)) {
         /* Short age, as on the last signal row: room for the shortcut. */
         char age[MESHCORE_HOME_TEXT_SIZE];
@@ -129,14 +130,14 @@ void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE
         else if (minutes < 24U * 60U)
             snprintf(age, sizeof(age), "%lu h", (unsigned long)(minutes / 60U));
         else
-            snprintf(age, sizeof(age), "%lu j", (unsigned long)(minutes / (24U * 60U)));
+            snprintf(age, sizeof(age), _("%lu d"), (unsigned long)(minutes / (24U * 60U)));
         if (meshcore_model_self_advert_scope(m, &scope))
             snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "%.40s · %s", age,
-                     scope == MESHCORE_ADVERT_FLOOD ? "flood" : "0 saut");
+                     scope == MESHCORE_ADVERT_FLOOD ? "flood" : _("0 hop"));
         else
             snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "%s", age);
     } else {
-        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "jamais");
+        snprintf(out[3], MESHCORE_HOME_TEXT_SIZE, "%s", _("never"));
     }
 }
 
@@ -199,14 +200,14 @@ static void show_contacts(panel_t *p, const meshcore_model_t *m)
         LV_LOG_WARN("SITREP contacts refused");
 }
 
-/* "2,3 KM", "850 M", "23 KM". */
+/* "2.3 KM" (the decimal mark of the language), "850 M", "23 KM". */
 static void distance_text(double m, char *out, size_t size)
 {
     if (m < 1000.0)
         snprintf(out, size, "%ld M", lrint(m / 10.0) * 10L);
     else if (m < 10000.0) {
         long d = lrint(m / 100.0);
-        snprintf(out, size, "%ld,%ld KM", d / 10L, d % 10L);
+        snprintf(out, size, "%ld%c%ld KM", d / 10L, meshcore_i18n_decimal(), d % 10L);
     } else
         snprintf(out, size, "%ld KM", lrint(m / 1000.0));
 }
@@ -290,7 +291,7 @@ void meshcore_home_plot(const meshcore_model_t *m, const meshcore_map_position_t
         } else { /* on the edge, spread from the lower left */
             angle = 210.0 + 360.0 * (double)k++ / (double)unknown;
             frac = 1.0;
-            snprintf(pl->detail, sizeof(pl->detail), "%s", here ? "POS. INCONNUE" : "POSITION ?");
+            snprintf(pl->detail, sizeof(pl->detail), "%s", here ? _("POS. UNKNOWN") : _("POSITION ?"));
         }
         if (frac > 1.0)
             frac = 1.0;
@@ -301,11 +302,11 @@ void meshcore_home_plot(const meshcore_model_t *m, const meshcore_map_position_t
     }
     *count = n;
     if (n == 0)
-        snprintf(note, MESHCORE_RADAR_NOTE_SIZE, "AUCUN NŒUD ENTENDU");
+        snprintf(note, MESHCORE_RADAR_NOTE_SIZE, "%s", _("NO NODE HEARD"));
     else if (!here)
-        snprintf(note, MESHCORE_RADAR_NOTE_SIZE, "POSITION DE LA TAB5 INCONNUE (GPS OU FIXE)");
+        snprintf(note, MESHCORE_RADAR_NOTE_SIZE, "%s", _("TAB5 POSITION UNKNOWN (GPS OR FIXED)"));
     else if (unknown == n)
-        snprintf(note, MESHCORE_RADAR_NOTE_SIZE, "AUCUN NŒUD N'ANNONCE SA POSITION");
+        snprintf(note, MESHCORE_RADAR_NOTE_SIZE, "%s", _("NO NODE ADVERTISES ITS POSITION"));
 }
 
 static void plot_refresh(panel_t *p)
@@ -342,8 +343,12 @@ static void style_shortcut(panel_t *p, bool busy)
     lv_obj_set_style_border_color(p->advertise, lv_color_hex(busy ? 0xE2CCFF : 0x9A6BE8), 0);
     lv_obj_set_style_bg_color(p->advertise, lv_color_hex(busy ? 0x2C1A4C : 0x1B1230), 0);
     lv_label_set_text(lv_obj_get_child(p->advertise, 0), p->compact || p->narrow ? LV_SYMBOL_WIFI
-                                                         : busy      ? LV_SYMBOL_WIFI " EN COURS…"
-                                                                     : LV_SYMBOL_WIFI " ANNONCER");
+                                                         : busy      ? _(""
+                                                                         LV_SYMBOL_WIFI
+                                                                         " RUNNING…")
+                                                                     : _(""
+                                                                         LV_SYMBOL_WIFI
+                                                                         " ADVERTISE"));
 }
 
 /* Area the waves and pulses may cover around the button. */
@@ -605,7 +610,7 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
         lv_free(panel);
         goto fail;
     }
-    lv_obj_t *title = text(info, "RÉSEAU", 0xB7A3CF), *demo = text(info, "SIMULATION", 0x827497);
+    lv_obj_t *title = text(info, _("NETWORK"), 0xB7A3CF), *demo = text(info, _("SIMULATION"), 0x827497);
     if (!title || !demo)
         goto fail;
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 14, compact ? 7 : 13);
@@ -619,10 +624,10 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
     lv_obj_set_style_pad_row(stack, compact ? 1 : 8, 0);
     panel->tag = demo;
     lv_obj_set_hidden(demo, true);
-    static const char *const names[ROWS] = {"NŒUDS ENTENDUS · 1 H", "DERNIER SIGNAL", "MESSAGES NON LUS",
-                                            "DERNIÈRE ANNONCE"};
+    static const char *const names[ROWS] = {N_("NODES HEARD · 1 H"), N_("LAST SIGNAL"), N_("UNREAD MESSAGES"),
+                                            N_("LAST ADVERT")};
     /* Under 1200 px (smaller screens, 0.9.0): short names, room for the values. */
-    static const char *const short_names[ROWS] = {"NŒUDS · 1 H", "SIGNAL", "NON LUS", "ANNONCE"};
+    static const char *const short_names[ROWS] = {N_("NODES · 1 H"), N_("SIGNAL"), N_("UNREAD"), N_("ADVERT")};
     lv_display_t *shown_on = lv_obj_get_display(home);
     bool short_rows = !compact && shown_on != NULL && lv_display_get_horizontal_resolution(shown_on) < 1200;
     for (unsigned int i = 0; i < ROWS; ++i) {
@@ -633,7 +638,7 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
         lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
         lv_obj_set_style_border_width(row, 1, 0);
         lv_obj_set_style_border_color(row, lv_color_hex(0x302536), 0);
-        lv_obj_t *name = text(row, short_rows ? short_names[i] : names[i], 0xB0A4BD);
+        lv_obj_t *name = text(row, _(short_rows ? short_names[i] : names[i]), 0xB0A4BD);
         /* The last advert row holds the value and the ANNONCER shortcut. */
         lv_obj_t *holder = i == ROWS - 1U ? meshcore_ui_panel(row) : row;
         lv_obj_t *val = holder ? text(holder, "—", 0xDECAFF) : NULL;
@@ -671,7 +676,9 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
         /* Compact layout: the antenna icon alone, the word does not fit. */
         lv_display_t *d = lv_obj_get_display(home);
         bool narrow = !compact && d != NULL && lv_display_get_horizontal_resolution(d) < 1200;
-        lv_label_set_text(label, compact || narrow ? LV_SYMBOL_WIFI : LV_SYMBOL_WIFI " ANNONCER");
+        lv_label_set_text(label, compact || narrow ? LV_SYMBOL_WIFI : _(""
+                                                                        LV_SYMBOL_WIFI
+                                                                        " ADVERTISE"));
         panel->narrow = narrow;
         lv_obj_set_style_text_font(label, meshcore_typography_status(), 0);
         lv_obj_set_style_text_color(label, lv_color_hex(0xE2CCFF), 0);

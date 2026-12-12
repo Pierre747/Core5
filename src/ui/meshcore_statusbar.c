@@ -12,6 +12,19 @@
 static bool clock_24h = true;
 
 void meshcore_statusbar_set_24h(bool twenty_four) { clock_24h = twenty_four; }
+bool meshcore_statusbar_24h(void) { return clock_24h; }
+
+void meshcore_statusbar_hm_text(unsigned int hour, unsigned int minute, char *out, size_t size)
+{
+    if (out == NULL || size == 0)
+        return;
+    hour %= 24U;
+    minute %= 60U;
+    if (clock_24h)
+        snprintf(out, size, "%02u:%02u", hour, minute);
+    else
+        snprintf(out, size, "%u:%02u %s", hour % 12U == 0 ? 12U : hour % 12U, minute, hour < 12U ? "AM" : "PM");
+}
 
 void meshcore_statusbar_clock_text(const meshcore_device_status_t *d, char out[MESHCORE_STATUSBAR_CLOCK_SIZE])
 {

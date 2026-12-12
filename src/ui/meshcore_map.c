@@ -1,4 +1,5 @@
 #include "meshcore_map.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_gps_link.h"
 #include "app/meshcore_attr.h"
 #include "app/meshcore_iplocate.h"
@@ -222,13 +223,13 @@ static void load_config(void)
     meshcore_map_config_t c;
     meshcore_map_config_defaults(&c);
     if (!meshcore_map_config_parse_file((const char *)text, &c)) {
-        meshcore_notice("carte", "réglages : core5/config/map.txt illisible, ignoré");
+        meshcore_notice("map", "settings: core5/config/map.txt unreadable, ignored");
         return;
     }
     shared.config = c;
     shared.config_ready = true;
     snprintf(shared.config_saved, sizeof(shared.config_saved), "%s", (const char *)text);
-    meshcore_notice("carte", "réglages relus de la microSD : fond %s", c.basemap[0] ? c.basemap : "par défaut");
+    meshcore_notice("map", "settings read from the microSD: basemap %s", c.basemap[0] ? c.basemap : "default");
 }
 
 static void save_config(void)
@@ -241,10 +242,10 @@ static void save_config(void)
         return; /* unchanged, or no card */
     if (meshcore_storage_make_dirs(dir) && meshcore_storage_write_atomic(path, text, n)) {
         snprintf(shared.config_saved, sizeof(shared.config_saved), "%s", text);
-        meshcore_notice("carte", "réglages enregistrés sur la microSD : fond %s",
-                       shared.config.basemap[0] ? shared.config.basemap : "par défaut");
+        meshcore_notice("map", "settings saved to the microSD: basemap %s",
+                       shared.config.basemap[0] ? shared.config.basemap : "default");
     } else {
-        meshcore_notice("carte", "réglages : écriture de core5/config/map.txt impossible");
+        meshcore_notice("map", "settings: cannot write core5/config/map.txt");
     }
 }
 
@@ -714,7 +715,7 @@ bool meshcore_map_point_at(meshcore_geo_point_t g)
     shared.pointed_set = true;
     shared.pointed_order = ++shared.order;
     position_touch();
-    meshcore_trace("position", "position pointée sur la carte");
+    meshcore_trace("position", "position pointed on the map");
     if (shared.live != NULL)
         glide_to(shared.live, g, 0);
     return true;
@@ -726,7 +727,7 @@ void meshcore_map_gps_lost(void)
         return;
     shared.gps_fix = false;
     position_touch();
-    meshcore_trace("position", "GPS : position perdue");
+    meshcore_trace("position", "GPS: position lost");
 }
 
 /* An approximate position (0.9.2): no reticle, which would claim a precise
@@ -755,7 +756,7 @@ static void approx_zone(map_t *s, lv_layer_t *layer, int32_t x, int32_t y, const
     d.border_width = 2;
     lv_draw_rect(layer, &d, &dot);
     char text[96];
-    snprintf(text, sizeof(text), "%s%s%s", "ZONE APPROXIMATIVE", pos->place[0] ? " • " : "", pos->place);
+    snprintf(text, sizeof(text), "%s%s%s", _("APPROXIMATE AREA"), pos->place[0] ? " • " : "", pos->place);
     for (char *c = text; *c != '\0'; ++c) /* the town in capitals too (ASCII letters) */
         if (*c >= 'a' && *c <= 'z')
             *c = (char)(*c - 'a' + 'A');
@@ -1000,10 +1001,10 @@ static void draw_map(lv_event_t *e)
     if (meshcore_trace_enabled() && memcmp(now, s->traced, sizeof(now)) != 0) {
         memcpy(s->traced, now, sizeof(now));
         meshcore_geo_point_t c = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
-        meshcore_trace("rendu",
-                       "%s, centre %.4f %.4f, Z%u : %u tuiles demandées (x %ld..%ld, y %ld..%ld), %u affichées "
-                       "(mémoire %u, microSD %u, agrandies %u), %u en attente, %u en quadrillage",
-                       shared.has_current ? shared.current.id : "aucun fond", c.latitude, c.longitude, s->zoom, wanted,
+        meshcore_trace("render",
+                       "%s, center %.4f %.4f, Z%u: %u tiles wanted (x %ld..%ld, y %ld..%ld), %u shown (memory %u, "
+                       "microSD %u, enlarged %u), %u waiting, %u as graticule",
+                       shared.has_current ? shared.current.id : "no basemap", c.latitude, c.longitude, s->zoom, wanted,
                        ((tx0 % n) + n) % n, ((tx1 % n) + n) % n, ty0 < 0 ? 0 : ty0, ty1 >= n ? n - 1 : ty1, s->drawn,
                        s->from_memory, s->from_cache, s->from_parent, s->pending, s->missing);
     }
@@ -1041,9 +1042,9 @@ static void draw_map(lv_event_t *e)
     snprintf(sector, sizeof(sector), "Z%u • %.4f %c %.4f %c", s->zoom, fabs(c.latitude), c.latitude < 0 ? 'S' : 'N',
              fabs(c.longitude), c.longitude < 0 ? 'W' : 'E');
     meshcore_acquire_input_t in = {wanted, s->drawn, loading, shared.has_current ? shared.current.name : "—",
-                                   reachable                                         ? "HTTPS • EN LIGNE"
-                                   : shared.root[0] != '\0' && shared.card.present ? "MICROSD"
-                                                                                     : "MÉMOIRE",
+                                   reachable                                         ? _("HTTPS • ONLINE")
+                                   : shared.root[0] != '\0' && shared.card.present ? _("MICROSD")
+                                                                                     : _("MEMORY"),
                                    sector};
     if (meshcore_motion_animated()) { /* the acquisition sequence: none without animations */
         meshcore_acquire_update(&s->acquire, &in, lv_tick_get());
@@ -1058,10 +1059,10 @@ static const char *indicator(const map_t *s)
 {
     ensure_config();
     if (shared.config.offline_only)
-        return "HORS LIGNE STRICT";
+        return _("STRICT OFFLINE");
     if (shared.network && shared.current.online && shared.fetcher != NULL)
-        return "EN LIGNE";
-    return s != NULL && s->from_cache + s->from_memory > 0 ? "CACHE" : "HORS LIGNE";
+        return _("ONLINE");
+    return s != NULL && s->from_cache + s->from_memory > 0 ? _("CACHE") : _("OFFLINE");
 }
 
 /* Satellites used by the GPS fix (GGA), 0 without a fix or module; -1 when
@@ -1084,10 +1085,10 @@ static void refresh_texts(map_t *s)
     meshcore_geo_format(c, where);
     meshcore_map_position_t pos;
     current_position(&pos);
-    const char *label = pos.source == MESHCORE_MAP_POSITION_GPS       ? "POSITION GPS"
-                        : pos.source == MESHCORE_MAP_POSITION_FIXED   ? "POSITION FIXE"
-                        : pos.source == MESHCORE_MAP_POSITION_POINTED ? "POSITION POINTÉE"
-                        : pos.source == MESHCORE_MAP_POSITION_APPROX  ? "POSITION APPROX. (INTERNET)"
+    const char *label = pos.source == MESHCORE_MAP_POSITION_GPS       ? _("GPS POSITION")
+                        : pos.source == MESHCORE_MAP_POSITION_FIXED   ? _("FIXED POSITION")
+                        : pos.source == MESHCORE_MAP_POSITION_POINTED ? _("POINTED POSITION")
+                        : pos.source == MESHCORE_MAP_POSITION_APPROX  ? _("APPROX. POSITION (INTERNET)")
                                                                       : s->label;
     /* Satellites the GPS module uses for its fix (0 without), while the GPS
      * is on (0.8.1); searching, the ones it sees (0.9.2: "0 SAT." alone read
@@ -1096,17 +1097,17 @@ static void refresh_texts(map_t *s)
     meshcore_gps_link_status_t g;
     meshcore_gps_link_status(&g);
     if (s->satellites_shown >= 0 && g.state == MESHCORE_GPS_LINK_SEARCHING && g.in_view > 0)
-        snprintf(sats, sizeof(sats), "  •  GPS EN RECHERCHE (%u VISIBLES)", (unsigned int)g.in_view);
+        snprintf(sats, sizeof(sats), _("  •  GPS SEARCHING (%u IN VIEW)"), (unsigned int)g.in_view);
     else if (s->satellites_shown >= 0 && g.state == MESHCORE_GPS_LINK_SEARCHING)
-        snprintf(sats, sizeof(sats), "  •  GPS EN RECHERCHE");
+        snprintf(sats, sizeof(sats), "%s", _("  •  GPS SEARCHING"));
     else if (s->satellites_shown >= 0)
-        snprintf(sats, sizeof(sats), "  •  GPS %d SAT.", s->satellites_shown);
+        snprintf(sats, sizeof(sats), _("  •  GPS %d SAT."), s->satellites_shown);
     if (label[0] != '\0' && !s->compact) /* compact: the coordinates only */
         snprintf(text, sizeof(text), "%s  •  %s  •  Z%u  •  %s%s", indicator(s), where, s->zoom, label, sats);
     else if (s->compact && s->satellites_shown >= 0 && g.state == MESHCORE_GPS_LINK_SEARCHING)
-        snprintf(text, sizeof(text), "%s • %s • GPS EN RECHERCHE", indicator(s), where);
+        snprintf(text, sizeof(text), _("%s • %s • GPS SEARCHING"), indicator(s), where);
     else if (s->compact && s->satellites_shown >= 0) /* 320 px: the satellites instead of the zoom */
-        snprintf(text, sizeof(text), "%s • %s • %d SAT.", indicator(s), where, s->satellites_shown);
+        snprintf(text, sizeof(text), _("%s • %s • %d SAT."), indicator(s), where, s->satellites_shown);
     else
         snprintf(text, sizeof(text), "%s  •  %s  •  Z%u%s", indicator(s), where, s->zoom, sats);
     if (strcmp(lv_label_get_text(s->status), text) != 0)
@@ -1151,7 +1152,7 @@ static void note_for(const map_t *s, char *out, size_t size)
     bool reachable = online_map && shared.fetcher != NULL && shared.network && !shared.config.offline_only;
     bool card = shared.root[0] != '\0' && shared.card.present;
     if (!shared.has_current)
-        snprintf(out, size, "Aucun fond de carte");
+        snprintf(out, size, "%s", _("No basemap"));
     else if (s->drawn > 0)
         plain_copyright(shared.current.attribution, out, size);
     else if (shared.pause[0] != '\0' && online_map)
@@ -1159,26 +1160,26 @@ static void note_for(const map_t *s, char *out, size_t size)
     else if (online_map && shared.fetcher != NULL && ki != NULL && !shared.current.keyless &&
              (ki->status == MESHCORE_KEY_ABSENT || ki->status == MESHCORE_KEY_INVALID ||
               ki->status == MESHCORE_KEY_RESTRICTED || ki->status == MESHCORE_KEY_QUOTA))
-        snprintf(out, size, "%s : %s (Options > Carte)", shared.current.name,
-                 ki->status == MESHCORE_KEY_ABSENT    ? "clé API absente"
-                 : ki->status == MESHCORE_KEY_QUOTA   ? "quota atteint"
-                 : ki->status == MESHCORE_KEY_RESTRICTED ? "clé restreinte à des sites web"
-                                                       : "clé API invalide");
+        snprintf(out, size, _("%s: %s (Options > Map)"), shared.current.name,
+                 ki->status == MESHCORE_KEY_ABSENT    ? _("API key missing")
+                 : ki->status == MESHCORE_KEY_QUOTA   ? _("quota reached")
+                 : ki->status == MESHCORE_KEY_RESTRICTED ? _("key restricted to websites")
+                                                       : _("invalid API key"));
     else if (online_map && shared.config.offline_only)
-        snprintf(out, size, "Hors ligne strict • %s", card ? "rien sur la microSD ici" : "aucune carte locale");
+        snprintf(out, size, _("Strict offline • %s"), card ? _("nothing on the microSD here") : _("no local map"));
     else if (s->pending > 0 && !reachable)
-        snprintf(out, size, "Chargement de la carte…");
+        snprintf(out, size, "%s", _("Loading the map…"));
     else if (reachable && (s->pending > 0 || meshcore_fetcher_busy(shared.fetcher)))
-        snprintf(out, size, "%s • téléchargement des tuiles…", shared.current.name);
+        snprintf(out, size, _("%s • downloading tiles…"), shared.current.name);
     else if (reachable && shared.problem[0] != '\0')
-        snprintf(out, size, "%s : %s", shared.current.name,
-                 shared.decode_failed ? "erreur de décodage des tuiles" : shared.problem);
+        snprintf(out, size, _("%s: %s"), shared.current.name,
+                 shared.decode_failed ? _("tile decoding error") : _(shared.problem)); /* fixed texts of the fetcher */
     else if (online_map && !reachable)
-        snprintf(out, size, "Connexion indisponible • %s", card ? "rien sur la microSD ici" : "aucune carte locale");
+        snprintf(out, size, _("No connection • %s"), card ? _("nothing on the microSD here") : _("no local map"));
     else if (!card && !online_map)
-        snprintf(out, size, "microSD absente • aucune carte locale");
+        snprintf(out, size, "%s", _("No microSD • no local map"));
     else
-        snprintf(out, size, "%s : pas de tuile ici • quadrillage de repli", shared.current.name);
+        snprintf(out, size, _("%s: no tile here • fallback graticule"), shared.current.name);
 }
 
 static void update_note(void *user_data)
@@ -1208,12 +1209,12 @@ static void apply_basemap(map_t *s)
 {
     meshcore_acquire_force(&s->acquire); /* another basemap: acquired again */
     if (shared.has_current)
-        meshcore_trace("carte", "fond : %s (%s, style %s), %s, cache microSD %s, carte permanente %s",
+        meshcore_trace("map", "basemap: %s (%s, style %s), %s, microSD cache %s, permanent map %s",
                        shared.current.name, shared.current.id, shared.current.style[0] ? shared.current.style : "—",
-                       shared.current.online ? "en ligne" : "local", shared.current.cache[0] ? "oui" : "non (pas de carte)",
-                       shared.current.local ? "oui" : "non");
+                       shared.current.online ? "online" : "local", shared.current.cache[0] ? "yes" : "no (no card)",
+                       shared.current.local ? "yes" : "no");
     else
-        meshcore_trace("carte", "aucun fond de carte");
+        meshcore_trace("map", "no basemap");
     if (s->tiles != NULL)
         meshcore_tiles_set_basemap(s->tiles, shared.has_current ? &shared.current : NULL);
     lv_obj_invalidate(s->map);
@@ -1237,8 +1238,8 @@ static void map_stats(map_t *s, uint32_t now)
     if (lv_tick_diff(now, s->stats_since) < STATS_MS)
         return;
     if (s->stat_calls > 0)
-        meshcore_notice("carte", "dessin en %u s : %u passages, %u tuiles copiées, %u redessins complets et %u partiels "
-                                 "après une tuile, %u nœuds, %u noms",
+        meshcore_notice("map", "drawing in %u s: %u passes, %u tiles copied, %u full and %u partial redraws after a tile, %u "
+                                 "nodes, %u names",
                         STATS_MS / 1000U, s->stat_calls, s->stat_tiles, s->stat_full, s->stat_partial, s->spot_count,
                         s->name_count);
     s->stats_since = now;
@@ -1250,13 +1251,13 @@ static void map_stats(map_t *s, uint32_t now)
 static const char *locate_hold(void)
 {
     if (!shared.config.ip_position)
-        return "réglage coupé (Options > Système > GPS)";
+        return "setting off (Options > System > GPS)";
     if (shared.gps_fix)
-        return "le GPS a une position";
+        return "the GPS has a position";
     if (shared.config.fixed_set)
-        return "une position fixe est saisie";
+        return "a fixed position is set";
     if (!meshcore_map_online())
-        return shared.config.offline_only ? "mode Hors ligne" : "pas d’accès Internet";
+        return shared.config.offline_only ? "Offline mode" : "no Internet access";
     return NULL;
 }
 
@@ -1276,21 +1277,21 @@ static void locate_tick(map_t *s, uint32_t now)
         bool alone = !shared.gps_fix && !shared.config.fixed_set && !shared.pointed_set;
         if (position_touch() && alone && shared.config.ip_position && s != NULL)
             glide_to(s, r.point, APPROX_ZOOM); /* nothing better: go there */
-        meshcore_notice("position", "position approximative reçue par Internet%s (carte seulement)",
-                        r.city[0] ? ", avec la ville" : "");
+        meshcore_notice("position", "approximate position received from the Internet%s (map only)",
+                        r.city[0] ? ", with the town" : "");
         shared.locate_told[0] = '\0';
     } else if (r.state == MESHCORE_IPLOCATE_FAILED || r.state == MESHCORE_IPLOCATE_REFUSED) {
         shared.locate_next = now + APPROX_RETRY_MS;
         if (shared.locate_next == 0)
             shared.locate_next = 1;
         shared.locate_refused = r.state == MESHCORE_IPLOCATE_REFUSED;
-        meshcore_notice("position", "position approximative : %s",
-                        shared.locate_refused ? "clé Geoapify refusée" : "pas de réponse, nouvel essai dans 10 min");
+        meshcore_notice("position", "approximate position: %s",
+                        shared.locate_refused ? "Geoapify key refused" : "no answer, new try in 10 min");
     }
     const char *hold = locate_hold();
     if (hold != NULL && !shared.approx_set && strcmp(hold, shared.locate_told) != 0) { /* told once per reason */
         snprintf(shared.locate_told, sizeof(shared.locate_told), "%s", hold);
-        meshcore_notice("position", "position approximative non demandée : %s", hold);
+        meshcore_notice("position", "approximate position not asked: %s", hold);
     }
     if (r.state == MESHCORE_IPLOCATE_RUNNING || shared.approx_set || shared.locate_refused || hold != NULL ||
         (shared.locate_next != 0 && (int32_t)(now - shared.locate_next) < 0))
@@ -1302,7 +1303,7 @@ static void locate_tick(map_t *s, uint32_t now)
         shared.locate_next = now + APPROX_RETRY_MS; /* not again before its answer and the pause */
         if (shared.locate_next == 0)
             shared.locate_next = 1;
-        meshcore_notice("position", "position approximative demandée à %s (adresse Internet)",
+        meshcore_notice("position", "approximate position asked from %s (Internet address)",
                         key[0] != '\0' ? "Geoapify" : "FreeIPAPI");
     }
     meshcore_keys_wipe(key, sizeof(key));
@@ -1372,7 +1373,7 @@ static void poll_timer(lv_timer_t *timer)
     while (shared.fetcher != NULL && meshcore_fetcher_poll(shared.fetcher, &e)) {
         if (e.type == MESHCORE_FETCH_EVENT_TILE && s->tiles != NULL && strcmp(e.basemap, shared.current.id) == 0) {
             meshcore_tiles_invalidate(s->tiles, e.z, e.x, e.y); /* now in RAM (and the cache): read it */
-            meshcore_trace("rendu", "%s %u/%lu/%lu reçue : redessin demandé", e.basemap, e.z, (unsigned long)e.x,
+            meshcore_trace("render", "%s %u/%lu/%lu received: redraw asked", e.basemap, e.z, (unsigned long)e.x,
                            (unsigned long)e.y);
             if (shared.problem[0] != '\0') {
                 shared.problem[0] = '\0';
@@ -1380,36 +1381,36 @@ static void poll_timer(lv_timer_t *timer)
                 notes = true;
             }
         } else if (e.type == MESHCORE_FETCH_EVENT_NO_TILE && strcmp(e.basemap, shared.current.id) == 0) {
-            meshcore_trace("rendu", "%s %u/%lu/%lu : pas de tuile (%s)", e.basemap, e.z, (unsigned long)e.x,
+            meshcore_trace("render", "%s %u/%lu/%lu: no tile (%s)", e.basemap, e.z, (unsigned long)e.x,
                            (unsigned long)e.y, e.detail);
             snprintf(shared.problem, sizeof(shared.problem), "%s", e.detail);
-            shared.decode_failed = strcmp(e.detail, "Tuile illisible") == 0;
+            shared.decode_failed = strcmp(e.detail, "Unreadable tile") == 0;
             notes = true;
         } else if (e.type == MESHCORE_FETCH_EVENT_KEY) {
             meshcore_keys_answer(meshcore_map_keys(), e.key, e.answer, false); /* a real answer */
             notes = true;
         } else if (e.type == MESHCORE_FETCH_EVENT_PAUSE || e.type == MESHCORE_FETCH_EVENT_QUOTA_LOCAL) {
             if (e.type == MESHCORE_FETCH_EVENT_PAUSE) {
-                snprintf(shared.pause, sizeof(shared.pause), "%s en pause %u s : %s",
+                snprintf(shared.pause, sizeof(shared.pause), _("%s paused %u s: %s"),
                          e.key < MESHCORE_KEY_COUNT ? meshcore_keys_name(e.key) : "OpenStreetMap",
-                         e.seconds, e.detail);
+                         e.seconds, _(e.detail));
                 snprintf(shared.problem, sizeof(shared.problem), "%s", e.detail); /* told after the pause too */
                 shared.decode_failed = false;
             } else {
-                snprintf(shared.pause, sizeof(shared.pause), "Geoapify : quota du jour atteint, reprise demain");
+                snprintf(shared.pause, sizeof(shared.pause), "%s", _("Geoapify: daily quota reached, back tomorrow"));
             }
-            meshcore_trace("réseau", "%s", shared.pause);
+            meshcore_trace("network", "%s", shared.pause);
             notes = true;
         }
     }
     if (shared.fetcher != NULL && shared.pause[0] != '\0' && shared.has_current &&
         meshcore_fetcher_paused(shared.fetcher, shared.current.provider) == 0 &&
-        strncmp(shared.pause, "Geoapify : quota", 16) != 0) {
+        strcmp(shared.pause, _("Geoapify: daily quota reached, back tomorrow")) != 0) {
         shared.pause[0] = '\0';
         notes = true;
         if (s->tiles != NULL)
             meshcore_tiles_forget_missing(s->tiles); /* the pause is over: asked again now */
-        meshcore_trace("réseau", "fin de la pause du fournisseur : tuiles manquantes redemandées");
+        meshcore_trace("network", "provider pause over: missing tiles asked again");
     }
     if (s->tiles != NULL && shared.fetcher != NULL && shared.network && s->ticks % RETRY_TICKS == 0)
         meshcore_tiles_forget_missing(s->tiles); /* failed downloads get another go */
@@ -1763,7 +1764,7 @@ static void card_copy_clicked(lv_event_t *e)
     map_t *s = lv_event_get_user_data(e);
     char text[MESHCORE_GEO_TEXT_SIZE];
     meshcore_geo_format_copy(s->card_point, text);
-    card_button_text(s->card_copy, meshcore_clipboard_set(text) ? "COPIÉ" : "COPIE IMPOSSIBLE");
+    card_button_text(s->card_copy, meshcore_clipboard_set(text) ? _("COPIED") : _("COPY FAILED"));
 }
 
 static void card_use_clicked(lv_event_t *e)
@@ -1842,7 +1843,7 @@ static bool card_build(map_t *s)
     if (title == NULL)
         return false;
     s->card_title = title;
-    lv_label_set_text(title, "COORDONNÉES DU POINT • WGS84");
+    lv_label_set_text(title, _("POINT COORDINATES • WGS84"));
     lv_obj_set_style_text_font(title, small, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(0xC4A1FF), 0);
     lv_obj_set_style_text_letter_space(title, 2, 0);
@@ -1851,8 +1852,8 @@ static bool card_build(map_t *s)
     s->card_coords = s->card_close != NULL ? lv_label_create(card) : NULL;
     s->card_line = s->card_coords != NULL ? lv_label_create(card) : NULL;
     lv_obj_t *buttons = s->card_line != NULL ? card_row(card, c) : NULL;
-    s->card_copy = buttons != NULL ? card_button(s, buttons, "COPIER", false, card_copy_clicked) : NULL;
-    s->card_use = s->card_copy != NULL ? card_button(s, buttons, "POSITIONNER ICI", true, card_use_clicked) : NULL;
+    s->card_copy = buttons != NULL ? card_button(s, buttons, _("COPY"), false, card_copy_clicked) : NULL;
+    s->card_use = s->card_copy != NULL ? card_button(s, buttons, _("SET POSITION HERE"), true, card_use_clicked) : NULL;
     if (s->card_use == NULL)
         return false;
     lv_obj_set_style_text_font(s->card_coords, c ? meshcore_typography_mono() : meshcore_typography_terminal(), 0);
@@ -1862,7 +1863,7 @@ static bool card_build(map_t *s)
     lv_obj_set_style_text_color(s->card_line, lv_color_hex(0xCBB8EA), 0);
     lv_label_set_long_mode(s->card_line, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(s->card_line, lv_pct(100));
-    lv_label_set_text(s->card_line, "COPIER, puis colle-les dans Options > Système > GPS pour fixer ta position ici.");
+    lv_label_set_text(s->card_line, _("COPY, then paste them in Options > System > GPS to fix your position here."));
     lv_obj_set_flex_align(buttons, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_hidden(card, true);
     return true;
@@ -1880,12 +1881,12 @@ static void card_open(map_t *s, lv_point_t p)
     s->card_point = screen_to_geo(s, p);
     s->selected = -1;
     lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
-    card_set(s->card_title, "COORDONNÉES DU POINT • WGS84");
-    card_set(s->card_line, "COPIER, puis colle-les dans Options > Système > GPS pour fixer ta position ici.");
+    card_set(s->card_title, _("POINT COORDINATES • WGS84"));
+    card_set(s->card_line, _("COPY, then paste them in Options > System > GPS to fix your position here."));
     char text[MESHCORE_GEO_TEXT_SIZE];
     meshcore_geo_format_copy(s->card_point, text);
     card_set(s->card_coords, text);
-    card_button_text(s->card_copy, "COPIER");
+    card_button_text(s->card_copy, _("COPY"));
     meshcore_map_position_t pos;
     meshcore_map_position(&pos);
     lv_obj_set_hidden(s->card_use, pos.source == MESHCORE_MAP_POSITION_GPS); /* the GPS would win anyway */
@@ -1904,7 +1905,7 @@ static void node_card_texts(map_t *s)
     if (n == NULL || !n->has_location)
         return;
     char title[MESHCORE_MODEL_NAME_SIZE + 24];
-    snprintf(title, sizeof(title), "%s • %s", meshcore_map_node_kind(n->type), n->name[0] ? n->name : "sans nom");
+    snprintf(title, sizeof(title), "%s • %s", meshcore_map_node_kind(n->type), n->name[0] ? n->name : _("unnamed"));
     card_set(s->card_title, title);
     s->card_point = (meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6};
     char coords[MESHCORE_GEO_TEXT_SIZE];
@@ -1917,7 +1918,7 @@ static void node_card_texts(map_t *s)
     char line[MESHCORE_MAP_NODES_TEXT];
     meshcore_map_node_details(n, have_now, now, pos.source != MESHCORE_MAP_POSITION_NONE ? &pos.point : NULL, line,
                               sizeof(line));
-    card_set(s->card_line, line[0] ? line : "Position annoncée par le nœud.");
+    card_set(s->card_line, line[0] ? line : _("Position advertised by the node."));
 }
 
 static void card_open_node(map_t *s, size_t index)
@@ -1940,7 +1941,7 @@ static void card_open_node(map_t *s, size_t index)
         lv_obj_align(s->card, LV_ALIGN_TOP_MID, 0, s->compact ? 8 : 150);
     else
         lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
-    card_button_text(s->card_copy, "COPIER");
+    card_button_text(s->card_copy, _("COPY"));
     lv_obj_set_hidden(s->card_use, true);
     lv_obj_set_hidden(s->card, false);
     lv_obj_move_foreground(s->card);
@@ -2117,7 +2118,7 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
     const char *city = NULL;
     meshcore_geo_point_t home = meshcore_geo_capital("fr", &city); /* interface in French */
     char label[48];
-    snprintf(label, sizeof(label), "%s • POSITION PAR DÉFAUT", city);
+    snprintf(label, sizeof(label), _("%s • DEFAULT POSITION"), city);
     for (char *p = label; *p; ++p) /* ASCII capitals; accents left as they are */
         if (*p >= 'a' && *p <= 'z')
             *p = (char)(*p - 'a' + 'A');
@@ -2348,10 +2349,10 @@ static void update_online(void)
     static int told = -1;
     if (shared.fetcher != NULL && told != (int)online) {
         told = online;
-        meshcore_trace("réseau", "téléchargement %s (accès Internet %s%s, transport %s)",
-                       online ? "possible" : "arrêté", shared.network ? "vérifié" : "absent",
-                       shared.config.offline_only ? ", hors ligne strict" : "",
-                       shared.transport_real ? "HTTPS réel (OpenSSL)" : "de test");
+        meshcore_trace("network", "download %s (Internet access %s%s, transport %s)",
+                       online ? "possible" : "stopped", shared.network ? "checked" : "missing",
+                       shared.config.offline_only ? ", strict offline" : "",
+                       shared.transport_real ? "real HTTPS (OpenSSL)" : "test");
     }
     meshcore_fetcher_set_online(shared.fetcher, online);
 }
@@ -2368,8 +2369,8 @@ static void push_keys(void)
         meshcore_fetcher_set_key(shared.fetcher, (meshcore_key_id_t)i, has ? key : NULL);
         meshcore_keys_wipe(key, sizeof(key));
         /* Presence only: never a character of the key. */
-        meshcore_trace("carte", "clé %s transmise au téléchargeur : %s", meshcore_keys_name((meshcore_key_id_t)i),
-                       has ? "oui" : "non (absente)");
+        meshcore_trace("map", "%s key given to the downloader: %s", meshcore_keys_name((meshcore_key_id_t)i),
+                       has ? "yes" : "no (missing)");
     }
 }
 
@@ -2454,26 +2455,26 @@ const char *meshcore_map_zone_refusal(void)
     ensure_config();
     if (!shared.has_current || !shared.current.online || !shared.current.permanent_allowed)
         return shared.has_current && shared.current.provider == MESHCORE_PROVIDER_CARTO
-                   ? "CARTO n’autorise ni le stockage permanent ni le téléchargement massif."
+                   ? _("CARTO allows neither permanent storage nor bulk download.")
                : shared.has_current && shared.current.provider == MESHCORE_PROVIDER_OSM
-                   ? "OpenStreetMap interdit le téléchargement de zones (règles de ses tuiles)."
-                   : "Carte locale : à préparer sur un ordinateur (docs/MAPS.md).";
+                   ? _("OpenStreetMap forbids area downloads (its tile usage rules).")
+                   : _("Local map: prepare it on a computer (docs/MAPS.md).");
     if (shared.config.offline_only)
-        return "Hors ligne strict : aucun téléchargement.";
+        return _("Strict offline: no download.");
     if (shared.fetcher == NULL || !shared.network)
-        return "Pas d’accès Internet : connecte le Wi-Fi.";
+        return _("No Internet access: connect the Wi-Fi.");
     if (!meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY))
-        return "Clé Geoapify absente (Clés API ci-dessus).";
+        return _("Geoapify key missing (API keys above).");
     if (shared.root[0] == '\0' || !shared.card.present)
-        return "microSD absente.";
+        return _("No microSD.");
     meshcore_fetch_job_t js;
     meshcore_fetcher_job_status(shared.fetcher, &js);
     if (js.active)
-        return "Un téléchargement est déjà en cours.";
+        return _("A download is already running.");
     meshcore_tile_area_t a = zone_area(meshcore_map_centre());
     uint64_t need = meshcore_tile_area_count(&a) * MESHCORE_TILE_AVERAGE_BYTES + MESHCORE_CACHE_RESERVE_BYTES;
     if (meshcore_storage_free_bytes(shared.root) < need)
-        return "Place insuffisante sur la microSD pour cette zone.";
+        return _("Not enough room on the microSD for this area.");
     return NULL;
 }
 
@@ -2532,7 +2533,7 @@ void meshcore_map_set_position(meshcore_geo_point_t position, bool from_gps)
         if (position_touch() && first && shared.config.gps_enabled && shared.live != NULL)
             glide_to(shared.live, position, POSITION_ZOOM); /* the first fix: go there */
         if (first)
-            meshcore_trace("position", "GPS : première position reçue");
+            meshcore_trace("position", "GPS: first position received");
     }
     static meshcore_geo_point_t last;
     static bool has_last;

@@ -1,4 +1,5 @@
 #include "meshcore_pinpad.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <string.h>
@@ -53,7 +54,7 @@ static void key_clicked(lv_event_t *e)
             p->digits[--p->length] = '\0';
     } else if (c == '>') {
         if (p->length < MESHCORE_PIN_MIN) {
-            meshcore_pinpad_set_message(pad, "4 à 6 chiffres", true);
+            meshcore_pinpad_set_message(pad, _("4 to 6 digits"), true);
             return;
         }
         char pin[MESHCORE_PIN_MAX + 1];

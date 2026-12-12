@@ -134,7 +134,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     quiet_count = 0;
     watch(find_text(w, "ACCUEIL"));
     watch(meshcore_workspace_body(w));
-    watch(lv_obj_get_parent(find_text(w, "FRÉQUENCE")));
+    watch(lv_obj_get_parent(find_text(w, "FRÉQ.")));
     watch(lv_obj_get_parent(find_text(w, "SF")));
     watch(lv_obj_get_parent(find_text(w, "CR")));
     watch(lv_obj_get_parent(find_text(w, "BW")));
@@ -314,7 +314,7 @@ static void check_radio(lv_obj_t *parent)
     meshcore_workspace_set_radio(w, &radio);
     CHECK(strcmp(lv_label_get_text(value), "—") == 0);
     meshcore_workspace_set_radio(w, NULL);
-    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(w, "FRÉQUENCE")), 1)),
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(w, "FRÉQ.")), 1)),
                  "—") == 0);
     lv_obj_delete(w);
 

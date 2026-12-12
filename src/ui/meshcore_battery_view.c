@@ -1,4 +1,5 @@
 #include "meshcore_battery_view.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_battery_log.h"
 #include "meshcore_device.h"
 #include "meshcore_form.h"
@@ -105,16 +106,16 @@ void meshcore_battery_view_refresh(lv_obj_t *view)
     int64_t now = meshcore_device_now();
     char text[96], left[96];
     if (last == NULL || now == 0) {
-        snprintf(text, sizeof(text), "%s", now == 0 ? "En attente de la date (Internet ou GPS)" : "Pas encore de relevé");
-        snprintf(left, sizeof(left), "La courbe commence au premier relevé daté, puis un toutes les 5 minutes.");
+        snprintf(text, sizeof(text), "%s", now == 0 ? _("Waiting for the date (Internet or GPS)") : _("No reading yet"));
+        snprintf(left, sizeof(left), "%s", _("The curve starts at the first dated reading, then one every 5 minutes."));
     } else {
-        snprintf(text, sizeof(text), "%u %% • %s", (unsigned int)last->level,
-                 last->charging ? "en charge" : last->external ? "câble branché" : "sur batterie");
+        snprintf(text, sizeof(text), _("%u %% • %s"), (unsigned int)last->level,
+                 last->charging ? _("charging") : last->external ? _("cable plugged in") : _("on battery"));
         int minutes = meshcore_battery_log_minutes_left(log, now);
         meshcore_battery_log_left_text(minutes, left, sizeof(left));
         if (minutes < 0)
             snprintf(left, sizeof(left), "%s",
-                     last->external ? "Autonomie : sur le câble" : "Autonomie : il faut 30 min de décharge pour l’estimer");
+                     last->external ? _("Battery life: on the cable") : _("Battery life: 30 min of discharge are needed to estimate it"));
     }
     meshcore_form_set(v->now, text);
     meshcore_form_set(v->left, left);
@@ -142,7 +143,7 @@ static void view_deleted(lv_event_t *e)
 
 lv_obj_t *meshcore_battery_view_create(lv_obj_t *column, bool compact)
 {
-    lv_obj_t *sec = meshcore_form_section(column, "Batterie", compact);
+    lv_obj_t *sec = meshcore_form_section(column, _("Battery"), compact);
     view_t *v = sec != NULL ? lv_zalloc(sizeof(*v)) : NULL;
     if (v == NULL)
         return NULL;
@@ -157,8 +158,8 @@ lv_obj_t *meshcore_battery_view_create(lv_obj_t *column, bool compact)
     v->now = meshcore_form_text(sec, "", false, 0xF0E8FF, true, compact);
     v->curve = v->now ? lv_obj_create(sec) : NULL;
     lv_obj_t *scale = v->curve ? meshcore_form_row(sec, compact) : NULL;
-    lv_obj_t *from = scale ? meshcore_form_text(scale, "il y a 24 h", true, 0x81758E, false, compact) : NULL;
-    lv_obj_t *to = from ? meshcore_form_text(scale, "maintenant", true, 0x81758E, false, compact) : NULL;
+    lv_obj_t *from = scale ? meshcore_form_text(scale, _("24 h ago"), true, 0x81758E, false, compact) : NULL;
+    lv_obj_t *to = from ? meshcore_form_text(scale, _("now"), true, 0x81758E, false, compact) : NULL;
     v->left = to ? meshcore_form_text(sec, "", true, 0xCBB8EA, true, compact) : NULL;
     v->timer = v->left ? lv_timer_create(tick, REFRESH_MS, sec) : NULL;
     if (v->timer == NULL || lv_obj_add_event_cb(v->curve, draw_curve, LV_EVENT_DRAW_MAIN_END, v) == NULL) {

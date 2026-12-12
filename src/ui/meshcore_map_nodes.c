@@ -1,4 +1,5 @@
 #include "meshcore_map_nodes.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_home.h" /* meshcore_home_format_age */
 #include "meshcore_typography.h"
 #include <math.h>
@@ -11,11 +12,11 @@
 const char *meshcore_map_node_kind(meshcore_node_type_t type)
 {
     switch (type) {
-    case MESHCORE_NODE_CHAT: return "COMPAGNON";
-    case MESHCORE_NODE_REPEATER: return "RÉPÉTEUR";
-    case MESHCORE_NODE_ROOM: return "ROOM";
-    case MESHCORE_NODE_SENSOR: return "CAPTEUR";
-    default: return "NŒUD";
+    case MESHCORE_NODE_CHAT: return _("COMPANION");
+    case MESHCORE_NODE_REPEATER: return _("REPEATER");
+    case MESHCORE_NODE_ROOM: return _("ROOM");
+    case MESHCORE_NODE_SENSOR: return _("SENSOR");
+    default: return _("NODE");
     }
 }
 
@@ -195,12 +196,12 @@ void meshcore_map_distance_text(double m, char *out, size_t size)
     if (!(m >= 0)) /* NaN */
         m = 0;
     if (m < 1000.0) {
-        snprintf(out, size, "à %d m", (int)lround(m < 10.0 ? m : round(m / 10.0) * 10.0));
+        snprintf(out, size, _("%d m away"), (int)lround(m < 10.0 ? m : round(m / 10.0) * 10.0));
     } else if (m < 100000.0) {
         long tenths = lround(m / 100.0);
-        snprintf(out, size, "à %ld,%ld km", tenths / 10, tenths % 10);
+        snprintf(out, size, _("%ld%c%ld km away"), tenths / 10, meshcore_i18n_decimal(), tenths % 10);
     } else {
-        snprintf(out, size, "à %ld km", lround(m / 1000.0));
+        snprintf(out, size, _("%ld km away"), lround(m / 1000.0));
     }
 }
 
@@ -224,25 +225,25 @@ void meshcore_map_node_details(const meshcore_node_t *node, bool have_now, uint3
     if (have_now) {
         char age[MESHCORE_HOME_TEXT_SIZE];
         meshcore_home_format_age((int32_t)(now_ms - node->last_heard_ms) < 0 ? 0U : now_ms - node->last_heard_ms, age);
-        snprintf(part, sizeof(part), "Entendu %s", age);
+        snprintf(part, sizeof(part), _("Heard %s"), age);
         append(out, size, part);
     }
     if (self != NULL && node->has_location && meshcore_geo_valid(*self)) {
         meshcore_geo_point_t g = {node->latitude_e6 / 1e6, node->longitude_e6 / 1e6};
         char d[32];
         meshcore_map_distance_text(meshcore_map_distance_m(*self, g), d, sizeof(d));
-        snprintf(part, sizeof(part), "%s de toi", d);
+        snprintf(part, sizeof(part), _("%s from you"), d);
         append(out, size, part);
     }
     if (node->has_signal) {
         int t = node->snr_tenth_db, a = t < 0 ? -t : t;
-        snprintf(part, sizeof(part), "SNR %s%d,%d dB", t < 0 ? "−" : "", a / 10, a % 10);
+        snprintf(part, sizeof(part), _("SNR %s%d%c%d dB"), t < 0 ? "−" : "", a / 10, meshcore_i18n_decimal(), a % 10);
         append(out, size, part);
     }
     if (node->has_battery) {
-        snprintf(part, sizeof(part), "batterie %u %%", (unsigned int)node->battery_percent);
+        snprintf(part, sizeof(part), _("battery %u %%"), (unsigned int)node->battery_percent);
         append(out, size, part);
     }
     if (node->pending)
-        append(out, size, "pas dans tes contacts");
+        append(out, size, _("not in your contacts"));
 }

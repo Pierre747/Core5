@@ -13,6 +13,10 @@
 void meshcore_statusbar_clock_text(const meshcore_device_status_t *device, char output[MESHCORE_STATUSBAR_CLOCK_SIZE]);
 /* 24-hour clock (default) or 12-hour with AM/PM (Options > Affichage). */
 void meshcore_statusbar_set_24h(bool twenty_four);
+bool meshcore_statusbar_24h(void);
+/* A time of day as the clock shows it (0.9.9): "21:05" or "9:05 PM";
+ * 9 bytes are enough. */
+void meshcore_statusbar_hm_text(unsigned int hour, unsigned int minute, char *out, size_t size);
 /* "78 %", or "—" when the battery level is unknown. */
 void meshcore_statusbar_battery_text(const meshcore_device_status_t *device,
                                      char output[MESHCORE_STATUSBAR_BATTERY_SIZE]);

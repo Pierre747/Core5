@@ -3,6 +3,7 @@
  * the radio is external input: lengths are checked before each field is
  * read, texts are cleaned to strict UTF-8 before they reach the model. */
 #include "meshcore_companion.h"
+#include "meshcore_i18n.h"
 #include "meshcore_keys.h"
 
 #include <stdarg.h>
@@ -556,7 +557,7 @@ static void channel_info(meshcore_companion_t *c, const uint8_t *f, size_t n)
     if (name[0] == '\0' && memcmp(f + 34, zero, 16) == 0)
         return; /* empty slot */
     if (name[0] == '\0')
-        snprintf(name, sizeof(name), "Canal %u", (unsigned)slot);
+        snprintf(name, sizeof(name), _("Channel %u"), (unsigned)slot);
     size_t index = find_channel(c->model, slot);
     if (index == (size_t)-1 &&
         !meshcore_model_add_conversation(c->model, MESHCORE_CONVERSATION_CHANNEL, name, NULL, slot, &index)) {

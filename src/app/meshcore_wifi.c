@@ -1,4 +1,5 @@
 #include "meshcore_wifi.h"
+#include "meshcore_i18n.h"
 #include "meshcore_keys.h"
 #include <stdio.h>
 #include <string.h>
@@ -394,21 +395,21 @@ void meshcore_wifi_status_text(const meshcore_wifi_status_t *s, char *out, size_
     if (out == NULL || size == 0)
         return;
     if (s == NULL || !s->enabled) {
-        snprintf(out, size, "Wi-Fi désactivé");
+        snprintf(out, size, "%s", _("Wi-Fi off"));
     } else if (s->link == MESHCORE_WIFI_LINK_CONNECTING) {
-        snprintf(out, size, "Connexion à %s…", s->ssid);
+        snprintf(out, size, _("Connecting to %s…"), s->ssid);
     } else if (s->link == MESHCORE_WIFI_LINK_CONNECTED) {
-        static const char *internet[] = {"Internet non vérifié", "vérification d’Internet…", "Internet OK",
-                                         "pas d’accès Internet"};
-        snprintf(out, size, "Connecté à %s • %s • %d dBm", s->ssid, internet[s->internet], s->rssi);
+        static const char *internet[] = {N_("Internet not checked"), N_("checking Internet…"), N_("Internet OK"),
+                                         N_("no Internet access")};
+        snprintf(out, size, _("Connected to %s • %s • %d dBm"), s->ssid, _(internet[s->internet]), s->rssi);
     } else if (s->error != MESHCORE_WIFI_ERROR_NONE) {
-        static const char *errors[] = {"", "Mot de passe refusé", "Réseau introuvable", "Délai de connexion dépassé",
-                                       "Échec de la connexion", "Connexion perdue"};
-        snprintf(out, size, "%s%s%s", errors[s->error], s->ssid[0] ? " : " : "", s->ssid);
+        static const char *errors[] = {"", N_("Password refused"), N_("Network not found"), N_("Connection timed out"),
+                                       N_("Connection failed"), N_("Connection lost")};
+        snprintf(out, size, "%s%s%s", _(errors[s->error]), s->ssid[0] ? _(": ") : "", s->ssid);
     } else if (s->scanning) {
-        snprintf(out, size, "Recherche des réseaux…");
+        snprintf(out, size, "%s", _("Searching for networks…"));
     } else {
-        snprintf(out, size, "Non connecté");
+        snprintf(out, size, "%s", _("Not connected"));
     }
 }
 
@@ -449,7 +450,7 @@ static bool memory_erase(void *context, unsigned int i)
 
 meshcore_wifi_store_t meshcore_wifi_memory_store(meshcore_wifi_memory_t *memory)
 {
-    meshcore_wifi_store_t s = {"mémoire vive", false, memory_load, memory_save, memory_erase, memory};
+    meshcore_wifi_store_t s = {N_("RAM"), false, memory_load, memory_save, memory_erase, memory};
     return s;
 }
 
@@ -556,7 +557,7 @@ meshcore_wifi_backend_t meshcore_wifi_sim_backend(meshcore_wifi_sim_t *sim)
 {
     memset(sim, 0, sizeof(*sim));
     sim->target = -1;
-    meshcore_wifi_backend_t b = {"simulateur", sim_enable, sim_scan, sim_results, sim_connect, sim_disconnect, sim_poll, sim};
+    meshcore_wifi_backend_t b = {"simulator", sim_enable, sim_scan, sim_results, sim_connect, sim_disconnect, sim_poll, sim};
     return b;
 }
 

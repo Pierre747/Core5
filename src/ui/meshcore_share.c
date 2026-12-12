@@ -1,4 +1,5 @@
 #include "meshcore_share.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
@@ -123,7 +124,7 @@ lv_obj_t *meshcore_share_create(lv_obj_t *parent, bool compact)
     lv_obj_set_style_bg_opa(close, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(close, lv_color_hex(0x3B2368), LV_STATE_PRESSED);
     lv_obj_set_style_margin_top(close, compact ? 2 : 8, 0);
-    lv_label_set_text(word, "FERMER");
+    lv_label_set_text(word, _("CLOSE"));
     lv_obj_set_style_text_letter_space(word, 2, 0);
     lv_obj_center(word);
     lv_obj_set_hidden(scrim, true);

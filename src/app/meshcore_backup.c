@@ -19,9 +19,9 @@ size_t meshcore_backup_compose(const meshcore_backup_t *b, char *out, size_t siz
     if (meshcore_map_config_write(&b->map, map, sizeof(map)) == 0)
         return 0;
     int n = snprintf(out, size,
-                     MAGIC " (CORE5 %s)\n"
-                     "# Aucune clé API, aucun mot de passe Wi-Fi, aucune clé de canal dans ce fichier.\n"
-                     "[prefs]\n%s[map]\n%s",
+                     ""
+                     MAGIC
+                     " (CORE5 %s)\n# No API key, no Wi-Fi password, no channel key in this file.\n[prefs]\n%s[map]\n%s",
                      MESHCORE_CORE5_VERSION, prefs, map);
     if (n < 0 || (size_t)n >= size)
         goto full;
@@ -129,9 +129,11 @@ bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int 
     return true;
 }
 
-static bool path_of(const char *dir, unsigned int n, char *out, size_t size)
+/* core5-backup-NNN.txt since 0.9.9; core5-sauvegarde-NNN.txt before, still
+ * read and counted (one numbering for both). */
+static bool path_of(const char *dir, unsigned int n, bool older, char *out, size_t size)
 {
-    int k = snprintf(out, size, "%s/core5-sauvegarde-%03u.txt", dir, n);
+    int k = snprintf(out, size, older ? "%s/core5-sauvegarde-%03u.txt" : "%s/core5-backup-%03u.txt", dir, n);
     return k > 0 && (size_t)k < size;
 }
 
@@ -140,7 +142,8 @@ bool meshcore_backup_next_path(const char *dir, char *out, size_t size)
     if (dir == NULL || out == NULL)
         return false;
     for (unsigned int n = 1; n <= 999; ++n)
-        if (path_of(dir, n, out, size) && !meshcore_storage_is_file(out))
+        if (path_of(dir, n, true, out, size) && !meshcore_storage_is_file(out) && path_of(dir, n, false, out, size) &&
+            !meshcore_storage_is_file(out))
             return true;
     return false;
 }
@@ -150,7 +153,8 @@ bool meshcore_backup_latest_path(const char *dir, char *out, size_t size)
     if (dir == NULL || out == NULL)
         return false;
     for (unsigned int n = 999; n >= 1; --n)
-        if (path_of(dir, n, out, size) && meshcore_storage_is_file(out))
-            return true;
+        for (int older = 0; older <= 1; ++older)
+            if (path_of(dir, n, older != 0, out, size) && meshcore_storage_is_file(out))
+                return true;
     return false;
 }

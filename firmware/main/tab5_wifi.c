@@ -1,5 +1,6 @@
 #include "tab5_wifi.h"
 #include "tab5_board.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_net_probe.h"
 #include "app/meshcore_wifi.h"
 #include "app/meshcore_wifi_file.h"
@@ -282,7 +283,7 @@ static void wait_ready(lv_timer_t *t)
         if (!told_slow && lv_tick_elaps(started_ms) > START_PATIENCE_MS) {
             told_slow = true; /* ESP-Hosted is stuck somewhere: say so rather than "starting" forever */
             ESP_LOGW(TAG, "ESP-Hosted still busy after %u s", (unsigned)(START_PATIENCE_MS / 1000U));
-            meshcore_connectivity_set_absent("Le module Wi-Fi ESP32-C6 ne répond pas. Redémarre la Tab5 pour réessayer.",
+            meshcore_connectivity_set_absent(_("The ESP32-C6 Wi-Fi module does not answer. Restart the Tab5 to try again."),
                                              NULL, NULL);
         }
         return;
@@ -290,8 +291,8 @@ static void wait_ready(lv_timer_t *t)
     lv_timer_delete(t);
     if (state < 0) {
         ESP_LOGW(TAG, "no Wi-Fi for now (see above); turning Wi-Fi on in Options tries again");
-        meshcore_connectivity_set_absent("Le module Wi-Fi ESP32-C6 ne répond pas (détails dans le journal série). "
-                                         "Active le Wi-Fi pour réessayer.",
+        meshcore_connectivity_set_absent(_("The ESP32-C6 Wi-Fi module does not answer (details in the serial log). "
+                                           "Turn on the Wi-Fi to try again."),
                                          retry, NULL);
         return;
     }
@@ -344,7 +345,7 @@ esp_err_t tab5_wifi_start(meshcore_model_t *m)
         ESP_LOGE(TAG, "NVS: %s", esp_err_to_name(err));
         return err;
     }
-    return launch("Démarrage du Wi-Fi (ESP32-C6)…", false);
+    return launch(_("Starting the Wi-Fi (ESP32-C6)…"), false);
 }
 
 /* Starts one bring-up attempt (LVGL thread): task, then wait_ready. */
@@ -357,7 +358,7 @@ static esp_err_t launch(const char *reason, bool cycle)
     static int cycle_marker;
     if (xTaskCreate(bring_up, "wifi_up", 4096, cycle ? &cycle_marker : NULL, 4, NULL) != pdPASS) {
         state = -1;
-        meshcore_connectivity_set_absent("Wi-Fi non démarré : mémoire insuffisante.", retry, NULL);
+        meshcore_connectivity_set_absent(_("Wi-Fi not started: not enough memory."), retry, NULL);
         return ESP_ERR_NO_MEM;
     }
     if (lv_timer_create(wait_ready, 200, NULL) == NULL) {
@@ -374,5 +375,5 @@ static void retry(void *user)
     if (state == 0)
         return;
     ESP_LOGI(TAG, "Wi-Fi: new attempt asked from Options");
-    launch("Nouvel essai du Wi-Fi (ESP32-C6)…", true);
+    launch(_("Trying the Wi-Fi again (ESP32-C6)…"), true);
 }

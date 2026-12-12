@@ -1,4 +1,5 @@
 #include "meshcore_wifi_settings.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_keys.h"
 #include "meshcore_connectivity.h"
 #include "meshcore_field.h"
@@ -210,11 +211,11 @@ static void editor_open(wifi_ui_t *s, const char *ssid)
 {
     char title[80];
     snprintf(s->editing, sizeof(s->editing), "%s", ssid);
-    snprintf(title, sizeof(title), "MOT DE PASSE • %s", ssid);
+    snprintf(title, sizeof(title), _("PASSWORD • %s"), ssid);
     set_text(s->editor_title, title);
     wipe_field(s->field);
     meshcore_field_mask(s->field);
-    set_text(s->editor_status, "8 à 63 caractères (WPA2).");
+    set_text(s->editor_status, _("8 to 63 characters (WPA2)."));
     lv_obj_set_hidden(s->editor, false);
     lv_obj_move_foreground(s->editor);
     meshcore_overlay_shown(s->editor, &editor_ops, s);
@@ -243,12 +244,12 @@ static void editor_connect(wifi_ui_t *s)
     const char *password = lv_textarea_get_text(s->field);
     size_t n = strlen(password);
     if (n < 8 || n >= MESHCORE_WIFI_PASSWORD_SIZE) {
-        set_text(s->editor_status, "Mot de passe de 8 à 63 caractères.");
+        set_text(s->editor_status, _("Password of 8 to 63 characters."));
         lv_obj_set_style_text_color(s->editor_status, lv_color_hex(0xFF8FB5), 0);
         return;
     }
     if (!meshcore_wifi_connect(wifi(), s->editing, password)) {
-        set_text(s->editor_status, "Connexion impossible : Wi-Fi coupé ?");
+        set_text(s->editor_status, _("Cannot connect: Wi-Fi off?"));
         return;
     }
     editor_close(s);
@@ -338,10 +339,10 @@ static void add_row(wifi_ui_t *s, const meshcore_wifi_network_t *n, bool visible
     lv_obj_t *name = text(r, n->ssid, s->compact ? meshcore_typography_mono() : meshcore_typography_controls(), 0xF0E8FF, false);
     char tag[96];
     if (visible)
-        snprintf(tag, sizeof(tag), "%s%s%s • %d dBm", n->secure ? "sécurisé" : "ouvert", n->known ? " • connu" : "",
-                 connected ? " • connecté" : "", n->rssi);
+        snprintf(tag, sizeof(tag), "%s%s%s • %d dBm", n->secure ? _("secured") : _("open"), n->known ? _(" • known") : "",
+                 connected ? _(" • connected") : "", n->rssi);
     else
-        snprintf(tag, sizeof(tag), "mémorisé • hors de portée");
+        snprintf(tag, sizeof(tag), "%s", _("saved • out of range"));
     lv_obj_t *t = name ? text(r, tag, small(s), 0x9D8CBD, false) : NULL;
     if (t == NULL)
         return;
@@ -349,7 +350,7 @@ static void add_row(wifi_ui_t *s, const meshcore_wifi_network_t *n, bool visible
         lv_obj_add_event_cb(r, network_clicked, LV_EVENT_CLICKED, s);
     s->forget[i] = NULL;
     if (n->known)
-        s->forget[i] = button(s, r, "OUBLIER", false, forget_clicked);
+        s->forget[i] = button(s, r, _("FORGET"), false, forget_clicked);
     snprintf(s->ssid[i], sizeof(s->ssid[i]), "%s", n->ssid);
     s->row[i] = r;
     ++s->rows;
@@ -367,7 +368,7 @@ static void build_rows(wifi_ui_t *s)
     const meshcore_wifi_status_t *st = w ? meshcore_wifi_status(w) : NULL;
     if (st == NULL || !st->enabled) {
         const char *why = meshcore_connectivity_absent_reason();
-        text(s->list, st != NULL ? "Active le Wi-Fi pour voir les réseaux." : why != NULL ? why : "Wi-Fi indisponible sur cet appareil.",
+        text(s->list, st != NULL ? _("Turn on the Wi-Fi to see the networks.") : why != NULL ? why : _("Wi-Fi unavailable on this device."),
              small(s), 0x81758E, true);
         return;
     }
@@ -387,7 +388,7 @@ static void build_rows(wifi_ui_t *s)
         }
     }
     if (s->rows == 0)
-        text(s->list, st->scanning ? "Recherche…" : "Aucun réseau : RECHERCHER.", small(s), 0x81758E, true);
+        text(s->list, st->scanning ? _("Searching…") : _("No network: SEARCH."), small(s), 0x81758E, true);
 }
 
 /* Where passwords go, for the backend really in use (no simulator text on the Tab5). */
@@ -395,17 +396,17 @@ static const char *store_note(const meshcore_wifi_t *w)
 {
     if (w == NULL)
         return "";
-    if (w->backend.name != NULL && strcmp(w->backend.name, "simulateur") == 0)
-        return "Simulateur : réseaux fictifs (mot de passe de démo « core5-demo ») ; mots de passe en mémoire vive "
-               "uniquement, oubliés à la fermeture du simulateur.";
+    if (w->backend.name != NULL && strcmp(w->backend.name, "simulator") == 0)
+        return _("Simulator: made-up networks (demo password “core5-demo”); passwords in RAM only, forgotten when "
+                 "the simulator closes.");
     if (w->store.persistent) {
         static char note[200];
-        snprintf(note, sizeof(note), "Mots de passe enregistrés (%s), jamais dans les journaux.",
-                 w->store.description != NULL ? w->store.description : "mémoire de la Tab5");
+        snprintf(note, sizeof(note), _("Passwords saved (%s), never in the logs."),
+                 w->store.description != NULL ? _(w->store.description) : _("Tab5 memory"));
         return note;
     }
-    return "Mots de passe gardés en mémoire vive dans cette bêta, jamais sur la microSD ni dans les journaux : "
-           "à ressaisir après un redémarrage.";
+    return _("Passwords kept in RAM in this beta, never on the microSD or in the logs: to be entered again "
+             "after a restart.");
 }
 
 static void refresh(wifi_ui_t *s, bool force)
@@ -417,9 +418,9 @@ static void refresh(wifi_ui_t *s, bool force)
     if (st == NULL)
     {
         const char *why = meshcore_connectivity_absent_reason();
-        snprintf(line, sizeof(line), "%s", meshcore_connectivity_can_retry() ? "Wi-Fi indisponible • active-le pour réessayer"
+        snprintf(line, sizeof(line), "%s", meshcore_connectivity_can_retry() ? _("Wi-Fi unavailable • turn it on to try again")
                                            : why != NULL                     ? why
-                                                                             : "Wi-Fi indisponible");
+                                                                             : _("Wi-Fi unavailable"));
     }
     set_text(s->summary, line);
     set_text(s->status, line);
@@ -475,8 +476,8 @@ static bool build_editor(wifi_ui_t *s)
     meshcore_ui_text_cursor(s->field);
     s->editor_status = s->field ? text(s->editor_panel, "", small(s), 0x8A82A0, true) : NULL;
     lv_obj_t *row = s->editor_status ? row_of(s->editor_panel, c) : NULL;
-    s->editor_cancel = row ? button(s, row, "ANNULER", false, editor_cancel_clicked) : NULL;
-    s->editor_connect = s->editor_cancel ? button(s, row, "CONNECTER", true, editor_connect_clicked) : NULL;
+    s->editor_cancel = row ? button(s, row, _("CANCEL"), false, editor_cancel_clicked) : NULL;
+    s->editor_connect = s->editor_cancel ? button(s, row, _("CONNECT"), true, editor_connect_clicked) : NULL;
     s->keyboard = s->editor_connect ? meshcore_keyboard_create(s->editor, c, editor_keyboard, s) : NULL;
     if (s->keyboard == NULL || lv_obj_add_event_cb(s->field, wipe_on_delete, LV_EVENT_DELETE, NULL) == NULL ||
         lv_obj_add_event_cb(s->editor, editor_backdrop_clicked, LV_EVENT_CLICKED, s) == NULL)
@@ -499,7 +500,7 @@ static bool build_editor(wifi_ui_t *s)
     lv_textarea_set_one_line(s->field, true);
     lv_textarea_set_password_show_time(s->field, 0);
     lv_textarea_set_max_length(s->field, MESHCORE_WIFI_PASSWORD_SIZE - 1U);
-    lv_textarea_set_placeholder_text(s->field, "mot de passe");
+    lv_textarea_set_placeholder_text(s->field, _("password"));
     lv_obj_set_size(s->field, lv_pct(100), c ? 32 : 44);
     lv_obj_set_scroll_on_focus(s->field, false);
     lv_obj_set_style_text_font(s->field, c ? meshcore_typography_mono() : meshcore_typography_terminal(), 0);
@@ -527,8 +528,8 @@ static bool build_sheet(wifi_ui_t *s)
     s->scrim = box(s->workspace, true);
     s->panel = s->scrim ? box(s->scrim, false) : NULL;
     lv_obj_t *head = s->panel ? row_of(s->panel, c) : NULL;
-    lv_obj_t *title = head ? text(head, "WI-FI", meshcore_typography_controls(), 0xE2CCFF, false) : NULL;
-    s->close = title ? button(s, head, c ? LV_SYMBOL_CLOSE : "FERMER", false, close_clicked) : NULL;
+    lv_obj_t *title = head ? text(head, _("WI-FI"), meshcore_typography_controls(), 0xE2CCFF, false) : NULL;
+    s->close = title ? button(s, head, c ? LV_SYMBOL_CLOSE : _("CLOSE"), false, close_clicked) : NULL;
     s->content = s->close ? box(s->panel, false) : NULL;
     if (s->content == NULL || lv_obj_add_event_cb(s->scrim, scrim_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
@@ -557,8 +558,8 @@ static bool build_sheet(wifi_ui_t *s)
         return false;
     lv_obj_t *controls = row_of(s->content, c);
     s->sheet_switch = controls ? wifi_switch(s, controls, switch_changed) : NULL;
-    s->scan = s->sheet_switch ? button(s, controls, "RECHERCHER", true, scan_clicked) : NULL;
-    s->disconnect = s->scan ? button(s, controls, "DÉCONNECTER", false, disconnect_clicked) : NULL;
+    s->scan = s->sheet_switch ? button(s, controls, _("SEARCH"), true, scan_clicked) : NULL;
+    s->disconnect = s->scan ? button(s, controls, _("DISCONNECT"), false, disconnect_clicked) : NULL;
     s->status = s->disconnect ? text(s->content, "", small(s), 0xCBB8EA, true) : NULL;
     s->list = s->status ? box(s->content, false) : NULL;
     s->store_note = s->list ? text(s->content, "", small(s), 0x81758E, true) : NULL;
@@ -606,11 +607,11 @@ lv_obj_t *meshcore_wifi_settings_create(lv_obj_t *column, lv_obj_t *workspace)
     lv_obj_set_style_border_width(s->section, 1, 0);
     lv_obj_set_style_border_color(s->section, lv_color_hex(0x352344), 0);
     lv_obj_set_flex_flow(s->section, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t *head = meshcore_ui_label(s->section, "Wi-Fi", meshcore_typography_brand(), 0xC4A1FF);
+    lv_obj_t *head = meshcore_ui_label(s->section, _("Wi-Fi"), meshcore_typography_brand(), 0xC4A1FF);
     lv_obj_t *row = head ? box(s->section, false) : NULL;
     s->section_switch = row ? wifi_switch(s, row, switch_changed) : NULL;
     s->summary = s->section_switch ? text(row, "", small(s), 0xCBB8EA, false) : NULL;
-    s->networks_button = s->summary ? button(s, row, c ? LV_SYMBOL_WIFI : "RÉSEAUX", true, networks_clicked) : NULL;
+    s->networks_button = s->summary ? button(s, row, c ? LV_SYMBOL_WIFI : _("NETWORKS"), true, networks_clicked) : NULL;
     if (s->networks_button == NULL || !build_sheet(s) || !build_editor(s)) {
         LV_LOG_ERROR("Cannot assemble Options > Wi-Fi");
         if (s->scrim != NULL)

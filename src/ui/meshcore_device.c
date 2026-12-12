@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_device.h"
+#include "app/meshcore_i18n.h"
+#include "app/meshcore_lang.h"
 #include "app/meshcore_attr.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_random.h"
@@ -58,6 +60,7 @@ static struct {
     uint8_t pin_salt[PIN_SALT], pin_hash[MESHCORE_SHA256_SIZE];
     unsigned int pin_fails;
     uint32_t pin_wait_until, pin_wait_ms; /* lv_tick; 0: no wait */
+    bool pin_wait_shown;                  /* the keypad says to wait */
     lv_obj_t *pinpad, *lock_word, *lock_hint;
 } dev;
 
@@ -138,7 +141,7 @@ void meshcore_device_set_prefs(const meshcore_prefs_t *prefs)
     apply();
     save();
     char line[96];
-    snprintf(line, sizeof(line), "réglages : thème %s, rétroéclairage %u %%, clavier %s",
+    snprintf(line, sizeof(line), "settings: theme %s, backlight %u %%, keyboard %s",
              meshcore_prefs_theme_name(dev.prefs.theme), dev.prefs.backlight, meshcore_prefs_layout_name(dev.prefs.layout));
     meshcore_logbook_add("options", line);
 }
@@ -159,6 +162,36 @@ void meshcore_device_set_storage(const char *root)
         meshcore_prefs_read(&dev.prefs, (const char *)text);
     }
     apply();
+}
+
+static void (*restart_hook)(void);
+
+void meshcore_device_set_restart_hook(void (*hook)(void)) { restart_hook = hook; }
+bool meshcore_device_can_restart(void) { return restart_hook != NULL; }
+
+bool meshcore_device_restart(void)
+{
+    if (restart_hook == NULL)
+        return false;
+    meshcore_logbook_add("options", "restart asked from Options");
+    restart_hook();
+    return true;
+}
+
+bool meshcore_device_apply_language(void)
+{
+    ensure();
+    meshcore_i18n_stats_t st;
+    bool ok = meshcore_lang_apply(dev.root, dev.prefs.language, &st);
+    char line[96];
+    if (strcmp(dev.prefs.language, "en") == 0)
+        snprintf(line, sizeof(line), "language: English (built in)");
+    else if (ok)
+        snprintf(line, sizeof(line), "language: %s pack, %u texts, %u set aside", dev.prefs.language, st.taken, st.refused);
+    else
+        snprintf(line, sizeof(line), "language: %s pack missing or unreadable, English used", dev.prefs.language);
+    meshcore_logbook_add("options", line);
+    return ok;
 }
 
 const char *meshcore_device_storage(void) { return dev.root; }
@@ -228,7 +261,7 @@ bool meshcore_device_card_recover(meshcore_card_secrets_t *out)
         return false;
     memset(out, 0, sizeof(*out));
     bool ok = dev.recover != NULL && dev.recover(out);
-    meshcore_logbook_add("options", ok ? "clés et mots de passe relus sur la microSD" : "relecture de la microSD impossible");
+    meshcore_logbook_add("options", ok ? "keys and passwords read again from the microSD" : "could not read the microSD again");
     return ok;
 }
 
@@ -297,9 +330,9 @@ void meshcore_device_dnd_text(char *out, size_t size)
         return;
     out[0] = '\0';
     if (!dev.prefs.dnd && meshcore_device_dnd()) {
-        char hm[8];
-        meshcore_prefs_hour_text(dev.prefs.dnd_to, hm, sizeof(hm));
-        snprintf(out, size, "programmé, jusqu’à %s", hm);
+        char hm[12];
+        meshcore_statusbar_hm_text(dev.prefs.dnd_to / 60U, dev.prefs.dnd_to % 60U, hm, sizeof(hm));
+        snprintf(out, size, _("scheduled, until %s"), hm);
     }
 }
 
@@ -315,7 +348,7 @@ void meshcore_device_position(double latitude, double longitude)
     p.timezone = (unsigned int)z;
     meshcore_device_set_prefs(&p);
     char line[128];
-    snprintf(line, sizeof(line), "fuseau horaire : %s, d’après la position", meshcore_prefs_timezone(p.timezone)->label);
+    snprintf(line, sizeof(line), "time zone: %s, from the position", meshcore_prefs_timezone(p.timezone)->label);
     meshcore_logbook_add("options", line);
 }
 
@@ -458,7 +491,7 @@ bool meshcore_device_pin_change(const char *new_pin)
         dev.pin_has = false;
         dev.pin_fails = 0;
         dev.pin_wait_until = dev.pin_wait_ms = 0;
-        meshcore_logbook_add("options", "code PIN retiré");
+        meshcore_logbook_add("options", "PIN code removed");
         return true;
     }
     uint8_t salt[PIN_SALT], hash[MESHCORE_SHA256_SIZE];
@@ -479,7 +512,7 @@ bool meshcore_device_pin_change(const char *new_pin)
     dev.pin_has = true;
     dev.pin_fails = 0;
     dev.pin_wait_until = dev.pin_wait_ms = 0;
-    meshcore_logbook_add("options", card ? "code PIN défini (gardé sur la microSD)" : "code PIN défini (sans microSD : jusqu’au redémarrage)");
+    meshcore_logbook_add("options", card ? "PIN code set (kept on the microSD)" : "PIN code set (no microSD: until the next restart)");
     return true;
 }
 
@@ -521,7 +554,7 @@ bool meshcore_device_pin_check(const char *pin)
         dev.pin_wait_until = lv_tick_get();
     }
     char line[64];
-    snprintf(line, sizeof(line), "code PIN incorrect (%u de suite)", dev.pin_fails);
+    snprintf(line, sizeof(line), "wrong PIN code (%u in a row)", dev.pin_fails);
     meshcore_logbook_add("options", line);
     return false;
 }
@@ -578,9 +611,7 @@ static void refresh_lock_time(void)
         else
             snprintf(hm, sizeof(hm), "%d:%02d %s", local.tm_hour % 12 == 0 ? 12 : local.tm_hour % 12, local.tm_min,
                      local.tm_hour < 12 ? "AM" : "PM");
-        static const char *const days[] = {"DIMANCHE", "LUNDI", "MARDI", "MERCREDI", "JEUDI", "VENDREDI", "SAMEDI"};
-        snprintf(date, sizeof(date), "%s %02d/%02d/%04d", days[local.tm_wday % 7], local.tm_mday, local.tm_mon + 1,
-                 local.tm_year + 1900);
+        meshcore_i18n_date(date, sizeof(date), &local); /* "SATURDAY 12/12/2026", as the language writes it */
     }
     if (strcmp(lv_label_get_text(dev.lock_time), hm) != 0)
         lv_label_set_text(dev.lock_time, hm);
@@ -608,7 +639,7 @@ static void set_dark(bool dark)
         lv_obj_set_hidden(dev.saver, dark || !dev.asleep);
     apply();
     if (dark && dev.asleep)
-        meshcore_logbook_add("options", "écran éteint");
+        meshcore_logbook_add("options", "screen off");
 }
 
 /* Over everything, the night filter over it (dark-adapted eyes stay so). */
@@ -635,8 +666,8 @@ static void set_asleep(bool asleep)
     }
     refresh_saver();
     apply();
-    meshcore_logbook_add("options", !asleep ? "écran réveillé" : dev.dark ? "écran en veille (éteint)"
-                                                                          : "écran en veille (horloge)");
+    meshcore_logbook_add("options", !asleep ? "screen woken up" : dev.dark ? "screen asleep (off)"
+                                                                          : "screen asleep (clock)");
 }
 
 /* The lock screen with or without the PIN keypad: the clock alone in the
@@ -651,7 +682,7 @@ static void lock_layout(void)
     if (dev.pinpad != NULL) {
         lv_obj_set_hidden(dev.pinpad, !pin);
         meshcore_pinpad_clear(dev.pinpad);
-        meshcore_pinpad_set_title(dev.pinpad, "CODE PIN");
+        meshcore_pinpad_set_title(dev.pinpad, _("PIN CODE"));
         meshcore_pinpad_set_message(dev.pinpad, "", false);
     }
     int32_t x = pin && !compact ? -300 : 0, y = pin && compact ? -150 : 0;
@@ -661,7 +692,7 @@ static void lock_layout(void)
     if (pin)
         lv_obj_align(dev.pinpad, compact ? LV_ALIGN_BOTTOM_MID : LV_ALIGN_RIGHT_MID, compact ? 0 : -160, compact ? -16 : 0);
     lv_obj_set_hidden(dev.lock_hint, pin && compact);
-    lv_label_set_text(dev.lock_hint, pin ? "Tape ton code PIN" : "Touche deux fois pour déverrouiller");
+    lv_label_set_text(dev.lock_hint, pin ? _("Enter your PIN code") : _("Double-tap to unlock"));
     lv_obj_align(dev.lock_hint, pin ? LV_ALIGN_CENTER : LV_ALIGN_BOTTOM_MID, x, pin ? 90 : (compact ? -30 : -60));
 }
 
@@ -721,9 +752,9 @@ static void pin_entered(lv_obj_t *pad, const char *pin, void *user_data)
     unsigned int wait = meshcore_device_pin_wait();
     char text[64];
     if (wait > 0)
-        snprintf(text, sizeof(text), "Trop d’essais : attends %u s", wait);
+        snprintf(text, sizeof(text), _("Too many tries: wait %u s"), wait);
     else
-        snprintf(text, sizeof(text), "Code incorrect");
+        snprintf(text, sizeof(text), "%s", _("Wrong code"));
     meshcore_pinpad_set_message(pad, text, true);
 }
 
@@ -736,9 +767,11 @@ static void refresh_pin_wait(void)
     meshcore_pinpad_set_enabled(dev.pinpad, wait == 0);
     if (wait > 0) {
         char text[64];
-        snprintf(text, sizeof(text), "Trop d’essais : attends %u s", wait);
+        snprintf(text, sizeof(text), _("Too many tries: wait %u s"), wait);
         meshcore_pinpad_set_message(dev.pinpad, text, true);
-    } else if (strncmp(meshcore_pinpad_message(dev.pinpad), "Trop", 4) == 0) {
+        dev.pin_wait_shown = true;
+    } else if (dev.pin_wait_shown) { /* the wait is over: its message goes */
+        dev.pin_wait_shown = false;
         meshcore_pinpad_set_message(dev.pinpad, "", false);
     }
 }
@@ -751,7 +784,7 @@ static void tick(lv_timer_t *timer)
     bool dnd = meshcore_device_dnd();
     if (dnd != dev.dnd_was) {
         dev.dnd_was = dnd;
-        meshcore_logbook_add("options", dnd ? "Ne pas déranger : actif" : "Ne pas déranger : terminé");
+        meshcore_logbook_add("options", dnd ? "Do not disturb: on" : "Do not disturb: over");
     }
     uint32_t idle = lv_display_get_inactive_time(dev.display);
     if (dev.prefs.lock_s != 0 && !dev.locked && idle >= dev.prefs.lock_s * 1000U)
@@ -821,7 +854,7 @@ bool meshcore_device_attach(lv_display_t *display)
     /* The night filter multiplies every pixel by a red: dark stays dark,
      * violet turns to deep red. */
     lv_obj_set_style_blend_mode(dev.night, LV_BLEND_MODE_MULTIPLY, 0);
-    lv_label_set_text(word, "CORE5 • VERROUILLÉ");
+    lv_label_set_text(word, _("CORE5 • LOCKED"));
     dev.lock_word = word;
     dev.lock_hint = hint;
     lock_layout();

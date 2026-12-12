@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_basemap.h"
+#include "meshcore_i18n.h"
 #include "meshcore_storage.h"
 #include <dirent.h>
 #include <stdarg.h>
@@ -193,20 +194,20 @@ bool meshcore_basemap_parse_layer(const char *json, size_t size, meshcore_basema
     bool has_format = false, has_projection = false, has_min = false, has_max = false, has_attribution = false;
     double minzoom = 0, maxzoom = 0;
     if (!expect(&j, '{'))
-        return problem(b, "layer.json illisible");
+        return problem(b, _("layer.json unreadable"));
     skip_space(&j);
     if (j.p < j.end && *j.p == '}')
         ++j.p;
     else
         for (;;) {
             if (!string(&j, key, sizeof(key)) || !expect(&j, ':'))
-                return problem(b, "layer.json illisible");
+                return problem(b, _("layer.json unreadable"));
             skip_space(&j);
             bool is_text = j.p < j.end && *j.p == '"';
             if (strcmp(key, "minzoom") == 0 || strcmp(key, "maxzoom") == 0) {
                 double v;
                 if (!number(&j, &v) || v < 0 || v > 30 || v != (double)(int)v)
-                    return problem(b, "zoom invalide");
+                    return problem(b, _("invalid zoom"));
                 if (key[1] == 'i') {
                     minzoom = v;
                     has_min = true;
@@ -217,13 +218,13 @@ bool meshcore_basemap_parse_layer(const char *json, size_t size, meshcore_basema
             } else if (strcmp(key, "bounds") == 0) {
                 double v[4];
                 if (!expect(&j, '['))
-                    return problem(b, "bounds invalide");
+                    return problem(b, _("invalid bounds"));
                 for (int i = 0; i < 4; ++i)
                     if (!number(&j, &v[i]) || (i < 3 && !expect(&j, ',')))
-                        return problem(b, "bounds invalide");
+                        return problem(b, _("invalid bounds"));
                 if (!expect(&j, ']') || v[0] < -180 || v[2] > 180 || v[1] < -90 || v[3] > 90 || v[0] >= v[2] ||
                     v[1] >= v[3])
-                    return problem(b, "bounds invalide");
+                    return problem(b, _("invalid bounds"));
                 b->has_bounds = true;
                 b->west = v[0];
                 b->south = v[1];
@@ -231,7 +232,7 @@ bool meshcore_basemap_parse_layer(const char *json, size_t size, meshcore_basema
                 b->north = v[3];
             } else if (is_text) {
                 if (!string(&j, text, sizeof(text)))
-                    return problem(b, "layer.json illisible");
+                    return problem(b, _("layer.json unreadable"));
                 if (strcmp(key, "name") == 0 && text[0] != '\0') {
                     copy_text(b->name, sizeof(b->name), text);
                 } else if (strcmp(key, "attribution") == 0) {
@@ -248,18 +249,18 @@ bool meshcore_basemap_parse_layer(const char *json, size_t size, meshcore_basema
                     else if (strcmp(text, "bin") == 0 || strcmp(text, "rgb565") == 0)
                         b->format = MESHCORE_TILE_FORMAT_BIN;
                     else
-                        return problem(b, "format non pris en charge");
+                        return problem(b, _("format not supported"));
                 } else if (strcmp(key, "projection") == 0) {
                     has_projection = true;
                     if (strcmp(text, "EPSG:3857") != 0 && strcmp(text, "EPSG:900913") != 0)
-                        return problem(b, "projection autre que EPSG:3857");
+                        return problem(b, _("projection other than EPSG:3857"));
                 } else if (strcmp(key, "style") == 0) {
                     copy_text(b->style, sizeof(b->style), text);
                 } else if (strcmp(key, "scheme") == 0 && strcmp(text, "xyz") != 0) {
-                    return problem(b, "schéma autre que XYZ");
+                    return problem(b, _("scheme other than XYZ"));
                 }
             } else if (!skip_value(&j, 0)) {
-                return problem(b, "layer.json illisible");
+                return problem(b, _("layer.json unreadable"));
             }
             skip_space(&j);
             if (j.p < j.end && *j.p == ',') {
@@ -267,26 +268,26 @@ bool meshcore_basemap_parse_layer(const char *json, size_t size, meshcore_basema
                 continue;
             }
             if (!expect(&j, '}'))
-                return problem(b, "layer.json illisible");
+                return problem(b, _("layer.json unreadable"));
             break;
         }
     skip_space(&j);
     if (j.p != j.end)
-        return problem(b, "layer.json illisible");
+        return problem(b, _("layer.json unreadable"));
     if (!has_format)
-        return problem(b, "format manquant");
+        return problem(b, _("format missing"));
     if (!has_projection)
-        return problem(b, "projection manquante");
+        return problem(b, _("projection missing"));
     if (!has_min || !has_max || minzoom > maxzoom)
-        return problem(b, "zooms manquants");
+        return problem(b, _("zooms missing"));
     if (!has_attribution)
-        return problem(b, "attribution manquante");
+        return problem(b, _("attribution missing"));
     if (minzoom > MESHCORE_BASEMAP_MAX_ZOOM)
-        return problem(b, "zooms au-delà de 19");
+        return problem(b, _("zooms beyond 19"));
     b->min_zoom = (unsigned int)minzoom;
     b->max_zoom = maxzoom > MESHCORE_BASEMAP_MAX_ZOOM ? MESHCORE_BASEMAP_MAX_ZOOM : (unsigned int)maxzoom;
     if (b->licence[0] == '\0')
-        snprintf(b->licence, sizeof(b->licence), "licence non précisée");
+        snprintf(b->licence, sizeof(b->licence), "%s", _("license not given"));
     b->usable = true;
     b->problem[0] = '\0';
     return true;
@@ -300,19 +301,19 @@ static const struct {
     meshcore_provider_t provider;
     const char *style, *name, *attribution, *licence;
 } builtins[] = {
-    {MESHCORE_PROVIDER_GEOAPIFY, "dark-matter", "Geoapify Dark Matter", GEOAPIFY_ATTRIBUTION, "Conditions Geoapify • ODbL"},
-    {MESHCORE_PROVIDER_GEOAPIFY, "dark-matter-purple-roads", "Geoapify Dark Matter violet", GEOAPIFY_ATTRIBUTION,
-     "Conditions Geoapify • ODbL"},
-    {MESHCORE_PROVIDER_GEOAPIFY, "dark-matter-dark-grey", "Geoapify Dark Matter gris", GEOAPIFY_ATTRIBUTION,
-     "Conditions Geoapify • ODbL"},
+    {MESHCORE_PROVIDER_GEOAPIFY, "dark-matter", "Geoapify Dark Matter", GEOAPIFY_ATTRIBUTION, N_("Geoapify terms • ODbL")},
+    {MESHCORE_PROVIDER_GEOAPIFY, "dark-matter-purple-roads", N_("Geoapify Dark Matter purple"), GEOAPIFY_ATTRIBUTION,
+     N_("Geoapify terms • ODbL")},
+    {MESHCORE_PROVIDER_GEOAPIFY, "dark-matter-dark-grey", N_("Geoapify Dark Matter grey"), GEOAPIFY_ATTRIBUTION,
+     N_("Geoapify terms • ODbL")},
     {MESHCORE_PROVIDER_CARTO, "dark_all", "CARTO Dark Matter", "© OpenStreetMap contributors • © CARTO",
-     "Conditions CARTO • ODbL"},
+     N_("CARTO terms • ODbL")},
     /* 0.9.4: no key needed. "sombre" is the standard map turned dark on the
      * Tab5 (the OSMF serves no dark style). */
-    {MESHCORE_PROVIDER_OSM, "sombre", "OpenStreetMap sombre", "© OpenStreetMap contributors",
-     "Règles des tuiles OSMF • ODbL"},
-    {MESHCORE_PROVIDER_OSM, "standard", "OpenStreetMap clair", "© OpenStreetMap contributors",
-     "Règles des tuiles OSMF • ODbL"},
+    {MESHCORE_PROVIDER_OSM, "sombre", N_("OpenStreetMap dark"), "© OpenStreetMap contributors",
+     N_("OSMF tile policy • ODbL")},
+    {MESHCORE_PROVIDER_OSM, "standard", N_("OpenStreetMap light"), "© OpenStreetMap contributors",
+     N_("OSMF tile policy • ODbL")},
 };
 
 static const char *provider_dir(meshcore_provider_t p)
@@ -361,11 +362,11 @@ static bool read_layer(const char *dir, meshcore_basemap_t *b)
     char path[MESHCORE_BASEMAP_DIR_SIZE + 16], json[LAYER_JSON_MAX];
     size_t size = 0;
     if (snprintf(path, sizeof(path), "%s/layer.json", dir) >= (int)sizeof(path))
-        return problem(b, "chemin trop long");
+        return problem(b, _("path too long"));
     if (!meshcore_storage_is_file(path))
-        return problem(b, "layer.json absent");
+        return problem(b, _("layer.json missing"));
     if (!meshcore_storage_read(path, (uint8_t *)json, sizeof(json), &size))
-        return problem(b, "layer.json trop grand ou illisible");
+        return problem(b, _("layer.json too large or unreadable"));
     return meshcore_basemap_parse_layer(json, size, b);
 }
 
@@ -412,9 +413,9 @@ size_t meshcore_basemap_scan(const char *root, meshcore_basemap_list_t *list)
         b->provider = builtins[i].provider;
         snprintf(b->id, sizeof(b->id), "%s/%s", provider_dir(b->provider), builtins[i].style);
         copy_text(b->style, sizeof(b->style), builtins[i].style);
-        copy_text(b->name, sizeof(b->name), builtins[i].name);
+        copy_text(b->name, sizeof(b->name), _(builtins[i].name));
         copy_text(b->attribution, sizeof(b->attribution), builtins[i].attribution);
-        copy_text(b->licence, sizeof(b->licence), builtins[i].licence);
+        copy_text(b->licence, sizeof(b->licence), _(builtins[i].licence));
         b->format = MESHCORE_TILE_FORMAT_PNG;
         b->online = true;
         b->permanent_allowed = geoapify;
@@ -486,7 +487,7 @@ size_t meshcore_basemap_scan(const char *root, meshcore_basemap_list_t *list)
         if (b != NULL) {
             b->provider = MESHCORE_PROVIDER_LEGACY;
             snprintf(b->id, sizeof(b->id), "legacy");
-            snprintf(b->name, sizeof(b->name), "Carte CORE5 (BIN)");
+            snprintf(b->name, sizeof(b->name), "%s", _("CORE5 map (BIN)"));
             snprintf(b->attribution, sizeof(b->attribution), "© OpenStreetMap contributors");
             snprintf(b->licence, sizeof(b->licence), "ODbL");
             copy_text(b->permanent, sizeof(b->permanent), maps);

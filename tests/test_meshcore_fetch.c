@@ -5,6 +5,7 @@
  * card, corrupt answers, worker threads) — and no key in any event. */
 #define _POSIX_C_SOURCE 200809L
 #include "app/meshcore_http.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_png.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_tile_fetch.h"
@@ -439,7 +440,8 @@ static void test_fetcher(void)
     CHECK(meshcore_fetcher_check(f, &carto) && meshcore_fetcher_work(f));
     n = drain(f, ev, 64);
     key = find_event(ev, n, MESHCORE_FETCH_EVENT_KEY);
-    CHECK(key && key->answer == MESHCORE_KEY_ANSWER_REFUSED && strcmp(key->detail, "Clé traitée comme absente par CARTO") == 0);
+    CHECK(key && key->answer == MESHCORE_KEY_ANSWER_REFUSED && strcmp(key->detail, "Key treated as missing by CARTO") == 0 &&
+          strcmp(_(key->detail), "Clé traitée comme absente par CARTO") == 0);
     CHECK(server.keyless_calls == 1);
     meshcore_fetcher_set_key(f, MESHCORE_KEY_CARTO, "carto-key-the-good-one-0000");
     server = (server_t){.script = S_TILE, .keyless_watermark = true, .max_age = -1};
@@ -466,7 +468,7 @@ static void test_fetcher(void)
     CHECK(meshcore_fetcher_request(f, &carto, 5, 16, 13) && meshcore_fetcher_work(f));
     n = drain(f, ev, 64);
     const meshcore_fetch_event_t *no = find_event(ev, n, MESHCORE_FETCH_EVENT_NO_TILE);
-    CHECK(no && strcmp(no->detail, "Ni mémoire ni microSD pour la tuile") == 0);
+    CHECK(no && strcmp(_(no->detail), "Ni mémoire ni microSD pour la tuile") == 0);
     snprintf(path, sizeof(path), "%s/5/16/13.png", carto.cache);
     CHECK(!meshcore_storage_is_file(path));
     /* With RAM (the map always has it): no-store is shown, from RAM only. */

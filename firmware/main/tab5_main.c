@@ -11,6 +11,7 @@
  * GPS task only feeds the receiver, read by the screens through
  * meshcore_gps_link. */
 #include "tab5_board.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_attr.h"
 #include "tab5_display.h"
 #include "tab5_gps.h"
@@ -228,6 +229,14 @@ static void clock_tick(lv_timer_t *t)
     follow_clock();
 }
 
+/* Options > Language > RESTART (0.9.9): settings are already on the card. */
+static void restart_now(void)
+{
+    ESP_LOGI(TAG, "restart asked from Options (language)");
+    vTaskDelay(pdMS_TO_TICKS(200)); /* the serial log gets out */
+    esp_restart();
+}
+
 static void backlight(unsigned int percent) { tab5_board_backlight(percent); }
 
 static bool play_sound(meshcore_sound_t sound, unsigned int volume) { return tab5_audio_play(sound, volume); }
@@ -395,6 +404,10 @@ void app_main(void)
         meshcore_storage_set_free_hook(card_free);
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(card ? SD_MOUNT : NULL);
+    /* Language (0.9.9): before anything shows text, the Wi-Fi notes
+     * included; English unless core5/lang/<code>.lang says otherwise. */
+    meshcore_device_apply_language();
+    meshcore_device_set_restart_hook(restart_now);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
     /* Speaker (0.9.0): notification chimes; without it, silent banners. */
     if (tab5_audio_init() == ESP_OK)
@@ -442,8 +455,8 @@ void app_main(void)
     lv_timer_create(clock_tick, 30000, NULL);
 
     /* GPS module on the M5-Bus (5 V on since tab5_board_init). */
-    meshcore_gps_link_set_hint("Vérifie le module : interrupteurs 2 et 7 sur ON, Tab5 RX = G7, TX = G6, "
-                               "115 200 bauds, 5 V du M5-Bus.");
+    meshcore_gps_link_set_hint(_("Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, "
+                                 "115,200 baud, 5 V from the M5-Bus."));
     meshcore_gps_link_set_time_hook(gps_time);
     tab5_wifi_set_time_hook(network_time);
     /* Front camera for the QR code scanner: set up on its first use. */

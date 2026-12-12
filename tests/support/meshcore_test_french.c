@@ -1,0 +1,24 @@
+/* Tests written before 0.9.9 read the interface in French: this file, built
+ * into them (CMakeLists.txt), loads lang/fr.lang before main, as a Tab5 with
+ * the French pack on its card does at start. English is covered by
+ * test_meshcore_i18n and test_meshcore_english. */
+#include "app/meshcore_i18n.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+__attribute__((constructor)) static void meshcore_test_french(void)
+{
+    FILE *f = fopen(MESHCORE_SOURCE_DIR "/lang/fr.lang", "rb");
+    if (f == NULL) {
+        fprintf(stderr, "test: lang/fr.lang missing\n");
+        exit(1);
+    }
+    static char text[256 * 1024];
+    size_t n = fread(text, 1, sizeof(text), f);
+    fclose(f);
+    meshcore_i18n_stats_t st;
+    if (n == 0 || n == sizeof(text) || !meshcore_i18n_load(text, n, &st) || st.refused != 0) {
+        fprintf(stderr, "test: lang/fr.lang unusable (%u refused, line %u)\n", st.refused, st.line);
+        exit(1);
+    }
+}

@@ -481,7 +481,11 @@ static void check_saver(lv_obj_t *saver)
 {
     meshcore_screensaver_snapshot_t s;
     CHECK(meshcore_screensaver_snapshot(saver, &s));
-    CHECK(strlen(s.time) == 5 && s.time[2] == ':' && s.date[0] != '\0');
+    if (meshcore_device_prefs()->clock_24h)
+        CHECK(strlen(s.time) == 5 && s.time[2] == ':' && s.date[0] != '\0');
+    else /* 12 h (the default since 0.9.9, back after RÉINITIALISER): "9:41 PM" */
+        CHECK(strchr(s.time, ':') != NULL && (strstr(s.time, " AM") != NULL || strstr(s.time, " PM") != NULL) &&
+              s.date[0] != '\0');
     CHECK(strcmp(s.hint, "TOUCHE L’ÉCRAN POUR RÉVEILLER") == 0);
     char t[64];
     meshcore_screensaver_unread_text((int)meshcore_model_unread(&model), t, sizeof(t));
@@ -492,6 +496,62 @@ static void check_saver(lv_obj_t *saver)
     CHECK(strcmp(s.heard, t) == 0);
     CHECK(strncmp(s.radio, "Radio prête • ", strlen("Radio prête • ")) == 0 && strstr(s.radio, " MHz") != NULL);
     CHECK(s.drift_x >= -12 && s.drift_x <= 12 && s.drift_y >= -12 && s.drift_y <= 12);
+}
+
+/* Waits for a language download (its own thread) and the section's tick. */
+static void wait_language(lv_obj_t *holder, meshcore_device_settings_snapshot_t *d, const char *expect)
+{
+    for (int i = 0; i < 400; ++i) {
+        usleep(5000);
+        run(300);
+        CHECK(meshcore_device_settings_snapshot(holder, d));
+        if (strstr(d->language_note, expect) != NULL)
+            return;
+    }
+    fprintf(stderr, "language note: %s\n", d->language_note);
+    CHECK(false);
+}
+
+static int language_index(const meshcore_device_settings_snapshot_t *d, const char *code)
+{
+    for (unsigned int i = 0; i < d->language_count; ++i)
+        if (strcmp(d->language_code[i], code) == 0)
+            return (int)i;
+    return -1;
+}
+
+static void test_language(lv_obj_t *holder)
+{
+    meshcore_device_settings_snapshot_t d;
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.language_count == 3);
+    int en = language_index(&d, "en"), fr = language_index(&d, "fr"), es = language_index(&d, "es");
+    CHECK(en == 0 && fr > 0 && es > 0);
+    CHECK(strcmp(p->language, "en") == 0 && lv_obj_has_state(d.language[en], LV_STATE_CHECKED));
+    CHECK(lv_obj_is_hidden(d.language_get[en]) && lv_obj_is_hidden(d.restart)); /* no restart hook here */
+    char path[400];
+    snprintf(path, sizeof(path), "%s/core5/lang/fr.lang", card);
+    if (!meshcore_storage_is_file(path)) { /* first screen size: the pack is not there yet */
+        CHECK(lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]));
+        /* A file that is not the language asked for never reaches the card. */
+        click(d.language_get[es]);
+        wait_language(holder, &d, "refus");
+        snprintf(path, sizeof(path), "%s/core5/lang/es.lang", card);
+        CHECK(!meshcore_storage_is_file(path));
+        click(d.language_get[fr]);
+        wait_language(holder, &d, "téléchargé");
+        snprintf(path, sizeof(path), "%s/core5/lang/fr.lang", card);
+        CHECK(meshcore_storage_is_file(path));
+    }
+    CHECK(meshcore_device_settings_snapshot(holder, &d));
+    CHECK(!lv_obj_is_hidden(d.language[fr]) && lv_obj_is_hidden(d.language_get[fr]));
+    CHECK(!lv_obj_is_hidden(d.language_get[es]) && lv_obj_is_hidden(d.language[es]));
+    click(d.language[fr]);
+    CHECK(strcmp(p->language, "fr") == 0 && lv_obj_has_state(d.language[fr], LV_STATE_CHECKED));
+    /* The French of the tests is already in use: nothing to restart. */
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && lv_obj_is_hidden(d.restart));
+    click(d.language[en]);
+    CHECK(strcmp(p->language, "en") == 0 && meshcore_device_settings_snapshot(holder, &d));
 }
 
 static void test_display(bool compact)
@@ -558,6 +618,7 @@ static void test_display(bool compact)
     slide(d.backlight, 100);
 
     /* Keyboard letters, for every keyboard created from now on. */
+    click(d.layout[0]); /* AZERTY, whatever RÉINITIALISER left (QWERTY since 0.9.9) */
     check_letters(MESHCORE_LAYOUT_AZERTY, compact);
     click(d.layout[1]);
     CHECK(p->layout == MESHCORE_LAYOUT_QWERTY);
@@ -567,11 +628,9 @@ static void test_display(bool compact)
     click(d.layout[0]);
     check_letters(MESHCORE_LAYOUT_AZERTY, compact);
 
-    /* Language: chosen and kept (the English texts come with phase 1b). */
-    click(d.language[1]);
-    CHECK(p->language == MESHCORE_LANGUAGE_EN && lv_obj_has_state(d.language[1], LV_STATE_CHECKED));
-    click(d.language[0]);
-    CHECK(p->language == MESHCORE_LANGUAGE_FR);
+    /* Language (0.9.9): English built in, French and Spanish packs to get
+     * from the repository; a choice applies after a restart. */
+    test_language(holder);
 
     /* 12 / 24 hours in the status bar. */
     meshcore_device_status_t st;
@@ -580,6 +639,8 @@ static void test_display(bool compact)
     st.hour = 21;
     st.minute = 27;
     char clock[MESHCORE_STATUSBAR_CLOCK_SIZE];
+    if (!p->clock_24h) /* 12 h: the default since 0.9.9, back after RÉINITIALISER */
+        flip(d.clock_24h);
     meshcore_statusbar_clock_text(&st, clock);
     CHECK(strcmp(clock, "21:27") == 0);
     flip(d.clock_24h);
@@ -909,14 +970,14 @@ static void test_tools(void)
     CHECK(!lv_obj_has_state(t.export_backup, LV_STATE_DISABLED) && lv_obj_has_state(t.restore, LV_STATE_DISABLED));
     meshcore_prefs_t p = *meshcore_device_prefs();
 
-    /* EXPORTER: core5/backup/core5-sauvegarde-001.txt, no secret in it. */
+    /* EXPORTER: core5/backup/core5-backup-001.txt, no secret in it. */
     p.backlight = 70;
     meshcore_device_set_prefs(&p);
     meshcore_logbook_add("test", "key=6dc7fb95a3b246cfa0f3bcef5ce9ed9a apikey=6dc7fb95a3b246cfa0f3bcef5ce9ed9a");
     click(t.export_backup);
-    snprintf(path, sizeof(path), "%s/core5/backup/core5-sauvegarde-001.txt", card);
+    snprintf(path, sizeof(path), "%s/core5/backup/core5-backup-001.txt", card);
     CHECK(meshcore_device_settings_snapshot(holder, &t) &&
-          strcmp(t.backup_status, "Sauvegarde écrite : core5-sauvegarde-001.txt") == 0);
+          strcmp(t.backup_status, "Sauvegarde écrite : core5-backup-001.txt") == 0);
     CHECK(file_has(path, "# CORE5 sauvegarde v1") && file_has(path, "backlight=70") && !file_has(path, SECRET));
     CHECK(!lv_obj_has_state(t.restore, LV_STATE_DISABLED));
 
@@ -927,18 +988,18 @@ static void test_tools(void)
     CHECK(find_text(t.restore, "CONFIRMER") != NULL && meshcore_device_prefs()->backlight == 20);
     click(t.restore);
     CHECK(meshcore_device_prefs()->backlight == 70 && meshcore_device_settings_snapshot(holder, &t));
-    CHECK(strncmp(t.backup_status, "Restaurée depuis core5-sauvegarde-001.txt", 41) == 0);
+    CHECK(strncmp(t.backup_status, "Restaurée depuis core5-backup-001.txt", 37) == 0);
     CHECK(find_text(t.restore, "RESTAURER") != NULL);
     /* A second export does not overwrite the first. */
     click(t.export_backup);
-    snprintf(path, sizeof(path), "%s/core5/backup/core5-sauvegarde-002.txt", card);
+    snprintf(path, sizeof(path), "%s/core5/backup/core5-backup-002.txt", card);
     CHECK(meshcore_storage_is_file(path));
 
     /* Logs: keys wiped from every line. */
     click(t.logs);
-    snprintf(path, sizeof(path), "%s/core5/logs/core5-journal-001.txt", card);
-    CHECK(meshcore_device_settings_snapshot(holder, &t) && strncmp(t.logs_status, "Journal écrit : core5-journal-001.txt", 37) == 0);
-    CHECK(file_has(path, "# Journal CORE5 " MESHCORE_CORE5_VERSION) && file_has(path, "key=") && !file_has(path, SECRET));
+    snprintf(path, sizeof(path), "%s/core5/logs/core5-log-001.txt", card);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strncmp(t.logs_status, "Journal écrit : core5-log-001.txt", 33) == 0);
+    CHECK(file_has(path, "# CORE5 log " MESHCORE_CORE5_VERSION) && file_has(path, "key=") && !file_has(path, SECRET));
 
     /* RÉINITIALISER asks CONFIRMER; the moment passes, nothing happens. */
     click(t.reset);
@@ -1080,8 +1141,24 @@ static const char *release_answer = "[]";
 static meshcore_http_outcome_t releases_get(void *context, const meshcore_http_request_t *rq,
                                             meshcore_http_response_t *rs, meshcore_http_cancel_t cancel, void *user)
 {
-    (void)context, (void)rq, (void)cancel, (void)user;
+    (void)context, (void)cancel, (void)user;
     rs->status = 200;
+    if (strcmp(rq->host, "raw.githubusercontent.com") == 0) { /* language packs (0.9.9) */
+        CHECK(strstr(rq->path, "/Pierre747/Core5/refs/heads/dev/core5/lang/") == rq->path);
+        size_t n = 0;
+        if (strstr(rq->path, "/fr.lang") != NULL) { /* the real pack */
+            FILE *f = fopen(MESHCORE_SOURCE_DIR "/lang/fr.lang", "rb");
+            CHECK(f != NULL);
+            n = fread(rs->body, 1, rs->capacity, f);
+            fclose(f);
+        } else if (strstr(rq->path, "/es.lang") != NULL) { /* says it is French: refused */
+            n = (size_t)snprintf((char *)rs->body, rs->capacity, "@code fr\n@name Faux\nmsgid \"Off\"\nmsgstr \"X\"\n");
+        } else {
+            rs->status = 404;
+        }
+        rs->size = n;
+        return rs->outcome = MESHCORE_HTTP_DONE;
+    }
     size_t n = strlen(release_answer);
     memcpy(rs->body, release_answer, n);
     rs->size = n;
@@ -1226,6 +1303,7 @@ static void test_v098(void)
     q.sound = true;
     q.volume = 50;
     q.touch_sound = true;
+    q.clock_24h = true; /* the window in 24 h; 12 h is checked below */
     meshcore_device_set_prefs(&q);
 
     /* Schedule through Options › Notifications: on, 22:00 to 07:00. */
@@ -1247,6 +1325,15 @@ static void test_v098(void)
     char why[48];
     meshcore_device_dnd_text(why, sizeof(why));
     CHECK(strcmp(why, "programmé, jusqu’à 07:00") == 0);
+    /* The 12-hour clock (0.9.9) writes the window its own way. */
+    q = *p;
+    q.clock_24h = false;
+    meshcore_device_set_prefs(&q);
+    meshcore_device_dnd_text(why, sizeof(why));
+    meshcore_settings_update(settings);
+    CHECK(strcmp(why, "programmé, jusqu’à 7:00 AM") == 0 && strcmp(lv_label_get_text(ss.dnd_from), "10:00 PM") == 0);
+    q.clock_24h = true;
+    meshcore_device_set_prefs(&q);
     meshcore_settings_update(settings);
     CHECK(lv_obj_has_state(ss.dnd, LV_STATE_CHECKED) && strstr(lv_label_get_text(ss.dnd_note), "En ce moment") != NULL);
     /* Switched off in the window: sound until 07:00, then the schedule again at 22:00. */
@@ -1446,6 +1533,12 @@ int main(void)
     snprintf(card, sizeof(card), "/tmp/meshcore-device-XXXXXX");
     CHECK(mkdtemp(card) != NULL);
     meshcore_device_set_storage(card);
+    /* These tests were written for the French set-up: AZERTY, 24 h. Since
+     * 0.9.9 the defaults are American (QWERTY, 12 h): set as a user would. */
+    meshcore_prefs_t legacy = *meshcore_device_prefs();
+    legacy.layout = MESHCORE_LAYOUT_AZERTY;
+    legacy.clock_24h = true;
+    meshcore_device_set_prefs(&legacy);
     static const meshcore_http_transport_t releases = {"test", false, releases_get, NULL, NULL};
     meshcore_update_settings_set_transport(&releases); /* Options > Mise à jour: RECHERCHER */
     test_screen(1280, 720);

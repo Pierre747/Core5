@@ -1,4 +1,5 @@
 #include "meshcore_keys_file.h"
+#include "meshcore_i18n.h"
 #include "meshcore_storage.h"
 #include <stdio.h>
 #include <string.h>
@@ -167,7 +168,7 @@ static bool file_erase(void *context, meshcore_key_id_t id)
 
 meshcore_key_backend_t meshcore_keys_file_backend(meshcore_keys_file_t *file)
 {
-    meshcore_key_backend_t b = {"carte microSD, chiffrées pour cette Tab5", true, file_load, file_save, file_erase,
+    meshcore_key_backend_t b = {N_("microSD card, encrypted for this Tab5"), true, file_load, file_save, file_erase,
                                 file};
     return b;
 }

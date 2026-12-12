@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_screensaver.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <stdio.h>
@@ -125,7 +126,7 @@ lv_obj_t *meshcore_screensaver_create(lv_obj_t *parent, bool compact)
     lv_obj_move_to_index(s->dot, 0);
     lv_obj_set_hidden(s->dot, true);
     lv_label_set_text(s->brand, "CORE5");
-    lv_label_set_text(s->hint, "TOUCHE L’ÉCRAN POUR RÉVEILLER");
+    lv_label_set_text(s->hint, _("TOUCH THE SCREEN TO WAKE UP"));
     lv_obj_align(s->brand, LV_ALIGN_TOP_LEFT, compact ? 16 : 56, compact ? 16 : 40);
     lv_obj_align(s->hint, LV_ALIGN_BOTTOM_MID, 0, compact ? -16 : -40);
     lv_obj_align(s->box, LV_ALIGN_CENTER, 0, 0);
@@ -139,11 +140,11 @@ void meshcore_screensaver_unread_text(int unread, char *out, size_t size)
     if (out == NULL || size == 0)
         return;
     if (unread < 0)
-        snprintf(out, size, "Messages : —");
+        snprintf(out, size, "%s", _("Messages: —"));
     else if (unread == 0)
-        snprintf(out, size, "Aucun message non lu");
+        snprintf(out, size, "%s", _("No unread messages"));
     else
-        snprintf(out, size, "%d message%s non lu%s", unread, unread > 1 ? "s" : "", unread > 1 ? "s" : "");
+        snprintf(out, size, unread > 1 ? _("%d unread messages") : _("%d unread message"), unread);
 }
 
 void meshcore_screensaver_heard_text(int heard, char *out, size_t size)
@@ -151,11 +152,11 @@ void meshcore_screensaver_heard_text(int heard, char *out, size_t size)
     if (out == NULL || size == 0)
         return;
     if (heard < 0)
-        snprintf(out, size, "Nœuds : —");
+        snprintf(out, size, "%s", _("Nodes: —"));
     else if (heard == 0)
-        snprintf(out, size, "Aucun nœud entendu (1 h)");
+        snprintf(out, size, "%s", _("No node heard (1 h)"));
     else
-        snprintf(out, size, "%d nœud%s entendu%s (1 h)", heard, heard > 1 ? "s" : "", heard > 1 ? "s" : "");
+        snprintf(out, size, heard > 1 ? _("%d nodes heard (1 h)") : _("%d node heard (1 h)"), heard);
 }
 
 void meshcore_screensaver_radio_text(meshcore_link_state_t link, uint32_t hz, char *out, size_t size)
@@ -164,20 +165,20 @@ void meshcore_screensaver_radio_text(meshcore_link_state_t link, uint32_t hz, ch
         return;
     switch (link) {
     case MESHCORE_LINK_CONNECTED:
-        if (hz != 0) /* 869618000 -> "869,618 MHz" */
-            snprintf(out, size, "Radio prête • %u,%03u MHz", (unsigned)(hz / 1000000U),
+        if (hz != 0) /* 869618000 -> "869.618 MHz" (the decimal mark of the language) */
+            snprintf(out, size, _("Radio ready • %u%c%03u MHz"), (unsigned)(hz / 1000000U), meshcore_i18n_decimal(),
                      (unsigned)((hz % 1000000U + 500U) / 1000U % 1000U));
         else
-            snprintf(out, size, "Radio prête");
+            snprintf(out, size, "%s", _("Radio ready"));
         break;
     case MESHCORE_LINK_CONNECTING:
-        snprintf(out, size, "Radio : connexion…");
+        snprintf(out, size, "%s", _("Radio: connecting…"));
         break;
     case MESHCORE_LINK_ERROR:
-        snprintf(out, size, "Radio en erreur");
+        snprintf(out, size, "%s", _("Radio error"));
         break;
     default:
-        snprintf(out, size, "Radio absente");
+        snprintf(out, size, "%s", _("No radio"));
         break;
     }
 }
@@ -201,10 +202,8 @@ void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_in
         else
             snprintf(hm, sizeof(hm), "%d:%02d %s", local.tm_hour % 12 == 0 ? 12 : local.tm_hour % 12, local.tm_min,
                      local.tm_hour < 12 ? "AM" : "PM");
-        static const char *const days[] = {"DIMANCHE", "LUNDI", "MARDI", "MERCREDI", "JEUDI", "VENDREDI", "SAMEDI"};
-        static const char *const months[] = {"JANVIER", "FÉVRIER", "MARS", "AVRIL", "MAI", "JUIN",
-                                             "JUILLET", "AOÛT", "SEPTEMBRE", "OCTOBRE", "NOVEMBRE", "DÉCEMBRE"};
-        snprintf(date, sizeof(date), "%s %d %s", days[local.tm_wday % 7], local.tm_mday, months[local.tm_mon % 12]);
+        /* "SATURDAY, DECEMBER 12"; each language puts the parts in its own order. */
+        meshcore_i18n_date_pattern(date, sizeof(date), &local, _("{weekday}, {month} {day}"));
         const int8_t *d = drift[(unsigned)local.tm_min % 8U];
         int32_t scale = s->compact ? 2 : 1; /* half as far on 320 px */
         if (d[0] / scale != s->drift_x || d[1] / scale != s->drift_y) {
@@ -222,7 +221,7 @@ void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_in
     meshcore_screensaver_radio_text(info ? info->link : MESHCORE_LINK_DISCONNECTED, info ? info->frequency_hz : 0, t,
                                     sizeof(t));
     if (info == NULL)
-        snprintf(t, sizeof(t), "Radio : —");
+        snprintf(t, sizeof(t), "%s", _("Radio: —"));
     set(s->pill_text[2], t);
     bool lit = info != NULL && info->unread > 0;
     if (lit != s->lit) {

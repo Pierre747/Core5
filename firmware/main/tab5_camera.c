@@ -1,5 +1,6 @@
 #include "tab5_camera.h"
 #include "tab5_board.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_qr_reader.h"
 #include "app/meshcore_storage.h"
 #include "esp_cache.h"
@@ -52,9 +53,9 @@ static const char *TAG = "camera";
 #define SNAPSHOT_DIR "/sdcard/core5/logs"
 #define SNAPSHOT_FILE SNAPSHOT_DIR "/qr_vue.bmp"
 
-static const char *const NOTE_READY = "Vise le QR code : il est lu tout seul.";
-static const char *const NOTE_STARTING = "Démarrage de la caméra…";
-static const char *const NOTE_FAILED = "Caméra non disponible (voir le journal série).";
+static const char *const NOTE_READY = N_("Aim at the QR code: it is read by itself.");
+static const char *const NOTE_STARTING = N_("Starting the camera…");
+static const char *const NOTE_FAILED = N_("Camera unavailable (see the serial log).");
 
 static struct {
     TaskHandle_t task;
@@ -412,7 +413,7 @@ static void camera_poll(lv_timer_t *t)
 {
     (void)t;
     int status = atomic_load(&cam.status);
-    const char *note = status == 2 ? NOTE_READY : status < 0 ? NOTE_FAILED : status == 1 ? NOTE_STARTING : NULL;
+    const char *note = status == 2 ? _(NOTE_READY) : status < 0 ? _(NOTE_FAILED) : status == 1 ? _(NOTE_STARTING) : NULL;
     if (note != cam.note_shown) {
         cam.note_shown = note;
         meshcore_scanner_set_source_note(note); /* also on the scanner on screen */

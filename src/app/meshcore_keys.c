@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_keys.h"
+#include "meshcore_i18n.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -89,17 +90,17 @@ const char *meshcore_keys_save_text(meshcore_key_save_t r)
 {
     switch (r) {
     case MESHCORE_KEY_SAVED:
-        return "Clé enregistrée : pas encore vérifiée auprès du fournisseur.";
+        return _("Key saved: not checked with the provider yet.");
     case MESHCORE_KEY_EMPTY:
-        return "Saisis la clé, ou SUPPRIMER pour l’effacer.";
+        return _("Enter the key, or DELETE to erase it.");
     case MESHCORE_KEY_TOO_SHORT:
-        return "Clé trop courte : 16 caractères au moins.";
+        return _("Key too short: 16 characters at least.");
     case MESHCORE_KEY_TOO_LONG:
-        return "Clé trop longue : 256 caractères au plus.";
+        return _("Key too long: 256 characters at most.");
     case MESHCORE_KEY_BAD_CHARACTER:
-        return "Caractère refusé : lettres, chiffres, point, tiret et soulignement seulement.";
+        return _("Character refused: letters, digits, period, hyphen and underscore only.");
     default:
-        return "Échec de l’enregistrement de la clé.";
+        return _("Saving the key failed.");
     }
 }
 
@@ -166,14 +167,14 @@ const char *meshcore_keys_name(meshcore_key_id_t id)
 void meshcore_keys_status_text(const meshcore_key_info_t *info, char *out, size_t size)
 {
     static const char *const texts[] = {
-        "Absente",
-        "Renseignée • non vérifiée",
-        "Vérification…",
-        "Valide",
-        "Invalide : refusée par le fournisseur",
-        "Quota atteint",
-        "Service indisponible",
-        "Accès restreint : clé limitée à certains sites",
+        N_("Missing"),
+        N_("Entered • not checked"),
+        N_("Checking…"),
+        N_("Valid"),
+        N_("Invalid: refused by the provider"),
+        N_("Quota reached"),
+        N_("Service unavailable"),
+        N_("Restricted access: key limited to some sites"),
     };
     if (out == NULL || size == 0)
         return;
@@ -183,12 +184,12 @@ void meshcore_keys_status_text(const meshcore_key_info_t *info, char *out, size_
     }
     /* An answer from a test double never reads as the provider's own. */
     if (info->simulated && info->status >= MESHCORE_KEY_VALID)
-        snprintf(out, size, "%s (test simulé)",
-                 info->status == MESHCORE_KEY_INVALID      ? "Invalide"
-                 : info->status == MESHCORE_KEY_RESTRICTED ? "Accès restreint"
-                                                           : texts[info->status]);
+        snprintf(out, size, _("%s (simulated test)"),
+                 info->status == MESHCORE_KEY_INVALID      ? _("Invalid")
+                 : info->status == MESHCORE_KEY_RESTRICTED ? _("Restricted access")
+                                                           : _(texts[info->status]));
     else
-        snprintf(out, size, "%s", texts[info->status]);
+        snprintf(out, size, "%s", _(texts[info->status]));
 }
 
 /* ---- RAM backend ---------------------------------------------------------------------- */
@@ -225,7 +226,7 @@ static bool memory_erase(void *context, meshcore_key_id_t id)
 
 meshcore_key_backend_t meshcore_keys_memory_backend(meshcore_keys_memory_t *memory)
 {
-    meshcore_key_backend_t b = {"mémoire vive", false, memory_load, memory_save, memory_erase, memory};
+    meshcore_key_backend_t b = {N_("RAM"), false, memory_load, memory_save, memory_erase, memory};
     if (memory == NULL)
         b.load = NULL, b.save = NULL, b.erase = NULL;
     return b;

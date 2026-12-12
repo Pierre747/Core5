@@ -1,4 +1,5 @@
 #include "meshcore_scanner.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
@@ -8,7 +9,7 @@
 #define FRAME_MS 40U          /* scan line, while aiming */
 #define SWEEP_PERIOD_MS 1800U /* one way down and up */
 #define DONE_MS 1100U         /* "ajouté" shown, then closed */
-#define NOTE_MISSING "Caméra non disponible : pilote Tab5 à venir."
+#define NOTE_MISSING N_("Camera unavailable: Tab5 driver to come.")
 
 typedef struct {
     lv_obj_t *scrim, *card, *finder, *live, *frozen, *title, *kind, *name, *detail, *status;
@@ -163,13 +164,13 @@ static const char *type_name(meshcore_node_type_t type)
 {
     switch (type) {
     case MESHCORE_NODE_REPEATER:
-        return "RÉPÉTEUR";
+        return _("REPEATER");
     case MESHCORE_NODE_ROOM:
-        return "ROOM";
+        return _("ROOM");
     case MESHCORE_NODE_SENSOR:
-        return "CAPTEUR";
+        return _("SENSOR");
     default:
-        return "CLIENT";
+        return _("CLIENT");
     }
 }
 
@@ -184,31 +185,30 @@ static void refresh(scanner_t *s)
     lv_obj_set_hidden(s->name, aiming);
     lv_obj_set_hidden(s->detail, false);
     lv_obj_set_hidden(s->confirm, aiming || s->phase == MESHCORE_SCANNER_DONE);
-    lv_label_set_text(s->cancel_label, s->phase == MESHCORE_SCANNER_DONE ? "FERMER" : found ? "ANNULER" : "FERMER");
+    lv_label_set_text(s->cancel_label, s->phase == MESHCORE_SCANNER_DONE ? _("CLOSE") : found ? _("CANCEL") : _("CLOSE"));
     lv_obj_set_state(s->confirm, LV_STATE_DISABLED, s->phase == MESHCORE_SCANNER_SENDING);
     if (aiming) {
-        lv_label_set_text(s->title, "SCANNER UN QR CODE");
-        lv_label_set_text(s->detail, "Vise le QR code d’un contact ou d’un canal MeshCore (appli MeshCore ou "
-                                     "autre CORE5).");
+        lv_label_set_text(s->title, _("SCAN A QR CODE"));
+        lv_label_set_text(s->detail, _("Aim at the QR code of a MeshCore contact or channel (MeshCore app or another CORE5)."));
         if (!s->failed)
-            set_status(s, source_note ? source_note : NOTE_MISSING, false);
+            set_status(s, source_note ? source_note : _(NOTE_MISSING), false);
     } else {
         char line1[64];
-        lv_label_set_text(s->title, s->phase == MESHCORE_SCANNER_DONE ? "AJOUTÉ" : "QR CODE LU");
+        lv_label_set_text(s->title, s->phase == MESHCORE_SCANNER_DONE ? _("ADDED") : _("QR CODE READ"));
         lv_label_set_text(s->name, s->link.name);
         if (s->link.kind == MESHCORE_SHARE_CONTACT) {
             char kind[48];
-            snprintf(kind, sizeof(kind), "CONTACT • %s", type_name(s->link.type));
+            snprintf(kind, sizeof(kind), _("CONTACT • %s"), type_name(s->link.type));
             lv_label_set_text(s->kind, kind);
-            key_line(s->link.key, sizeof(s->link.key), "Clé ", line1);
-            lv_label_set_text(s->confirm_label, s->known ? "METTRE À JOUR" : "AJOUTER");
+            key_line(s->link.key, sizeof(s->link.key), _("Key "), line1);
+            lv_label_set_text(s->confirm_label, s->known ? _("UPDATE") : _("ADD"));
         } else {
             meshcore_channel_kind_t ck = meshcore_channel_kind(s->link.name, s->link.secret);
-            lv_label_set_text(s->kind, ck == MESHCORE_CHANNEL_PUBLIC    ? "CANAL • PUBLIC"
-                                       : ck == MESHCORE_CHANNEL_HASHTAG ? "CANAL • #HASHTAG"
-                                                                        : "CANAL • PRIVÉ");
-            key_line(s->link.secret, sizeof(s->link.secret), "Secret ", line1);
-            lv_label_set_text(s->confirm_label, "REJOINDRE");
+            lv_label_set_text(s->kind, ck == MESHCORE_CHANNEL_PUBLIC    ? _("CHANNEL • PUBLIC")
+                                       : ck == MESHCORE_CHANNEL_HASHTAG ? _("CHANNEL • #HASHTAG")
+                                                                        : _("CHANNEL • PRIVATE"));
+            key_line(s->link.secret, sizeof(s->link.secret), _("Secret "), line1);
+            lv_label_set_text(s->confirm_label, _("JOIN"));
         }
         lv_label_set_text(s->detail, line1);
     }
@@ -254,22 +254,22 @@ static void confirm(scanner_t *s)
         return;
     const char *error = NULL;
     if (s->model == NULL)
-        error = "Aucun module radio : impossible d’ajouter.";
+        error = _("No radio module: cannot add.");
     else if (s->link.kind == MESHCORE_SHARE_CHANNEL) {
         if (meshcore_model_find_channel(s->model, s->link.secret, NULL))
-            error = "Ce canal est déjà dans ta liste.";
+            error = _("This channel is already in your list.");
         else if (meshcore_model_conversation_count(s->model) >= MESHCORE_MODEL_MAX_CONVERSATIONS)
-            error = "Liste pleine : 10 conversations au maximum.";
+            error = _("List full: 10 conversations at most.");
         else if (!meshcore_model_request_channel(s->model, s->link.name, s->link.secret))
-            error = "Un ajout de canal est déjà en cours, réessaie dans un instant.";
+            error = _("A channel addition is already running, try again in a moment.");
     } else if (!meshcore_model_request_contact(s->model, s->link.name, s->link.key, s->link.type))
-        error = "Un ajout de contact est déjà en cours, réessaie dans un instant.";
+        error = _("A contact addition is already running, try again in a moment.");
     if (error != NULL) {
         set_status(s, error, true);
         return;
     }
     s->phase = MESHCORE_SCANNER_SENDING;
-    set_status(s, "Envoi au module radio…", false);
+    set_status(s, _("Sending to the radio module…"), false);
     refresh(s);
 }
 
@@ -508,14 +508,14 @@ bool meshcore_scanner_feed(lv_obj_t *scanner, const char *text)
         return false;
     meshcore_share_link_t link;
     if (!meshcore_share_parse(text, &link)) {
-        set_status(s, strncmp(text, "meshcore://", 11) == 0 ? "QR code MeshCore illisible ou incomplet."
-                                                             : "Ce QR code n’est pas un lien MeshCore.",
+        set_status(s, strncmp(text, "meshcore://", 11) == 0 ? _("MeshCore QR code unreadable or incomplete.")
+                                                             : _("This QR code is not a MeshCore link."),
                    true);
         return false;
     }
     const uint8_t *own = s->model ? meshcore_model_self_key(s->model) : NULL;
     if (link.kind == MESHCORE_SHARE_CONTACT && own != NULL && memcmp(own, link.key, sizeof(link.key)) == 0) {
-        set_status(s, "C’est ton propre QR code.", true);
+        set_status(s, _("This is your own QR code."), true);
         return false;
     }
     const meshcore_node_t *node = link.kind == MESHCORE_SHARE_CONTACT && s->model
@@ -530,7 +530,7 @@ bool meshcore_scanner_feed(lv_obj_t *scanner, const char *text)
         lv_obj_set_style_opa(s->frozen, 200, 0);
     s->phase = MESHCORE_SCANNER_FOUND;
     bool joined = link.kind == MESHCORE_SHARE_CHANNEL && s->model && meshcore_model_find_channel(s->model, link.secret, NULL);
-    set_status(s, joined ? "Ce canal est déjà dans ta liste." : s->known ? "Déjà dans tes contacts : nom et type seront mis à jour." : NULL,
+    set_status(s, joined ? _("This channel is already in your list.") : s->known ? _("Already in your contacts: name and type will be updated.") : NULL,
                joined);
     refresh(s);
     return true;
@@ -557,15 +557,15 @@ void meshcore_scanner_update(lv_obj_t *scanner)
     if (done) {
         s->phase = MESHCORE_SCANNER_DONE;
         s->done_at = lv_tick_get();
-        set_status(s, s->link.kind == MESHCORE_SHARE_CHANNEL ? "Canal rejoint : il est dans Messages."
-                                                             : "Contact enregistré dans le module radio.",
+        set_status(s, s->link.kind == MESHCORE_SHARE_CHANNEL ? _("Channel joined: it is in Messages.")
+                                                             : _("Contact saved in the radio module."),
                    false);
         refresh(s);
         /* Closed by the timer: we may be inside a model listener here. */
         lv_timer_resume(s->timer);
     } else if (failed) {
         s->phase = MESHCORE_SCANNER_FOUND;
-        set_status(s, "Échec : le module radio n’a pas répondu. Vérifie la connexion puis réessaie.", true);
+        set_status(s, _("Failed: the radio module did not answer. Check the connection, then try again."), true);
         refresh(s);
     }
 }
@@ -619,7 +619,7 @@ void meshcore_scanner_set_source_note(const char *note)
     source_note = note;
     scanner_t *s = state(shown_scanner); /* the one on screen says it now */
     if (s != NULL && s->phase == MESHCORE_SCANNER_AIMING && !s->failed)
-        set_status(s, note ? note : NOTE_MISSING, false);
+        set_status(s, note ? note : _(NOTE_MISSING), false);
 }
 
 bool meshcore_scanner_snapshot(lv_obj_t *scanner, meshcore_scanner_snapshot_t *out)

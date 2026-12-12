@@ -1,3 +1,4 @@
+#include "meshcore_i18n.h"
 #include "meshcore_map_config.h"
 #include "meshcore_basemap.h"
 #include <math.h>
@@ -70,7 +71,7 @@ void meshcore_map_format_bytes(uint64_t bytes, char *out, size_t size)
 {
     if (out == NULL || size == 0)
         return;
-    static const char *units[] = {"o", "Kio", "Mio", "Gio", "Tio"};
+    static const char *units[] = {N_("B"), N_("KiB"), N_("MiB"), N_("GiB"), N_("TiB")};
     double v = (double)bytes;
     size_t u = 0;
     while (v >= 1024.0 && u + 1 < sizeof(units) / sizeof(units[0])) {
@@ -78,13 +79,13 @@ void meshcore_map_format_bytes(uint64_t bytes, char *out, size_t size)
         ++u;
     }
     if (u == 0 || v >= 10.0) {
-        snprintf(out, size, "%.0f %s", v, units[u]);
+        snprintf(out, size, "%.0f %s", v, _(units[u]));
     } else {
         unsigned int tenths = (unsigned int)(v * 10.0 + 0.5);
         if (tenths % 10 == 0)
-            snprintf(out, size, "%u %s", tenths / 10, units[u]); /* "1 Gio", not "1,0 Gio" */
+            snprintf(out, size, "%u %s", tenths / 10, _(units[u])); /* "1 GiB", not "1.0 GiB" */
         else
-            snprintf(out, size, "%u,%u %s", tenths / 10, tenths % 10, units[u]);
+            snprintf(out, size, "%u%c%u %s", tenths / 10, meshcore_i18n_decimal(), tenths % 10, _(units[u]));
     }
 }
 
@@ -112,13 +113,14 @@ void meshcore_map_format_estimate(uint64_t tiles, uint64_t bytes, unsigned int p
     meshcore_map_format_count(tiles, count, sizeof(count));
     meshcore_map_format_bytes(bytes, weight, sizeof(weight));
     if (per_day == 0) {
-        snprintf(out, size, "env. %s tuiles • %s", count, weight);
+        snprintf(out, size, _("approx. %s tiles • %s"), count, weight);
     } else if (tiles <= per_day) {
-        snprintf(out, size, "env. %s tuiles • %s • %llu %% du quota du jour", count, weight,
+        snprintf(out, size, _("approx. %s tiles • %s • %llu %% of the daily quota"), count, weight,
                  (unsigned long long)((tiles * 100U + per_day - 1U) / per_day));
     } else {
         unsigned long long tenths = (tiles * 10U + per_day - 1U) / per_day;
-        snprintf(out, size, "env. %s tuiles • %s • %llu,%llu jours de quota", count, weight, tenths / 10, tenths % 10);
+        snprintf(out, size, _("approx. %s tiles • %s • %llu%c%llu days of quota"), count, weight, tenths / 10,
+                 meshcore_i18n_decimal(), tenths % 10);
     }
 }
 
@@ -205,7 +207,9 @@ bool meshcore_map_config_set(meshcore_map_config_t *m, const char *k, const char
 
 size_t meshcore_map_config_compose_file(const meshcore_map_config_t *config, char *out, size_t size)
 {
-    static const char head[] = MESHCORE_MAP_CONFIG_MAGIC "\n# Réglages de Options > Carte. Aucune clé API dans ce fichier.\n";
+    static const char head[] = ""
+                               MESHCORE_MAP_CONFIG_MAGIC
+                               "\n# Settings of Options > Map. No API key in this file.\n";
     if (out == NULL || size <= sizeof(head))
         return 0;
     memcpy(out, head, sizeof(head));

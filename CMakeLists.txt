@@ -171,6 +171,8 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
     src/app/meshcore_battery_log.c
+    src/app/meshcore_i18n.c
+    src/app/meshcore_lang.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
     src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c
     src/app/meshcore_qr_reader.c)
@@ -207,7 +209,8 @@ add_library(meshcore_ui STATIC
     src/ui/fonts/meshcore_hero_52.c src/ui/fonts/meshcore_brand_20.c
     src/ui/fonts/meshcore_mono_11.c src/ui/fonts/meshcore_mono_15.c
     src/ui/fonts/meshcore_mono_9.c src/ui/fonts/meshcore_value_35.c
-    src/ui/fonts/meshcore_clock_220.c src/ui/fonts/meshcore_clock_96.c)
+    src/ui/fonts/meshcore_clock_220.c src/ui/fonts/meshcore_clock_96.c
+    src/ui/fonts/meshcore_supplement.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl meshcore_app)
 target_include_directories(meshcore_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -316,6 +319,13 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_battery_log PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_battery_log PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_battery_log COMMAND test_meshcore_battery_log)
+
+    add_executable(test_meshcore_i18n tests/test_meshcore_i18n.c)
+    target_link_libraries(test_meshcore_i18n PRIVATE meshcore_app)
+    target_compile_definitions(test_meshcore_i18n PRIVATE MESHCORE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    set_target_properties(test_meshcore_i18n PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_i18n PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_i18n COMMAND test_meshcore_i18n)
     add_executable(test_meshcore_sound tests/test_meshcore_sound.c)
     target_link_libraries(test_meshcore_sound PRIVATE meshcore_app m)
     set_target_properties(test_meshcore_sound PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -406,6 +416,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_device_ui PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_device_ui PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_device_ui COMMAND test_meshcore_device_ui)
+    add_executable(test_meshcore_english tests/test_meshcore_english.c)
+    target_link_libraries(test_meshcore_english PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_english PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_english PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_english COMMAND test_meshcore_english)
     add_executable(test_meshcore_map tests/test_meshcore_map.c)
     target_link_libraries(test_meshcore_map PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_map PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -482,6 +497,22 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     add_test(NAME simulator_sdl COMMAND test_simulator)
     set_tests_properties(simulator_sdl PROPERTIES TIMEOUT 120
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
+    # 0.9.9: the interface is in English; these tests read it in French, the
+    # pack lang/fr.lang loaded before main (tests/support/meshcore_test_french.c).
+    foreach(french_test test_meshcore_model test_meshcore_companion test_meshcore_battery test_meshcore_geo
+            test_meshcore_radio_presets test_meshcore_touch test_meshcore_keys_file test_meshcore_packet
+            test_meshcore_geo_filter test_meshcore_keys test_meshcore_options test_meshcore_nmea test_meshcore_update
+            test_meshcore_iplocate test_meshcore_tzauto test_meshcore_battery_log test_meshcore_sound
+            test_meshcore_mesh_auto test_meshcore_wifi test_meshcore_wifi_file test_meshcore_qr_reader test_meshcore_tiles
+            test_meshcore_fetch test_http_openssl test_meshcore_statusbar test_meshcore_workspace test_meshcore_motion
+            test_meshcore_home test_meshcore_contacts test_meshcore_settings test_meshcore_notify test_meshcore_emoji
+            test_meshcore_device_ui test_meshcore_map test_map_pipeline test_meshcore_messages test_meshcore_navigation
+            test_meshcore_radar test_meshcore_typography test_interactions test_simulator capture_vector_v3)
+        if(TARGET ${french_test})
+            target_sources(${french_test} PRIVATE tests/support/meshcore_test_french.c)
+            target_compile_definitions(${french_test} PRIVATE MESHCORE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+        endif()
+    endforeach()
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(capture_vector_v3 PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_model PRIVATE -Wall -Wextra -Wpedantic)

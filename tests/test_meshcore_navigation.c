@@ -27,7 +27,7 @@ static void check_navigation(int32_t width, int32_t height)
         CHECK(lv_tabview_get_tab_count(navigation) == 5);
         CHECK(lv_tabview_get_tab_bar_position(navigation) == LV_DIR_LEFT);
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
-        CHECK(timer_count() == timers + 20); /* + Options: battery curve (0.9.8); + Accueil: radar plot (0.9.0); */ /* + Navigation: automatic MeshCore actions; + Carte: tiles picked up from the worker; + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner; + Options: tiles, Bluetooth, tools, update */
+        CHECK(timer_count() == timers + 21); /* + Options: languages (0.9.9); + Options: battery curve (0.9.8); + Accueil: radar plot (0.9.0); */ /* + Navigation: automatic MeshCore actions; + Carte: tiles picked up from the worker; + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner; + Options: tiles, Bluetooth, tools, update */
         CHECK(!meshcore_navigation_select(navigation, MESHCORE_TAB_COUNT));
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
         lv_obj_t * content = lv_tabview_get_content(navigation);
@@ -64,7 +64,7 @@ static void check_navigation(int32_t width, int32_t height)
             lv_obj_get_coords(meshcore_workspace_body(home),&module);
             CHECK(abs(module.x1-161)<=1 && abs(module.y1-305)<=1); /* under the 64 px strip */
             CHECK(abs(lv_area_get_width(&module)-1067)<=1 && abs(lv_area_get_height(&module)-407)<=1); /* 0.6.9: no footer */
-            lv_obj_get_coords(lv_obj_get_parent(find_text(home,"FRÉQUENCE")),&card);
+            lv_obj_get_coords(lv_obj_get_parent(find_text(home,"FRÉQ.")),&card);
             CHECK(abs(card.x1-161)<=1 && abs(card.y1-229)<=1);
             CHECK(abs(lv_area_get_width(&card)-256)<=1 && abs(lv_area_get_height(&card)-64)<=1);
             lv_area_t rail;lv_obj_get_coords(bar,&rail);

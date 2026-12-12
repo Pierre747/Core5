@@ -35,7 +35,7 @@ void meshcore_trace(const char *area, const char *format, ...)
     va_end(args);
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    snprintf(line, sizeof(line), "[carte %6lld.%03ld] %-7s %s", (long long)t.tv_sec % 1000000, t.tv_nsec / 1000000L,
+    snprintf(line, sizeof(line), "[map %6lld.%03ld] %-7s %s", (long long)t.tv_sec % 1000000, t.tv_nsec / 1000000L,
              area ? area : "", message);
     void (*sink)(const char *) = __atomic_load_n(&sink_cb, __ATOMIC_ACQUIRE);
     if (sink != NULL) {
@@ -79,16 +79,16 @@ void meshcore_trace_describe_image(const uint8_t *data, size_t size, char *out, 
     if (data != NULL && size >= 33 && memcmp(data, png, 8) == 0 && memcmp(data + 12, "IHDR", 4) == 0) {
         unsigned long w = (unsigned long)data[16] << 24 | (unsigned long)data[17] << 16 | data[18] << 8 | data[19];
         unsigned long h = (unsigned long)data[20] << 24 | (unsigned long)data[21] << 16 | data[22] << 8 | data[23];
-        static const char *const kinds[] = {"gris", "?", "RVB", "palette", "gris+alpha", "?", "RVBA"};
+        static const char *const kinds[] = {"grey", "?", "RGB", "palette", "grey+alpha", "?", "RGBA"};
         unsigned int color = data[25];
         snprintf(out, out_size, "PNG %lu×%lu %s %u bits%s", w, h, color < 7 ? kinds[color] : "?", data[24],
-                 data[28] ? " entrelacé" : "");
+                 data[28] ? " interlaced" : "");
     } else if (data != NULL && size >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF) {
         snprintf(out, out_size, "JPEG");
     } else if (data != NULL && size >= 4 && memcmp(data, "C5T1", 4) == 0) {
         snprintf(out, out_size, "CORE5 RGB565");
     } else {
         /* Never its text: an error page may repeat the request, key included. */
-        snprintf(out, out_size, "ni PNG ni JPEG (%zu o)", size);
+        snprintf(out, out_size, "neither PNG nor JPEG (%zu B)", size);
     }
 }

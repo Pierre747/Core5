@@ -1,4 +1,5 @@
 #include "meshcore_workspace.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_motion.h"
 #include "meshcore_options_icons.h"
 #include "meshcore_radar.h"
@@ -26,29 +27,29 @@ typedef struct {
 /* The Home cards show the radio configuration from the model, which the
  * Options screen will set; "—" until it is known. */
 static const page_t pages[] = {
-    {"01 / SYSTEM BOARD", "NETWORK / OVERVIEW", "ACCUEIL",
+    {"01 / SYSTEM BOARD", "NETWORK / OVERVIEW", N_("HOME"),
      "LIVE NETWORK TELEMETRY // MESHCORE RADIO // UNIT C6L", 4,
      {"OPERATING FREQUENCY", "SPREADING FACTOR", "CODING RATE", "BANDWIDTH"},
      {"—", "—", "—", "—"},
-     {"MHz", NULL, NULL, "kHz"}, false, {"FRÉQUENCE", "SF", "CR", "BW"}},
+     {"MHz", NULL, NULL, "kHz"}, false, {N_("FREQ."), "SF", "CR", "BW"}},
     {"02 / MESSAGES", "NETWORK / MESSAGES", "MESSAGES", "MESH COMMUNICATION // CHANNELS // DIRECT MESSAGES", 3,
      {"CHANNELS", "DM", "ROOMS"},
      {"—", "—", "—"},
-     {NULL, "non lus", NULL}, false, {NULL}},
+     {NULL, N_("unread"), NULL}, false, {NULL}},
     {"03 / CONTACTS", "NETWORK / CONTACTS", "CONTACTS", "MESH CONTACTS // COMPANIONS // REPEATERS // ROOMS", 3,
-     {"CLIENTS", "RÉPÉTEURS", "ROOMS"},
+     {"CLIENTS", N_("REPEATERS"), "ROOMS"},
      {"—", "—", "—"},
      {NULL}, false, {NULL}},
-    {"04 / TOPOLOGY SYSTEM", "NETWORK / MAP", "CARTE", "MESH TOPOLOGY // ADVERTISED POSITIONS ONLY", 3,
+    {"04 / TOPOLOGY SYSTEM", "NETWORK / MAP", N_("MAP"), "MESH TOPOLOGY // ADVERTISED POSITIONS ONLY", 3,
      {"LINK TYPE", "MAP LAYER", "DISPLAY MODE"},
      {"MESH", "OFFLINE", "VECTOR"},
      {NULL}, false, {NULL}},
     {"05 / DEVICE CONTROL", "SYSTEM / SETTINGS", "OPTIONS", "DEVICE CONFIGURATION // DISPLAY, SYSTEM AND UPDATE", 3,
-     {"AFFICHAGE ET VERROUILLAGE", "SYSTÈME", "MISE À JOUR"},
+     {N_("DISPLAY AND LOCK"), N_("SYSTEM"), N_("UPDATES")},
      {"", "", ""},
      {NULL},
      true,
-     {"ÉCRAN", "SYSTÈME", "MISE À JOUR"}}};
+     {N_("SCREEN"), N_("SYSTEM"), N_("UPDATES")}}};
 #define RADIO_PAGE 0U
 #define MESSAGES_PAGE 1U
 #define CONTACTS_PAGE 2U
@@ -285,14 +286,14 @@ static bool signal_animated(const workspace_t *s)
 }
 static void place_signal(workspace_t *s)
 {
-    static const char *const texts[] = {"AUCUN MODULE", "CONNEXION EN COURS…", "MODULE CONNECTÉ", "ERREUR MODULE"};
+    static const char *const texts[] = {N_("NO MODULE"), N_("CONNECTING…"), N_("MODULE CONNECTED"), N_("MODULE ERROR")};
     static const uint32_t colors[] = {0x9D96B3, 0xCBB8EA, 0xCBB8EA, 0xFF9AA6};
     unsigned int i = (unsigned int)s->link < 4U ? (unsigned int)s->link : 0U;
-    lv_label_set_text_static(s->status, texts[i]);
+    lv_label_set_text_static(s->status, _(texts[i]));
     lv_obj_set_style_text_color(s->status, lv_color_hex(colors[i]), 0);
     /* Measure the text itself: a content-sized label is capped by its parent. */
     lv_point_t size;
-    lv_text_get_size(&size, texts[i], lv_obj_get_style_text_font(s->status, 0),
+    lv_text_get_size(&size, _(texts[i]), lv_obj_get_style_text_font(s->status, 0),
                      lv_obj_get_style_text_letter_space(s->status, 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     lv_obj_set_width(s->status, size.x + 1);
     s->signal_width = 38 + size.x + 5;
@@ -725,7 +726,7 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
     s->typed =
         label(root, "", s->compact ? mono : meshcore_typography_terminal(), 0xBFC1DD, s->compact ? 1 : 2);
     s->title =
-        label(root, pages[page].title, meshcore_typography_hero(s->compact), 0xF3EFFF, s->compact ? 1 : 6);
+        label(root, _(pages[page].title), meshcore_typography_hero(s->compact), 0xF3EFFF, s->compact ? 1 : 6);
     s->description = label(root, pages[page].description, mono, 0x9D96B3, 0);
     s->signal = meshcore_ui_panel(root);
     if (!s->section || !s->secure || !s->divider || !s->typed || !s->title || !s->description ||
@@ -770,6 +771,7 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
         /* Wide layout: a 32 px strip, name and value on one line. */
         const char *name = (tiles || !s->compact) && pages[page].short_labels[i] != NULL ? pages[page].short_labels[i]
                                                                                            : pages[page].labels[i];
+        name = _(name);
         lv_obj_t *lab = label(c, name, s->compact ? meshcore_typography_micro() : meshcore_typography_controls(),
                               tiles ? 0x8F82A9 : 0x998DA9, s->compact ? 0 : 1);
         if (lab != NULL) {
@@ -785,7 +787,7 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
             label(c, numbers[i], mono, 0x77539E, 0) == NULL)
             goto fail;
         if (pages[page].units[i] != NULL &&
-            label(c, pages[page].units[i], meshcore_typography_terminal(), 0xB2A6C8, 0) == NULL)
+            label(c, _(pages[page].units[i]), meshcore_typography_terminal(), 0xB2A6C8, 0) == NULL)
             goto fail;
         if (lv_obj_add_event_cb(c, draw_card, LV_EVENT_DRAW_POST, s) == NULL)
             goto fail;

@@ -374,7 +374,7 @@ static void test_screen(int32_t width, int32_t height)
     press_key(keyboard, LV_SYMBOL_UP);
     press_key(keyboard, "O");
     press_key(keyboard, "k");
-    press_key(keyboard, "espace");
+    press_key(keyboard, "space");
     press_key(keyboard, "?123");
     press_key(keyboard, "à");
     press_key(keyboard, "abc");
@@ -579,7 +579,7 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(panel_area.y2 <= keyboard_area.y1 + (width < 640 ? 40 : 0));
     press_key(keyboard, "m");
     press_key(keyboard, "a");
-    press_key(keyboard, "espace");
+    press_key(keyboard, "space");
     press_key(keyboard, "x");
     press_key(keyboard, LV_SYMBOL_NEW_LINE); /* enter: submit */
     CHECK(meshcore_channel_sheet_snapshot(sheet, &cs) && !cs.waiting && cs.error[0] != '\0');

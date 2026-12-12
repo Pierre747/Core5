@@ -1,4 +1,5 @@
 #include "meshcore_mesh_settings.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_radio_presets.h"
 #include "meshcore_form.h"
 #include "meshcore_overlay.h"
@@ -41,7 +42,7 @@ static mesh_t *state(lv_obj_t *holder) { return holder ? lv_obj_get_user_data(ho
 
 static void mhz(uint32_t hz, char *out, size_t size)
 {
-    snprintf(out, size, "%lu,%03lu", (unsigned long)(hz / 1000000U), (unsigned long)((hz % 1000000U + 500U) / 1000U));
+    snprintf(out, size, "%lu%c%03lu", (unsigned long)(hz / 1000000U), meshcore_i18n_decimal(), (unsigned long)((hz % 1000000U + 500U) / 1000U));
 }
 
 static void bandwidth_text(uint32_t hz, char *out, size_t size)
@@ -76,8 +77,8 @@ static void editor_status(mesh_t *s, const char *text, bool failed)
 }
 
 #define RADIO_HELP                                                                                                   \
-    "Choisis le préréglage MeshCore de ton réseau : tous les nœuds qui s’entendent ont la même fréquence, la même "  \
-    "bande, le même SF et le même CR. La puissance reste à ton choix."
+    "Choose the MeshCore preset of your mesh: all nodes that hear each other have the same frequency, the same "      \
+    "bandwidth, the same SF and the same CR. The power is up to you."
 
 /* "869,618 MHz • 62,5 kHz • SF8 • CR 4/8" */
 static void preset_line(const meshcore_radio_preset_t *p, char *out, size_t size)
@@ -104,7 +105,7 @@ static void refresh_editor(mesh_t *s)
     bool confirming = meshcore_form_armed(s->confirm_at, CONFIRM_MS);
     if (!confirming)
         s->confirm_at = 0;
-    meshcore_form_set_button(s->apply, s->waiting ? "ENVOI…" : confirming ? "CONFIRMER" : "APPLIQUER");
+    meshcore_form_set_button(s->apply, s->waiting ? _("SENDING…") : confirming ? _("CONFIRM") : _("APPLY"));
     lv_obj_set_style_border_color(s->apply, lv_color_hex(confirming ? 0xFF8FB5 : 0xC99AFF), 0);
     lv_obj_set_state(s->apply, LV_STATE_DISABLED, s->waiting);
 }
@@ -146,12 +147,12 @@ static void open_editor(mesh_t *s)
         meshcore_radio_preset_t own = {"", r->frequency_hz, r->bandwidth_hz, r->spreading_factor, r->coding_rate};
         preset_line(&own, line, sizeof(line));
         char text[160];
-        snprintf(text, sizeof(text), "Réglage actuel, hors préréglages : %s", line);
+        snprintf(text, sizeof(text), _("Current setting, not a preset: %s"), line);
         meshcore_form_set(s->current, text);
     }
     s->confirm_at = 0;
     s->waiting = false;
-    editor_status(s, RADIO_HELP, false);
+    editor_status(s, _(RADIO_HELP), false);
     refresh_editor(s);
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_move_foreground(s->scrim);
@@ -169,23 +170,23 @@ static void apply_radio(mesh_t *s)
         return;
     meshcore_radio_config_t r = s->edit_cfg;
     if (!meshcore_model_radio_valid(&r)) {
-        editor_status(s, "Réglages refusés : fréquence de 150 à 960 MHz, SF 5 à 12, CR 4/5 à 4/8, puissance −9 à 22 dBm.",
+        editor_status(s, _("Settings refused: frequency 150 to 960 MHz, SF 5 to 12, CR 4/5 to 4/8, power −9 to 22 dBm."),
                       true);
         return;
     }
     if (!meshcore_form_armed(s->confirm_at, CONFIRM_MS)) { /* first touch (or too late): CONFIRMER for a few seconds */
         s->confirm_at = meshcore_form_arm();
-        editor_status(s, "Touche CONFIRMER pour envoyer ces réglages au module radio.", false);
+        editor_status(s, _("Touch CONFIRM to send these settings to the radio module."), false);
         refresh_editor(s);
         return;
     }
     s->confirm_at = 0;
     if (!meshcore_model_request_radio(s->model, &r)) {
-        editor_status(s, "Un changement de réglages est déjà en cours, réessaie dans un instant.", true);
+        editor_status(s, _("A settings change is already running, try again in a moment."), true);
         return;
     }
     s->waiting = true;
-    editor_status(s, "Envoi au module radio (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…", false);
+    editor_status(s, _("Sending to the radio module (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…"), false);
     refresh_editor(s);
 }
 
@@ -219,7 +220,7 @@ static void editor_clicked(lv_event_t *e)
     }
     if (changed) { /* new values: asked again, the help back */
         s->confirm_at = 0;
-        editor_status(s, RADIO_HELP, false);
+        editor_status(s, _(RADIO_HELP), false);
     }
     refresh_editor(s);
 }
@@ -306,7 +307,7 @@ static bool build_editor(mesh_t *s)
     lv_obj_set_style_border_color(s->panel, lv_color_hex(0x7B4FD0), 0);
     lv_obj_set_style_bg_color(s->panel, lv_color_hex(0x120C1E), 0);
     lv_obj_set_style_bg_opa(s->panel, LV_OPA_COVER, 0);
-    lv_obj_t *title = meshcore_form_text(s->panel, "RADIO LORA • PRÉRÉGLAGES MESHCORE", false, 0xE2CCFF, false, c);
+    lv_obj_t *title = meshcore_form_text(s->panel, _("LORA RADIO • MESHCORE PRESETS"), false, 0xE2CCFF, false, c);
     s->current = title ? meshcore_form_text(s->panel, "", true, 0xFFB98F, true, c) : NULL;
     s->list = s->current ? lv_obj_create(s->panel) : NULL;
     if (s->list == NULL || !meshcore_ui_scroller(s->list))
@@ -324,12 +325,12 @@ static bool build_editor(mesh_t *s)
         if ((s->presets[i] = preset_row(s, meshcore_radio_preset(i))) == NULL)
             return false;
     lv_obj_t *buttons;
-    if (!meshcore_form_stepper(s->panel, "Puissance d’émission", c, editor_clicked, s, &s->power_less, &s->power,
+    if (!meshcore_form_stepper(s->panel, _("Transmit power"), c, editor_clicked, s, &s->power_less, &s->power,
                                &s->power_more) ||
         (s->editor_status = meshcore_form_text(s->panel, "", true, 0x8A82A0, true, c)) == NULL ||
         (buttons = meshcore_form_row(s->panel, c)) == NULL ||
-        (s->cancel = meshcore_form_button(buttons, "ANNULER", false, c, editor_clicked, s)) == NULL ||
-        (s->apply = meshcore_form_button(buttons, "APPLIQUER", true, c, editor_clicked, s)) == NULL)
+        (s->cancel = meshcore_form_button(buttons, _("CANCEL"), false, c, editor_clicked, s)) == NULL ||
+        (s->apply = meshcore_form_button(buttons, _("APPLY"), true, c, editor_clicked, s)) == NULL)
         return false;
     lv_obj_set_flex_align(buttons, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_center(s->panel);
@@ -392,9 +393,9 @@ static void contacts_clicked(lv_event_t *e)
             s->purge_at = 0;
             if (meshcore_model_request_purge(s->model, ages[s->age_choice], model_now)) {
                 s->purging = true;
-                meshcore_form_set(s->purge_status, "Suppression en cours (CMD_REMOVE_CONTACT)…");
+                meshcore_form_set(s->purge_status, _("Deleting (CMD_REMOVE_CONTACT)…"));
             } else {
-                meshcore_form_set(s->purge_status, "Rien à supprimer, ou une suppression est déjà en cours.");
+                meshcore_form_set(s->purge_status, _("Nothing to delete, or a deletion is already running."));
             }
         }
     }
@@ -455,36 +456,36 @@ lv_obj_t *meshcore_mesh_settings_create(lv_obj_t *column, lv_obj_t *workspace, b
     lv_obj_set_flex_flow(s->holder, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s->holder, c ? 3 : 10, 0);
     lv_obj_t *sec, *row;
-    bool ok = (sec = meshcore_form_section(s->holder, "Radio LoRa (MeshCore)", c)) != NULL &&
+    bool ok = (sec = meshcore_form_section(s->holder, _("LoRa radio (MeshCore)"), c)) != NULL &&
               (row = meshcore_form_row(sec, c)) != NULL &&
               (s->radio = meshcore_form_text(row, "", false, 0xF0E8FF, true, c)) != NULL &&
-              (s->edit = meshcore_form_button(row, c ? LV_SYMBOL_EDIT : "MODIFIER", true, c, edit_clicked, s)) != NULL &&
+              (s->edit = meshcore_form_button(row, c ? LV_SYMBOL_EDIT : _("EDIT"), true, c, edit_clicked, s)) != NULL &&
               (s->radio_status = meshcore_form_text(sec, "", true, 0x81758E, true, c)) != NULL;
     if (ok) { /* the summary wraps beside its button: long in compact */
         lv_obj_set_width(s->radio, 1);
         lv_obj_set_flex_grow(s->radio, 1);
     }
-    ok = ok && (sec = meshcore_form_section(s->holder, "Contacts", c)) != NULL &&
-         meshcore_form_text(sec, "Ajout automatique des nœuds entendus", true, 0xE6DCF7, false, c) != NULL &&
+    ok = ok && (sec = meshcore_form_section(s->holder, _("Contacts"), c)) != NULL &&
+         meshcore_form_text(sec, _("Automatic adding of the nodes heard"), true, 0xE6DCF7, false, c) != NULL &&
          (row = meshcore_form_row(sec, c)) != NULL &&
-         (s->mode[0] = meshcore_form_button(row, "TOUS", false, c, contacts_clicked, s)) != NULL &&
-         (s->mode[1] = meshcore_form_button(row, "CHOISIS", false, c, contacts_clicked, s)) != NULL &&
-         (s->mode[2] = meshcore_form_button(row, "AUCUN", false, c, contacts_clicked, s)) != NULL &&
+         (s->mode[0] = meshcore_form_button(row, _("ALL"), false, c, contacts_clicked, s)) != NULL &&
+         (s->mode[1] = meshcore_form_button(row, _("CHOSEN"), false, c, contacts_clicked, s)) != NULL &&
+         (s->mode[2] = meshcore_form_button(row, _("NONE"), false, c, contacts_clicked, s)) != NULL &&
          (s->types_row = meshcore_form_row(sec, c)) != NULL;
-    static const char *const type_names[4] = {"CLIENTS", "RÉPÉTEURS", "ROOMS", "CAPTEURS"};
+    static const char *const type_names[4] = {N_("CLIENTS"), N_("REPEATERS"), N_("ROOMS"), N_("SENSORS")};
     for (unsigned int i = 0; ok && i < 4; ++i)
-        ok = (s->types[i] = meshcore_form_button(s->types_row, type_names[i], false, c, contacts_clicked, s)) != NULL;
-    ok = ok && meshcore_form_stepper(sec, "Sauts au plus", c, contacts_clicked, s, &s->hops_less, &s->hops, &s->hops_more) &&
-         (s->overwrite = meshcore_form_switch(sec, "Liste pleine : remplacer le plus ancien (sauf favoris)", c,
+        ok = (s->types[i] = meshcore_form_button(s->types_row, _(type_names[i]), false, c, contacts_clicked, s)) != NULL;
+    ok = ok && meshcore_form_stepper(sec, _("Hops at most"), c, contacts_clicked, s, &s->hops_less, &s->hops, &s->hops_more) &&
+         (s->overwrite = meshcore_form_switch(sec, _("List full: replace the oldest (favorites excepted)"), c,
                                               overwrite_changed, s)) != NULL &&
-         meshcore_form_text(sec, "Réglage gardé par le module radio (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG).", true,
+         meshcore_form_text(sec, _("Setting kept by the radio module (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG)."), true,
                             0x81758E, true, c) != NULL &&
-         meshcore_form_text(sec, "Supprimer les contacts inactifs depuis", true, 0xE6DCF7, false, c) != NULL &&
+         meshcore_form_text(sec, _("Delete contacts inactive for"), true, 0xE6DCF7, false, c) != NULL &&
          (row = meshcore_form_row(sec, c)) != NULL;
-    static const char *const age_names[3] = {"7 JOURS", "30 JOURS", "90 JOURS"};
+    static const char *const age_names[3] = {N_("7 DAYS"), N_("30 DAYS"), N_("90 DAYS")};
     for (unsigned int i = 0; ok && i < 3; ++i)
-        ok = (s->age[i] = meshcore_form_button(row, age_names[i], false, c, contacts_clicked, s)) != NULL;
-    ok = ok && (s->purge = meshcore_form_button(row, "SUPPRIMER", false, c, contacts_clicked, s)) != NULL &&
+        ok = (s->age[i] = meshcore_form_button(row, _(age_names[i]), false, c, contacts_clicked, s)) != NULL;
+    ok = ok && (s->purge = meshcore_form_button(row, _("DELETE"), false, c, contacts_clicked, s)) != NULL &&
          (s->purge_count = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) != NULL &&
          (s->purge_status = meshcore_form_text(sec, "", true, 0x81758E, true, c)) != NULL && build_editor(s);
     if (!ok) {
@@ -525,18 +526,18 @@ void meshcore_mesh_settings_update(lv_obj_t *mesh)
         if (st == MESHCORE_ACTION_IDLE) {
             s->waiting = false;
             close_editor(s);
-            meshcore_form_set(s->radio_status, "Réglages radio appliqués par le module.");
+            meshcore_form_set(s->radio_status, _("Radio settings applied by the module."));
         } else if (st == MESHCORE_ACTION_FAILED) {
             s->waiting = false;
-            editor_status(s, "Échec : le module radio n’a pas appliqué ces réglages. Vérifie la connexion.", true);
+            editor_status(s, _("Failed: the radio module did not apply these settings. Check the connection."), true);
         }
         refresh_editor(s);
     }
     if (r == NULL)
-        meshcore_form_set(s->radio_status, "Aucun module radio : réglages indisponibles.");
-    else if (strcmp(lv_label_get_text(s->radio_status), "Réglages radio appliqués par le module.") != 0)
-        meshcore_form_set(s->radio_status, "Fréquence, bande, facteur d’étalement, taux de codage et puissance du module "
-                                           "radio (CMD_SET_RADIO_PARAMS).");
+        meshcore_form_set(s->radio_status, _("No radio module: settings unavailable."));
+    else if (strcmp(lv_label_get_text(s->radio_status), _("Radio settings applied by the module.")) != 0)
+        meshcore_form_set(s->radio_status, _("Frequency, bandwidth, spreading factor, coding rate and power of the radio module "
+                                             "(CMD_SET_RADIO_PARAMS)."));
     bool has = s->model != NULL && r != NULL;
     const meshcore_autoadd_t *a = s->model ? meshcore_model_autoadd(s->model) : NULL;
     unsigned int mode = a ? mode_of(a) : 0;
@@ -552,7 +553,7 @@ void meshcore_mesh_settings_update(lv_obj_t *mesh)
     if (a != NULL && a->max_hops > 0)
         snprintf(line, sizeof(line), "%u", a->max_hops);
     else
-        snprintf(line, sizeof(line), "sans limite");
+        snprintf(line, sizeof(line), "%s", _("no limit"));
     meshcore_form_set(s->hops, line);
     lv_obj_set_state(s->hops_less, LV_STATE_DISABLED, !has || a->max_hops == 0);
     lv_obj_set_state(s->hops_more, LV_STATE_DISABLED, !has || a->max_hops >= 64);
@@ -562,22 +563,23 @@ void meshcore_mesh_settings_update(lv_obj_t *mesh)
     uint32_t model_now = 0;
     bool timed = s->model != NULL && meshcore_model_now(s->model, &model_now);
     size_t count = timed ? meshcore_model_purge_count(s->model, ages[s->age_choice], model_now) : 0;
-    snprintf(line, sizeof(line), count == 0 ? "Aucun contact inactif depuis ce délai (ceux d’une conversation restent)."
-                                            : "%u contact%s inactif%s depuis ce délai, sans conversation.",
-             (unsigned int)count, count > 1 ? "s" : "", count > 1 ? "s" : "");
+    snprintf(line, sizeof(line), count == 0 ? _("No contact inactive for that long (those with a conversation stay).")
+                                            : count > 1 ? _("%u contacts inactive for that long, without a conversation.")
+                                                      : _("%u contact inactive for that long, without a conversation."),
+             (unsigned int)count);
     meshcore_form_set(s->purge_count, line);
     bool confirming = meshcore_form_armed(s->purge_at, CONFIRM_MS);
     if (!confirming)
         s->purge_at = 0;
-    meshcore_form_set_button(s->purge, confirming ? "CONFIRMER" : "SUPPRIMER");
+    meshcore_form_set_button(s->purge, confirming ? _("CONFIRM") : _("DELETE"));
     lv_obj_set_style_border_color(s->purge, lv_color_hex(confirming ? 0xFF8FB5 : 0x7B5BB0), 0);
     lv_obj_set_state(s->purge, LV_STATE_DISABLED, !has || count == 0 || s->purging);
     if (s->purging && s->model != NULL) {
         meshcore_action_state_t st = meshcore_model_purge_state(s->model);
         if (st == MESHCORE_ACTION_IDLE || st == MESHCORE_ACTION_FAILED) {
             s->purging = false;
-            meshcore_form_set(s->purge_status, st == MESHCORE_ACTION_IDLE ? "Contacts inactifs supprimés du module radio."
-                                                                          : "Échec : le module radio n’a rien supprimé.");
+            meshcore_form_set(s->purge_status, st == MESHCORE_ACTION_IDLE ? _("Inactive contacts deleted from the radio module.")
+                                                                          : _("Failed: the radio module deleted nothing."));
         }
     }
 }

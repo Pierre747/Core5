@@ -1,6 +1,7 @@
 /* API keys: format, masking, copies, states (never VALID without an answer,
  * simulated answers marked), erase and wiping, RAM backend, failing
  * backend, reload. */
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_keys.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,7 +36,7 @@ int main(void)
 {
     static meshcore_keys_memory_t memory;
     meshcore_key_backend_t ram = meshcore_keys_memory_backend(&memory);
-    CHECK(!ram.persistent && strcmp(ram.description, "mémoire vive") == 0);
+    CHECK(!ram.persistent && strcmp(ram.description, "RAM") == 0 && strcmp(_(ram.description), "mémoire vive") == 0);
     static meshcore_keys_t keys;
     meshcore_keys_init(&keys, &ram, true);
     CHECK(!meshcore_keys_has(&keys, MESHCORE_KEY_CARTO) && !meshcore_keys_has(&keys, MESHCORE_KEY_GEOAPIFY));

@@ -1,4 +1,5 @@
 #include "meshcore_channel_sheet.h"
+#include "app/meshcore_i18n.h"
 #include "app/meshcore_channel.h"
 #include "app/meshcore_random.h"
 #include "meshcore_field.h"
@@ -156,7 +157,7 @@ static void refresh_buttons(sheet_t *s)
     lv_obj_set_state(s->back, LV_STATE_DISABLED, s->waiting);
     bool offered = public_missing(s) && !s->waiting;
     lv_obj_set_state(s->choice[0], LV_STATE_DISABLED, !offered);
-    lv_label_set_text(s->choice_hint[0], public_missing(s) ? "Le canal ouvert à tous" : "Déjà dans ta liste");
+    lv_label_set_text(s->choice_hint[0], public_missing(s) ? _("The channel open to all") : _("Already in your list"));
     for (int i = 1; i < CHOICES; ++i)
         lv_obj_set_state(s->choice[i], LV_STATE_DISABLED, s->waiting);
 }
@@ -178,31 +179,30 @@ static void show_step(sheet_t *s, meshcore_channel_sheet_step_t step)
     lv_obj_set_hidden(s->key, !join);
     switch (step) {
     case MESHCORE_CHANNEL_SHEET_CHOOSE:
-        lv_label_set_text(s->title, "AJOUTER UN CANAL");
+        lv_label_set_text(s->title, _("ADD A CHANNEL"));
         break;
     case MESHCORE_CHANNEL_SHEET_HASHTAG:
-        lv_label_set_text(s->title, "CANAL #HASHTAG");
-        lv_label_set_text(s->name_label, "NOM DU CANAL");
+        lv_label_set_text(s->title, _("#HASHTAG CHANNEL"));
+        lv_label_set_text(s->name_label, _("CHANNEL NAME"));
         lv_textarea_set_placeholder_text(s->name, "#marmande");
-        lv_label_set_text(s->note, "La clé vient du nom : toute personne qui connaît ce nom peut lire le canal. "
-                                   "Lettres, chiffres et tirets, sans espace.");
-        lv_label_set_text(s->submit_label, "REJOINDRE");
+        lv_label_set_text(s->note, _("The key comes from the name: anyone who knows this name can read the channel. Letters, digits "
+                                     "and dashes, no spaces."));
+        lv_label_set_text(s->submit_label, _("JOIN"));
         break;
     case MESHCORE_CHANNEL_SHEET_JOIN_PRIVATE:
-        lv_label_set_text(s->title, "REJOINDRE UN CANAL PRIVÉ");
-        lv_label_set_text(s->name_label, "NOM DU CANAL");
-        lv_textarea_set_placeholder_text(s->name, "Équipe secours");
-        lv_label_set_text(s->note, "La clé est donnée par la personne qui a créé le canal : 32 caractères, "
-                                   "chiffres et lettres de a à f.");
-        lv_label_set_text(s->submit_label, "REJOINDRE");
+        lv_label_set_text(s->title, _("JOIN A PRIVATE CHANNEL"));
+        lv_label_set_text(s->name_label, _("CHANNEL NAME"));
+        lv_textarea_set_placeholder_text(s->name, _("Rescue team"));
+        lv_label_set_text(s->note, _("The key is given by the person who created the channel: 32 characters, digits and letters from "
+                                     "a to f."));
+        lv_label_set_text(s->submit_label, _("JOIN"));
         break;
     case MESHCORE_CHANNEL_SHEET_CREATE_PRIVATE:
-        lv_label_set_text(s->title, "CRÉER UN CANAL PRIVÉ");
-        lv_label_set_text(s->name_label, "NOM DU CANAL");
-        lv_textarea_set_placeholder_text(s->name, "Mon groupe");
-        lv_label_set_text(s->note, "Une clé secrète est générée sur cet appareil. Partage-la ensuite par QR code "
-                                   "avec les membres.");
-        lv_label_set_text(s->submit_label, "CRÉER");
+        lv_label_set_text(s->title, _("CREATE A PRIVATE CHANNEL"));
+        lv_label_set_text(s->name_label, _("CHANNEL NAME"));
+        lv_textarea_set_placeholder_text(s->name, _("My group"));
+        lv_label_set_text(s->note, _("A secret key is generated on this device. Then share it with the members by QR code."));
+        lv_label_set_text(s->submit_label, _("CREATE"));
         break;
     }
     refresh_buttons(s);
@@ -213,13 +213,13 @@ static void request(sheet_t *s, const char *name, const uint8_t secret[MESHCORE_
 {
     const char *error = NULL;
     if (s->model == NULL)
-        error = "Aucun module radio : impossible d’ajouter un canal.";
+        error = _("No radio module: cannot add a channel.");
     else if (meshcore_model_find_channel(s->model, secret, NULL))
-        error = "Ce canal est déjà dans ta liste.";
+        error = _("This channel is already in your list.");
     else if (meshcore_model_conversation_count(s->model) >= MESHCORE_MODEL_MAX_CONVERSATIONS)
-        error = "Liste pleine : 10 conversations au maximum.";
+        error = _("List full: 10 conversations at most.");
     else if (!meshcore_model_request_channel(s->model, name, secret))
-        error = "Un ajout est déjà en cours, réessaie dans un instant.";
+        error = _("An addition is already running, try again in a moment.");
     if (error != NULL) {
         set_status(s, error, true);
         return;
@@ -228,7 +228,7 @@ static void request(sheet_t *s, const char *name, const uint8_t secret[MESHCORE_
     s->created = s->step == MESHCORE_CHANNEL_SHEET_CREATE_PRIVATE;
     s->waiting = true;
     show_keyboard(s, NULL);
-    set_status(s, "Ajout au module radio…", false);
+    set_status(s, _("Adding to the radio module…"), false);
     refresh_buttons(s);
 }
 
@@ -243,7 +243,7 @@ static void submit(sheet_t *s)
     case MESHCORE_CHANNEL_SHEET_HASHTAG: {
         char tag[MESHCORE_MODEL_NAME_SIZE];
         if (!meshcore_channel_hashtag_name(name, tag) || !meshcore_channel_hashtag_secret(tag, secret)) {
-            set_status(s, "Nom invalide : lettres, chiffres et tirets, sans espace (30 au plus).", true);
+            set_status(s, _("Invalid name: letters, digits and dashes, no spaces (30 at most)."), true);
             return;
         }
         request(s, tag, secret);
@@ -251,18 +251,18 @@ static void submit(sheet_t *s)
     }
     case MESHCORE_CHANNEL_SHEET_JOIN_PRIVATE:
         if (!meshcore_channel_name_valid(name)) {
-            set_status(s, "Donne un nom au canal (31 octets au plus).", true);
+            set_status(s, _("Give the channel a name (31 bytes at most)."), true);
             return;
         }
         if (!meshcore_channel_parse_secret(lv_textarea_get_text(s->key), secret)) {
-            set_status(s, "Clé invalide : il faut 32 caractères, de 0 à 9 et de a à f.", true);
+            set_status(s, _("Invalid key: it takes 32 characters, from 0 to 9 and from a to f."), true);
             return;
         }
         request(s, name, secret);
         return;
     case MESHCORE_CHANNEL_SHEET_CREATE_PRIVATE: {
         if (!meshcore_channel_name_valid(name)) {
-            set_status(s, "Donne un nom au canal (31 octets au plus).", true);
+            set_status(s, _("Give the channel a name (31 bytes at most)."), true);
             return;
         }
         bool drawn = meshcore_random_fill(secret, sizeof(secret));
@@ -270,7 +270,7 @@ static void submit(sheet_t *s)
         for (size_t i = 0; i < sizeof(secret); ++i)
             any = any || secret[i] != 0;
         if (!drawn || !any) {
-            set_status(s, "Impossible de générer une clé sur cet appareil.", true);
+            set_status(s, _("Cannot generate a key on this device."), true);
             return;
         }
         request(s, name, secret);
@@ -423,12 +423,12 @@ static lv_obj_t *caption(sheet_t *s, lv_obj_t *parent, const char *value)
 
 static bool build_choices(sheet_t *s)
 {
-    static const char *const titles[CHOICES] = {"Public", "#hashtag", "Rejoindre un canal privé",
-                                                "Créer un canal privé", "Scanner un QR code"};
-    static const char *const hints[CHOICES] = {"Le canal ouvert à tous", "Par son nom • lisible par qui le connaît",
-                                               "Avec son nom et sa clé de 32 caractères",
-                                               "Clé générée ici, à partager par QR code",
-                                               "Avec l’appareil photo de la Tab5"};
+    static const char *const titles[CHOICES] = {"Public", "#hashtag", N_("Join a private channel"),
+                                                N_("Create a private channel"), N_("Scan a QR code")};
+    static const char *const hints[CHOICES] = {N_("The channel open to all"), N_("By its name • readable by whoever knows it"),
+                                               N_("With its name and its 32-character key"),
+                                               N_("Key generated here, to share by QR code"),
+                                               N_("With the Tab5 camera")};
     bool c = s->compact;
     s->choices = box(s->panel, false);
     if (s->choices == NULL)
@@ -438,8 +438,8 @@ static bool build_choices(sheet_t *s)
     lv_obj_set_style_pad_row(s->choices, c ? 4 : 6, 0);
     for (int i = 0; i < CHOICES; ++i) {
         lv_obj_t *row = box(s->choices, true);
-        lv_obj_t *t = row ? text(row, titles[i], meshcore_typography_navigation(c ? 320 : 1280), 0xEFE6FF) : NULL;
-        s->choice_hint[i] = row ? text(row, hints[i], c ? meshcore_typography_micro() : meshcore_typography_mono(),
+        lv_obj_t *t = row ? text(row, _(titles[i]), meshcore_typography_navigation(c ? 320 : 1280), 0xEFE6FF) : NULL;
+        s->choice_hint[i] = row ? text(row, _(hints[i]), c ? meshcore_typography_micro() : meshcore_typography_mono(),
                                        0x9D96B3) : NULL;
         /* Symbols live in the controls font's fallback, not in mono. */
         lv_obj_t *arrow = row ? text(row, LV_SYMBOL_RIGHT, meshcore_typography_controls(), 0x9A6BE8) : NULL;
@@ -481,9 +481,9 @@ static bool build_form(sheet_t *s)
     lv_obj_set_size(s->form, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(s->form, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s->form, c ? 4 : 7, 0);
-    s->name_label = caption(s, s->form, "NOM DU CANAL");
+    s->name_label = caption(s, s->form, _("CHANNEL NAME"));
     s->name = field(s, s->form);
-    s->key_label = caption(s, s->form, "CLÉ (32 CARACTÈRES HEXA)");
+    s->key_label = caption(s, s->form, _("KEY (32 HEX CHARACTERS)"));
     s->key = field(s, s->form);
     s->note = text(s->form, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x8A82A0);
     if (s->name_label == NULL || s->name == NULL || s->key_label == NULL || s->key == NULL || s->note == NULL)
@@ -498,8 +498,8 @@ static bool build_form(sheet_t *s)
     lv_label_set_long_mode(s->note, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(s->note, lv_pct(100));
     lv_obj_t *buttons = box(s->form, false);
-    s->back = buttons ? button(buttons, "RETOUR", false, c, NULL) : NULL;
-    s->submit = buttons ? button(buttons, "REJOINDRE", true, c, &s->submit_label) : NULL;
+    s->back = buttons ? button(buttons, _("BACK"), false, c, NULL) : NULL;
+    s->submit = buttons ? button(buttons, _("JOIN"), true, c, &s->submit_label) : NULL;
     if (s->back == NULL || s->submit == NULL || lv_obj_add_event_cb(s->back, back_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(s->submit, submit_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
@@ -564,7 +564,7 @@ lv_obj_t *meshcore_channel_sheet_create(lv_obj_t *workspace, bool compact, meshc
     lv_obj_set_style_shadow_opa(s->panel, 160, 0);
 
     lv_obj_t *head = box(s->panel, false);
-    s->title = head ? text(head, "AJOUTER UN CANAL", meshcore_typography_controls(), 0xE2CCFF) : NULL;
+    s->title = head ? text(head, _("ADD A CHANNEL"), meshcore_typography_controls(), 0xE2CCFF) : NULL;
     lv_obj_t *close = head ? button(head, LV_SYMBOL_CLOSE, false, c, NULL) : NULL;
     if (s->title == NULL || close == NULL || lv_obj_add_event_cb(close, close_clicked, LV_EVENT_CLICKED, s) == NULL)
         goto fail;
@@ -661,7 +661,7 @@ void meshcore_channel_sheet_update(lv_obj_t *sheet)
             lv_timer_reset(s->finish);
         } else if (st == MESHCORE_ACTION_FAILED || st == MESHCORE_ACTION_IDLE) {
             s->waiting = false;
-            set_status(s, "Échec : le module radio n’a pas enregistré le canal. Vérifie la connexion.", true);
+            set_status(s, _("Failed: the radio module did not save the channel. Check the connection."), true);
         }
     }
     refresh_buttons(s);

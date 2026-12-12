@@ -1,4 +1,5 @@
 #include "meshcore_mesh_options.h"
+#include "app/meshcore_i18n.h"
 #include "meshcore_device.h"
 #include "meshcore_form.h"
 #include "app/meshcore_prefs.h"
@@ -12,17 +13,17 @@
 void meshcore_mesh_options_advert_text(unsigned int minutes, char *out, size_t size)
 {
     if (minutes == 0)
-        snprintf(out, size, "%s", "désactivée");
+        snprintf(out, size, "%s", _("disabled"));
     else
-        snprintf(out, size, "toutes les %u h", minutes / 60U);
+        snprintf(out, size, _("every %u h"), minutes / 60U);
 }
 
 static const char *const position_notes[] = {
-    "Aucune : tes annonces ne portent pas de position, la radio oublie celle qu'elle avait.",
-    "Approximative : arrondie à 0,01° (environ 1 km) sur la Tab5, avant d'aller à la radio. Elle vient du GPS ou de "
-    "la position fixe (Position et carte).",
-    "Exacte : celle du GPS ou de la position fixe. Renvoyée à la radio après un déplacement de 50 m, au plus toutes "
-    "les 10 minutes (la radio l'écrit dans sa mémoire flash).",
+    N_("None: your adverts carry no position, the radio forgets the one it had."),
+    N_("Approximate: rounded to 0.01° (about 1 km) on the Tab5, before it goes to the radio. It comes "
+       "from the GPS or the fixed position (Position and map)."),
+    N_("Exact: the one of the GPS or of the fixed position. Sent to the radio again after moving 50 m, "
+       "at most every 10 minutes (the radio writes it to its flash memory)."),
 };
 
 static void set_prefs(const meshcore_prefs_t *p) { meshcore_device_set_prefs(p); }
@@ -79,48 +80,48 @@ bool meshcore_mesh_options_build(meshcore_mesh_options_t *o, lv_obj_t *profile, 
     memset(o, 0, sizeof(*o));
     o->compact = c;
     /* Profil et annonces */
-    lv_obj_t *sec = meshcore_form_section(profile, "Annonces", c);
+    lv_obj_t *sec = meshcore_form_section(profile, _("Adverts"), c);
     if (sec == NULL ||
-        !meshcore_form_stepper(sec, "Annonce automatique", c, advert_clicked, o, &o->advert_less, &o->advert_value,
+        !meshcore_form_stepper(sec, _("Automatic advert"), c, advert_clicked, o, &o->advert_less, &o->advert_value,
                                &o->advert_more) ||
-        note(sec, "Diffusée à tout le réseau (flood), la première deux minutes après le démarrage de la radio. Une "
-                  "annonce envoyée à la main repousse la suivante.",
+        note(sec, _("Sent to the whole mesh (flood), the first one two minutes after the radio starts. An advert "
+                    "sent by hand pushes back the next one."),
              c) == NULL ||
-        meshcore_form_text(sec, "Position dans les annonces", true, 0xCDBFE4, false, c) == NULL)
+        meshcore_form_text(sec, _("Position in adverts"), true, 0xCDBFE4, false, c) == NULL)
         return false;
     lv_obj_t *row = meshcore_form_row(sec, c);
-    if (row == NULL || (o->position[0] = meshcore_form_button(row, "AUCUNE", false, c, position_clicked, o)) == NULL ||
-        (o->position[1] = meshcore_form_button(row, c ? "~1 KM" : "APPROXIMATIVE", false, c, position_clicked, o)) ==
+    if (row == NULL || (o->position[0] = meshcore_form_button(row, _("HIDDEN"), false, c, position_clicked, o)) == NULL ||
+        (o->position[1] = meshcore_form_button(row, c ? _("~1 KM") : _("APPROXIMATE"), false, c, position_clicked, o)) ==
             NULL ||
-        (o->position[2] = meshcore_form_button(row, "EXACTE", false, c, position_clicked, o)) == NULL ||
+        (o->position[2] = meshcore_form_button(row, _("EXACT"), false, c, position_clicked, o)) == NULL ||
         (o->position_note = note(sec, "", c)) == NULL ||
         (o->position_state = meshcore_form_text(sec, "", true, STATE, true, c)) == NULL)
         return false;
     /* Radio LoRa */
-    sec = meshcore_form_section(radio, "Identifiants de chemin", c);
+    sec = meshcore_form_section(radio, _("Path identifiers"), c);
     row = sec ? meshcore_form_row(sec, c) : NULL;
-    static const char *const sizes[] = {"1 OCTET", "2 OCTETS", "3 OCTETS"};
+    static const char *const sizes[] = {N_("1 BYTE"), N_("2 BYTES"), N_("3 BYTES")};
     for (unsigned int i = 0; row != NULL && i < MESHCORE_PATH_HASH_MODES; ++i)
         if ((o->path[i] = meshcore_form_button(row, sizes[i], false, c, path_clicked, o)) == NULL)
             return false;
     if (row == NULL ||
-        (o->path_note = note(sec, "Taille de l'identifiant de chaque nœud dans le chemin de tes paquets "
-                                  "(CMD_SET_PATH_HASH_MODE). Plus long : moins de confusions entre répéteurs ; les "
-                                  "répéteurs avant la version 1.14 ne relaient que les identifiants de 1 octet.",
+        (o->path_note = note(sec, _("Size of the identifier of each node in the path of your packets (CMD_SET_PATH_HASH_MODE). "
+                                    "Longer: less confusion between repeaters; repeaters before version 1.14 only relay 1-byte "
+                                    "identifiers."),
                              c)) == NULL ||
         (o->path_state = meshcore_form_text(sec, "", true, STATE, true, c)) == NULL)
         return false;
-    sec = o->survey = meshcore_form_section(radio, "Relevé radio", c);
+    sec = o->survey = meshcore_form_section(radio, _("Radio survey"), c);
     if (sec == NULL || (o->noise = meshcore_form_text(sec, "", false, 0xF0E8FF, true, c)) == NULL ||
         (o->signal = meshcore_form_text(sec, "", true, STATE, true, c)) == NULL ||
         (o->air = meshcore_form_text(sec, "", true, STATE, true, c)) == NULL ||
         (o->survey_state = note(sec, "", c)) == NULL)
         return false;
     /* Notifications */
-    sec = meshcore_form_section(notifications, "Nouveaux contacts", c);
-    if (sec == NULL || (o->alert = meshcore_form_switch(sec, "Alerte nouveau contact", c, alert_changed, o)) == NULL ||
-        note(sec, "Un bandeau quand la radio entend un nœud pour la première fois (répéteur, compagnon, room, "
-                  "capteur). Le toucher ouvre le nœud. Rien en mode Ne pas déranger.",
+    sec = meshcore_form_section(notifications, _("New contacts"), c);
+    if (sec == NULL || (o->alert = meshcore_form_switch(sec, _("New contact alert"), c, alert_changed, o)) == NULL ||
+        note(sec, _("A banner when the radio hears a node for the first time (repeater, companion, room, sensor). "
+                    "Touching it opens the node. Nothing in Do not disturb."),
              c) == NULL)
         return false;
     meshcore_mesh_options_update(o);
@@ -143,7 +144,7 @@ static void degrees(int32_t e6, bool lat, char *out, size_t size)
 {
     char hemi = lat ? (e6 < 0 ? 'S' : 'N') : (e6 < 0 ? 'O' : 'E');
     uint32_t a = (uint32_t)(e6 < 0 ? -(int64_t)e6 : e6);
-    snprintf(out, size, "%lu,%04lu° %c", (unsigned long)(a / 1000000U), (unsigned long)(a % 1000000U / 100U), hemi);
+    snprintf(out, size, "%lu%c%04lu° %c", (unsigned long)(a / 1000000U), meshcore_i18n_decimal(), (unsigned long)(a % 1000000U / 100U), hemi);
 }
 
 static void update_position(meshcore_mesh_options_t *o, bool online)
@@ -156,19 +157,19 @@ static void update_position(meshcore_mesh_options_t *o, bool online)
     meshcore_action_state_t st = o->model ? meshcore_model_advert_location_state(o->model) : MESHCORE_ACTION_IDLE;
     char text[160], a[24], b[24];
     if (!online || l == NULL)
-        snprintf(text, sizeof(text), "%s", "Radio absente : le réglage sera envoyé à sa connexion.");
+        snprintf(text, sizeof(text), "%s", _("No radio: the setting will be sent when it connects."));
     else if (busy(st))
-        snprintf(text, sizeof(text), "%s", "Envoi à la radio…");
+        snprintf(text, sizeof(text), "%s", _("Sending to the radio…"));
     else if (st == MESHCORE_ACTION_FAILED)
-        snprintf(text, sizeof(text), "%s", "La radio a refusé la position : nouvel essai dans un instant.");
+        snprintf(text, sizeof(text), "%s", _("The radio refused the position: new try in a moment."));
     else if (!l->share && chosen != 0)
-        snprintf(text, sizeof(text), "%s", "Aucune position connue (ni GPS ni position fixe) : rien n'est envoyé.");
+        snprintf(text, sizeof(text), "%s", _("No known position (neither GPS nor fixed): nothing is sent."));
     else if (!l->share)
-        snprintf(text, sizeof(text), "%s", "La radio n'annonce pas de position.");
+        snprintf(text, sizeof(text), "%s", _("The radio advertises no position."));
     else {
         degrees(l->latitude_e6, true, a, sizeof(a));
         degrees(l->longitude_e6, false, b, sizeof(b));
-        snprintf(text, sizeof(text), "Dans tes annonces : %s, %s.", a, b);
+        snprintf(text, sizeof(text), _("In your adverts: %s, %s."), a, b);
     }
     meshcore_form_set(o->position_state, text);
 }
@@ -182,10 +183,10 @@ static void update_path(meshcore_mesh_options_t *o, bool online)
         lv_obj_set_state(o->path[i], LV_STATE_CHECKED, known && i == mode);
         lv_obj_set_state(o->path[i], LV_STATE_DISABLED, !online || !known || busy(st));
     }
-    const char *text = !online ? "Radio absente."
-                       : busy(st) ? "Envoi à la radio…"
-                       : st == MESHCORE_ACTION_FAILED ? "Refusé par la radio (firmware avant 1.14 ?)."
-                       : !known ? "La radio ne donne pas ce réglage (firmware avant 1.14)."
+    const char *text = !online ? _("No radio.")
+                       : busy(st) ? _("Sending to the radio…")
+                       : st == MESHCORE_ACTION_FAILED ? _("Refused by the radio (firmware before 1.14?).")
+                       : !known ? _("The radio does not give this setting (firmware before 1.14).")
                                 : "";
     meshcore_form_set(o->path_state, text);
     lv_obj_set_hidden(o->path_state, text[0] == '\0');
@@ -208,26 +209,26 @@ static void update_survey(meshcore_mesh_options_t *o, bool online)
     meshcore_action_state_t state = o->model ? meshcore_model_radio_stats_state(o->model) : MESHCORE_ACTION_IDLE;
     char text[128], a[24], b[24];
     if (st == NULL) {
-        meshcore_form_set(o->noise, online ? "Bruit de fond : lecture…" : "Bruit de fond : radio absente.");
+        meshcore_form_set(o->noise, online ? _("Noise floor: reading…") : _("Noise floor: no radio."));
         meshcore_form_set(o->signal, "");
         meshcore_form_set(o->air, "");
     } else {
-        snprintf(text, sizeof(text), "Bruit de fond : %d dBm", (int)st->noise_floor_dbm);
+        snprintf(text, sizeof(text), _("Noise floor: %d dBm"), (int)st->noise_floor_dbm);
         meshcore_form_set(o->noise, text);
         int q = st->last_snr_quarter_db, whole = q / 4, quarter = (q < 0 ? -q : q) % 4;
-        snprintf(text, sizeof(text), "Dernier paquet reçu : RSSI %d dBm, SNR %s%d,%02d dB", (int)st->last_rssi_dbm,
-                 q < 0 && whole == 0 ? "-" : "", whole, quarter * 25);
+        snprintf(text, sizeof(text), _("Last packet received: RSSI %d dBm, SNR %s%d%c%02d dB"), (int)st->last_rssi_dbm,
+                 q < 0 && whole == 0 ? "-" : "", whole, meshcore_i18n_decimal(), quarter * 25);
         meshcore_form_set(o->signal, text);
         duration(st->tx_air_s, a, sizeof(a));
         duration(st->rx_air_s, b, sizeof(b));
-        snprintf(text, sizeof(text), "Temps d'antenne depuis le démarrage de la radio : émission %s, réception %s", a, b);
+        snprintf(text, sizeof(text), _("Airtime since the radio started: transmit %s, receive %s"), a, b);
         meshcore_form_set(o->air, text);
     }
     meshcore_form_set(o->survey_state,
                       state == MESHCORE_ACTION_FAILED
-                          ? "La radio ne donne pas son relevé (firmware avant le protocole 8)."
-                          : "Relu toutes les 5 secondes tant que cette page est ouverte (CMD_GET_STATS). Un bruit "
-                            "de fond au-dessus de −100 dBm gêne la réception.");
+                          ? _("The radio does not give its survey (firmware before protocol 8).")
+                          : _("Read every 5 seconds while this page is open (CMD_GET_STATS). A noise floor above −100 dBm "
+                              "hurts reception."));
 }
 
 void meshcore_mesh_options_update(meshcore_mesh_options_t *o)

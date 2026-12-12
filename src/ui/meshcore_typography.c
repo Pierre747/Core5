@@ -7,39 +7,95 @@ LV_FONT_DECLARE(meshcore_display_24)
 LV_FONT_DECLARE(meshcore_text_24)
 LV_FONT_DECLARE(meshcore_menu_22)
 LV_FONT_DECLARE(meshcore_menu_14)
+LV_FONT_DECLARE(meshcore_hero_52)
+LV_FONT_DECLARE(meshcore_brand_20)
+LV_FONT_DECLARE(meshcore_mono_11)
+LV_FONT_DECLARE(meshcore_mono_15)
+LV_FONT_DECLARE(meshcore_mono_9)
+LV_FONT_DECLARE(meshcore_value_35)
+LV_FONT_DECLARE(meshcore_clock_220)
+LV_FONT_DECLARE(meshcore_clock_96)
+/* Spanish letters (ñ Ñ ¿ ¡, 0.9.9) of each text font: tools/fonts/supplement.py. */
+LV_FONT_DECLARE(meshcore_display_32_es)
+LV_FONT_DECLARE(meshcore_display_24_es)
+LV_FONT_DECLARE(meshcore_text_24_es)
+LV_FONT_DECLARE(meshcore_menu_22_es)
+LV_FONT_DECLARE(meshcore_menu_14_es)
+LV_FONT_DECLARE(meshcore_hero_52_es)
+LV_FONT_DECLARE(meshcore_brand_20_es)
+LV_FONT_DECLARE(meshcore_mono_11_es)
+LV_FONT_DECLARE(meshcore_mono_15_es)
+LV_FONT_DECLARE(meshcore_mono_9_es)
+LV_FONT_DECLARE(meshcore_value_35_es)
+
+/* Generated fonts are const: fallbacks go on copies, made once on the UI
+ * thread. Every text font is followed by its Spanish supplement, then by
+ * what the use needs (colour emoji, LVGL symbols, nothing). */
+typedef struct {
+    lv_font_t font, extra;
+    bool ready;
+} chain_t;
+
+static const lv_font_t * supplement_of(const lv_font_t * base)
+{
+    static const struct {
+        const lv_font_t * base, * extra;
+    } pairs[] = {
+        {&meshcore_display_32, &meshcore_display_32_es}, {&meshcore_display_24, &meshcore_display_24_es},
+        {&meshcore_text_24, &meshcore_text_24_es},       {&meshcore_menu_22, &meshcore_menu_22_es},
+        {&meshcore_menu_14, &meshcore_menu_14_es},       {&meshcore_hero_52, &meshcore_hero_52_es},
+        {&meshcore_brand_20, &meshcore_brand_20_es},     {&meshcore_mono_11, &meshcore_mono_11_es},
+        {&meshcore_mono_15, &meshcore_mono_15_es},       {&meshcore_mono_9, &meshcore_mono_9_es},
+        {&meshcore_value_35, &meshcore_value_35_es},
+    };
+    for(size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); ++i)
+        if(pairs[i].base == base)
+            return pairs[i].extra;
+    return NULL;
+}
+
+/* base, its Spanish letters, then after (may be NULL). */
+static const lv_font_t * chain(chain_t * c, const lv_font_t * base, const lv_font_t * after)
+{
+    if(!c->ready) {
+        const lv_font_t * extra = supplement_of(base);
+        c->font = *base;
+        if(extra != NULL) {
+            c->extra = *extra;
+            c->extra.fallback = after;
+            c->font.fallback = &c->extra;
+        }
+        else {
+            c->font.fallback = after;
+        }
+        c->ready = true;
+    }
+    return &c->font;
+}
+
+/* Fonts that can show names and typed text (contacts, channels, node name,
+ * the message field) get the colour emoji after the Spanish letters. */
+static const lv_font_t * with_emoji(chain_t * c, const lv_font_t * base, meshcore_emoji_scale_t scale)
+{
+    return c->ready ? &c->font : chain(c, base, meshcore_emoji_font_scaled(base, scale));
+}
 
 const lv_font_t * meshcore_typography_title(void)
 {
-    return &meshcore_display_32;
+    static chain_t c;
+    return chain(&c, &meshcore_display_32, NULL);
 }
 
 const lv_font_t * meshcore_typography_section(void)
 {
-    return &meshcore_display_24;
-}
-
-/* Fonts that can show names and typed text (contacts, channels, node name,
- * the message field) get the colour emoji as their fallback: a copy made once
- * on the UI thread, the generated font staying const. */
-typedef struct {
-    lv_font_t font;
-    bool ready;
-} emoji_copy_t;
-
-static const lv_font_t * with_emoji(emoji_copy_t * copy, const lv_font_t * base, meshcore_emoji_scale_t scale)
-{
-    if(!copy->ready) {
-        copy->font = *base;
-        copy->font.fallback = meshcore_emoji_font_scaled(base, scale);
-        copy->ready = true;
-    }
-    return &copy->font;
+    static chain_t c;
+    return chain(&c, &meshcore_display_24, NULL);
 }
 
 static const lv_font_t * text_with_emoji(void)
 {
-    static emoji_copy_t copy;
-    return with_emoji(&copy, &meshcore_text_24, MESHCORE_EMOJI_TEXT);
+    static chain_t c;
+    return with_emoji(&c, &meshcore_text_24, MESHCORE_EMOJI_TEXT);
 }
 const lv_font_t * meshcore_typography_body(void)
 {
@@ -48,81 +104,72 @@ const lv_font_t * meshcore_typography_body(void)
 
 const lv_font_t * meshcore_typography_navigation(int32_t viewport_width)
 {
-    static emoji_copy_t small, large;
+    static chain_t small, large;
     return viewport_width < 640 ? with_emoji(&small, &meshcore_menu_14, MESHCORE_EMOJI_SMALL)
-                                : with_emoji(&large, &meshcore_menu_22, MESHCORE_EMOJI_TEXT);
+           : with_emoji(&large, &meshcore_menu_22, MESHCORE_EMOJI_TEXT);
 }
 
-LV_FONT_DECLARE(meshcore_hero_52)
-LV_FONT_DECLARE(meshcore_brand_20)
-LV_FONT_DECLARE(meshcore_mono_11)
-LV_FONT_DECLARE(meshcore_mono_15)
-LV_FONT_DECLARE(meshcore_mono_9)
-LV_FONT_DECLARE(meshcore_value_35)
-const lv_font_t * meshcore_typography_hero(bool compact) { return compact ? &meshcore_display_24 : &meshcore_hero_52; }
-const lv_font_t * meshcore_typography_brand(void) { return &meshcore_brand_20; }
+const lv_font_t * meshcore_typography_hero(bool compact)
+{
+    static chain_t small, large;
+    return compact ? chain(&small, &meshcore_display_24, NULL) : chain(&large, &meshcore_hero_52, NULL);
+}
+const lv_font_t * meshcore_typography_brand(void)
+{
+    static chain_t c;
+    return chain(&c, &meshcore_brand_20, NULL);
+}
 const lv_font_t * meshcore_typography_mono(void)
 {
-    static emoji_copy_t copy;
-    return with_emoji(&copy, &meshcore_mono_11, MESHCORE_EMOJI_SMALL);
+    static chain_t c;
+    return with_emoji(&c, &meshcore_mono_11, MESHCORE_EMOJI_SMALL);
 }
 const lv_font_t * meshcore_typography_terminal(void)
 {
-    static emoji_copy_t copy;
-    return with_emoji(&copy, &meshcore_mono_15, MESHCORE_EMOJI_SMALL);
+    static chain_t c;
+    return with_emoji(&c, &meshcore_mono_15, MESHCORE_EMOJI_SMALL);
 }
 const lv_font_t * meshcore_typography_micro(void)
 {
-    static emoji_copy_t copy;
-    return with_emoji(&copy, &meshcore_mono_9, MESHCORE_EMOJI_SMALL);
+    static chain_t c;
+    return with_emoji(&c, &meshcore_mono_9, MESHCORE_EMOJI_SMALL);
 }
-LV_FONT_DECLARE(meshcore_clock_220)
-LV_FONT_DECLARE(meshcore_clock_96)
+/* Digits only (tools/fonts/clock_font.py): nothing to add. */
 const lv_font_t * meshcore_typography_clock(bool compact) { return compact ? &meshcore_clock_96 : &meshcore_clock_220; }
-const lv_font_t * meshcore_typography_value(bool compact) { return compact ? &meshcore_display_24 : &meshcore_value_35; }
+const lv_font_t * meshcore_typography_value(bool compact)
+{
+    static chain_t small, large;
+    return compact ? chain(&small, &meshcore_display_24, NULL) : chain(&large, &meshcore_value_35, NULL);
+}
 const lv_font_t * meshcore_typography_message(void) { return text_with_emoji(); }
 
-/* Generated fonts are const: the fallback goes on a copy, made once on the
- * UI thread. LVGL symbols come from its built-in Montserrat. */
+/* LVGL symbols come from its built-in Montserrat. */
 const lv_font_t * meshcore_typography_controls(void)
 {
-    static lv_font_t font;
-    static bool ready;
+    static chain_t c;
     static lv_font_t symbols; /* LVGL symbols, then emoji */
-    if(!ready) {
+    if(!c.ready) {
         symbols = lv_font_montserrat_22;
         symbols.fallback = meshcore_emoji_font_for(&meshcore_menu_22);
-        font = meshcore_menu_22;
-        font.fallback = &symbols;
-        ready = true;
     }
-    return &font;
+    return chain(&c, &meshcore_menu_22, &symbols);
 }
 
 const lv_font_t * meshcore_typography_status(void)
 {
-    static lv_font_t font;
-    static bool ready;
-    if(!ready) {
-        font = meshcore_mono_11;
-        font.fallback = &lv_font_montserrat_12;
-        ready = true;
-    }
-    return &font;
+    static chain_t c;
+    return chain(&c, &meshcore_mono_11, &lv_font_montserrat_12);
 }
 
 /* The keyboard's emoji page: the control font, LVGL symbols, then emoji at
  * key size. */
 const lv_font_t * meshcore_typography_emoji_keys(void)
 {
-    static lv_font_t font, symbols;
-    static bool ready;
-    if(!ready) {
+    static chain_t c;
+    static lv_font_t symbols;
+    if(!c.ready) {
         symbols = lv_font_montserrat_22;
         symbols.fallback = meshcore_emoji_font_sized(&meshcore_menu_22, true);
-        font = meshcore_menu_22;
-        font.fallback = &symbols;
-        ready = true;
     }
-    return &font;
+    return chain(&c, &meshcore_menu_22, &symbols);
 }

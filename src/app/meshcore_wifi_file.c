@@ -1,4 +1,5 @@
 #include "meshcore_wifi_file.h"
+#include "meshcore_i18n.h"
 #include "meshcore_keys.h"
 #include "meshcore_storage.h"
 #include <stdio.h>
@@ -149,7 +150,7 @@ static bool file_erase(void *context, unsigned int i)
 
 meshcore_wifi_store_t meshcore_wifi_file_store(meshcore_wifi_file_t *file)
 {
-    meshcore_wifi_store_t s = {"carte microSD, chiffrés pour cette Tab5", true, file_load, file_save, file_erase,
+    meshcore_wifi_store_t s = {N_("microSD card, encrypted for this Tab5"), true, file_load, file_save, file_erase,
                                file};
     return s;
 }
