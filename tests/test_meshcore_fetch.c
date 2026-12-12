@@ -217,6 +217,11 @@ static void test_http(void)
     snprintf(expect, sizeof(expect), "/v1/tile/dark-matter/3/4/2.png?apiKey=%s", GEO_KEY);
     CHECK(strcmp(rq.path, expect) == 0);
     CHECK(!meshcore_http_tile_request(geo, NULL, 3, 4, 2, &rq));         /* Geoapify needs its key */
+    /* OpenStreetMap (0.9.4): its own server, HTTPS, never a key. */
+    const meshcore_basemap_t *osm = meshcore_basemap_find(&list, "osm/sombre");
+    CHECK(meshcore_http_tile_request(osm, "ignored", 15, 16384, 11800, &rq) &&
+          strcmp(rq.host, "tile.openstreetmap.org") == 0 && strcmp(rq.path, "/15/16384/11800.png") == 0 &&
+          rq.port == 443);
     CHECK(!meshcore_http_tile_request(geo, GEO_KEY, 3, 8, 2, &rq));      /* x out of range */
     char red[300];
     meshcore_http_redact(expect, red, sizeof(red));
@@ -307,6 +312,19 @@ static void test_fetcher(void)
     CHECK(!meshcore_fetcher_request(f, &geo, 12, 2074, 1409));
     meshcore_fetcher_set_online(f, true);
     CHECK(!meshcore_fetcher_request(f, &geo, 12, 2074, 1409));
+    /* OpenStreetMap (0.9.4) needs no key: fetched at once, no key event,
+     * nothing to check. */
+    meshcore_basemap_t osm = *meshcore_basemap_find(&list, "osm/sombre");
+    server = (server_t){.script = S_TILE, .max_age = -1};
+    CHECK(meshcore_fetcher_request(f, &osm, 12, 2074, 1409));
+    CHECK(meshcore_fetcher_work(f) && !meshcore_fetcher_work(f));
+    {
+        unsigned int k = drain(f, ev, 64);
+        const meshcore_fetch_event_t *got = find_event(ev, k, MESHCORE_FETCH_EVENT_TILE);
+        CHECK(got && strcmp(got->basemap, "osm/sombre") == 0 && find_event(ev, k, MESHCORE_FETCH_EVENT_KEY) == NULL);
+        CHECK(server.calls == 1 && server.keyless_calls == 1 && strcmp(server.last_path, "/12/2074/1409.png") == 0);
+    }
+    CHECK(!meshcore_fetcher_check(f, &osm));
     meshcore_fetcher_set_key(f, MESHCORE_KEY_GEOAPIFY, GEO_KEY);
 
     /* A tile: fetched, checked, cached, announced; the key is accepted. */

@@ -2,7 +2,9 @@
 #define MESHCORE_IPLOCATE_H
 /* Approximate position from the Internet address (0.9.2): Geoapify's IP
  * Geolocation (GET https://api.geoapify.com/v1/ipinfo?apiKey=…, one credit
- * a request), the same key as the Geoapify maps.
+ * a request), the same key as the Geoapify maps. Without that key (0.9.4):
+ * FreeIPAPI's free service, no key (GET
+ * https://free.freeipapi.com/api/v1/json, free for any use, 60 a minute).
  *
  * For the map only, when there is no better position (no GPS fix, no fixed
  * position): a town-level guess, shown as an approximate zone. It is never
@@ -18,6 +20,7 @@
 #include <stddef.h>
 
 #define MESHCORE_IPLOCATE_HOST "api.geoapify.com"
+#define MESHCORE_IPLOCATE_FREE_HOST "free.freeipapi.com"
 #define MESHCORE_IPLOCATE_BODY_MAX 4096U
 #define MESHCORE_IPLOCATE_CITY_SIZE 48U
 
@@ -39,8 +42,11 @@ typedef struct {
 /* The request for key (path holds the key: wipe it after use). False for
  * an empty or odd key. */
 bool meshcore_iplocate_request(const char *key, meshcore_http_request_t *request);
-/* An answer's body (not necessarily NUL-terminated): FOUND with the point
- * (and the city when given), else FAILED. */
+/* FreeIPAPI's, without a key. */
+void meshcore_iplocate_request_free(meshcore_http_request_t *request);
+/* An answer's body (not necessarily NUL-terminated), Geoapify's (position
+ * in "location") or FreeIPAPI's (at the top, city in "cityName"): FOUND
+ * with the point (and the city when given), else FAILED. */
 meshcore_iplocate_result_t meshcore_iplocate_parse(const char *body, size_t size);
 
 typedef struct {
@@ -48,12 +54,13 @@ typedef struct {
     char key[MESHCORE_KEY_MAX + 1];
     pthread_mutex_t lock;
     pthread_t thread;
-    bool started, running, ready;
+    bool started, running, ready, free_service; /* free_service: FreeIPAPI, no key */
     meshcore_iplocate_result_t result;
 } meshcore_iplocate_t;
 
 bool meshcore_iplocate_init(meshcore_iplocate_t *locate, const meshcore_http_transport_t *transport);
-/* One request with key; false when one runs or no thread could start. */
+/* One request with key (Geoapify), or without (NULL or "": FreeIPAPI);
+ * false when one runs or no thread could start. */
 bool meshcore_iplocate_start(meshcore_iplocate_t *locate, const char *key);
 /* The state now; once finished, the result (and the thread is joined).
  * RUNNING while it runs, IDLE before any start. */

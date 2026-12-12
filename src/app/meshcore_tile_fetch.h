@@ -59,7 +59,7 @@ typedef struct {
     char basemap[48];
     unsigned int z;
     uint32_t x, y;
-    meshcore_key_id_t key;
+    meshcore_key_id_t key; /* the provider's key; MESHCORE_KEY_COUNT: OpenStreetMap, no key (0.9.4) */
     meshcore_key_answer_t answer;
     bool from_check;      /* KEY: answer of meshcore_fetcher_check */
     unsigned int seconds; /* PAUSE */

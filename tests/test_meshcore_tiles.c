@@ -364,10 +364,34 @@ static void write_layer(const char *dir, const char *format, int minzoom, int ma
     write_file(path, text, (size_t)n);
 }
 
+/* OpenStreetMap sombre (0.9.4): the light map made dark, roads above the
+ * ground, text light, colours kept. */
+static uint16_t c565(int r, int g, int b) { return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)); }
+static int lum(uint16_t p)
+{
+    int r = ((p >> 11) & 31) << 3, g = ((p >> 5) & 63) << 2, b = (p & 31) << 3;
+    return (77 * r + 150 * g + 29 * b) >> 8;
+}
+static void test_darken(void)
+{
+    uint16_t px[5] = {c565(242, 239, 233), c565(255, 255, 255), c565(0, 0, 0), c565(170, 211, 223), c565(187, 187, 187)};
+    meshcore_tiles_darken(px, 5);
+    int land = lum(px[0]), road = lum(px[1]), text = lum(px[2]), water = lum(px[3]), casing = lum(px[4]);
+    CHECK(land < 50 && road > land + 40 && text > 180 && casing > land + 20);
+    CHECK(water < 120 && ((px[3] & 31) << 3) > ((px[3] >> 11) << 3)); /* water stays bluer than red */
+    meshcore_tiles_darken(NULL, 3); /* nothing, no crash */
+}
+
 static void test_catalogue(void)
 {
     meshcore_basemap_list_t list;
-    CHECK(meshcore_basemap_scan(NULL, &list) == 4); /* built-ins, no folders */
+    CHECK(meshcore_basemap_scan(NULL, &list) == 6); /* built-ins, no folders */
+    /* OpenStreetMap (0.9.4): no key, no zone, no prefetch; "sombre" made dark. */
+    const meshcore_basemap_t *osm = meshcore_basemap_find(&list, "osm/sombre");
+    CHECK(osm && osm->online && osm->keyless && osm->darken && !osm->permanent_allowed && !osm->prefetch_allowed);
+    CHECK(strcmp(osm->attribution, "© OpenStreetMap contributors") == 0);
+    const meshcore_basemap_t *light = meshcore_basemap_find(&list, "osm/standard");
+    CHECK(light && light->keyless && !light->darken);
     const meshcore_basemap_t *carto = meshcore_basemap_find(&list, "carto/dark_all");
     CHECK(carto && carto->online && !carto->permanent_allowed && !carto->prefetch_allowed && carto->cache_strict &&
           carto->cache_days == 30 && carto->cache[0] == '\0');
@@ -389,7 +413,7 @@ static void test_catalogue(void)
     path_of(path, sizeof(path), dir, 12, 2074, 1409, "bin");
     write_file(path, bin, sizeof(bin));
 
-    CHECK(meshcore_basemap_scan(card, &list) == 7);
+    CHECK(meshcore_basemap_scan(card, &list) == 9);
     const meshcore_basemap_t *g = meshcore_basemap_find(&list, "geoapify/dark-matter");
     CHECK(g && g->local && g->permanent_allowed && g->prefetch_allowed && !g->cache_strict && strstr(g->cache, "core5/cache/geoapify/dark-matter"));
     const meshcore_basemap_t *broken = meshcore_basemap_find(&list, "custom/aa-broken");
@@ -397,7 +421,7 @@ static void test_catalogue(void)
     const meshcore_basemap_t *relief = meshcore_basemap_find(&list, "custom/zz-relief");
     CHECK(relief && relief->usable && relief->local && relief->min_zoom == 6 && relief->cache[0] == '\0' &&
           strcmp(relief->name, "Test png") == 0 && !relief->online);
-    CHECK(list.items[4].id[0] == 'c' && strcmp(list.items[4].id, "custom/aa-broken") == 0); /* sorted */
+    CHECK(list.items[6].id[0] == 'c' && strcmp(list.items[6].id, "custom/aa-broken") == 0); /* sorted, after the 6 built-ins */
     const meshcore_basemap_t *legacy = meshcore_basemap_find(&list, "legacy");
     CHECK(legacy && legacy->format == MESHCORE_TILE_FORMAT_BIN && legacy->local);
     CHECK(meshcore_basemap_default(&list) == g); /* first with tiles on the card */
@@ -838,6 +862,7 @@ int main(void)
     test_png();
     test_storage();
     test_layer_json();
+    test_darken();
     test_catalogue();
     test_clock();
     test_cache();

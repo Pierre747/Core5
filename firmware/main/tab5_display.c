@@ -58,7 +58,9 @@ static const char *TAG = "tab5-lvgl";
 #define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
 #define FLUSH_TIMEOUT_MS 100           /* a band takes a few ms: 100 ms means lost */
 #define PPA_RETRY_MS 15000             /* after a loss, the PPA is tried again this much later */
-#define PPA_RETRIES 3                  /* ... this many times, then the CPU keeps turning */
+/* 0.9.4: as often as it is lost (0.9.3 log: 4 losses in 2 min while the map
+ * moved; after the third, the CPU turned the screen for the rest of the
+ * session, a frame or two a second slower). */
 #define STUCK_TOUCH_MS 1500            /* bit-identical touch reports: a stuck controller */
 
 typedef struct {
@@ -78,7 +80,7 @@ typedef struct {
     bool direct;             /* after a lost transfer: the CPU writes the frame buffer */
     ppa_client_handle_t ppa_saved; /* the PPA, while the CPU stands in for it */
     int64_t lost_at;         /* when the last transfer was lost */
-    unsigned int retries;    /* PPA tried again after a loss (at most PPA_RETRIES) */
+    unsigned int retries;    /* PPA tried again after a loss */
     lv_area_t last;          /* panel area of the pending transfer, for the log */
 } glue_t;
 
@@ -259,21 +261,19 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     xSemaphoreTake(glue.done, 0); /* no stale "done" from an earlier transfer */
     /* 0.5.3: one lost PPA transfer left the CPU turning for good (up to
      * 450 ms a frame). The PPA gets another chance a little later. */
-    if (glue.direct && glue.ppa_saved != NULL && glue.retries < PPA_RETRIES &&
-        t0 - glue.lost_at > (int64_t)PPA_RETRY_MS * 1000) {
+    if (glue.direct && glue.ppa_saved != NULL && t0 - glue.lost_at > (int64_t)PPA_RETRY_MS * 1000) {
         ++glue.retries;
         /* The lost transfer still counts as pending in the old client (0.6.1:
          * "exceed maximum pending transactions"): it is released if it has
          * ended since, else left aside and a new client is opened. If the
          * PPA itself stays stuck, the next transfer is lost too and the CPU
-         * takes over again (PPA_RETRIES times at most). */
+         * takes over again, for another PPA_RETRY_MS. */
         if (ppa_unregister_client(glue.ppa_saved) == ESP_OK)
             ESP_LOGI(TAG, "lost PPA transfer ended since; client released");
         glue.ppa_saved = NULL;
         esp_err_t err = ppa_open(&glue.ppa);
         glue.direct = err != ESP_OK;
-        ESP_LOGW(TAG, "PPA tried again (%u/%d) after a lost transfer, new client: %s", glue.retries, PPA_RETRIES,
-                 esp_err_to_name(err));
+        ESP_LOGW(TAG, "PPA tried again (%u) after a lost transfer, new client: %s", glue.retries, esp_err_to_name(err));
     }
     if (glue.direct) {
         cpu_turn(pixels, w, h, w_stride, &a, cf);

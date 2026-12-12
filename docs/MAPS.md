@@ -337,8 +337,33 @@ Conditions vérifiées en décembre 2026. Relis-les avant chaque mise en service
 - Attribution : « Powered by Geoapify » (obligatoire en offre gratuite)
   • « © OpenMapTiles » • « © OpenStreetMap contributors ».
 
-Aucun autre fournisseur n'est intégré au firmware. Ne télécharge jamais en
-masse depuis un serveur qui l'interdit (tile.openstreetmap.org, CARTO…).
+**OpenStreetMap** (`osm/sombre`, `osm/standard`, depuis la 0.9.4), en ligne
+uniquement, **sans clé** : le fond par défaut quand aucune clé n'est saisie,
+pour que la carte marche dès le premier démarrage. Décidé avec Pierre le
+12 décembre 2026 (la règle était « CARTO et Geoapify seulement »).
+- Tuiles du serveur de l'OSMF (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`),
+  en HTTPS seulement, avec l'identifiant propre de CORE5 (`User-Agent`).
+- `osm/sombre` : les mêmes tuiles, assombries sur la Tab5 au décodage
+  (l'OSMF ne sert pas de style sombre) ; `osm/standard` : telles quelles.
+- **Aucun téléchargement de zone ni préchargement** : la politique des
+  tuiles de l'OSMF interdit le hors-ligne et le téléchargement en masse ;
+  CORE5 désactive ces fonctions pour OpenStreetMap.
+- Cache : les en-têtes de cache du serveur sont suivis (au moins 7 jours
+  demandés quand ils manquent), 30 jours au plus sur la microSD.
+- Attribution visible sur la carte : « © OpenStreetMap contributors ».
+- Service gratuit, sans garantie : l'OSMF peut couper un usage qui pèse
+  trop. Pour un parc important de Tab5, prévoir un fournisseur payant.
+
+Aucun autre fournisseur de tuiles n'est intégré au firmware. Ne télécharge
+jamais en masse depuis un serveur qui l'interdit (tile.openstreetmap.org,
+CARTO…).
+
+**Position approximative par Internet** (pas un fond de carte) : Geoapify IP
+Geolocation avec la clé Geoapify (un crédit par démarrage), sinon FreeIPAPI
+(`https://free.freeipapi.com/api/v1/json`, gratuit, sans clé, usage
+commercial permis, 60 requêtes par minute). L'adresse Internet de la Tab5
+leur est envoyée une fois par démarrage ; la position reste sur la carte,
+jamais sur le réseau maillé. Interrupteur : Options › Système › GPS.
 
 Sources :
 - CARTO, conditions : https://carto.com/legal (Basemaps, §8, §9.c, §13)
@@ -347,6 +372,8 @@ Sources :
   - Tarifs : https://www.geoapify.com/pricing/ et https://www.geoapify.com/pricing-details/
   - Politique des tuiles : https://www.geoapify.com/map-tiles/
   - Documentation : https://apidocs.geoapify.com/docs/maps/map-tiles/
+- OpenStreetMap, politique des tuiles : https://operations.osmfoundation.org/policies/tiles/
+- FreeIPAPI : https://freeipapi.com/ (et /llms.txt, /terms)
 
 ### Clés API
 
@@ -901,7 +928,18 @@ Terms checked in December 2026. Read them again before going live.
 - Attribution: "Powered by Geoapify" (required on the free plan)
   • "© OpenMapTiles" • "© OpenStreetMap contributors".
 
-No other provider is built into the firmware. Never bulk-download from a
+**OpenStreetMap** (`osm/sombre`, `osm/standard`, since 0.9.4), online only,
+**no key**: the default basemap when no key is saved, so the map works on
+first start. Tiles from the OSMF server over HTTPS with CORE5's own
+User-Agent; `osm/sombre` is darkened on the Tab5 when decoded. No zone
+download or prefetch (the OSMF tile policy forbids offline and bulk use).
+Attribution "© OpenStreetMap contributors" stays on the map.
+
+**Approximate position from the Internet address** (not a basemap):
+Geoapify IP Geolocation with the Geoapify key, else FreeIPAPI (free, no key).
+Map only, never sent on the mesh.
+
+No other tile provider is built into the firmware. Never bulk-download from a
 server that forbids it (tile.openstreetmap.org, CARTO…).
 
 Sources:

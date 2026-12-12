@@ -96,6 +96,49 @@ bool meshcore_tiles_decode(const uint8_t *data, size_t size, uint16_t pixels[MES
     return true;
 }
 
+/* Lightness 0..255 -> lightness: dark text becomes light, the light ground
+ * dark, the white roads light again above it (OSM's land is about 239,
+ * its roads 255). */
+static const uint8_t dark_curve[][2] = {{0, 228}, {80, 185}, {150, 95}, {200, 58}, {235, 30}, {246, 24}, {252, 70},
+                                        {255, 120}};
+
+static int dark_level(int y)
+{
+    for (size_t i = 1; i < sizeof(dark_curve) / sizeof(dark_curve[0]); ++i)
+        if (y <= dark_curve[i][0]) {
+            int x0 = dark_curve[i - 1][0], y0 = dark_curve[i - 1][1], x1 = dark_curve[i][0], y1 = dark_curve[i][1];
+            return y0 + (y1 - y0) * (y - x0) / (x1 - x0);
+        }
+    return dark_curve[sizeof(dark_curve) / sizeof(dark_curve[0]) - 1][1];
+}
+
+static int clamp255(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+
+void meshcore_tiles_darken(uint16_t *pixels, size_t count)
+{
+    static uint8_t level[256];
+    static bool ready;
+    if (!ready) { /* the same table whoever builds it first: no lock needed */
+        for (int y = 0; y < 256; ++y)
+            level[y] = (uint8_t)dark_level(y);
+        ready = true;
+    }
+    for (size_t i = 0; pixels != NULL && i < count; ++i) {
+        uint16_t p = pixels[i];
+        int r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
+        r = (r << 3) | (r >> 2);
+        g = (g << 2) | (g >> 4);
+        b = (b << 3) | (b >> 2);
+        int y = (77 * r + 150 * g + 29 * b) >> 8, base = level[y];
+        /* Colour kept at 55 %, then the violet cast of CORE5. */
+        int ro = base + ((r - y) * 141 >> 8), go = base + ((g - y) * 141 >> 8), bo = base + ((b - y) * 141 >> 8);
+        ro = clamp255((ro * 243 >> 8) + 6);
+        go = clamp255((go * 230 >> 8) + 3);
+        bo = clamp255(bo + 14);
+        pixels[i] = (uint16_t)(((ro >> 3) << 11) | ((go >> 2) << 5) | (bo >> 3));
+    }
+}
+
 bool meshcore_tiles_decode_any(const uint8_t *data, size_t size, uint16_t *pixels, uint8_t *png_work,
                                size_t png_work_size, meshcore_tile_decoder_t jpeg)
 {
@@ -454,6 +497,16 @@ typedef struct {
     unsigned int corrupt, expired, removed;
 } job_t;
 
+/* A tile read for job: decoded, and made dark when its basemap asks. */
+static bool decode_for(meshcore_tiles_t *t, const job_t *job, size_t size, uint16_t *pixels)
+{
+    if (!meshcore_tiles_decode_any(t->file, size, pixels, t->png_work, PNG_WORK, job->jpeg))
+        return false;
+    if (job->base.darken)
+        meshcore_tiles_darken(pixels, MESHCORE_TILE_PIXELS);
+    return true;
+}
+
 static void count(meshcore_tiles_t *t, unsigned int *field, unsigned int n)
 {
     if (n == 0)
@@ -511,7 +564,7 @@ static bool from_folder(meshcore_tiles_t *t, job_t *job, const char *dir, bool c
     }
     size_t size = 0;
     if (!meshcore_storage_read(path, t->file, MESHCORE_TILE_FILE_MAX, &size) ||
-        !meshcore_tiles_decode_any(t->file, size, pixels, t->png_work, PNG_WORK, job->jpeg)) {
+        !decode_for(t, job, size, pixels)) {
         ++job->corrupt;
         meshcore_trace(cache ? "cache" : "tuiles", "%u/%lu/%lu : fichier illisible (%zu o)%s", z, (unsigned long)x,
                        (unsigned long)y, size, cache ? ", effacé" : "");
@@ -530,7 +583,7 @@ static bool from_memory(meshcore_tiles_t *t, job_t *job, unsigned int z, uint32_
     size_t size = meshcore_tile_memory_get(job->memory, job->base.id, z, x, y, t->file, MESHCORE_TILE_FILE_MAX);
     if (size == 0)
         return false;
-    if (!meshcore_tiles_decode_any(t->file, size, pixels, t->png_work, PNG_WORK, job->jpeg)) {
+    if (!decode_for(t, job, size, pixels)) {
         char what[64];
         meshcore_trace_describe_image(t->file, size, what, sizeof(what));
         meshcore_trace("tuiles", "%u/%lu/%lu : copie en mémoire illisible (%s), oubliée", z, (unsigned long)x,

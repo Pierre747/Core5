@@ -147,6 +147,7 @@ static struct {
     meshcore_geo_point_t approx;
     char approx_place[MESHCORE_IPLOCATE_CITY_SIZE];
     uint32_t locate_next; /* lv tick of the next try, 0: as soon as it may */
+    char locate_told[64]; /* why it was not asked, as last told in the log */
 } shared MESHCORE_PSRAM_BSS; /* about 29 KB */
 
 /* Downloaded tiles in RAM: what makes them appear, with or without a card.
@@ -232,6 +233,13 @@ static const meshcore_basemap_t *default_basemap(void)
         const meshcore_basemap_t *c = meshcore_basemap_find(&shared.basemaps, "carto/dark_all");
         if (c != NULL && c->usable)
             return c;
+    }
+    /* 0.9.4: no key at all, a map all the same (OpenStreetMap, made dark). */
+    if (!meshcore_keys_has(k, MESHCORE_KEY_GEOAPIFY) && !meshcore_keys_has(k, MESHCORE_KEY_CARTO) &&
+        shared.transport_real) {
+        const meshcore_basemap_t *o = meshcore_basemap_find(&shared.basemaps, "osm/sombre");
+        if (o != NULL && o->usable)
+            return o;
     }
     return d;
 }
@@ -995,7 +1003,7 @@ static void note_for(const map_t *s, char *out, size_t size)
         plain_copyright(shared.current.attribution, out, size);
     else if (shared.pause[0] != '\0' && online_map)
         snprintf(out, size, "%s", shared.pause); /* quota reached, provider unavailable for a while */
-    else if (online_map && shared.fetcher != NULL && ki != NULL &&
+    else if (online_map && shared.fetcher != NULL && ki != NULL && !shared.current.keyless &&
              (ki->status == MESHCORE_KEY_ABSENT || ki->status == MESHCORE_KEY_INVALID ||
               ki->status == MESHCORE_KEY_RESTRICTED || ki->status == MESHCORE_KEY_QUOTA))
         snprintf(out, size, "%s : %s (Options > Carte)", shared.current.name,
@@ -1084,9 +1092,25 @@ static void map_stats(map_t *s, uint32_t now)
     s->stat_calls = s->stat_tiles = s->stat_full = s->stat_partial = 0;
 }
 
+/* Why no approximate position is asked now, NULL when it may be (0.9.4:
+ * 0.9.3 said nothing, and a CARTO key alone looked like a bug). */
+static const char *locate_hold(void)
+{
+    if (!shared.config.ip_position)
+        return "réglage coupé (Options > Système > GPS)";
+    if (shared.gps_fix)
+        return "le GPS a une position";
+    if (shared.config.fixed_set)
+        return "une position fixe est saisie";
+    if (!meshcore_map_online())
+        return shared.config.offline_only ? "mode Hors ligne" : "pas d’accès Internet";
+    return NULL;
+}
+
 /* The approximate position (0.9.2): asked once a session when the map has
- * no better one, Internet is there and a Geoapify key is saved; a failure
- * is tried again 10 min later, a refused key not before the key changes. */
+ * no better one and Internet is there, from Geoapify with its key, else
+ * (0.9.4) from FreeIPAPI without one; a failure is tried again 10 min
+ * later, a refused key not before the key changes. */
 static void locate_tick(map_t *s, uint32_t now)
 {
     if (!shared.locate_ready)
@@ -1101,6 +1125,7 @@ static void locate_tick(map_t *s, uint32_t now)
             glide_to(s, r.point, APPROX_ZOOM); /* nothing better: go there */
         meshcore_notice("position", "position approximative reçue par Internet%s (carte seulement)",
                         r.city[0] ? ", avec la ville" : "");
+        shared.locate_told[0] = '\0';
     } else if (r.state == MESHCORE_IPLOCATE_FAILED || r.state == MESHCORE_IPLOCATE_REFUSED) {
         shared.locate_next = now + APPROX_RETRY_MS;
         if (shared.locate_next == 0)
@@ -1109,18 +1134,23 @@ static void locate_tick(map_t *s, uint32_t now)
         meshcore_notice("position", "position approximative : %s",
                         shared.locate_refused ? "clé Geoapify refusée" : "pas de réponse, nouvel essai dans 10 min");
     }
-    if (r.state == MESHCORE_IPLOCATE_RUNNING || shared.approx_set || shared.locate_refused ||
-        !shared.config.ip_position || shared.gps_fix || shared.config.fixed_set || !meshcore_map_online() ||
+    const char *hold = locate_hold();
+    if (hold != NULL && !shared.approx_set && strcmp(hold, shared.locate_told) != 0) { /* told once per reason */
+        snprintf(shared.locate_told, sizeof(shared.locate_told), "%s", hold);
+        meshcore_notice("position", "position approximative non demandée : %s", hold);
+    }
+    if (r.state == MESHCORE_IPLOCATE_RUNNING || shared.approx_set || shared.locate_refused || hold != NULL ||
         (shared.locate_next != 0 && (int32_t)(now - shared.locate_next) < 0))
         return;
-    char key[MESHCORE_KEY_MAX + 1];
-    if (!meshcore_keys_copy(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY, key, sizeof(key)) || key[0] == '\0')
-        return;
+    char key[MESHCORE_KEY_MAX + 1] = "";
+    if (!meshcore_keys_copy(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY, key, sizeof(key)))
+        key[0] = '\0'; /* no Geoapify key: FreeIPAPI, without one */
     if (meshcore_iplocate_start(&shared.locate, key)) {
         shared.locate_next = now + APPROX_RETRY_MS; /* not again before its answer and the pause */
         if (shared.locate_next == 0)
             shared.locate_next = 1;
-        meshcore_notice("position", "position approximative demandée à Geoapify (adresse Internet)");
+        meshcore_notice("position", "position approximative demandée à %s (adresse Internet)",
+                        key[0] != '\0' ? "Geoapify" : "FreeIPAPI");
     }
     meshcore_keys_wipe(key, sizeof(key));
 }
@@ -1131,6 +1161,7 @@ void meshcore_map_forget_approx(void)
     shared.approx_place[0] = '\0';
     shared.locate_refused = false;
     shared.locate_next = 0;
+    shared.locate_told[0] = '\0';
     position_touch();
 }
 
@@ -1194,7 +1225,8 @@ static void poll_timer(lv_timer_t *timer)
             notes = true;
         } else if (e.type == MESHCORE_FETCH_EVENT_PAUSE || e.type == MESHCORE_FETCH_EVENT_QUOTA_LOCAL) {
             if (e.type == MESHCORE_FETCH_EVENT_PAUSE) {
-                snprintf(shared.pause, sizeof(shared.pause), "%s en pause %u s : %s", meshcore_keys_name(e.key),
+                snprintf(shared.pause, sizeof(shared.pause), "%s en pause %u s : %s",
+                         e.key < MESHCORE_KEY_COUNT ? meshcore_keys_name(e.key) : "OpenStreetMap",
                          e.seconds, e.detail);
                 snprintf(shared.problem, sizeof(shared.problem), "%s", e.detail); /* told after the pause too */
                 shared.decode_failed = false;
@@ -2134,6 +2166,7 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
     meshcore_fetcher_set_memory(shared.fetcher, tile_memory());
     meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
     push_keys();
+    reselect_default(); /* without any key, OpenStreetMap needs a real network (0.9.4) */
     update_online();
     resume_job();
     return true;
@@ -2191,6 +2224,8 @@ const char *meshcore_map_zone_refusal(void)
     if (!shared.has_current || !shared.current.online || !shared.current.permanent_allowed)
         return shared.has_current && shared.current.provider == MESHCORE_PROVIDER_CARTO
                    ? "CARTO n’autorise ni le stockage permanent ni le téléchargement massif."
+               : shared.has_current && shared.current.provider == MESHCORE_PROVIDER_OSM
+                   ? "OpenStreetMap interdit le téléchargement de zones (règles de ses tuiles)."
                    : "Carte locale : à préparer sur un ordinateur (docs/MAPS.md).";
     if (shared.config.offline_only)
         return "Hors ligne strict : aucun téléchargement.";

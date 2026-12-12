@@ -307,7 +307,18 @@ static const struct {
      "Conditions Geoapify • ODbL"},
     {MESHCORE_PROVIDER_CARTO, "dark_all", "CARTO Dark Matter", "© OpenStreetMap contributors • © CARTO",
      "Conditions CARTO • ODbL"},
+    /* 0.9.4: no key needed. "sombre" is the standard map turned dark on the
+     * Tab5 (the OSMF serves no dark style). */
+    {MESHCORE_PROVIDER_OSM, "sombre", "OpenStreetMap sombre", "© OpenStreetMap contributors",
+     "Règles des tuiles OSMF • ODbL"},
+    {MESHCORE_PROVIDER_OSM, "standard", "OpenStreetMap clair", "© OpenStreetMap contributors",
+     "Règles des tuiles OSMF • ODbL"},
 };
+
+static const char *provider_dir(meshcore_provider_t p)
+{
+    return p == MESHCORE_PROVIDER_GEOAPIFY ? "geoapify" : p == MESHCORE_PROVIDER_OSM ? "osm" : "carto";
+}
 
 static bool dir_has_zoom(const char *dir)
 {
@@ -397,8 +408,9 @@ size_t meshcore_basemap_scan(const char *root, meshcore_basemap_list_t *list)
     for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); ++i) {
         meshcore_basemap_t *b = add(list);
         bool geoapify = builtins[i].provider == MESHCORE_PROVIDER_GEOAPIFY;
+        bool osm = builtins[i].provider == MESHCORE_PROVIDER_OSM;
         b->provider = builtins[i].provider;
-        snprintf(b->id, sizeof(b->id), "%s/%s", geoapify ? "geoapify" : "carto", builtins[i].style);
+        snprintf(b->id, sizeof(b->id), "%s/%s", provider_dir(b->provider), builtins[i].style);
         copy_text(b->style, sizeof(b->style), builtins[i].style);
         copy_text(b->name, sizeof(b->name), builtins[i].name);
         copy_text(b->attribution, sizeof(b->attribution), builtins[i].attribution);
@@ -408,12 +420,16 @@ size_t meshcore_basemap_scan(const char *root, meshcore_basemap_list_t *list)
         b->permanent_allowed = geoapify;
         b->prefetch_allowed = geoapify;
         b->cache_days = 30;
-        b->cache_strict = !geoapify; /* CARTO: 30 days at most, proven by the clock */
+        b->cache_strict = !geoapify && !osm; /* CARTO: 30 days at most, proven by the clock */
+        b->keyless = osm;
+        b->darken = osm && strcmp(builtins[i].style, "sombre") == 0;
         if (card) {
             const char *style = builtins[i].style;
+            char cache_root[40];
+            snprintf(cache_root, sizeof(cache_root), "core5/cache/%s", provider_dir(b->provider));
             if (geoapify)
                 join(b->permanent, sizeof(b->permanent), root, "core5/maps/geoapify", style);
-            join(b->cache, sizeof(b->cache), root, geoapify ? "core5/cache/geoapify" : "core5/cache/carto", style);
+            join(b->cache, sizeof(b->cache), root, cache_root, style);
             if (geoapify && meshcore_storage_is_dir(b->permanent)) {
                 /* A layer.json made with the tiles describes them better. */
                 meshcore_basemap_t parsed = *b;

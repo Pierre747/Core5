@@ -844,8 +844,10 @@ static void refresh_position(sheet_t *s)
         snprintf(line, sizeof(line), "Zone approximative d’après ton adresse Internet. Pour la carte seulement : jamais "
                                      "envoyée sur le réseau maillé.");
     else
-        snprintf(line, sizeof(line), "Sans GPS ni position fixe, la ville de ton adresse Internet (Geoapify, avec ta clé) "
-                                     "sert de zone approximative sur la carte. Jamais envoyée sur le réseau maillé.");
+        snprintf(line, sizeof(line), "Sans GPS ni position fixe, la ville de ton adresse Internet (%s) sert de zone "
+                                     "approximative sur la carte. Jamais envoyée sur le réseau maillé.",
+                 meshcore_keys_has(meshcore_map_keys(), MESHCORE_KEY_GEOAPIFY) ? "Geoapify, avec ta clé"
+                                                                               : "FreeIPAPI, sans clé");
     set_text(s->ip_note, line);
     button_text(s->fixed_edit, c->fixed_set ? "MODIFIER" : "SAISIR");
     lv_obj_set_hidden(s->fixed_clear, !c->fixed_set);
@@ -954,6 +956,9 @@ static void basemap_tag(const meshcore_basemap_t *b, char *out, size_t size)
         snprintf(out, size, "invalide : %s", b->problem);
     else if (b->provider == MESHCORE_PROVIDER_CARTO)
         snprintf(out, size, "en ligne, clé personnelle • cache 30 jours au plus • pas de préchargement");
+    else if (b->provider == MESHCORE_PROVIDER_OSM)
+        snprintf(out, size, "en ligne, sans clé%s • pas de zone ni de préchargement (règles OSM)",
+                 b->darken ? " • assombrie sur la Tab5" : "");
     else if (b->online)
         snprintf(out, size, "%s • en ligne, clé personnelle • zones permanentes autorisées",
                  b->local ? "tuiles sur la microSD" : "rien sur la microSD");
@@ -1058,7 +1063,10 @@ static void refresh(sheet_t *s)
     if (b == NULL || !b->online)
         snprintf(line, sizeof(line), "Carte locale : rien à précharger.");
     else if (!prefetch_ok)
-        snprintf(line, sizeof(line), "%s n’autorise pas le préchargement.", b->provider == MESHCORE_PROVIDER_CARTO ? "CARTO" : b->name);
+        snprintf(line, sizeof(line), "%s n’autorise pas le préchargement.",
+                 b->provider == MESHCORE_PROVIDER_CARTO ? "CARTO"
+                 : b->provider == MESHCORE_PROVIDER_OSM ? "OpenStreetMap"
+                                                        : b->name);
     else if (c->offline_only)
         snprintf(line, sizeof(line), "Hors ligne strict : aucun préchargement.");
     else

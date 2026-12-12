@@ -19,7 +19,7 @@ static const char *answer;
 static int status = 200;
 static meshcore_http_outcome_t outcome = MESHCORE_HTTP_DONE;
 static unsigned int released;
-static char seen_path[MESHCORE_HTTP_PATH_SIZE];
+static char seen_path[MESHCORE_HTTP_PATH_SIZE], seen_host[MESHCORE_HTTP_HOST_SIZE];
 
 static meshcore_http_outcome_t fake_get(void *context, const meshcore_http_request_t *rq, meshcore_http_response_t *rs,
                                         meshcore_http_cancel_t cancel, void *user)
@@ -28,7 +28,8 @@ static meshcore_http_outcome_t fake_get(void *context, const meshcore_http_reque
     (void)cancel;
     (void)user;
     snprintf(seen_path, sizeof(seen_path), "%s", rq->path);
-    CHECK(strcmp(rq->host, "api.geoapify.com") == 0 && rq->port == 443);
+    snprintf(seen_host, sizeof(seen_host), "%s", rq->host);
+    CHECK((strcmp(rq->host, "api.geoapify.com") == 0 || strcmp(rq->host, "free.freeipapi.com") == 0) && rq->port == 443);
     if (outcome != MESHCORE_HTTP_DONE)
         return outcome;
     rs->status = status;
@@ -57,6 +58,10 @@ static void test_request(void)
     CHECK(!meshcore_iplocate_request("", &rq));
     CHECK(!meshcore_iplocate_request("abc&ip=1.2.3.4", &rq)); /* nothing but a key is sent */
     CHECK(!meshcore_iplocate_request(NULL, &rq) && !meshcore_iplocate_request(KEY, NULL));
+    /* FreeIPAPI (0.9.4): no key, HTTPS. */
+    meshcore_iplocate_request_free(&rq);
+    CHECK(strcmp(rq.host, "free.freeipapi.com") == 0 && strcmp(rq.path, "/api/v1/json") == 0 && rq.port == 443);
+    meshcore_iplocate_request_free(NULL); /* nothing, no crash */
 }
 
 static void test_parse(void)
@@ -71,6 +76,14 @@ static void test_parse(void)
     const char *spaced = "{ \"location\" : { \"longitude\" : -7.7e1 , \"latitude\" : -33.25 } }";
     r = meshcore_iplocate_parse(spaced, strlen(spaced));
     CHECK(r.state == MESHCORE_IPLOCATE_FOUND && r.point.latitude == -33.25 && r.point.longitude == -77.0 && r.city[0] == '\0');
+    /* FreeIPAPI's answer: the position at the top, the city in cityName. */
+    const char *free_answer = "{\"ipVersion\":4,\"ipAddress\":\"203.0.113.7\",\"latitude\":44.5,\"longitude\":0.1667,"
+                              "\"countryName\":\"France\",\"countryCode\":\"FR\",\"timeZones\":[\"Europe/Paris\"],"
+                              "\"zipCode\":\"47200\",\"cityName\":\"Marmande\",\"regionName\":\"Nouvelle-Aquitaine\"}";
+    r = meshcore_iplocate_parse(free_answer, strlen(free_answer));
+    CHECK(r.state == MESHCORE_IPLOCATE_FOUND && r.point.latitude == 44.5 && strcmp(r.city, "Marmande") == 0);
+    const char *unknown = "{\"ipVersion\":4,\"latitude\":null,\"longitude\":null,\"cityName\":null}";
+    CHECK(meshcore_iplocate_parse(unknown, strlen(unknown)).state == MESHCORE_IPLOCATE_FAILED);
     /* Missing, outside the Earth, zero-zero, cut, empty, garbage. */
     const char *bad[] = {"{\"city\":{\"name\":\"X\"}}",
                          "{\"location\":{\"latitude\":95,\"longitude\":0}}",
@@ -145,6 +158,14 @@ static void test_thread(void)
     seen_path[0] = '\0';
     CHECK(meshcore_iplocate_start(&l, "not a key"));
     CHECK(wait_result(&l).state == MESHCORE_IPLOCATE_FAILED && seen_path[0] == '\0');
+    /* Without a key (0.9.4): FreeIPAPI. */
+    answer = "{\"latitude\":44.5,\"longitude\":0.1667,\"cityName\":\"Marmande\"}";
+    released = 0;
+    CHECK(meshcore_iplocate_start(&l, ""));
+    r = wait_result(&l);
+    CHECK(r.state == MESHCORE_IPLOCATE_FOUND && strcmp(r.city, "Marmande") == 0 && released == 1);
+    CHECK(strcmp(seen_host, "free.freeipapi.com") == 0 && strstr(seen_path, "apiKey") == NULL);
+    CHECK(meshcore_iplocate_start(&l, NULL) && wait_result(&l).state == MESHCORE_IPLOCATE_FOUND);
     /* Started, never read: deinit joins it. */
     CHECK(meshcore_iplocate_start(&l, KEY));
     meshcore_iplocate_deinit(&l);

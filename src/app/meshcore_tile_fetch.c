@@ -26,6 +26,10 @@
 
 typedef enum { JOB_FREE = 0, JOB_QUEUED, JOB_RUNNING } job_state_t;
 
+/* Provider slots: one per key, then OpenStreetMap, which needs none (0.9.4). */
+#define FETCH_OSM MESHCORE_KEY_COUNT
+#define FETCH_PROVIDERS (MESHCORE_KEY_COUNT + 1)
+
 typedef struct {
     job_state_t state;
     bool check, cancel;
@@ -66,7 +70,7 @@ struct meshcore_fetcher {
     meshcore_http_transport_t transport;
     job_t jobs[MESHCORE_FETCH_QUEUE];
     uint32_t order;
-    provider_t providers[MESHCORE_KEY_COUNT];
+    provider_t providers[FETCH_PROVIDERS];
     bool online;
     meshcore_clock_reading_t (*clock)(void *);
     void *clock_user;
@@ -98,7 +102,16 @@ uint64_t meshcore_fetch_pack(unsigned int z, uint32_t x, uint32_t y)
 
 static int provider_index(meshcore_provider_t p)
 {
-    return p == MESHCORE_PROVIDER_CARTO ? MESHCORE_KEY_CARTO : p == MESHCORE_PROVIDER_GEOAPIFY ? MESHCORE_KEY_GEOAPIFY : -1;
+    return p == MESHCORE_PROVIDER_CARTO      ? MESHCORE_KEY_CARTO
+           : p == MESHCORE_PROVIDER_GEOAPIFY ? MESHCORE_KEY_GEOAPIFY
+           : p == MESHCORE_PROVIDER_OSM      ? FETCH_OSM
+                                             : -1;
+}
+
+/* A provider that may be asked: its key is set, or it needs none (OSM). */
+static bool has_key(const meshcore_fetcher_t *f, int p)
+{
+    return p == FETCH_OSM || f->providers[p].key[0] != '\0';
 }
 
 static uint64_t monotonic(void *user)
@@ -229,7 +242,7 @@ void meshcore_fetcher_set_online(meshcore_fetcher_t *f, bool online)
     pthread_mutex_lock(&f->lock);
     f->online = online;
     if (online)
-        for (int i = 0; i < MESHCORE_KEY_COUNT; ++i) /* back online: try again now */
+        for (int i = 0; i < FETCH_PROVIDERS; ++i) /* back online: try again now */
             f->providers[i].paused_until = 0, f->providers[i].failures = 0;
     pthread_cond_broadcast(&f->wake);
     pthread_mutex_unlock(&f->lock);
@@ -305,7 +318,10 @@ void meshcore_fetcher_set_memory(meshcore_fetcher_t *f, meshcore_tile_memory_t *
 
 static const char *provider_name(meshcore_provider_t p)
 {
-    return p == MESHCORE_PROVIDER_CARTO ? "CARTO" : p == MESHCORE_PROVIDER_GEOAPIFY ? "Geoapify" : "?";
+    return p == MESHCORE_PROVIDER_CARTO      ? "CARTO"
+           : p == MESHCORE_PROVIDER_GEOAPIFY ? "Geoapify"
+           : p == MESHCORE_PROVIDER_OSM      ? "OpenStreetMap"
+                                             : "?";
 }
 
 void meshcore_fetcher_set_cache_budget(meshcore_fetcher_t *f, uint64_t max_bytes)
@@ -350,11 +366,11 @@ bool meshcore_fetcher_request(meshcore_fetcher_t *f, const meshcore_basemap_t *b
         return false;
     pthread_mutex_lock(&f->lock);
     provider_t *pr = &f->providers[p];
-    bool ok = f->online && pr->key[0] != '\0' && !pr->blocked && f->time(f->time_user) >= pr->paused_until;
+    bool ok = f->online && has_key(f, p) && !pr->blocked && f->time(f->time_user) >= pr->paused_until;
     if (!ok && meshcore_trace_enabled())
         meshcore_trace("réseau", "%s %u/%lu/%lu non demandée : %s", b->id, z, (unsigned long)x, (unsigned long)y,
                        !f->online             ? "pas d’accès Internet"
-                       : pr->key[0] == '\0'   ? "pas de clé"
+                       : !has_key(f, p)       ? "pas de clé"
                        : pr->blocked          ? "clé refusée, en attente d’une nouvelle clé"
                                               : "fournisseur en pause");
     for (unsigned int i = 0; ok && i < MESHCORE_FETCH_QUEUE; ++i) {
@@ -410,7 +426,7 @@ bool meshcore_fetcher_check(meshcore_fetcher_t *f, const meshcore_basemap_t *b)
     if (f == NULL || p < 0)
         return false;
     pthread_mutex_lock(&f->lock);
-    bool ok = f->online && f->providers[p].key[0] != '\0';
+    bool ok = f->online && f->providers[p].key[0] != '\0' && p != FETCH_OSM; /* no key, nothing to check */
     for (unsigned int i = 0; ok && i < MESHCORE_FETCH_QUEUE; ++i)
         if (f->jobs[i].state != JOB_FREE && f->jobs[i].check && provider_index(f->jobs[i].base.provider) == p)
             ok = false; /* one check at a time */
@@ -776,7 +792,7 @@ static bool job_ready_locked(meshcore_fetcher_t *f)
     if (!f->online || !f->job_active || f->job_busy || f->job_stop || f->job.state != MESHCORE_JOB_RUNNING)
         return false;
     int p = provider_index(f->job.base.provider);
-    if (p < 0 || f->providers[p].blocked || f->providers[p].key[0] == '\0' ||
+    if (p < 0 || f->providers[p].blocked || !has_key(f, p) ||
         f->time(f->time_user) < f->providers[p].paused_until)
         return false;
     for (unsigned int i = 0; i < MESHCORE_FETCH_QUEUE; ++i)
@@ -817,7 +833,7 @@ static void run(meshcore_fetcher_t *f, unsigned int w, int index)
     memcpy(key, f->providers[p].key, sizeof(key));
     uint32_t epoch = f->providers[p].epoch;
     pthread_mutex_unlock(&f->lock);
-    if (key[0] == '\0') {
+    if (key[0] == '\0' && p != FETCH_OSM) {
         pthread_mutex_lock(&f->lock);
         f->jobs[index].state = JOB_FREE;
         pthread_mutex_unlock(&f->lock);

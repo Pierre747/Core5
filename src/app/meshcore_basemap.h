@@ -9,6 +9,7 @@
  *   core5/maps/<z>/<x>/<y>.bin     first CORE5 format, still read ("legacy")
  *   core5/cache/carto/<style>/     temporary CARTO tiles   (30 days at most)
  *   core5/cache/geoapify/<style>/  temporary Geoapify tiles
+ *   core5/cache/osm/<style>/       temporary OpenStreetMap tiles (0.9.4)
  * Tiles: <z>/<x>/<y>.<png|jpg|jpeg|bin>, 256 × 256, EPSG:3857, XYZ.
  *
  * One basemap never borrows tiles from another: its permanent folder, then
@@ -26,6 +27,10 @@ typedef enum {
     MESHCORE_PROVIDER_CUSTOM,
     MESHCORE_PROVIDER_GEOAPIFY,
     MESHCORE_PROVIDER_CARTO,
+    /* 0.9.4: tile.openstreetmap.org, without a key: the map works out of
+     * the box. Its tile policy forbids offline and bulk downloads (no zone,
+     * no prefetch) and asks for the attribution on the map. */
+    MESHCORE_PROVIDER_OSM,
 } meshcore_provider_t;
 
 typedef enum {
@@ -53,6 +58,8 @@ typedef struct {
     bool prefetch_allowed;  /* tiles may be fetched ahead around the GPS */
     unsigned int cache_days; /* temporary tiles older than this are removed */
     bool cache_strict;      /* without a trusted clock, cached tiles are not shown */
+    bool keyless;           /* no API key needed (OpenStreetMap, 0.9.4) */
+    bool darken;            /* light tiles turned dark when decoded (meshcore_tiles_darken) */
     /* Found on the card. */
     bool local;             /* the permanent folder holds tiles */
     bool usable;            /* false: layer.json refused, see problem */
@@ -70,7 +77,8 @@ typedef struct {
 size_t meshcore_basemap_scan(const char *card_root, meshcore_basemap_list_t *list);
 const meshcore_basemap_t *meshcore_basemap_find(const meshcore_basemap_list_t *list, const char *id);
 /* The basemap shown when none was chosen: the first one with tiles on the
- * card (permanent maps first), else Geoapify Dark Matter. */
+ * card (permanent maps first), else Geoapify Dark Matter. (The map picks
+ * CARTO or OpenStreetMap sombre instead when the keys say so.) */
 const meshcore_basemap_t *meshcore_basemap_default(const meshcore_basemap_list_t *list);
 
 /* Parses a layer.json held in memory into base (fields not in the file are

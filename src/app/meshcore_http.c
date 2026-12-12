@@ -30,6 +30,11 @@ bool meshcore_http_tile_request(const meshcore_basemap_t *b, const char *key, un
                                    (unsigned long)x, (unsigned long)y, key)
                           : format(r->path, sizeof(r->path), "/rastertiles/%s/%u/%lu/%lu.png", b->style, z,
                                    (unsigned long)x, (unsigned long)y));
+    } else if (b->provider == MESHCORE_PROVIDER_OSM) {
+        /* https://tile.openstreetmap.org/{z}/{x}/{y}.png: no key, HTTPS only
+         * (OSMF tile policy); "sombre" and "standard" are the same tiles. */
+        ok = format(r->host, sizeof(r->host), "tile.openstreetmap.org") &&
+             format(r->path, sizeof(r->path), "/%u/%lu/%lu.png", z, (unsigned long)x, (unsigned long)y);
     } else if (b->provider == MESHCORE_PROVIDER_GEOAPIFY && key != NULL) {
         /* https://maps.geoapify.com/v1/tile/<style>/{z}/{x}/{y}.png?apiKey=KEY */
         ok = format(r->host, sizeof(r->host), "maps.geoapify.com") &&

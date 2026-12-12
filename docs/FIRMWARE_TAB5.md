@@ -276,6 +276,24 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.4
+
+- **Une carte sans aucune clé** : sans clé CARTO ni Geoapify, la carte
+  montre « OpenStreetMap sombre », les tuiles d'OpenStreetMap assombries sur
+  la Tab5 (fond presque noir, routes et textes clairs, teinte violette).
+  « OpenStreetMap clair » est aussi proposé. Pas de téléchargement de zone
+  ni de préchargement avec ce fond (règles de l'OSMF). Détails et
+  conditions : `docs/MAPS.md`.
+- **Position approximative sans clé** : sans clé Geoapify, elle vient de
+  FreeIPAPI (gratuit, sans clé). Avec la clé, de Geoapify comme avant.
+- **La position approximative dit pourquoi elle n'est pas demandée** :
+  une ligne `position: position approximative non demandée : …` (réglage
+  coupé, GPS, position fixe, hors ligne), une fois par raison.
+- **Écran : le PPA retenté après chaque perte** : la 0.9.3 laissait le
+  processeur tourner l'écran pour toute la session après trois pertes de
+  transfert (4 pertes en deux minutes de carte). Le PPA est maintenant
+  repris 15 s après chaque perte.
+
 ## Depuis la 0.9.3
 
 - **Correctif : la 0.9.2 ne démarrait pas.** Six secondes après le

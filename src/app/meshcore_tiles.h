@@ -120,6 +120,11 @@ void meshcore_tiles_stats(meshcore_tiles_t *tiles, meshcore_tiles_stats_t *stats
 /* Parses one first-format (.bin) tile already in memory. */
 bool meshcore_tiles_decode(const uint8_t *data, size_t size, uint16_t pixels[MESHCORE_TILE_PIXELS]);
 /* Any supported tile file (PNG, JPEG with a decoder, BIN). */
+/* Light tiles turned dark in place (OpenStreetMap sombre, 0.9.4): the
+ * lightness inverted on a curve that keeps roads light over a dark ground,
+ * text light, colours (water, woods, main roads) dimmed but kept, a violet
+ * cast. RGB565. */
+void meshcore_tiles_darken(uint16_t *pixels, size_t count);
 bool meshcore_tiles_decode_any(const uint8_t *data, size_t size, uint16_t *pixels, uint8_t *png_work,
                                size_t png_work_size, meshcore_tile_decoder_t jpeg);
 #endif

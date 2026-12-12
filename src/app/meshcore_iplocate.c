@@ -20,6 +20,17 @@ bool meshcore_iplocate_request(const char *key, meshcore_http_request_t *rq)
     return true;
 }
 
+void meshcore_iplocate_request_free(meshcore_http_request_t *rq)
+{
+    if (rq == NULL)
+        return;
+    memset(rq, 0, sizeof(*rq));
+    snprintf(rq->host, sizeof(rq->host), "%s", MESHCORE_IPLOCATE_FREE_HOST);
+    snprintf(rq->path, sizeof(rq->path), "%s", "/api/v1/json");
+    rq->port = 443;
+    rq->timeout_ms = 15000;
+}
+
 /* The first "name" after p (within end), "" when none. */
 static const char *find(const char *p, const char *end, const char *needle)
 {
@@ -30,12 +41,15 @@ static const char *find(const char *p, const char *end, const char *needle)
     return NULL;
 }
 
-/* The JSON number after "key": within the object starting at from. */
-static bool number_after(const char *from, const char *end, const char *key, double *out)
+/* The JSON number after "key": within the object starting at from (to its
+ * first "}"), or up to end when whole. */
+static bool number_after(const char *from, const char *end, const char *key, double *out, bool whole)
 {
     const char *close = from;
-    while (close < end && *close != '}')
+    while (!whole && close < end && *close != '}')
         ++close;
+    if (whole)
+        close = end;
     const char *p = find(from, close, key);
     if (p == NULL)
         return false;
@@ -66,7 +80,9 @@ meshcore_iplocate_result_t meshcore_iplocate_parse(const char *body, size_t size
     const char *end = body + size;
     const char *loc = find(body, end, "\"location\"");
     double lat = 0, lon = 0;
-    if (loc == NULL || !number_after(loc, end, "\"latitude\"", &lat) || !number_after(loc, end, "\"longitude\"", &lon))
+    bool top = loc == NULL; /* FreeIPAPI: at the top of the object */
+    const char *from = top ? body : loc;
+    if (!number_after(from, end, "\"latitude\"", &lat, top) || !number_after(from, end, "\"longitude\"", &lon, top))
         return r;
     meshcore_geo_point_t g = {lat, lon};
     if (!meshcore_geo_valid(g) || (lat == 0.0 && lon == 0.0))
@@ -75,7 +91,7 @@ meshcore_iplocate_result_t meshcore_iplocate_parse(const char *body, size_t size
     r.point = g;
     /* "city": {"name": "Marmande", ...}: plain characters only (no escapes). */
     const char *city = find(body, end, "\"city\"");
-    const char *name = city != NULL ? find(city, end, "\"name\"") : NULL;
+    const char *name = city != NULL ? find(city, end, "\"name\"") : find(body, end, "\"cityName\"");
     if (name != NULL) {
         while (name < end && (*name == ' ' || *name == ':'))
             ++name;
@@ -110,7 +126,8 @@ static void *run(void *arg)
     r.state = MESHCORE_IPLOCATE_FAILED;
     meshcore_http_request_t rq;
     char *body = malloc(MESHCORE_IPLOCATE_BODY_MAX + 1U);
-    if (body != NULL && meshcore_iplocate_request(l->key, &rq)) {
+    bool asked = l->free_service ? (meshcore_iplocate_request_free(&rq), true) : meshcore_iplocate_request(l->key, &rq);
+    if (body != NULL && asked) {
         meshcore_http_response_t rs;
         memset(&rs, 0, sizeof(rs));
         rs.body = (uint8_t *)body;
@@ -139,7 +156,9 @@ static void *run(void *arg)
 
 bool meshcore_iplocate_start(meshcore_iplocate_t *l, const char *key)
 {
-    if (l == NULL || key == NULL || strlen(key) > MESHCORE_KEY_MAX)
+    if (key == NULL)
+        key = "";
+    if (l == NULL || strlen(key) > MESHCORE_KEY_MAX)
         return false;
     pthread_mutex_lock(&l->lock);
     bool busy = l->running;
@@ -150,6 +169,7 @@ bool meshcore_iplocate_start(meshcore_iplocate_t *l, const char *key)
         pthread_join(l->thread, NULL);
     l->started = false;
     memcpy(l->key, key, strlen(key) + 1U);
+    l->free_service = key[0] == '\0';
     pthread_mutex_lock(&l->lock);
     l->running = true;
     l->ready = false;
