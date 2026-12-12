@@ -57,7 +57,7 @@ static void push(meshcore_touch_queue_t *q, uint16_t x, uint16_t y, bool pressed
         ++q->dropped;
     }
     unsigned int at = (q->head + q->count) % MESHCORE_TOUCH_QUEUE;
-    q->events[at] = (meshcore_touch_event_t){.x = x, .y = y, .pressed = pressed};
+    q->events[at] = (meshcore_touch_event_t){.x = x, .y = y, .pressed = pressed, .gesture = q->fingers.gesture};
     q->moves[at] = move;
     ++q->count;
 }
@@ -95,3 +95,25 @@ bool meshcore_touch_queue_next(meshcore_touch_queue_t *queue, meshcore_touch_eve
     *event = queue->last;
     return queue->count > 0;
 }
+
+void meshcore_touch_queue_slots(meshcore_touch_queue_t *q, const meshcore_touch_slot_t slots[MESHCORE_TOUCH_SLOTS])
+{
+    meshcore_touch_fingers_t *f = &q->fingers;
+    unsigned int count = 0;
+    for (int i = 0; slots != NULL && i < MESHCORE_TOUCH_SLOTS; ++i) {
+        if (!slots[i].valid || slots[i].stale)
+            continue;
+        if (count < 2) {
+            f->x[count] = slots[i].x;
+            f->y[count] = slots[i].y;
+        }
+        ++count;
+    }
+    if (count > 0 && f->count == 0)
+        ++f->gesture; /* a finger on an empty panel: a new gesture */
+    if (count >= 2)
+        f->multi_gesture = f->gesture;
+    f->count = count;
+}
+
+meshcore_touch_fingers_t meshcore_touch_queue_fingers(const meshcore_touch_queue_t *q) { return q->fingers; }

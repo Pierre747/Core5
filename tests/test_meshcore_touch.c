@@ -169,8 +169,61 @@ static void test_typing(void)
     CHECK(q.count == 0);
 }
 
+/* Two fingers (0.9.5): gestures counted, the one with two fingers marked,
+ * the events handed over between fingers tagged with it. */
+static void test_fingers(void)
+{
+    meshcore_touch_queue_t q;
+    meshcore_touch_tracker_t t;
+    meshcore_touch_queue_init(&q);
+    meshcore_touch_tracker_init(&t);
+    meshcore_touch_slot_t s[MESHCORE_TOUCH_SLOTS];
+    memset(s, 0, sizeof(s));
+    meshcore_touch_fingers_t f = meshcore_touch_queue_fingers(&q);
+    CHECK(f.count == 0 && f.gesture == 0 && f.multi_gesture == 0);
+    /* One finger: gesture 1, no pinch. */
+    s[0] = (meshcore_touch_slot_t){.x = 100, .y = 600, .valid = true};
+    meshcore_touch_queue_slots(&q, s);
+    meshcore_touch_queue_report(&q, meshcore_touch_tracker_pick(&t, s), 100, 600);
+    f = meshcore_touch_queue_fingers(&q);
+    CHECK(f.count == 1 && f.gesture == 1 && f.multi_gesture == 0 && f.x[0] == 100 && f.y[0] == 600);
+    meshcore_touch_event_t e;
+    meshcore_touch_queue_next(&q, &e);
+    CHECK(e.pressed && e.gesture == 1);
+    /* A second finger: the same gesture, now a pinch; the tracker hands the
+     * press over (release, press), both tagged with that gesture. */
+    s[3] = (meshcore_touch_slot_t){.x = 300, .y = 700, .valid = true};
+    meshcore_touch_queue_slots(&q, s);
+    int slot = meshcore_touch_tracker_pick(&t, s);
+    CHECK(slot == 3);
+    meshcore_touch_queue_report(&q, slot, 300, 700);
+    f = meshcore_touch_queue_fingers(&q);
+    CHECK(f.count == 2 && f.gesture == 1 && f.multi_gesture == 1 && f.x[1] == 300 && f.y[1] == 700);
+    meshcore_touch_queue_next(&q, &e);
+    CHECK(!e.pressed && e.gesture == 1);
+    meshcore_touch_queue_next(&q, &e);
+    CHECK(e.pressed && e.gesture == 1 && e.x == 300);
+    /* A frozen slot does not count as a finger. */
+    s[3].stale = true;
+    meshcore_touch_queue_slots(&q, s);
+    CHECK(meshcore_touch_queue_fingers(&q).count == 1);
+    s[3].stale = false;
+    /* All up, then one finger: gesture 2, not a pinch. */
+    memset(s, 0, sizeof(s));
+    meshcore_touch_queue_slots(&q, s);
+    meshcore_touch_queue_report(&q, meshcore_touch_tracker_pick(&t, s), 0, 0);
+    CHECK(meshcore_touch_queue_fingers(&q).count == 0);
+    s[1] = (meshcore_touch_slot_t){.x = 50, .y = 50, .valid = true};
+    meshcore_touch_queue_slots(&q, s);
+    f = meshcore_touch_queue_fingers(&q);
+    CHECK(f.count == 1 && f.gesture == 2 && f.multi_gesture == 1);
+    meshcore_touch_queue_slots(&q, NULL); /* no slots at all: nobody */
+    CHECK(meshcore_touch_queue_fingers(&q).count == 0);
+}
+
 int main(void)
 {
+    test_fingers();
     test_queue();
     test_tracker();
     test_typing();

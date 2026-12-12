@@ -27,4 +27,19 @@ typedef void (*meshcore_input_wheel_cb_t)(lv_obj_t *obj, int32_t dy, lv_point_t 
 /* One object at a time (NULL clears); forgotten when it is deleted. */
 void meshcore_input_set_wheel_object(lv_obj_t *obj, meshcore_input_wheel_cb_t wheel);
 
+/* Two fingers (0.9.5, pinch to zoom on the map). LVGL follows one pointer;
+ * the platform tells, for the press being handled, how many fingers are
+ * on the panel now and where (display coordinates), and whether the
+ * press belongs to a gesture that had two fingers (pinch): such a press is
+ * no tap and no long press. Without a source (simulator): one finger. */
+typedef struct {
+    unsigned int count; /* fingers now; p[] holds the first two */
+    lv_point_t p[2];
+    bool pinch;         /* the press handled now is part of a two-finger gesture */
+} meshcore_input_fingers_t;
+typedef bool (*meshcore_input_fingers_cb_t)(meshcore_input_fingers_t *out);
+void meshcore_input_set_fingers_source(meshcore_input_fingers_cb_t source);
+/* False (count 0, no pinch) without a source. */
+bool meshcore_input_fingers(meshcore_input_fingers_t *out);
+
 #endif

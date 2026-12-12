@@ -41,6 +41,18 @@ void lv_image_cache_drop(const void *src);
 #define APPROX_ZOOM 11U       /* at least this close on an approximate position */
 #define APPROX_RADIUS_M 5000.0 /* the zone drawn around it: a town */
 #define APPROX_RETRY_MS 600000U /* a failed request: again 10 min later */
+/* 0.9.5: two fingers zoom one step when their distance has grown or shrunk
+ * by this ratio (tiles exist at whole zooms only: steps, around the middle
+ * of the fingers, which also drags the map). */
+#define PINCH_RATIO 1.45
+/* 0.9.5: a drag let go while moving carries on and slows down (élan). */
+#define FLING_MIN_SPEED 0.30   /* px/ms at release, below: stops dead */
+#define FLING_WINDOW_MS 100U   /* speed measured over the last moves */
+#define FLING_STILL_MS 60U     /* no move for this long before release: no élan */
+#define FLING_MS 700U          /* length of the slowing down */
+#define FLING_K 3.0            /* exponential decay over FLING_MS */
+#define FLING_MAX_PX 1200.0    /* distance travelled at most */
+#define FLING_SAMPLES 8U
 
 typedef struct {
     lv_obj_t *workspace, *map, *zoom_in, *zoom_out, *recentre, *status, *note;
@@ -102,6 +114,21 @@ typedef struct {
     unsigned int name_count;
     uint32_t nodes_signature; /* what the drawn nodes look like (positions, names, kinds) */
     bool dragging;            /* a finger moves the map: markers only, names after */
+    /* 0.9.5: two fingers and élan. */
+    bool pinch_gesture;       /* this press belongs to a two-finger gesture: no tap, no long press */
+    bool pinching;            /* two fingers on the map now */
+    double pinch_distance;    /* between the fingers when the last step was taken */
+    lv_point_t pinch_mid;     /* their middle last time */
+    bool flinging;            /* the map carries on after a drag (dragging kept) */
+    bool stopped_fling;       /* this press stopped it: not a tap */
+    bool pinch_wait;          /* released, but fingers still on the panel: names when they lift */
+    struct {
+        uint32_t t;
+        int32_t x, y;         /* sum of the moves since the press */
+    } moves[FLING_SAMPLES];
+    unsigned int move_count;  /* samples recorded (ring) */
+    int32_t sum_x, sum_y;
+    unsigned int stat_flings, stat_pinch_steps;
     /* Tiles not yet at their best last frame (waited for, or a lower zoom
      * enlarged): a tile that arrives redraws only those places. */
     lv_area_t redo[TILE_SLOTS];
@@ -502,6 +529,19 @@ static void glide_exec(void *var, int32_t v)
     refresh(s);
 }
 
+/* The élan is over (ended or stopped): the names come back. */
+static void fling_over(map_t *s)
+{
+    if (!s->flinging)
+        return;
+    s->flinging = false;
+    if (s->dragging) {
+        s->dragging = false;
+        lv_obj_invalidate(s->map);
+        ++s->stat_full;
+    }
+}
+
 static void glide_done(lv_anim_t *a)
 {
     map_t *s = lv_anim_get_user_data(a);
@@ -509,10 +549,123 @@ static void glide_done(lv_anim_t *a)
     s->cx = fmod(s->cx, world); /* back on the main copy of the world */
     if (s->cx < 0)
         s->cx += world;
+    fling_over(s);
     refresh(s);
 }
 
-static void glide_stop(map_t *s) { lv_anim_delete(s, glide_exec); }
+static void glide_stop(map_t *s)
+{
+    lv_anim_delete(s, glide_exec);
+    fling_over(s);
+}
+
+/* Élan: fast at first (the finger's speed), slower and slower. */
+static int32_t fling_path(const lv_anim_t *a)
+{
+    double t = a->duration > 0 ? (double)a->act_time / (double)a->duration : 1.0;
+    if (t > 1.0)
+        t = 1.0;
+    if (t < 0.0)
+        t = 0.0;
+    double f = (1.0 - exp(-FLING_K * t)) / (1.0 - exp(-FLING_K));
+    return a->start_value + (int32_t)lround(f * (double)(a->end_value - a->start_value));
+}
+
+/* Speed of the drag (px/ms, screen) over its last FLING_WINDOW_MS; false
+ * when the finger had stopped or moved too little to tell. */
+static bool drag_speed(map_t *s, uint32_t now, double *vx, double *vy)
+{
+    *vx = *vy = 0.0;
+    if (s->move_count < 2)
+        return false;
+    unsigned int n = s->move_count < FLING_SAMPLES ? s->move_count : FLING_SAMPLES;
+    unsigned int last = (s->move_count - 1) % FLING_SAMPLES;
+    if (lv_tick_diff(now, s->moves[last].t) > FLING_STILL_MS)
+        return false;
+    unsigned int first = last;
+    for (unsigned int i = 1; i < n; ++i) {
+        unsigned int k = (s->move_count - 1 - i) % FLING_SAMPLES;
+        if (lv_tick_diff(s->moves[last].t, s->moves[k].t) > FLING_WINDOW_MS)
+            break;
+        first = k;
+    }
+    uint32_t dt = lv_tick_diff(s->moves[last].t, s->moves[first].t);
+    if (first == last || dt < 15U)
+        return false;
+    *vx = (double)(s->moves[last].x - s->moves[first].x) / (double)dt;
+    *vy = (double)(s->moves[last].y - s->moves[first].y) / (double)dt;
+    return true;
+}
+
+static void drag_record(map_t *s, int32_t dx, int32_t dy)
+{
+    s->sum_x += dx;
+    s->sum_y += dy;
+    uint32_t now = lv_tick_get();
+    unsigned int last = (s->move_count + FLING_SAMPLES - 1) % FLING_SAMPLES;
+    if (s->move_count > 0 && s->moves[last].t == now) { /* same read: one sample */
+        s->moves[last].x = s->sum_x;
+        s->moves[last].y = s->sum_y;
+        return;
+    }
+    unsigned int at = s->move_count % FLING_SAMPLES;
+    s->moves[at].t = now;
+    s->moves[at].x = s->sum_x;
+    s->moves[at].y = s->sum_y;
+    ++s->move_count;
+}
+
+/* Released while moving: the map carries on. Animated even where the
+ * interface is still (the Tab5): it is the finger's own movement, drawn
+ * like a drag. True when it started. */
+static bool fling_start(map_t *s, uint32_t now)
+{
+    double vx, vy;
+    if (!drag_speed(s, now, &vx, &vy))
+        return false;
+    double speed = sqrt(vx * vx + vy * vy);
+    if (speed < FLING_MIN_SPEED)
+        return false;
+    /* Initial speed of fling_path: d * K / (1 - e^-K) / FLING_MS. */
+    double d = speed * (double)FLING_MS * (1.0 - exp(-FLING_K)) / FLING_K;
+    if (d > FLING_MAX_PX)
+        d = FLING_MAX_PX;
+    lv_anim_delete(s, glide_exec);
+    s->from_x = s->cx;
+    s->from_y = s->cy;
+    s->to_x = s->cx - vx / speed * d; /* the map follows the finger: the centre goes the other way */
+    s->to_y = s->cy - vy / speed * d;
+    double world = meshcore_geo_world_size(s->zoom);
+    if (s->to_y < 0)
+        s->to_y = 0;
+    if (s->to_y > world)
+        s->to_y = world;
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s);
+    lv_anim_set_user_data(&a, s);
+    lv_anim_set_exec_cb(&a, glide_exec);
+    lv_anim_set_values(&a, 0, 1024);
+    lv_anim_set_duration(&a, FLING_MS);
+    lv_anim_set_path_cb(&a, fling_path);
+    lv_anim_set_completed_cb(&a, glide_done);
+    if (lv_anim_start(&a) == NULL)
+        return false;
+    s->flinging = true; /* dragging stays: no names until it stops */
+    ++s->stat_flings;
+    return true;
+}
+
+static double finger_distance(const meshcore_input_fingers_t *f)
+{
+    double dx = (double)(f->p[1].x - f->p[0].x), dy = (double)(f->p[1].y - f->p[0].y);
+    return sqrt(dx * dx + dy * dy);
+}
+
+static lv_point_t finger_middle(const meshcore_input_fingers_t *f)
+{
+    return (lv_point_t){(f->p[0].x + f->p[1].x) / 2, (f->p[0].y + f->p[1].y) / 2};
+}
 
 /* Recentres on g, gliding; zoom 0 keeps the zoom (else at least that). */
 static void glide_to(map_t *s, meshcore_geo_point_t g, unsigned int zoom)
@@ -1173,6 +1326,18 @@ static void poll_timer(lv_timer_t *timer)
         s->tap_pending = false;
         apply_tap(s, s->tap_point);
     }
+    if (s->pinch_wait) {
+        meshcore_input_fingers_t fingers;
+        meshcore_input_fingers(&fingers);
+        if (fingers.count == 0) {
+            s->pinch_wait = false;
+            if (s->dragging && !s->flinging) {
+                s->dragging = false;
+                lv_obj_invalidate(s->map);
+                ++s->stat_full;
+            }
+        }
+    }
     /* The reticle locks on a new position once the map is on screen. */
     meshcore_map_position_t pos;
     meshcore_map_position(&pos);
@@ -1380,7 +1545,21 @@ static void map_event(lv_event_t *e)
 {
     map_t *s = lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
-    if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && s->dragging) {
+    meshcore_input_fingers_t fingers;
+    meshcore_input_fingers(&fingers);
+    if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && lv_event_get_target(e) == s->map) {
+        /* Released while moving: élan (0.9.5), names when it stops. One
+         * finger lifting in a pinch is no end: the other one stays. */
+        bool still_pinching = fingers.pinch && fingers.count > 0;
+        if (s->dragging && !still_pinching && !s->pinch_gesture && code == LV_EVENT_RELEASED)
+            fling_start(s, lv_tick_get());
+        s->pinching = false;
+        /* The finger LVGL follows lifted first: the other one is ignored
+         * until it lifts too (the newest finger wins), then the names. */
+        s->pinch_wait = still_pinching;
+    }
+    if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && s->dragging && !s->flinging &&
+        !(fingers.pinch && fingers.count > 0)) {
         s->dragging = false; /* the finger is off: the names come back */
         lv_obj_invalidate(s->map);
         ++s->stat_full;
@@ -1393,29 +1572,76 @@ static void map_event(lv_event_t *e)
      * recentre was followed, 0.4 s later, by a recentre on the button). */
     if (lv_event_get_target(e) != s->map)
         return;
+    if (fingers.pinch && !s->pinch_gesture) {
+        s->pinch_gesture = true; /* a second finger: whatever this press was, no tap now */
+        s->tap_pending = false;
+        s->last_tap = 0;
+    }
     if (code == LV_EVENT_PRESSED) {
         lv_indev_get_point(indev, &s->press);
         s->moved = 0;
         s->card_at_press = card_open_now(s);
+        s->stopped_fling = s->flinging;
+        s->pinch_gesture = fingers.pinch;
+        s->pinch_wait = false;
+        s->pinching = false;
+        s->move_count = 0;
+        s->sum_x = s->sum_y = 0;
+        if (s->flinging) /* a finger on a moving map stops it */
+            glide_stop(s);
     } else if (code == LV_EVENT_PRESSING) {
         lv_point_t v;
         lv_indev_get_vect(indev, &v);
+        if (fingers.count >= 2) {
+            /* Two fingers: the map follows their middle and zooms in steps. */
+            lv_point_t mid = finger_middle(&fingers);
+            double d = finger_distance(&fingers);
+            glide_stop(s);
+            s->dragging = true;
+            s->moved = TAP_SLOP + 1;
+            s->move_count = 0;
+            if (!s->pinching || s->pinch_distance < 1.0) {
+                s->pinching = true;
+                s->pinch_distance = d;
+                s->pinch_mid = mid;
+                return;
+            }
+            meshcore_map_pan(s->map, mid.x - s->pinch_mid.x, mid.y - s->pinch_mid.y);
+            s->pinch_mid = mid;
+            int step = d >= s->pinch_distance * PINCH_RATIO ? 1 : d * PINCH_RATIO <= s->pinch_distance ? -1 : 0;
+            if (step != 0) {
+                double fx, fy;
+                screen_to_world(s, mid, &fx, &fy);
+                zoom_at(s, step, fx, fy);
+                s->pinch_distance = d;
+                ++s->stat_pinch_steps;
+            }
+            return;
+        }
+        if (s->pinching) {
+            /* Back to one finger: its moves drag again from here (LVGL's
+             * vector may still hold the jump of the hand-over). */
+            s->pinching = false;
+            return;
+        }
         s->moved += LV_ABS(v.x) + LV_ABS(v.y);
         if (s->moved > TAP_SLOP)
             s->dragging = true; /* names hidden until the finger is off (0.9.2) */
         if (v.x != 0 || v.y != 0) {
             glide_stop(s);
             meshcore_map_pan(s->map, v.x, v.y);
+            drag_record(s, v.x, v.y);
         }
     } else if (code == LV_EVENT_LONG_PRESSED) {
         /* A finger held still: the coordinates of the place, to copy. */
-        if (s->moved <= TAP_SLOP) {
+        if (s->moved <= TAP_SLOP && !s->pinch_gesture) {
             s->tap_pending = false;
             s->last_tap = 0;
             card_open(s, s->press);
         }
     } else if (code == LV_EVENT_SHORT_CLICKED) {
-        if (s->moved > TAP_SLOP) { /* a drag, not a tap */
+        /* A drag, two fingers, or a finger stopping the élan: not a tap. */
+        if (s->moved > TAP_SLOP || s->pinch_gesture || s->stopped_fling) {
             s->last_tap = 0;
             return;
         }
@@ -1487,6 +1713,7 @@ static void map_deleted(lv_event_t *e)
     map_t *s = lv_obj_get_user_data(map);
     lv_obj_set_user_data(map, NULL);
     if (s != NULL) {
+        s->flinging = false; /* nothing to invalidate: the map goes */
         glide_stop(s);
         if (s->card != NULL && meshcore_overlay_is_open(s->card))
             meshcore_overlay_hidden(s->card); /* the card goes with the map */
@@ -1935,6 +2162,10 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     out->position_point = pos.point;
     out->reticle_locking = meshcore_reticle_locking(&s->reticle, lv_tick_get());
     out->tap_pending = s->tap_pending;
+    out->dragging = s->dragging;
+    out->flinging = s->flinging;
+    out->flings = s->stat_flings;
+    out->pinch_steps = s->stat_pinch_steps;
     out->card_open = card_open_now(s);
     out->card_point = s->card_point;
     if (s->card_coords != NULL)

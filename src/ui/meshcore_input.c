@@ -1,4 +1,5 @@
 #include "meshcore_input.h"
+#include <string.h>
 
 /* The object a press at point would reach, in LVGL's own order. */
 static lv_obj_t *object_at(lv_display_t *display, lv_point_t point)
@@ -80,4 +81,22 @@ bool meshcore_input_wheel(lv_display_t *display, lv_point_t point, int32_t dx, i
     int32_t before = vertical ? lv_obj_get_scroll_y(target) : lv_obj_get_scroll_x(target);
     lv_obj_scroll_by_bounded(target, vertical ? 0 : dx, vertical ? dy : 0, LV_ANIM_OFF);
     return before != (vertical ? lv_obj_get_scroll_y(target) : lv_obj_get_scroll_x(target));
+}
+
+static meshcore_input_fingers_cb_t fingers_source;
+
+void meshcore_input_set_fingers_source(meshcore_input_fingers_cb_t source) { fingers_source = source; }
+
+bool meshcore_input_fingers(meshcore_input_fingers_t *out)
+{
+    if (out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    if (fingers_source == NULL || !fingers_source(out)) {
+        memset(out, 0, sizeof(*out));
+        return false;
+    }
+    if (out->count > 10)
+        out->count = 10;
+    return true;
 }

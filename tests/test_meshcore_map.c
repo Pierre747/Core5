@@ -2,6 +2,7 @@
  * fallback, notes, pan, zoom, recentre, compact layout and lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_map.h"
+#include "ui/meshcore_input.h"
 #include "app/meshcore_storage.h"
 #include "ui/meshcore_map_nodes.h"
 #include "ui/meshcore_field.h"
@@ -589,6 +590,193 @@ static void test_touch_controls(void)
     lv_display_delete(display);
 }
 
+/* 0.9.5: pinch to zoom (two fingers, as the Tab5 reports them through
+ * meshcore_input) and élan after a quick drag. Neither ever points a
+ * position; a finger on a moving map stops it, and is no tap either. */
+static meshcore_input_fingers_t fake_fingers;
+static bool fake_fingers_read(meshcore_input_fingers_t *out)
+{
+    *out = fake_fingers;
+    return true;
+}
+
+static uint32_t position_serial(void)
+{
+    meshcore_map_position_t pos;
+    meshcore_map_position(&pos);
+    return pos.serial;
+}
+
+static void test_gestures(void)
+{
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, frame, NULL, sizeof(frame), LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(display, flush);
+    lv_indev_t *touch = lv_indev_create();
+    CHECK(touch);
+    lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(touch, finger_read);
+    lv_indev_set_display(touch, display);
+    meshcore_map_set_storage(NULL);
+    meshcore_input_set_fingers_source(fake_fingers_read);
+    memset(&fake_fingers, 0, sizeof(fake_fingers));
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav && meshcore_navigation_select(nav, MESHCORE_TAB_MAP));
+    run(600);
+    lv_obj_t *map = meshcore_navigation_get_map(nav);
+    meshcore_geo_point_t paris = {48.8566, 2.3522};
+    CHECK(meshcore_map_set_view(map, paris, 12, ""));
+    run(300);
+    lv_area_t a;
+    lv_obj_get_coords(map, &a);
+    lv_point_t mid = {(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
+    meshcore_map_snapshot_t snap;
+    uint32_t serial = position_serial(); /* no gesture here points a position */
+
+    /* Pinch out around the middle: one zoom step, the middle stays put. */
+    finger = (lv_point_t){mid.x - 100, mid.y};
+    fake_fingers = (meshcore_input_fingers_t){.count = 1, .p = {finger}};
+    finger_down = true;
+    run(60);
+    fake_fingers = (meshcore_input_fingers_t){.count = 2, .p = {{mid.x - 100, mid.y}, {mid.x + 100, mid.y}}, .pinch = true};
+    run(60); /* the starting distance (200) */
+    fake_fingers.p[0].x = mid.x - 160;
+    fake_fingers.p[1].x = mid.x + 160; /* 320: × 1.6 */
+    finger.x = mid.x - 160;
+    run(60);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == 13 && snap.pinch_steps == 1 && snap.dragging);
+    CHECK(near(snap.centre, paris, 3e-4)); /* within a pixel (the middle is rounded) */
+    /* Pinch in: back to 12. */
+    fake_fingers.p[0].x = mid.x - 90;
+    fake_fingers.p[1].x = mid.x + 90; /* 180: ÷ 1.78 */
+    finger.x = mid.x - 90;
+    run(60);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == 12 && snap.pinch_steps == 2);
+    /* Both fingers moving together: the map follows their middle. */
+    fake_fingers.p[0].x += 40;
+    fake_fingers.p[1].x += 40;
+    finger.x += 40;
+    run(60);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.zoom == 12 && snap.centre.longitude < paris.longitude - 1e-3);
+    meshcore_geo_point_t centre = snap.centre;
+    /* One finger lifts, the other stays: still the same gesture, names
+     * still hidden; then all off. No tap, no card, no élan. */
+    fake_fingers.count = 1;
+    run(60);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.dragging);
+    fake_fingers = (meshcore_input_fingers_t){0};
+    finger_down = false;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.dragging && !snap.flinging && snap.flings == 0);
+    CHECK(!snap.tap_pending && !snap.card_open && position_serial() == serial);
+    CHECK(near(snap.centre, centre, 1e-9));
+    /* The followed finger lifts first: the map waits for the other one,
+     * then shows the names again. */
+    fake_fingers = (meshcore_input_fingers_t){.count = 2, .p = {mid, {mid.x + 150, mid.y}}, .pinch = true};
+    finger = mid;
+    finger_down = true;
+    run(60);
+    fake_fingers.p[1].x += 40; /* moves, no zoom step */
+    run(60);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.dragging);
+    fake_fingers.count = 1; /* the one left is not the one LVGL follows */
+    finger_down = false;
+    run(200);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.dragging && snap.flings == 0);
+    fake_fingers = (meshcore_input_fingers_t){0};
+    run(100);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.dragging && !snap.tap_pending && position_serial() == serial);
+    centre = snap.centre;
+    /* A short two-finger touch that barely moves: no tap either (0.9.4 on
+     * the Tab5: "avec le pouce… une position pointée"). */
+    finger = mid;
+    fake_fingers = (meshcore_input_fingers_t){.count = 2, .p = {mid, {mid.x + 150, mid.y}}, .pinch = true};
+    finger_down = true;
+    run(60);
+    fake_fingers = (meshcore_input_fingers_t){0};
+    finger_down = false;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.tap_pending && position_serial() == serial);
+    CHECK(near(snap.centre, centre, 1e-9) && snap.zoom == 12);
+
+    /* Élan: a quick drag to the right, let go while moving. */
+    finger = mid;
+    finger_down = true;
+    run(40);
+    for (int i = 0; i < 6; ++i) {
+        finger.x += 40;
+        run(20);
+    }
+    finger_down = false;
+    run(40); /* the next read (every 33 ms) */
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.flinging && snap.dragging && snap.flings == 1);
+    meshcore_geo_point_t released = snap.centre;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.flinging && !snap.dragging);
+    CHECK(snap.centre.longitude < released.longitude - 1e-3); /* carried on the same way */
+    CHECK(!snap.tap_pending && position_serial() == serial);
+    /* A slow drag that stops before letting go: no élan. */
+    centre = snap.centre;
+    finger = mid;
+    finger_down = true;
+    run(40);
+    for (int i = 0; i < 4; ++i) {
+        finger.x += 10;
+        run(40);
+    }
+    run(200);
+    finger_down = false;
+    run(40);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.flinging && snap.flings == 1 && !snap.dragging);
+    /* A finger on the moving map stops it, and is no tap. */
+    finger = mid;
+    finger_down = true;
+    run(40);
+    for (int i = 0; i < 6; ++i) {
+        finger.x -= 40;
+        run(20);
+    }
+    finger_down = false;
+    run(60);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.flinging && snap.flings == 2);
+    finger = mid;
+    finger_down = true;
+    run(40);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.flinging);
+    finger_down = false;
+    run(40);
+    centre = snap.centre;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.tap_pending && near(snap.centre, centre, 1e-9) && !snap.dragging);
+    CHECK(position_serial() == serial);
+    /* A real tap afterwards still works (it recentres there). */
+    finger = (lv_point_t){a.x1 + lv_area_get_width(&a) / 4, mid.y};
+    finger_down = true;
+    run(80);
+    finger_down = false;
+    run(1000);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.centre.longitude < centre.longitude - 1e-3);
+    /* Deleted during an élan: no crash, no use after free (ASan build). */
+    finger = mid;
+    finger_down = true;
+    run(40);
+    for (int i = 0; i < 6; ++i) {
+        finger.x += 40;
+        run(20);
+    }
+    finger_down = false;
+    run(40); /* the next read (every 33 ms) */
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.flinging);
+    meshcore_input_set_fingers_source(NULL);
+    meshcore_map_gps_lost();
+    lv_obj_delete(nav);
+    run(100);
+    lv_indev_delete(touch);
+    lv_display_delete(display);
+}
+
 /* 0.6.8: MeshCore nodes on the map. Texts first, then the map: markers of
  * located nodes only, a touch on one opens its card (and leaves the view),
  * the card follows the model and closes when the node goes. */
@@ -828,6 +1016,7 @@ int main(void)
     test_coordinates();
     test_position();
     test_touch_controls();
+    test_gestures();
     test_node_texts();
     test_nodes();
     test_saved_settings();
@@ -836,6 +1025,6 @@ int main(void)
     CHECK(system(cmd) == 0);
     CHECK(lv_mem_test() == LV_RESULT_OK);
     lv_deinit();
-    puts("Map: backdrop, tiles, graticule, notes, pan, zoom, recentre, compact, lifetime, positions, reticle, coordinates, control touches and saved settings passed");
+    puts("Map: backdrop, tiles, graticule, notes, pan, zoom, recentre, compact, lifetime, positions, reticle, coordinates, control touches, pinch, élan and saved settings passed");
     return EXIT_SUCCESS;
 }

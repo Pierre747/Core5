@@ -37,6 +37,7 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "app/meshcore_touch.h"
+#include "ui/meshcore_input.h"
 #include <string.h>
 
 static const char *TAG = "tab5-lvgl";
@@ -412,6 +413,8 @@ static void touch_poll(void)
     int slot = -1;
     uint16_t x = 0, y = 0;
     esp_err_t err;
+    meshcore_touch_slot_t slots[MESHCORE_TOUCH_SLOTS];
+    memset(slots, 0, sizeof(slots));
     if (glue.short_touch) {
         /* The INT line is low while a finger is there (0.6.4: 99 % of the
          * polls with a finger): no I2C read while it is high and nothing is
@@ -423,7 +426,6 @@ static void touch_poll(void)
         if (level != 0 && !down && ++idle_polls < TOUCH_IDLE_READ)
             return;
         idle_polls = 0;
-        meshcore_touch_slot_t slots[MESHCORE_TOUCH_SLOTS];
         err = st712x_poll(slots);
         if (err == ESP_OK) {
             slot = meshcore_touch_tracker_pick(&touch_tracker, slots);
@@ -438,6 +440,8 @@ static void touch_poll(void)
         }
     } else {
         err = gt911_poll(&slot, &x, &y);
+        if (err == ESP_OK && slot >= 0) /* one finger only: gestures still counted */
+            slots[0] = (meshcore_touch_slot_t){.x = x, .y = y, .valid = true};
     }
     if (err != ESP_OK) {
         if (stats.touch_errors++ == 0)
@@ -449,8 +453,18 @@ static void touch_poll(void)
     down = slot >= 0;
     stats.pressed = down;
     portENTER_CRITICAL(&touch_lock);
+    meshcore_touch_queue_slots(&touch_queue, slots); /* two fingers (0.9.5): before the report, same gesture */
     meshcore_touch_queue_report(&touch_queue, slot, x, y);
     portEXIT_CRITICAL(&touch_lock);
+    if (stats.pinches_logged < 3 && meshcore_touch_queue_fingers(&touch_queue).count >= 2) {
+        static uint32_t logged_gesture;
+        uint32_t g = meshcore_touch_queue_fingers(&touch_queue).gesture;
+        if (g != logged_gesture) {
+            logged_gesture = g;
+            ++stats.pinches_logged;
+            ESP_LOGI(TAG, "touch: two fingers on the panel (gesture %u)", (unsigned)g);
+        }
+    }
 }
 
 static void touch_task(void *arg)
@@ -465,6 +479,10 @@ static void touch_task(void *arg)
     }
 }
 
+/* Gesture of the event LVGL handles now (LVGL task only). */
+static uint32_t touch_read_gesture;
+static lv_display_t *touch_display;
+
 /* LVGL: the next queued event (panel coordinates: LVGL applies the
  * rotation), and the following ones in the same read. */
 static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
@@ -474,10 +492,32 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data)
     portENTER_CRITICAL(&touch_lock);
     bool more = meshcore_touch_queue_next(&touch_queue, &event);
     portEXIT_CRITICAL(&touch_lock);
+    touch_read_gesture = event.gesture;
     data->point.x = event.x;
     data->point.y = event.y;
     data->state = event.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     data->continue_reading = more;
+}
+
+/* meshcore_input fingers source (LVGL task): the panel's two first
+ * contacts turned like LVGL turns the pointer (lv_indev.c). */
+static bool touch_fingers(meshcore_input_fingers_t *out)
+{
+    portENTER_CRITICAL(&touch_lock);
+    meshcore_touch_fingers_t f = meshcore_touch_queue_fingers(&touch_queue);
+    portEXIT_CRITICAL(&touch_lock);
+    if (touch_display == NULL)
+        return false;
+    out->count = f.count;
+    out->pinch = touch_read_gesture != 0 && touch_read_gesture == f.multi_gesture;
+    const lv_rotation_t rotation = lv_rotation_invert(lv_display_get_rotation(touch_display));
+    const int32_t w = lv_display_get_original_horizontal_resolution(touch_display);
+    const int32_t h = lv_display_get_original_vertical_resolution(touch_display);
+    for (unsigned int i = 0; i < 2 && i < f.count; ++i) {
+        out->p[i] = (lv_point_t){f.x[i], f.y[i]};
+        lv_point_rotate(&out->p[i], rotation, w, h);
+    }
+    return true;
 }
 
 static void *buffer(size_t size, bool internal)
@@ -581,6 +621,8 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
             lv_timer_set_period(lv_indev_get_read_timer(indev), TOUCH_POLL_MS);
             meshcore_touch_tracker_init(&touch_tracker);
             meshcore_touch_queue_init(&touch_queue);
+            touch_display = display;
+            meshcore_input_set_fingers_source(touch_fingers);
             /* Core 1, above the camera (3): a read takes a few ms of I2C at most. */
             if (xTaskCreatePinnedToCore(touch_task, "touch", 4096, NULL, 5, NULL, 1) != pdPASS)
                 ESP_LOGE(TAG, "touch: no memory for the polling task: no touch input");

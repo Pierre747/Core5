@@ -39,7 +39,21 @@ int meshcore_touch_tracker_pick(meshcore_touch_tracker_t *tracker, const meshcor
 typedef struct {
     uint16_t x, y;
     bool pressed;
+    uint32_t gesture; /* the gesture it belongs to (meshcore_touch_fingers_t) */
 } meshcore_touch_event_t;
+
+/* Two fingers (0.9.5, pinch to zoom): the panel's first two contacts, and
+ * the gesture they belong to. A gesture starts when a finger lands on an
+ * empty panel and ends when the last one lifts; multi_gesture is the last
+ * gesture that ever had two fingers at once. With it, a press handed over
+ * from one finger to the next (the tracker follows the newest) is known to
+ * be part of a pinch: no tap, no long press. */
+typedef struct {
+    unsigned int count;    /* valid, not frozen contacts now (2 at most counted in x, y) */
+    uint16_t x[2], y[2];   /* panel coordinates of the first two */
+    uint32_t gesture;      /* current gesture, 0: none yet */
+    uint32_t multi_gesture; /* last gesture with two fingers, 0: none */
+} meshcore_touch_fingers_t;
 
 typedef struct {
     meshcore_touch_event_t events[MESHCORE_TOUCH_QUEUE];
@@ -50,6 +64,7 @@ typedef struct {
     int slot;
     uint16_t x, y;
     unsigned int dropped; /* events lost because the queue was full */
+    meshcore_touch_fingers_t fingers; /* producer side, read with meshcore_touch_queue_fingers */
 } meshcore_touch_queue_t;
 
 void meshcore_touch_queue_init(meshcore_touch_queue_t *queue);
@@ -59,4 +74,9 @@ void meshcore_touch_queue_report(meshcore_touch_queue_t *queue, int slot, uint16
 /* Consumer: the next event, or the last one again when none waits; true if
  * more events wait after this one. */
 bool meshcore_touch_queue_next(meshcore_touch_queue_t *queue, meshcore_touch_event_t *event);
+/* Producer, after each poll and before meshcore_touch_queue_report: every
+ * slot, for the two-finger state (NULL: no contact at all). */
+void meshcore_touch_queue_slots(meshcore_touch_queue_t *queue, const meshcore_touch_slot_t slots[MESHCORE_TOUCH_SLOTS]);
+/* Consumer: the two-finger state now. */
+meshcore_touch_fingers_t meshcore_touch_queue_fingers(const meshcore_touch_queue_t *queue);
 #endif

@@ -276,6 +276,25 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.5
+
+- **Pincer pour zoomer** : deux doigts sur la carte. Écartés d'une fois et
+  demie environ, un niveau de zoom en plus ; rapprochés d'autant, un en
+  moins, autour du milieu des doigts. Les tuiles n'existent qu'à des
+  niveaux entiers : le zoom avance par crans, pas en continu. Les deux
+  doigts déplacent aussi la carte ensemble.
+- **Deux doigts ne pointent plus de position** : la Tab5 lit maintenant
+  tous les doigts posés (jusqu'ici, seulement le plus récent). Tout geste
+  qui a eu deux doigts à un moment n'est ni un toucher (pas de position
+  pointée, pas de double toucher) ni un appui long (pas de fiche).
+- **Élan** : une carte lâchée en mouvement continue sur sa lancée et
+  ralentit (0,7 s, 1 200 px au plus). Un doigt posé l'arrête, sans pointer
+  de position. Lâchée après un arrêt du doigt (60 ms), elle reste où elle
+  est. L'élan est animé même sur la Tab5, où l'interface ne l'est pas : il
+  coûte un glissement, pas plus.
+- **Journal** : `touch: two fingers on the panel (gesture N)` pour les trois
+  premiers gestes à deux doigts, pour vérifier que l'écran les rapporte.
+
 ## Depuis la 0.9.4
 
 - **Une carte sans aucune clé** : sans clé CARTO ni Geoapify, la carte

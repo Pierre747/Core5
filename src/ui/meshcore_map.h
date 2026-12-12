@@ -71,6 +71,9 @@ typedef struct {
     meshcore_geo_point_t position_point;
     bool reticle_locking;      /* lock-on running */
     bool tap_pending;          /* a single tap waits for a possible second one */
+    bool dragging;             /* names hidden: a finger moves it, or its élan */
+    bool flinging;             /* élan running (0.9.5) */
+    unsigned int flings, pinch_steps; /* since the map was made */
     /* Coordinates card (long press). */
     bool card_open;
     meshcore_geo_point_t card_point;
