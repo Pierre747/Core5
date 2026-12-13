@@ -422,9 +422,13 @@ journaux de la microSD, pendant l'enregistrement : Options › Diagnostic ›
 Sans la page : lance `python3 core5_log.py` depuis le paquet (il demande
 `pip install pyserial`). Il redémarre la Tab5, enregistre 2 minutes et range
 le journal dans `~/core5-logs/`. `python3 core5_log.py --sd`, puis
-**ENVOYER PAR USB** sur la Tab5, copie les journaux de la microSD dans
-`~/core5-logs/sd_<date>/` sans retirer la carte. Les clés et les mots de
-passe n'apparaissent jamais dans aucun d'eux. Joins les fichiers à un
+**ENVOYER PAR USB** sur la Tab5, copie les journaux de la microSD (et l'image
+du lecteur QR) dans `~/core5-logs/sd_<date>/` sans retirer la carte ; un
+fichier déjà reçu n'est pas enregistré une seconde fois. Une fois
+l'ordinateur servi, **EFFACER LES JOURNAUX ENVOYÉS** sur la Tab5, puis
+**CONFIRMER**, retire exactement les fichiers envoyés : le prochain
+signalement repart propre. Les clés et les mots de passe n'apparaissent
+jamais dans aucun d'eux. Joins les fichiers à un
 [signalement sur GitHub](https://github.com/Pierre747/Core5/issues).
 
 ## Limites connues

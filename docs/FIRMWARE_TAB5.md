@@ -284,6 +284,33 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.24
+
+- **Éclairs cyan pendant INSTALLER : la vraie cause.** La vidéo du passage
+  0.9.22 → 0.9.23 (barre présente, verrou `io_lock` actif) les montre
+  encore : ce n'était pas la collision dessin/téléchargement. Chaque écriture
+  en flash appelle `cache_disable()` (`spi_flash_os_func_app.c`), qui
+  suspend le cache de la mémoire externe ; le pont DSI ne reçoit plus
+  l'image (le pilote DPI le dit : « the LCD display may already becomes
+  blue »). `CONFIG_SPIRAM_XIP_FROM_PSRAM=y` : code et rodata copiés en PSRAM
+  au démarrage (~4 Mo sur 22 Mo libres, environ 0,2 s de plus) ; une
+  écriture sans projection de flash ouverte garde le cache (`OP_TYPE_MMAP_LOCK`).
+  Le verrou de la 0.9.22 reste (il ne coûte rien). À vérifier sur la Tab5 :
+  temps de démarrage, `perf` (le code se lit désormais en PSRAM, à 200 MHz
+  au lieu de 40 MHz en flash), RAM interne, et surtout l'absence d'éclair
+  à la prochaine mise à jour.
+- **ENVOYER PAR USB** : `.txt` et `.log` en lignes `CORE5-FILE|`, les autres
+  fichiers (`qr_vue.bmp`) en `CORE5-FILE64|` (base64, 57 octets par ligne,
+  2 Mo au plus) ; la 0.9.22 envoyait l'image en lignes de texte et
+  `core5_log.py` la rendait illisible. Le travail garde la liste des fichiers
+  envoyés (nom, taille) : **EFFACER LES JOURNAUX ENVOYÉS** (CONFIRMER) les
+  retire, une fois, chacun seulement si sa taille n'a pas changé.
+- `core5_log.py --sd` : index `~/core5-logs/received.txt` (SHA-256 et nom),
+  un fichier déjà reçu n'est pas réenregistré ; `--selftest` (test
+  `core5_log_tool`).
+- Journal : `restart asked by the Options (language, update or emergency
+  wipe)` ; `sent logs erased: <n> file(s)`.
+
 ## Depuis la 0.9.23
 
 - **Écran gardé allumé pendant une mise à jour** (`tick()` de

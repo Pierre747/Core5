@@ -26,10 +26,15 @@ const raw = [
   "I (9999) core5: perf: 4.3 frames/s",
   "CORE5-FILE|[13 s] options: backup written to the microSD",
   "CORE5-FILE-END core5-log-001.txt",
-  "CORE5-FILES-DONE 1",
+  "CORE5-FILE-BEGIN qr_vue.bmp 6",
+  "CORE5-FILE64|Qk1lcnJvcg==",
+  "CORE5-FILE-END qr_vue.bmp",
+  "CORE5-FILES-DONE 2",
 ];
 const s = split(raw);
-assert.equal(s.files.length, 1);
+assert.equal(s.files.length, 2);
+assert.equal(s.files[1].binary, true);
+assert.ok(!s.console.some((l) => l.startsWith("CORE5-FILE64|")));
 assert.equal(s.done, true);
 assert.equal(s.files[0].lines.length, 3);
 assert.ok(s.console.includes("I (9999) core5: perf: 4.3 frames/s"));

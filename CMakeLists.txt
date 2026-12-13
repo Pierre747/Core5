@@ -496,6 +496,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         add_test(NAME utf8_nfc COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/check_utf8_nfc.py)
+        add_test(NAME core5_log_tool COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/core5_log.py --selftest)
         # Map tile files written by tools/maps (needs Pillow, optional).
         execute_process(COMMAND ${Python3_EXECUTABLE} -c "import PIL" RESULT_VARIABLE MESHCORE_NO_PIL
                         OUTPUT_QUIET ERROR_QUIET)

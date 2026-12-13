@@ -6,7 +6,11 @@
  *
  * Each file goes to the output as text lines:
  *   CORE5-FILE-BEGIN <name> <bytes>
- *   CORE5-FILE|<line>          (cleaned again by meshcore_logbook_clean)
+ *   CORE5-FILE|<line>          a text log (.txt, .log), cleaned again by
+ *                              meshcore_logbook_clean
+ *   CORE5-FILE64|<base64>      any other file (0.9.24: qr_vue.bmp), as it
+ *                              is, 57 bytes a line; at most
+ *                              MESHCORE_LOG_EXPORT_MAX_BINARY bytes
  *   CORE5-FILE-END <name>
  * then CORE5-FILES-DONE <count>. Only the plain files of core5/logs, at
  * most MESHCORE_LOG_EXPORT_MAX_FILES, oldest name first; never another
@@ -21,10 +25,24 @@
 
 #define MESHCORE_LOG_EXPORT_MAX_FILES 64U
 #define MESHCORE_LOG_EXPORT_PREFIX "CORE5-FILE|"
+#define MESHCORE_LOG_EXPORT_PREFIX64 "CORE5-FILE64|"
+#define MESHCORE_LOG_EXPORT_MAX_BINARY (2L * 1024L * 1024L)
+
+/* What an export sent: names and sizes, to erase exactly those files once
+ * the computer has them (0.9.24, ERASE THE SENT LOGS). */
+typedef struct {
+    unsigned int count;
+    char names[MESHCORE_LOG_EXPORT_MAX_FILES][64];
+    long sizes[MESHCORE_LOG_EXPORT_MAX_FILES];
+} meshcore_log_export_sent_t;
 
 /* Sends the logs of <root>/core5/logs to out, now, in the calling thread;
  * the number of files sent, -1 when the folder cannot be read. */
 int meshcore_log_export_run(const char *root, FILE *out);
+/* Removes from <root>/core5/logs the files listed in sent, each only if its
+ * size is still the one sent (a file written again since stays); the number
+ * removed, -1 on bad arguments. */
+int meshcore_log_export_erase(const char *root, const meshcore_log_export_sent_t *sent);
 
 typedef enum { MESHCORE_LOG_EXPORT_IDLE, MESHCORE_LOG_EXPORT_RUNNING, MESHCORE_LOG_EXPORT_DONE } meshcore_log_export_state_t;
 
@@ -36,6 +54,7 @@ typedef struct {
     FILE *out;
     meshcore_log_export_state_t state;
     int files;
+    meshcore_log_export_sent_t sent; /* the last export, until erased */
 } meshcore_log_export_t;
 
 bool meshcore_log_export_init(meshcore_log_export_t *job);
@@ -43,6 +62,12 @@ bool meshcore_log_export_init(meshcore_log_export_t *job);
 bool meshcore_log_export_start(meshcore_log_export_t *job, const char *root, FILE *out);
 /* The state now; files (may be NULL) once DONE: as meshcore_log_export_run. */
 meshcore_log_export_state_t meshcore_log_export_state(meshcore_log_export_t *job, int *files);
+/* The files of the last export, once it is over (0 while it runs, or once
+ * erased). */
+unsigned int meshcore_log_export_sent_count(meshcore_log_export_t *job);
+/* Erases the files of the last export (meshcore_log_export_erase), once:
+ * the number removed, -1 while one runs. */
+int meshcore_log_export_erase_sent(meshcore_log_export_t *job);
 void meshcore_log_export_deinit(meshcore_log_export_t *job);
 
 #endif

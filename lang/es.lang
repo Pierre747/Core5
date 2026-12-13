@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.23
+@version 0.9.24
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -109,6 +109,9 @@ msgstr "%d nodo oído (1 h)"
 
 msgid "%d nodes heard (1 h)"
 msgstr "%d nodos oídos (1 h)"
+
+msgid "%d sent file(s) erased from the microSD."
+msgstr "%d archivo(s) enviado(s) borrado(s) de la microSD."
 
 msgid "%d unread message"
 msgstr "%d mensaje sin leer"
@@ -815,6 +818,9 @@ msgstr "Buscar actualizaciones automáticamente"
 msgid "Check incomplete"
 msgstr "Comprobación incompleta"
 
+msgid "Check that the computer received them (core5_log.py says how many), then CONFIRM."
+msgstr "Comprueba que el ordenador los ha recibido (core5_log.py dice cuántos) y luego CONFIRMAR."
+
 msgid "Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, 115,200 baud, 5 V from the M5-Bus."
 msgstr "Revisa el módulo: interruptores 2 y 7 en ON, Tab5 RX = G7, TX = G6, 115 200 baudios, 5 V del M5-Bus."
 
@@ -1016,6 +1022,9 @@ msgstr "BORRAR"
 msgid "ERASE EVERYTHING?"
 msgstr "¿BORRAR TODO?"
 
+msgid "ERASE THE SENT LOGS"
+msgstr "BORRAR LOS REGISTROS ENVIADOS"
+
 msgid "ERASING"
 msgstr "BORRANDO"
 
@@ -1039,6 +1048,9 @@ msgstr "Introduce tu código PIN"
 
 msgid "Entered • not checked"
 msgstr "Introducida • sin comprobar"
+
+msgid "Erase failed: try again."
+msgstr "No se pudo borrar: inténtalo de nuevo."
 
 msgid "Erased, but some files could not be removed."
 msgstr "Borrado, pero algunos archivos no se pudieron quitar."

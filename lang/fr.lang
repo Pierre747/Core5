@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.23
+@version 0.9.24
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -109,6 +109,9 @@ msgstr "%d nœud entendu (1 h)"
 
 msgid "%d nodes heard (1 h)"
 msgstr "%d nœuds entendus (1 h)"
+
+msgid "%d sent file(s) erased from the microSD."
+msgstr "%d fichier(s) envoyé(s) effacé(s) de la microSD."
 
 msgid "%d unread message"
 msgstr "%d message non lu"
@@ -815,6 +818,9 @@ msgstr "Rechercher les mises à jour automatiquement"
 msgid "Check incomplete"
 msgstr "Contrôle incomplet"
 
+msgid "Check that the computer received them (core5_log.py says how many), then CONFIRM."
+msgstr "Vérifie que l’ordinateur les a reçus (core5_log.py dit combien), puis CONFIRMER."
+
 msgid "Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, 115,200 baud, 5 V from the M5-Bus."
 msgstr "Vérifie le module : interrupteurs 2 et 7 sur ON, Tab5 RX = G7, TX = G6, 115 200 bauds, 5 V du M5-Bus."
 
@@ -1016,6 +1022,9 @@ msgstr "EFFACER"
 msgid "ERASE EVERYTHING?"
 msgstr "TOUT EFFACER ?"
 
+msgid "ERASE THE SENT LOGS"
+msgstr "EFFACER LES JOURNAUX ENVOYÉS"
+
 msgid "ERASING"
 msgstr "EFFACEMENT"
 
@@ -1039,6 +1048,9 @@ msgstr "Tape ton code PIN"
 
 msgid "Entered • not checked"
 msgstr "Renseignée • non vérifiée"
+
+msgid "Erase failed: try again."
+msgstr "Effacement impossible : réessaie."
 
 msgid "Erased, but some files could not be removed."
 msgstr "Effacé, mais certains fichiers n’ont pas pu être supprimés."

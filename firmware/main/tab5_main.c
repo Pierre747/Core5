@@ -275,7 +275,7 @@ static void history_tick(lv_timer_t *t)
 /* Options > Language > RESTART (0.9.9): settings are already on the card. */
 static void restart_now(void)
 {
-    ESP_LOGI(TAG, "restart asked from Options (language)");
+    ESP_LOGI(TAG, "restart asked by the Options (language, update or emergency wipe)");
     if (history_model != NULL) {
         unsigned int written = history.written;
         if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))

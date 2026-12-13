@@ -1031,6 +1031,7 @@ static void test_tools(void)
     CHECK(file_has(path, "# CORE5 log " MESHCORE_CORE5_VERSION) && file_has(path, "key=") && !file_has(path, SECRET));
     /* 0.9.22: ENVOYER PAR USB sends them on the serial link, in a thread. */
     CHECK(t.logs_usb != NULL && find_text(t.logs_usb, "ENVOYER PAR USB") != NULL);
+    CHECK(t.logs_erase != NULL && lv_obj_is_hidden(lv_obj_get_parent(t.logs_erase))); /* nothing sent yet */
     click(t.logs_usb);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.logs_status, "core5_log.py --sd") != NULL &&
           lv_obj_has_state(t.logs_usb, LV_STATE_DISABLED));
@@ -1039,6 +1040,17 @@ static void test_tools(void)
         usleep(2000);
     }
     CHECK(strstr(t.logs_status, "1 fichier(s) de journal envoyé(s) par USB.") != NULL && !lv_obj_has_state(t.logs_usb, LV_STATE_DISABLED));
+    /* 0.9.24: then EFFACER LES JOURNAUX ENVOYÉS, after CONFIRMER; once. */
+    meshcore_settings_update(settings);
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && t.logs_erase != NULL && !lv_obj_is_hidden(lv_obj_get_parent(t.logs_erase)) &&
+          find_text(t.logs_erase, "EFFACER LES JOURNAUX ENVOYÉS") != NULL);
+    click(t.logs_erase);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && find_text(t.logs_erase, "CONFIRMER") != NULL &&
+          strstr(t.logs_status, "core5_log.py dit combien") != NULL && meshcore_storage_is_file(path));
+    click(t.logs_erase);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.logs_status, "1 fichier(s) envoyé(s) effacé(s) de la microSD.") != NULL);
+    CHECK(!meshcore_storage_is_file(path) && lv_obj_is_hidden(lv_obj_get_parent(t.logs_erase)));
 
     /* RÉINITIALISER asks CONFIRMER; the moment passes, nothing happens. */
     click(t.reset);

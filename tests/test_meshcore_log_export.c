@@ -66,10 +66,57 @@ int main(void)
         nanosleep(&t, NULL);
     }
     CHECK(st == MESHCORE_LOG_EXPORT_DONE && files == 2 && strstr(slurp(g, out, sizeof(out)), "CORE5-FILES-DONE 2") != NULL);
+    CHECK(meshcore_log_export_sent_count(&job) == 2);
+
+    /* 0.9.24: a picture goes in base64, as it is (a NUL and bytes over 127). */
+    {
+        char path[256];
+        snprintf(path, sizeof(path), "%s/core5/logs/qr_vue.bmp", root);
+        const unsigned char pic[] = {'B', 'M', 0, 1, 2, 0xFF, 0xD8, 'x'};
+        CHECK(meshcore_storage_write_atomic(path, pic, sizeof(pic)));
+        FILE *h = tmpfile();
+        CHECK(h != NULL && meshcore_log_export_run(root, h) == 3);
+        slurp(h, out, sizeof(out));
+        /* "BM\0\x01\x02\xFF\xD8x" in base64 */
+        CHECK(strstr(out, "CORE5-FILE-BEGIN qr_vue.bmp 8\nCORE5-FILE64|Qk0AAQL/2Hg=\nCORE5-FILE-END qr_vue.bmp\n") != NULL);
+        CHECK(strstr(out, "CORE5-FILE|BM") == NULL);
+        fclose(h);
+    }
+
+    /* 0.9.24: ERASE THE SENT LOGS removes what was sent, once; a log written
+     * again since (another size) stays, and so does one written after. */
+    {
+        FILE *h = tmpfile();
+        CHECK(meshcore_log_export_start(&job, root, h));
+        st = MESHCORE_LOG_EXPORT_RUNNING;
+        for (int i = 0; i < 500 && st != MESHCORE_LOG_EXPORT_DONE; ++i) {
+            st = meshcore_log_export_state(&job, &files);
+            struct timespec t = {0, 5 * 1000 * 1000};
+            nanosleep(&t, NULL);
+        }
+        CHECK(st == MESHCORE_LOG_EXPORT_DONE && files == 3 && meshcore_log_export_sent_count(&job) == 3);
+        put("core5/logs/core5-log-002.txt", "# CORE5 log\r\nsecond, and more since\n");
+        put("core5/logs/core5-log-004.txt", "written after the send\n");
+        CHECK(meshcore_log_export_erase_sent(&job) == 2);
+        CHECK(meshcore_log_export_sent_count(&job) == 0 && meshcore_log_export_erase_sent(&job) == 0);
+        char path[256];
+        snprintf(path, sizeof(path), "%s/core5/logs/core5-log-001.txt", root);
+        CHECK(!meshcore_storage_is_file(path));
+        snprintf(path, sizeof(path), "%s/core5/logs/qr_vue.bmp", root);
+        CHECK(!meshcore_storage_is_file(path));
+        snprintf(path, sizeof(path), "%s/core5/logs/core5-log-002.txt", root);
+        CHECK(meshcore_storage_is_file(path));
+        snprintf(path, sizeof(path), "%s/core5/logs/core5-log-004.txt", root);
+        CHECK(meshcore_storage_is_file(path));
+        snprintf(path, sizeof(path), "%s/core5/logs/sub/core5-log-003.txt", root);
+        CHECK(meshcore_storage_is_file(path));
+        CHECK(meshcore_log_export_erase(NULL, &job.sent) == -1 && meshcore_log_export_erase(root, NULL) == -1);
+        fclose(h);
+    }
     meshcore_log_export_deinit(&job);
     fclose(f);
     fclose(g);
     meshcore_storage_remove_tree(root);
-    puts("Logs over USB: framing, order, keys wiped, only core5/logs, thread passed");
+    puts("Logs over USB: framing, order, keys wiped, only core5/logs, thread, pictures in base64, erase of the sent passed");
     return 0;
 }

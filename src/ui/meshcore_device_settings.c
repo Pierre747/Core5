@@ -76,8 +76,9 @@ typedef struct {
     char bt_seen[512]; /* what the lists show, to rebuild only on a change */
     /* tools */
     lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status, *card_recover, *card_status;
-    lv_obj_t *logs_usb;
+    lv_obj_t *logs_usb, *logs_erase; /* 0.9.24: ERASE THE SENT LOGS, after a send */
     bool logs_sending;
+    uint32_t logs_erase_at;
     char card_note[96]; /* the last RÉCUPÉRER, shown under the summary */
     uint32_t reset_at, restore_at;
     /* What needs the microSD or a heap walk is read when the section comes
@@ -923,6 +924,13 @@ static void refresh_tools(holder_t *h)
         }
     }
     lv_obj_set_state(h->logs_usb, LV_STATE_DISABLED, !h->card || meshcore_device_storage_internal() || h->logs_sending);
+    /* 0.9.24: once the computer has them, the files sent can go (CONFIRM). */
+    bool erasing = meshcore_form_armed(h->logs_erase_at, CONFIRM_MS);
+    if (!erasing)
+        h->logs_erase_at = 0;
+    bool sent = !h->logs_sending && log_export_ready && meshcore_log_export_sent_count(&log_export) > 0;
+    meshcore_form_set_button(h->logs_erase, erasing ? _("CONFIRM") : _("ERASE THE SENT LOGS"));
+    lv_obj_set_hidden(lv_obj_get_parent(h->logs_erase), !sent);
     lv_obj_set_state(h->restore, LV_STATE_DISABLED, !h->card || !h->backup_any);
     refresh_card_secrets(h);
 }
@@ -1043,6 +1051,21 @@ static void tools_clicked(lv_event_t *e)
             h->logs_sending = true;
             meshcore_form_set(h->logs_status, _("Sending the logs over USB… On the computer: python3 core5_log.py --sd"));
         }
+    } else if (t == h->logs_erase) {
+        if (!meshcore_form_armed(h->logs_erase_at, CONFIRM_MS)) {
+            h->logs_erase_at = meshcore_form_arm();
+            meshcore_form_set(h->logs_status, _("Check that the computer received them (core5_log.py says how many), then CONFIRM."));
+        } else {
+            h->logs_erase_at = 0;
+            int n = meshcore_log_export_erase_sent(&log_export);
+            char line[200];
+            if (n >= 0)
+                snprintf(line, sizeof(line), _("%d sent file(s) erased from the microSD."), n);
+            else
+                snprintf(line, sizeof(line), "%s", _("Erase failed: try again."));
+            meshcore_form_set(h->logs_status, line);
+            meshcore_notice("options", "sent logs erased: %d file(s)", n);
+        }
     } else if (t == h->card_recover) {
         meshcore_card_secrets_t c;
         snprintf(h->card_note, sizeof(h->card_note), "%s",
@@ -1088,6 +1111,8 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->logs = meshcore_form_button(row, _("WRITE THE LOGS"), true, c, tools_clicked, h)) == NULL ||
         (h->logs_usb = meshcore_form_button(row, _("SEND OVER USB"), false, c, tools_clicked, h)) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->logs_erase = meshcore_form_button(row, _("ERASE THE SENT LOGS"), false, c, tools_clicked, h)) == NULL ||
         (h->logs_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
         (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
         return fail(h, "Logs");
@@ -1601,6 +1626,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->restore = h->restore;
         out->logs = h->logs;
         out->logs_usb = h->logs_usb;
+        out->logs_erase = h->logs_erase;
         out->card_recover = h->card_recover;
         snprintf(out->card_status, sizeof(out->card_status), "%s", lv_label_get_text(h->card_status));
         snprintf(out->info, sizeof(out->info), "%s", lv_label_get_text(h->info));

@@ -11,6 +11,28 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.24 — 13/12/2026
+
+### Majeur
+- **Plus d'éclairs bleu-cyan pendant une écriture en flash** (la mise à jour
+  surtout) : le programme tourne maintenant depuis la PSRAM, et une écriture
+  en flash ne coupe plus l'écran de son image. À confirmer sur la Tab5 à
+  partir de la prochaine mise à jour (0.9.24 → suivante) : un téléchargement
+  exécute le code de la version déjà installée.
+- **EFFACER LES JOURNAUX ENVOYÉS** (Options › Diagnostic, après ENVOYER PAR
+  USB, avec CONFIRMER) : retire de la microSD exactement les fichiers
+  envoyés ; un fichier réécrit depuis reste.
+
+### Mineur
+- ENVOYER PAR USB envoie l'image du lecteur QR (`qr_vue.bmp`) intacte
+  (base64) ; elle arrivait abîmée en 0.9.22 et 0.9.23.
+- `core5_log.py --sd` n'enregistre pas une seconde fois un fichier déjà reçu
+  (`~/core5-logs/received.txt`) et dit lesquels il a passés.
+- La page de signalement laisse les images hors du rapport.
+- Journal série : le redémarrage après une mise à jour ne dit plus
+  « (language) ».
+- 4 textes traduits (français, espagnol).
+
 ## 0.9.23 — 13/12/2026
 
 ### Mineur

@@ -395,9 +395,12 @@ then **SEND OVER USB**.
 Without the page: run `python3 core5_log.py` from the package (it needs
 `pip install pyserial`). It restarts the Tab5, records 2 minutes and saves
 the log in `~/core5-logs/`. `python3 core5_log.py --sd`, then **SEND OVER
-USB** on the Tab5, copies the logs of the microSD into
-`~/core5-logs/sd_<date>/` without removing the card. Keys and passwords
-never appear in any of them. Join the files to an
+USB** on the Tab5, copies the logs of the microSD (and the QR reader's
+picture) into `~/core5-logs/sd_<date>/` without removing the card; a file
+already received is not saved again. Once the computer has them, **ERASE THE
+SENT LOGS** on the Tab5, then **CONFIRM**, removes exactly the files sent, so
+the next report starts clean. Keys and passwords never appear in any of
+them. Join the files to an
 [issue on GitHub](https://github.com/Pierre747/Core5/issues).
 
 ## Known limitations

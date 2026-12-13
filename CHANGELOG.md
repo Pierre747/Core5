@@ -11,6 +11,27 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.24 — 2026-12-13
+
+### Major
+- **No more blue/cyan flashes while writing to the flash memory** (the update
+  above all): the program now runs from the PSRAM, so a flash write no longer
+  cuts the screen off its image. To be confirmed on the Tab5 from the next
+  update (0.9.24 → later): a download runs the code of the version already
+  installed.
+- **ERASE THE SENT LOGS** (Options › Diagnostics, after SEND OVER USB, with
+  CONFIRM): removes from the microSD exactly the files sent; one written
+  again since stays.
+
+### Minor
+- SEND OVER USB sends the QR reader's picture (`qr_vue.bmp`) intact (base64);
+  it came out broken in 0.9.22 and 0.9.23.
+- `core5_log.py --sd` does not save again a file already received
+  (`~/core5-logs/received.txt`) and says which ones it skipped.
+- The report page leaves pictures out of the report.
+- Serial log: the restart after an update no longer says "(language)".
+- 4 texts translated (French, Spanish).
+
 ## 0.9.23 — 2026-12-13
 
 ### Minor

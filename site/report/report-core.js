@@ -37,9 +37,11 @@ export function split(lines) {
   for (const raw of lines) {
     const l = String(raw).replace(ANSI, "").replace(/\r$/, "");
     if (l.startsWith("CORE5-FILE-BEGIN ")) {
-      current = { name: l.split(" ")[1] || "log.txt", lines: [] };
+      current = { name: l.split(" ")[1] || "log.txt", lines: [], binary: false };
     } else if (l.startsWith("CORE5-FILE|")) {
       if (current) current.lines.push(l.slice("CORE5-FILE|".length));
+    } else if (l.startsWith("CORE5-FILE64|")) {
+      if (current) current.binary = true; // a picture (qr_vue.bmp): never in the report
     } else if (l.startsWith("CORE5-FILE-END ")) {
       if (current) files.push(current);
       current = null;
@@ -95,6 +97,7 @@ export function analyse(consoleLines) {
 export function sdProblems(files) {
   const out = [];
   for (const f of files) {
+    if (f.binary) continue;
     const kept = f.lines.filter((l) => SD_PROBLEM.test(l) && !l.startsWith("#")).map(scrub);
     if (kept.length) out.push({ name: f.name, lines: kept.slice(-60) });
   }
