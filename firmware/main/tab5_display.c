@@ -91,11 +91,24 @@ typedef struct {
     unsigned int retries;    /* PPA tried again after a loss */
     uint32_t retry_ms;       /* wait before the next try (doubles while it stays stuck) */
     int64_t retried_at;      /* when the PPA was last tried again, 0: never */
+    volatile bool paused;    /* 0.9.12: the camera streams, the CPU turns (shared PSRAM bandwidth) */
     lv_area_t last;          /* panel area of the pending transfer, for the log */
 } glue_t;
 
 static glue_t glue;
 static tab5_display_stats_t stats;
+
+/* 0.9.11 log: the PPA hung 120 ms after the QR reader's camera started
+ * (MIPI-CSI frames into PSRAM, the frame buffer in PSRAM too) and never
+ * came back that session. While the camera streams, the CPU turns the
+ * areas; the PPA is left alone and used again once the camera stops. */
+void tab5_display_pause_ppa(bool pause)
+{
+    if (glue.paused == pause)
+        return;
+    glue.paused = pause;
+    ESP_LOGI(TAG, "PPA %s", pause ? "paused while the camera streams: the CPU turns the areas" : "used again");
+}
 
 void tab5_display_stats(tab5_display_stats_t *out)
 {
@@ -295,7 +308,7 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
         glue.direct = err != ESP_OK;
         ESP_LOGW(TAG, "PPA tried again (%u) after a lost transfer, new client: %s", glue.retries, esp_err_to_name(err));
     }
-    if (glue.direct) {
+    if (glue.direct || glue.paused) {
         cpu_turn(pixels, w, h, w_stride, &a, cf);
         stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
         lv_display_flush_ready(display);

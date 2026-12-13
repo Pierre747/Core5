@@ -1,4 +1,5 @@
 #include "tab5_camera.h"
+#include "tab5_display.h"
 #include "tab5_board.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_qr_reader.h"
@@ -233,10 +234,14 @@ static void stream(bool on)
         (void)ioctl(cam.fd, VIDIOC_QBUF, &buf);
     }
     atomic_store(&cam.ready, -1); /* no preview from before */
+    if (on)
+        tab5_display_pause_ppa(true); /* before the first frame lands in PSRAM */
     if (ioctl(cam.fd, on ? VIDIOC_STREAMON : VIDIOC_STREAMOFF, &type) != 0)
         ESP_LOGW(TAG, "stream %s refused", on ? "on" : "off");
     else
         ESP_LOGI(TAG, "stream %s", on ? "on" : "off");
+    if (!on)
+        tab5_display_pause_ppa(false);
 }
 
 static void camera_task(void *arg)

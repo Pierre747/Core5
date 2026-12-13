@@ -276,6 +276,16 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.12
+
+- **PPA en pause pendant la caméra** : dans le journal de la 0.9.11, le PPA
+  s'est bloqué 120 ms après le démarrage de la caméra du lecteur QR (images
+  MIPI-CSI et image de l'écran se partagent la PSRAM) et n'est plus revenu
+  de la session. Le processeur tourne désormais les zones tant que la caméra
+  filme, et le PPA reprend à l'arrêt de la caméra.
+- La réponse de GitHub reste en anglais dans le journal série, quelle que
+  soit la langue de l'interface.
+
 ## Depuis la 0.9.11
 
 - **Mémoire interne quand il n'y a pas de microSD** : une partition

@@ -26,6 +26,8 @@ typedef struct {
     bool pressed;
 } tab5_display_stats_t;
 void tab5_display_stats(tab5_display_stats_t *out);
+/* While the camera streams (0.9.12): no PPA, the CPU turns the areas. */
+void tab5_display_pause_ppa(bool pause);
 
 /* After lv_init(). NULL on failure (no memory). */
 lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_handle_t touch);

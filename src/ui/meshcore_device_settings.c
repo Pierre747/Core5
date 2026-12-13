@@ -1144,7 +1144,13 @@ static void refresh_update(holder_t *h)
                 snprintf(clock, sizeof(clock), _(" (checked at %s)"), hm);
             }
             result_text(&r, line, sizeof(line) - sizeof(clock));
-            meshcore_notice("update", "GitHub answer: HTTP %d, %s", r.http_status, line);
+            /* The serial log stays in English, whatever the language (0.9.12). */
+            static const char *const states[] = {"not checked", "checking", "up to date", "installed is newer", "newer published",
+                                                 "nothing published", "repository not found", "hourly limit", "failed"};
+            unsigned int si = (unsigned int)r.state;
+            meshcore_notice("update", "GitHub answer: HTTP %d, %s%s%s", r.http_status,
+                            si < sizeof(states) / sizeof(states[0]) ? states[si] : "?", r.newest.tag[0] ? ", newest " : "",
+                            r.newest.tag);
             strncat(line, clock, sizeof(line) - strlen(line) - 1);
             meshcore_form_set(h->update_status, line);
         }
