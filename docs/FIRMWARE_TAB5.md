@@ -1,22 +1,29 @@
-# Firmware Tab5 — bêta écran
+# Firmware Tab5
 
 Le dossier `firmware/` construit CORE5 pour le **M5Stack Tab5** (ESP32-P4) avec
 ESP-IDF. Les écrans et l’application sont exactement ceux du simulateur
 (`src/ui`, `src/app`) ; seul ce qui touche la carte est propre au firmware
 (`firmware/main/tab5_*.c`).
 
-## Ce qui est réel, ce qui est simulé
+Ce document rassemble les notes techniques, version par version. Pour
+installer et utiliser CORE5, voir le [README](../README.fr.md) et le
+[guide d’utilisation](fr/guide-utilisateur.md) ; pour les changements de
+chaque version en bref, le [journal des versions](../CHANGELOG.fr.md).
 
-| Réel sur la Tab5 | Encore simulé ou absent |
-| --- | --- |
-| Écran 5" 1280 × 720 (tourné de 90°, comme le firmware de M5Stack) | Le réseau maillé : contacts, messages, radio (le module Unit C6L vient à l’étape suivante) |
-| Tactile (GT911 ou ST7123, détecté au démarrage) | Le Wi-Fi (il passe par l’ESP32-C6 de la Tab5) : Options › Wi-Fi est indisponible |
-| Rétroéclairage (Options › Affichage) | Le son, la batterie, l’horloge RTC, la caméra |
-| Carte microSD : réglages, sauvegardes, journaux, tuiles de carte déjà présentes | Les clés API restent en mémoire vive (pas encore de NVS chiffrée) |
-| Module GPS sur le M5-Bus : position sur la carte, heure UTC | |
+## Ce qui tourne sur la Tab5
+
+Tout est réel, aucune donnée simulée : écran 5" 1280 × 720 (tourné de 90°),
+tactile, rétroéclairage, haut-parleur, batterie, caméra (lecteur de QR codes),
+microSD ou mémoire interne, module GPS sur le M5-Bus, Wi-Fi par l’ESP32-C6 de
+la Tab5, et le maillage MeshCore par le Unit C6L sur le port Grove (protocole
+compagnon). Sans Unit C6L, les écrans restent vides (« NO MODULE »).
 
 Les trois écrans livrés avec la Tab5 sont reconnus : ILI9881C + GT911 (premières
 Tab5), ST7123 et ST7121 (Tab5 plus récentes).
+
+Les sections 1 à 6 ci-dessous datent de la première bêta écran (0.3) : les
+commandes restent justes, l’exemple de journal et la liste de tests sont
+anciens.
 
 ## 1. Installer ESP-IDF 5.5 (une fois)
 

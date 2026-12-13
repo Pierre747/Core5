@@ -8,6 +8,11 @@
 
 __attribute__((constructor)) static void meshcore_test_french(void)
 {
+    /* CORE5_TEST_LANG=en: the built-in English (the documentation's
+     * screenshots, 0.9.19). */
+    const char *lang = getenv("CORE5_TEST_LANG");
+    if (lang != NULL && lang[0] == 'e' && lang[1] == 'n' && lang[2] == '\0')
+        return;
     FILE *f = fopen(MESHCORE_SOURCE_DIR "/lang/fr.lang", "rb");
     if (f == NULL) {
         fprintf(stderr, "test: lang/fr.lang missing\n");

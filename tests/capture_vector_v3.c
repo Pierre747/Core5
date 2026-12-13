@@ -229,12 +229,12 @@ int main(int argc, char **argv)
     advance(now + 300);
     save(d, argv[1], "messages-clear-menu");
     lv_obj_t *body = lv_obj_get_parent(messages);
-    lv_obj_t *clear = find_text(body, LV_SYMBOL_TRASH "  Supprimer l’historique");
+    lv_obj_t *clear = find_text(body, _(LV_SYMBOL_TRASH "  Delete the history"));
     CHECK(clear);
     lv_obj_send_event(lv_obj_get_parent(clear), LV_EVENT_CLICKED, NULL);
     advance(now + 300);
     save(d, argv[1], "messages-clear-confirm");
-    lv_obj_send_event(lv_obj_get_parent(find_text(body, "Annuler")), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_parent(find_text(body, _("Cancel"))), LV_EVENT_CLICKED, NULL);
     meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_DIRECT);
     CHECK(meshcore_messages_open(messages, conversation_named(&model, "Portable Alpha")));
     advance(now + 300);
@@ -271,10 +271,10 @@ int main(int argc, char **argv)
     lv_textarea_set_text(tag, "#marmande");
     advance(now + 300);
     save(d, argv[1], "messages-channel-hashtag");
-    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, "RETOUR")), LV_EVENT_CLICKED, NULL);
-    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, "Créer un canal privé")), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, _("BACK"))), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, _("Create a private channel"))), LV_EVENT_CLICKED, NULL);
     lv_textarea_set_text(find_class(sheet, &lv_textarea_class), "Rando du dimanche");
-    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, "CRÉER")), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_parent(find_text(sheet, _("CREATE"))), LV_EVENT_CLICKED, NULL);
     for (int k = 0; k < 4; ++k) {
         meshcore_sim_advance(&sim, 200);
         advance(now + 200);
@@ -316,7 +316,7 @@ int main(int argc, char **argv)
     lv_obj_send_event(advertise, LV_EVENT_LONG_PRESSED, NULL);
     advance(now + 300);
     save(d, argv[1], "contacts-advert-menu");
-    lv_obj_send_event(lv_obj_get_parent(find_text(contacts_page, LV_SYMBOL_WIFI "  À proximité • 0 saut")), LV_EVENT_CLICKED,
+    lv_obj_send_event(lv_obj_get_parent(find_text(contacts_page, _(LV_SYMBOL_WIFI "  Nearby • 0 hop"))), LV_EVENT_CLICKED,
                       NULL);
     meshcore_sim_advance(&sim, 100);
     advance(now + 180);
