@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Animated pictures of the README (SVG, CSS and SMIL animations, no script).
+
+    python3 scripts/build_readme_hero.py
+
+Writes, in docs/readme/:
+- hero-<lang>-<theme>.svg: the banner: a Tab5 with its radar turning, the
+  Unit C6L on its Grove port, packets hopping across a mesh, the CORE5 title;
+- button-docs-<lang>.svg, button-download-<lang>.svg: the two big buttons.
+The README picks the dark or light banner with <picture> and the reader's
+GitHub theme. Same look as the MeshCore C6L README (same author).
+"""
+from __future__ import annotations
+
+from html import escape
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "docs" / "readme"
+FONT = "'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif"
+
+TEXT = {
+    "en": {"sub": "MeshCore terminal for the M5Stack Tab5", "tag": "Off-grid LoRa messaging · no phone needed",
+           "chips": ["Channels", "DM", "Rooms", "Map", "Trace"], "docs": "Read the documentation",
+           "download": "Download CORE5", "docs_sub": "English · Français · light & dark",
+           "download_sub": "GitHub Releases · flash with esptool"},
+    "fr": {"sub": "Terminal MeshCore pour la M5Stack Tab5", "tag": "Messagerie LoRa hors réseau · sans téléphone",
+           "chips": ["Canaux", "DM", "Rooms", "Carte", "Trace"], "docs": "Lire la documentation",
+           "download": "Télécharger CORE5", "docs_sub": "Français · English · clair et sombre",
+           "download_sub": "Releases GitHub · flash avec esptool"},
+}
+THEME = {
+    "dark": {"bg0": "#0B0B10", "bg1": "#1B1033", "grid": "#ffffff", "grid_op": ".05", "text": "#EEE5FF",
+             "text2": "#A79CBF", "body": "#26222F", "body_edge": "#3A3446", "screen": "#07060C",
+             "chip_bg": "#ffffff0d", "node_core": "#0B0B10"},
+    "light": {"bg0": "#F7F5FB", "bg1": "#E9DEFB", "grid": "#5B3E99", "grid_op": ".07", "text": "#1F1530",
+              "text2": "#5E5470", "body": "#2E2A36", "body_edge": "#4A4458", "screen": "#07060C",
+              "chip_bg": "#ffffff", "node_core": "#FFFFFF"},
+}
+NODES = [(732, 66), (812, 44), (872, 118), (790, 150), (858, 222), (742, 246), (708, 150), (806, 290)]
+EDGES = [(0, 1), (1, 2), (0, 3), (1, 3), (3, 4), (2, 4), (3, 5), (5, 6), (0, 6), (4, 7), (5, 7)]
+
+
+def hero(lang: str, theme: str) -> str:
+    t = {k: escape(v) if isinstance(v, str) else [escape(x) for x in v] for k, v in TEXT[lang].items()}
+    c = THEME[theme]
+    edges = "".join(
+        f'<path class="edge" style="animation-delay:{i * 0.15:.2f}s" d="M{NODES[a][0]} {NODES[a][1]}L{NODES[b][0]} {NODES[b][1]}" pathLength="1"/>'
+        for i, (a, b) in enumerate(EDGES))
+    packets = []
+    for i, (a, b) in enumerate(EDGES):
+        colour = "#A855F7" if i % 2 == 0 else "#E0457B"
+        begin = 1.8 + i * 0.55
+        again = (2.2, 2.9, 3.6)[i % 3]
+        path = f"M{NODES[a][0]} {NODES[a][1]}L{NODES[b][0]} {NODES[b][1]}"
+        points = "0;1" if i % 2 == 0 else "1;0"
+        packets.append(
+            f'<circle r="3.5" fill="{colour}" filter="url(#glow)" opacity="0">'
+            f'<animateMotion dur="1.6s" begin="{begin:.2f}s;p{i}.end+{again}s" id="p{i}" path="{path}" keyPoints="{points}" keyTimes="0;1"/>'
+            f'<animate attributeName="opacity" values="0;1;1;0" dur="1.6s" begin="{begin:.2f}s;p{i}.end+{again}s"/></circle>')
+    nodes = "".join(
+        f'<g class="node" style="animation-delay:{0.2 + i * 0.12:.2f}s"><circle cx="{x}" cy="{y}" r="16" fill="#A855F7" opacity=".14"/>'
+        f'<circle cx="{x}" cy="{y}" r="6" fill="{c["node_core"]}" stroke="#A855F7" stroke-width="2.5"/></g>'
+        for i, (x, y) in enumerate(NODES))
+    chips, x = [], 262
+    for i, name in enumerate(t["chips"]):
+        w = 18 + 9 * len(name)
+        chips.append(f'<g class="chip" style="animation-delay:{i * 0.4:.1f}s"><rect x="{x}" y="232" width="{w}" height="28" rx="14" '
+                     f'fill="{c["chip_bg"]}" stroke="url(#neon)" stroke-width="1.5"/><text x="{x + w / 2:.1f}" y="251" '
+                     f'text-anchor="middle" font-family="{FONT}" font-size="14" font-weight="700" fill="{c["text"]}">{name}</text></g>')
+        x += w + 10
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320" role="img" aria-label="CORE5 — {t["sub"]}">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c["bg0"]}"/><stop offset="1" stop-color="{c["bg1"]}"/></linearGradient>
+    <linearGradient id="neon" x1="0" x2="1"><stop offset="0" stop-color="#A855F7"/><stop offset=".55" stop-color="#C49BFF"/><stop offset="1" stop-color="#E0457B"/></linearGradient>
+    <linearGradient id="sweep" x1="0" x2="1"><stop offset="0" stop-color="#A855F7" stop-opacity="0"/><stop offset="1" stop-color="#A855F7" stop-opacity=".55"/></linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="{c["grid"]}" stroke-opacity="{c["grid_op"]}"/></pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <style>
+    .edge{{fill:none;stroke:url(#neon);stroke-width:1.6;stroke-opacity:.55;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.2s ease-out forwards}}
+    @keyframes draw{{to{{stroke-dashoffset:0}}}}
+    .node{{opacity:0;transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.3,1.6,.6,1) forwards, breathe 3s 1.5s ease-in-out infinite}}
+    @keyframes pop{{from{{opacity:0;transform:scale(.2)}}to{{opacity:1;transform:scale(1)}}}}
+    @keyframes breathe{{50%{{opacity:.65}}}}
+    .ring{{fill:none;stroke:#A855F7;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:ring 2.4s ease-out infinite;opacity:0}}
+    @keyframes ring{{0%{{transform:scale(.3);opacity:.9}}100%{{transform:scale(3.2);opacity:0}}}}
+    .radar{{transform-origin:70px 60px;animation:spin 3s linear infinite}}
+    @keyframes spin{{to{{transform:rotate(360deg)}}}}
+    .blip{{animation:blip 3s ease-out infinite;opacity:0}}
+    @keyframes blip{{0%,100%{{opacity:0}}8%{{opacity:1}}60%{{opacity:.15}}}}
+    .core{{transform-box:fill-box;transform-origin:center;animation:core 2.4s ease-in-out infinite}}
+    @keyframes core{{50%{{transform:scale(.75);opacity:.6}}}}
+    .chip{{animation:chip 2s ease-in-out infinite}}
+    @keyframes chip{{0%,100%{{opacity:.75}}50%{{opacity:1}}}}
+    .title{{animation:glow 4s ease-in-out infinite}}
+    @keyframes glow{{50%{{filter:drop-shadow(0 0 10px #A855F7)}}}}
+    @media (prefers-reduced-motion: reduce){{*{{animation:none!important}}.edge{{stroke-dashoffset:0}}.node{{opacity:1}}}}
+  </style>
+  <rect width="900" height="320" rx="20" fill="url(#bg)"/>
+  <rect width="900" height="320" rx="20" fill="url(#grid)"/>
+  <g transform="translate(46 100)">
+    <!-- Unit C6L on the Grove port, with its antenna -->
+    <g transform="translate(150 -40)">
+      <rect x="9" y="-18" width="8" height="26" rx="2" fill="#C9A64A"/>
+      <rect x="0" y="6" width="26" height="40" rx="5" fill="#2F333A" stroke="#4A505A"/>
+      <rect x="6" y="14" width="14" height="10" rx="2" fill="#07090D"/>
+      <circle class="ring" cx="13" cy="-18" r="10"/><circle class="ring" cx="13" cy="-18" r="10" style="animation-delay:.8s"/><circle class="ring" cx="13" cy="-18" r="10" style="animation-delay:1.6s"/>
+      <path d="M13 46v20" stroke="#8B8595" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <!-- the Tab5 -->
+    <rect x="-10" y="20" width="210" height="140" rx="16" fill="{c["body"]}" stroke="{c["body_edge"]}" stroke-width="1.5"/>
+    <rect x="2" y="32" width="186" height="116" rx="6" fill="{c["screen"]}"/>
+    <g transform="translate(26 30)">
+      <circle cx="70" cy="60" r="44" fill="none" stroke="#A855F7" stroke-opacity=".25"/>
+      <circle cx="70" cy="60" r="28" fill="none" stroke="#A855F7" stroke-opacity=".2"/>
+      <circle cx="70" cy="60" r="12" fill="none" stroke="#A855F7" stroke-opacity=".2"/>
+      <g class="radar"><path d="M70 60L114 60A44 44 0 0 0 101 29Z" fill="url(#sweep)"/></g>
+      <circle class="blip" cx="96" cy="40" r="3" fill="#C49BFF" style="animation-delay:.3s"/>
+      <circle class="blip" cx="46" cy="82" r="3" fill="#E0457B" style="animation-delay:1.6s"/>
+      <circle class="blip" cx="88" cy="88" r="3" fill="#C49BFF" style="animation-delay:2.2s"/>
+      <path d="M70 52 78 60 70 68 62 60Z" fill="none" stroke="#AE72FD" stroke-width="2"/>
+      <circle class="core" cx="70" cy="60" r="2.6" fill="#C49BFF"/>
+    </g>
+    <rect x="8" y="38" width="6" height="104" rx="3" fill="#ffffff" fill-opacity=".06"/>
+  </g>
+  <g font-family="{FONT}">
+    <text class="title" x="258" y="136" font-size="72" font-weight="900" fill="url(#neon)" letter-spacing="6">CORE5</text>
+    <text x="262" y="178" font-size="21" font-weight="600" fill="{c["text"]}">{t["sub"]}</text>
+    <text x="262" y="206" font-size="15" fill="{c["text2"]}">{t["tag"]}</text>
+  </g>
+  {"".join(chips)}
+  {edges}
+  {"".join(packets)}
+  {nodes}
+</svg>
+'''
+
+
+def button(label: str, sub: str, icon: str, primary: bool) -> str:
+    label, sub = escape(label), escape(sub)
+    fill = "url(#bgb)" if primary else "#16131F"
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="440" height="72" viewBox="0 0 440 72" role="img" aria-label="{label}">
+  <defs>
+    <linearGradient id="bgb" x1="0" x2="1"><stop offset="0" stop-color="#7E22CE"/><stop offset="1" stop-color="#A855F7"/></linearGradient>
+    <linearGradient id="edge" x1="0" x2="1"><stop offset="0" stop-color="#A855F7"/><stop offset=".55" stop-color="#C49BFF"/><stop offset="1" stop-color="#E0457B"/></linearGradient>
+    <linearGradient id="shine" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="clip"><rect x="2" y="2" width="436" height="68" rx="14"/></clipPath>
+  </defs>
+  <style>
+    .shine{{animation:shine 3.2s ease-in-out infinite}}
+    @keyframes shine{{0%{{transform:translateX(-160px)}}60%,100%{{transform:translateX(460px)}}}}
+    .ic{{animation:nudge 3.2s ease-in-out infinite}}
+    @keyframes nudge{{0%,70%,100%{{transform:translateY(0)}}80%{{transform:translateY(-3px)}}90%{{transform:translateY(1px)}}}}
+    @media (prefers-reduced-motion: reduce){{*{{animation:none!important}}}}
+  </style>
+  <rect x="2" y="2" width="436" height="68" rx="14" fill="{fill}" stroke="url(#edge)" stroke-width="2"/>
+  <g clip-path="url(#clip)"><rect class="shine" x="0" y="0" width="120" height="72" fill="url(#shine)"/></g>
+  <g transform="translate(28 24)"><g class="ic" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">{icon}</g></g>
+  <text x="74" y="33" font-family="{FONT}" font-size="20" font-weight="700" fill="#fff">{label}</text>
+  <text x="74" y="54" font-family="{FONT}" font-size="13" fill="#E9DEFB">{sub}</text>
+</svg>
+'''
+
+
+BOOK = '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'
+DOWNLOAD = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for lang, t in TEXT.items():
+        for theme in THEME:
+            (OUT / f"hero-{lang}-{theme}.svg").write_text(hero(lang, theme), encoding="utf-8")
+        (OUT / f"button-docs-{lang}.svg").write_text(button(t["docs"], t["docs_sub"], BOOK, True), encoding="utf-8")
+        (OUT / f"button-download-{lang}.svg").write_text(button(t["download"], t["download_sub"], DOWNLOAD, False), encoding="utf-8")
+    print("Wrote", ", ".join(sorted(p.name for p in OUT.glob("*.svg"))))
+
+
+if __name__ == "__main__":
+    main()

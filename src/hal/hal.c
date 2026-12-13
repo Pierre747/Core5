@@ -27,10 +27,10 @@ lv_display_t * sdl_hal_init(int32_t w, int32_t h)
   /*Connect the image  object to the driver*/
   lv_indev_set_cursor(mouse, cursor_obj);             
 
-  lv_indev_t * mousewheel = lv_sdl_mousewheel_create();
-  if(mousewheel == NULL) goto fail;
-  lv_indev_set_display(mousewheel, disp);
-  lv_indev_set_group(mousewheel, lv_group_get_default());
+  /* No LVGL wheel encoder: it moved the keyboard focus through the default
+   * group (the navigation first) instead of scrolling. The simulator turns
+   * the wheel into a scroll of the container under the pointer
+   * (src/simulator_input.c). */
 
   lv_indev_t * kb = lv_sdl_keyboard_create();
   if(kb == NULL) goto fail;

@@ -12,6 +12,11 @@
  */
 
 /* clang-format off */
+/* CORE5 on the M5Stack Tab5 (ESP-IDF): this file with the device's changes,
+ * firmware/lv_conf_tab5.h. The simulator never takes this branch. */
+#if defined(ESP_PLATFORM) && !defined(MESHCORE_LV_CONF_BASE)
+#include "firmware/lv_conf_tab5.h"
+#else
 #if 1 /* Enable content */
 #ifndef LV_CONF_H
 #define LV_CONF_H
@@ -55,7 +60,7 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
 /** Size of the pool `lv_malloc()` allocates from. Needs to be at least 2kB (2048). */
-#define LV_MEM_SIZE (1024 * 1024)
+#define LV_MEM_SIZE (2U * 1024U * 1024U) /* 0.9.14: room for a 500-node mesh in the simulator; the Tab5 allocates in PSRAM */
 
 /** Place the pool at a fixed address instead of allocating it as a normal array.
  *  0: unused.
@@ -2596,3 +2601,4 @@
 #endif /*LV_CONF_H*/
 
 #endif /*End of "Content enable"*/
+#endif /* ESP_PLATFORM */

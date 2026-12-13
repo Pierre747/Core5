@@ -1,0 +1,257 @@
+# Journal des versions
+
+**Français** · [English](CHANGELOG.md)
+
+Chaque version de CORE5 pour la M5Stack Tab5, de la plus récente à la plus
+ancienne. **Majeur** : ce qu'un utilisateur remarque. **Mineur** : petits
+changements, correctifs et ce qui ne se voit que dans le journal série.
+Jusqu'à la 0.9.19, les versions étaient des paquets bêta partagés pour les
+essais ; la première Release GitHub publique est la 0.9.20.
+
+Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
+techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
+
+## 0.9.20 — 13/12/2026
+
+Première Release GitHub publique.
+
+### Majeur
+- **Mise à jour sans ordinateur** : Options › Mise à jour et à propos ›
+  **INSTALLER** (puis CONFIRMER) télécharge la nouvelle version par le Wi-Fi,
+  vérifie sa signature RSA-3072 et redémarre dessus. Une barre suit
+  l'avancement ; une version non signée par la clé de CORE5, abîmée ou venue
+  d'ailleurs est refusée sans rien changer.
+- **Retour automatique** : une nouvelle version démarre « à l'essai » ; si
+  elle n'atteint pas les écrans, la Tab5 revient à la précédente au
+  démarrage suivant. Elle est gardée après 30 s sans souci.
+- **À flasher une fois par USB, avec l'image complète** : la mémoire de la
+  Tab5 passe à deux places de 6 Mo pour le programme. Réglages, clés et
+  historique restent (la zone de stockage ne bouge pas).
+
+### Mineur
+- Le journal série dit au démarrage quelle place tourne, si la version est
+  à l'essai et si une version a été refusée ; l'installation y est suivie
+  par quarts.
+- Le paquet de version contient `ota_data_initial.bin` (dans `flash_args`)
+  et `signer.fish`, qui signe le programme avant le flash et la
+  publication. Aucun eFuse n'est touché.
+- Mise à jour : SEARCH est grisé pendant une installation ; le lien du
+  fichier doit être exactement celui de la Release de `Pierre747/Core5`
+  (6 Mo au plus).
+- Écran de démarrage : un long détail reste sur une ligne, toutes les étapes
+  ont la même hauteur.
+- Documentation : un README court avec une bannière et une visite animées,
+  la documentation complète dans `DOCUMENTATION.md` et
+  `DOCUMENTATION.fr.md`, et un site pour elle (thèmes clair et sombre,
+  anglais et français), publié par GitHub Pages depuis `main`.
+
+## 0.9.19 — 13/12/2026
+
+### Majeur
+- **Écran de démarrage** : le losange CORE5, la version et une ligne par
+  étape du démarrage (écran, stockage, haut-parleur, clés, module Wi-Fi,
+  écrans, historique des messages, GPS, radio LoRa), verte quand c'est
+  fait, ambre quand la Tab5 continue sans. L'écran s'allume environ 2 s plus
+  tôt qu'avant.
+- **Options › Stockage et sauvegardes › Contenu** : ce que CORE5 garde sur
+  la microSD (ou dans la mémoire de la Tab5), par type, avec la place libre.
+  VIDER (cache de carte), EFFACER (journaux) et GARDER LA DERNIÈRE
+  (sauvegardes), chacun derrière CONFIRMER. La mesure tourne en arrière-plan :
+  l'écran ne se fige jamais.
+- **Correctif : les anciens messages ne comptent plus comme nouveaux au
+  démarrage.** Les messages remis par l'historique reviennent lus : ni
+  pastille, ni bandeau, ni carillon.
+
+### Mineur
+- Correctif : VIDER LE CACHE de la carte vide aussi les tuiles
+  OpenStreetMap et garde le compteur du quota quotidien Geoapify.
+- Journal série : vérifie au démarrage que les « underrun » de l'écran
+  peuvent y apparaître ; note chaque page ouverte et toute image de plus de
+  250 ms (enquête sur un bref éclair cyan).
+- Packs de langue : 43 nouveaux textes en français et en espagnol.
+
+## 0.9.18 — 13/12/2026
+
+### Majeur
+- La pastille rose des non-lus est sur les trois cartes de Messages :
+  CHANNELS, DM et ROOMS.
+
+### Mineur
+- Journal série : dit quand les messages d'un canal reviennent de
+  l'historique.
+
+## 0.9.17 — 13/12/2026
+
+### Majeur
+- La carte DM compte les conversations, comme CHANNELS et ROOMS ; les
+  messages directs non lus s'affichent dans une pastille rose à côté.
+
+### Mineur
+- Journal série : ce que l'historique garde juste avant un redémarrage.
+- Un pack de langue n'est signalé comme ancien que si des textes ont été
+  ajoutés depuis.
+
+## 0.9.16 — 13/12/2026
+
+### Majeur
+- **Historique des messages gardé** après un redémarrage, une mise à jour ou
+  une coupure : un fichier chiffré par conversation (AES-256-GCM, lisible
+  seulement par cette Tab5), sur la microSD ou dans la mémoire de la Tab5.
+- **200 messages par conversation** (au lieu de 20) ; 50 affichés, le bouton
+  du haut en charge 50 de plus.
+- **Bouton METTRE À JOUR pour les packs de langue** déjà sur la carte ; un
+  pack plus ancien que le firmware est signalé.
+
+### Mineur
+- Jauges de mémoire redessinées seulement quand un pourcentage change.
+
+## 0.9.15 — 13/12/2026
+
+### Majeur
+- **Jauges de mémoire** dans Options › Diagnostic : Tab5 (RAM interne,
+  PSRAM, stockage interne) et microSD.
+
+### Mineur
+- Journal série : si un trace-route est revenu, et pourquoi il n'est pas
+  parti.
+
+## 0.9.14 — 13/12/2026
+
+### Majeur
+- **Trace-route** depuis la fiche d'un nœud : chaque saut par son nom, avec
+  son SNR.
+- **500 nœuds** gardés au lieu de 32, comme la liste de contacts de la radio
+  compagnon.
+- **Messages directs plus fiables** : jusqu'à 3 envois, le dernier en flood,
+  puis renvoi quand le contact est entendu.
+- **Recherche dans les Contacts** par nom ou début de clé.
+
+## 0.9.13 — 13/12/2026
+
+### Mineur
+- Correctif : retirer la microSD en marche figeait Options › Stockage. La
+  carte est maintenant vérifiée chaque seconde, lâchée quand elle part,
+  reprise quand elle revient.
+- Sauvegardes trouvées en une seule lecture du dossier.
+
+## 0.9.12 — 13/12/2026
+
+### Mineur
+- Correctif : la rotation de l'écran par le PPA est mise en pause pendant
+  que la caméra du lecteur QR filme (elle pouvait rester bloquée pour toute
+  la session).
+- Réponse de GitHub en anglais dans le journal, quelle que soit la langue.
+
+## 0.9.11 — 12/12/2026
+
+### Majeur
+- **Fonctionne sans microSD** : réglages, code PIN, clés API, mots de passe
+  Wi-Fi, packs de langue et courbe de batterie sont gardés dans la mémoire
+  interne de la Tab5 (3,9 Mo). Avec une carte, la carte reste la référence.
+
+## 0.9.10 — 12/12/2026
+
+### Mineur
+- Titres et cartes de Messages, Contacts, Options et Carte traduits par les
+  packs.
+- Correctif : plus d'écran cyan au redémarrage.
+
+## 0.9.9 — 12/12/2026
+
+### Majeur
+- **Interface en anglais américain** par défaut (clavier QWERTY, horloge
+  12 h).
+- **Packs de langue français et espagnol**, téléchargés depuis les Options
+  sur la microSD et appliqués au redémarrage suivant.
+
+### Mineur
+- ñ ¿ ¡ dans toutes les polices ; journal série en anglais.
+- Sauvegardes et journaux renommés `core5-backup-NNN.txt` et
+  `core5-log-NNN.txt` (les anciens noms sont toujours lus).
+
+## 0.9.8 — 12/12/2026
+
+### Majeur
+- **Ne pas déranger programmé** (22:00–07:00 par défaut).
+- **Fuseau horaire automatique** d'après la position.
+- **Courbe de batterie** sur 24 h, avec l'autonomie estimée.
+- **Code PIN** au démarrage et au déverrouillage (4 à 6 chiffres, gardé
+  sous forme d'empreinte).
+
+## 0.9.7 — 12/12/2026
+
+### Mineur
+- Correctif : clics au toucher perdus après une pause.
+- Correctif : un PPA bloqué est relancé de plus en plus rarement au lieu de
+  toutes les 15 s.
+
+## 0.9.6 — 12/12/2026
+
+### Majeur
+- **Clic au toucher** : un petit son sec, distinct des carillons (coupé par
+  défaut).
+
+## 0.9.5 — 12/12/2026
+
+### Majeur
+- **Pincer pour zoomer** sur la carte ; élan quand on lâche un glissement.
+
+### Mineur
+- Deux doigts ne pointent plus de position et n'ouvrent plus de fiche.
+
+## 0.9.4 — 12/12/2026
+
+### Majeur
+- **Une carte sans aucune clé** : OpenStreetMap sombre et clair.
+- **Position approximative sans clé** (FreeIPAPI).
+
+### Mineur
+- Journal série : pourquoi la position approximative n'est pas demandée.
+- Le PPA est repris après chaque transfert perdu.
+
+## 0.9.3 — 12/12/2026
+
+### Mineur
+- Correctif : la 0.9.2 ne démarrait pas (suivi mémoire par tâche d'ESP-IDF
+  retiré).
+
+## 0.9.2 — 12/12/2026
+
+### Majeur
+- **Carte plus fluide** : dessinée une fois par vue, case par case ; noms
+  masqués pendant un glissement.
+- **Position approximative** d'après l'adresse Internet quand il n'y a pas
+  de GPS.
+
+### Mineur
+- RAM interne rendue (connexions inactives fermées, piles des fils en
+  PSRAM).
+- La tâche de l'écran passe avant le travail de fond.
+- « GPS EN RECHERCHE » au lieu d'un « 0 SAT. » trompeur.
+
+## 0.9.1 — 12/12/2026
+
+### Majeur
+- Témoins dans la barre d'état : Ne pas déranger (cloche barrée) et Hors
+  ligne (nuage barré) à côté de l'heure.
+
+### Mineur
+- L'interface agrandie à 125 % de la 0.9.0 est retirée (trop crénelée).
+
+## 0.9.0 — 12/12/2026
+
+### Majeur
+- **Sons des notifications** par le haut-parleur de la Tab5 (message,
+  nouveau contact, nouvelle version).
+- **Vérification automatique des mises à jour** sur les Releases GitHub.
+- **Radar à positions réelles** sur l'Accueil : les 12 nœuds entendus le
+  plus récemment, à leur vrai cap et leur vraie distance.
+
+## Avant la 0.9.0
+
+Les bêtas 0.5 à 0.8.4 (décembre 2026) ont mené le firmware d'un essai d'écran
+avec des données simulées à un client MeshCore complet : Wi-Fi par l'ESP32-C6
+de la Tab5, lien avec le Unit C6L (contacts, canaux, rooms, répéteurs,
+capteurs), carte avec les nœuds MeshCore, QR codes, Options en tuiles (0.7.0)
+et options MeshCore (0.8.0). Le détail de chaque version est dans
+[docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).

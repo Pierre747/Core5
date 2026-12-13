@@ -1,3 +1,13 @@
 # Preserve the upstream OFL notice byte for byte, including its trailing space.
 # All other files retain Git's normal whitespace checks.
 assets/fonts/rajdhani/OFL.txt whitespace=-blank-at-eol
+
+# Preserve the original V3 font notices byte for byte.
+assets/fonts/d-din/FONTLOG.txt whitespace=-blank-at-eol
+assets/fonts/d-din/OFL.txt whitespace=-blank-at-eol
+assets/fonts/liberation/OFL.txt whitespace=-blank-at-eol
+
+# Preserve both upstream trailing spaces and trailing blank lines.
+assets/fonts/d-din/FONTLOG.txt whitespace=-blank-at-eol,-blank-at-eof
+assets/fonts/d-din/OFL.txt whitespace=-blank-at-eol,-blank-at-eof
+assets/fonts/liberation/OFL.txt whitespace=-blank-at-eol,-blank-at-eof

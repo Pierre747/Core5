@@ -1,0 +1,5 @@
+quirc 1.2 (QR code recognition), by Daniel Beer, ISC licence (LICENSE).
+Source: espressif/quirc 1.2.0~1 on the ESP component registry (wrapping
+https://github.com/dlbeer/quirc), files of quirc/lib unchanged.
+Used by src/app/meshcore_qr_reader.c (Tab5 camera scanner and its tests).
+Built with QUIRC_FLOAT_TYPE=float and QUIRC_USE_TGMATH, as Espressif does.

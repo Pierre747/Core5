@@ -60,13 +60,45 @@ int main(void)
         meshcore_typography_title(), meshcore_typography_section(),
         meshcore_typography_body(), meshcore_typography_navigation(1280),
         meshcore_typography_navigation(320),
+        meshcore_typography_hero(false),meshcore_typography_brand(),
+        meshcore_typography_mono(),meshcore_typography_terminal(),meshcore_typography_micro(),
+        meshcore_typography_value(false),
     };
     CHECK(meshcore_typography_navigation(640) == meshcore_typography_navigation(1280));
     CHECK(meshcore_typography_navigation(639) == meshcore_typography_navigation(320));
+    /* Names and typed text show emoji: the message field, contacts, node name. */
+    CHECK(meshcore_typography_navigation(1280)->fallback != NULL && meshcore_typography_mono()->fallback != NULL);
+    /* Every text font is followed by its Spanish letters (0.9.9); titles and
+     * values by nothing else. */
+    CHECK(meshcore_typography_title()->fallback != NULL && meshcore_typography_title()->fallback->fallback == NULL);
+    CHECK(meshcore_typography_value(false)->fallback != NULL && meshcore_typography_value(false)->fallback->fallback == NULL);
+    static const uint32_t spanish[] = {0xF1, 0xD1, 0xBF, 0xA1}; /* ñ Ñ ¿ ¡ */
+    for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f)
+        for(size_t k = 0; k < sizeof(spanish) / sizeof(spanish[0]); ++k) {
+            lv_font_glyph_dsc_t g;
+            CHECK(lv_font_get_glyph_dsc(fonts[f], &g, spanish[k], 0) && g.box_w > 0 && g.box_h > 0 && g.adv_w > 0);
+            CHECK(g.resolved_font != NULL && g.resolved_font != fonts[f]); /* from the supplement */
+        }
     static const char french[] =
         " §«°±·»ÀÁÂÄÆÇÈÉÊËÍÎÏÓÔÖÙÚÛÜàáâäæçèéêëíîïóôöùúûüÿŒœŸ–—‘’“”•…€−";
     for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f) {
-        CHECK(fonts[f] != NULL && fonts[f]->static_bitmap && fonts[f]->fallback == NULL);
+        CHECK(fonts[f] != NULL && fonts[f]->static_bitmap);
+        /* Text glyphs all come from the font itself (check_glyph), then its
+         * Spanish letters (0.9.9); the only other fallback allowed is the
+         * colour emoji, and nothing after it: 24 px for body text and large
+         * menus, 16 px for monospaced text and compact menus. Titles and
+         * figures have none. */
+        CHECK(fonts[f]->fallback != NULL);
+        const lv_font_t * after = fonts[f]->fallback->fallback;
+        if(after != NULL) {
+            lv_font_glyph_dsc_t emoji;
+            bool large = fonts[f] == meshcore_typography_body() || fonts[f] == meshcore_typography_navigation(1280);
+            bool small = fonts[f] == meshcore_typography_navigation(320) || fonts[f] == meshcore_typography_mono() ||
+                         fonts[f] == meshcore_typography_terminal() || fonts[f] == meshcore_typography_micro();
+            CHECK((large || small) && after->fallback == NULL);
+            CHECK(lv_font_get_glyph_dsc(fonts[f], &emoji, 0x1F600, 0) && emoji.resolved_font == after);
+            CHECK(emoji.box_w == (large ? 24 : 16) && emoji.box_h == emoji.box_w);
+        }
         for(uint32_t codepoint = 0x20; codepoint <= 0x7E; ++codepoint) check_glyph(fonts[f], codepoint);
         size_t offset = 0;
         while(offset < strlen(french)) check_glyph(fonts[f], next_codepoint(french, strlen(french), &offset));
@@ -80,6 +112,6 @@ int main(void)
         }
     }
     lv_deinit();
-    puts("Typography: every subset glyph, no fallback/placeholder, bitmaps and French samples passed");
+    puts("Typography: every subset glyph, no placeholder, emoji fallback for names and typed text, bitmaps and French samples passed");
     return EXIT_SUCCESS;
 }

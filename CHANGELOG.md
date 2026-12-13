@@ -1,0 +1,241 @@
+# Changelog
+
+[Français](CHANGELOG.fr.md) · **English**
+
+Every CORE5 version for the M5Stack Tab5, newest first. **Major** lists what
+a user notices; **Minor** lists small changes, fixes and what only shows in
+the serial log. Versions up to 0.9.19 were beta packages shared for testing;
+the first public GitHub Release is 0.9.20.
+
+Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
+detailed technical notes (in French) are in
+[docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
+
+## 0.9.20 — 2026-12-13
+
+First public GitHub Release.
+
+### Major
+- **Update without a computer**: Options › Update and about › **INSTALL**
+  (then CONFIRM) downloads the new version over Wi-Fi, checks its RSA-3072
+  signature and restarts on it. A bar shows the progress; a version not
+  signed with the CORE5 key, damaged or from elsewhere is refused and nothing
+  changes.
+- **Automatic return**: a new version starts “on trial”; if it does not
+  reach the screens, the Tab5 goes back to the previous one at the next
+  start. It is kept after 30 s without trouble.
+- **Flash once over USB, with the complete image**: the Tab5's memory moves
+  to two 6 MB places for the program. Settings, keys and history stay (the
+  storage area does not move).
+
+### Minor
+- At start, the serial log says which place runs, whether the version is on
+  trial and whether a version was refused; the installation is logged by
+  quarters.
+- The release package holds `ota_data_initial.bin` (in `flash_args`) and
+  `signer.fish`, which signs the program before flashing and publishing. No
+  eFuse is touched.
+- Update: SEARCH is greyed out during an installation; the file's link must
+  be exactly the one of the `Pierre747/Core5` Release (6 MB at most).
+- Start-up screen: a long detail stays on one line, every step the same
+  height.
+- Documentation: a short README with an animated banner and tour, the full
+  documentation in `DOCUMENTATION.md` and `DOCUMENTATION.fr.md`, and a site
+  for it (light and dark themes, English and French), published by GitHub
+  Pages from `main`.
+
+## 0.9.19 — 2026-12-13
+
+### Major
+- **Start-up screen**: the CORE5 mark, the version and one line per step of
+  the start (screen, storage, speaker, keys, Wi-Fi module, screens, message
+  history, GPS, LoRa radio), green when done, amber when the Tab5 goes on
+  without it. The screen lights up about 2 s earlier than before.
+- **Options › Storage and backups › Content**: what CORE5 keeps on the
+  microSD (or in the Tab5 memory), by kind, with the free space. EMPTY (map
+  cache), ERASE (logs) and KEEP THE LATEST (backups), each behind CONFIRM.
+  Measured in the background: the screen never freezes.
+- **Fix: old messages no longer count as new at start-up.** Messages brought
+  back from the history come back read: no badge, no banner, no chime.
+
+### Minor
+- Fix: EMPTY THE CACHE on the map now also empties the OpenStreetMap tiles
+  and keeps the Geoapify daily quota count.
+- Serial log: checks at start that display underruns can reach the log;
+  notes each page opened and every frame longer than 250 ms (survey of a
+  short cyan flash).
+- Language packs: 43 new texts in French and Spanish.
+
+## 0.9.18 — 2026-12-13
+
+### Major
+- The pink unread badge is on all three Messages cards: CHANNELS, DM and
+  ROOMS.
+
+### Minor
+- Serial log: says when a channel's messages come back from the history.
+
+## 0.9.17 — 2026-12-13
+
+### Major
+- The DM card counts conversations, like CHANNELS and ROOMS; unread direct
+  messages show in a pink badge beside the count.
+
+### Minor
+- Serial log: what the history keeps just before a restart.
+- A language pack is reported as outdated only when texts were added since.
+
+## 0.9.16 — 2026-12-13
+
+### Major
+- **Message history kept** across restarts, updates and power cuts: one
+  encrypted file per conversation (AES-256-GCM, readable only by this Tab5),
+  on the microSD or in the Tab5 memory.
+- **200 messages per conversation** (was 20); 50 shown, EARLIER MESSAGES
+  loads 50 more.
+- **UPDATE button for language packs** already on the card; a pack older
+  than the firmware is reported.
+
+### Minor
+- Memory gauges redrawn only when a percentage changes.
+
+## 0.9.15 — 2026-12-13
+
+### Major
+- **Memory gauges** in Options › Diagnostics: Tab5 (internal RAM, PSRAM,
+  internal storage) and microSD.
+
+### Minor
+- Serial log: whether a trace-route came back, and why one was not sent.
+
+## 0.9.14 — 2026-12-13
+
+### Major
+- **Trace-route** from a node's sheet: each hop by name with its SNR.
+- **500 nodes** kept instead of 32, like the companion radio's contact list.
+- **More reliable direct messages**: up to 3 sends, the last one by flood,
+  then sent again when the contact is heard.
+- **Search in Contacts** by name or start of key.
+
+## 0.9.13 — 2026-12-13
+
+### Minor
+- Fix: removing the microSD while running froze Options › Storage. The card
+  is now checked every second, released when it goes and taken back when it
+  returns.
+- Backups found with one reading of the folder.
+
+## 0.9.12 — 2026-12-13
+
+### Minor
+- Fix: the screen's PPA rotation is paused while the QR scanner's camera
+  streams (it could stall for the rest of the session).
+- GitHub's answer logged in English whatever the interface language.
+
+## 0.9.11 — 2026-12-12
+
+### Major
+- **Works without a microSD**: settings, PIN, API keys, Wi-Fi passwords,
+  language packs and battery curve are kept in the Tab5's internal storage
+  (3.9 MB). With a card, the card stays the reference.
+
+## 0.9.10 — 2026-12-12
+
+### Minor
+- Page titles and cards of Messages, Contacts, Options and Map translated by
+  the packs.
+- Fix: no cyan screen when restarting.
+
+## 0.9.9 — 2026-12-12
+
+### Major
+- **Interface in US English** by default (QWERTY keyboard, 12-hour clock).
+- **French and Spanish language packs**, downloaded from Options to the
+  microSD and applied at the next restart.
+
+### Minor
+- ñ ¿ ¡ in every font; serial log in English.
+- Backups and logs renamed `core5-backup-NNN.txt` and `core5-log-NNN.txt`
+  (older names still read).
+
+## 0.9.8 — 2026-12-12
+
+### Major
+- **Scheduled Do not disturb** (22:00–07:00 by default).
+- **Automatic time zone** from the position.
+- **Battery curve** over 24 h with the estimated remaining time.
+- **PIN code** at start-up and when unlocking (4 to 6 digits, stored hashed).
+
+## 0.9.7 — 2026-12-12
+
+### Minor
+- Fix: missed touch clicks after a pause.
+- Fix: a stuck PPA is retried less and less often instead of every 15 s.
+
+## 0.9.6 — 2026-12-12
+
+### Major
+- **Touch click**: a short dry sound, distinct from the chimes (off by
+  default).
+
+## 0.9.5 — 2026-12-12
+
+### Major
+- **Pinch to zoom** on the map; momentum when a drag is released.
+
+### Minor
+- Two fingers no longer point at a position or open a sheet.
+
+## 0.9.4 — 2026-12-12
+
+### Major
+- **A map without any key**: OpenStreetMap dark and light.
+- **Approximate position without a key** (FreeIPAPI).
+
+### Minor
+- Serial log: why the approximate position is not asked.
+- The PPA is retried after each lost transfer.
+
+## 0.9.3 — 2026-12-12
+
+### Minor
+- Fix: 0.9.2 did not start (ESP-IDF per-task memory tracking removed).
+
+## 0.9.2 — 2026-12-12
+
+### Major
+- **Smoother map**: drawn once per view, tile by tile; names hidden while
+  dragging.
+- **Approximate position** from the Internet address when there is no GPS.
+
+### Minor
+- Internal RAM given back (idle connections closed, thread stacks in PSRAM).
+- The screen task runs above the background work.
+- "GPS SEARCHING" instead of a misleading "0 SAT.".
+
+## 0.9.1 — 2026-12-12
+
+### Major
+- Status bar icons: Do not disturb (crossed bell) and Offline (crossed
+  cloud) beside the clock.
+
+### Minor
+- The 125 % enlarged interface of 0.9.0 is removed (too jagged).
+
+## 0.9.0 — 2026-12-12
+
+### Major
+- **Notification sounds** through the Tab5's speaker (message, new contact,
+  new version).
+- **Automatic update check** against GitHub Releases.
+- **Radar with real positions** on Home: the 12 nodes heard most recently at
+  their true bearing and distance.
+
+## Before 0.9.0
+
+Beta builds 0.5 to 0.8.4 (December 2026) brought the firmware from a screen
+test with simulated data to a full MeshCore client: Wi-Fi through the Tab5's
+ESP32-C6, the Unit C6L companion link (contacts, channels, rooms, repeaters,
+sensors), the map with MeshCore nodes, QR codes, the Options redesign in tiles
+(0.7.0) and the MeshCore options (0.8.0). See
+[docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md) (French) for every version.

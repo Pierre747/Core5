@@ -1,0 +1,64 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/hero-fr-light.svg">
+    <img src="docs/readme/hero-fr-dark.svg" alt="CORE5, terminal MeshCore pour la M5Stack Tab5" width="900">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Pierre747/Core5/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.9.20%20b%C3%AAta-a855f7?style=for-the-badge"></a>
+  <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
+  <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-e0457b?style=for-the-badge"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <b>Français</b></p>
+
+**CORE5 fait d'une M5Stack Tab5 une messagerie hors réseau.** Branche-lui une
+radio LoRa M5Stack Unit C6L, et tu parles à tout le maillage MeshCore depuis
+un écran tactile de 5 pouces : sans téléphone, sans Internet, sans
+application.
+
+- 💬 **Parler** : canaux, messages directs avec accusés de réception, rooms.
+- 🗺️ **Voir** : les nœuds autour de toi sur une carte et un radar, un trace-route saut par saut.
+- 🔋 **Vivre avec** : historique gardé, Wi-Fi, GPS, code PIN, en français, anglais ou espagnol.
+
+<p align="center">
+  <img src="docs/readme/tour-fr.gif" alt="CORE5 qui démarre, puis l'Accueil, les Messages, les Contacts et les Options" width="800">
+</p>
+
+## ⚡ Démarrer en 3 étapes
+
+| | |
+|:---:|---|
+| **1** | **Prépare le Unit C6L** avec son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mets-le en mode **Grove**, branche-le sur le port Grove de la Tab5. |
+| **2** | **Télécharge CORE5** depuis les [Releases](https://github.com/Pierre747/Core5/releases) et décompresse-le. |
+| **3** | **Flashe-le**, Tab5 branchée en USB : `esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args`. C'est fini ! Les versions suivantes s'installent depuis la Tab5 : Options › Mise à jour › **INSTALLER**. |
+
+<p align="center">
+  <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-fr.svg" alt="Télécharger CORE5" width="440"></a>
+</p>
+
+> [!TIP]
+> Rien ne touche aux eFuses de la Tab5 : tu peux toujours revenir au firmware
+> d'usine. La [documentation](DOCUMENTATION.fr.md#installer-et-mettre-à-jour)
+> explique comment en garder une copie avant.
+
+## 📚 Envie de tous les détails ?
+
+Chaque écran, les Options, tes données, le dépannage et la compilation : tout
+est dans la documentation, en français et en anglais, avec un thème clair et
+un thème sombre.
+
+<p align="center">
+  <a href="https://pierre747.github.io/Core5/documentation/fr/"><img src="docs/readme/button-docs-fr.svg" alt="Lire la documentation" width="440"></a>
+</p>
+
+<p align="center"><sub>Aussi lisible <a href="DOCUMENTATION.fr.md">sur GitHub</a> · Les nouveautés : <a href="CHANGELOG.fr.md">journal des versions</a></sub></p>
+
+## ❤️ Crédits
+
+- 📡 [MeshCore](https://github.com/meshcore-dev/MeshCore), le maillage LoRa ouvert avec lequel CORE5 dialogue.
+- 🎨 [LVGL](https://lvgl.io) pour l'interface, [ESP-IDF](https://github.com/espressif/esp-idf) pour la Tab5.
+- 📄 CORE5 : [licence MIT](LICENSE) ; les polices et les autres composants gardent la leur ([détails](THIRD_PARTY_NOTICES.md)).
+
+<sub>Projet communautaire indépendant, non affilié à MeshCore, M5Stack ni Espressif.</sub>

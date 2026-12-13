@@ -68,6 +68,43 @@ Les options FFmpeg, libpng, libjpeg-turbo, FreeType et le moteur SDL additionnel
 ne sont pas activées dans la construction vérifiée. Les activer exige de revoir
 les dépendances et obligations correspondant à la version réellement distribuée.
 
+## Firmware Tab5 (`firmware/`)
+
+- **Initialisation de la carte M5Stack Tab5** (`firmware/main/tab5_board.c`) :
+  adaptée du BSP `espressif/m5stack_tab5` d’Espressif
+  ([esp-bsp](https://github.com/espressif/esp-bsp/tree/master/bsp/m5stack_tab5),
+  fichiers `bsp_display.c`, `bsp_feature_en.c`, `bsp_i2c.c`, `bsp_storage.c`),
+  Apache-2.0, copyright Espressif Systems (Shanghai) CO LTD. Les séquences
+  d’initialisation des trois écrans (`firmware/main/tab5_init_*.h`) en sont
+  copiées sans changement, avec leur en-tête SPDX d’origine.
+- **Commande du 5 V du M5-Bus** (extenseur 0x43, broche P2) : relevée dans
+  [M5Tab5-UserDemo](https://github.com/m5stack/M5Tab5-UserDemo) de M5Stack
+  (`bsp_set_ext_5v_en`), dont le fichier porte l’en-tête Apache-2.0
+  d’Espressif. Seule la broche est reprise, pas le code.
+- **Pilotes téléchargés à la compilation** par le gestionnaire de composants
+  d’ESP-IDF, non copiés dans le dépôt (`firmware/main/idf_component.yml`) :
+  `esp_lcd_ili9881c`, `esp_lcd_st7123`, `esp_lcd_touch_gt911`,
+  `esp_lcd_touch_st7123`, `esp_io_expander_pi4ioe5v6408` et leurs dépendances
+  (`esp_lcd_touch`, `esp_io_expander`, `cmake_utilities`), Apache-2.0,
+  Espressif.
+- **Caméra avant (SC202CS, MIPI-CSI)** (`firmware/main/tab5_camera.c`) :
+  composants Espressif téléchargés à la compilation, non copiés dans le dépôt :
+  `esp_video` 2.6.0, `esp_cam_sensor` 2.7.0, `esp_ipa` 2.5.0,
+  `esp_sccb_intf` 1.1.0, Apache-2.0, Espressif. Le composant
+  `firmware/components/esp_hal_cam` est une cale vide (une ligne CMake) qui
+  remplace le nom attendu par `esp_cam_sensor` sous ESP-IDF 5.5. La broche de
+  reset de la caméra (extenseur 0x43, P6) et l'horloge 24 MHz sur GPIO36 sont
+  relevées dans le BSP `m5stack_tab5` et M5Tab5-UserDemo ; seules les broches
+  sont reprises. `firmware/camera/sc202cs_core5.json` est le réglage IPA
+  SC202CS d'`esp_cam_sensor` (`sensors/sc202cs/cfg/sc202cs_default.json`,
+  Apache-2.0, Espressif) avec une matrice de couleur neutre, pour les P4
+  d'avant la révision 3.
+- **Préréglages radio MeshCore** (`src/app/meshcore_radio_presets.c`) :
+  valeurs publiées par l'API de l'application MeshCore
+  (<https://api.meshcore.nz/api/v1/config>), recopiées comme données.
+- **ESP-IDF** lui-même : Apache-2.0, avec composants sous d’autres licences ;
+  il n’est pas inclus dans le dépôt.
+
 ## SDL et bibliothèques système
 
 SDL2 est une dépendance de construction/exécution, sans copie de sa bibliothèque
@@ -124,3 +161,31 @@ n’est ajoutée au contenu public prévu. Cette liste n’est pas une déclarat
 chaque port matériel, exemple ou dépendance optionnelle est sous MIT. Préserver
 l’arborescence et ses en-têtes ; réexaminer les obligations à chaque ajout de
 dépendance, activation d’option ou préparation d’un paquet binaire.
+
+## Vector Dots V3 font additions
+
+- D-DIN Bold, Copyright (C) 2017 Datto Inc., SIL Open Font License 1.1.
+  Source: <https://github.com/amcchord/datto-d-din>, revision
+  `e199c8441e758d6e492cd01ef52c3c67ba4bae26`.
+  TTF, OFL, FONTLOG and source record: `assets/fonts/d-din/`.
+- Liberation Mono Regular and Liberation Sans Bold 2.1.5,
+  Copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc.,
+  SIL Open Font License 1.1. Source: <https://github.com/liberationfonts/liberation-fonts>.
+  TTF and complete license: `assets/fonts/liberation/`.
+  U+2212 in the generated D-DIN resources also comes from Liberation Sans Bold.
+
+Generated resources have distinct MeshCore names and retain their font copyrights.
+See `assets/fonts/README.md` for browser font inspection and substitution details.
+
+## Emoji and QR code additions (0.6.0)
+
+- **Noto Emoji** (2D colour PNG, 72 px), Copyright Google LLC, Apache License 2.0.
+  Source: <https://github.com/googlefonts/noto-emoji>, revision
+  `99701e07d3d1fe1bdbcdb14964547f0fd592966f`. The 172 PNGs used are in
+  `assets/emoji/png72/` with the licence in `assets/emoji/LICENSE-NOTO.txt`.
+  `tools/emoji/generate.py` resizes them to 24 and 36 px and writes
+  `src/ui/emoji/meshcore_emoji_data.c` (generated, same licence for the images).
+- **quirc** 1.2, Copyright (C) 2010-2012 Daniel Beer, ISC licence.
+  Source: <https://github.com/dlbeer/quirc>, through the `espressif/quirc`
+  1.2.0~1 component. Library files are copied unchanged into
+  `third_party/quirc/` with `LICENSE` and `README.CORE5`.

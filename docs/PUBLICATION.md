@@ -4,7 +4,7 @@
 
 Le propriétaire a validé la publication du code original sous MIT avec le
 copyright **2026 MeshCore T5 contributors**, la conservation de l’historique
-existant et la destination **https://github.com/Pierre747/MeshCore-T5**, branche
+existant et la destination **https://github.com/Pierre747/Core5**, branche
 **main**. L’identité du nouveau commit utilise le compte GitHub du propriétaire
 et son adresse `noreply`, sans publier d’adresse personnelle.
 
