@@ -11,6 +11,10 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_SPEED_200M=y
+# 0.9.24: the program runs from PSRAM (copied there at start). A flash write
+# (update, Tab5 memory) then no longer suspends the external-memory cache, so
+# the screen keeps getting its image: no blue/cyan flash during INSTALL.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096

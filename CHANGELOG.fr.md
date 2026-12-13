@@ -11,12 +11,99 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## À venir
+## 0.9.25 — 14/12/2026
+
+Une version de test : la première mise à jour téléchargée par la 0.9.24,
+dont le programme tourne depuis la PSRAM.
+
+### Mineur
+- Vérifie sur la Tab5 si les éclairs bleu-cyan pendant INSTALLER ont
+  disparu.
+- Journal série au démarrage : où tourne le programme (`program in the
+  PSRAM: flash writes keep the cache on`).
+
+## 0.9.24 — 13/12/2026
+
+### Majeur
+- **Plus d'éclairs bleu-cyan pendant une écriture en flash** (la mise à jour
+  surtout) : le programme tourne maintenant depuis la PSRAM, et une écriture
+  en flash ne coupe plus l'écran de son image. À confirmer sur la Tab5 à
+  partir de la prochaine mise à jour (0.9.24 → suivante) : un téléchargement
+  exécute le code de la version déjà installée.
+- **EFFACER LES JOURNAUX ENVOYÉS** (Options › Diagnostic, après ENVOYER PAR
+  USB, avec CONFIRMER) : retire de la microSD exactement les fichiers
+  envoyés ; un fichier réécrit depuis reste.
+
+### Mineur
+- ENVOYER PAR USB envoie l'image du lecteur QR (`qr_vue.bmp`) intacte
+  (base64) ; elle arrivait abîmée en 0.9.22 et 0.9.23.
+- `core5_log.py --sd` n'enregistre pas une seconde fois un fichier déjà reçu
+  (`~/core5-logs/received.txt`) et dit lesquels il a passés.
+- La page de signalement laisse les images hors du rapport.
+- Journal série : le redémarrage après une mise à jour ne dit plus
+  « (language) ».
+- 4 textes traduits (français, espagnol).
+
+## 0.9.23 — 13/12/2026
+
+### Mineur
+- Pendant une mise à jour (téléchargement, vérification de la signature,
+  jusqu'au redémarrage), l'écran reste allumé : ni écran de veille, ni mise
+  en veille, ni verrouillage. Ensuite, les délais repartent de la fin.
+- Les corrections de la 0.9.22 pour INSTALLER (barre, plus d'éclair cyan)
+  agissent à partir du téléchargement de cette version : un téléchargement
+  exécute le code de la version déjà installée.
+
+## 0.9.22 — 13/12/2026
+
+Les corrections après la première mise à jour par le Wi-Fi, et une façon plus
+simple de signaler un problème.
+
+### Majeur
+- **Page de signalement** : [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+  enregistre le journal de la Tab5 par USB dans Chrome, Edge ou Opera, ne
+  garde que la version, les avertissements, les erreurs et le rapport de
+  plantage, masque noms, adresses et clés, et te laisse télécharger le
+  rapport ou ouvrir un ticket GitHub prérempli. Rien ne sort du navigateur
+  tout seul.
+- **Journaux de la microSD par USB** : Options › Diagnostic › ENVOYER PAR
+  USB, lus par la page de signalement ou par `python3 core5_log.py --sd`,
+  sans retirer la carte.
+- **Barre de progression** de la mise à jour dans Options › Mise à jour et à
+  propos.
+
+### Mineur
+- INSTALLER : l'écran ne clignote plus en cyan à chaque pourcent
+  (téléchargement et rafraîchissement de l'écran se relaient ; moins de
+  rafraîchissements). À confirmer sur d'autres Tab5.
+- Le texte du téléchargement avance tous les 5 %, la barre à chaque pourcent.
+- 4 textes traduits (français, espagnol).
+
+## 0.9.21 — 13/12/2026
+
+La première version qui s'installe par le Wi-Fi, depuis la 0.9.20.
+
+### Majeur
+- **Effacement d'urgence** : Options › Écran et verrouillage › MAINTENIR
+  POUR TOUT EFFACER, puis EFFACER. Retire tous les contacts et répéteurs du
+  Unit C6L, puis l'historique des messages, les positions entendues, les mots
+  de passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le
+  cache de carte (microSD et mémoire de la Tab5), puis redémarre. Réglages,
+  code PIN, packs de langue et cartes permanentes restent.
+- **Assistant de mise en route** au tout premier démarrage : langue, nom du
+  nœud, préréglage radio de la région, code PIN facultatif ; chaque étape
+  peut être passée. Les réglages d'une version précédente comptent comme
+  faits : il ne s'affiche pas lors d'une mise à jour.
 
 ### Mineur
 - Documentation et README : CORE5 ne fonctionne pour l'instant qu'avec le
   M5Stack Unit C6L sur le port Grove (pas de compagnon MeshCore en Bluetooth
   ni en USB).
+- Le nettoyage des contacts inactifs passe les nœuds que la radio ne garde
+  pas au lieu de s'arrêter.
+- Site de documentation : actions GitHub sur Node.js 24 (checkout v5,
+  upload-pages-artifact v5).
+- 30 textes traduits (français, espagnol).
 
 ## 0.9.20 — 13/12/2026
 

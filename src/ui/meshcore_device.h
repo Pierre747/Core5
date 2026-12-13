@@ -106,6 +106,11 @@ bool meshcore_device_install_start(const char *url, uint32_t size);
 /* IDLE without hooks. */
 meshcore_install_progress_t meshcore_device_install_progress(void);
 void meshcore_device_set_restart_hook(void (*hook)(void));
+/* Emergency wipe (0.9.21): the platform stops writing the message history
+ * and returns another storage root to wipe too (the Tab5's internal storage
+ * while the microSD is in use), or NULL. Called once, just before. */
+void meshcore_device_set_wipe_hook(const char *(*prepare)(void));
+const char *meshcore_device_wipe_prepare(void); /* NULL without a hook */
 bool meshcore_device_can_restart(void);
 /* Settings already saved: calls the hook; false without one. */
 bool meshcore_device_restart(void); /* "" none */

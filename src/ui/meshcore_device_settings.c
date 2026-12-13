@@ -2,6 +2,7 @@
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
 #include "app/meshcore_backup.h"
+#include "app/meshcore_log_export.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_trace.h"
@@ -15,6 +16,7 @@
 #include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
+#include "meshcore_wipe_sheet.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -35,6 +37,9 @@ static void *auto_notice_context;
  * thread outlives the screens like the update check's. */
 static meshcore_lang_download_t lang_download;
 static bool lang_download_ready;
+/* 0.9.22: the logs sent over USB, one export at a time for the program. */
+static meshcore_log_export_t log_export;
+static bool log_export_ready;
 #define TICK_MS 300U
 
 typedef enum { DISPLAY, BLUETOOTH, TOOLS, UPDATE } kind_t;
@@ -60,6 +65,7 @@ typedef struct {
     char lang_message[160];
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
+    lv_obj_t *wipe, *wipe_note; /* 0.9.21: emergency wipe, a long press */
     int pin_step, pin_goal;
     char pin_first[MESHCORE_PIN_MAX + 1];
     /* Bluetooth */
@@ -70,6 +76,9 @@ typedef struct {
     char bt_seen[512]; /* what the lists show, to rebuild only on a change */
     /* tools */
     lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status, *card_recover, *card_status;
+    lv_obj_t *logs_usb, *logs_erase; /* 0.9.24: ERASE THE SENT LOGS, after a send */
+    bool logs_sending;
+    uint32_t logs_erase_at;
     char card_note[96]; /* the last RÉCUPÉRER, shown under the summary */
     uint32_t reset_at, restore_at;
     /* What needs the microSD or a heap walk is read when the section comes
@@ -82,7 +91,8 @@ typedef struct {
     lv_obj_t *check, *update_status, *auto_check, *beta;
     /* 0.9.20: installing over Wi-Fi. offer: the newer release found, with
      * an image the Tab5 may install; installing: a download under way. */
-    lv_obj_t *install, *install_status;
+    lv_obj_t *install, *install_status, *install_bar; /* 0.9.22: a bar that fills */
+    int install_pct, install_text_pct;                /* shown now; -1 none */
     meshcore_release_t offer;
     bool offered, installing, install_done, restart_pending;
     uint32_t install_at, restart_at;
@@ -90,7 +100,7 @@ typedef struct {
     bool auto_run; /* the check under way is the automatic one */
     /* Its sections, which Options may move to other pages (0.7.0): the
      * holder is in view when one of them is. */
-    lv_obj_t *sections[8];
+    lv_obj_t *sections[10];
 } holder_t;
 
 static void show(lv_obj_t *o, bool visible)
@@ -478,6 +488,19 @@ static void pin_switched(lv_event_t *e)
 
 static void pin_change_clicked(lv_event_t *e) { pin_open(lv_event_get_user_data(e), PIN_GOAL_CHANGE); }
 
+/* ---- Effacement d'urgence (0.9.21): a long press, then the sheet ------------------------ */
+
+static void wipe_pressed(lv_event_t *e)
+{
+    holder_t *h = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
+        if (meshcore_wipe_sheet_open(h->compact) == NULL)
+            meshcore_notice("wipe", "the sheet could not open");
+    } else if (meshcore_wipe_sheet_current() == NULL) { /* a short touch: say how */
+        meshcore_form_set(h->wipe_note, _("Hold the button for a moment to erase everything."));
+    }
+}
+
 static void display_clicked(lv_event_t *e)
 {
     holder_t *h = lv_event_get_user_data(e);
@@ -631,6 +654,18 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->pin_change = meshcore_form_button(sec, _("CHANGE THE CODE"), false, c, pin_change_clicked, h)) == NULL ||
         (h->pin_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
         return fail(h, "Sleep");
+    /* Effacement d'urgence (0.9.21) */
+    if ((sec = meshcore_form_section(h->holder, _("Emergency wipe"), c)) == NULL ||
+        (h->wipe = meshcore_form_button(sec, _("HOLD TO ERASE EVERYTHING"), false, c, wipe_pressed, h)) == NULL ||
+        lv_obj_add_event_cb(h->wipe, wipe_pressed, LV_EVENT_LONG_PRESSED, h) == NULL ||
+        (h->wipe_note = meshcore_form_text(sec,
+                                           _("Messages, contacts of the Unit C6L, positions heard, Wi-Fi passwords, map keys, backups, "
+                                             "logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."),
+                                           true, 0x81758E, true, c)) == NULL)
+        return fail(h, "Emergency wipe");
+    lv_obj_set_style_border_color(h->wipe, lv_color_hex(0xFF5A6E), 0);
+    lv_obj_set_style_bg_color(h->wipe, lv_color_hex(0x3A0E18), 0);
+    lv_obj_set_style_bg_color(h->wipe, lv_color_hex(0x8A1E33), LV_STATE_PRESSED);
     h->hour = 12;
     if ((h->timer = lv_timer_create(display_tick, TICK_MS, h)) == NULL)
         return fail(h, "Display");
@@ -874,6 +909,28 @@ static void refresh_tools(holder_t *h)
     lv_obj_set_state(h->export_backup, LV_STATE_DISABLED, !h->card);
     /* Logs are for a computer: on the card only (0.9.11), core5_log.py reads them over USB anyway. */
     lv_obj_set_state(h->logs, LV_STATE_DISABLED, !h->card || meshcore_device_storage_internal());
+    /* 0.9.22: the files of core5/logs over USB, for core5_log.py --sd. */
+    if (h->logs_sending) {
+        int files = 0;
+        if (meshcore_log_export_state(&log_export, &files) == MESHCORE_LOG_EXPORT_DONE) {
+            h->logs_sending = false;
+            char line[200];
+            if (files > 0)
+                snprintf(line, sizeof(line), _("%d log file(s) sent over USB."), files);
+            else
+                snprintf(line, sizeof(line), "%s", _("No log to send: WRITE THE LOGS first."));
+            meshcore_form_set(h->logs_status, line);
+            meshcore_notice("options", "logs sent over USB: %d file(s)", files);
+        }
+    }
+    lv_obj_set_state(h->logs_usb, LV_STATE_DISABLED, !h->card || meshcore_device_storage_internal() || h->logs_sending);
+    /* 0.9.24: once the computer has them, the files sent can go (CONFIRM). */
+    bool erasing = meshcore_form_armed(h->logs_erase_at, CONFIRM_MS);
+    if (!erasing)
+        h->logs_erase_at = 0;
+    bool sent = !h->logs_sending && log_export_ready && meshcore_log_export_sent_count(&log_export) > 0;
+    meshcore_form_set_button(h->logs_erase, erasing ? _("CONFIRM") : _("ERASE THE SENT LOGS"));
+    lv_obj_set_hidden(lv_obj_get_parent(h->logs_erase), !sent);
     lv_obj_set_state(h->restore, LV_STATE_DISABLED, !h->card || !h->backup_any);
     refresh_card_secrets(h);
 }
@@ -987,6 +1044,28 @@ static void tools_clicked(lv_event_t *e)
         backup_now(h);
     } else if (t == h->logs) {
         logs_now(h);
+    } else if (t == h->logs_usb) {
+        if (!log_export_ready)
+            log_export_ready = meshcore_log_export_init(&log_export);
+        if (log_export_ready && meshcore_log_export_start(&log_export, meshcore_device_storage(), stdout)) {
+            h->logs_sending = true;
+            meshcore_form_set(h->logs_status, _("Sending the logs over USB… On the computer: python3 core5_log.py --sd"));
+        }
+    } else if (t == h->logs_erase) {
+        if (!meshcore_form_armed(h->logs_erase_at, CONFIRM_MS)) {
+            h->logs_erase_at = meshcore_form_arm();
+            meshcore_form_set(h->logs_status, _("Check that the computer received them (core5_log.py says how many), then CONFIRM."));
+        } else {
+            h->logs_erase_at = 0;
+            int n = meshcore_log_export_erase_sent(&log_export);
+            char line[200];
+            if (n >= 0)
+                snprintf(line, sizeof(line), _("%d sent file(s) erased from the microSD."), n);
+            else
+                snprintf(line, sizeof(line), "%s", _("Erase failed: try again."));
+            meshcore_form_set(h->logs_status, line);
+            meshcore_notice("options", "sent logs erased: %d file(s)", n);
+        }
     } else if (t == h->card_recover) {
         meshcore_card_secrets_t c;
         snprintf(h->card_note, sizeof(h->card_note), "%s",
@@ -1031,6 +1110,9 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->logs = meshcore_form_button(row, _("WRITE THE LOGS"), true, c, tools_clicked, h)) == NULL ||
+        (h->logs_usb = meshcore_form_button(row, _("SEND OVER USB"), false, c, tools_clicked, h)) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->logs_erase = meshcore_form_button(row, _("ERASE THE SENT LOGS"), false, c, tools_clicked, h)) == NULL ||
         (h->logs_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
         (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
         return fail(h, "Logs");
@@ -1209,13 +1291,28 @@ static void refresh_install(holder_t *h)
     if (h->installing) {
         meshcore_install_progress_t p = meshcore_device_install_progress();
         if (p.state == MESHCORE_INSTALL_DOWNLOADING || p.state == MESHCORE_INSTALL_IDLE) {
-            char done[24], total[24];
-            megabytes(p.done, done, sizeof(done));
-            megabytes(p.total ? p.total : h->offer.image_size, total, sizeof(total));
             uint32_t all = p.total ? p.total : h->offer.image_size;
+            int pct = all ? (int)((uint64_t)(p.done < all ? p.done : all) * 100U / all) : 0;
+            /* 0.9.22: the bar moves by the percent; the long text only every
+             * 5 % (each redraw of it is a wide area: fewer is smoother). */
+            if (pct != h->install_pct) {
+                h->install_pct = pct;
+                lv_bar_set_value(h->install_bar, pct, LV_ANIM_OFF);
+            }
+            int text_pct = pct / 5 * 5;
+            if (text_pct == h->install_text_pct)
+                goto buttons;
+            h->install_text_pct = text_pct;
+            char done[24], total[24];
+            megabytes((uint32_t)((uint64_t)all * (uint32_t)text_pct / 100U), done, sizeof(done));
+            megabytes(all, total, sizeof(total));
             snprintf(line, sizeof(line), _("Downloading %s: %u %% (%s of %s). Keep the Tab5 on."), h->offer.tag,
-                     all ? (unsigned int)((uint64_t)p.done * 100U / all) : 0U, done, total);
+                     (unsigned int)text_pct, done, total);
         } else if (p.state == MESHCORE_INSTALL_CHECKING) {
+            if (h->install_pct != 100) {
+                h->install_pct = 100;
+                lv_bar_set_value(h->install_bar, 100, LV_ANIM_OFF);
+            }
             snprintf(line, sizeof(line), "%s", _("Checking the signature and the image…"));
         } else if (p.state == MESHCORE_INSTALL_DONE) {
             h->installing = false;
@@ -1231,6 +1328,8 @@ static void refresh_install(holder_t *h)
         }
         meshcore_form_set(h->install_status, line);
     }
+buttons:
+    show(h->install_bar, h->installing);
     if (h->restart_pending && lv_tick_elaps(h->restart_at) >= 3000U) {
         h->restart_pending = false;
         meshcore_device_restart(); /* the Tab5 keeps the history first */
@@ -1281,6 +1380,8 @@ static void install_clicked(lv_event_t *e)
         return;
     }
     h->installing = true;
+    h->install_pct = h->install_text_pct = -1;
+    lv_bar_set_value(h->install_bar, 0, LV_ANIM_OFF);
     refresh_install(h);
 }
 
@@ -1394,6 +1495,7 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->install = meshcore_form_button(row, _("INSTALL"), true, c, install_clicked, h)) == NULL ||
         (h->install_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
+        (h->install_bar = lv_bar_create(sec)) == NULL ||
         (h->auto_check = meshcore_form_switch(sec, _("Check for updates automatically"), c, update_switched, h)) == NULL ||
         (h->beta = meshcore_form_switch(sec, _("Offer beta versions too"), c, update_switched, h)) == NULL ||
         meshcore_form_text(sec, _("SEARCH compares this version with the “Releases” published on GitHub ("
@@ -1404,6 +1506,21 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, 150, h)) == NULL)
         return fail(h, "Update");
+    /* The bar (0.9.22): thin, violet, under the progress text. */
+    lv_bar_set_range(h->install_bar, 0, 100);
+    lv_obj_set_size(h->install_bar, lv_pct(100), c ? 8 : 14);
+    lv_obj_set_style_radius(h->install_bar, c ? 4 : 7, LV_PART_MAIN);
+    lv_obj_set_style_radius(h->install_bar, c ? 4 : 7, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(h->install_bar, lv_color_hex(0x1B1230), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(h->install_bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_color(h->install_bar, lv_color_hex(0x4A3570), LV_PART_MAIN);
+    lv_obj_set_style_border_width(h->install_bar, 1, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(h->install_bar, lv_color_hex(0xA855F7), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(h->install_bar, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_anim_duration(h->install_bar, 0, 0);
+    lv_obj_move_to_index(h->install_bar, lv_obj_get_index(h->install_status) + 1);
+    lv_obj_set_hidden(h->install_bar, true);
+    h->install_pct = h->install_text_pct = -1;
     remember_sections(h);
     the_update = h;
     refresh_update(h);
@@ -1470,6 +1587,8 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->pin_change = h->pin_change;
         out->pin_pad = h->pin_pad;
         snprintf(out->pin_note, sizeof(out->pin_note), "%s", h->pin_note ? lv_label_get_text(h->pin_note) : "");
+        out->wipe = h->wipe;
+        snprintf(out->wipe_note, sizeof(out->wipe_note), "%s", h->wipe_note ? lv_label_get_text(h->wipe_note) : "");
         out->hour_less = h->hour_less;
         out->hour_more = h->hour_more;
         out->minute_less = h->minute_less;
@@ -1506,6 +1625,8 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->export_backup = h->export_backup;
         out->restore = h->restore;
         out->logs = h->logs;
+        out->logs_usb = h->logs_usb;
+        out->logs_erase = h->logs_erase;
         out->card_recover = h->card_recover;
         snprintf(out->card_status, sizeof(out->card_status), "%s", lv_label_get_text(h->card_status));
         snprintf(out->info, sizeof(out->info), "%s", lv_label_get_text(h->info));
@@ -1518,6 +1639,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->beta = h->beta;
         snprintf(out->update_status, sizeof(out->update_status), "%s", lv_label_get_text(h->update_status));
         out->install = h->install;
+        out->install_bar = h->install_bar;
         snprintf(out->install_status, sizeof(out->install_status), "%s", lv_label_get_text(h->install_status));
         break;
     }

@@ -28,7 +28,11 @@ M5Stack (docs.m5stack.com/en/core/Tab5) et journaux série réels de la bêta
    dessin d'écran. Vérifier avec `render_profile … still app`.
 3. **La PSRAM a un débit limité.** L'écran y lit ~105 Mo/s en continu. Un
    éclair cyan = l'écran a manqué de données : réduire les passes en PSRAM
-   (rotation par le PPA, pas de copies inutiles).
+   (rotation par le PPA, pas de copies inutiles). Une écriture en flash
+   suspendait aussi le cache de la mémoire externe, donc l'écran : depuis la
+   0.9.24, le programme tourne depuis la PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`)
+   et le cache reste ouvert. Ne pas créer de projection (`mmap`) de la flash
+   gardée ouverte : elle obligerait à suspendre le cache à chaque écriture.
 4. **La RAM interne est rare.** Toute allocation de moins de 4 Ko y va par
    défaut. LVGL alloue en PSRAM (`tab5_lv_mem.c`). Pas de gros tampon en RAM
    interne sans lire la ligne `memory left` du journal ; garder une marge

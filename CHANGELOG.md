@@ -11,11 +11,90 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Unreleased
+## 0.9.25 — 2026-12-14
+
+A test version: the first update downloaded by 0.9.24, whose program runs
+from the PSRAM.
+
+### Minor
+- Checks on the Tab5 whether the blue/cyan flashes during INSTALL are gone.
+- Serial log at start: where the program runs (`program in the PSRAM: flash
+  writes keep the cache on`).
+
+## 0.9.24 — 2026-12-13
+
+### Major
+- **No more blue/cyan flashes while writing to the flash memory** (the update
+  above all): the program now runs from the PSRAM, so a flash write no longer
+  cuts the screen off its image. To be confirmed on the Tab5 from the next
+  update (0.9.24 → later): a download runs the code of the version already
+  installed.
+- **ERASE THE SENT LOGS** (Options › Diagnostics, after SEND OVER USB, with
+  CONFIRM): removes from the microSD exactly the files sent; one written
+  again since stays.
+
+### Minor
+- SEND OVER USB sends the QR reader's picture (`qr_vue.bmp`) intact (base64);
+  it came out broken in 0.9.22 and 0.9.23.
+- `core5_log.py --sd` does not save again a file already received
+  (`~/core5-logs/received.txt`) and says which ones it skipped.
+- The report page leaves pictures out of the report.
+- Serial log: the restart after an update no longer says "(language)".
+- 4 texts translated (French, Spanish).
+
+## 0.9.23 — 2026-12-13
+
+### Minor
+- During an update (download, signature check, until the restart) the
+  screen stays on: no screensaver, no sleep, no lock. After it, the delays
+  count again from its end.
+- The fixes of 0.9.22 for INSTALL (bar, no cyan flash) act from the
+  download of this version on: a download runs the code of the version
+  already installed.
+
+## 0.9.22 — 2026-12-13
+
+Fixes from the first update over Wi-Fi, and a simpler way to report a problem.
+
+### Major
+- **Problem report page**: [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+  records the Tab5's log over USB in Chrome, Edge or Opera, keeps only the
+  version, the warnings, errors and crash report, masks names, addresses and
+  keys, and lets you download the report or open a prefilled GitHub issue.
+  Nothing leaves the browser by itself.
+- **Logs of the microSD over USB**: Options › Diagnostics › SEND OVER USB,
+  read by the report page or by `python3 core5_log.py --sd`, without removing
+  the card.
+- **Update progress bar** in Options › Update and about.
+
+### Minor
+- INSTALL: the screen no longer flashes cyan at each percent (downloads and
+  screen redraws take turns; fewer redraws). To be confirmed on more Tab5s.
+- The text of the download moves every 5 %, the bar every percent.
+- 4 texts translated (French, Spanish).
+
+## 0.9.21 — 2026-12-13
+
+The first version that installs over Wi-Fi, from 0.9.20.
+
+### Major
+- **Emergency wipe**: Options › Screen and lock › HOLD TO ERASE EVERYTHING,
+  then ERASE. Removes every contact and repeater of the Unit C6L, then the
+  message history, the positions heard, the Wi-Fi passwords, the map keys,
+  the backups, the logs and the map cache (microSD and Tab5 memory), then
+  restarts. Settings, PIN code, language packs and permanent maps stay.
+- **Set-up assistant** at the very first start: language, node name, radio
+  preset of the region, optional PIN code; each step skippable. Settings
+  from an earlier version count as set up: it does not show on an update.
 
 ### Minor
 - Documentation and README: CORE5 works only with the M5Stack Unit C6L on
   the Grove port for now (no Bluetooth or USB MeshCore companions).
+- Removing inactive contacts skips the nodes the radio does not keep
+  instead of stopping.
+- Documentation site: GitHub actions on Node.js 24 (checkout v5,
+  upload-pages-artifact v5).
+- 30 texts translated (French, Spanish).
 
 ## 0.9.20 — 2026-12-13
 

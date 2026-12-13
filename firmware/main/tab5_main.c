@@ -38,6 +38,7 @@
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_motion.h"
 #include "ui/meshcore_navigation.h"
+#include "ui/meshcore_setup.h"
 #include "app/meshcore_trace.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -274,7 +275,7 @@ static void history_tick(lv_timer_t *t)
 /* Options > Language > RESTART (0.9.9): settings are already on the card. */
 static void restart_now(void)
 {
-    ESP_LOGI(TAG, "restart asked from Options (language)");
+    ESP_LOGI(TAG, "restart asked by the Options (language, update or emergency wipe)");
     if (history_model != NULL) {
         unsigned int written = history.written;
         if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
@@ -288,6 +289,18 @@ static void restart_now(void)
     tab5_board_backlight(0);
     vTaskDelay(pdMS_TO_TICKS(200)); /* the serial log gets out, the light fades */
     esp_restart();
+}
+
+/* Emergency wipe (0.9.21, meshcore_wipe_sheet): nothing more written to the
+ * history, not even at the restart; with a microSD in use, the internal
+ * storage is wiped too (it may hold what was kept before the card). */
+static const char *wipe_prepare(void)
+{
+    history_model = NULL;
+    ESP_LOGW(TAG, "emergency wipe: history writes stopped");
+    if (!store_internal && store_root != NULL && tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK)
+        return FLASH_MOUNT;
+    return NULL;
 }
 
 static void backlight(unsigned int percent) { tab5_board_backlight(percent); }
@@ -346,11 +359,20 @@ static void boot_done(lv_timer_t *timer)
     boot_done_now();
 }
 
+static meshcore_model_t *setup_model; /* 0.9.21: the set-up assistant's radio */
+
 static void boot_done_now(void)
 {
     if (boot != NULL)
         lv_obj_delete(boot);
     boot = NULL;
+    /* First start (no settings yet): the set-up assistant over the screens. */
+    if (setup_model != NULL && meshcore_setup_needed()) {
+        ESP_LOGI(TAG, "first start: set-up assistant");
+        if (meshcore_setup_open(setup_model, false) == NULL)
+            ESP_LOGW(TAG, "set-up assistant: could not open");
+    }
+    setup_model = NULL;
 }
 
 static void halt(const char *why)
@@ -520,7 +542,8 @@ void app_main(void)
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
     meshcore_device_set_restart_hook(restart_now);
-    tab5_ota_attach(); /* 0.9.20: Options > Device > Update > INSTALL */
+    tab5_ota_attach(display); /* 0.9.20: Options > Device > Update > INSTALL */
+    meshcore_device_set_wipe_hook(wipe_prepare);
     meshcore_device_set_memory_hook(read_memory);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
     /* Speaker (0.9.0): notification chimes; without it, silent banners. */
@@ -578,6 +601,7 @@ void app_main(void)
      * the screens stay empty ("AUCUN MODULE") and nothing goes on air. */
     static meshcore_model_t model MESHCORE_PSRAM_BSS; /* about 110 KB (500 nodes, 0.9.14) */
     meshcore_model_init(&model);
+    setup_model = &model;
     /* Wi-Fi off until the C6 answers (crossed out, not an unknown state
      * that looked like full signal); the Wi-Fi manager then takes over.
      * Started before the screens are built (0.6.10): waking the C6 takes

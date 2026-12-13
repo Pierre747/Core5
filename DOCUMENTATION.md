@@ -90,8 +90,9 @@ Its own documentation:
 day and tells you when a new version is out. In Options › Update and about,
 tap **INSTALL**, then **CONFIRM**:
 
-1. the Tab5 downloads the new version over Wi-Fi (a bar shows the progress;
-   keep it on);
+1. the Tab5 downloads the new version over Wi-Fi (a bar moves with each
+   percent, the text every 5 %; until the restart the screen stays on,
+   without screensaver, sleep or lock);
 2. it checks its **signature**: only a version signed with the same key as
    the running one is accepted. A damaged, modified or foreign file is
    refused and nothing changes;
@@ -130,7 +131,16 @@ means done, **amber** means the Tab5 goes on without it (no microSD, no
 GPS…), **violet** means under way. The Wi-Fi and the radio keep starting in
 the background once Home shows.
 
-Then, in this order:
+**On the very first start**, a **set-up assistant** goes over the screens
+in four steps, each one skippable (**SKIP**): the language (English or a
+pack already on the microSD), the name of your node, the radio preset of
+your region and an optional PIN code. The name and the preset wait for the
+Unit C6L; without it, NEXT goes on and Options does it later. It never comes
+back, unless the settings are reset (Options › Storage › RESET SETTINGS).
+
+![Set-up assistant](docs/images/en/setup.png)
+
+Then, in this order (what the assistant did is already done):
 
 1. **The radio.** The pill at the top right of each page says *MODULE
    CONNECTED* once the Unit C6L answers. CORE5 reads its name, its LoRa
@@ -273,7 +283,7 @@ disturb and Offline (no Internet request at all). Below, one tile per page:
 | Wi-Fi | networks, passwords, Internet check |
 | Date and time | automatic or manual time, time zone (automatic from the position) |
 | Storage and backups | content of the card, clean-ups, backups, microSD data, reset |
-| Screen and lock | theme, backlight, screensaver, sleep, lock, PIN code |
+| Screen and lock | theme, backlight, screensaver, sleep, lock, PIN code, emergency wipe |
 | Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs |
 | Diagnostics | battery curve, memory gauges, device, logs |
 | Update and about | version, SEARCH for a new one, automatic check |
@@ -288,6 +298,10 @@ the settings are never erased from there.
 **PIN code** (Screen and lock): 4 to 6 digits, asked at start-up and when
 unlocking. After 5 wrong tries, a wait that doubles each time (5 minutes at
 most).
+
+**Emergency wipe** (Screen and lock, under the PIN code): hold **HOLD TO
+ERASE EVERYTHING**, then **ERASE** on the « Erase everything? » screen.
+See [Your data and privacy](#your-data-and-privacy).
 
 ![Diagnostics](docs/images/en/diagnostics.png)
 
@@ -313,6 +327,28 @@ Tab5's own memory when it started without a card:
 - The PIN is kept as a salted, stretched hash, never in clear.
 - No key, password or position appears in the logs, even partly.
 - CORE5 never formats the card.
+
+### Emergency wipe
+
+Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), then
+**ERASE**. In one go, CORE5:
+
+1. removes every contact and repeater the **Unit C6L** keeps;
+2. erases the message history, the positions heard, the Wi-Fi passwords, the
+   map keys, the backups, the logs and the map cache, on the microSD **and**
+   in the Tab5's memory;
+3. restarts.
+
+The settings, the PIN code, the language packs and the permanent maps stay.
+The channels kept by the Unit C6L stay too: remove a private channel from
+Messages if needed.
+
+![Emergency wipe](docs/images/en/wipe.png)
+
+> [!NOTE]
+> The files are deleted, not overwritten. What was encrypted (history, keys,
+> Wi-Fi passwords) stays unreadable without this Tab5 anyway; for the rest,
+> a recovery tool could still find traces on the microSD.
 
 > [!WARNING]
 > The PIN protects the screen, not the card: whoever has both the Tab5 and
@@ -346,16 +382,33 @@ over Wi-Fi: flash the Release version over USB again.
 screens: the Tab5 went back to the previous one, as designed. The serial log
 says so (`was refused at start-up`); attach it to a report.
 
-**Something else.** Record a log: plug the Tab5 into the computer and run
-`python3 core5_log.py` from the package (it needs `pip install pyserial`).
-It restarts the Tab5, records 2 minutes and saves the log in
-`~/core5-logs/`; keys and passwords never appear in it. Join that file to an
+**Something else.** The simplest: open the
+[problem report page](https://pierre747.github.io/Core5/report/) in Chrome,
+Edge or Opera on a computer, plug the Tab5 in with a USB-C cable, touch
+**CONNECT**, do what goes wrong, then **STOP**. The page keeps only the
+version, the start reason, the warnings, errors and crash report, masks
+names, addresses and keys, and shows you the report before anything leaves:
+you download it or open a prefilled GitHub issue yourself. To add the logs of
+the microSD, while it records: Options › Diagnostics › **WRITE THE LOGS**,
+then **SEND OVER USB**.
+
+Without the page: run `python3 core5_log.py` from the package (it needs
+`pip install pyserial`). It restarts the Tab5, records 2 minutes and saves
+the log in `~/core5-logs/`. `python3 core5_log.py --sd`, then **SEND OVER
+USB** on the Tab5, copies the logs of the microSD (and the QR reader's
+picture) into `~/core5-logs/sd_<date>/` without removing the card; a file
+already received is not saved again. Once the computer has them, **ERASE THE
+SENT LOGS** on the Tab5, then **CONFIRM**, removes exactly the files sent, so
+the next report starts clean. Keys and passwords never appear in any of
+them. Join the files to an
 [issue on GitHub](https://github.com/Pierre747/Core5/issues).
 
 ## Known limitations
 
 - Works only with the M5Stack Unit C6L on the Grove port, for now (no
   Bluetooth or USB MeshCore companions).
+- The emergency wipe deletes files without overwriting them, and keeps the
+  Unit C6L's channels.
 - 0.9.20 is installed over USB (the Tab5's memory is reorganised); later
   versions install from the Options.
 - CORE5 never updates the Tab5's ESP32-C6 Wi-Fi module.

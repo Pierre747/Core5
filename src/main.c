@@ -28,6 +28,7 @@
 #include "simulator_keys.h"
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_navigation.h"
+#include "ui/meshcore_setup.h"
 #include "ui/meshcore_sim_driver.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_map.h"
@@ -218,6 +219,8 @@ int main(int argc, char **argv)
    * on its M5-Bus, firmware/main/tab5_gps.c). */
   meshcore_gps_link_start();
   meshcore_scanner_set_source_note("Simulateur sans caméra : appuie sur F3 pour présenter un QR de démo.");
+  /* 0.9.21: the set-up assistant, as at a Tab5's first start. */
+  if(meshcore_setup_needed()) meshcore_setup_open(&model, false);
 
   while(1) {
     /* Periodically call the lv_task handler.

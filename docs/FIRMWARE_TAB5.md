@@ -284,6 +284,109 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.25
+
+- Version de test (14/12) : la première téléchargée par la 0.9.24 (programme
+  en PSRAM). Si l'écran clignote encore pendant INSTALLER, la cause n'est pas
+  (seulement) la suspension du cache : regarder alors dans le journal les
+  lignes `underrun` du pont DSI, absentes jusqu'ici.
+- Journal au démarrage : `program in the PSRAM: flash writes keep the cache
+  on` (ou `program in the flash…`).
+
+## Depuis la 0.9.24
+
+- **Éclairs cyan pendant INSTALLER : la vraie cause.** La vidéo du passage
+  0.9.22 → 0.9.23 (barre présente, verrou `io_lock` actif) les montre
+  encore : ce n'était pas la collision dessin/téléchargement. Chaque écriture
+  en flash appelle `cache_disable()` (`spi_flash_os_func_app.c`), qui
+  suspend le cache de la mémoire externe ; le pont DSI ne reçoit plus
+  l'image (le pilote DPI le dit : « the LCD display may already becomes
+  blue »). `CONFIG_SPIRAM_XIP_FROM_PSRAM=y` : code et rodata copiés en PSRAM
+  au démarrage (~4 Mo sur 22 Mo libres, environ 0,2 s de plus) ; une
+  écriture sans projection de flash ouverte garde le cache (`OP_TYPE_MMAP_LOCK`).
+  Le verrou de la 0.9.22 reste (il ne coûte rien). À vérifier sur la Tab5 :
+  temps de démarrage, `perf` (le code se lit désormais en PSRAM, à 200 MHz
+  au lieu de 40 MHz en flash), RAM interne, et surtout l'absence d'éclair
+  à la prochaine mise à jour.
+- **ENVOYER PAR USB** : `.txt` et `.log` en lignes `CORE5-FILE|`, les autres
+  fichiers (`qr_vue.bmp`) en `CORE5-FILE64|` (base64, 57 octets par ligne,
+  2 Mo au plus) ; la 0.9.22 envoyait l'image en lignes de texte et
+  `core5_log.py` la rendait illisible. Le travail garde la liste des fichiers
+  envoyés (nom, taille) : **EFFACER LES JOURNAUX ENVOYÉS** (CONFIRMER) les
+  retire, une fois, chacun seulement si sa taille n'a pas changé.
+- `core5_log.py --sd` : index `~/core5-logs/received.txt` (SHA-256 et nom),
+  un fichier déjà reçu n'est pas réenregistré ; `--selftest` (test
+  `core5_log_tool`).
+- Journal : `restart asked by the Options (language, update or emergency
+  wipe)` ; `sent logs erased: <n> file(s)`.
+
+## Depuis la 0.9.23
+
+- **Écran gardé allumé pendant une mise à jour** (`tick()` de
+  `src/ui/meshcore_device.c`) : tant que `meshcore_device_install_progress()`
+  est DOWNLOADING, CHECKING ou DONE, `lv_display_trigger_activity()` à chaque
+  tour et `set_asleep(false)` ; ni veille, ni écran éteint, ni verrouillage.
+  Journal : `update running: screen kept on`, puis `update over: sleep and
+  lock as set`.
+- Vidéo de Pierre (13/12) : éclairs cyan plein écran pendant le
+  téléchargement de la 0.9.22 depuis la 0.9.21. C'est le code de la 0.9.21
+  qui télécharge : le verrou de la 0.9.22 ne joue qu'à partir du passage
+  0.9.22 → 0.9.23.
+
+## Depuis la 0.9.22
+
+- **Éclair cyan pendant INSTALLER** (vu sur la Tab5 en passant de la 0.9.20 à
+  la 0.9.21, à chaque changement de pourcentage) : hypothèse d'un manque de
+  débit PSRAM pour l'écran quand un rafraîchissement tombe pendant un bloc
+  réseau + écriture flash. `tab5_ota.c` sérialise les deux : un verrou
+  `io_lock`, pris par `render_event` (LV_EVENT_RENDER_START, 150 ms au plus,
+  relâché à RENDER_READY) et par `io_begin()` autour de chaque
+  `esp_https_ota_begin` / `get_img_desc` / `perform` / `finish` (attend 200 ms
+  au plus la fin d'un dessin). `tab5_ota_attach(display)` dans `tab5_main.c`.
+  Et moins de dessin : la barre bouge à chaque pourcent, le texte tous les 5 %.
+  Non vérifié sur la Tab5.
+- **Barre de progression** (`install_bar`, violette, 0–100 ; pleine pendant la
+  vérification de la signature).
+- **Journaux par USB** (`src/app/meshcore_log_export.c`) : ENVOYER PAR USB
+  (Diagnostic) écrit sur la console, dans un fil, les fichiers ordinaires de
+  `core5/logs` (64 au plus, triés) : `CORE5-FILE-BEGIN <nom> <octets>`,
+  `CORE5-FILE|<ligne>` (repassée par `meshcore_logbook_clean`),
+  `CORE5-FILE-END <nom>`, `CORE5-FILES-DONE <n>`. Lu par `core5_log.py --sd`
+  et par la page de signalement.
+- **Page de signalement** (`site/report/`, publiée sur
+  `pierre747.github.io/Core5/report/`) : Web Serial dans le navigateur,
+  redémarrage par RTS comme `core5_log.py`, ne garde que version, raison du
+  démarrage, lignes E/W regroupées, rapport de plantage et lignes de problème
+  des journaux de la microSD ; masque noms entre guillemets, IP, MAC, hex long,
+  `key=`/`password=`. Rien ne part tout seul. Logique pure dans
+  `report-core.js`, testée par `tests/report_core_test.mjs` (Node, test
+  `report_page`).
+- Journal : `logs sent over USB: <n> file(s)`.
+
+## Depuis la 0.9.21
+
+- **Effacement d'urgence** (`src/ui/meshcore_wipe_sheet.c`,
+  `src/app/meshcore_wipe.c`) : appui long sur MAINTENIR POUR TOUT EFFACER
+  (Écran et verrouillage), puis EFFACER. 1) `meshcore_model_request_wipe` :
+  CMD_REMOVE_CONTACT pour chaque contact gardé par le C6L (20 s au plus) ;
+  2) le crochet `wipe_prepare` de `tab5_main.c` coupe l'écriture de
+  l'historique (même au redémarrage) et monte la mémoire interne si la
+  microSD est utilisée ; `meshcore_wipe` supprime, dans un fil, `history/`,
+  `cache/`, `logs/`, `backup/`, `keys.bin`, `wifi.bin` et
+  `config/seen_nodes.txt` des deux racines ; 3) redémarrage 2 s après.
+  Restent : `config/prefs.txt`, `pin.txt`, `map.txt`, `lang/`, `maps/`,
+  `battery.txt`, et les canaux du C6L.
+- **Assistant de mise en route** (`src/ui/meshcore_setup.c`) : ouvert par
+  `boot_done_now()` quand `setup_done` vaut 0 dans `prefs.txt`. Un
+  `prefs.txt` sans cette ligne (avant 0.9.21) compte comme fait.
+- Purge : les nœuds que la radio ne garde pas sont passés
+  (`purge_send_next`), au lieu d'arrêter la purge en échec.
+- Journal : `wipe: emergency wipe asked`, `wipe: radio: contacts removed`,
+  `emergency wipe: history writes stopped`, `wipe: done: everything
+  erased` ; `first start: set-up assistant`, `ui: set-up assistant done`.
+- Vérifié sur la Tab5 : l'installation de la 0.9.21 par INSTALLER depuis la
+  0.9.20 (journal de l'essai pas encore lu).
+
 ## Depuis la 0.9.20
 
 - **Mise à jour sans terminal** : Options › Mise à jour › INSTALLER

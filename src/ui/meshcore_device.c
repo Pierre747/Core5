@@ -55,6 +55,7 @@ static struct {
     int64_t (*now)(void);
     int64_t dnd_snooze_until; /* the schedule set aside until then (switched off in its window) */
     bool dnd_was;             /* for the logbook: a change of state */
+    bool updating;            /* 0.9.22: an update downloads or waits for its restart */
     bool battery_loaded;      /* core5/battery.txt read (once the date is known) */
     bool pin_loaded, pin_has;
     uint8_t pin_salt[PIN_SALT], pin_hash[MESHCORE_SHA256_SIZE];
@@ -219,6 +220,10 @@ meshcore_install_progress_t meshcore_device_install_progress(void)
 }
 
 void meshcore_device_set_restart_hook(void (*hook)(void)) { restart_hook = hook; }
+
+static const char *(*wipe_hook)(void);
+void meshcore_device_set_wipe_hook(const char *(*prepare)(void)) { wipe_hook = prepare; }
+const char *meshcore_device_wipe_prepare(void) { return wipe_hook != NULL ? wipe_hook() : NULL; }
 bool meshcore_device_can_restart(void) { return restart_hook != NULL; }
 
 bool meshcore_device_restart(void)
@@ -852,6 +857,21 @@ static void tick(lv_timer_t *timer)
     if (dnd != dev.dnd_was) {
         dev.dnd_was = dnd;
         meshcore_logbook_add("options", dnd ? "Do not disturb: on" : "Do not disturb: over");
+    }
+    /* 0.9.22: while an update downloads, is checked or waits for its
+     * restart, the screen stays on, at its brightness, without the
+     * screensaver or the lock: the progress stays in sight. After it, the
+     * delays count again from the end. */
+    meshcore_install_state_t install = meshcore_device_install_progress().state;
+    bool updating = install == MESHCORE_INSTALL_DOWNLOADING || install == MESHCORE_INSTALL_CHECKING ||
+                    install == MESHCORE_INSTALL_DONE;
+    if (updating != dev.updating) {
+        dev.updating = updating;
+        meshcore_logbook_add("options", updating ? "update running: screen kept on" : "update over: sleep and lock as set");
+    }
+    if (updating) {
+        lv_display_trigger_activity(dev.display);
+        set_asleep(false);
     }
     uint32_t idle = lv_display_get_inactive_time(dev.display);
     if (dev.prefs.lock_s != 0 && !dev.locked && idle >= dev.prefs.lock_s * 1000U)

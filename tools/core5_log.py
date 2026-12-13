@@ -6,6 +6,11 @@ Plug the Tab5 in with a USB-C data cable and run:
     python3 tools/core5_log.py            # restarts the Tab5, records 2 minutes
     python3 tools/core5_log.py -s 300     # 5 minutes
     python3 tools/core5_log.py --no-reset # keeps the Tab5 running, records from now
+    python3 tools/core5_log.py --sd       # the logs written on the microSD (0.9.22):
+                                          # then touch Options › Diagnostic › SEND OVER USB;
+                                          # files already received are not saved again
+                                          # (~/core5-logs/received.txt), then ERASE THE
+                                          # SENT LOGS on the Tab5 clears them (0.9.24)
 
 Ctrl+C stops the recording early. The log is printed live and saved under
 ~/core5-logs/ (one file per run, named after the firmware version and the
@@ -16,6 +21,9 @@ warning and error, and any crash report. The microSD stays in the Tab5.
 Needs pyserial: sudo pacman -S python-pyserial (or pip install pyserial).
 """
 import argparse
+import base64
+import binascii
+import hashlib
 import datetime
 import glob
 import os
@@ -26,7 +34,7 @@ import time
 try:
     import serial
 except ImportError:
-    sys.exit("pyserial is missing: sudo pacman -S python-pyserial")
+    serial = None  # said by open_port(); --selftest runs without it
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 LINE = re.compile(r"^([EWID]) \((\d+)\) ([^:]+): (.*)$")
@@ -45,6 +53,8 @@ def find_port():
 
 def open_port(port, wait=5.0):
     """Opens the port, waiting for it to come back after a restart."""
+    if serial is None:
+        sys.exit("pyserial is missing: sudo pacman -S python-pyserial")
     end = time.monotonic() + wait
     while True:
         try:
@@ -165,15 +175,160 @@ def summary(lines):
     return out
 
 
+class SdFiles:
+    """The files of SEND OVER USB, from the prefixed lines: text logs line by
+    line (CORE5-FILE|), other files in base64 (CORE5-FILE64|, 0.9.24)."""
+
+    def __init__(self):
+        self.files, self.done, self._name, self._text, self._b64, self._size = [], False, None, [], [], -1
+
+    def feed(self, line):
+        """True once the Tab5 said it sent everything."""
+        if line.startswith("CORE5-FILE-BEGIN "):
+            parts = line.split(" ")
+            self._name = os.path.basename(parts[1]) if len(parts) > 1 else None
+            self._size = int(parts[2]) if len(parts) > 2 and parts[2].lstrip("-").isdigit() else -1
+            self._text, self._b64 = [], []
+        elif line.startswith("CORE5-FILE|") and self._name:
+            self._text.append(line[len("CORE5-FILE|"):])
+        elif line.startswith("CORE5-FILE64|") and self._name:
+            self._b64.append(line[len("CORE5-FILE64|"):].strip())
+        elif line.startswith("CORE5-FILE-END ") and self._name:
+            if self._b64:
+                try:
+                    data = base64.b64decode("".join(self._b64), validate=True)
+                except (ValueError, binascii.Error):
+                    data = None
+                ok = data is not None and (self._size < 0 or len(data) == self._size)
+            else:
+                data, ok = ("\n".join(self._text) + "\n").encode("utf-8"), True
+            self.files.append((self._name, data if ok else None))
+            self._name = None
+        elif line.startswith("CORE5-FILES-DONE"):
+            self.done = True
+        return self.done
+
+
+def received_index(out_root):
+    path = os.path.join(out_root, "received.txt")
+    seen = set()
+    try:
+        with open(path, encoding="utf-8") as f:
+            seen = {l.split(" ", 1)[0] for l in f if l.strip()}
+    except OSError:
+        pass
+    return path, seen
+
+
+def save_sd(files, out_root, folder):
+    """Saves the files never received before (same content: same SHA-256);
+    returns (new names, names already received, damaged names)."""
+    index, seen = received_index(out_root)
+    new, again, broken = [], [], []
+    for name, data in files:
+        if data is None:
+            broken.append(name)
+            continue
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in seen:
+            again.append(name)
+            continue
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(data)
+        with open(index, "a", encoding="utf-8") as f:
+            f.write(f"{digest} {name}\n")
+        seen.add(digest)
+        new.append(name)
+    return new, again, broken
+
+
+def fetch_sd(port, out_root, wait_s=180):
+    """Waits for the files the Tab5 sends (Options › Diagnostic › SEND OVER
+    USB, 0.9.22) and saves the new ones; the Tab5 keeps running."""
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    folder = os.path.join(out_root, f"sd_{stamp}")
+    s = open_port(port)
+    print("Listening. On the Tab5: Options › Diagnostic › SEND OVER USB (ENVOYER PAR USB).")
+    print("Sur la Tab5 : Options › Diagnostic › ENVOYER PAR USB.\n")
+    buf, sd = b"", SdFiles()
+    end = time.monotonic() + wait_s
+    try:
+        while time.monotonic() < end and not sd.done:
+            buf += s.read(4096)
+            while b"\n" in buf and not sd.done:
+                raw, buf = buf.split(b"\n", 1)
+                line = ANSI.sub("", raw.decode("utf-8", "replace").rstrip("\r"))
+                if line.startswith("CORE5-FILE-BEGIN "):
+                    end = time.monotonic() + 60  # sending: give it time
+                n = len(sd.files)
+                sd.feed(line)
+                if len(sd.files) > n:
+                    name, data = sd.files[-1]
+                    print(f"  {name}: " + (f"{len(data)} bytes" if data is not None else "damaged on the way"))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        s.close()
+    if not sd.files:
+        print("The Tab5 has no log on its microSD: touch WRITE THE LOGS first." if sd.done else
+              "Nothing came: is CORE5 0.9.22 or later running, and was SEND OVER USB touched?")
+        return
+    new, again, broken = save_sd(sd.files, out_root, folder)
+    if new:
+        print(f"\n{len(new)} new file(s) saved in {folder}\nSend me these files.")
+    if again:
+        print(f"{len(again)} file(s) already received before, not saved again: " + ", ".join(again))
+    if broken:
+        print(f"{len(broken)} file(s) damaged on the way, send again: " + ", ".join(broken))
+    if not broken:
+        print("\nOn the Tab5 you can now touch ERASE THE SENT LOGS, then CONFIRM (CORE5 0.9.24 or later).")
+        print("Sur la Tab5, tu peux maintenant toucher EFFACER LES JOURNAUX ENVOYÉS, puis CONFIRMER.")
+    if not sd.done:
+        print("Stopped before the end: some files may be missing.")
+
+
+def selftest():
+    import tempfile
+    pic = bytes(range(256)) * 3 + b"\xff\xd8"
+    b64 = base64.b64encode(pic).decode()
+    lines = ["I (1) core5: noise", "CORE5-FILE-BEGIN core5-log-001.txt 12", "CORE5-FILE|first", "W (2) x: in between",
+             "CORE5-FILE|second", "CORE5-FILE-END core5-log-001.txt", f"CORE5-FILE-BEGIN qr_vue.bmp {len(pic)}"]
+    lines += ["CORE5-FILE64|" + b64[i:i + 76] for i in range(0, len(b64), 76)]
+    lines += ["CORE5-FILE-END qr_vue.bmp", "CORE5-FILE-BEGIN bad.bmp 10", "CORE5-FILE64|AAAA", "CORE5-FILE-END bad.bmp",
+              "CORE5-FILES-DONE 3"]
+    sd = SdFiles()
+    for l in lines:
+        sd.feed(l)
+    assert sd.done and [n for n, _ in sd.files] == ["core5-log-001.txt", "qr_vue.bmp", "bad.bmp"]
+    assert sd.files[0][1] == b"first\nsecond\n" and sd.files[1][1] == pic and sd.files[2][1] is None
+    with tempfile.TemporaryDirectory() as root:
+        new, again, broken = save_sd(sd.files, root, os.path.join(root, "sd_1"))
+        assert new == ["core5-log-001.txt", "qr_vue.bmp"] and again == [] and broken == ["bad.bmp"]
+        with open(os.path.join(root, "sd_1", "qr_vue.bmp"), "rb") as f:
+            assert f.read() == pic
+        new, again, broken = save_sd(sd.files, root, os.path.join(root, "sd_2"))
+        assert new == [] and again == ["core5-log-001.txt", "qr_vue.bmp"] and not os.path.exists(os.path.join(root, "sd_2"))
+    print("core5_log.py: SEND OVER USB files, base64 pictures, already received skipped: passed")
+
+
 def main():
     p = argparse.ArgumentParser(description="Collect and summarise the CORE5 serial log of a Tab5 over USB.")
     p.add_argument("-p", "--port", help="serial port (default: the first /dev/ttyACM*)")
     p.add_argument("-s", "--seconds", type=int, default=120, help="how long to record (default 120)")
     p.add_argument("--no-reset", action="store_true", help="do not restart the Tab5 first")
     p.add_argument("-o", "--out", default=os.path.expanduser("~/core5-logs"), help="folder for the logs")
+    p.add_argument("--sd", action="store_true", help="fetch the logs written on the microSD (SEND OVER USB on the Tab5)")
+    p.add_argument("--selftest", action="store_true", help=argparse.SUPPRESS)
     a = p.parse_args()
+    if a.selftest:
+        selftest()
+        return
     port = a.port or find_port()
     os.makedirs(a.out, exist_ok=True)
+    if a.sd:
+        fetch_sd(port, a.out)
+        return
     stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     path = os.path.join(a.out, f"core5_{stamp}.log")
     with open(path, "w", encoding="utf-8") as f:

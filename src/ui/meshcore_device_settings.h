@@ -57,6 +57,11 @@ typedef struct {
     /* 0.9.8 */
     lv_obj_t *tz_auto, *pin, *pin_change, *pin_pad; /* pin_pad: the open sheet's keypad, else NULL */
     char pin_note[256];
+    lv_obj_t *wipe; /* 0.9.21: HOLD TO ERASE EVERYTHING */
+    lv_obj_t *install_bar; /* 0.9.22: the bar under the installation text */
+    lv_obj_t *logs_usb;    /* 0.9.22: SEND OVER USB */
+    lv_obj_t *logs_erase;  /* 0.9.24: ERASE THE SENT LOGS (its row hidden until a send) */
+    char wipe_note[320];
     /* Bluetooth */
     lv_obj_t *bt, *bt_scan, *bt_found[8], *bt_pair[8], *bt_paired[4], *bt_forget[4];
     unsigned int bt_found_rows, bt_paired_rows;
