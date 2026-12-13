@@ -11,7 +11,7 @@ installé).
 
 > [!NOTE]
 > CORE5 est en **bêta**. Il tourne tous les jours sur une vraie Tab5 avec un
-> Unit C6L, mais la première Release publique est encore à venir (0.9.20).
+> Unit C6L ; la 0.9.20 est la première Release publique.
 
 ## Ce qu'il te faut
 
@@ -83,12 +83,33 @@ Sa propre documentation :
 
 ### Mettre à jour
 
-Une nouvelle version se flashe de la même façon : tes réglages, tes clés et
-ton historique restent, sur la microSD ou dans une partie de la mémoire de la
-Tab5 que le flash ne touche pas. CORE5 consulte les Releases GitHub une fois
-par jour et prévient quand une nouvelle version sort (Options › Mise à jour
-et à propos). La mise à jour depuis les Options, par le Wi-Fi et avec des
-images signées, arrive avec la 0.9.20.
+**Depuis la 0.9.20, sans ordinateur.** CORE5 consulte les Releases GitHub une
+fois par jour et prévient quand une nouvelle version sort. Dans Options ›
+Mise à jour et à propos, touche **INSTALLER**, puis **CONFIRMER** :
+
+1. la Tab5 télécharge la nouvelle version par le Wi-Fi (une barre suit
+   l'avancement ; garde-la allumée) ;
+2. elle vérifie sa **signature** : seule une version signée par la même clé
+   que celle qui tourne est acceptée. Un fichier abîmé, modifié ou venu
+   d'ailleurs est refusé et rien ne change ;
+3. elle redémarre dessus. La nouvelle version démarre « à l'essai » : si elle
+   n'atteint pas les écrans, la Tab5 revient toute seule à la précédente au
+   redémarrage suivant. Après 30 s sans souci, elle est gardée.
+
+La mise à jour s'écrit dans une deuxième place réservée de la mémoire : la
+version en cours n'est jamais effacée pendant le téléchargement. Tes réglages,
+tes clés et ton historique restent. INSTALLER est grisé en mode *Hors ligne*
+ou sans Internet.
+
+**Par USB**, une nouvelle version se flashe comme à l'installation, avec les
+mêmes garanties pour tes données.
+
+> [!IMPORTANT]
+> **Passage à la 0.9.20 : une fois par USB, avec l'image complète.** La
+> mémoire de la Tab5 est réorganisée (deux places pour le programme) :
+> flashe `@flash_args` ou le `…-complet.bin`, pas `core5_tab5.bin` seul. Tes
+> réglages, tes clés et ton historique restent. Ensuite, les versions
+> suivantes s'installent depuis les Options.
 
 ### Revenir au firmware d'usine
 
@@ -331,6 +352,16 @@ Internet.
 **RESTART**. Si la page dit que le pack est plus ancien que le firmware, fais
 **METTRE À JOUR**.
 
+**INSTALLER refuse la mise à jour (signature).** Le fichier téléchargé n'est
+pas signé par la même clé que la version en cours, ou il est abîmé : rien n'a
+changé. Une Tab5 flashée avec une version compilée soi-même (non signée)
+n'accepte aucune mise à jour par le Wi-Fi : reflashe la version de la Release
+par USB.
+
+**La Tab5 est revenue à l'ancienne version.** La nouvelle n'a pas atteint les
+écrans : la Tab5 est revenue à la précédente, comme prévu. Le journal série
+le dit (`was refused at start-up`) ; joins-le à un signalement.
+
 **Autre chose.** Enregistre un journal : branche la Tab5 sur l'ordinateur et
 lance `python3 core5_log.py` depuis le paquet (il demande `pip install
 pyserial`). Il redémarre la Tab5, enregistre 2 minutes et range le journal
@@ -340,7 +371,9 @@ jamais. Joins ce fichier à un
 
 ## Limites connues
 
-- Les mises à jour se font par USB jusqu'à la 0.9.20.
+- La 0.9.20 s'installe par USB (la mémoire de la Tab5 est réorganisée) ;
+  les versions suivantes s'installent depuis les Options.
+- Le module Wi-Fi ESP32-C6 de la Tab5 n'est jamais mis à jour par CORE5.
 - 10 conversations au plus (canaux, messages directs et rooms ensemble) ;
   500 nœuds ; 200 messages par conversation.
 - Les claviers et souris Bluetooth ne sont pas encore disponibles (pas de
@@ -460,11 +493,23 @@ mets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n` dans
 `firmware/sdkconfig.defaults`, supprime `firmware/sdkconfig` et recompile.
 
 Un paquet de version contient `bootloader/bootloader.bin`,
-`partition_table/partition-table.bin`, `core5_tab5.bin`, `flash_args`,
-l'image complète (`esptool --chip esp32p4 merge-bin -o core5-complet.bin
-@flash_args`), `lang/*.lang`, `tools/core5_log.py` et leurs `SHA256SUMS`.
-La version affichée au démarrage est le commit Git : compiler après le
-commit.
+`partition_table/partition-table.bin`, `ota_data_initial.bin`,
+`core5_tab5.bin`, `flash_args`, l'image complète (`esptool --chip esp32p4
+merge-bin -o core5-complet.bin @flash_args`), `lang/*.lang`,
+`tools/core5_log.py` et leurs `SHA256SUMS`. La version affichée au démarrage
+est le commit Git : compiler après le commit.
+
+**Signature (0.9.20).** La compilation produit un programme **non signé**
+(`CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n`) : la clé privée RSA-3072
+reste sur l'ordinateur de la personne qui publie, jamais dans le dépôt ni sur
+la machine de compilation. `scripts/signer.fish` signe le programme avec
+`espsecure sign-data --version 2`, vérifie la signature et refait l'image
+complète. Aucun eFuse n'est touché (pas de secure boot matériel) : la Tab5
+accepte une mise à jour signée par la même clé que le programme en cours.
+Un programme non signé fonctionne, mais refuse toute mise à jour par le
+Wi-Fi. Table des partitions : `firmware/partitions.csv` (deux places de
+6 Mo, `ota_0` et `ota_1`, retour automatique à la précédente si la nouvelle
+n'atteint pas les écrans).
 
 ### Langues et polices
 

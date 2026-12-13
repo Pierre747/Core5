@@ -9,7 +9,7 @@ in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
 > CORE5 is in **beta**. It runs every day on a real Tab5 with a Unit C6L,
-> but the first public Release is still to come (0.9.20).
+> and 0.9.20 is the first public Release.
 
 ## What you need
 
@@ -79,11 +79,31 @@ Its own documentation:
 
 ### Update
 
-A new version is flashed the same way: your settings, keys and history stay,
-on the microSD or in a part of the Tab5's memory that flashing does not
-touch. CORE5 checks GitHub Releases once a day and tells you when a new
-version is out (Options › Update and about). Updating from the Options over
-Wi-Fi, with signed images, comes with 0.9.20.
+**From 0.9.20 on, without a computer.** CORE5 checks GitHub Releases once a
+day and tells you when a new version is out. In Options › Update and about,
+tap **INSTALL**, then **CONFIRM**:
+
+1. the Tab5 downloads the new version over Wi-Fi (a bar shows the progress;
+   keep it on);
+2. it checks its **signature**: only a version signed with the same key as
+   the running one is accepted. A damaged, modified or foreign file is
+   refused and nothing changes;
+3. it restarts on it. The new version starts “on trial”: if it does not
+   reach the screens, the Tab5 goes back to the previous one by itself at the
+   next start. After 30 s without trouble, it is kept.
+
+The update is written to a second reserved place in memory: the running
+version is never erased during the download. Your settings, keys and
+history stay. INSTALL is greyed out in *Offline* mode or without Internet.
+
+**Over USB**, a new version is flashed as at installation, with the same
+guarantees for your data.
+
+> [!IMPORTANT]
+> **Moving to 0.9.20: once over USB, with the complete image.** The Tab5's
+> memory is reorganised (two places for the program): flash `@flash_args`
+> or the `…-complet.bin`, not `core5_tab5.bin` alone. Your settings, keys and
+> history stay. After that, later versions install from the Options.
 
 ### Go back to the factory firmware
 
@@ -310,6 +330,15 @@ show. The *Offline* quick setting blocks every Internet request.
 **RESTART**. If the page says the pack is older than the firmware, **UPDATE**
 it.
 
+**INSTALL refuses the update (signature).** The downloaded file is not
+signed with the same key as the running version, or it is damaged: nothing
+changed. A Tab5 flashed with a self-built (unsigned) version accepts no update
+over Wi-Fi: flash the Release version over USB again.
+
+**The Tab5 went back to the old version.** The new one did not reach the
+screens: the Tab5 went back to the previous one, as designed. The serial log
+says so (`was refused at start-up`); attach it to a report.
+
 **Something else.** Record a log: plug the Tab5 into the computer and run
 `python3 core5_log.py` from the package (it needs `pip install pyserial`).
 It restarts the Tab5, records 2 minutes and saves the log in
@@ -318,7 +347,9 @@ It restarts the Tab5, records 2 minutes and saves the log in
 
 ## Known limitations
 
-- Updates are done over USB until 0.9.20.
+- 0.9.20 is installed over USB (the Tab5's memory is reorganised); later
+  versions install from the Options.
+- CORE5 never updates the Tab5's ESP32-C6 Wi-Fi module.
 - 10 conversations at most (channels, direct messages and rooms together);
   500 nodes; 200 messages per conversation.
 - Bluetooth keyboards and mice are not available yet (no driver on the
@@ -428,10 +459,22 @@ revision 3.x chip, set `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n` in
 `firmware/sdkconfig.defaults`, delete `firmware/sdkconfig` and build again.
 
 A release package holds `bootloader/bootloader.bin`,
-`partition_table/partition-table.bin`, `core5_tab5.bin`, `flash_args`, the
-complete image (`esptool --chip esp32p4 merge-bin -o core5-complet.bin
-@flash_args`), `lang/*.lang`, `tools/core5_log.py` and their `SHA256SUMS`.
-The version printed at start is the Git commit: build after committing.
+`partition_table/partition-table.bin`, `ota_data_initial.bin`,
+`core5_tab5.bin`, `flash_args`, the complete image (`esptool --chip esp32p4
+merge-bin -o core5-complet.bin @flash_args`), `lang/*.lang`,
+`tools/core5_log.py` and their `SHA256SUMS`. The version printed at start is
+the Git commit: build after committing.
+
+**Signing (0.9.20).** The build outputs an **unsigned** program
+(`CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n`): the RSA-3072 private key stays
+on the publisher's computer, never in the repository nor on the build
+machine. `scripts/signer.fish` signs the program with `espsecure sign-data
+--version 2`, checks the signature and rebuilds the complete image. No eFuse
+is touched (no hardware secure boot): the Tab5 accepts an update signed with
+the same key as the running program. An unsigned program works, but refuses
+every update over Wi-Fi. Partition table: `firmware/partitions.csv` (two
+6 MB places, `ota_0` and `ota_1`, automatic return to the previous one if the
+new one does not reach the screens).
 
 ### Languages and fonts
 

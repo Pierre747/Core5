@@ -21,6 +21,7 @@
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
 #include "tab5_romlog.h"
+#include "tab5_ota.h"
 #include "tab5_camera.h"
 #include "tab5_audio.h"
 #include "app/meshcore_keys.h"
@@ -329,6 +330,16 @@ static void boot_step(int step, meshcore_boot_state_t state, const char *detail)
 }
 
 static void boot_done_now(void);
+
+/* 0.9.20: the first start after an update is "on trial". Still running
+ * 30 s after "ready" (screens drawn, touch read, main loop turning): the
+ * new program is kept. A crash or a freeze before (watchdog) and the
+ * bootloader starts the previous one again. */
+static void keep_new_program(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    tab5_ota_confirm();
+}
 static void boot_done(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
@@ -452,6 +463,7 @@ void app_main(void)
 {
     meshcore_notice_set_sink(notice_to_log);
     tab5_romlog_start(); /* ROM messages (display underruns) into the USB log too */
+    tab5_ota_boot_report(); /* 0.9.20: which slot, and a program refused at start-up */
     /* 0.9.2: the screen before the background work. This task runs LVGL;
      * it was at priority 1 under the map's download and decoding threads
      * (pthreads at 5): while tiles came, the screen waited (0.9.1 log:
@@ -508,6 +520,7 @@ void app_main(void)
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
     meshcore_device_set_restart_hook(restart_now);
+    tab5_ota_attach(); /* 0.9.20: Options > Device > Update > INSTALL */
     meshcore_device_set_memory_hook(read_memory);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
     /* Speaker (0.9.0): notification chimes; without it, silent banners. */
@@ -640,6 +653,11 @@ void app_main(void)
     tab5_board_backlight(meshcore_device_prefs()->backlight);
     ESP_LOGI(TAG, "ready: %s, microSD %s%s", tab5_board_screen_name(), card ? "mounted" : "absent",
              store_internal ? ", settings in the internal storage" : "");
+    if (tab5_ota_on_trial()) {
+        ESP_LOGI(TAG, "first start of this program after an update: kept in 30 s if all goes well");
+        if (lv_timer_create(keep_new_program, 30000, NULL) == NULL)
+            tab5_ota_confirm(); /* no timer: keep it rather than lose it at the next start */
+    }
     ESP_LOGI(TAG, "memory left: internal %u KB (largest block %u KB), PSRAM %u KB",
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
              (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),

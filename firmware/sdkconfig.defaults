@@ -93,3 +93,17 @@ CONFIG_ESP_IPA_AGC_ALGORITHM=y
 CONFIG_ESP_IPA_IAN_ALGORITHM=y
 CONFIG_ESP_IPA_ADN_ALGORITHM=y
 CONFIG_ESP_IPA_AEN_ALGORITHM=y
+
+# Updates over Wi-Fi (0.9.20, decided on 9 December 2026): images signed
+# with RSA-3072 (secure boot v2 scheme) WITHOUT hardware secure boot or any
+# eFuse. An update must be signed by the same key as the running firmware
+# (its signature block holds the public key). The build is NOT signed here:
+# the private key stays on the owner's computer (signer.fish in the
+# package), never in the repository nor on the build machine.
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n
+# A new version that does not reach the screens goes back to the previous
+# one at the next start (no anti-rollback: that one burns eFuses).
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

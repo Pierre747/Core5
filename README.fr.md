@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.9.19%20b%C3%AAta-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.9.20%20b%C3%AAta-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-e0457b?style=for-the-badge"></a>
 </p>
@@ -32,7 +32,7 @@ application.
 |:---:|---|
 | **1** | **Prépare le Unit C6L** avec son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mets-le en mode **Grove**, branche-le sur le port Grove de la Tab5. |
 | **2** | **Télécharge CORE5** depuis les [Releases](https://github.com/Pierre747/Core5/releases) et décompresse-le. |
-| **3** | **Flashe-le**, Tab5 branchée en USB : `esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args`. C'est fini ! |
+| **3** | **Flashe-le**, Tab5 branchée en USB : `esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args`. C'est fini ! Les versions suivantes s'installent depuis la Tab5 : Options › Mise à jour › **INSTALLER**. |
 
 <p align="center">
   <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-fr.svg" alt="Télécharger CORE5" width="440"></a>

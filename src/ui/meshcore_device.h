@@ -70,6 +70,41 @@ void meshcore_device_set_memory_hook(meshcore_device_memory_hook_t hook);
 bool meshcore_device_memory(meshcore_device_memory_t *out);
 /* Restart of the program (0.9.9: a new language): the Tab5 sets it
  * (esp_restart); without a hook (simulator, tests) there is none. */
+/* Installing a new CORE5 over Wi-Fi (0.9.20). The Tab5 sets the hooks
+ * (tab5_ota.c): start() downloads the signed image from url into the free
+ * application slot, in its own task, and returns at once; progress() is
+ * polled by the Options. The image must be signed by the same key as the
+ * running firmware, or it is refused. The simulator has no hooks: the
+ * Options then offer no installation. */
+typedef enum {
+    MESHCORE_INSTALL_IDLE,
+    MESHCORE_INSTALL_DOWNLOADING, /* done / total bytes written */
+    MESHCORE_INSTALL_CHECKING,    /* the signature and the image are checked */
+    MESHCORE_INSTALL_DONE,        /* will start at the next restart */
+    MESHCORE_INSTALL_FAILED,      /* see reason; the running version stays */
+} meshcore_install_state_t;
+typedef enum {
+    MESHCORE_INSTALL_OK,
+    MESHCORE_INSTALL_NETWORK,   /* download failed or cut short */
+    MESHCORE_INSTALL_SIGNATURE, /* not signed by the CORE5 key, or damaged */
+    MESHCORE_INSTALL_NOT_CORE5, /* another program */
+    MESHCORE_INSTALL_FLASH,     /* writing the slot failed */
+    MESHCORE_INSTALL_NO_SLOT,   /* no free slot (partition table before 0.9.20) */
+} meshcore_install_reason_t;
+typedef struct {
+    meshcore_install_state_t state;
+    meshcore_install_reason_t reason;
+    uint32_t done, total; /* bytes */
+} meshcore_install_progress_t;
+typedef struct {
+    bool (*start)(const char *url, uint32_t size); /* false: one already runs, or no slot */
+    void (*progress)(meshcore_install_progress_t *out);
+} meshcore_install_hooks_t;
+void meshcore_device_set_install_hooks(const meshcore_install_hooks_t *hooks); /* NULL: none */
+bool meshcore_device_can_install(void);
+bool meshcore_device_install_start(const char *url, uint32_t size);
+/* IDLE without hooks. */
+meshcore_install_progress_t meshcore_device_install_progress(void);
 void meshcore_device_set_restart_hook(void (*hook)(void));
 bool meshcore_device_can_restart(void);
 /* Settings already saved: calls the hook; false without one. */

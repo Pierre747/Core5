@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.9.19%20beta-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.9.20%20beta-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-e0457b?style=for-the-badge"></a>
 </p>
@@ -31,7 +31,7 @@ a 5-inch touch screen: no phone, no Internet, no app.
 |:---:|---|
 | **1** | **Prepare the Unit C6L** with its [web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), set it to **Grove** mode, plug it into the Tab5's Grove port. |
 | **2** | **Download CORE5** from the [Releases](https://github.com/Pierre747/Core5/releases) and unzip it. |
-| **3** | **Flash it** with the Tab5 plugged in by USB: `esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args`. Done! |
+| **3** | **Flash it** with the Tab5 plugged in by USB: `esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args`. Done! Later versions install from the Tab5 itself: Options › Update › **INSTALL**. |
 
 <p align="center">
   <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-en.svg" alt="Download CORE5" width="440"></a>

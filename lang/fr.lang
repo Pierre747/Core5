@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.19
+@version 0.9.20
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -172,6 +172,9 @@ msgstr "%s de toi"
 
 msgid "%s heard for the first time%s"
 msgstr "%s entendu pour la première fois%s"
+
+msgid "%s installed. CORE5 restarts on it in 3 s."
+msgstr "%s installée. CORE5 redémarre dessus dans 3 s."
 
 msgid "%s paused %u s: %s"
 msgstr "%s en pause %u s : %s"
@@ -536,6 +539,9 @@ msgstr "Déjà dans ta liste"
 msgid "An addition is already running, try again in a moment."
 msgstr "Un ajout est déjà en cours, réessaie dans un instant."
 
+msgid "An installation is already running."
+msgstr "Une installation est déjà en cours."
+
 msgid "Answer too large"
 msgstr "Réponse trop grande"
 
@@ -800,6 +806,9 @@ msgstr "Contrôle incomplet"
 msgid "Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, 115,200 baud, 5 V from the M5-Bus."
 msgstr "Vérifie le module : interrupteurs 2 et 7 sur ON, Tab5 RX = G7, TX = G6, 115 200 bauds, 5 V du M5-Bus."
 
+msgid "Checking the signature and the image…"
+msgstr "Vérification de la signature et de l’image…"
+
 msgid "Checking…"
 msgstr "Vérification…"
 
@@ -950,6 +959,9 @@ msgstr "Ne pas déranger : actif"
 msgid "Double-tap to unlock"
 msgstr "Touche deux fois pour déverrouiller"
 
+msgid "Download failed (Wi-Fi or GitHub). Nothing changed: try again."
+msgstr "Téléchargement échoué (Wi-Fi ou GitHub). Rien n’a changé : réessaie."
+
 msgid "Download failed: no Internet access or no answer."
 msgstr "Échec du téléchargement : pas d’accès Internet ou pas de réponse."
 
@@ -961,6 +973,9 @@ msgstr "Échec du téléchargement : ce pack n’est pas dans le dépôt CORE5."
 
 msgid "Download refused: the file is not a valid pack of this language."
 msgstr "Téléchargement refusé : le fichier n’est pas un pack valide de cette langue."
+
+msgid "Downloading %s: %u %% (%s of %s). Keep the Tab5 on."
+msgstr "Téléchargement de %s : %u %% (%s sur %s). Garde la Tab5 allumée."
 
 msgid "Downloading…"
 msgstr "Téléchargement…"
@@ -1153,6 +1168,15 @@ msgstr "Humidité %s %%\n"
 
 msgid "IN RANGE"
 msgstr "À PORTÉE"
+
+msgid "INSTALL"
+msgstr "INSTALLER"
+
+msgid "INSTALL %s"
+msgstr "INSTALLER %s"
+
+msgid "INSTALLING…"
+msgstr "INSTALLATION…"
 
 msgid "In direct range: no repeater on the way to trace."
 msgstr "À portée directe : aucun répéteur à tracer sur le trajet."
@@ -1556,6 +1580,12 @@ msgstr "Nouveau message • %s"
 msgid "New version available • CORE5 %s%s"
 msgstr "Nouvelle version disponible • CORE5 %s%s"
 
+msgid "New version available: %s%s%s. INSTALL downloads it over Wi-Fi.%s"
+msgstr "Nouvelle version disponible : %s%s%s. INSTALLER la télécharge par le Wi-Fi.%s"
+
+msgid "New version available: %s%s%s. It is installed over USB: flash package on github.com/Pierre747/Core5/releases.%s"
+msgstr "Nouvelle version disponible : %s%s%s. Elle s’installe par USB : paquet de flash sur github.com/Pierre747/Core5/releases.%s"
+
 msgid "New version available: %s%s%s. It is still installed over USB: flash package on github.com/Pierre747/Core5/releases.%s"
 msgstr "Nouvelle version disponible : %s%s%s. Elle s’installe encore par USB : paquet de flash sur github.com/Pierre747/Core5/releases.%s"
 
@@ -1567,6 +1597,9 @@ msgstr "Vision nocturne : un filtre rouge sur tout l’écran garde ta vision de
 
 msgid "No Internet access: cannot check for now."
 msgstr "Pas d’accès Internet : vérification impossible pour l’instant."
+
+msgid "No Internet access: connect the Wi-Fi to install."
+msgstr "Pas d’accès Internet : connecte le Wi-Fi pour installer."
 
 msgid "No Internet access: connect the Wi-Fi."
 msgstr "Pas d’accès Internet : connecte le Wi-Fi."
@@ -1756,6 +1789,9 @@ msgstr "Hors ligne"
 
 msgid "Offline mode on (Options quick settings): no Internet requests. Turn it off to check."
 msgstr "Mode Hors ligne actif (réglages rapides des Options) : aucune requête Internet. Désactive-le pour vérifier."
+
+msgid "Offline mode on (Options quick settings): turn it off to install."
+msgstr "Mode Hors ligne actif (réglages rapides des Options) : coupe-le pour installer."
 
 msgid "On the map: a touch recenters; without a GPS position, it also points out your position and the reticle locks on it. A long press gives the coordinates of the place, to copy then paste here. Your position stays on the device: nothing is sent on the mesh."
 msgstr "Sur la carte : une touche recentre ; sans position GPS, elle pointe aussi ta position et le viseur s’y verrouille. Un appui long donne les coordonnées du lieu, à copier puis coller ici. Ta position reste sur l’appareil : rien n’est envoyé sur le réseau maillé."
@@ -2012,6 +2048,12 @@ msgstr "Messages reçus"
 msgid "Refused by the radio (firmware before 1.14?)."
 msgstr "Refusé par la radio (firmware avant 1.14 ?)."
 
+msgid "Refused: this image is not CORE5. Nothing changed."
+msgstr "Refusée : cette image n’est pas CORE5. Rien n’a changé."
+
+msgid "Refused: this image is not signed with the CORE5 key, or it is damaged. Nothing changed."
+msgstr "Refusée : cette image n’est pas signée avec la clé de CORE5, ou elle est abîmée. Rien n’a changé."
+
 msgid "Remove the contact?"
 msgstr "Retirer le contact ?"
 
@@ -2083,6 +2125,9 @@ msgstr "ÉCRAN"
 
 msgid "SEARCH"
 msgstr "RECHERCHER"
+
+msgid "SEARCH compares this version with the “Releases” published on GitHub (Pierre747/Core5). Automatic: one minute after startup, then once a day, a banner when a new version comes out. INSTALL downloads the new version over Wi-Fi and checks that it is signed with the CORE5 key; if it does not start, the Tab5 goes back to this version by itself."
+msgstr "RECHERCHER compare cette version aux « Releases » publiées sur GitHub (Pierre747/Core5). En automatique : une minute après le démarrage, puis une fois par jour, un bandeau quand une nouvelle version paraît. INSTALLER télécharge la nouvelle version par le Wi-Fi et vérifie qu’elle est signée avec la clé de CORE5 ; si elle ne démarre pas, la Tab5 revient d’elle-même à cette version."
 
 msgid "SEARCH compares this version with the “Releases” published on GitHub (Pierre747/Core5). Automatic: one minute after startup, then once a day, a banner when a new version comes out. Nothing is downloaded: updates are still done over USB, with the flash package."
 msgstr "RECHERCHER compare cette version aux « Releases » publiées sur GitHub (Pierre747/Core5). En automatique : une minute après le démarrage, puis une fois par jour, un bandeau quand une nouvelle version paraît. Rien n’est téléchargé : la mise à jour se fait encore par USB, avec le paquet de flash."
@@ -2366,6 +2411,9 @@ msgstr "Le module Wi-Fi ESP32-C6 ne répond pas (détails dans le journal série
 msgid "The ESP32-C6 Wi-Fi module does not answer. Restart the Tab5 to try again."
 msgstr "Le module Wi-Fi ESP32-C6 ne répond pas. Redémarre la Tab5 pour réessayer."
 
+msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
+msgstr "La Tab5 télécharge la nouvelle version, vérifie sa signature, puis redémarre dessus. Touche CONFIRMER."
+
 msgid "The channel open to all"
 msgstr "Le canal ouvert à tous"
 
@@ -2434,6 +2482,9 @@ msgstr "Puis écran éteint après"
 
 msgid "This QR code is not a MeshCore link."
 msgstr "Ce QR code n’est pas un lien MeshCore."
+
+msgid "This Tab5 cannot install by itself yet: flash version 0.9.20 or later once over USB."
+msgstr "Cette Tab5 ne peut pas encore installer seule : flashe une fois par USB la version 0.9.20 ou plus récente."
 
 msgid "This channel is already in your list."
 msgstr "Ce canal est déjà dans ta liste."
@@ -2623,6 +2674,9 @@ msgstr "Sans GPS ni position fixe, la ville de ton adresse Internet (%s) sert de
 
 msgid "Write a message…"
 msgstr "Écrire un message…"
+
+msgid "Writing to the memory failed. Nothing changed: try again."
+msgstr "L’écriture dans la mémoire a échoué. Rien n’a changé : réessaie."
 
 msgid "Wrong code"
 msgstr "Code incorrect"

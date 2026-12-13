@@ -1,10 +1,19 @@
-# Name,   Type, SubType, Offset,  Size,    Flags
-# 16 MB of flash: one large application (fonts, screens); maps, backups and
-# logs live on the microSD card. Since 0.9.11, "storage" (FAT with wear
-# levelling, about 3.9 MB) keeps the settings, the PIN, the sealed keys and
-# Wi-Fi passwords and the language pack of a Tab5 without a card. Flashing
-# the application or the complete image never writes this area.
-nvs,      data, nvs,     0x9000,  0x6000,
-phy_init, data, phy,     0xf000,  0x1000,
-factory,  app,  factory, 0x10000, 0xC00000,
+# Name,   Type, SubType, Offset,   Size,     Flags
+# 16 MB of flash (0.9.20): two application slots for updates over Wi-Fi.
+# The running CORE5 writes the new one into the other slot, checks its
+# RSA-3072 signature (same key as the running one), then starts it; if it
+# does not reach the screens, the bootloader goes back to the previous one.
+# - nvs: 16 KB (24 KB before 0.9.20; it only kept the 0.6.6 sealing key,
+#   unused since: CORE5 erases and recreates it if it no longer opens).
+# - otadata: which slot starts (written by the complete image, then by
+#   each update).
+# - "storage" (FAT with wear levelling, about 3.9 MB, since 0.9.11) keeps
+#   the settings, PIN, sealed keys, Wi-Fi passwords, history and language
+#   packs of a Tab5 without a card. Same place as before: nothing is lost,
+#   and neither flashing nor an update ever writes this area.
+nvs,      data, nvs,     0x9000,   0x4000,
+otadata,  data, ota,     0xD000,   0x2000,
+phy_init, data, phy,     0xF000,   0x1000,
+ota_0,    app,  ota_0,   0x10000,  0x600000,
+ota_1,    app,  ota_1,   0x610000, 0x600000,
 storage,  data, fat,     0xC10000, 0x3F0000,

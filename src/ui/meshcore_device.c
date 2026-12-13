@@ -192,6 +192,31 @@ bool meshcore_device_memory(meshcore_device_memory_t *out)
 }
 
 static void (*restart_hook)(void);
+static meshcore_install_hooks_t install_hooks;
+
+void meshcore_device_set_install_hooks(const meshcore_install_hooks_t *hooks)
+{
+    if (hooks != NULL && hooks->start != NULL && hooks->progress != NULL)
+        install_hooks = *hooks;
+    else
+        memset(&install_hooks, 0, sizeof(install_hooks));
+}
+
+bool meshcore_device_can_install(void) { return install_hooks.start != NULL; }
+
+bool meshcore_device_install_start(const char *url, uint32_t size)
+{
+    return install_hooks.start != NULL && url != NULL && url[0] != '\0' && install_hooks.start(url, size);
+}
+
+meshcore_install_progress_t meshcore_device_install_progress(void)
+{
+    meshcore_install_progress_t p;
+    memset(&p, 0, sizeof(p));
+    if (install_hooks.progress != NULL)
+        install_hooks.progress(&p);
+    return p;
+}
 
 void meshcore_device_set_restart_hook(void (*hook)(void)) { restart_hook = hook; }
 bool meshcore_device_can_restart(void) { return restart_hook != NULL; }

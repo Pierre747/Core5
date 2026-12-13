@@ -5,15 +5,38 @@
 Every CORE5 version for the M5Stack Tab5, newest first. **Major** lists what
 a user notices; **Minor** lists small changes, fixes and what only shows in
 the serial log. Versions up to 0.9.19 were beta packages shared for testing;
-the first public GitHub Release is planned with 0.9.20.
+the first public GitHub Release is 0.9.20.
 
 Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Unreleased
+## 0.9.20 — 2026-12-13
+
+First public GitHub Release.
+
+### Major
+- **Update without a computer**: Options › Update and about › **INSTALL**
+  (then CONFIRM) downloads the new version over Wi-Fi, checks its RSA-3072
+  signature and restarts on it. A bar shows the progress; a version not
+  signed with the CORE5 key, damaged or from elsewhere is refused and nothing
+  changes.
+- **Automatic return**: a new version starts “on trial”; if it does not
+  reach the screens, the Tab5 goes back to the previous one at the next
+  start. It is kept after 30 s without trouble.
+- **Flash once over USB, with the complete image**: the Tab5's memory moves
+  to two 6 MB places for the program. Settings, keys and history stay (the
+  storage area does not move).
 
 ### Minor
+- At start, the serial log says which place runs, whether the version is on
+  trial and whether a version was refused; the installation is logged by
+  quarters.
+- The release package holds `ota_data_initial.bin` (in `flash_args`) and
+  `signer.fish`, which signs the program before flashing and publishing. No
+  eFuse is touched.
+- Update: SEARCH is greyed out during an installation; the file's link must
+  be exactly the one of the `Pierre747/Core5` Release (6 MB at most).
 - Start-up screen: a long detail stays on one line, every step the same
   height.
 - Documentation: a short README with an animated banner and tour, the full

@@ -80,6 +80,12 @@ typedef struct {
     unsigned int card_generation; /* meshcore_device_card_generation() when card_known was set */
     /* update */
     lv_obj_t *check, *update_status, *auto_check, *beta;
+    /* 0.9.20: installing over Wi-Fi. offer: the newer release found, with
+     * an image the Tab5 may install; installing: a download under way. */
+    lv_obj_t *install, *install_status;
+    meshcore_release_t offer;
+    bool offered, installing, install_done, restart_pending;
+    uint32_t install_at, restart_at;
     bool checking;
     bool auto_run; /* the check under way is the automatic one */
     /* Its sections, which Options may move to other pages (0.7.0): the
@@ -95,6 +101,8 @@ static void show(lv_obj_t *o, bool visible)
 
 static holder_t *state(lv_obj_t *holder) { return holder ? lv_obj_get_user_data(holder) : NULL; }
 
+static holder_t *the_update; /* the one Update section (meshcore_update_settings_reset_install) */
+
 static void holder_deleted(lv_event_t *e)
 {
     lv_obj_t *obj = lv_event_get_current_target(e);
@@ -108,6 +116,8 @@ static void holder_deleted(lv_event_t *e)
     if (h->pin_sheet != NULL) /* on the top layer: it goes with its holder */
         lv_obj_delete(h->pin_sheet);
     memset(h->pin_first, 0, sizeof(h->pin_first));
+    if (the_update == h)
+        the_update = NULL;
     lv_obj_set_user_data(obj, NULL);
     lv_free(h);
 }
@@ -733,6 +743,7 @@ static void update_holder(holder_t *h);
 
 static void auto_update(holder_t *h);
 static void refresh_update(holder_t *h);
+static void refresh_install(holder_t *h);
 
 static void tick(lv_timer_t *timer)
 {
@@ -741,6 +752,8 @@ static void tick(lv_timer_t *timer)
         auto_update(h);
         if (h->checking)
             refresh_update(h);
+        else if (h->installing || h->restart_pending || h->install_at != 0)
+            refresh_install(h); /* the progress, the restart, the confirmation running out */
     }
     bool visible = false;
     for (unsigned int i = 0; i < sizeof(h->sections) / sizeof(h->sections[0]) && h->sections[i] != NULL; ++i)
@@ -1076,10 +1089,14 @@ static void result_text(const meshcore_update_result_t *r, char *line, size_t si
     }
     switch (r->state) {
     case MESHCORE_UPDATE_NEWER:
-        snprintf(line, size, _("New version available: %s%s%s. It is still installed over USB: flash package on github.com/"
-                               MESHCORE_CORE5_REPOSITORY
-                               "/releases.%s"),
-                 r->newest.tag, r->newest.prerelease ? _(" (beta)") : "", when, beta);
+        if (meshcore_device_can_install() && meshcore_update_image_ok(&r->newest, MESHCORE_CORE5_REPOSITORY))
+            snprintf(line, size, _("New version available: %s%s%s. INSTALL downloads it over Wi-Fi.%s"), r->newest.tag,
+                     r->newest.prerelease ? _(" (beta)") : "", when, beta);
+        else
+            snprintf(line, size, _("New version available: %s%s%s. It is installed over USB: flash package on github.com/"
+                                   MESHCORE_CORE5_REPOSITORY
+                                   "/releases.%s"),
+                     r->newest.tag, r->newest.prerelease ? _(" (beta)") : "", when, beta);
         break;
     case MESHCORE_UPDATE_UP_TO_DATE:
         snprintf(line, size, _("CORE5 %s is up to date: it is the latest published version%s.%s"), MESHCORE_CORE5_VERSION, when,
@@ -1122,6 +1139,17 @@ void meshcore_update_settings_clear_notice(void *context)
     }
 }
 
+void meshcore_update_settings_reset_install(void)
+{
+    holder_t *h = the_update;
+    if (h == NULL)
+        return;
+    h->installing = h->install_done = h->offered = h->restart_pending = false;
+    h->install_at = h->restart_at = 0;
+    meshcore_form_set(h->install_status, "");
+    refresh_install(h);
+}
+
 void meshcore_update_settings_auto_reset(void)
 {
     auto_ran = false;
@@ -1147,6 +1175,113 @@ static void auto_update(holder_t *h)
     auto_last_ms = now;
     h->checking = h->auto_run = true;
     meshcore_notice("update", "automatic check started");
+}
+
+/* "1.6 MB" with the language's decimal mark. */
+static void megabytes(uint32_t bytes, char *out, size_t size)
+{
+    uint32_t tenths = (uint32_t)((uint64_t)bytes * 10U / (1024U * 1024U));
+    snprintf(out, size, _("%u%c%u MB"), (unsigned int)(tenths / 10U), meshcore_i18n_decimal(), (unsigned int)(tenths % 10U));
+}
+
+static const char *install_reason(meshcore_install_reason_t reason)
+{
+    switch (reason) {
+    case MESHCORE_INSTALL_SIGNATURE:
+        return _("Refused: this image is not signed with the CORE5 key, or it is damaged. Nothing changed.");
+    case MESHCORE_INSTALL_NOT_CORE5:
+        return _("Refused: this image is not CORE5. Nothing changed.");
+    case MESHCORE_INSTALL_FLASH:
+        return _("Writing to the memory failed. Nothing changed: try again.");
+    case MESHCORE_INSTALL_NO_SLOT:
+        return _("This Tab5 cannot install by itself yet: flash version 0.9.20 or later once over USB.");
+    default:
+        return _("Download failed (Wi-Fi or GitHub). Nothing changed: try again.");
+    }
+}
+
+/* INSTALL and its progress (0.9.20). */
+static void refresh_install(holder_t *h)
+{
+    if (h->install == NULL)
+        return;
+    char line[200];
+    if (h->installing) {
+        meshcore_install_progress_t p = meshcore_device_install_progress();
+        if (p.state == MESHCORE_INSTALL_DOWNLOADING || p.state == MESHCORE_INSTALL_IDLE) {
+            char done[24], total[24];
+            megabytes(p.done, done, sizeof(done));
+            megabytes(p.total ? p.total : h->offer.image_size, total, sizeof(total));
+            uint32_t all = p.total ? p.total : h->offer.image_size;
+            snprintf(line, sizeof(line), _("Downloading %s: %u %% (%s of %s). Keep the Tab5 on."), h->offer.tag,
+                     all ? (unsigned int)((uint64_t)p.done * 100U / all) : 0U, done, total);
+        } else if (p.state == MESHCORE_INSTALL_CHECKING) {
+            snprintf(line, sizeof(line), "%s", _("Checking the signature and the image…"));
+        } else if (p.state == MESHCORE_INSTALL_DONE) {
+            h->installing = false;
+            h->install_done = true;
+            h->restart_at = lv_tick_get(); /* not "| 1": one past now reads as a whole wrap-around */
+            h->restart_pending = true;
+            meshcore_notice("update", "installed %s, restart in 3 s", h->offer.tag);
+            snprintf(line, sizeof(line), _("%s installed. CORE5 restarts on it in 3 s."), h->offer.tag);
+        } else {
+            h->installing = false;
+            meshcore_notice("update", "install of %s failed (reason %d)", h->offer.tag, (int)p.reason);
+            snprintf(line, sizeof(line), "%s", install_reason(p.reason));
+        }
+        meshcore_form_set(h->install_status, line);
+    }
+    if (h->restart_pending && lv_tick_elaps(h->restart_at) >= 3000U) {
+        h->restart_pending = false;
+        meshcore_device_restart(); /* the Tab5 keeps the history first */
+    }
+    bool armed = meshcore_form_armed(h->install_at, CONFIRM_MS);
+    if (!armed)
+        h->install_at = 0;
+    bool shown = h->offered || h->installing || h->install_done;
+    show(lv_obj_get_parent(h->install), shown);
+    show(h->install_status, shown && lv_label_get_text(h->install_status)[0] != '\0');
+    char label[64];
+    if (h->installing)
+        snprintf(label, sizeof(label), "%s", _("INSTALLING…"));
+    else if (armed)
+        snprintf(label, sizeof(label), "%s", _("CONFIRM"));
+    else
+        snprintf(label, sizeof(label), _("INSTALL %s"), h->offer.tag);
+    meshcore_form_set_button(h->install, label);
+    lv_obj_set_state(h->install, LV_STATE_DISABLED, h->installing || h->install_done || h->checking);
+    lv_obj_set_state(h->check, LV_STATE_DISABLED, h->checking || h->installing || h->install_done);
+}
+
+static void install_clicked(lv_event_t *e)
+{
+    holder_t *h = lv_event_get_user_data(e);
+    if (h->installing || h->install_done || !h->offered)
+        return;
+    if (!meshcore_form_armed(h->install_at, CONFIRM_MS)) { /* a second touch within 4 s */
+        h->install_at = meshcore_form_arm();
+        meshcore_form_set(h->install_status,
+                          _("The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."));
+        refresh_install(h);
+        return;
+    }
+    h->install_at = 0;
+    const char *why = NULL;
+    if (meshcore_map_config()->offline_only)
+        why = _("Offline mode on (Options quick settings): turn it off to install.");
+    else if (!meshcore_map_network())
+        why = _("No Internet access: connect the Wi-Fi to install.");
+    else if (!meshcore_device_install_start(h->offer.image_url, h->offer.image_size))
+        why = _("An installation is already running.");
+    meshcore_notice("update", "INSTALL %s: %s (%u bytes)", h->offer.tag, why ? "refused" : "started",
+                   (unsigned int)h->offer.image_size);
+    if (why != NULL) {
+        meshcore_form_set(h->install_status, why);
+        refresh_install(h);
+        return;
+    }
+    h->installing = true;
+    refresh_install(h);
 }
 
 static void refresh_update(holder_t *h)
@@ -1177,6 +1312,10 @@ static void refresh_update(holder_t *h)
                 meshcore_statusbar_hm_text((unsigned int)local.tm_hour, (unsigned int)local.tm_min, hm, sizeof(hm));
                 snprintf(clock, sizeof(clock), _(" (checked at %s)"), hm);
             }
+            h->offered = r.state == MESHCORE_UPDATE_NEWER && meshcore_device_can_install() &&
+                         meshcore_update_image_ok(&r.newest, MESHCORE_CORE5_REPOSITORY);
+            if (h->offered)
+                h->offer = r.newest;
             result_text(&r, line, sizeof(line) - sizeof(clock));
             /* The serial log stays in English, whatever the language (0.9.12). */
             static const char *const states[] = {"not checked", "checking", "up to date", "installed is newer", "newer published",
@@ -1189,8 +1328,8 @@ static void refresh_update(holder_t *h)
             meshcore_form_set(h->update_status, line);
         }
     }
-    lv_obj_set_state(h->check, LV_STATE_DISABLED, h->checking);
     meshcore_form_set_button(h->check, h->checking ? _("SEARCHING…") : _("SEARCH"));
+    refresh_install(h); /* also enables SEARCH or not */
 }
 
 static void update_clicked(lv_event_t *e)
@@ -1252,16 +1391,21 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
         (h->update_status = meshcore_form_text(sec, _("Last check: never."), true, 0xCBB8EA, true, c)) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->check = meshcore_form_button(row, _("SEARCH"), true, c, update_clicked, h)) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->install = meshcore_form_button(row, _("INSTALL"), true, c, install_clicked, h)) == NULL ||
+        (h->install_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
         (h->auto_check = meshcore_form_switch(sec, _("Check for updates automatically"), c, update_switched, h)) == NULL ||
         (h->beta = meshcore_form_switch(sec, _("Offer beta versions too"), c, update_switched, h)) == NULL ||
         meshcore_form_text(sec, _("SEARCH compares this version with the “Releases” published on GitHub ("
                                   MESHCORE_CORE5_REPOSITORY
                                   "). Automatic: one minute after startup, then once a day, a banner when a new version comes out. "
-                                  "Nothing is downloaded: updates are still done over USB, with the flash package."),
+                                  "INSTALL downloads the new version over Wi-Fi and checks that it is signed with the CORE5 key; "
+                                  "if it does not start, the Tab5 goes back to this version by itself."),
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, 150, h)) == NULL)
         return fail(h, "Update");
     remember_sections(h);
+    the_update = h;
     refresh_update(h);
     return h->holder;
 }
@@ -1373,6 +1517,8 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->auto_check = h->auto_check;
         out->beta = h->beta;
         snprintf(out->update_status, sizeof(out->update_status), "%s", lv_label_get_text(h->update_status));
+        out->install = h->install;
+        snprintf(out->install_status, sizeof(out->install_status), "%s", lv_label_get_text(h->install_status));
         break;
     }
     return true;

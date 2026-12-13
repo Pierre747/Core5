@@ -88,6 +88,74 @@ static const char *find(const char *p, const char *end, const char *needle)
     return NULL;
 }
 
+/* A number after "key": at p (bounded by end); -1 when not found. */
+static long number_after(const char *p, const char *end, const char *key)
+{
+    char pattern[32];
+    snprintf(pattern, sizeof(pattern), "\"%s\":", key);
+    size_t pl = strlen(pattern);
+    for (; p + pl < end; ++p) {
+        if (memcmp(p, pattern, pl) != 0)
+            continue;
+        const char *v = p + pl;
+        while (v < end && *v == ' ')
+            ++v;
+        long n = 0;
+        int digits = 0;
+        for (; v < end && *v >= '0' && *v <= '9' && digits < 10; ++v, ++digits)
+            n = n * 10 + (*v - '0');
+        return digits > 0 ? n : -1;
+    }
+    return -1;
+}
+
+/* The asset named MESHCORE_UPDATE_IMAGE between p and end (one release):
+ * GitHub writes each asset's "name", then its "size", then its
+ * "browser_download_url", before the next asset's "name". */
+static void image_of(const char *p, const char *end, meshcore_release_t *r)
+{
+    const char *at = find(p, end, "\"name\":\"" MESHCORE_UPDATE_IMAGE "\"");
+    if (at == NULL)
+        return;
+    const char *next = find(at + 8, end, "\"browser_download_url\":");
+    if (next == NULL)
+        return;
+    const char *stop = find(next + 1, end, "}"); /* the end of this asset */
+    if (stop == NULL)
+        stop = end;
+    long size = number_after(at, next, "size");
+    char url[MESHCORE_UPDATE_URL_SIZE];
+    if (size <= 0 || !string_after(next, stop, "browser_download_url", url, sizeof(url)) ||
+        strlen(url) + 1U >= sizeof(url))
+        return;
+    snprintf(r->image_url, sizeof(r->image_url), "%s", url);
+    r->image_size = (uint32_t)size;
+}
+
+bool meshcore_update_image_ok(const meshcore_release_t *r, const char *repo)
+{
+    if (r == NULL || repo == NULL || repo[0] == '\0' || r->image_size == 0 || r->image_size > MESHCORE_UPDATE_IMAGE_MAX)
+        return false;
+    char expected[MESHCORE_UPDATE_URL_SIZE];
+    int n = snprintf(expected, sizeof(expected), "https://github.com/%s/releases/download/%s/" MESHCORE_UPDATE_IMAGE, repo,
+                     r->tag);
+    if (n <= 0 || (size_t)n >= sizeof(expected))
+        return false;
+    /* GitHub writes the owner as it is spelled; compare without case. */
+    if (strlen(r->image_url) != (size_t)n)
+        return false;
+    for (int i = 0; i < n; ++i) {
+        char a = r->image_url[i], b = expected[i];
+        if (a >= 'A' && a <= 'Z')
+            a = (char)(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z')
+            b = (char)(b - 'A' + 'a');
+        if (a != b)
+            return false;
+    }
+    return true;
+}
+
 size_t meshcore_update_releases(const char *json, size_t length, meshcore_release_t *out, size_t max)
 {
     if (json == NULL || out == NULL)
@@ -110,6 +178,7 @@ size_t meshcore_update_releases(const char *json, size_t length, meshcore_releas
             r.prerelease = pre == 1;
             if (dated && strlen(published) >= 10)
                 memcpy(r.date, published, 10);
+            image_of(p, stop, &r);
             out[count++] = r;
         }
         p = stop;

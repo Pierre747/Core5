@@ -34,6 +34,8 @@ void meshcore_update_settings_set_notice(void (*notice)(void *context, const cha
 void meshcore_update_settings_clear_notice(void *context);
 /* Tests: as at the start (never checked, nothing announced). */
 void meshcore_update_settings_auto_reset(void);
+/* Tests: forgets an installation shown in the Update section (0.9.20). */
+void meshcore_update_settings_reset_install(void);
 /* Waits for a check in flight (end of program, tests). */
 void meshcore_update_settings_shutdown(void);
 /* Tools: the auto-add setting goes into backups and comes back from them. */
@@ -65,6 +67,8 @@ typedef struct {
     /* update */
     lv_obj_t *check, *auto_check, *beta;
     char update_status[160];
+    lv_obj_t *install; /* INSTALL (0.9.20), hidden without an installable newer version */
+    char install_status[200];
 } meshcore_device_settings_snapshot_t;
 bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_settings_snapshot_t *out);
 #endif

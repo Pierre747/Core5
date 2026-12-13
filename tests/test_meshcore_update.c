@@ -27,6 +27,7 @@ static const char *const LIST =
     "{\"tag_name\":\"v0.7.1\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-11T22:00:00Z\"}]";
 
 static const char *served = LIST;
+static meshcore_update_result_t res_image;
 static int status = 200;
 static meshcore_http_outcome_t outcome = MESHCORE_HTTP_DONE;
 static unsigned int asked, released;
@@ -89,6 +90,41 @@ int main(void)
     /* Cut short in the middle of the second release: the first stays. */
     const char *cut = strstr(LIST, "\"draft\":false,\"prerelease\":false");
     CHECK(meshcore_update_releases(LIST, (size_t)(cut - LIST), r, 8) == 1);
+
+    /* 0.9.20: the signed image attached to a release, as GitHub writes an
+     * asset (name, uploader, size, digest, then the download address). */
+    static const char *const WITH_IMAGE =
+        "[{\"tag_name\":\"v0.9.21\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-14T10:00:00Z\","
+        "\"assets\":[{\"name\":\"core5-tab5-0.9.21.zip\",\"size\":4400000,\"browser_download_url\":"
+        "\"https://github.com/Pierre747/Core5/releases/download/v0.9.21/core5-tab5-0.9.21.zip\"},"
+        "{\"url\":\"https://api.github.com/repos/Pierre747/Core5/releases/assets/9\",\"name\":\"core5_tab5.bin\","
+        "\"label\":\"\",\"uploader\":{\"login\":\"Pierre747\",\"id\":1},\"content_type\":\"application/octet-stream\","
+        "\"size\":4286752,\"digest\":\"sha256:00\",\"browser_download_url\":"
+        "\"https://github.com/Pierre747/Core5/releases/download/v0.9.21/core5_tab5.bin\"}],\"body\":\"core5_tab5.bin\"},"
+        "{\"tag_name\":\"v0.9.20\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-13T10:00:00Z\","
+        "\"assets\":[{\"name\":\"core5_tab5.bin\",\"size\":99999999,\"browser_download_url\":"
+        "\"https://github.com/Pierre747/Core5/releases/download/v0.9.20/core5_tab5.bin\"}]},"
+        "{\"tag_name\":\"v0.9.19\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"core5_tab5.bin\","
+        "\"size\":4000000,\"browser_download_url\":\"https://evil.example/core5_tab5.bin\"}]}]";
+    n = meshcore_update_releases(WITH_IMAGE, strlen(WITH_IMAGE), r, 8);
+    CHECK(n == 3 && r[0].image_size == 4286752 &&
+          strcmp(r[0].image_url, "https://github.com/Pierre747/Core5/releases/download/v0.9.21/core5_tab5.bin") == 0);
+    CHECK(meshcore_update_image_ok(&r[0], "Pierre747/Core5") && meshcore_update_image_ok(&r[0], "pierre747/core5"));
+    CHECK(!meshcore_update_image_ok(&r[0], "Someone/Core5") && !meshcore_update_image_ok(&r[0], NULL));
+    CHECK(r[1].image_size == 99999999 && !meshcore_update_image_ok(&r[1], "Pierre747/Core5")); /* larger than a slot */
+    CHECK(r[2].image_url[0] != '\0' && !meshcore_update_image_ok(&r[2], "Pierre747/Core5"));  /* another site */
+    n = meshcore_update_releases(LIST, strlen(LIST), r, 8);
+    CHECK(r[0].image_url[0] == '\0' && r[0].image_size == 0 && !meshcore_update_image_ok(&r[0], "Pierre747/Core5"));
+    /* The asset of the other tag in a release's address: refused. */
+    meshcore_release_t forged = r[0];
+    snprintf(forged.tag, sizeof(forged.tag), "v0.9.0");
+    snprintf(forged.image_url, sizeof(forged.image_url), "https://github.com/Pierre747/Core5/releases/download/v0.1.0/core5_tab5.bin");
+    forged.image_size = 4000000;
+    CHECK(!meshcore_update_image_ok(&forged, "Pierre747/Core5"));
+    int before21[3] = {0, 9, 20};
+    memset(&res_image, 0, sizeof(res_image));
+    meshcore_update_decide(WITH_IMAGE, strlen(WITH_IMAGE), before21, false, &res_image);
+    CHECK(res_image.state == MESHCORE_UPDATE_NEWER && res_image.newest.image_size == 4286752);
 
     /* Verdicts. */
     meshcore_update_result_t res;

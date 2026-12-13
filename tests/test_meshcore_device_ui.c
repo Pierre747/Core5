@@ -1187,6 +1187,20 @@ static void test_gps(void)
 
 /* ---- Mise à jour --------------------------------------------------------------------------- */
 
+/* 0.9.20: the Tab5's installation, as fakes. */
+static char install_url[300];
+static uint32_t install_size;
+static meshcore_install_progress_t fake_progress;
+static unsigned int restarts;
+static bool fake_install_start(const char *url, uint32_t size)
+{
+    snprintf(install_url, sizeof(install_url), "%s", url);
+    install_size = size;
+    return true;
+}
+static void fake_install_progress(meshcore_install_progress_t *out) { *out = fake_progress; }
+static void fake_restart(void) { ++restarts; }
+
 static const char *release_answer = "[]";
 static meshcore_http_outcome_t releases_get(void *context, const meshcore_http_request_t *rq,
                                             meshcore_http_response_t *rs, meshcore_http_cancel_t cancel, void *user)
@@ -1286,6 +1300,70 @@ static void test_update(void)
     wait_check(holder, &u);
     CHECK(strstr(u.update_status, "Nouvelle version disponible : v99.0.0, le 05/01/2027.") == u.update_status);
     CHECK(strstr(u.update_status, "par USB") != NULL);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && !shown(u.install)); /* no image, no hooks */
+
+    /* 0.9.20: with the Tab5's hooks and a signed image in the release,
+     * INSTALL appears; CONFIRM first; progress; then a restart. */
+    memset(&fake_progress, 0, sizeof(fake_progress)); /* this part runs at each screen size */
+    restarts = 0;
+    install_url[0] = '\0';
+    meshcore_install_hooks_t hooks = {fake_install_start, fake_install_progress};
+    meshcore_device_set_install_hooks(&hooks);
+    meshcore_device_set_restart_hook(fake_restart);
+    release_answer = "[{\"tag_name\":\"v99.0.0\",\"draft\":false,\"prerelease\":false,"
+                     "\"published_at\":\"2027-01-05T10:00:00Z\",\"assets\":[{\"name\":\"core5_tab5.bin\",\"size\":4300000,"
+                     "\"browser_download_url\":\"https://github.com/" MESHCORE_CORE5_REPOSITORY "/releases/download/v99.0.0/core5_tab5.bin\"}]}]";
+    click(u.check);
+    wait_check(holder, &u);
+    CHECK(strstr(u.update_status, "INSTALLER la télécharge par le Wi-Fi") != NULL);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && shown(u.install) && find_text(u.install, "INSTALLER v99.0.0"));
+    click(u.install);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && find_text(u.install, "CONFIRMER") && install_url[0] == '\0');
+    CHECK(strstr(u.install_status, "Touche CONFIRMER") != NULL);
+    click(u.install);
+    CHECK(strcmp(install_url, "https://github.com/" MESHCORE_CORE5_REPOSITORY "/releases/download/v99.0.0/core5_tab5.bin") == 0 &&
+          install_size == 4300000);
+    fake_progress.state = MESHCORE_INSTALL_DOWNLOADING;
+    fake_progress.done = 2150000;
+    fake_progress.total = 4300000;
+    run(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, "Téléchargement de v99.0.0 : 50 %") != NULL &&
+          lv_obj_has_state(u.install, LV_STATE_DISABLED) && lv_obj_has_state(u.check, LV_STATE_DISABLED));
+    fake_progress.state = MESHCORE_INSTALL_DONE;
+    run(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, "v99.0.0 installée") == u.install_status &&
+          restarts == 0);
+    run(3300);
+    CHECK(restarts == 1);
+    /* A refused signature: said, nothing restarts. */
+    meshcore_update_settings_reset_install();
+    install_url[0] = '\0';
+    fake_progress.state = MESHCORE_INSTALL_IDLE;
+    click(u.check);
+    wait_check(holder, &u);
+    click(u.install);
+    click(u.install);
+    CHECK(install_url[0] != '\0');
+    fake_progress.state = MESHCORE_INSTALL_FAILED;
+    fake_progress.reason = MESHCORE_INSTALL_SIGNATURE;
+    run(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, "pas signée avec la clé de CORE5") != NULL &&
+          !lv_obj_has_state(u.install, LV_STATE_DISABLED));
+    run(3500);
+    CHECK(restarts == 1);
+    /* Offline: refused before anything starts. */
+    install_url[0] = '\0';
+    offline.offline_only = true;
+    meshcore_map_set_config(&offline);
+    click(u.install);
+    click(u.install);
+    CHECK(install_url[0] == '\0' && meshcore_device_settings_snapshot(holder, &u) &&
+          strncmp(u.install_status, "Mode Hors ligne actif", 21) == 0);
+    offline.offline_only = false;
+    meshcore_map_set_config(&offline);
+    meshcore_device_set_install_hooks(NULL);
+    meshcore_device_set_restart_hook(NULL);
+    meshcore_update_settings_reset_install();
     meshcore_map_set_network(false);
     bool beta = meshcore_device_prefs()->update_beta;
     flip(u.beta);

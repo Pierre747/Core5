@@ -6,14 +6,38 @@ Chaque version de CORE5 pour la M5Stack Tab5, de la plus récente à la plus
 ancienne. **Majeur** : ce qu'un utilisateur remarque. **Mineur** : petits
 changements, correctifs et ce qui ne se voit que dans le journal série.
 Jusqu'à la 0.9.19, les versions étaient des paquets bêta partagés pour les
-essais ; la première Release GitHub publique est prévue avec la 0.9.20.
+essais ; la première Release GitHub publique est la 0.9.20.
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## À venir
+## 0.9.20 — 13/12/2026
+
+Première Release GitHub publique.
+
+### Majeur
+- **Mise à jour sans ordinateur** : Options › Mise à jour et à propos ›
+  **INSTALLER** (puis CONFIRMER) télécharge la nouvelle version par le Wi-Fi,
+  vérifie sa signature RSA-3072 et redémarre dessus. Une barre suit
+  l'avancement ; une version non signée par la clé de CORE5, abîmée ou venue
+  d'ailleurs est refusée sans rien changer.
+- **Retour automatique** : une nouvelle version démarre « à l'essai » ; si
+  elle n'atteint pas les écrans, la Tab5 revient à la précédente au
+  démarrage suivant. Elle est gardée après 30 s sans souci.
+- **À flasher une fois par USB, avec l'image complète** : la mémoire de la
+  Tab5 passe à deux places de 6 Mo pour le programme. Réglages, clés et
+  historique restent (la zone de stockage ne bouge pas).
 
 ### Mineur
+- Le journal série dit au démarrage quelle place tourne, si la version est
+  à l'essai et si une version a été refusée ; l'installation y est suivie
+  par quarts.
+- Le paquet de version contient `ota_data_initial.bin` (dans `flash_args`)
+  et `signer.fish`, qui signe le programme avant le flash et la
+  publication. Aucun eFuse n'est touché.
+- Mise à jour : SEARCH est grisé pendant une installation ; le lien du
+  fichier doit être exactement celui de la Release de `Pierre747/Core5`
+  (6 Mo au plus).
 - Écran de démarrage : un long détail reste sur une ligne, toutes les étapes
   ont la même hauteur.
 - Documentation : un README court avec une bannière et une visite animées,

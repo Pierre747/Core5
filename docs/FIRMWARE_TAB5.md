@@ -150,7 +150,8 @@ la bêta écran.
    1.x). La clé privée est générée et gardée hors ligne par le propriétaire,
    avec une copie de secours ; elle n’entre jamais dans le dépôt ni dans la
    machine de compilation, et la signature se fait à part
-   (`idf.py secure-sign-data`).
+   (`espsecure sign-data --version 2`, par `scripts/signer.fish`). **En place
+   depuis la 0.9.20.**
 4. **Pas de secure boot ni de chiffrement de la flash** pour l’instant. À
    reconsidérer seulement si CORE5 était installé sur des appareils confiés à
    d’autres personnes.
@@ -282,6 +283,34 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
 - **Ombres portées** seulement avec les animations (PC) : le moteur logiciel
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
+
+## Depuis la 0.9.20
+
+- **Mise à jour sans terminal** : Options › Mise à jour › INSTALLER
+  (`firmware/main/tab5_ota.c`, `esp_https_ota` dans une tâche à pile
+  interne de 10 Ko, libérée à la fin). L'adresse doit être exactement
+  `https://github.com/Pierre747/Core5/releases/download/<tag>/core5_tab5.bin`
+  et la taille au plus 6 Mo (`meshcore_update_image_ok`) ; le client suit la
+  redirection de GitHub, vérifie le certificat avec le paquet d'ESP-IDF,
+  refuse un en-tête d'application autre que `core5_tab5`, écrit l'autre
+  place par secteurs de 4 Ko, puis `esp_https_ota_finish` vérifie la
+  signature RSA-3072 avec la clé du programme en cours.
+- **Table des partitions** (`firmware/partitions.csv`) : `nvs` 16 Ko,
+  `otadata` à 0xD000, `ota_0` et `ota_1` de 6 Mo, `storage` inchangé à
+  0xC10000. Le premier passage se fait par USB avec `flash_args` (qui écrit
+  aussi `ota_data_initial.bin`).
+- **Retour automatique** (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, sans
+  eFuse) : le premier démarrage après une mise à jour est « à l'essai » ;
+  30 s après « ready », `esp_ota_mark_app_valid_cancel_rollback()` le garde.
+  Un plantage ou un blocage avant, et le bootloader repart sur l'ancien.
+- **Signature** : la compilation sort un programme non signé ;
+  `signer.fish` (dans le paquet) le signe avec la clé du propriétaire, la
+  vérifie, refait l'image complète et `SHA256SUMS.signe`. Un programme non
+  signé tourne, mais refuse toute mise à jour par le Wi-Fi.
+- Journal : `update: running from ota_0 …`, `… was refused at start-up`,
+  `installation: 25 %`… `installation done`, `new program kept`.
+- À vérifier sur la Tab5 : sous-débits de l'écran pendant l'écriture de la
+  flash (le cache est suspendu à chaque secteur).
 
 ## Depuis la 0.9.19
 

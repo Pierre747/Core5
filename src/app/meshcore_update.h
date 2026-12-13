@@ -4,8 +4,10 @@
  * repository (api.github.com/repos/<repo>/releases, no account, 60 checks
  * an hour per address), keeps the published ones (not drafts; pre-releases
  * only when the user wants betas) whose tag is a version "v1.2.3", and
- * compares the highest with the installed one. Nothing is downloaded or
- * installed: updates still go over USB (flash package).
+ * compares the highest with the installed one. Since 0.9.20 it also notes
+ * the signed firmware image attached to a release (MESHCORE_UPDATE_IMAGE),
+ * which the Tab5 can install from the Options (meshcore_install.h); the
+ * download itself is not done here.
  * The request runs on its own thread (the HTTP transport blocks); start,
  * then poll from the UI thread. */
 #include "meshcore_http.h"
@@ -16,12 +18,19 @@
 
 #define MESHCORE_UPDATE_BODY_MAX (96U * 1024U) /* the first releases are enough */
 #define MESHCORE_UPDATE_MAX_RELEASES 12U
+/* The release asset the Tab5 installs: the signed application image. */
+#define MESHCORE_UPDATE_IMAGE "core5_tab5.bin"
+#define MESHCORE_UPDATE_IMAGE_MAX (6U * 1024U * 1024U) /* an application slot (partitions.csv) */
+#define MESHCORE_UPDATE_URL_SIZE 256U
 
 typedef struct {
     int version[3];      /* major, minor, patch */
     bool prerelease, draft;
     char tag[24];        /* "v0.8.0" */
     char date[11];       /* published, "2026-12-11", "" if unknown */
+    /* MESHCORE_UPDATE_IMAGE attached to it (0.9.20): "" and 0 when none. */
+    char image_url[MESHCORE_UPDATE_URL_SIZE];
+    uint32_t image_size;
 } meshcore_release_t;
 
 typedef enum {
@@ -51,6 +60,11 @@ int meshcore_update_compare(const int a[3], const int b[3]);
 /* Releases found in a GitHub answer (possibly cut short: the complete
  * entries count). Returns how many were put in out. */
 size_t meshcore_update_releases(const char *json, size_t length, meshcore_release_t *out, size_t max);
+/* Whether a release carries an image the Tab5 may install: an https
+ * download of MESHCORE_UPDATE_IMAGE from this repository's own releases
+ * ("https://github.com/<repository>/releases/download/<tag>/core5_tab5.bin"),
+ * of a size that fits a slot. Anything else is never offered. */
+bool meshcore_update_image_ok(const meshcore_release_t *release, const char *repository);
 /* The verdict for an installed version from an answer's body. */
 void meshcore_update_decide(const char *json, size_t length, const int installed[3], bool betas,
                             meshcore_update_result_t *out);
