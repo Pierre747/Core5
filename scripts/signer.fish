@@ -16,8 +16,9 @@
 # Le programme flashé par USB doit être signé : la Tab5 n'accepte ensuite
 # que les mises à jour signées par la même clé.
 
-set version @VERSION@
-set paquet core5-tab5-beta-$version
+# "version" est réservé par fish (sa propre version, en lecture seule).
+set core5_version @VERSION@
+set paquet core5-tab5-beta-$core5_version
 set cle ~/core5-cle/core5_signing_key.pem
 if test (count $argv) -ge 1
     set cle $argv[1]
@@ -74,7 +75,7 @@ sha256sum core5_tab5.bin $paquet-complet.bin > SHA256SUMS.signe
 ok "SHA256SUMS.signe écrit"
 
 # Ce que reçoivent les utilisateurs : le paquet sans rien de non signé.
-set release core5-tab5-$version
+set release core5-tab5-$core5_version
 rm -rf $release $release.zip
 mkdir -p $release/bootloader $release/partition_table $release/lang
 cp bootloader/bootloader.bin $release/bootloader/
