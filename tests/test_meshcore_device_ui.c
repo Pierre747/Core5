@@ -29,6 +29,10 @@
 #include "ui/meshcore_overlay.h"
 #include "ui/meshcore_settings.h"
 #include "ui/meshcore_statusbar.h"
+#include "ui/meshcore_wipe_sheet.h"
+#include "ui/meshcore_setup.h"
+#include "app/meshcore_radio_presets.h"
+#include <time.h>
 #include <math.h>
 #include <stdint.h>
 #include <unistd.h>
@@ -1592,6 +1596,167 @@ static void test_v098(void)
     meshcore_device_set_prefs(&saved);
 }
 
+/* Emergency wipe (0.9.21): a short touch says to hold; the long press opens
+ * the sheet; ANNULER leaves everything; EFFACER removes the radio's
+ * contacts, then the files, then restarts. */
+static void wipe_touch(const char *rel)
+{
+    char path[256];
+    snprintf(path, sizeof(path), "%s/%s", card, rel);
+    CHECK(meshcore_storage_write_atomic(path, "x", 1));
+}
+
+static bool wipe_there(const char *rel)
+{
+    char path[256];
+    snprintf(path, sizeof(path), "%s/%s", card, rel);
+    return meshcore_storage_is_file(path);
+}
+
+static void test_wipe(void)
+{
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
+    lv_obj_t *holder = part(MESHCORE_SETTINGS_DISPLAY);
+    meshcore_device_settings_snapshot_t d;
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.wipe != NULL && shown(d.wipe));
+    CHECK(strstr(d.wipe_note, "Les réglages et le code PIN restent") != NULL);
+    click(d.wipe);
+    CHECK(meshcore_wipe_sheet_current() == NULL && meshcore_device_settings_snapshot(holder, &d) &&
+          strstr(d.wipe_note, "Maintiens le bouton") != NULL);
+    static const char *const files[] = {"core5/history/dm-1.bin", "core5/keys.bin", "core5/wifi.bin", "core5/config/seen_nodes.txt",
+                                        "core5/logs/core5-log-001.txt", "core5/cache/osm/sombre/1/1/1.png"};
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i)
+        wipe_touch(files[i]);
+    /* Long press, then ANNULER: nothing changes. */
+    lv_obj_send_event(d.wipe, LV_EVENT_LONG_PRESSED, NULL);
+    meshcore_wipe_sheet_snapshot_t w;
+    CHECK(meshcore_wipe_sheet_current() != NULL && meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_ASK);
+    CHECK(lv_obj_get_parent(meshcore_wipe_sheet_current()) == lv_layer_top() && !shown(w.close));
+    CHECK(find_text(meshcore_wipe_sheet_current(), "TOUT EFFACER ?") != NULL);
+    lv_obj_send_event(d.wipe, LV_EVENT_LONG_PRESSED, NULL); /* one sheet only */
+    click(w.cancel);
+    run(50);
+    CHECK(meshcore_wipe_sheet_current() == NULL && wipe_there("core5/keys.bin"));
+    /* Long press, EFFACER: the radio first, then the files, then a restart. */
+    CHECK(meshcore_model_node_count(&model) > 0);
+    restarts = 0;
+    meshcore_device_set_restart_hook(fake_restart);
+    lv_obj_send_event(d.wipe, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_wipe_sheet_snapshot(&w));
+    click(w.erase);
+    CHECK(meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_RADIO && strstr(w.status, "Unit C6L") != NULL);
+    for (int i = 0; i < 200 && meshcore_wipe_sheet_snapshot(&w) && w.step != MESHCORE_WIPE_SHEET_DONE; ++i) {
+        run(50);
+        struct timespec t = {0, 2 * 1000 * 1000};
+        nanosleep(&t, NULL); /* the files go in a thread */
+    }
+    CHECK(meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_DONE && w.files_ok);
+    CHECK(strstr(w.status, "Effacé.") == w.status && strstr(w.status, "CORE5 redémarre.") != NULL);
+    CHECK(meshcore_model_node_count(&model) == 0);
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i)
+        CHECK(!wipe_there(files[i]));
+    CHECK(wipe_there("core5/config/prefs.txt")); /* the settings stay */
+    CHECK(restarts == 0);
+    run(2100);
+    CHECK(restarts == 1);
+    run(1000);
+    CHECK(restarts == 1); /* once */
+    /* Without a restart (simulator): FERMER closes it. */
+    meshcore_device_set_restart_hook(NULL);
+    CHECK(meshcore_wipe_sheet_snapshot(&w));
+    lv_obj_delete(meshcore_wipe_sheet_current());
+    CHECK(meshcore_wipe_sheet_current() == NULL);
+    lv_obj_send_event(d.wipe, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_wipe_sheet_snapshot(&w));
+    click(w.erase); /* no node left: straight to the files */
+    for (int i = 0; i < 200 && meshcore_wipe_sheet_snapshot(&w) && w.step != MESHCORE_WIPE_SHEET_DONE; ++i) {
+        run(50);
+        struct timespec t = {0, 2 * 1000 * 1000};
+        nanosleep(&t, NULL);
+    }
+    CHECK(meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_DONE && shown(w.close) &&
+          strstr(w.status, "redémarre") == NULL);
+    click(w.close);
+    run(50);
+    CHECK(meshcore_wipe_sheet_current() == NULL);
+}
+
+/* Set-up assistant (0.9.21): language, node name, radio preset, PIN; BACK;
+ * FINISH with another language restarts; SKIP closes it; never again. */
+static void test_setup(void)
+{
+    meshcore_prefs_t saved = *meshcore_device_prefs();
+    meshcore_prefs_t p = saved;
+    p.setup_done = false;
+    meshcore_device_set_prefs(&p);
+    CHECK(meshcore_setup_needed() && meshcore_setup_current() == NULL);
+    lv_obj_t *sheet = meshcore_setup_open(&model, false);
+    CHECK(sheet != NULL && meshcore_setup_open(&model, false) == NULL && lv_obj_get_parent(sheet) == lv_layer_top());
+    meshcore_setup_snapshot_t w;
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_LANGUAGE && !shown(w.back) && w.languages[0] != NULL);
+    CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 4") != NULL);
+    click(w.languages[0]); /* English */
+    click(w.next);
+    /* Name: the radio's, changed and sent. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && w.radio_ready && shown(w.back));
+    CHECK(strcmp(lv_textarea_get_text(w.name_field), meshcore_model_self_name(&model)) == 0);
+    lv_obj_send_event(w.name_field, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_keyboard_shown(w.keyboard));
+    lv_textarea_set_text(w.name_field, "   ");
+    click(w.next); /* empty: stays */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && strstr(w.note, "31 octets") != NULL);
+    lv_textarea_set_text(w.name_field, "T5 Assistant");
+    click(w.next);
+    run(1500);
+    CHECK(strcmp(meshcore_model_self_name(&model), "T5 Assistant") == 0);
+    /* Radio: the preset in use is chosen; another one is sent. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_RADIO && w.presets != NULL);
+    int in_use = meshcore_radio_preset_find(meshcore_model_radio(&model));
+    size_t other = in_use == 1 ? 0 : 1;
+    if (in_use >= 0)
+        CHECK(lv_obj_has_state(meshcore_setup_preset((size_t)in_use), LV_STATE_CHECKED));
+    click(meshcore_setup_preset(other));
+    CHECK(lv_obj_has_state(meshcore_setup_preset(other), LV_STATE_CHECKED));
+    click(w.back); /* back to the name, then on again: nothing sent twice */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME);
+    click(w.next);
+    click(w.next);
+    run(1500);
+    CHECK(meshcore_radio_preset_find(meshcore_model_radio(&model)) == (int)other);
+    /* PIN: optional; set here. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_PIN && shown(w.pin_set) && !shown(w.pin_pad));
+    CHECK(find_text(sheet, "TERMINER") != NULL);
+    click(w.pin_set);
+    CHECK(meshcore_setup_snapshot(&w) && shown(w.pin_pad));
+    type_pin(w.pin_pad, "1357");
+    type_pin(w.pin_pad, "1357");
+    CHECK(meshcore_device_pin_set() && meshcore_device_pin_check("1357"));
+    CHECK(meshcore_setup_snapshot(&w) && !shown(w.pin_pad) && strstr(w.note, "Code enregistré") != NULL);
+    /* FINISH in English while French is in use: CORE5 restarts. */
+    restarts = 0;
+    meshcore_device_set_restart_hook(fake_restart);
+    click(w.next);
+    CHECK(meshcore_setup_snapshot(&w) && w.restarting && strstr(w.note, "English") != NULL);
+    CHECK(!meshcore_setup_needed() && strcmp(meshcore_device_prefs()->language, "en") == 0);
+    run(1600);
+    CHECK(restarts == 1);
+    run(1000);
+    CHECK(restarts == 1);
+    lv_obj_delete(sheet);
+    CHECK(meshcore_setup_current() == NULL);
+    /* SKIP, without a restart: it just closes. */
+    meshcore_device_set_restart_hook(NULL);
+    CHECK(meshcore_device_pin_change(NULL));
+    p = *meshcore_device_prefs();
+    p.setup_done = false;
+    meshcore_device_set_prefs(&p);
+    CHECK(meshcore_setup_open(&model, true) != NULL && meshcore_setup_snapshot(&w));
+    click(w.skip);
+    run(50);
+    CHECK(meshcore_setup_current() == NULL && !meshcore_setup_needed());
+    meshcore_device_set_prefs(&saved);
+}
+
 /* The curve itself: drawn on a display that renders (0.9.8). */
 static void test_battery_curve(void)
 {
@@ -1718,6 +1883,8 @@ static void test_screen(int32_t width, int32_t height)
     test_gps();
     test_update();
     test_v098();
+    test_wipe();
+    test_setup();
     lv_obj_update_layout(nav);
     for (int f = -1; f < MESHCORE_OPTIONS_CATEGORIES; ++f) { /* every page fits, whatever was changed */
         CHECK(meshcore_settings_open(settings, f));

@@ -293,6 +293,27 @@ static const uint8_t *full_key(const meshcore_companion_t *c, const uint8_t pref
     return NULL;
 }
 
+/* The next key of a purge (or wipe) the radio keeps, from purge_next on.
+ * Nodes only heard (not among the radio's contacts) have nothing to remove
+ * there: skipped (0.9.21). False when none is left, or on a send failure
+ * (purge_failed set). */
+static bool purge_send_next(meshcore_companion_t *c)
+{
+    for (; c->purge_next < c->purge_count; ++c->purge_next) {
+        const uint8_t *key = full_key(c, c->purge_keys[c->purge_next]);
+        if (key == NULL)
+            continue;
+        uint8_t r[1 + PUB_KEY];
+        r[0] = CMD_REMOVE_CONTACT;
+        memcpy(r + 1, key, PUB_KEY);
+        if (send(c, r, sizeof(r), KIND_PURGE))
+            return true;
+        c->purge_failed = true;
+        return false;
+    }
+    return false;
+}
+
 static void forget_key(meshcore_companion_t *c, const uint8_t prefix[MESHCORE_MODEL_KEY_PREFIX])
 {
     for (size_t i = 0; i < MESHCORE_COMPANION_MAX_KEYS; ++i)
@@ -1224,17 +1245,8 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
         if (ok)
             forget_key(c, c->purge_keys[c->purge_next]);
         ++c->purge_next;
-        if (c->purge_next < c->purge_count) {
-            const uint8_t *key = full_key(c, c->purge_keys[c->purge_next]);
-            uint8_t r[1 + PUB_KEY];
-            r[0] = CMD_REMOVE_CONTACT;
-            if (key != NULL) {
-                memcpy(r + 1, key, PUB_KEY);
-                if (send(c, r, sizeof(r), KIND_PURGE))
-                    return;
-            }
-            c->purge_failed = true;
-        }
+        if (purge_send_next(c))
+            return;
         meshcore_model_purge_result(m, !c->purge_failed);
         break;
     default:
@@ -1695,16 +1707,8 @@ static void take_action(meshcore_companion_t *c)
     if (meshcore_model_take_purge(m, c->purge_keys, MESHCORE_MODEL_MAX_NODES, &c->purge_count)) {
         c->purge_next = 0;
         c->purge_failed = false;
-        const uint8_t *full = c->purge_count > 0 ? full_key(c, c->purge_keys[0]) : NULL;
-        uint8_t f[1 + PUB_KEY];
-        f[0] = CMD_REMOVE_CONTACT;
-        if (full == NULL) {
-            meshcore_model_purge_result(m, false);
-            return;
-        }
-        memcpy(f + 1, full, PUB_KEY);
-        if (!send(c, f, sizeof(f), KIND_PURGE))
-            meshcore_model_purge_result(m, false);
+        if (!purge_send_next(c)) /* none of them on the radio: nothing to remove there */
+            meshcore_model_purge_result(m, !c->purge_failed);
         return;
     }
     if (c->req.stage == REQ_STATUS_DUE) { /* logged in: the request itself */

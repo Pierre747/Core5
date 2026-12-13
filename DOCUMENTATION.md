@@ -130,7 +130,16 @@ means done, **amber** means the Tab5 goes on without it (no microSD, no
 GPS…), **violet** means under way. The Wi-Fi and the radio keep starting in
 the background once Home shows.
 
-Then, in this order:
+**On the very first start**, a **set-up assistant** goes over the screens
+in four steps, each one skippable (**SKIP**): the language (English or a
+pack already on the microSD), the name of your node, the radio preset of
+your region and an optional PIN code. The name and the preset wait for the
+Unit C6L; without it, NEXT goes on and Options does it later. It never comes
+back, unless the settings are reset (Options › Storage › RESET SETTINGS).
+
+![Set-up assistant](docs/images/en/setup.png)
+
+Then, in this order (what the assistant did is already done):
 
 1. **The radio.** The pill at the top right of each page says *MODULE
    CONNECTED* once the Unit C6L answers. CORE5 reads its name, its LoRa
@@ -273,7 +282,7 @@ disturb and Offline (no Internet request at all). Below, one tile per page:
 | Wi-Fi | networks, passwords, Internet check |
 | Date and time | automatic or manual time, time zone (automatic from the position) |
 | Storage and backups | content of the card, clean-ups, backups, microSD data, reset |
-| Screen and lock | theme, backlight, screensaver, sleep, lock, PIN code |
+| Screen and lock | theme, backlight, screensaver, sleep, lock, PIN code, emergency wipe |
 | Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs |
 | Diagnostics | battery curve, memory gauges, device, logs |
 | Update and about | version, SEARCH for a new one, automatic check |
@@ -288,6 +297,10 @@ the settings are never erased from there.
 **PIN code** (Screen and lock): 4 to 6 digits, asked at start-up and when
 unlocking. After 5 wrong tries, a wait that doubles each time (5 minutes at
 most).
+
+**Emergency wipe** (Screen and lock, under the PIN code): hold **HOLD TO
+ERASE EVERYTHING**, then **ERASE** on the « Erase everything? » screen.
+See [Your data and privacy](#your-data-and-privacy).
 
 ![Diagnostics](docs/images/en/diagnostics.png)
 
@@ -313,6 +326,28 @@ Tab5's own memory when it started without a card:
 - The PIN is kept as a salted, stretched hash, never in clear.
 - No key, password or position appears in the logs, even partly.
 - CORE5 never formats the card.
+
+### Emergency wipe
+
+Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), then
+**ERASE**. In one go, CORE5:
+
+1. removes every contact and repeater the **Unit C6L** keeps;
+2. erases the message history, the positions heard, the Wi-Fi passwords, the
+   map keys, the backups, the logs and the map cache, on the microSD **and**
+   in the Tab5's memory;
+3. restarts.
+
+The settings, the PIN code, the language packs and the permanent maps stay.
+The channels kept by the Unit C6L stay too: remove a private channel from
+Messages if needed.
+
+![Emergency wipe](docs/images/en/wipe.png)
+
+> [!NOTE]
+> The files are deleted, not overwritten. What was encrypted (history, keys,
+> Wi-Fi passwords) stays unreadable without this Tab5 anyway; for the rest,
+> a recovery tool could still find traces on the microSD.
 
 > [!WARNING]
 > The PIN protects the screen, not the card: whoever has both the Tab5 and
@@ -356,6 +391,8 @@ It restarts the Tab5, records 2 minutes and saves the log in
 
 - Works only with the M5Stack Unit C6L on the Grove port, for now (no
   Bluetooth or USB MeshCore companions).
+- The emergency wipe deletes files without overwriting them, and keeps the
+  Unit C6L's channels.
 - 0.9.20 is installed over USB (the Tab5's memory is reorganised); later
   versions install from the Options.
 - CORE5 never updates the Tab5's ESP32-C6 Wi-Fi module.

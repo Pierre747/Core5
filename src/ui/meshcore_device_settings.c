@@ -15,6 +15,7 @@
 #include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
+#include "meshcore_wipe_sheet.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -60,6 +61,7 @@ typedef struct {
     char lang_message[160];
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
+    lv_obj_t *wipe, *wipe_note; /* 0.9.21: emergency wipe, a long press */
     int pin_step, pin_goal;
     char pin_first[MESHCORE_PIN_MAX + 1];
     /* Bluetooth */
@@ -90,7 +92,7 @@ typedef struct {
     bool auto_run; /* the check under way is the automatic one */
     /* Its sections, which Options may move to other pages (0.7.0): the
      * holder is in view when one of them is. */
-    lv_obj_t *sections[8];
+    lv_obj_t *sections[10];
 } holder_t;
 
 static void show(lv_obj_t *o, bool visible)
@@ -478,6 +480,19 @@ static void pin_switched(lv_event_t *e)
 
 static void pin_change_clicked(lv_event_t *e) { pin_open(lv_event_get_user_data(e), PIN_GOAL_CHANGE); }
 
+/* ---- Effacement d'urgence (0.9.21): a long press, then the sheet ------------------------ */
+
+static void wipe_pressed(lv_event_t *e)
+{
+    holder_t *h = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_LONG_PRESSED) {
+        if (meshcore_wipe_sheet_open(h->compact) == NULL)
+            meshcore_notice("wipe", "the sheet could not open");
+    } else if (meshcore_wipe_sheet_current() == NULL) { /* a short touch: say how */
+        meshcore_form_set(h->wipe_note, _("Hold the button for a moment to erase everything."));
+    }
+}
+
 static void display_clicked(lv_event_t *e)
 {
     holder_t *h = lv_event_get_user_data(e);
@@ -631,6 +646,18 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->pin_change = meshcore_form_button(sec, _("CHANGE THE CODE"), false, c, pin_change_clicked, h)) == NULL ||
         (h->pin_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
         return fail(h, "Sleep");
+    /* Effacement d'urgence (0.9.21) */
+    if ((sec = meshcore_form_section(h->holder, _("Emergency wipe"), c)) == NULL ||
+        (h->wipe = meshcore_form_button(sec, _("HOLD TO ERASE EVERYTHING"), false, c, wipe_pressed, h)) == NULL ||
+        lv_obj_add_event_cb(h->wipe, wipe_pressed, LV_EVENT_LONG_PRESSED, h) == NULL ||
+        (h->wipe_note = meshcore_form_text(sec,
+                                           _("Messages, contacts of the Unit C6L, positions heard, Wi-Fi passwords, map keys, backups, "
+                                             "logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."),
+                                           true, 0x81758E, true, c)) == NULL)
+        return fail(h, "Emergency wipe");
+    lv_obj_set_style_border_color(h->wipe, lv_color_hex(0xFF5A6E), 0);
+    lv_obj_set_style_bg_color(h->wipe, lv_color_hex(0x3A0E18), 0);
+    lv_obj_set_style_bg_color(h->wipe, lv_color_hex(0x8A1E33), LV_STATE_PRESSED);
     h->hour = 12;
     if ((h->timer = lv_timer_create(display_tick, TICK_MS, h)) == NULL)
         return fail(h, "Display");
@@ -1470,6 +1497,8 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->pin_change = h->pin_change;
         out->pin_pad = h->pin_pad;
         snprintf(out->pin_note, sizeof(out->pin_note), "%s", h->pin_note ? lv_label_get_text(h->pin_note) : "");
+        out->wipe = h->wipe;
+        snprintf(out->wipe_note, sizeof(out->wipe_note), "%s", h->wipe_note ? lv_label_get_text(h->wipe_note) : "");
         out->hour_less = h->hour_less;
         out->hour_more = h->hour_more;
         out->minute_less = h->minute_less;

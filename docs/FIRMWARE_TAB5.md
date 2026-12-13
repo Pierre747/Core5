@@ -284,6 +284,30 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.21
+
+- **Effacement d'urgence** (`src/ui/meshcore_wipe_sheet.c`,
+  `src/app/meshcore_wipe.c`) : appui long sur MAINTENIR POUR TOUT EFFACER
+  (Écran et verrouillage), puis EFFACER. 1) `meshcore_model_request_wipe` :
+  CMD_REMOVE_CONTACT pour chaque contact gardé par le C6L (20 s au plus) ;
+  2) le crochet `wipe_prepare` de `tab5_main.c` coupe l'écriture de
+  l'historique (même au redémarrage) et monte la mémoire interne si la
+  microSD est utilisée ; `meshcore_wipe` supprime, dans un fil, `history/`,
+  `cache/`, `logs/`, `backup/`, `keys.bin`, `wifi.bin` et
+  `config/seen_nodes.txt` des deux racines ; 3) redémarrage 2 s après.
+  Restent : `config/prefs.txt`, `pin.txt`, `map.txt`, `lang/`, `maps/`,
+  `battery.txt`, et les canaux du C6L.
+- **Assistant de mise en route** (`src/ui/meshcore_setup.c`) : ouvert par
+  `boot_done_now()` quand `setup_done` vaut 0 dans `prefs.txt`. Un
+  `prefs.txt` sans cette ligne (avant 0.9.21) compte comme fait.
+- Purge : les nœuds que la radio ne garde pas sont passés
+  (`purge_send_next`), au lieu d'arrêter la purge en échec.
+- Journal : `wipe: emergency wipe asked`, `wipe: radio: contacts removed`,
+  `emergency wipe: history writes stopped`, `wipe: done: everything
+  erased` ; `first start: set-up assistant`, `ui: set-up assistant done`.
+- À vérifier sur la Tab5 : l'installation de la 0.9.21 par INSTALLER depuis
+  la 0.9.20, puis `new program kept` 30 s après `ready`.
+
 ## Depuis la 0.9.20
 
 - **Mise à jour sans terminal** : Options › Mise à jour › INSTALLER

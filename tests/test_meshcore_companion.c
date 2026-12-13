@@ -1132,6 +1132,17 @@ static void test_stage2(void)
     CHECK(logged("\"Relais Escassefort\" added to the radio's contacts"));
     CHECK(!meshcore_model_request_adopt(&model, newcomer.key)); /* a contact now */
 
+    /* Emergency wipe (0.9.21): every node, favourites and conversations
+     * included, removed from the radio one by one, then from the model. */
+    size_t nodes = meshcore_model_node_count(&model);
+    unsigned int removes = radio.commands[15];
+    CHECK(nodes >= 4);
+    CHECK(meshcore_model_request_wipe(&model) && !meshcore_model_request_wipe(&model)); /* one at a time */
+    run(400, 0);
+    CHECK(meshcore_model_purge_state(&model) == MESHCORE_ACTION_IDLE && meshcore_model_node_count(&model) == 0);
+    CHECK(radio.commands[15] >= removes + 4);
+    CHECK(!meshcore_model_request_wipe(&model)); /* nothing left */
+
     /* Older firmware: refused, said so, the rest goes on. */
     radio.old_firmware = true;
     CHECK(meshcore_model_request_path_hash_mode(&model, 1) && meshcore_model_request_radio_stats(&model));

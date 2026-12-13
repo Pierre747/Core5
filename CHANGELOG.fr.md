@@ -11,12 +11,31 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## À venir
+## 0.9.21 — 13/12/2026
+
+La première version qui s'installe par le Wi-Fi, depuis la 0.9.20.
+
+### Majeur
+- **Effacement d'urgence** : Options › Écran et verrouillage › MAINTENIR
+  POUR TOUT EFFACER, puis EFFACER. Retire tous les contacts et répéteurs du
+  Unit C6L, puis l'historique des messages, les positions entendues, les mots
+  de passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le
+  cache de carte (microSD et mémoire de la Tab5), puis redémarre. Réglages,
+  code PIN, packs de langue et cartes permanentes restent.
+- **Assistant de mise en route** au tout premier démarrage : langue, nom du
+  nœud, préréglage radio de la région, code PIN facultatif ; chaque étape
+  peut être passée. Les réglages d'une version précédente comptent comme
+  faits : il ne s'affiche pas lors d'une mise à jour.
 
 ### Mineur
 - Documentation et README : CORE5 ne fonctionne pour l'instant qu'avec le
   M5Stack Unit C6L sur le port Grove (pas de compagnon MeshCore en Bluetooth
   ni en USB).
+- Le nettoyage des contacts inactifs passe les nœuds que la radio ne garde
+  pas au lieu de s'arrêter.
+- Site de documentation : actions GitHub sur Node.js 24 (checkout v5,
+  upload-pages-artifact v5).
+- 30 textes traduits (français, espagnol).
 
 ## 0.9.20 — 13/12/2026
 

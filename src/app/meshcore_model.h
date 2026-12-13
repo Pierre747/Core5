@@ -581,6 +581,11 @@ meshcore_action_state_t meshcore_model_radio_state(const meshcore_model_t *model
  * Refused while one is queued or running, or when there is none. */
 size_t meshcore_model_purge_count(const meshcore_model_t *model, uint32_t age_ms, uint32_t now_ms);
 bool meshcore_model_request_purge(meshcore_model_t *model, uint32_t age_ms, uint32_t now_ms);
+/* Emergency wipe (0.9.21): every node, favourites and those with a
+ * conversation included, through the same purge (the radio removes the
+ * contacts it keeps; the others leave the model). False when there is none
+ * or a purge already runs. */
+bool meshcore_model_request_wipe(meshcore_model_t *model);
 /* Provider side: the key prefixes to remove (at most max), their count. */
 bool meshcore_model_take_purge(meshcore_model_t *model, uint8_t keys[][MESHCORE_MODEL_KEY_PREFIX], size_t max,
                                size_t *count);

@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PICTURES = {  # capture name -> documentation name
     "native": "home", "messages-badges": "messages", "messages-chat": "conversation", "contacts": "contacts",
     "contacts-trace": "trace-route", "settings": "options", "settings-storage": "storage",
-    "boot-screen": "boot-screen", "settings-diagnostic": "diagnostics",
+    "boot-screen": "boot-screen", "settings-diagnostic": "diagnostics", "setup-3": "setup", "wipe-ask": "wipe",
 }
 TOUR = [("native", 2.0), ("messages-badges", 2.0), ("messages-chat", 2.0), ("contacts", 1.8),
         ("contacts-trace", 2.2), ("settings", 1.8), ("settings-storage", 2.0)]

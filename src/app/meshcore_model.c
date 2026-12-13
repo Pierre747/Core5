@@ -1597,6 +1597,18 @@ static bool purgeable(const meshcore_model_t *m, const meshcore_node_t *n, uint3
     return !n->pending && !n->favourite && (uint32_t)(now_ms - n->last_heard_ms) >= age_ms && !has_conversation(m, n->key);
 }
 
+bool meshcore_model_request_wipe(meshcore_model_t *m)
+{
+    if (!writable(m) || busy(m->purge_state) || m->node_count == 0)
+        return false;
+    m->purge_count = 0;
+    for (size_t i = 0; i < m->node_count && i < MESHCORE_MODEL_MAX_NODES; ++i)
+        memcpy(m->purge_keys[m->purge_count++], m->nodes[i].key, MESHCORE_MODEL_KEY_PREFIX);
+    m->purge_state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
 size_t meshcore_model_purge_count(const meshcore_model_t *m, uint32_t age_ms, uint32_t now_ms)
 {
     size_t n = 0;

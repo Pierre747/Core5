@@ -219,6 +219,10 @@ meshcore_install_progress_t meshcore_device_install_progress(void)
 }
 
 void meshcore_device_set_restart_hook(void (*hook)(void)) { restart_hook = hook; }
+
+static const char *(*wipe_hook)(void);
+void meshcore_device_set_wipe_hook(const char *(*prepare)(void)) { wipe_hook = prepare; }
+const char *meshcore_device_wipe_prepare(void) { return wipe_hook != NULL ? wipe_hook() : NULL; }
 bool meshcore_device_can_restart(void) { return restart_hook != NULL; }
 
 bool meshcore_device_restart(void)

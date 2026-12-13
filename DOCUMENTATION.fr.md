@@ -137,7 +137,17 @@ point **vert** : c'est fait ; **ambre** : la Tab5 continue sans (pas de
 microSD, pas de GPS…) ; **violet** : en cours. Le Wi-Fi et la radio finissent
 de démarrer en arrière-plan une fois l'Accueil affiché.
 
-Ensuite, dans cet ordre :
+**Au tout premier démarrage**, un **assistant de mise en route** s'affiche
+en quatre étapes, chacune facultative (**PASSER**) : la langue (anglais ou
+un pack déjà sur la microSD), le nom de ton nœud, le préréglage radio de ta
+région et un code PIN facultatif. Le nom et le préréglage attendent le Unit
+C6L ; sans lui, SUIVANT continue et les Options le feront plus tard. Il ne
+revient plus, sauf si les réglages sont réinitialisés (Options › Stockage ›
+RÉINITIALISER LES RÉGLAGES).
+
+![Assistant de mise en route](docs/images/fr/setup.png)
+
+Ensuite, dans cet ordre (ce que l'assistant a fait est déjà fait) :
 
 1. **La radio.** La pastille en haut à droite de chaque page dit *MODULE
    CONNECTÉ* dès que le Unit C6L répond. CORE5 lit son nom, ses réglages
@@ -290,7 +300,7 @@ Dessous, une tuile par page :
 | Wi-Fi | réseaux, mots de passe, vérification d'Internet |
 | Date et heure | heure automatique ou manuelle, fuseau (automatique d'après la position) |
 | Stockage et sauvegardes | contenu de la carte, nettoyages, sauvegardes, données de la microSD, réinitialisation |
-| Écran et verrouillage | thème, rétroéclairage, écran de veille, veille, verrouillage, code PIN |
+| Écran et verrouillage | thème, rétroéclairage, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
 | Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue |
 | Diagnostic | courbe de batterie, jauges de mémoire, appareil, journaux |
 | Mise à jour et à propos | version, RECHERCHER une nouvelle version, vérification automatique |
@@ -306,6 +316,10 @@ jamais d'ici.
 **Code PIN** (Écran et verrouillage) : 4 à 6 chiffres, demandé au démarrage
 et au déverrouillage. Après 5 erreurs, une attente qui double à chaque fois
 (5 minutes au plus).
+
+**Effacement d'urgence** (Écran et verrouillage, sous le code PIN) : maintiens
+**MAINTENIR POUR TOUT EFFACER**, puis **EFFACER** sur l'écran « Tout effacer ? ».
+Voir [Tes données et ta vie privée](#tes-données-et-ta-vie-privée).
 
 ![Diagnostic](docs/images/fr/diagnostics.png)
 
@@ -334,6 +348,29 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 - Aucune clé, aucun mot de passe ni aucune position n'apparaît dans les
   journaux, même en partie.
 - CORE5 ne formate jamais la carte.
+
+### Effacement d'urgence
+
+Options › Écran et verrouillage › **MAINTENIR POUR TOUT EFFACER** (un appui
+long), puis **EFFACER**. D'un coup, CORE5 :
+
+1. retire tous les contacts et répéteurs gardés par le **Unit C6L** ;
+2. efface l'historique des messages, les positions entendues, les mots de
+   passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache
+   de carte, sur la microSD **et** dans la mémoire de la Tab5 ;
+3. redémarre.
+
+Les réglages, le code PIN, les packs de langue et les cartes permanentes
+restent. Les canaux gardés par le Unit C6L aussi : retire un canal privé
+depuis Messages si besoin.
+
+![Effacement d'urgence](docs/images/fr/wipe.png)
+
+> [!NOTE]
+> Les fichiers sont supprimés, pas écrasés. Ce qui était chiffré
+> (historique, clés, mots de passe Wi-Fi) reste illisible sans cette Tab5 de
+> toute façon ; pour le reste, un outil de récupération pourrait encore
+> retrouver des traces sur la microSD.
 
 > [!WARNING]
 > Le code PIN protège l'écran, pas la carte : qui a la Tab5 et sa microSD
@@ -381,6 +418,8 @@ jamais. Joins ce fichier à un
 
 - Fonctionne uniquement avec le M5Stack Unit C6L sur le port Grove, pour
   l'instant (pas de compagnon MeshCore en Bluetooth ni en USB).
+- L'effacement d'urgence supprime les fichiers sans les écraser, et garde
+  les canaux du Unit C6L.
 - La 0.9.20 s'installe par USB (la mémoire de la Tab5 est réorganisée) ;
   les versions suivantes s'installent depuis les Options.
 - Le module Wi-Fi ESP32-C6 de la Tab5 n'est jamais mis à jour par CORE5.

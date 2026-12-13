@@ -13,6 +13,8 @@
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_node_sheet.h"
 #include "ui/meshcore_device.h"
+#include "ui/meshcore_setup.h"
+#include "ui/meshcore_wipe_sheet.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_i18n.h"
@@ -461,6 +463,25 @@ int main(int argc, char **argv)
     advance(now + 600);
     save(d, argv[1], "boot-screen");
     lv_obj_delete(boot);
+    /* 0.9.21: the set-up assistant's four steps, then the emergency wipe. */
+    lv_obj_t *setup = meshcore_setup_open(&model, false);
+    CHECK(setup);
+    for (int i = 0; i < 4; ++i) {
+        advance(now + 300);
+        char name[32];
+        snprintf(name, sizeof(name), "setup-%d", i + 1);
+        save(d, argv[1], name);
+        meshcore_setup_snapshot_t w;
+        CHECK(meshcore_setup_snapshot(&w));
+        if (i < 3)
+            lv_obj_send_event(w.next, LV_EVENT_CLICKED, NULL);
+    }
+    lv_obj_delete(setup);
+    lv_obj_t *wipe = meshcore_wipe_sheet_open(false);
+    CHECK(wipe);
+    advance(now + 300);
+    save(d, argv[1], "wipe-ask");
+    lv_obj_delete(wipe);
     lv_obj_delete(nav);
     advance(now + 2000);
     lv_deinit();

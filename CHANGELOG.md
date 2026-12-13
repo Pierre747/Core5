@@ -11,11 +11,28 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Unreleased
+## 0.9.21 — 2026-12-13
+
+The first version that installs over Wi-Fi, from 0.9.20.
+
+### Major
+- **Emergency wipe**: Options › Screen and lock › HOLD TO ERASE EVERYTHING,
+  then ERASE. Removes every contact and repeater of the Unit C6L, then the
+  message history, the positions heard, the Wi-Fi passwords, the map keys,
+  the backups, the logs and the map cache (microSD and Tab5 memory), then
+  restarts. Settings, PIN code, language packs and permanent maps stay.
+- **Set-up assistant** at the very first start: language, node name, radio
+  preset of the region, optional PIN code; each step skippable. Settings
+  from an earlier version count as set up: it does not show on an update.
 
 ### Minor
 - Documentation and README: CORE5 works only with the M5Stack Unit C6L on
   the Grove port for now (no Bluetooth or USB MeshCore companions).
+- Removing inactive contacts skips the nodes the radio does not keep
+  instead of stopping.
+- Documentation site: GitHub actions on Node.js 24 (checkout v5,
+  upload-pages-artifact v5).
+- 30 texts translated (French, Spanish).
 
 ## 0.9.20 — 2026-12-13
 

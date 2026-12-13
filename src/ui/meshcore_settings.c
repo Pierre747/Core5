@@ -11,6 +11,7 @@
 #include "app/meshcore_wifi.h"
 #include "meshcore_connectivity.h"
 #include "meshcore_device_settings.h"
+#include "meshcore_wipe_sheet.h"
 #include "meshcore_field.h"
 #include "meshcore_form.h"
 #include "meshcore_map.h"
@@ -1046,6 +1047,7 @@ void meshcore_settings_bind_model(lv_obj_t *settings, meshcore_model_t *model)
     meshcore_mesh_settings_bind_model(s->mesh, model);
     meshcore_mesh_options_bind_model(&s->mesh_options, model);
     meshcore_tools_settings_bind_model(s->tools, model);
+    meshcore_wipe_sheet_bind_model(model); /* 0.9.21: the radio the emergency wipe clears */
     meshcore_settings_update(settings);
 }
 

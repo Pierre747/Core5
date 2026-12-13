@@ -72,8 +72,17 @@ static void test_prefs(void)
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 25);
+    CHECK(meshcore_prefs_read(&q, text) == 26);
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
+    /* Set-up assistant (0.9.21): not done by default, done once written;
+     * a prefs.txt from before 0.9.21 (no setup_done line) counts as done. */
+    meshcore_prefs_defaults(&q);
+    CHECK(!q.setup_done && strstr(text, "setup_done=0\n") != NULL);
+    CHECK(meshcore_prefs_read(&q, "") == 0 && !q.setup_done);
+    CHECK(meshcore_prefs_read(&q, "theme=night\nsetup_done=0\n") == 2 && !q.setup_done);
+    CHECK(meshcore_prefs_read(&q, "theme=night\n") == 1 && q.setup_done);
+    meshcore_prefs_defaults(&q);
+    CHECK(meshcore_prefs_read(&q, "setup_done=1\n") == 1 && q.setup_done);
     CHECK(meshcore_prefs_write(&p, text, 20) == 0 && text[0] == '\0'); /* does not fit */
     /* Hostile or odd text: ignored line by line, values clamped. */
     meshcore_prefs_defaults(&q);

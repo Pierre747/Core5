@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.20
+@version 0.9.21
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -361,6 +361,9 @@ msgstr "4 à 6 chiffres"
 
 msgid "4 to 6 digits, asked at startup and to unlock. After 5 mistakes, you have to wait 30 s."
 msgstr "4 à 6 chiffres, demandés au démarrage et au déverrouillage. Après 5 erreurs, il faut attendre 30 s."
+
+msgid "4 to 6 digits, asked at startup and to unlock. You can also set it later in Options > Screen and lock."
+msgstr "4 à 6 chiffres, demandés au démarrage et pour déverrouiller. Tu pourras aussi le choisir plus tard dans Options > Écran et verrouillage."
 
 msgid "7 DAYS"
 msgstr "7 JOURS"
@@ -752,6 +755,12 @@ msgstr "CORE5 %s • LVGL %d.%d • mémoire libre %lu Kio • en marche depuis 
 msgid "CORE5 map (BIN)"
 msgstr "Carte CORE5 (BIN)"
 
+msgid "CORE5 restarts in %s…"
+msgstr "CORE5 redémarre en %s…"
+
+msgid "CORE5 restarts."
+msgstr "CORE5 redémarre."
+
 msgid "CORE5 • LOCKED"
 msgstr "CORE5 • VERROUILLÉ"
 
@@ -832,6 +841,9 @@ msgstr "Code demandé au démarrage et au déverrouillage. Il protège l’écra
 
 msgid "Code asked at startup. Set “Lock after” to have it asked after a while untouched too."
 msgstr "Code demandé au démarrage. Règle « Verrouillage après » pour qu’il soit demandé aussi après un temps sans toucher."
+
+msgid "Code saved: asked at startup and to unlock."
+msgstr "Code enregistré : demandé au démarrage et pour déverrouiller."
 
 msgid "Companion"
 msgstr "Compagnon"
@@ -998,6 +1010,12 @@ msgstr "SAISIR"
 msgid "ERASE"
 msgstr "EFFACER"
 
+msgid "ERASE EVERYTHING?"
+msgstr "TOUT EFFACER ?"
+
+msgid "ERASING"
+msgstr "EFFACEMENT"
+
 msgid "ESP32-C6 waking up, it goes on by itself"
 msgstr "réveil de l’ESP32-C6, la suite se fait toute seule"
 
@@ -1006,6 +1024,9 @@ msgstr "EXACTE"
 
 msgid "EXPORT"
 msgstr "EXPORTER"
+
+msgid "Emergency wipe"
+msgstr "Effacement d’urgence"
 
 msgid "Enter the key, or DELETE to erase it."
 msgstr "Saisis la clé, ou SUPPRIMER pour l’effacer."
@@ -1016,8 +1037,20 @@ msgstr "Tape ton code PIN"
 msgid "Entered • not checked"
 msgstr "Renseignée • non vérifiée"
 
+msgid "Erased, but some files could not be removed."
+msgstr "Effacé, mais certains fichiers n’ont pas pu être supprimés."
+
+msgid "Erased."
+msgstr "Effacé."
+
+msgid "Erasing the files…"
+msgstr "Effacement des fichiers…"
+
 msgid "Every day from %s to %s, on the Tab5 clock."
 msgstr "Chaque jour de %s à %s, à l’heure de la Tab5."
+
+msgid "Every node of your mesh must use the same settings. In France: EU/UK (Narrow)."
+msgstr "Tous les nœuds de ton maillage doivent avoir les mêmes réglages. En France : EU/UK (Narrow)."
 
 msgid "Exact: the one of the GPS or of the fixed position. Sent to the radio again after moving 50 m, at most every 10 minutes (the radio writes it to its flash memory)."
 msgstr "Exacte : celle du GPS ou de la position fixe. Renvoyée à la radio après un déplacement de 50 m, au plus toutes les 10 minutes (la radio l'écrit dans sa mémoire flash)."
@@ -1033,6 +1066,9 @@ msgstr "FAVORI −"
 
 msgid "FEBRUARY"
 msgstr "FÉVRIER"
+
+msgid "FINISH"
+msgstr "TERMINER"
 
 msgid "FIXED POSITION"
 msgstr "POSITION FIXE"
@@ -1148,6 +1184,9 @@ msgstr "AUCUNE"
 msgid "HIDE"
 msgstr "MASQUER"
 
+msgid "HOLD TO ERASE EVERYTHING"
+msgstr "MAINTENIR POUR TOUT EFFACER"
+
 msgid "HOME"
 msgstr "ACCUEIL"
 
@@ -1156,6 +1195,9 @@ msgstr "HTTPS • EN LIGNE"
 
 msgid "Heard %s"
 msgstr "Entendu %s"
+
+msgid "Hold the button for a moment to erase everything."
+msgstr "Maintiens le bouton un instant pour tout effacer."
 
 msgid "Home"
 msgstr "Accueil"
@@ -1481,6 +1523,12 @@ msgstr "Historique des messages"
 msgid "Messages"
 msgstr "Messages"
 
+msgid "Messages and history, the contacts and repeaters of the Unit C6L, the positions heard, the Wi-Fi passwords, the map keys, the backups, the logs and the map cache. The settings, the PIN code, the language packs and the permanent maps stay. It cannot be undone."
+msgstr "Les messages et l’historique, les contacts et répéteurs du Unit C6L, les positions entendues, les mots de passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache de carte. Les réglages, le code PIN, les packs de langue et les cartes permanentes restent. Impossible de revenir en arrière."
+
+msgid "Messages, contacts of the Unit C6L, positions heard, Wi-Fi passwords, map keys, backups, logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."
+msgstr "Messages, contacts du Unit C6L, positions entendues, mots de passe Wi-Fi, clés de carte, sauvegardes, journaux et cache de carte, d’un coup, puis CORE5 redémarre. Les réglages et le code PIN restent."
+
 msgid "Messages: —"
 msgstr "Messages : —"
 
@@ -1513,6 +1561,9 @@ msgstr "RÉSEAUX"
 
 msgid "NEW CODE"
 msgstr "NOUVEAU CODE"
+
+msgid "NEXT"
+msgstr "SUIVANT"
 
 msgid "NIGHT VISION"
 msgstr "VISION NOCTURNE"
@@ -1555,6 +1606,9 @@ msgstr "NOVEMBRE"
 
 msgid "Name not received yet: wait for its next advert."
 msgstr "Nom pas encore reçu : attends sa prochaine annonce."
+
+msgid "Name of your node"
+msgstr "Nom de ton nœud"
 
 msgid "Name saved: the others will see it with your next advert."
 msgstr "Nom enregistré : les autres le verront à ta prochaine annonce."
@@ -1829,6 +1883,9 @@ msgstr "Options"
 msgid "Other device"
 msgstr "Autre appareil"
 
+msgid "Other languages: Options > Keyboard and language, once on Wi-Fi."
+msgstr "Autres langues : Options > Clavier et langue, une fois en Wi-Fi."
+
 msgid "PAIR"
 msgstr "APPAIRER"
 
@@ -1849,6 +1906,9 @@ msgstr "CODE PIN"
 
 msgid "PIN code"
 msgstr "Code PIN"
+
+msgid "PIN code (optional)"
+msgstr "Code PIN (facultatif)"
 
 msgid "POINT COORDINATES • WGS84"
 msgstr "COORDONNÉES DU POINT • WGS84"
@@ -2024,6 +2084,9 @@ msgstr "Radio prête • %u%c%03u MHz"
 msgid "Radio settings applied by the module."
 msgstr "Réglages radio appliqués par le module."
 
+msgid "Radio settings for your region"
+msgstr "Réglages radio de ta région"
+
 msgid "Radio survey"
 msgstr "Relevé radio"
 
@@ -2062,6 +2125,9 @@ msgstr "Retirer la room ?"
 
 msgid "Removing from favorites…"
 msgstr "Retrait des favoris…"
+
+msgid "Removing the contacts and repeaters from the Unit C6L…"
+msgstr "Suppression des contacts et répéteurs du Unit C6L…"
 
 msgid "Repeater"
 msgstr "Répéteur"
@@ -2156,6 +2222,9 @@ msgstr "SEPTEMBRE"
 msgid "SET"
 msgstr "RÉGLER"
 
+msgid "SET A PIN CODE"
+msgstr "CHOISIR UN CODE PIN"
+
 msgid "SET POSITION HERE"
 msgstr "POSITIONNER ICI"
 
@@ -2173,6 +2242,9 @@ msgstr "SIGNAL"
 
 msgid "SIMULATION"
 msgstr "SIMULATION"
+
+msgid "SKIP"
+msgstr "PASSER"
 
 msgid "SNR %s%d%c%d dB"
 msgstr "SNR %s%d%c%d dB"
@@ -2249,6 +2321,9 @@ msgstr "Secret "
 msgid "Seen by the other nodes in your adverts. 31 bytes at most (an accented letter counts as two)."
 msgstr "Visible par les autres nœuds dans tes annonces. 31 octets au plus (un accent en compte deux)."
 
+msgid "Seen by the other nodes in your adverts. 31 bytes at most."
+msgstr "Vu par les autres nœuds dans tes annonces. 31 octets au plus."
+
 msgid "Sending to the radio module (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…"
 msgstr "Envoi au module radio (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…"
 
@@ -2320,6 +2395,9 @@ msgstr "Démarrage du Wi-Fi (ESP32-C6)…"
 
 msgid "Starting the camera…"
 msgstr "Démarrage de la caméra…"
+
+msgid "Step %u of %u"
+msgstr "Étape %u sur %u"
 
 msgid "Storage"
 msgstr "Stockage"
@@ -2434,6 +2512,9 @@ msgstr "La clé vient du nom : toute personne qui connaît ce nom peut lire le c
 
 msgid "The key is given by the person who created the channel: 32 characters, digits and letters from a to f."
 msgstr "La clé est donnée par la personne qui a créé le canal : 32 caractères, chiffres et lettres de a à f."
+
+msgid "The language applies when CORE5 restarts, at the end."
+msgstr "La langue s’applique au redémarrage de CORE5, à la fin."
 
 msgid "The latest events (map, network, settings) in core5/logs on the microSD, for a bug report. Keys and passwords are wiped from every line."
 msgstr "Les derniers événements (carte, réseau, réglages) dans core5/logs sur la microSD, pour un signalement de bug. Clés et mots de passe effacés de chaque ligne."
@@ -2615,11 +2696,20 @@ msgstr "Volume"
 msgid "WEDNESDAY"
 msgstr "MERCREDI"
 
+msgid "WELCOME TO CORE5"
+msgstr "BIENVENUE DANS CORE5"
+
 msgid "WI-FI"
 msgstr "WI-FI"
 
 msgid "WRITE THE LOGS"
 msgstr "GÉNÉRER LES JOURNAUX"
+
+msgid "Waiting for the Unit C6L… You can also choose later in Options > LoRa radio."
+msgstr "En attente du Unit C6L… Tu pourras aussi choisir plus tard dans Options > Radio LoRa."
+
+msgid "Waiting for the Unit C6L… You can also name the node later in Options > Profile and adverts."
+msgstr "En attente du Unit C6L… Tu pourras aussi nommer le nœud plus tard dans Options > Profil et annonces."
 
 msgid "Waiting for the date (Internet or GPS)"
 msgstr "En attente de la date (Internet ou GPS)"

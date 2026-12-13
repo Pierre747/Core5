@@ -63,6 +63,9 @@ typedef struct {
     unsigned int dnd_from, dnd_to;
     /* 0.9.8: the time zone follows the position (meshcore_tzauto). */
     bool timezone_auto;
+    /* 0.9.21: the set-up assistant was gone through (or skipped). A
+     * prefs.txt written before 0.9.21 counts as done. */
+    bool setup_done;
 } meshcore_prefs_t;
 
 /* Allowed automatic advert periods, value -> next one (as sleep_step). */

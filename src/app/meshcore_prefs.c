@@ -215,12 +215,12 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "theme=%s\nsound=%d\nvolume=%u\ntouch_sound=%d\nkeyboard=%s\nlanguage=%s\nclock_24h=%d\n"
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
-                     "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\n",
+                     "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n",
                      theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
-                     c.timezone_auto);
+                     c.timezone_auto, c.setup_done);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
@@ -262,6 +262,7 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
     if (p == NULL || text == NULL)
         return 0;
     unsigned int taken = 0;
+    bool saw_setup = false;
     while (*text != '\0') {
         const char *eol = strchr(text, '\n');
         size_t len = eol ? (size_t)(eol - text) : strlen(text);
@@ -310,6 +311,10 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->dnd_schedule = b;
                 else if (strcmp(k, "timezone_auto") == 0 && flag(v, &b))
                     p->timezone_auto = b;
+                else if (strcmp(k, "setup_done") == 0 && flag(v, &b)) {
+                    p->setup_done = b;
+                    saw_setup = true;
+                }
                 else if (strcmp(k, "dnd_from") == 0 && number(v, 1439, &u))
                     p->dnd_from = u;
                 else if (strcmp(k, "dnd_to") == 0 && number(v, 1439, &u))
@@ -345,6 +350,8 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
         if (*text == '\n')
             ++text;
     }
+    if (taken > 0 && !saw_setup) /* settings from before 0.9.21: set up already */
+        p->setup_done = true;
     meshcore_prefs_sanitize(p);
     return taken;
 }
