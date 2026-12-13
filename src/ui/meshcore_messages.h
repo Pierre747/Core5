@@ -47,12 +47,18 @@ void meshcore_messages_set_filter(lv_obj_t *messages, meshcore_conversation_type
 bool meshcore_messages_open(lv_obj_t *messages, size_t conversation);
 void meshcore_messages_close(lv_obj_t *messages);
 
+/* A conversation shows its last MESHCORE_MESSAGES_PAGE messages; EARLIER
+ * MESSAGES at the top adds as many older ones (0.9.16: up to 200 kept). */
+#define MESHCORE_MESSAGES_PAGE 50U
+
 typedef struct {
     bool open;                 /* a conversation covers the page */
     size_t conversation;       /* meaningful when open */
     meshcore_conversation_type_t filter;
     size_t rows;               /* conversations listed */
     size_t bubbles;            /* messages shown in the open conversation */
+    size_t earlier;            /* older ones not shown (0.9.16: MESHCORE_MESSAGES_PAGE at a time) */
+    lv_obj_t *earlier_button;  /* EARLIER MESSAGES, NULL when none */
     bool keyboard;             /* on-screen keyboard shown */
     bool menu;                 /* Renvoyer menu shown */
     uint32_t menu_message;     /* message the menu acts on */

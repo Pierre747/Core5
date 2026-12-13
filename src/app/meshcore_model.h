@@ -33,7 +33,7 @@
 #define MESHCORE_MODEL_TEXT_SIZE (MESHCORE_MODEL_TEXT_MAX + 1U)
 #define MESHCORE_MODEL_DIRECT_TEXT_MAX 158U
 #define MESHCORE_MODEL_MAX_CONVERSATIONS 10U
-#define MESHCORE_MODEL_MAX_MESSAGES 20U /* per conversation, oldest dropped */
+#define MESHCORE_MODEL_MAX_MESSAGES 200U /* per conversation, oldest dropped (20 before 0.9.16) */
 #define MESHCORE_MODEL_MAX_DISCOVERED 16U /* replies kept from the last discovery */
 #define MESHCORE_MODEL_PUBLIC_KEY_SIZE 32U /* full Ed25519 public key of this node */
 #define MESHCORE_MODEL_CHANNEL_SECRET 16U  /* AES-128 key of a group channel */
@@ -174,6 +174,8 @@ typedef struct {
     uint32_t id;      /* unique, never 0 */
     meshcore_message_status_t status;
     uint32_t time_ms; /* provider clock at reception or at the last send */
+    uint32_t epoch;   /* the same moment in Unix seconds (0.9.16, history), 0 until the date is known */
+    bool undated;     /* read back from the history before the date was known: time_ms not set yet */
     bool has_hops;    /* received: path length; 0 means heard directly */
     uint8_t hops;
     bool queued;      /* outgoing: not yet taken by the provider */
@@ -678,6 +680,21 @@ bool meshcore_model_send_message(meshcore_model_t *model, size_t conversation, c
 /* Provider side: takes the oldest queued message (clears its queued flag,
  * counts one attempt; no notification). False when nothing is queued. */
 bool meshcore_model_take_outgoing(meshcore_model_t *model, uint32_t *id);
+/* History (0.9.16, meshcore_history): messages of an earlier session put
+ * back at the start of a conversation, oldest first, before the newer ones
+ * it may already hold (the oldest dropped past MESHCORE_MODEL_MAX_MESSAGES).
+ * Each keeps its status (an outgoing one still pending becomes FAILED), its
+ * texts and its epoch; time_ms is computed from now_epoch when known (0:
+ * marked undated, see meshcore_model_date_messages). New ids; no event;
+ * unread added to the conversation's. One notification. */
+bool meshcore_model_restore_messages(meshcore_model_t *model, size_t conversation, const meshcore_message_t *messages,
+                                     size_t count, uint16_t unread, uint32_t now_ms, uint32_t now_epoch);
+/* Once the date is known: an epoch for the messages without one, and a
+ * time_ms for the undated ones (24 days back at most: the age is kept in an
+ * int32 of ms). Notifies only when a time shown changed. */
+void meshcore_model_date_messages(meshcore_model_t *model, uint32_t now_ms, uint32_t now_epoch);
+#define MESHCORE_MODEL_MAX_AGE_S (24U * 86400U)
+
 /* Provider side, after take_outgoing. Allowed steps:
  *   PENDING -> SENT (transmitted) or FAILED, in any conversation;
  *   PENDING or SENT -> DELIVERED or FAILED, in a DM only (ack or timeout).

@@ -56,6 +56,7 @@ typedef struct {
     unsigned int lang_count;
     lv_obj_t *lang_pick[MESHCORE_LANG_MAX], *lang_get[MESHCORE_LANG_MAX], *restart;
     bool lang_waiting; /* a download asked from here is running */
+    bool lang_reload;  /* the pack in use was updated (0.9.16): a restart applies it */
     char lang_message[160];
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
@@ -177,20 +178,39 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
         if (strcmp(l->code, p->language) == 0)
             chosen = i;
         lv_obj_set_hidden(h->lang_pick[i], !l->on_card);
-        lv_obj_set_hidden(h->lang_get[i], l->on_card || !l->downloadable);
+        /* 0.9.16: a pack on the card can be fetched again, with the texts
+         * of the newer versions. */
+        lv_obj_set_hidden(h->lang_get[i], !l->downloadable);
+        char label[MESHCORE_I18N_NAME_SIZE + 24];
+        snprintf(label, sizeof(label), l->on_card ? _("UPDATE %s") : _("GET %s"), l->name);
+        meshcore_form_set_button(h->lang_get[i], label);
         lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, h->lang_waiting || !lang_download_ready ||
                                                                 meshcore_device_storage()[0] == '\0');
     }
     meshcore_form_choose(h->lang_pick, h->lang_count, chosen);
     /* The pack is read at start: a new choice waits for a restart. */
     bool pending = strcmp(p->language, meshcore_i18n_code()) != 0;
-    lv_obj_set_hidden(h->restart, !pending || !meshcore_device_can_restart());
-    char note[400];
+    lv_obj_set_hidden(h->restart, !(pending || h->lang_reload) || !meshcore_device_can_restart());
+    char note[640];
     int n = snprintf(note, sizeof(note), _("In use: %s. A pack lives on the microSD (core5/lang); a new language applies after a restart."),
                      meshcore_i18n_name());
     if (pending && n > 0 && (size_t)n < sizeof(note))
         n += snprintf(note + n, sizeof(note) - (size_t)n, "%s",
                       meshcore_device_can_restart() ? _(" Restart to switch.") : _(" Restart CORE5 to switch."));
+    /* A pack older than this CORE5: its newest texts are still in English. */
+    const char *made_for = meshcore_i18n_version();
+    if (strcmp(meshcore_i18n_code(), "en") != 0 && meshcore_i18n_version_compare(made_for, MESHCORE_CORE5_VERSION) < 0 &&
+        n > 0 && (size_t)n < sizeof(note)) {
+        n += snprintf(note + n, sizeof(note) - (size_t)n, "\n");
+        if (n > 0 && (size_t)n < sizeof(note))
+            n += made_for[0] != '\0'
+                     ? snprintf(note + n, sizeof(note) - (size_t)n,
+                                _("The %s pack was made for CORE5 %s and this is %s: the newest texts stay in English. UPDATE fetches the current pack."),
+                                meshcore_i18n_name(), made_for, MESHCORE_CORE5_VERSION)
+                     : snprintf(note + n, sizeof(note) - (size_t)n,
+                                _("The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."),
+                                meshcore_i18n_name(), MESHCORE_CORE5_VERSION);
+    }
     if (h->lang_message[0] != '\0' && n > 0 && (size_t)n < sizeof(note))
         snprintf(note + n, sizeof(note) - (size_t)n, "\n%s", h->lang_message);
     meshcore_form_set(h->language_note, note);
@@ -258,8 +278,18 @@ static void display_tick(lv_timer_t *timer)
         return;
     h->lang_waiting = false;
     if (r.state == MESHCORE_LANG_DONE) {
-        snprintf(h->lang_message, sizeof(h->lang_message), _("Pack %s downloaded: %u texts. Choose it, then restart."), r.code,
-                 r.taken);
+        bool had = false;
+        for (unsigned int i = 0; i < h->lang_count; ++i)
+            had = had || (strcmp(h->langs[i].code, r.code) == 0 && h->langs[i].on_card);
+        if (!had)
+            snprintf(h->lang_message, sizeof(h->lang_message), _("Pack %s downloaded: %u texts. Choose it, then restart."),
+                     r.code, r.taken);
+        else if (strcmp(r.code, meshcore_i18n_code()) == 0) { /* the language in use: read again at start */
+            h->lang_reload = true;
+            snprintf(h->lang_message, sizeof(h->lang_message), _("Pack %s updated: %u texts. Restart to use them."), r.code,
+                     r.taken);
+        } else
+            snprintf(h->lang_message, sizeof(h->lang_message), _("Pack %s updated: %u texts."), r.code, r.taken);
         char line[96];
         snprintf(line, sizeof(line), "language pack %s downloaded: %u texts, %u set aside", r.code, r.taken, r.refused);
         meshcore_logbook_add("options", line);

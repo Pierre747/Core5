@@ -1,4 +1,5 @@
 #include "meshcore_model.h"
+#include "meshcore_attr.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -959,6 +960,79 @@ bool meshcore_model_add_conversation(meshcore_model_t *m, meshcore_conversation_
     ++m->conversation_count;
     notify(m);
     return true;
+}
+
+static uint32_t time_of(uint32_t epoch, uint32_t now_ms, uint32_t now_epoch)
+{
+    uint32_t age_s = now_epoch > epoch ? now_epoch - epoch : 0U;
+    if (age_s > MESHCORE_MODEL_MAX_AGE_S)
+        age_s = MESHCORE_MODEL_MAX_AGE_S;
+    return now_ms - age_s * 1000U; /* ages are taken modulo 2^32 */
+}
+
+bool meshcore_model_restore_messages(meshcore_model_t *m, size_t conversation, const meshcore_message_t *messages,
+                                     size_t count, uint16_t unread, uint32_t now_ms, uint32_t now_epoch)
+{
+    if (!writable(m) || conversation >= m->conversation_count || (count > 0 && messages == NULL))
+        return false;
+    meshcore_conversation_t *c = &m->conversations[conversation];
+    if (count > MESHCORE_MODEL_MAX_MESSAGES)
+        count = MESHCORE_MODEL_MAX_MESSAGES;
+    /* The newer ones (this session) stay; the oldest restored ones give way. */
+    size_t keep = c->count, room = MESHCORE_MODEL_MAX_MESSAGES - keep, skip = count > room ? count - room : 0;
+    static meshcore_message_t newer[MESHCORE_MODEL_MAX_MESSAGES] MESHCORE_PSRAM_BSS;
+    for (size_t k = 0; k < keep; ++k)
+        newer[k] = *slot(c, k);
+    c->first = 0;
+    c->count = 0;
+    for (size_t k = skip; k < count; ++k) {
+        const meshcore_message_t *in = &messages[k];
+        meshcore_message_t *msg = &c->messages[c->count++];
+        *msg = *in;
+        if (++m->message_counter == 0)
+            m->message_counter = 1;
+        msg->id = m->message_counter;
+        msg->queued = false;
+        msg->text[MESHCORE_MODEL_TEXT_SIZE - 1U] = '\0';
+        msg->sender[MESHCORE_MODEL_NAME_SIZE - 1U] = '\0';
+        if (msg->status == MESHCORE_MESSAGE_PENDING)
+            msg->status = MESHCORE_MESSAGE_FAILED; /* the restart cut its send short */
+        msg->undated = now_epoch == 0;
+        msg->time_ms = now_epoch != 0 ? time_of(msg->epoch, now_ms, now_epoch) : now_ms;
+    }
+    for (size_t k = 0; k < keep; ++k)
+        c->messages[c->count++] = newer[k];
+    memset(newer, 0, keep * sizeof(newer[0]));
+    if (c->unread <= UINT16_MAX - unread)
+        c->unread = (uint16_t)(c->unread + unread);
+    if (count > skip)
+        c->activity = ++m->activity_counter;
+    notify(m);
+    return true;
+}
+
+void meshcore_model_date_messages(meshcore_model_t *m, uint32_t now_ms, uint32_t now_epoch)
+{
+    if (!writable(m) || now_epoch == 0)
+        return;
+    bool moved = false;
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        meshcore_conversation_t *c = &m->conversations[i];
+        for (size_t k = 0; k < c->count; ++k) {
+            meshcore_message_t *msg = slot(c, k);
+            if (msg->undated) {
+                msg->time_ms = msg->epoch != 0 ? time_of(msg->epoch, now_ms, now_epoch)
+                                               : now_ms - MESHCORE_MODEL_MAX_AGE_S * 1000U;
+                msg->undated = false;
+                moved = true;
+            } else if (msg->epoch == 0) {
+                uint32_t age_ms = now_ms - msg->time_ms;
+                msg->epoch = (int32_t)age_ms < 0 ? now_epoch : now_epoch - age_ms / 1000U;
+            }
+        }
+    }
+    if (moved)
+        notify(m);
 }
 
 bool meshcore_model_receive_message(meshcore_model_t *m, size_t conversation, const char *sender, const char *text,

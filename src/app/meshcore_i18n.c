@@ -14,6 +14,7 @@ static struct {
     entry_t *table;    /* open addressing, size a power of two */
     size_t size;
     char code[MESHCORE_I18N_CODE_SIZE], name[MESHCORE_I18N_NAME_SIZE], date[64];
+    char version[MESHCORE_I18N_VERSION_SIZE]; /* CORE5 version the pack was made for (0.9.16), "" none */
     char decimal;
 } lang = {.code = "en", .name = "English", .date = "{weekday} {mm}/{dd}/{year}", .decimal = '.'};
 
@@ -54,6 +55,20 @@ void meshcore_i18n_reset(void)
 const char *meshcore_i18n_code(void) { return lang.code; }
 const char *meshcore_i18n_name(void) { return lang.name; }
 char meshcore_i18n_decimal(void) { return lang.decimal; }
+const char *meshcore_i18n_version(void) { return lang.version; }
+
+int meshcore_i18n_version_compare(const char *a, const char *b)
+{
+    unsigned long x[3] = {0, 0, 0}, y[3] = {0, 0, 0};
+    int na = a != NULL ? sscanf(a, "%lu.%lu.%lu", &x[0], &x[1], &x[2]) : 0;
+    int nb = b != NULL ? sscanf(b, "%lu.%lu.%lu", &y[0], &y[1], &y[2]) : 0;
+    if (na <= 0 || nb <= 0)
+        return (na > 0) - (nb > 0);
+    for (int i = 0; i < 3; ++i)
+        if (x[i] != y[i])
+            return x[i] < y[i] ? -1 : 1;
+    return 0;
+}
 
 /* ---- Checks ------------------------------------------------------------------------- */
 
@@ -213,11 +228,24 @@ static void copy(char *dst, size_t size, const char *src)
     dst[n] = '\0';
 }
 
-/* Header lines only: code, name, decimal, date. */
+static bool version_valid(const char *v)
+{
+    if (v[0] == '\0')
+        return false;
+    for (; *v != '\0'; ++v)
+        if (!((*v >= '0' && *v <= '9') || *v == '.'))
+            return false;
+    return true;
+}
+
+/* Header lines only: code, name, decimal, date, version. */
 static bool read_header(const char *text, size_t size, char code[MESHCORE_I18N_CODE_SIZE],
-                        char name[MESHCORE_I18N_NAME_SIZE], char *decimal, char date[64])
+                        char name[MESHCORE_I18N_NAME_SIZE], char *decimal, char date[64],
+                        char version[MESHCORE_I18N_VERSION_SIZE])
 {
     code[0] = name[0] = '\0';
+    if (version != NULL)
+        version[0] = '\0';
     const char *p = text, *end = text + size;
     while (p < end) {
         const char *eol = memchr(p, '\n', (size_t)(end - p));
@@ -231,6 +259,8 @@ static bool read_header(const char *text, size_t size, char code[MESHCORE_I18N_C
             *decimal = tmp[0];
         else if (date != NULL && header(p, le, "@date", tmp, 64) && utf8_valid(tmp))
             copy(date, 64, tmp);
+        else if (version != NULL && header(p, le, "@version", tmp, MESHCORE_I18N_VERSION_SIZE) && version_valid(tmp))
+            copy(version, MESHCORE_I18N_VERSION_SIZE, tmp);
         p = eol != NULL ? eol + 1 : end;
     }
     if (!code_valid(code))
@@ -245,7 +275,7 @@ bool meshcore_i18n_peek(const char *text, size_t size, char code[MESHCORE_I18N_C
 {
     if (text == NULL || code == NULL || name == NULL)
         return false;
-    return read_header(text, size, code, name, NULL, NULL);
+    return read_header(text, size, code, name, NULL, NULL, NULL);
 }
 
 /* Reads a pack; installs it when install is true, else only counts. */
@@ -253,10 +283,10 @@ static bool parse(const char *text, size_t size, meshcore_i18n_stats_t *stats, b
 {
     meshcore_i18n_stats_t st = {0, 0, 0};
     char code[MESHCORE_I18N_CODE_SIZE], name[MESHCORE_I18N_NAME_SIZE], date[64] = "{weekday} {dd}/{mm}/{year}";
-    char decimal = '.';
+    char decimal = '.', version[MESHCORE_I18N_VERSION_SIZE];
     if (stats != NULL)
         *stats = st;
-    if (text == NULL || !read_header(text, size, code, name, &decimal, date))
+    if (text == NULL || !read_header(text, size, code, name, &decimal, date, version))
         return false;
     /* Upper bound of the pairs: one per "msgid" line. */
     size_t pairs = 0;
@@ -328,6 +358,7 @@ static bool parse(const char *text, size_t size, meshcore_i18n_stats_t *stats, b
     snprintf(lang.code, sizeof(lang.code), "%s", code);
     snprintf(lang.name, sizeof(lang.name), "%s", name);
     snprintf(lang.date, sizeof(lang.date), "%s", date);
+    snprintf(lang.version, sizeof(lang.version), "%s", version);
     lang.decimal = decimal;
     return true;
 }

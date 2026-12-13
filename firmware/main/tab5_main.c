@@ -24,6 +24,7 @@
 #include "tab5_camera.h"
 #include "tab5_audio.h"
 #include "app/meshcore_keys.h"
+#include "app/meshcore_history.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
 #include "app/meshcore_prefs.h"
@@ -241,10 +242,35 @@ static void clock_tick(lv_timer_t *t)
     follow_clock();
 }
 
+/* Message history (0.9.16): <store>/core5/history, sealed with this
+ * chip's key; written a few seconds after the last change. */
+static meshcore_history_t history MESHCORE_PSRAM_BSS;
+static meshcore_model_t *history_model;
+
+/* Unix seconds, 0 while the clock is not set (NTP or GPS). */
+static uint32_t epoch_now(void)
+{
+    time_t t = time(NULL);
+    return t > 1700000000 ? (uint32_t)t : 0U;
+}
+
+static void history_tick(lv_timer_t *t)
+{
+    (void)t;
+    unsigned int written = history.written, failed = history.failed;
+    meshcore_history_tick(&history, history_model, uptime_ms(), epoch_now());
+    if (history.failed != failed)
+        ESP_LOGW(TAG, "history: a conversation could not be written to %s, tried again later", store_name());
+    else if (history.written != written)
+        ESP_LOGI(TAG, "history: %u conversation(s) written to %s", history.written - written, store_name());
+}
+
 /* Options > Language > RESTART (0.9.9): settings are already on the card. */
 static void restart_now(void)
 {
     ESP_LOGI(TAG, "restart asked from Options (language)");
+    if (history_model != NULL && !meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
+        ESP_LOGW(TAG, "history: not all written before the restart");
     /* Light off first: without it, the panel shows a cyan screen while the
      * chip resets, which looks like a crash (0.9.9 log). */
     tab5_board_backlight(0);
@@ -486,6 +512,21 @@ void app_main(void)
         halt("screens: not enough memory");
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
+    /* History (0.9.16): the conversations of the last session, before the
+     * C6L lists its contacts and channels (channels come back as listed). */
+    if (store_root != NULL && tab5_secrets_ready()) {
+        const meshcore_wifi_cipher_t cipher = tab5_secrets_cipher("C5HI");
+        if (meshcore_history_start(&history, store_root, &cipher)) {
+            history_model = &model;
+            size_t n = meshcore_history_load(&history, &model, uptime_ms(), epoch_now());
+            ESP_LOGI(TAG, "history: %u message(s) back from %s (%u conversation(s)%s), %u channel(s) waiting for the radio",
+                     (unsigned)n, store_name(), history.loaded, history.refused ? ", some unreadable" : "",
+                     (unsigned)history.pending_count);
+            lv_timer_create(history_tick, 1000, NULL);
+        }
+    } else {
+        ESP_LOGW(TAG, "history: not kept (%s)", store_root == NULL ? "no microSD and no internal storage" : "no sealing key");
+    }
     meshcore_navigation_set_deferred(navigation, 100); /* one refresh per burst of radio frames */
     /* Battery: charging enabled, level and cable in the status bar. */
     if (tab5_power_start(&model) != ESP_OK)

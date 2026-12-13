@@ -43,6 +43,9 @@ typedef struct {
     lv_timer_t *read_timer;  /* deferred "mark as read" (never from a listener) */
     meshcore_conversation_type_t filter;
     size_t conversation, rows, bubbles, limit;
+    size_t shown, earlier;   /* messages of the open conversation shown, older ones left out (0.9.16) */
+    lv_obj_t *earlier_button;
+    bool to_top;             /* after EARLIER MESSAGES: the view at the top, on the older ones */
     size_t row_menu; /* conversation of the list menu, SIZE_MAX when closed */
     bool confirming, removing; /* confirmation shown; of a deletion, not of the history */
     uint32_t list_signature, history_signature, last_id, menu_id;
@@ -775,6 +778,19 @@ static bool add_message(messages_t *s, const meshcore_conversation_t *c, const m
     return true;
 }
 
+static lv_obj_t *button(lv_obj_t *parent, const char *label, uint32_t color, uint32_t bg, uint32_t border);
+static void build_history(messages_t *s, bool force);
+
+static void rebuild_history_async(void *user_data) { build_history(user_data, true); }
+
+static void earlier_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    s->shown += MESHCORE_MESSAGES_PAGE;
+    s->to_top = true;
+    lv_async_call(rebuild_history_async, s); /* not inside the button's own event: it is rebuilt */
+}
+
 static void build_history(messages_t *s, bool force)
 {
     if (!s->open || s->history == NULL)
@@ -785,7 +801,9 @@ static void build_history(messages_t *s, bool force)
     /* One status buffer, recomputed when building: small stack on the device. */
     char status[MESHCORE_MESSAGES_STATUS_SIZE];
     uint32_t h = hash(2166136261U, &s->conversation, sizeof(s->conversation)), last_id = 0;
-    for (size_t k = 0; k < c->count; ++k) {
+    size_t first = c->count > s->shown ? c->count - s->shown : 0;
+    h = hash(h, &first, sizeof(first));
+    for (size_t k = first; k < c->count; ++k) {
         const meshcore_message_t *msg = meshcore_model_message(s->model, s->conversation, k);
         meshcore_messages_status_text(s->model, s->conversation, msg, status);
         h = hash(h, &msg->id, sizeof(msg->id));
@@ -803,9 +821,27 @@ static void build_history(messages_t *s, bool force)
     close_menu(s); /* its bubble is about to be rebuilt */
     lv_obj_clean(s->history);
     s->bubbles = 0;
+    s->earlier = first;
+    s->earlier_button = NULL;
+    if (first > 0) { /* the older ones, a page at a time */
+        char label[64];
+        snprintf(label, sizeof(label), _("EARLIER MESSAGES (%u)"), (unsigned int)first);
+        lv_obj_t *row = box(s->history, false); /* centred on its own line */
+        s->earlier_button = row ? button(row, label, 0xD9C4FF, 0x1A1326, 0x514269) : NULL;
+        if (s->earlier_button == NULL || lv_obj_add_event_cb(s->earlier_button, earlier_clicked, LV_EVENT_CLICKED, s) == NULL) {
+            LV_LOG_ERROR("Cannot add the earlier messages button");
+            s->earlier_button = NULL;
+        } else {
+            lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
+            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_size(s->earlier_button, LV_SIZE_CONTENT, s->compact ? 30 : 40);
+            lv_obj_set_style_pad_hor(s->earlier_button, s->compact ? 10 : 20, 0);
+        }
+    }
     int32_t width = lv_obj_get_content_width(s->history);
     int32_t max_width = (width > 0 ? width : 600) * 62 / 100 - (s->compact ? 16 : 28);
-    for (size_t k = 0; k < c->count; ++k) {
+    for (size_t k = first; k < c->count; ++k) {
         const meshcore_message_t *msg = meshcore_model_message(s->model, s->conversation, k);
         meshcore_messages_status_text(s->model, s->conversation, msg, status);
         if (!add_message(s, c, msg, status, max_width)) {
@@ -818,7 +854,11 @@ static void build_history(messages_t *s, bool force)
         if (empty != NULL)
             lv_obj_set_align(empty, LV_ALIGN_CENTER);
     }
-    if (newer || at_end)
+    if (s->to_top) {
+        s->to_top = false;
+        lv_obj_update_layout(s->history);
+        lv_obj_scroll_to_y(s->history, 0, LV_ANIM_OFF);
+    } else if (newer || at_end)
         scroll_to_end(s->history);
     else {
         lv_obj_update_layout(s->history);
@@ -1032,6 +1072,7 @@ static void workspace_deleted(lv_event_t *e)
         lv_obj_set_user_data(s->list, NULL);
     if (s->read_timer != NULL)
         lv_timer_delete(s->read_timer);
+    lv_async_call_cancel(rebuild_history_async, s);
     lv_free(s);
 }
 
@@ -1570,6 +1611,8 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
      * that marking as read triggers (the clicked row stays alive). */
     s->open = true;
     s->conversation = conversation;
+    s->shown = MESHCORE_MESSAGES_PAGE;
+    s->to_top = false;
     const meshcore_conversation_t *opened = meshcore_model_conversation(s->model, conversation);
     lv_obj_set_hidden(s->chat_share, !(opened->type == MESHCORE_CONVERSATION_CHANNEL && opened->has_secret));
     meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
@@ -1604,6 +1647,8 @@ void meshcore_messages_close(lv_obj_t *messages)
     lv_timer_pause(s->read_timer);
     s->open = false;
     s->last_id = 0;
+    lv_async_call_cancel(rebuild_history_async, s);
+    s->earlier_button = NULL;
     lv_obj_clean(s->history);
     s->bubbles = 0;
     meshcore_workspace_set_staged(s->workspace, false);
@@ -1621,6 +1666,8 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->filter = s->filter;
     out->rows = s->rows;
     out->bubbles = s->bubbles;
+    out->earlier = s->open ? s->earlier : 0;
+    out->earlier_button = s->open ? s->earlier_button : NULL;
     out->keyboard = s->keyboard != NULL && !lv_obj_is_hidden(s->keyboard);
     out->menu = s->menu_id != 0;
     out->menu_message = s->menu_id;

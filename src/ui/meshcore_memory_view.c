@@ -27,6 +27,7 @@ typedef struct {
     unsigned int generation; /* of the card, at the last reading */
     bool shown;              /* at the last tick: read again when it comes into view */
     meshcore_device_memory_t mem;
+    uint32_t drawn; /* what the rings show (shares, colours): redrawn only when it changes (0.9.16) */
     bool compact;
 } view_t;
 
@@ -192,8 +193,20 @@ void meshcore_memory_view_refresh(lv_obj_t *view)
                                 lv_color_hex(v->mem.card.total ? ring_colour(&v->mem.card, CARD_COLOUR) : 0x81758E), 0);
     middle(v->device_mid, &v->mem.ram);
     middle(v->card_mid, &v->mem.card);
-    lv_obj_invalidate(v->device);
-    lv_obj_invalidate(v->card);
+    /* Fewer redraws: the free share moves by a few bytes all the time, the
+     * rings only when a percentage does (each redraw is a transfer to the
+     * screen, 0.9.15 log). */
+    const meshcore_space_t *spaces[4] = {&v->mem.ram, &v->mem.psram, &v->mem.flash, &v->mem.card};
+    uint32_t drawn = 2166136261U;
+    for (unsigned int i = 0; i < 4; ++i) {
+        uint32_t key = free_pct(spaces[i]) | (spaces[i]->total != 0 ? 0x100U : 0U);
+        drawn = (drawn ^ key) * 16777619U;
+    }
+    if (drawn != v->drawn) {
+        v->drawn = drawn;
+        lv_obj_invalidate(v->device);
+        lv_obj_invalidate(v->card);
+    }
 }
 
 static void tick(lv_timer_t *timer)

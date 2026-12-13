@@ -197,6 +197,19 @@ int main(void)
     CHECK(load("@code es\nmsgid \"Off\"\nmsgstr \"Apagado\"\n", &st) && st.taken == 1);
     CHECK(strcmp(_("Off"), "Apagado") == 0 && strcmp(_("%u nodes"), "%u nodes") == 0);
     CHECK(strcmp(meshcore_i18n_name(), "es") == 0 && meshcore_i18n_decimal() == '.');
+    /* 0.9.16: the CORE5 version a pack was made for; none, or a bad one: "". */
+    CHECK(strcmp(meshcore_i18n_version(), "") == 0);
+    CHECK(load("@code es\n@version 0.9.10\nmsgid \"Off\"\nmsgstr \"Apagado\"\n", &st) &&
+          strcmp(meshcore_i18n_version(), "0.9.10") == 0);
+    CHECK(meshcore_i18n_version_compare(meshcore_i18n_version(), "0.9.16") < 0);
+    CHECK(load("@code es\n@version 0.9;rm\nmsgid \"Off\"\nmsgstr \"Apagado\"\n", &st) &&
+          strcmp(meshcore_i18n_version(), "") == 0);
+    CHECK(meshcore_i18n_version_compare("0.9.9", "0.9.16") < 0 && meshcore_i18n_version_compare("0.10.0", "0.9.16") > 0);
+    CHECK(meshcore_i18n_version_compare("0.9.16", "0.9.16") == 0 && meshcore_i18n_version_compare("", "0.9.1") < 0);
+    CHECK(meshcore_i18n_version_compare(NULL, NULL) == 0 && meshcore_i18n_version_compare("1.0", "0.9.16") > 0);
+    meshcore_i18n_reset();
+    CHECK(strcmp(meshcore_i18n_version(), "") == 0);
+    CHECK(load("@code es\nmsgid \"Off\"\nmsgstr \"Apagado\"\n", &st));
     /* A text past the limit is refused. */
     static char big[MESHCORE_I18N_MAX_TEXT * 2 + 64];
     int n = snprintf(big, sizeof(big), "@code xx\nmsgid \"Long\"\nmsgstr \"");

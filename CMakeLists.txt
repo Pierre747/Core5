@@ -166,7 +166,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_geo_filter.c src/app/meshcore_radio_presets.c src/app/meshcore_touch.c src/app/meshcore_packet.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_seen.c src/app/meshcore_sound.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
-    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_net_probe.c
+    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
@@ -271,6 +271,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_keys_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_keys_file PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_keys_file COMMAND test_meshcore_keys_file)
+    add_executable(test_meshcore_history tests/test_meshcore_history.c)
+    target_link_libraries(test_meshcore_history PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_history PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_history PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_history COMMAND test_meshcore_history)
     add_executable(test_meshcore_packet tests/test_meshcore_packet.c)
     target_link_libraries(test_meshcore_packet PRIVATE meshcore_app)
     set_target_properties(test_meshcore_packet PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -500,7 +505,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     # 0.9.9: the interface is in English; these tests read it in French, the
     # pack lang/fr.lang loaded before main (tests/support/meshcore_test_french.c).
     foreach(french_test test_meshcore_model test_meshcore_companion test_meshcore_battery test_meshcore_geo
-            test_meshcore_radio_presets test_meshcore_touch test_meshcore_keys_file test_meshcore_packet
+            test_meshcore_radio_presets test_meshcore_touch test_meshcore_keys_file test_meshcore_history test_meshcore_packet
             test_meshcore_geo_filter test_meshcore_keys test_meshcore_options test_meshcore_nmea test_meshcore_update
             test_meshcore_iplocate test_meshcore_tzauto test_meshcore_battery_log test_meshcore_sound
             test_meshcore_mesh_auto test_meshcore_wifi test_meshcore_wifi_file test_meshcore_qr_reader test_meshcore_tiles

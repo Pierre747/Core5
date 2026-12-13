@@ -6,6 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
+@version 0.9.16
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -934,6 +935,9 @@ msgstr "Descarga rechazada: el archivo no es un pack válido de este idioma."
 msgid "Downloading…"
 msgstr "Descargando…"
 
+msgid "EARLIER MESSAGES (%u)"
+msgstr "MENSAJES ANTERIORES (%u)"
+
 msgid "EDIT"
 msgstr "EDITAR"
 
@@ -1777,6 +1781,12 @@ msgstr "CANAL PÚBLICO"
 msgid "Pack %s downloaded: %u texts. Choose it, then restart."
 msgstr "Pack %s descargado: %u textos. Elígelo y reinicia."
 
+msgid "Pack %s updated: %u texts."
+msgstr "Paquete %s actualizado: %u textos."
+
+msgid "Pack %s updated: %u texts. Restart to use them."
+msgstr "Paquete %s actualizado: %u textos. Reinicia para usarlos."
+
 msgid "Packets received %s • sent %s\n"
 msgstr "Paquetes recibidos %s • enviados %s\n"
 
@@ -2266,6 +2276,12 @@ msgstr "Modo de prueba: VERIFICAR devuelve la respuesta de prueba elegida arriba
 msgid "That is already the name of this node."
 msgstr "Ese ya es el nombre de este nodo."
 
+msgid "The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."
+msgstr "El paquete %s es anterior a CORE5 %s: los textos más recientes siguen en inglés. ACTUALIZAR descarga el paquete actual."
+
+msgid "The %s pack was made for CORE5 %s and this is %s: the newest texts stay in English. UPDATE fetches the current pack."
+msgstr "El paquete %s se hizo para CORE5 %s y esta es la %s: los textos más recientes siguen en inglés. ACTUALIZAR descarga el paquete actual."
+
 msgid "The ESP32-C6 Wi-Fi module does not answer (details in the serial log). Turn on the Wi-Fi to try again."
 msgstr "El módulo Wi-Fi ESP32-C6 no responde (detalles en el registro serie). Activa el Wi-Fi para volver a intentarlo."
 
@@ -2418,6 +2434,9 @@ msgstr "MENSAJES SIN LEER"
 
 msgid "UPDATE"
 msgstr "ACTUALIZAR"
+
+msgid "UPDATE %s"
+msgstr "ACTUALIZAR %s"
 
 msgid "UPDATES"
 msgstr "ACTUALIZACIONES"

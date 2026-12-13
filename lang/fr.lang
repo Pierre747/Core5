@@ -6,6 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
+@version 0.9.16
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -934,6 +935,9 @@ msgstr "Téléchargement refusé : le fichier n’est pas un pack valide de cett
 msgid "Downloading…"
 msgstr "Téléchargement…"
 
+msgid "EARLIER MESSAGES (%u)"
+msgstr "MESSAGES PLUS ANCIENS (%u)"
+
 msgid "EDIT"
 msgstr "MODIFIER"
 
@@ -1777,6 +1781,12 @@ msgstr "CANAL PUBLIC"
 msgid "Pack %s downloaded: %u texts. Choose it, then restart."
 msgstr "Pack %s téléchargé : %u textes. Choisis-le, puis redémarre."
 
+msgid "Pack %s updated: %u texts."
+msgstr "Pack %s mis à jour : %u textes."
+
+msgid "Pack %s updated: %u texts. Restart to use them."
+msgstr "Pack %s mis à jour : %u textes. Redémarre pour les utiliser."
+
 msgid "Packets received %s • sent %s\n"
 msgstr "Paquets reçus %s • émis %s\n"
 
@@ -2266,6 +2276,12 @@ msgstr "Mode test : VÉRIFIER renvoie la réponse de test choisie ci-dessus, mar
 msgid "That is already the name of this node."
 msgstr "C’est déjà le nom de ce nœud."
 
+msgid "The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."
+msgstr "Le pack %s est plus ancien que CORE5 %s : les textes les plus récents restent en anglais. METTRE À JOUR récupère le pack actuel."
+
+msgid "The %s pack was made for CORE5 %s and this is %s: the newest texts stay in English. UPDATE fetches the current pack."
+msgstr "Le pack %s a été fait pour CORE5 %s et c’est la %s : les textes les plus récents restent en anglais. METTRE À JOUR récupère le pack actuel."
+
 msgid "The ESP32-C6 Wi-Fi module does not answer (details in the serial log). Turn on the Wi-Fi to try again."
 msgstr "Le module Wi-Fi ESP32-C6 ne répond pas (détails dans le journal série). Active le Wi-Fi pour réessayer."
 
@@ -2418,6 +2434,9 @@ msgstr "MESSAGES NON LUS"
 
 msgid "UPDATE"
 msgstr "METTRE À JOUR"
+
+msgid "UPDATE %s"
+msgstr "METTRE À JOUR %s"
 
 msgid "UPDATES"
 msgstr "MISE À JOUR"

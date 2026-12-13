@@ -488,6 +488,39 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.open && !meshcore_workspace_is_staged(workspace));
     CHECK(!meshcore_messages_open(messages, 99));
 
+    /* 0.9.16: a long conversation shows its last 50 messages, then 50 more
+     * a click on EARLIER MESSAGES, the view at the top of the older ones. */
+    size_t longest = conversation_named("Public");
+    for (unsigned int i = 0; i < 120U; ++i) {
+        char t[24];
+        snprintf(t, sizeof(t), "ancien %u", i);
+        CHECK(meshcore_model_receive_message(&model, longest, "Bob", t, 0, meshcore_sim_clock(&sim)));
+    }
+    size_t kept = meshcore_model_conversation(&model, longest)->count;
+    CHECK(kept > 2U * MESHCORE_MESSAGES_PAGE);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    CHECK(meshcore_messages_open(messages, longest));
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.bubbles == MESHCORE_MESSAGES_PAGE &&
+          snap.earlier == kept - MESHCORE_MESSAGES_PAGE && snap.earlier_button != NULL);
+    CHECK(find_text(stage, "ancien 119") && !find_text(stage, "ancien 60"));
+    char label[48];
+    snprintf(label, sizeof(label), "MESSAGES PLUS ANCIENS (%u)", (unsigned int)(kept - MESHCORE_MESSAGES_PAGE));
+    CHECK(find_text(snap.earlier_button, label));
+    lv_obj_send_event(snap.earlier_button, LV_EVENT_CLICKED, NULL);
+    run(5); /* rebuilt outside the button's own event */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.bubbles == 2U * MESHCORE_MESSAGES_PAGE &&
+          snap.earlier == kept - 2U * MESHCORE_MESSAGES_PAGE && find_text(stage, "ancien 60"));
+    lv_obj_t *older = lv_obj_get_parent(lv_obj_get_parent(snap.earlier_button));
+    CHECK(older != NULL && lv_obj_get_scroll_y(older) == 0); /* at the top */
+    lv_obj_send_event(snap.earlier_button, LV_EVENT_CLICKED, NULL);
+    run(5);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.bubbles == kept && snap.earlier == 0 &&
+          snap.earlier_button == NULL);
+    meshcore_messages_close(messages);
+    CHECK(meshcore_messages_open(messages, longest)); /* opened again: the last 50 */
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.bubbles == MESHCORE_MESSAGES_PAGE);
+    meshcore_messages_close(messages);
+
     /* Unbinding empties the list; the screen goes away with the navigation. */
     CHECK(meshcore_navigation_bind_model(nav, NULL));
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.rows == 0);

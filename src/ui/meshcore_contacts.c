@@ -1,5 +1,6 @@
 #include "meshcore_contacts.h"
 #include "app/meshcore_i18n.h"
+#include "app/meshcore_attr.h"
 #include "meshcore_motion.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_home.h"
@@ -673,7 +674,7 @@ struct sort_entry {
     int16_t snr;    /* reply to the last discovery, INT16_MIN: none */
     uint16_t index; /* model order: a stable sort */
 };
-static struct sort_entry sort_room[MESHCORE_MODEL_MAX_NODES];
+static struct sort_entry sort_room[MESHCORE_MODEL_MAX_NODES] MESHCORE_PSRAM_BSS; /* 4 KB on the Tab5: not in the rare internal RAM */
 
 /* Replies to the last discovery first (best SNR first), then by last
  * heard; on values read once (0.9.14: up to 500 nodes). */

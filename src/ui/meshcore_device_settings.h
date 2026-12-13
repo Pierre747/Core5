@@ -51,7 +51,7 @@ typedef struct {
     lv_obj_t *language[8], *language_get[8], *restart;
     char language_code[8][9];
     unsigned int language_count;
-    char language_note[400];
+    char language_note[640];
     /* 0.9.8 */
     lv_obj_t *tz_auto, *pin, *pin_change, *pin_pad; /* pin_pad: the open sheet's keypad, else NULL */
     char pin_note[256];

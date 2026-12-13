@@ -193,7 +193,7 @@ static void test_nodes_and_events(void)
     CHECK(meshcore_model_find_node(&model, evicted.key) == NULL);
     CHECK(meshcore_model_last_signal(&model) == meshcore_model_find_node(&model, newcomer.key));
     /* History recorded out of order: reception time wins, not insertion. */
-    meshcore_model_t history;
+    static meshcore_model_t history; /* 600 KB since 0.9.16: not on the stack */
     meshcore_model_init(&history);
     meshcore_node_t recent = node(70, 50000), old_one = node(71, 1000);
     CHECK(meshcore_model_heard_node(&history, &recent) && meshcore_model_heard_node(&history, &old_one));
@@ -639,7 +639,8 @@ static void test_messages(void)
     }
     CHECK(meshcore_model_conversation(&model, room)->count == MESHCORE_MODEL_MAX_MESSAGES);
     CHECK(strcmp(meshcore_model_message(&model, room, 0)->text, "post 3") == 0);
-    CHECK(strcmp(meshcore_model_message(&model, room, MESHCORE_MODEL_MAX_MESSAGES - 1U)->text, "post 22") == 0);
+    snprintf(text, sizeof(text), "post %u", MESHCORE_MODEL_MAX_MESSAGES + 2U);
+    CHECK(strcmp(meshcore_model_message(&model, room, MESHCORE_MODEL_MAX_MESSAGES - 1U)->text, text) == 0);
     CHECK(meshcore_model_message(&model, room, MESHCORE_MODEL_MAX_MESSAGES) == NULL);
     CHECK(meshcore_model_find_message(&model, first_id, NULL) == NULL); /* dropped */
 
@@ -1501,7 +1502,8 @@ static void test_relays_and_delete(void)
     CHECK(meshcore_model_revision(&model) != rev && c->count == MESHCORE_MODEL_MAX_MESSAGES - 1U);
     CHECK(meshcore_model_find_message(&model, gone, NULL) == NULL);
     CHECK(strcmp(meshcore_model_message(&model, dm, 7)->text, after) == 0);
-    CHECK(strcmp(meshcore_model_message(&model, dm, c->count - 1U)->text, "m24") == 0);
+    snprintf(text, sizeof(text), "m%u", MESHCORE_MODEL_MAX_MESSAGES + 4U); /* the newest */
+    CHECK(strcmp(meshcore_model_message(&model, dm, c->count - 1U)->text, text) == 0);
     CHECK(!meshcore_model_delete_message(&model, gone) && !meshcore_model_delete_message(&model, 0));
     /* A new message after a deletion still lands at the end. */
     CHECK(meshcore_model_receive_message(&model, dm, NULL, "dernier", 0, 9000));

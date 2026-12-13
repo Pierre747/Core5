@@ -10,6 +10,8 @@
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_version.h"
+#include "app/meshcore_lang.h"
+#include "app/meshcore_i18n.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_gps_link.h"
@@ -545,12 +547,25 @@ static void test_language(lv_obj_t *holder)
         CHECK(meshcore_storage_is_file(path));
     }
     CHECK(meshcore_device_settings_snapshot(holder, &d));
-    CHECK(!lv_obj_is_hidden(d.language[fr]) && lv_obj_is_hidden(d.language_get[fr]));
-    CHECK(!lv_obj_is_hidden(d.language_get[es]) && lv_obj_is_hidden(d.language[es]));
+    /* 0.9.16: a pack on the card offers UPDATE, one to fetch GET. */
+    CHECK(!lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]) &&
+          find_text(d.language_get[fr], "METTRE À JOUR Français"));
+    CHECK(!lv_obj_is_hidden(d.language_get[es]) && lv_obj_is_hidden(d.language[es]) &&
+          find_text(d.language_get[es], "OBTENIR Español"));
     click(d.language[fr]);
     CHECK(strcmp(p->language, "fr") == 0 && lv_obj_has_state(d.language[fr], LV_STATE_CHECKED));
     /* The French of the tests is already in use: nothing to restart. */
     CHECK(meshcore_device_settings_snapshot(holder, &d) && lv_obj_is_hidden(d.restart));
+    /* The pack in use fetched again: "updated", read at the next start. */
+    click(d.language_get[fr]);
+    wait_language(holder, &d, "Pack fr mis à jour : ");
+    CHECK(strstr(d.language_note, "Redémarre pour les utiliser.") != NULL);
+    CHECK(strstr(d.language_note, "a été fait pour CORE5") == NULL); /* the pack of this version */
+    /* A pack made for an older CORE5: meshcore_i18n_version_compare (a pack
+     * cannot be swapped here, with screens holding its texts). */
+    CHECK(meshcore_i18n_version_compare("0.9.9", "0.9.16") < 0 && meshcore_i18n_version_compare("0.10.0", "0.9.16") > 0);
+    CHECK(meshcore_i18n_version_compare("0.9.16", "0.9.16") == 0 && meshcore_i18n_version_compare("", "0.9.1") < 0);
+    CHECK(meshcore_i18n_version_compare(NULL, NULL) == 0);
     click(d.language[en]);
     CHECK(strcmp(p->language, "en") == 0 && meshcore_device_settings_snapshot(holder, &d));
 }

@@ -53,6 +53,13 @@ void meshcore_i18n_reset(void);
 const char *meshcore_i18n_code(void);
 const char *meshcore_i18n_name(void);
 char meshcore_i18n_decimal(void);
+/* "@version 0.9.16" of the pack in use: the CORE5 version it was made for
+ * (0.9.16); "" for English or a pack without one. */
+#define MESHCORE_I18N_VERSION_SIZE 16U
+const char *meshcore_i18n_version(void);
+/* <0, 0, >0 as version a is older, the same, newer than b ("0.9.16");
+ * a missing or unreadable version counts as the oldest. */
+int meshcore_i18n_version_compare(const char *a, const char *b);
 /* Long date of the language: "SATURDAY 12/12/2026" in English (US order:
  * month/day/year), the weekday and month names upper case. */
 void meshcore_i18n_date(char *out, size_t size, const struct tm *tm);

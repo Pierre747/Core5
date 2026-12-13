@@ -276,6 +276,35 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.16
+
+- **Historique des messages gardé** après un redémarrage, un flash ou une
+  coupure : le C6L ne remet un message qu'une fois, CORE5 le garde
+  lui-même. Un fichier par conversation dans `core5/history/` (la microSD,
+  ou la mémoire interne de la Tab5 si elle a démarré sans carte), chiffré
+  pour cette Tab5 (AES-256-GCM, la clé des mots de passe Wi-Fi) : la carte
+  lue ailleurs ne montre rien. Écrit 5 s après le dernier changement, et
+  avant un redémarrage demandé depuis les Options.
+  - messages directs et rooms reviennent au démarrage ; les messages d'un
+    canal reviennent quand le C6L liste ce canal (un canal supprimé entre
+    temps ne revient pas) ; une conversation vidée ou supprimée perd son
+    fichier ;
+  - un message encore en envoi au moment du redémarrage revient « non
+    reçu » (appui long pour le renvoyer) ;
+  - l'heure des anciens messages vient de leur date : redatés dès que
+    l'heure est connue (NTP ou GPS) ;
+  - fichier refusé (autre Tab5, abîmé) : laissé tel quel, le journal le dit.
+- **200 messages par conversation** au lieu de 20. L'écran montre les 50
+  derniers ; MESSAGES PLUS ANCIENS en haut en ajoute 50.
+- **Mise à jour des packs de langue** : un pack sur la carte a maintenant
+  son bouton METTRE À JOUR (Options › Clavier et langue). Les packs disent
+  pour quelle version de CORE5 ils ont été faits (`@version`) ; si celui en
+  service est plus ancien que le firmware, la page le dit. Le pack en
+  service mis à jour s'applique au redémarrage.
+- Jauges de mémoire redessinées seulement quand un pourcentage change
+  (léger scintillement signalé en 0.9.15 : chaque dessin est un transfert
+  vers l'écran).
+
 ## Depuis la 0.9.15
 
 - **Mémoire en jauges** (Options › Diagnostic, sous la batterie) :
@@ -392,7 +421,8 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   missing or unreadable, English used`).
 - **Format d’un pack** (`lang/fr.lang`, `lang/es.lang`) : lignes `@code`,
   `@name`, `@decimal`, `@date` (jetons `{weekday} {month} {day} {dd} {mm}
-  {year}`), puis des paires `msgid "anglais"` / `msgstr "traduction"`
+  {year}`), `@version` (depuis la 0.9.16 : la version de CORE5 pour
+  laquelle le pack est fait), puis des paires `msgid "anglais"` / `msgstr "traduction"`
   (échappements C). Les packs sont produits depuis les tables de
   traduction ; une paire refusée laisse le texte anglais.
 - **Polices** : ñ Ñ ¿ ¡ viennent d’un supplément (`tools/fonts/supplement.py`,
