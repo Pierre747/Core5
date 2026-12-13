@@ -59,6 +59,27 @@ and a dark theme.
 
 <p align="center"><sub>Also readable <a href="DOCUMENTATION.md">on GitHub</a> · What's new: <a href="CHANGELOG.md">changelog</a></sub></p>
 
+## 🐞 Something wrong? Report it in 2 minutes
+
+No need to know what a serial log is: the **report page** reads it in your
+browser and keeps only what helps fix the problem.
+
+| | |
+|:---:|---|
+| **1** | Plug the Tab5 into a computer with a USB-C cable and open the [report page](https://pierre747.github.io/Core5/report/) in **Chrome, Edge or Opera**. |
+| **2** | Touch **CONNECT**, do again what goes wrong on the Tab5, then **STOP**. To add the logs of the microSD: Options › Diagnostics › **WRITE THE LOGS**, then **SEND OVER USB** while it records. |
+| **3** | Read the report, then **DOWNLOAD** it or **OPEN A GITHUB ISSUE** with it. |
+
+<p align="center">
+  <a href="https://pierre747.github.io/Core5/report/"><img src="docs/readme/button-report-en.svg" alt="Report a problem" width="440"></a>
+</p>
+
+> [!NOTE]
+> **Private by design.** The report keeps the version, the warnings, the
+> errors and a crash report, nothing else. Network and node names, IP and MAC
+> addresses, keys and passwords are masked, and nothing leaves your browser
+> until you send it yourself. [How it works](DOCUMENTATION.md#report-a-problem).
+
 ## ❤️ Credits
 
 - 📡 [MeshCore](https://github.com/meshcore-dev/MeshCore), the open LoRa mesh CORE5 speaks to.

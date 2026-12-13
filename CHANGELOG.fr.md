@@ -21,6 +21,10 @@ dont le programme tourne depuis la PSRAM.
   disparu.
 - Journal série au démarrage : où tourne le programme (`program in the
   PSRAM: flash writes keep the cache on`).
+- Confirmé sur la Tab5 (14/12) : plus aucun éclair pendant une mise à jour.
+- README et documentation : une section **Signaler un problème**, un bouton
+  vers la page de signalement, et un lien vers elle dans la barre du haut du
+  site de documentation.
 
 ## 0.9.24 — 13/12/2026
 

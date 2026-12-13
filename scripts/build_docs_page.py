@@ -4,6 +4,7 @@
     DOCUMENTATION.md     -> site/documentation/index.html     (English)
     DOCUMENTATION.fr.md  -> site/documentation/fr/index.html  (French)
     docs/images/         -> site/images/                      (screenshots)
+    docs/readme/*.svg    -> site/readme/                      (README buttons, 0.9.25)
 
 Taken from the MeshCore C6L web flasher's generator (same author, MIT):
 same look, light and dark themes, EN / FR switch.
@@ -40,11 +41,11 @@ ALERTS = {
 }
 UI = {
     "en": {"title": "Documentation", "desc": "Documentation of CORE5, the stand-alone MeshCore terminal for the M5Stack Tab5.",
-           "skip": "Skip to content", "contents": "Contents", "want": "I want to…", "more": "More", "top": "Back to top",
+           "skip": "Skip to content", "report": "Report a problem", "contents": "Contents", "want": "I want to…", "more": "More", "top": "Back to top",
            "theme": "Toggle theme", "lang": "Language",
            "foot": 'This page is generated from <a href="{src_url}">{src}</a>. Independent community project, not affiliated with MeshCore, M5Stack or Espressif.'},
     "fr": {"title": "Documentation", "desc": "Documentation de CORE5, le terminal MeshCore autonome pour la M5Stack Tab5.",
-           "skip": "Aller au contenu", "contents": "Sommaire", "want": "Je veux…", "more": "Autres", "top": "Revenir en haut",
+           "skip": "Aller au contenu", "report": "Signaler un problème", "contents": "Sommaire", "want": "Je veux…", "more": "Autres", "top": "Revenir en haut",
            "theme": "Changer de thème", "lang": "Langue",
            "foot": 'Cette page est générée à partir de <a href="{src_url}">{src}</a>. Projet communautaire indépendant, non affilié à MeshCore, M5Stack ni Espressif.'},
 }
@@ -64,6 +65,8 @@ def fix_links(body: str, repo: str, branch: str, root: str) -> str:
             return m.group(0)
         if url.startswith("docs/images/"):  # copied into the site
             return f'{attr}="{root}images/{url[12:]}"'
+        if url.startswith("docs/readme/"):  # README buttons, copied into the site too
+            return f'{attr}="{root}readme/{url[12:]}"'
         kind = "tree" if url.endswith("/") else "blob"
         if attr == "src":
             return f'{attr}="https://raw.githubusercontent.com/{repo}/{branch}/{url}"'
@@ -89,11 +92,11 @@ GROUPS = [
                            "fr": ("Utiliser CORE5", "Se déplacer, les Messages, les Contacts et la Carte.")}),
     ("configure", [7], {"en": ("Options", "Every page of the Options, storage and the PIN code."),
                         "fr": ("Options", "Chaque page des Options, le stockage et le code PIN.")}),
-    ("rescue", [8, 9, 10], {"en": ("Data & help", "Where your data lives, privacy, troubleshooting, known limits."),
-                            "fr": ("Données et aide", "Où sont tes données, vie privée, dépannage, limites connues.")}),
-    ("dev", [11, 12], {"en": ("For developers", "Simulator, tests, firmware, languages, contributing."),
+    ("rescue", [8, 9, 10, 11], {"en": ("Data & help", "Where your data lives, privacy, reporting a problem, troubleshooting, known limits."),
+                                "fr": ("Données et aide", "Où sont tes données, vie privée, signaler un problème, dépannage, limites connues.")}),
+    ("dev", [12, 13], {"en": ("For developers", "Simulator, tests, firmware, languages, contributing."),
                        "fr": ("Pour les développeurs", "Simulateur, tests, firmware, langues, contribution.")}),
-    ("about", [13], {"en": ("Credits", "Licences and thanks."),
+    ("about", [14], {"en": ("Credits", "Licences and thanks."),
                      "fr": ("Crédits", "Licences et remerciements.")}),
 ]
 ICONS = {  # Lucide paths (ISC)
@@ -181,6 +184,7 @@ TEMPLATE = """<!DOCTYPE html>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
     <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
+    <symbol id="i-bug" viewBox="0 0 24 24"><path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></symbol>
     <symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12M3.3 7l8.7 5 8.7-5"/></symbol>
   </svg>
   <a class="skip" href="#doc">{ui_skip}</a>
@@ -191,6 +195,7 @@ TEMPLATE = """<!DOCTYPE html>
         <span><strong>CORE5</strong> <span class="dim">· MeshCore Tab5</span></span>
       </a>
       <nav class="topnav" aria-label="Links">
+        <a class="iconlink" href="{root}report/"><svg class="ic" aria-hidden="true"><use href="#i-bug"/></svg><span>{ui_report}</span></a>
         <a class="iconlink" href="https://github.com/{repo}/releases"><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg><span>Releases</span></a>
         <a class="iconlink" href="https://github.com/{repo}" target="_blank" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span></a>
         <div class="seg" role="group" aria-label="{ui_lang}">
@@ -281,7 +286,7 @@ def build(lang: str, repo: str, branch: str) -> None:
         "lang": lang, "root": cfg["root"],
         "en_href": here, "fr_href": here + "fr/",
         "en_on": str(lang == "en").lower(), "fr_on": str(lang == "fr").lower(),
-        "ui_title": ui["title"], "ui_desc": ui["desc"], "ui_skip": ui["skip"], "ui_contents": ui["contents"],
+        "ui_title": ui["title"], "ui_desc": ui["desc"], "ui_skip": ui["skip"], "ui_report": ui["report"], "ui_contents": ui["contents"],
         "ui_top": ui["top"], "ui_theme": ui["theme"], "ui_lang": ui["lang"],
         "ui_foot": ui["foot"].format(src=cfg["src"], src_url=f"https://github.com/{repo}/blob/{branch}/{cfg['src']}"),
         "repo": html.escape(repo), "branch": html.escape(branch),
@@ -304,6 +309,8 @@ def main() -> None:
     counts = {}
     # The screenshots of the documentation, served by the site itself.
     shutil.copytree(ROOT / "docs" / "images", ROOT / "site" / "images", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "docs" / "readme", ROOT / "site" / "readme", dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("*.gif"))  # the buttons; the big tour GIFs stay out
     for lang in LANGS:
         build(lang, a.repo, a.branch)
     # Both languages must keep the same sections in the same order (shared menu groups).

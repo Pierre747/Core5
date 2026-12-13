@@ -4,12 +4,16 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.19**; what changed
+and building from source. This page describes **CORE5 0.9.25**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
-> CORE5 is in **beta**. It runs every day on a real Tab5 with a Unit C6L,
-> and 0.9.20 is the first public Release.
+> CORE5 is in **beta**. It runs every day on a real Tab5 with a Unit C6L;
+> 0.9.20 was the first public Release.
+
+> [!TIP]
+> Something wrong? [Report a problem](#report-a-problem) in two minutes from
+> your browser: only the errors are kept, and you send the report yourself.
 
 ## What you need
 
@@ -355,6 +359,58 @@ Messages if needed.
 > its microSD can read them. Flash encryption and secure boot are not used.
 > A forgotten PIN: remove `core5/config/pin.txt` from the card on a computer.
 
+## Report a problem
+
+The fastest way to get a problem fixed: the **report page** records the
+Tab5's log in your browser, keeps only what helps, and lets you send it.
+
+<p align="center">
+  <a href="https://pierre747.github.io/Core5/report/"><img src="docs/readme/button-report-en.svg" alt="Report a problem" width="440"></a>
+</p>
+
+### With the report page (recommended)
+
+1. Plug the Tab5 into a computer with a USB-C **data** cable and open
+   [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+   in **Chrome, Edge or Opera** (they can talk to a USB serial port; Firefox
+   and Safari cannot). Close any other program using the port first.
+2. Touch **CONNECT** and pick the Tab5 (*USB JTAG/serial debug unit*). Leave
+   *Restart the Tab5 first* ticked: its start is part of the report.
+3. Do again, on the Tab5, what goes wrong. Then touch **STOP**.
+4. Optional: to add the logs of the microSD, while it records, on the Tab5:
+   Options › Diagnostics › **WRITE THE LOGS**, then **SEND OVER USB**.
+5. Write in a few words what happened, read the report, then **DOWNLOAD THE
+   REPORT**, **COPY** it, or **OPEN A GITHUB ISSUE** (prefilled; attach the
+   downloaded file if the report was cut).
+
+### What the report keeps, and what it never does
+
+| Kept | Left out or masked |
+| --- | --- |
+| The firmware version and build, why the Tab5 started, the screen | Every information line: names, networks, positions, messages |
+| The warnings and errors, counted, one example of each | Names in quotes (Wi-Fi networks, nodes), IP and MAC addresses |
+| A crash report, if there is one | Long hexadecimal strings (keys), `key=` and `password=` values |
+| The problem lines of the microSD logs | Pictures (the QR reader's) |
+
+Everything happens in your browser: the page sends nothing by itself, and
+you see the report before you send it. CORE5 never writes a key or a
+password in its logs anyway.
+
+### Without the page: core5_log.py
+
+The package has the same tool for the terminal: run `python3 core5_log.py`
+(it needs `pip install pyserial`). It restarts the Tab5, records 2 minutes
+(`-s 300` for 5) and saves the log in `~/core5-logs/`, with a summary.
+To record an update, start it **before** touching INSTALL.
+
+`python3 core5_log.py --sd`, then **SEND OVER USB** on the Tab5, copies the
+logs of the microSD (and the QR reader's picture) into
+`~/core5-logs/sd_<date>/` without removing the card; a file already received
+is not saved again. Once the computer has them, **ERASE THE SENT LOGS** on
+the Tab5, then **CONFIRM**, removes exactly the files sent, so the next
+report starts clean. Join the files to an
+[issue on GitHub](https://github.com/Pierre747/Core5/issues).
+
 ## Troubleshooting
 
 **The pill says NO MODULE.** Check the Unit C6L is in the Grove port, in
@@ -382,26 +438,8 @@ over Wi-Fi: flash the Release version over USB again.
 screens: the Tab5 went back to the previous one, as designed. The serial log
 says so (`was refused at start-up`); attach it to a report.
 
-**Something else.** The simplest: open the
-[problem report page](https://pierre747.github.io/Core5/report/) in Chrome,
-Edge or Opera on a computer, plug the Tab5 in with a USB-C cable, touch
-**CONNECT**, do what goes wrong, then **STOP**. The page keeps only the
-version, the start reason, the warnings, errors and crash report, masks
-names, addresses and keys, and shows you the report before anything leaves:
-you download it or open a prefilled GitHub issue yourself. To add the logs of
-the microSD, while it records: Options › Diagnostics › **WRITE THE LOGS**,
-then **SEND OVER USB**.
-
-Without the page: run `python3 core5_log.py` from the package (it needs
-`pip install pyserial`). It restarts the Tab5, records 2 minutes and saves
-the log in `~/core5-logs/`. `python3 core5_log.py --sd`, then **SEND OVER
-USB** on the Tab5, copies the logs of the microSD (and the QR reader's
-picture) into `~/core5-logs/sd_<date>/` without removing the card; a file
-already received is not saved again. Once the computer has them, **ERASE THE
-SENT LOGS** on the Tab5, then **CONFIRM**, removes exactly the files sent, so
-the next report starts clean. Keys and passwords never appear in any of
-them. Join the files to an
-[issue on GitHub](https://github.com/Pierre747/Core5/issues).
+**Something else.** [Report it](#report-a-problem): it takes two minutes and
+the report tells what went wrong.
 
 ## Known limitations
 

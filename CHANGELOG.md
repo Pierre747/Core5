@@ -20,6 +20,9 @@ from the PSRAM.
 - Checks on the Tab5 whether the blue/cyan flashes during INSTALL are gone.
 - Serial log at start: where the program runs (`program in the PSRAM: flash
   writes keep the cache on`).
+- Confirmed on the Tab5 (14/12): no more flashes during an update.
+- README and documentation: a **Report a problem** section, a button to the
+  report page, and a link to it in the top bar of the documentation site.
 
 ## 0.9.24 — 2026-12-13
 
