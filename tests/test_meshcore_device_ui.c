@@ -1371,9 +1371,39 @@ static void test_update(void)
     click(u.install);
     click(u.install);
     CHECK(install_url[0] != '\0');
-    fake_progress.state = MESHCORE_INSTALL_FAILED;
-    fake_progress.reason = MESHCORE_INSTALL_SIGNATURE;
-    run(300);
+    /* 0.9.22: during the download, neither sleep nor lock, even past their
+     * delays; asleep already, the screen wakes up. */
+    {
+        meshcore_prefs_t dp = *meshcore_device_prefs();
+        dp.sleep_s = 30;
+        dp.lock_s = 60;
+        meshcore_device_set_prefs(&dp);
+        meshcore_device_snapshot_t ds;
+        meshcore_device_sleep_now();
+        fake_progress.state = MESHCORE_INSTALL_DOWNLOADING;
+        fake_progress.done = 100000;
+        fake_progress.total = 4300000;
+        run(300);
+        CHECK(meshcore_device_snapshot(&ds) && !ds.asleep && !ds.locked);
+        run(70000);
+        CHECK(meshcore_device_snapshot(&ds) && !ds.asleep && !ds.locked);
+        fake_progress.state = MESHCORE_INSTALL_CHECKING;
+        run(40000);
+        CHECK(meshcore_device_snapshot(&ds) && !ds.asleep && !ds.locked);
+        /* Over (refused here): the delays count again from its end. */
+        fake_progress.state = MESHCORE_INSTALL_FAILED;
+        fake_progress.reason = MESHCORE_INSTALL_SIGNATURE;
+        run(20000);
+        CHECK(meshcore_device_snapshot(&ds) && !ds.asleep && !ds.locked);
+        run(11000);
+        CHECK(meshcore_device_snapshot(&ds) && ds.asleep);
+        lv_obj_send_event(ds.sleep, LV_EVENT_PRESSED, NULL);
+        dp.sleep_s = 0;
+        dp.lock_s = 0;
+        meshcore_device_set_prefs(&dp);
+        lv_display_trigger_activity(NULL);
+        CHECK(meshcore_device_snapshot(&ds) && !ds.asleep && !ds.locked);
+    }
     CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, "pas signée avec la clé de CORE5") != NULL &&
           !lv_obj_has_state(u.install, LV_STATE_DISABLED));
     run(3500);
