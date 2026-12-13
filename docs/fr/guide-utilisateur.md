@@ -32,6 +32,20 @@ Il te faut :
   l'application du téléphone, la radio fait le travail LoRa ;
 - un ordinateur avec Python 3 et un câble USB-C de données.
 
+**Prépare le Unit C6L** avec le [flasheur web pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
+depuis Chrome, Edge ou Opera sur un ordinateur (pas Firefox, Safari ni un
+téléphone) :
+
+1. **Débranche d'abord le câble Grove** de la Tab5 : les lignes série de la
+   radio sont en 3,3 V seulement.
+2. Branche le Unit C6L à l'ordinateur en USB et maintiens son bouton
+   **Reset** (côté gauche) 2 secondes pour passer en mode téléchargement.
+3. Choisis **Update firmware** (garde clés, contacts et réglages) ou
+   **Fresh install / Recovery** (efface tout), puis le port série.
+4. Une fois fini, règle l'interface sur Grove (Settings › Interfaces › Mode ›
+   Grove, comme l'explique la page du flasheur), puis rebranche le Unit C6L
+   sur le port Grove de la Tab5.
+
 Utiles mais facultatifs : une **carte microSD** (FAT32), un module
 **M5Stack GPS v2.1** sur le M5-Bus (interrupteurs 2 et 7 sur ON, tous les
 autres sur OFF ; à monter Tab5 éteinte) et un **réseau Wi-Fi**.
@@ -274,8 +288,8 @@ ne formate jamais la carte.
 ## 11. Dépannage
 
 **La pastille dit AUCUN MODULE.** Vérifie que le Unit C6L est dans le port
-Grove et qu'il a un firmware MeshCore compagnon avec sa liaison série sur le
-connecteur Grove. CORE5 essaie les deux câblages tout seul et garde celui
+Grove et qu'il a un firmware MeshCore compagnon en mode Grove
+([flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)). CORE5 essaie les deux câblages tout seul et garde celui
 qui répond.
 
 **Personne ne reçoit mes messages.** Tous les nœuds doivent avoir les mêmes

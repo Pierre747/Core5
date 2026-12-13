@@ -74,7 +74,7 @@ The data in them is simulated.
 | | |
 | --- | --- |
 | **Required** | An **M5Stack Tab5** (ESP32-P4; any of its three screens: ILI9881C, ST7123 or ST7121) |
-| **Required** | An **M5Stack Unit C6L** on the Tab5's Grove port, running a MeshCore **companion** firmware with its serial link on the Grove connector (115 200 baud; tested with MeshCore 1.19) |
+| **Required** | An **M5Stack Unit C6L** on the Tab5's Grove port, running a MeshCore **companion** firmware in Grove mode (115 200 baud; tested with MeshCore 1.19). A one-click [web flasher for the Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) installs it from Chrome or Edge |
 | Optional | A **microSD** card (FAT32): map tiles, logs, and the reference copy of settings and history. Without one, everything but the map tiles is kept in the Tab5's memory |
 | Optional | An **M5Stack GPS v2.1** module on the M5-Bus (switches 2 and 7 ON) |
 | Optional | A Wi-Fi network: map tiles, network time, language packs, update check |

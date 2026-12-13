@@ -29,6 +29,19 @@ You need:
   does the LoRa work;
 - a computer with Python 3 and a USB-C data cable.
 
+**Prepare the Unit C6L** with the [web flasher for the Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
+from Chrome, Edge or Opera on a computer (not Firefox, Safari or a phone):
+
+1. **Unplug the Grove cable** from the Tab5 first: the radio's serial lines
+   are 3.3 V only.
+2. Connect the Unit C6L to the computer by USB and hold its **Reset** button
+   (left side) for 2 seconds to enter download mode.
+3. Choose **Update firmware** (keeps keys, contacts and settings) or
+   **Fresh install / Recovery** (erases everything), then the serial port.
+4. Once done, set the interface to Grove (Settings › Interfaces › Mode ›
+   Grove, as the flasher page explains), then plug the Unit C6L back into
+   the Tab5's Grove port.
+
 Useful but optional: a **microSD card** (FAT32), an **M5Stack GPS v2.1**
 module on the M5-Bus (switches 2 and 7 ON, all others OFF; fit it with the
 Tab5 off), and a **Wi-Fi network**.
@@ -258,7 +271,7 @@ formats the card.
 ## 11. Troubleshooting
 
 **The pill says NO MODULE.** Check the Unit C6L is in the Grove port and runs
-a MeshCore companion firmware with its serial link on the Grove connector.
+a MeshCore companion firmware in Grove mode ([web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)).
 CORE5 tries both wirings by itself and keeps the one that answers.
 
 **Nobody receives my messages.** Every node must use the same LoRa settings

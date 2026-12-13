@@ -78,7 +78,7 @@ Tab5 (1280 × 720). Les données y sont simulées.
 | | |
 | --- | --- |
 | **Indispensable** | Une **M5Stack Tab5** (ESP32-P4 ; l'un de ses trois écrans : ILI9881C, ST7123 ou ST7121) |
-| **Indispensable** | Un **M5Stack Unit C6L** sur le port Grove de la Tab5, avec un firmware MeshCore **compagnon** dont la liaison série passe par le connecteur Grove (115 200 bauds ; essayé avec MeshCore 1.19) |
+| **Indispensable** | Un **M5Stack Unit C6L** sur le port Grove de la Tab5, avec un firmware MeshCore **compagnon** en mode Grove (115 200 bauds ; essayé avec MeshCore 1.19). Un [flasheur web pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) l'installe en un clic depuis Chrome ou Edge |
 | Facultatif | Une carte **microSD** (FAT32) : tuiles de carte, journaux, et copie de référence des réglages et de l'historique. Sans carte, tout sauf les tuiles est gardé dans la mémoire de la Tab5 |
 | Facultatif | Un module **M5Stack GPS v2.1** sur le M5-Bus (interrupteurs 2 et 7 sur ON) |
 | Facultatif | Un réseau Wi-Fi : tuiles de carte, heure réseau, packs de langue, vérification des mises à jour |
