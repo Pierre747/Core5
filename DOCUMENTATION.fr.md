@@ -4,14 +4,19 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.19** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.25** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
 
 > [!NOTE]
 > CORE5 est en **bêta**. Il tourne tous les jours sur une vraie Tab5 avec un
-> Unit C6L ; la 0.9.20 est la première Release publique.
+> Unit C6L ; la 0.9.20 a été la première Release publique.
+
+> [!TIP]
+> Un souci ? [Signale-le](#signaler-un-problème) en deux minutes depuis ton
+> navigateur : seules les erreurs sont gardées, et c'est toi qui envoies le
+> rapport.
 
 ## Ce qu'il te faut
 
@@ -379,6 +384,63 @@ depuis Messages si besoin.
 > Code PIN oublié : supprime `core5/config/pin.txt` de la carte depuis un
 > ordinateur.
 
+## Signaler un problème
+
+Le plus rapide pour faire corriger un problème : la **page de signalement**
+enregistre le journal de la Tab5 dans ton navigateur, ne garde que ce qui
+aide, et te laisse l'envoyer.
+
+<p align="center">
+  <a href="https://pierre747.github.io/Core5/report/"><img src="docs/readme/button-report-fr.svg" alt="Signaler un problème" width="440"></a>
+</p>
+
+### Avec la page de signalement (conseillé)
+
+1. Branche la Tab5 à un ordinateur avec un câble USB-C **de données** et
+   ouvre [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+   dans **Chrome, Edge ou Opera** (ils savent parler à un port série USB ;
+   Firefox et Safari non). Ferme d'abord tout autre programme qui utilise le
+   port.
+2. Touche **CONNECTER** et choisis la Tab5 (*USB JTAG/serial debug unit*).
+   Laisse *Redémarrer la Tab5 d'abord* coché : son démarrage fait partie du
+   rapport.
+3. Refais, sur la Tab5, ce qui ne va pas. Puis touche **ARRÊTER**.
+4. Facultatif : pour ajouter les journaux de la microSD, pendant
+   l'enregistrement, sur la Tab5 : Options › Diagnostic › **GÉNÉRER LES
+   JOURNAUX**, puis **ENVOYER PAR USB**.
+5. Écris en quelques mots ce qui s'est passé, relis le rapport, puis
+   **TÉLÉCHARGER LE RAPPORT**, **COPIER**, ou **OUVRIR UN TICKET GITHUB**
+   (prérempli ; joins le fichier téléchargé si le rapport a été coupé).
+
+### Ce que le rapport garde, et ce qu'il ne fait jamais
+
+| Gardé | Laissé de côté ou masqué |
+| --- | --- |
+| La version et le build du firmware, la raison du démarrage, l'écran | Toutes les lignes d'information : noms, réseaux, positions, messages |
+| Les avertissements et les erreurs, comptés, un exemple de chaque | Les noms entre guillemets (réseaux Wi-Fi, nœuds), les adresses IP et MAC |
+| Un rapport de plantage, s'il y en a un | Les longues suites hexadécimales (clés), les valeurs `key=` et `password=` |
+| Les lignes de problème des journaux de la microSD | Les images (celle du lecteur QR) |
+
+Tout se passe dans ton navigateur : la page n'envoie rien toute seule, et tu
+vois le rapport avant de l'envoyer. De toute façon, CORE5 n'écrit jamais de
+clé ni de mot de passe dans ses journaux.
+
+### Sans la page : core5_log.py
+
+Le paquet contient le même outil pour le terminal : lance
+`python3 core5_log.py` (il demande `pip install pyserial`). Il redémarre la
+Tab5, enregistre 2 minutes (`-s 300` pour 5) et range le journal dans
+`~/core5-logs/`, avec un résumé. Pour enregistrer une mise à jour, lance-le
+**avant** de toucher INSTALLER.
+
+`python3 core5_log.py --sd`, puis **ENVOYER PAR USB** sur la Tab5, copie les
+journaux de la microSD (et l'image du lecteur QR) dans
+`~/core5-logs/sd_<date>/` sans retirer la carte ; un fichier déjà reçu n'est
+pas enregistré une seconde fois. Une fois l'ordinateur servi, **EFFACER LES
+JOURNAUX ENVOYÉS** sur la Tab5, puis **CONFIRMER**, retire exactement les
+fichiers envoyés : le prochain signalement repart propre. Joins les fichiers
+à un [signalement sur GitHub](https://github.com/Pierre747/Core5/issues).
+
 ## Dépannage
 
 **La pastille dit AUCUN MODULE.** Vérifie que le Unit C6L est dans le port
@@ -408,28 +470,8 @@ par USB.
 écrans : la Tab5 est revenue à la précédente, comme prévu. Le journal série
 le dit (`was refused at start-up`) ; joins-le à un signalement.
 
-**Autre chose.** Le plus simple : ouvre la
-[page de signalement](https://pierre747.github.io/Core5/report/) dans Chrome,
-Edge ou Opera sur un ordinateur, branche la Tab5 avec un câble USB-C, touche
-**CONNECTER**, refais ce qui ne va pas, puis **ARRÊTER**. La page ne garde
-que la version, la raison du démarrage, les avertissements, les erreurs et
-un éventuel rapport de plantage, masque noms, adresses et clés, et te montre
-le rapport avant que quoi que ce soit ne sorte : c'est toi qui le
-télécharges ou qui ouvres un ticket GitHub prérempli. Pour ajouter les
-journaux de la microSD, pendant l'enregistrement : Options › Diagnostic ›
-**GÉNÉRER LES JOURNAUX**, puis **ENVOYER PAR USB**.
-
-Sans la page : lance `python3 core5_log.py` depuis le paquet (il demande
-`pip install pyserial`). Il redémarre la Tab5, enregistre 2 minutes et range
-le journal dans `~/core5-logs/`. `python3 core5_log.py --sd`, puis
-**ENVOYER PAR USB** sur la Tab5, copie les journaux de la microSD (et l'image
-du lecteur QR) dans `~/core5-logs/sd_<date>/` sans retirer la carte ; un
-fichier déjà reçu n'est pas enregistré une seconde fois. Une fois
-l'ordinateur servi, **EFFACER LES JOURNAUX ENVOYÉS** sur la Tab5, puis
-**CONFIRMER**, retire exactement les fichiers envoyés : le prochain
-signalement repart propre. Les clés et les mots de passe n'apparaissent
-jamais dans aucun d'eux. Joins les fichiers à un
-[signalement sur GitHub](https://github.com/Pierre747/Core5/issues).
+**Autre chose.** [Signale-le](#signaler-un-problème) : ça prend deux
+minutes, et le rapport dit ce qui s'est mal passé.
 
 ## Limites connues
 

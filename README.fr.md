@@ -60,6 +60,28 @@ un thème sombre.
 
 <p align="center"><sub>Aussi lisible <a href="DOCUMENTATION.fr.md">sur GitHub</a> · Les nouveautés : <a href="CHANGELOG.fr.md">journal des versions</a></sub></p>
 
+## 🐞 Un souci ? Signale-le en 2 minutes
+
+Pas besoin de savoir ce qu'est un journal série : la **page de signalement**
+le lit dans ton navigateur et ne garde que ce qui aide à corriger.
+
+| | |
+|:---:|---|
+| **1** | Branche la Tab5 à un ordinateur avec un câble USB-C et ouvre la [page de signalement](https://pierre747.github.io/Core5/report/) dans **Chrome, Edge ou Opera**. |
+| **2** | Touche **CONNECTER**, refais ce qui ne va pas sur la Tab5, puis **ARRÊTER**. Pour ajouter les journaux de la microSD : Options › Diagnostic › **GÉNÉRER LES JOURNAUX**, puis **ENVOYER PAR USB** pendant l'enregistrement. |
+| **3** | Relis le rapport, puis **TÉLÉCHARGE-LE** ou **OUVRE UN TICKET GITHUB** avec. |
+
+<p align="center">
+  <a href="https://pierre747.github.io/Core5/report/"><img src="docs/readme/button-report-fr.svg" alt="Signaler un problème" width="440"></a>
+</p>
+
+> [!NOTE]
+> **Privé par conception.** Le rapport garde la version, les avertissements,
+> les erreurs et un éventuel rapport de plantage, rien d'autre. Les noms de
+> réseaux et de nœuds, les adresses IP et MAC, les clés et les mots de passe
+> sont masqués, et rien ne quitte ton navigateur tant que tu ne l'envoies pas
+> toi-même. [Comment ça marche](DOCUMENTATION.fr.md#signaler-un-problème).
+
 ## ❤️ Crédits
 
 - 📡 [MeshCore](https://github.com/meshcore-dev/MeshCore), le maillage LoRa ouvert avec lequel CORE5 dialogue.

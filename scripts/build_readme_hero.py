@@ -6,7 +6,8 @@
 Writes, in docs/readme/:
 - hero-<lang>-<theme>.svg: the banner: a Tab5 with its radar turning, the
   Unit C6L on its Grove port, packets hopping across a mesh, the CORE5 title;
-- button-docs-<lang>.svg, button-download-<lang>.svg: the two big buttons.
+- button-docs-<lang>.svg, button-download-<lang>.svg, button-report-<lang>.svg:
+  the big buttons (the last one opens the problem report page, 0.9.25).
 The README picks the dark or light banner with <picture> and the reader's
 GitHub theme. Same look as the MeshCore C6L README (same author).
 """
@@ -23,11 +24,13 @@ TEXT = {
     "en": {"sub": "MeshCore terminal for the M5Stack Tab5", "tag": "Off-grid LoRa messaging · no phone needed",
            "chips": ["Channels", "DM", "Rooms", "Map", "Trace"], "docs": "Read the documentation",
            "download": "Download CORE5", "docs_sub": "English · Français · light & dark",
-           "download_sub": "GitHub Releases · flash with esptool"},
+           "download_sub": "GitHub Releases · flash with esptool",
+           "report": "Report a problem", "report_sub": "Browser + USB · errors only, sent by you"},
     "fr": {"sub": "Terminal MeshCore pour la M5Stack Tab5", "tag": "Messagerie LoRa hors réseau · sans téléphone",
            "chips": ["Canaux", "DM", "Rooms", "Carte", "Trace"], "docs": "Lire la documentation",
            "download": "Télécharger CORE5", "docs_sub": "Français · English · clair et sombre",
-           "download_sub": "Releases GitHub · flash avec esptool"},
+           "download_sub": "Releases GitHub · flash avec esptool",
+           "report": "Signaler un problème", "report_sub": "Navigateur + USB · erreurs seules, envoi par toi"},
 }
 THEME = {
     "dark": {"bg0": "#0B0B10", "bg1": "#1B1033", "grid": "#ffffff", "grid_op": ".05", "text": "#EEE5FF",
@@ -165,6 +168,9 @@ def button(label: str, sub: str, icon: str, primary: bool) -> str:
 
 BOOK = '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'
 DOWNLOAD = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'
+BUG = ('<path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/>'
+       '<path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9"/>'
+       '<path d="M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/>')
 
 
 def main() -> None:
@@ -174,6 +180,7 @@ def main() -> None:
             (OUT / f"hero-{lang}-{theme}.svg").write_text(hero(lang, theme), encoding="utf-8")
         (OUT / f"button-docs-{lang}.svg").write_text(button(t["docs"], t["docs_sub"], BOOK, True), encoding="utf-8")
         (OUT / f"button-download-{lang}.svg").write_text(button(t["download"], t["download_sub"], DOWNLOAD, False), encoding="utf-8")
+        (OUT / f"button-report-{lang}.svg").write_text(button(t["report"], t["report_sub"], BUG, False), encoding="utf-8")
     print("Wrote", ", ".join(sorted(p.name for p in OUT.glob("*.svg"))))
 
 
