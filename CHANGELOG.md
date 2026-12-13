@@ -11,6 +11,16 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Unreleased
+
+### Minor
+- Start-up screen: a long detail stays on one line, every step the same
+  height.
+- Documentation: a short README with an animated banner and tour, the full
+  documentation in `DOCUMENTATION.md` and `DOCUMENTATION.fr.md`, and a site
+  for it (light and dark themes, English and French), published by GitHub
+  Pages from `main`.
+
 ## 0.9.19 — 2026-12-13
 
 ### Major

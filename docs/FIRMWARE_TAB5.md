@@ -7,7 +7,7 @@ ESP-IDF. Les écrans et l’application sont exactement ceux du simulateur
 
 Ce document rassemble les notes techniques, version par version. Pour
 installer et utiliser CORE5, voir le [README](../README.fr.md) et le
-[guide d’utilisation](fr/guide-utilisateur.md) ; pour les changements de
+[documentation](../DOCUMENTATION.fr.md) ; pour les changements de
 chaque version en bref, le [journal des versions](../CHANGELOG.fr.md).
 
 ## Ce qui tourne sur la Tab5

@@ -11,6 +11,16 @@ essais ; la première Release GitHub publique est prévue avec la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## À venir
+
+### Mineur
+- Écran de démarrage : un long détail reste sur une ligne, toutes les étapes
+  ont la même hauteur.
+- Documentation : un README court avec une bannière et une visite animées,
+  la documentation complète dans `DOCUMENTATION.md` et
+  `DOCUMENTATION.fr.md`, et un site pour elle (thèmes clair et sombre,
+  anglais et français), publié par GitHub Pages depuis `main`.
+
 ## 0.9.19 — 13/12/2026
 
 ### Majeur

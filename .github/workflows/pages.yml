@@ -1,0 +1,41 @@
+name: pages
+# The documentation site (site/): DOCUMENTATION.md and DOCUMENTATION.fr.md
+# rendered by scripts/build_docs_page.py, light and dark themes, EN / FR.
+# Published from main only, so nothing goes public before a release is merged.
+# One-time setting on GitHub: Settings > Pages > Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  # Build and deploy in two jobs (GitHub's recommended Pages layout), as in
+  # the MeshCore C6L repository: deploy-pages could miss an artifact uploaded
+  # in the same job.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the documentation pages
+        run: |
+          pip install --quiet markdown==3.7 pymdown-extensions==10.12
+          python3 scripts/build_docs_page.py --repo "$GITHUB_REPOSITORY"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

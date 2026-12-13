@@ -1,0 +1,524 @@
+# Documentation de CORE5
+
+*[English version](DOCUMENTATION.md)*
+
+Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
+te faut, l'installation, chaque écran, tes données, le dépannage et la
+compilation depuis les sources. Cette page décrit **CORE5 0.9.19** ; ce qui a
+changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
+Les noms des boutons sont ceux de l'interface en français (pack français
+installé).
+
+> [!NOTE]
+> CORE5 est en **bêta**. Il tourne tous les jours sur une vraie Tab5 avec un
+> Unit C6L, mais la première Release publique est encore à venir (0.9.20).
+
+## Ce qu'il te faut
+
+| Besoin | Quoi |
+| --- | --- |
+| **Indispensable** | Une **M5Stack Tab5** (ESP32-P4). Ses trois écrans sont reconnus : ILI9881C + GT911, ST7123 et ST7121 |
+| **Indispensable** | Un **M5Stack Unit C6L** sur le **port Grove** de la Tab5, avec un firmware MeshCore **compagnon** en mode Grove (115 200 bauds ; essayé avec MeshCore 1.19) |
+| **Indispensable** | Un ordinateur avec Python 3 et un câble USB-C **de données**, pour flasher |
+| Facultatif | Une carte **microSD** (FAT32) : tuiles de carte, journaux, et copie de référence des réglages et de l'historique. Sans carte, tout sauf les tuiles est gardé dans la mémoire de la Tab5 |
+| Facultatif | Un **M5Stack GPS v2.1** sur le M5-Bus : interrupteurs **2 et 7 sur ON**, tous les autres sur OFF ; à monter Tab5 éteinte |
+| Facultatif | Un réseau **Wi-Fi** : tuiles de carte, heure réseau, packs de langue, vérification des mises à jour |
+
+CORE5 est le client : il remplace l'application du téléphone, et le Unit C6L
+fait le travail LoRa. CORE5 ne lui parle que par des commandes officielles du
+protocole compagnon MeshCore : il reste compatible avec tous les appareils et
+toutes les applications MeshCore.
+
+### Préparer le Unit C6L
+
+Le plus simple est le
+**[flasheur web pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)**,
+dans Chrome, Edge ou Opera sur un ordinateur (pas Firefox, Safari ni un
+téléphone).
+
+1. **Débranche d'abord le câble Grove** de la Tab5.
+2. Branche le Unit C6L à l'ordinateur en USB et maintiens son bouton
+   **Reset** (côté gauche) 2 secondes pour passer en mode téléchargement.
+3. Clique sur **Update firmware** (garde clés, contacts et réglages) ou
+   **Fresh install / Recovery** (efface tout), puis choisis le port.
+4. Sur le petit écran du C6L : **Settings → Interfaces → Mode → Grove**.
+5. Branche le Unit C6L sur le port Grove de la Tab5.
+
+> [!CAUTION]
+> Les signaux Grove sont en **3,3 V uniquement**. Ne branche jamais l'USB-C
+> du C6L quand il est alimenté par le câble Grove.
+
+Sa propre documentation :
+[MeshCore pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/documentation/fr/).
+
+## Installer et mettre à jour
+
+### Installer CORE5
+
+1. Télécharge le dernier paquet depuis les
+   [Releases](https://github.com/Pierre747/Core5/releases) et
+   décompresse-le. Il contient le firmware, `flash_args`, une image complète
+   (`…-complet.bin`), les packs de langue (`lang/`), `core5_log.py` et
+   `SHA256SUMS`.
+2. Installe esptool une fois : `pip install esptool`.
+3. Branche la Tab5 sur l'ordinateur. Son port est `/dev/ttyACM0` sous Linux,
+   `/dev/cu.usbmodem…` sous macOS, `COMx` sous Windows. Sous Linux, si
+   l'accès est refusé : `sudo usermod -aG uucp $USER` (`dialout` sous Debian
+   et Ubuntu), puis rouvre ta session.
+4. **La première fois seulement**, garde une copie complète du firmware
+   d'usine (16 Mo, quelques minutes) :
+   ```sh
+   esptool --chip esp32p4 -p PORT read-flash 0 0x1000000 tab5-usine.bin
+   ```
+5. Vérifie les fichiers, puis flashe, depuis le dossier décompressé :
+   ```sh
+   sha256sum -c SHA256SUMS
+   esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args
+   ```
+   Sous macOS : `shasum -a 256 -c SHA256SUMS`.
+
+> [!TIP]
+> Si esptool ne se connecte pas : maintiens **BOOT**, appuie sur **RESET**,
+> relâche **BOOT**, puis relance la commande.
+
+### Mettre à jour
+
+Une nouvelle version se flashe de la même façon : tes réglages, tes clés et
+ton historique restent, sur la microSD ou dans une partie de la mémoire de la
+Tab5 que le flash ne touche pas. CORE5 consulte les Releases GitHub une fois
+par jour et prévient quand une nouvelle version sort (Options › Mise à jour
+et à propos). La mise à jour depuis les Options, par le Wi-Fi et avec des
+images signées, arrive avec la 0.9.20.
+
+### Revenir au firmware d'usine
+
+Rien ne touche aux eFuses de la puce :
+
+```sh
+esptool --chip esp32p4 -p PORT write-flash 0 tab5-usine.bin
+```
+
+## Premier démarrage
+
+![Écran de démarrage](docs/images/fr/boot-screen.png)
+
+L'**écran de démarrage** liste chaque étape : écran, stockage, haut-parleur,
+clés, module Wi-Fi, écrans, historique des messages, GPS et radio LoRa. Un
+point **vert** : c'est fait ; **ambre** : la Tab5 continue sans (pas de
+microSD, pas de GPS…) ; **violet** : en cours. Le Wi-Fi et la radio finissent
+de démarrer en arrière-plan une fois l'Accueil affiché.
+
+Ensuite, dans cet ordre :
+
+1. **La radio.** La pastille en haut à droite de chaque page dit *MODULE
+   CONNECTÉ* dès que le Unit C6L répond. CORE5 lit son nom, ses réglages
+   LoRa, ses contacts et ses canaux.
+2. **Ton nom.** Options › Profil et annonces : le nom que les autres voient.
+3. **Les réglages LoRa.** Options › Radio LoRa › MODIFIER : choisis le
+   préréglage MeshCore utilisé autour de toi, par exemple *EU/UK (Narrow)*.
+   Tous les nœuds qui te parlent doivent avoir la même fréquence, la même
+   bande passante, le même facteur d'étalement et le même taux de codage.
+4. **Le Wi-Fi** (facultatif). Options › Wi-Fi : choisis ton réseau, tape le
+   mot de passe. L'heure est alors prise sur le réseau pour la Tab5 et la
+   radio.
+5. **La langue** (facultatif). L'interface est en anglais américain.
+   Options › Keyboard and language › Language : **GET Français** ou
+   **GET Español**, puis **RESTART**. Hors ligne, copie `lang/fr.lang` du
+   paquet dans `core5/lang/` sur la microSD.
+6. **Annonce-toi.** Contacts › **ADVERTISE** signale ta présence aux nœuds à
+   portée (appui long : en flood, par les répéteurs).
+
+## Se déplacer
+
+![Accueil](docs/images/fr/home.png)
+
+- Le **rail à gauche** passe de l'Accueil aux Messages, aux Contacts, à la
+  Carte et aux Options.
+- La **barre d'état** montre l'heure, le Wi-Fi et la batterie, une cloche
+  barrée quand Ne pas déranger est actif et un nuage barré quand Hors ligne
+  l'est.
+- Les listes défilent au doigt. Un **appui long** ouvre d'autres actions
+  (sur un message, une conversation ou un contact).
+- Un **bandeau** annonce un nouveau message, un nouveau contact ou une
+  nouvelle version ; le toucher y emmène.
+- Le clavier a les lettres, les chiffres, les symboles (`?123`, puis `#+=`)
+  et les émojis. Maj deux fois verrouille les majuscules.
+
+L'**Accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW),
+un **radar** avec les 12 nœuds entendus le plus récemment à leur vrai cap
+(nord en haut) et leur vraie distance depuis ta position, et le panneau
+**réseau** : nœuds entendus depuis une heure, dernier signal, messages non
+lus, ta dernière annonce et un bouton **ANNONCE**.
+
+## Messages
+
+![Messages](docs/images/fr/messages.png)
+
+Trois cartes rangent les conversations : **CHANNELS** (canaux), **DM**
+(messages directs) et **ROOMS**. Chacune dit combien de conversations elle
+contient ; une **pastille rose** compte les messages non lus. **TOUT LU** les
+efface.
+
+### Canaux
+
+Des diffusions, sans accusé de réception. **+ CANAL** propose le canal
+**Public** (ouvert à tous), un **canal #hashtag** (par son nom, lisible par
+qui le connaît), **créer un canal privé** (une clé générée ici, à partager
+par QR code) et **rejoindre un canal privé** (son nom et sa clé de
+32 caractères, ou son QR code scanné avec la caméra de la Tab5).
+
+Sous un message que tu as envoyé, CORE5 affiche combien de fois un répéteur
+l'a relayé. Si aucun relais n'est entendu en 30 s, la bulle passe au rouge :
+**appui long › RENVOYER**.
+
+### Messages directs et rooms
+
+Les messages directs ont un accusé de réception (deux coches). Sans accusé,
+CORE5 renvoie tout seul jusqu'à 3 fois, la dernière en flood par les
+répéteurs, puis attend que le contact soit entendu et réessaie. **Appui long
+› RENVOYER** marche toujours.
+
+Les **rooms** sont des serveurs de salon qui gardent l'historique ; CORE5
+demande le mot de passe la première fois.
+
+![Une conversation](docs/images/fr/conversation.png)
+
+- Chaque conversation garde ses **200 derniers messages** : 50 affichés,
+  **MESSAGES PLUS ANCIENS** en haut en ajoute 50. Ils reviennent après un
+  redémarrage, déjà lus.
+- **Appui long sur un message** : le renvoyer, ou le supprimer de cette Tab5
+  (pas chez les autres).
+- **Appui long sur une conversation** : supprimer son historique, ou retirer
+  le canal.
+- **10 conversations** au plus en tout. Le compteur à côté du champ dit
+  combien de caractères il reste.
+
+## Contacts
+
+![Contacts](docs/images/fr/contacts.png)
+
+- **DISCOVER** cherche les nœuds à portée directe ; **ADVERTISE** t'annonce
+  (appui long : flood).
+- Trois cartes : **CLIENTS** (compagnons et applications), **RÉPÉTEURS**,
+  **ROOMS** ; les capteurs apparaissent dans la liste avec leur propre
+  marque.
+- **Recherche** par nom ou par début de clé (par exemple `C005`).
+- **MON QR** montre ton contact en QR code ; **SCANNER** lit celui d'un
+  autre.
+- Jusqu'à 500 nœuds sont gardés ; la liste en montre 40 à la fois.
+
+### La fiche d'un nœud
+
+Touche un nœud pour ouvrir sa fiche.
+
+![La fiche d'un nœud avec un trace-route](docs/images/fr/trace-route.png)
+
+- Signal (RSSI, SNR), sauts, dernière annonce, position annoncée et
+  distance.
+- **AJOUTER AUX FAVORIS** : un favori n'est jamais retiré par le nettoyage
+  des contacts inactifs.
+- **TRACE-ROUTE** : suit la route que la radio connaît vers ce nœud, aller et
+  retour, avec le SNR à chaque saut. Seuls les répéteurs relaient une trace.
+- **DEMANDER LE STATUT** (répéteur : batterie, bruit, paquets, temps
+  d'antenne, durée de fonctionnement) ou **DEMANDER LES MESURES** (capteur).
+- **AJOUTER AUX CONTACTS** pour un nœud entendu mais que la radio ne garde
+  pas.
+
+## Carte
+
+- Sans aucune clé, le fond est **OpenStreetMap sombre** (ou clair). Avec ta
+  propre clé, **CARTO Dark Matter** ou **Geoapify** ; tes propres tuiles
+  peuvent aller sur la microSD dans `core5/maps` ([notes sur les
+  cartes](docs/MAPS.md)).
+- Glisse pour déplacer, **pince** pour zoomer, **+** et **−**, la flèche pour
+  revenir sur ta position.
+- Les nœuds MeshCore apparaissent à la position qu'ils annoncent : disque =
+  client, losange = répéteur, carré = room, triangle = capteur. Creux :
+  entendu mais pas dans tes contacts ; estompé : pas de nouvelles depuis un
+  jour. Touche-en un pour sa fiche.
+- Ta position vient du **GPS**, d'une **position fixe** (Options › Position
+  et carte), ou d'une **zone approximative** tirée de ton adresse Internet
+  quand il n'y a ni l'un ni l'autre. Cette zone n'est jamais envoyée sur le
+  maillage.
+- Les tuiles sont gardées dans un cache sur la microSD ; Options › Stockage
+  et sauvegardes › Contenu montre sa taille et le vide.
+
+## Options
+
+![Options](docs/images/fr/options.png)
+
+En haut, les **réglages rapides** d'un seul appui : Wi-Fi, GPS, Vision
+nocturne, Ne pas déranger et Hors ligne (plus aucune requête Internet).
+Dessous, une tuile par page :
+
+| Page | Ce qu'on y règle |
+| --- | --- |
+| Profil et annonces | nom, clé publique, annonce automatique, position dans les annonces |
+| Radio LoRa | préréglage MeshCore, puissance, identifiants de chemin, relevé radio |
+| Contacts | ajout automatique, nettoyage des contacts inactifs |
+| Notifications | sons, volume, clic au toucher, Ne pas déranger (aussi programmé), alerte nouveau contact |
+| Position et carte | GPS, position fixe, fond de carte, clés API, cache, position approximative |
+| Wi-Fi | réseaux, mots de passe, vérification d'Internet |
+| Date et heure | heure automatique ou manuelle, fuseau (automatique d'après la position) |
+| Stockage et sauvegardes | contenu de la carte, nettoyages, sauvegardes, données de la microSD, réinitialisation |
+| Écran et verrouillage | thème, rétroéclairage, écran de veille, veille, verrouillage, code PIN |
+| Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue |
+| Diagnostic | courbe de batterie, jauges de mémoire, appareil, journaux |
+| Mise à jour et à propos | version, RECHERCHER une nouvelle version, vérification automatique |
+
+![Stockage](docs/images/fr/storage.png)
+
+**Stockage et sauvegardes › Contenu** montre ce que CORE5 garde, par type, et
+la place libre. **VIDER** (cache de carte), **EFFACER** (journaux) et
+**GARDER LA DERNIÈRE** (sauvegardes) demandent chacun **CONFIRMER**. Les
+cartes permanentes, l'historique des messages et les réglages ne s'effacent
+jamais d'ici.
+
+**Code PIN** (Écran et verrouillage) : 4 à 6 chiffres, demandé au démarrage
+et au déverrouillage. Après 5 erreurs, une attente qui double à chaque fois
+(5 minutes au plus).
+
+![Diagnostic](docs/images/fr/diagnostics.png)
+
+## Tes données et ta vie privée
+
+Tout ce que garde CORE5 est dans le dossier `core5/` de la microSD, ou dans
+la mémoire de la Tab5 quand elle a démarré sans carte :
+
+| Dossier ou fichier | Contenu |
+| --- | --- |
+| `core5/config/` | réglages (`prefs.txt`, `map.txt`), empreinte du code PIN, nœuds déjà annoncés |
+| `core5/history/` | historique des messages, un fichier chiffré par conversation |
+| `core5/keys.bin`, `core5/wifi.bin` | clés API et mots de passe Wi-Fi, chiffrés |
+| `core5/lang/` | packs de langue |
+| `core5/backup/` | réglages exportés (jamais une clé, un mot de passe ou une clé de canal) |
+| `core5/logs/` | journaux écrits à la demande pour un rapport de bug |
+| `core5/cache/` | tuiles de carte gardées pendant la navigation |
+| `core5/maps/` | cartes permanentes que tu ajoutes |
+| `core5/battery.txt` | la courbe de batterie |
+
+- Les clés, les mots de passe Wi-Fi et l'historique sont chiffrés
+  (AES-256-GCM) avec une clé tirée de la puce de cette Tab5 : la carte lue
+  ailleurs ne montre rien.
+- Le code PIN est gardé sous forme d'empreinte salée et étirée, jamais en
+  clair.
+- Aucune clé, aucun mot de passe ni aucune position n'apparaît dans les
+  journaux, même en partie.
+- CORE5 ne formate jamais la carte.
+
+> [!WARNING]
+> Le code PIN protège l'écran, pas la carte : qui a la Tab5 et sa microSD
+> peut les lire. Ni chiffrement de la flash ni secure boot ne sont utilisés.
+> Code PIN oublié : supprime `core5/config/pin.txt` de la carte depuis un
+> ordinateur.
+
+## Dépannage
+
+**La pastille dit AUCUN MODULE.** Vérifie que le Unit C6L est dans le port
+Grove, en mode Grove, avec un firmware MeshCore compagnon
+([flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)).
+CORE5 essaie les deux câblages tout seul et garde celui qui répond.
+
+**Personne ne reçoit mes messages.** Tous les nœuds doivent avoir les mêmes
+réglages LoRa (Options › Radio LoRa). Annonce-toi (appui long pour le flood)
+et regarde le bruit dans le relevé radio.
+
+**Pas de carte.** Sans Wi-Fi, seules les tuiles déjà dans le cache ou sur la
+carte s'affichent. Le réglage rapide *Hors ligne* bloque toute requête
+Internet.
+
+**Toujours en anglais après GET Français.** La langue s'applique après
+**RESTART**. Si la page dit que le pack est plus ancien que le firmware, fais
+**METTRE À JOUR**.
+
+**Autre chose.** Enregistre un journal : branche la Tab5 sur l'ordinateur et
+lance `python3 core5_log.py` depuis le paquet (il demande `pip install
+pyserial`). Il redémarre la Tab5, enregistre 2 minutes et range le journal
+dans `~/core5-logs/` ; les clés et les mots de passe n'y apparaissent
+jamais. Joins ce fichier à un
+[signalement sur GitHub](https://github.com/Pierre747/Core5/issues).
+
+## Limites connues
+
+- Les mises à jour se font par USB jusqu'à la 0.9.20.
+- 10 conversations au plus (canaux, messages directs et rooms ensemble) ;
+  500 nœuds ; 200 messages par conversation.
+- Les claviers et souris Bluetooth ne sont pas encore disponibles (pas de
+  pilote sur la Tab5).
+- L'interface ne peut pas être agrandie ; le texte est dimensionné pour
+  l'écran de 5 pouces.
+- Le journal série affiche au démarrage un avertissement de version de la
+  puce Wi-Fi ESP32-C6 (`major version mismatch`) : attendu, le Wi-Fi marche
+  avec le firmware d'usine du C6, que CORE5 ne met jamais à jour.
+- Construit pour les ESP32-P4 de révision 1.x (`esptool` l'affiche) ; une
+  puce de révision 3.x demande une recompilation (voir plus bas).
+
+## Pour les développeurs
+
+CORE5 est écrit en C99 avec [LVGL](https://lvgl.io). Les écrans
+(`src/ui/`) et l'application (`src/app/`) sont les mêmes dans le simulateur
+sur ordinateur et sur la Tab5 ; seul ce qui touche la carte électronique vit
+dans `firmware/main/tab5_*.c`. Règles : [AGENTS.md](AGENTS.md) ; limites
+matérielles auxquelles confronter chaque proposition :
+[CONTRAINTES_TAB5.md](docs/CONTRAINTES_TAB5.md).
+
+### Récupérer les sources
+
+```sh
+git clone --recursive https://github.com/Pierre747/Core5.git
+cd Core5 && git checkout dev/core5
+```
+
+Les sous-modules `lvgl/` et `FreeRTOS/` doivent être aux révisions
+enregistrées (`git submodule update --init --recursive`). Les polices
+générées sont dans le dépôt.
+
+### Le simulateur
+
+Il faut un compilateur C, CMake, make ou Ninja, et SDL2 avec ses en-têtes.
+Validé sous CachyOS Linux.
+
+```sh
+cmake -S . -B build
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure
+./bin/main
+```
+
+Dans VS Code : ouvre `simulator.code-workspace`, choisis **Debug LVGL demo
+with gdb**, appuie sur **F5**. La résolution logique est toujours
+1280 × 720 ; `MESHCORE_SIMULATOR_ZOOM=0.75 ./bin/main` donne une fenêtre plus
+petite et `MESHCORE_SIMULATOR_SIZE=320x480 ./bin/main` la mise en page
+compacte.
+
+<details>
+<summary>Souris et clavier dans le simulateur</summary>
+
+- La **molette** (ou deux doigts sur un pavé tactile) fait défiler la zone
+  sous le pointeur ; sur la carte, elle zoome. Maj + molette : défilement
+  horizontal.
+- Le **clic gauche maintenu et glissé** fait défiler comme un doigt ; la
+  barre de défilement se saisit.
+- **Échap** ferme le panneau, le menu ou l'éditeur du dessus ; un clic en
+  dehors aussi.
+- Le clavier de l'ordinateur écrit dans le champ ouvert, avec Ctrl+V / C /
+  X / A et le presse-papiers du système. Les champs sensibles sont masqués,
+  avec un œil.
+- **F2** et **F3** : accusés perdus et QR code de démonstration.
+- `MESHCORE_MAP_DEBUG=1 ./bin/main` suit chaque étape de la carte, sans
+  jamais écrire une clé.
+
+Le simulateur utilise des données de maillage inventées ; la Tab5 jamais.
+</details>
+
+### Tests
+
+Une soixantaine de tests : modèle et protocole compagnon, historique,
+stockage, cartes, chaque écran en 1280 × 720 et 320 × 480. AddressSanitizer
+et UndefinedBehaviorSanitizer tournent dans un dossier de construction à
+part :
+
+```sh
+cmake -S . -B build/sanitizers -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DLV_BUILD_CONF_PATH=tests/lv_conf_sanitizers.h \
+  '-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer' \
+  '-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer' \
+  '-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined'
+cmake --build build/sanitizers -j 4
+ctest --test-dir build/sanitizers --output-on-failure
+```
+
+`build/tests/capture_vector_v3 <dossier>` enregistre chaque écran (en
+français ; `CORE5_TEST_LANG=en` pour l'anglais) : les images de cette page en
+viennent.
+
+### Le firmware
+
+ESP-IDF **v5.5.6** (sous Arch ou CachyOS) :
+
+```sh
+sudo pacman -S --needed git wget flex bison gperf python cmake ninja ccache dfu-util libusb
+mkdir -p ~/esp && cd ~/esp
+git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32p4
+. ~/esp/esp-idf/export.sh          # dans chaque nouveau terminal (export.fish avec Fish)
+```
+
+Compiler et flasher :
+
+```sh
+cd firmware
+idf.py set-target esp32p4          # la première fois seulement
+idf.py build
+idf.py -p /dev/ttyACM0 flash monitor
+```
+
+La première compilation télécharge les pilotes d'écran, de tactile et du
+Wi-Fi ; hors ligne, voir « Construction hors ligne » dans
+[FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md). Pour une puce de révision 3.x,
+mets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n` dans
+`firmware/sdkconfig.defaults`, supprime `firmware/sdkconfig` et recompile.
+
+Un paquet de version contient `bootloader/bootloader.bin`,
+`partition_table/partition-table.bin`, `core5_tab5.bin`, `flash_args`,
+l'image complète (`esptool --chip esp32p4 merge-bin -o core5-complet.bin
+@flash_args`), `lang/*.lang`, `tools/core5_log.py` et leurs `SHA256SUMS`.
+La version affichée au démarrage est le commit Git : compiler après le
+commit.
+
+### Langues et polices
+
+Chaque texte du code est en anglais américain, par `_("…")` (ou `N_("…")`
+dans une table). Un pack, `lang/<code>.lang`, a un en-tête (`@code`,
+`@name`, `@decimal`, `@date`, `@version`) et des paires `msgid` / `msgstr` ;
+les conversions printf doivent rester les mêmes, dans le même ordre.
+`python3 tools/i18n/check.py` liste ce qui manque à chaque pack. Quand une
+version ajoute des textes, relève `MESHCORE_CORE5_TEXTS_VERSION` dans
+`src/app/meshcore_version.h`.
+
+Les polices se choisissent dans `src/ui/meshcore_typography.c` seulement ;
+`src/ui/fonts/` est généré par `tools/fonts/generate.py`, jamais modifié à
+la main ([sources et licences](assets/fonts/README.md)).
+
+### Cette documentation
+
+`DOCUMENTATION.md` et `DOCUMENTATION.fr.md` en sont la source : garder les
+deux langues avec les mêmes sections, dans le même ordre.
+`python3 scripts/build_docs_page.py` en fait le site (`site/documentation/`),
+avec ses thèmes clair et sombre ; le workflow Pages le fait à chaque envoi
+sur `main`.
+
+## Contribuer
+
+- Partir d'une branche issue de `dev/core5` ; `main` n'est jamais modifiée
+  directement.
+- Un changement à la fois, avec ses tests, sans nouvel avertissement, tests
+  verts dans les deux constructions.
+- Noter le changement dans [CHANGELOG.fr.md](CHANGELOG.fr.md) et
+  [CHANGELOG.md](CHANGELOG.md), et mettre à jour cette documentation dans les
+  deux langues.
+- Tout reste compatible avec le protocole compagnon MeshCore.
+- Aucune clé, aucun mot de passe ni aucune position dans les journaux, même
+  en partie.
+
+## Crédits et licence
+
+- Code original de CORE5 : **MIT** ([LICENSE](LICENSE)). Le copyright 2026
+  est attribué collectivement à « MeshCore T5 contributors » ; cette
+  attribution ne désigne pas une organisation juridique.
+- Le port du simulateur vient de
+  [lvgl/lv_port_pc_vscode](https://github.com/lvgl/lv_port_pc_vscode) et
+  garde sa [notice MIT](licence.txt).
+- LVGL, FreeRTOS, ESP-IDF, SDL et les autres composants tiers gardent leurs
+  licences propres. Les TTF **et les ressources C dérivées** d'Oxanium et
+  Rajdhani restent sous **SIL Open Font License 1.1** et ne sont pas
+  relicenciées sous MIT ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+- [MeshCore](https://github.com/meshcore-dev/MeshCore), le maillage LoRa
+  ouvert avec lequel CORE5 dialogue. Données cartographiques © contributeurs
+  OpenStreetMap ; tuiles CARTO et Geoapify selon leurs propres conditions.
+- Le style du site de documentation vient du
+  [flasheur web MeshCore C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
+  icônes [Lucide](https://lucide.dev) (ISC).
+
+<sub>Projet communautaire indépendant, non affilié à MeshCore, M5Stack ni
+Espressif.</sub>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="72" viewBox="0 0 440 72" role="img" aria-label="Read the documentation">
+  <defs>
+    <linearGradient id="bgb" x1="0" x2="1"><stop offset="0" stop-color="#7E22CE"/><stop offset="1" stop-color="#A855F7"/></linearGradient>
+    <linearGradient id="edge" x1="0" x2="1"><stop offset="0" stop-color="#A855F7"/><stop offset=".55" stop-color="#C49BFF"/><stop offset="1" stop-color="#E0457B"/></linearGradient>
+    <linearGradient id="shine" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="clip"><rect x="2" y="2" width="436" height="68" rx="14"/></clipPath>
+  </defs>
+  <style>
+    .shine{animation:shine 3.2s ease-in-out infinite}
+    @keyframes shine{0%{transform:translateX(-160px)}60%,100%{transform:translateX(460px)}}
+    .ic{animation:nudge 3.2s ease-in-out infinite}
+    @keyframes nudge{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(-3px)}90%{transform:translateY(1px)}}
+    @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+  </style>
+  <rect x="2" y="2" width="436" height="68" rx="14" fill="url(#bgb)" stroke="url(#edge)" stroke-width="2"/>
+  <g clip-path="url(#clip)"><rect class="shine" x="0" y="0" width="120" height="72" fill="url(#shine)"/></g>
+  <g transform="translate(28 24)"><g class="ic" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></g></g>
+  <text x="74" y="33" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="20" font-weight="700" fill="#fff">Read the documentation</text>
+  <text x="74" y="54" font-family="'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" fill="#E9DEFB">English · Français · light &amp; dark</text>
+</svg>

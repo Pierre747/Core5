@@ -62,6 +62,9 @@ static void run(int32_t w, int32_t h, bool compact)
     CHECK(inside(s.mark, w, h) && inside(s.list, w, h));
     for (unsigned int i = 0; i < s.steps; ++i)
         CHECK(inside(s.row[i], w, h));
+    /* A long detail stays on one line: every row has the same height. */
+    for (unsigned int i = 1; i < s.steps; ++i)
+        CHECK(lv_obj_get_height(s.row[i]) == lv_obj_get_height(s.row[0]));
     /* The steps keep to their column, the mark to its side. */
     lv_area_t mark, list;
     lv_obj_get_coords(s.mark, &mark);

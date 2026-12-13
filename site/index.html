@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CORE5 · MeshCore for the M5Stack Tab5</title>
+  <meta name="description" content="CORE5, the stand-alone MeshCore terminal for the M5Stack Tab5: documentation in English and French." />
+  <link rel="icon" href="assets/core5.svg" type="image/svg+xml" />
+  <script>
+    // The documentation in the language picked last, else the browser's.
+    (function () {
+      var l = null;
+      try { l = localStorage.getItem("core5-lang"); } catch (e) {}
+      if (l !== "en" && l !== "fr") l = (navigator.language || "en").toLowerCase().indexOf("fr") === 0 ? "fr" : "en";
+      location.replace(l === "fr" ? "documentation/fr/" : "documentation/");
+    })();
+  </script>
+</head>
+<body>
+  <p><a href="documentation/">CORE5 documentation (English)</a> · <a href="documentation/fr/">Documentation de CORE5 (français)</a></p>
+</body>
+</html>

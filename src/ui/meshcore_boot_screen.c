@@ -150,7 +150,7 @@ lv_obj_t *meshcore_boot_screen_create(lv_obj_t *parent, bool compact, const char
     ok = ok && (b->list = lv_obj_create(root)) != NULL;
     if (ok) {
         plain(b->list);
-        lv_obj_set_size(b->list, compact ? lv_pct(100) : 520, LV_SIZE_CONTENT);
+        lv_obj_set_size(b->list, compact ? lv_pct(100) : 640, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(b->list, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_style_pad_row(b->list, compact ? 3 : 10, 0);
     }
@@ -200,6 +200,7 @@ int meshcore_boot_screen_add(lv_obj_t *boot, const char *name)
     /* The detail takes what is left of the line, cut with "…" when too long. */
     lv_obj_set_flex_grow(detail, 1);
     lv_label_set_long_mode(detail, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_height(detail, lv_font_get_line_height(small_font(c))); /* one line: rows stay even */
     lv_obj_set_style_text_align(detail, LV_TEXT_ALIGN_RIGHT, 0);
     b->row[i] = row;
     b->dot[i] = dot;

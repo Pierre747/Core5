@@ -436,12 +436,28 @@ int main(int argc, char **argv)
                                         N_("Screens"), N_("Message history"), N_("GPS"), N_("LoRa radio")};
     for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); ++i)
         CHECK(meshcore_boot_screen_add(boot, _(steps[i])) == (int)i);
-    meshcore_boot_screen_set(boot, 0, MESHCORE_BOOT_DONE, "ST7121, 720 x 1280");
-    meshcore_boot_screen_set(boot, 1, MESHCORE_BOOT_DONE, "microSD 59.4 GB");
-    meshcore_boot_screen_set(boot, 2, MESHCORE_BOOT_DONE, "ES8388");
-    meshcore_boot_screen_set(boot, 3, MESHCORE_BOOT_DONE, "1 map key");
-    meshcore_boot_screen_set(boot, 4, MESHCORE_BOOT_WARNING, "ESP32-C6 wakes up");
-    meshcore_boot_screen_set(boot, 5, MESHCORE_BOOT_RUNNING, NULL);
+    /* Step by step, as the Tab5 shows them (the frames of the README's
+     * animation), then half way for the documentation's picture. */
+    char size[48];
+    snprintf(size, sizeof(size), _("microSD, %s"), "59.4 GB");
+    char back[48];
+    snprintf(back, sizeof(back), _("%u message(s) back"), 4U);
+    const char *const details[] = {"ST7121", size, "ES8388", _("on the microSD"),
+                                   _("ESP32-C6 waking up, it goes on by itself"), NULL, back,
+                                   _("listening"), _("looking for the Unit C6L, it goes on by itself")};
+    for (int i = 0; i < 9; ++i) {
+        CHECK(meshcore_boot_screen_set(boot, i, MESHCORE_BOOT_RUNNING, NULL));
+        advance(now + 120);
+        char name[32];
+        snprintf(name, sizeof(name), "boot-step-%d", i);
+        save(d, argv[1], name);
+        meshcore_boot_screen_set(boot, i, i == 8 ? MESHCORE_BOOT_RUNNING : MESHCORE_BOOT_DONE, details[i]);
+    }
+    advance(now + 120);
+    save(d, argv[1], "boot-step-9");
+    for (int i = 0; i < 9; ++i) /* back to half way */
+        meshcore_boot_screen_set(boot, i, i < 5 ? MESHCORE_BOOT_DONE : i == 5 ? MESHCORE_BOOT_RUNNING : MESHCORE_BOOT_WAITING,
+                                 i < 5 ? details[i] : NULL);
     advance(now + 600);
     save(d, argv[1], "boot-screen");
     lv_obj_delete(boot);
