@@ -91,7 +91,8 @@ day and tells you when a new version is out. In Options › Update and about,
 tap **INSTALL**, then **CONFIRM**:
 
 1. the Tab5 downloads the new version over Wi-Fi (a bar moves with each
-   percent, the text every 5 %; keep it on);
+   percent, the text every 5 %; until the restart the screen stays on,
+   without screensaver, sleep or lock);
 2. it checks its **signature**: only a version signed with the same key as
    the running one is accepted. A damaged, modified or foreign file is
    refused and nothing changes;

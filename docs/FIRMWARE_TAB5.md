@@ -284,6 +284,19 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.23
+
+- **Écran gardé allumé pendant une mise à jour** (`tick()` de
+  `src/ui/meshcore_device.c`) : tant que `meshcore_device_install_progress()`
+  est DOWNLOADING, CHECKING ou DONE, `lv_display_trigger_activity()` à chaque
+  tour et `set_asleep(false)` ; ni veille, ni écran éteint, ni verrouillage.
+  Journal : `update running: screen kept on`, puis `update over: sleep and
+  lock as set`.
+- Vidéo de Pierre (13/12) : éclairs cyan plein écran pendant le
+  téléchargement de la 0.9.22 depuis la 0.9.21. C'est le code de la 0.9.21
+  qui télécharge : le verrou de la 0.9.22 ne joue qu'à partir du passage
+  0.9.22 → 0.9.23.
+
 ## Depuis la 0.9.22
 
 - **Éclair cyan pendant INSTALLER** (vu sur la Tab5 en passant de la 0.9.20 à

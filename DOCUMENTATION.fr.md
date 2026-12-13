@@ -96,7 +96,8 @@ fois par jour et prévient quand une nouvelle version sort. Dans Options ›
 Mise à jour et à propos, touche **INSTALLER**, puis **CONFIRMER** :
 
 1. la Tab5 télécharge la nouvelle version par le Wi-Fi (une barre avance à
-   chaque pourcent, le texte tous les 5 % ; garde-la allumée) ;
+   chaque pourcent, le texte tous les 5 % ; jusqu'au redémarrage, l'écran
+   reste allumé, sans écran de veille, mise en veille ni verrouillage) ;
 2. elle vérifie sa **signature** : seule une version signée par la même clé
    que celle qui tourne est acceptée. Un fichier abîmé, modifié ou venu
    d'ailleurs est refusé et rien ne change ;

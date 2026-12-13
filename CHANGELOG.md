@@ -11,6 +11,16 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.23 — 2026-12-13
+
+### Minor
+- During an update (download, signature check, until the restart) the
+  screen stays on: no screensaver, no sleep, no lock. After it, the delays
+  count again from its end.
+- The fixes of 0.9.22 for INSTALL (bar, no cyan flash) act from the
+  download of this version on: a download runs the code of the version
+  already installed.
+
 ## 0.9.22 — 2026-12-13
 
 Fixes from the first update over Wi-Fi, and a simpler way to report a problem.

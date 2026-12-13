@@ -11,6 +11,16 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.23 — 13/12/2026
+
+### Mineur
+- Pendant une mise à jour (téléchargement, vérification de la signature,
+  jusqu'au redémarrage), l'écran reste allumé : ni écran de veille, ni mise
+  en veille, ni verrouillage. Ensuite, les délais repartent de la fin.
+- Les corrections de la 0.9.22 pour INSTALLER (barre, plus d'éclair cyan)
+  agissent à partir du téléchargement de cette version : un téléchargement
+  exécute le code de la version déjà installée.
+
 ## 0.9.22 — 13/12/2026
 
 Les corrections après la première mise à jour par le Wi-Fi, et une façon plus
