@@ -11,6 +11,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Unreleased
+
+### Minor
+- Documentation and README: CORE5 works only with the M5Stack Unit C6L on
+  the Grove port for now (no Bluetooth or USB MeshCore companions).
+
 ## 0.9.20 — 2026-12-13
 
 First public GitHub Release.

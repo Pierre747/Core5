@@ -22,6 +22,11 @@ application.
 - 🗺️ **Voir** : les nœuds autour de toi sur une carte et un radar, un trace-route saut par saut.
 - 🔋 **Vivre avec** : historique gardé, Wi-Fi, GPS, code PIN, en français, anglais ou espagnol.
 
+> [!IMPORTANT]
+> **Unit C6L uniquement, pour l'instant.** CORE5 parle à la radio par le port
+> Grove de la Tab5 : les autres radios MeshCore (compagnons en Bluetooth ou en
+> USB) ne sont pas encore prises en charge.
+
 <p align="center">
   <img src="docs/readme/tour-fr.gif" alt="CORE5 qui démarre, puis l'Accueil, les Messages, les Contacts et les Options" width="800">
 </p>

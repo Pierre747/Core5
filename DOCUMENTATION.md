@@ -22,6 +22,13 @@ in each version is in the [changelog](CHANGELOG.md).
 | Optional | An **M5Stack GPS v2.1** on the M5-Bus: switches **2 and 7 ON**, all others OFF; fit it with the Tab5 off |
 | Optional | A **Wi-Fi** network: map tiles, network time, language packs, update check |
 
+> [!IMPORTANT]
+> **For now, CORE5 works only with the M5Stack Unit C6L.** It talks to the
+> radio over the Tab5's Grove port only. Other MeshCore radios are not
+> supported yet, even with a companion firmware: neither over Bluetooth (BLE),
+> nor over USB (Heltec, LilyGo, RAK boards and the like), nor wired by hand.
+> Support for USB companions is being considered for a later version.
+
 CORE5 is the client: it replaces the phone app, and the Unit C6L does the
 LoRa work. CORE5 talks to it only through official commands of the MeshCore
 companion protocol, so it stays compatible with every MeshCore device and
@@ -347,6 +354,8 @@ It restarts the Tab5, records 2 minutes and saves the log in
 
 ## Known limitations
 
+- Works only with the M5Stack Unit C6L on the Grove port, for now (no
+  Bluetooth or USB MeshCore companions).
 - 0.9.20 is installed over USB (the Tab5's memory is reorganised); later
   versions install from the Options.
 - CORE5 never updates the Tab5's ESP32-C6 Wi-Fi module.
