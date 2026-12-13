@@ -199,7 +199,7 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
                       meshcore_device_can_restart() ? _(" Restart to switch.") : _(" Restart CORE5 to switch."));
     /* A pack older than this CORE5: its newest texts are still in English. */
     const char *made_for = meshcore_i18n_version();
-    if (strcmp(meshcore_i18n_code(), "en") != 0 && meshcore_i18n_version_compare(made_for, MESHCORE_CORE5_VERSION) < 0 &&
+    if (strcmp(meshcore_i18n_code(), "en") != 0 && meshcore_i18n_version_compare(made_for, MESHCORE_CORE5_TEXTS_VERSION) < 0 &&
         n > 0 && (size_t)n < sizeof(note)) {
         n += snprintf(note + n, sizeof(note) - (size_t)n, "\n");
         if (n > 0 && (size_t)n < sizeof(note))

@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.16
+@version 0.9.17
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -2863,9 +2863,6 @@ msgstr "indisponible"
 
 msgid "unnamed"
 msgstr "sans nom"
-
-msgid "unread"
-msgstr "non lus"
 
 msgid "yesterday "
 msgstr "hier "

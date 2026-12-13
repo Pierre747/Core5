@@ -35,7 +35,7 @@ static const page_t pages[] = {
     {"02 / MESSAGES", "NETWORK / MESSAGES", N_("MESSAGES"), "MESH COMMUNICATION // CHANNELS // DIRECT MESSAGES", 3,
      {N_("CHANNELS"), N_("DM"), N_("ROOMS")},
      {"—", "—", "—"},
-     {NULL, N_("unread"), NULL}, false, {NULL}},
+     {NULL}, false, {NULL}},
     {"03 / CONTACTS", "NETWORK / CONTACTS", N_("CONTACTS"), "MESH CONTACTS // COMPANIONS // REPEATERS // ROOMS", 3,
      {N_("CLIENTS"), N_("REPEATERS"), N_("ROOMS")},
      {"—", "—", "—"},
@@ -62,6 +62,8 @@ typedef struct {
     lv_obj_t *root, *body, *stage, *header, *radar, *title, *description, *typed, *signal;
     lv_obj_t *section, *secure, *divider, *status;
     lv_obj_t *slots[MAX_CARDS], *clips[MAX_CARDS], *cards[MAX_CARDS];
+    lv_obj_t *badge; /* Messages: unread DMs, beside the DM count (0.9.17) */
+    bool badge_changed;
     lv_timer_t *timer;
     uint32_t epoch, elapsed;
     unsigned int page;
@@ -126,6 +128,34 @@ static int32_t baseline(const lv_font_t *font)
 {
     return font ? font->line_height - font->base_line : 0;
 }
+/* The unread badge: right after the DM count, centred on it. */
+static void place_badge(workspace_t *s, int32_t card_h)
+{
+    if (s->badge == NULL || s->card_count < 2 || lv_obj_is_hidden(s->badge))
+        return;
+    lv_obj_t *val = lv_obj_get_child(s->cards[1], 1);
+    lv_obj_t *l = lv_obj_get_child(s->badge, 0);
+    int32_t lh = lv_font_get_line_height(lv_obj_get_style_text_font(l, 0));
+    int32_t h = lh + (s->compact ? 2 : 6), w = LV_MAX(h, text_width(l) + (s->compact ? 8 : 14));
+    lv_obj_set_size(s->badge, w, h);
+    lv_obj_center(l);
+    int32_t vh = lv_font_get_line_height(lv_obj_get_style_text_font(val, 0));
+    int32_t x, y;
+    if (s->compact) {
+        x = lv_obj_get_x(val) + text_width(val) + 5;
+        y = lv_obj_get_y(val) + (vh - h) / 2;
+    } else {
+        /* The count moves left to leave the badge its room. */
+        int32_t vx = s->card_width - 16 - w - 8 - text_width(val);
+        lv_obj_set_x(val, vx);
+        x = vx + text_width(val) + 8;
+        y = (card_h - h) / 2;
+        lv_obj_t *lab = lv_obj_get_child(s->cards[1], 0);
+        lv_obj_set_width(lab, LV_MAX(8, vx - 16 - 12));
+    }
+    lv_obj_set_pos(s->badge, LV_MIN(x, s->card_width - w - 2), y);
+}
+
 static void layout(workspace_t *s)
 {
     int32_t w = lv_obj_get_width(s->root), h = lv_obj_get_height(s->root);
@@ -225,6 +255,7 @@ static void layout(workspace_t *s)
         /* Narrow cards (smaller screens, 0.9.0): no name rather than one under the value. */
         lv_obj_set_hidden(lab, vx - 16 - 12 < 2 * lv_font_get_line_height(lv_obj_get_style_text_font(lab, 0)));
     }
+    place_badge(s, card_h);
     int32_t body_y = s->headless ? (s->compact ? 6 : 14) : s->cardless ? cards_y : cards_y + card_h + 12;
     if (s->backdrop) /* the whole page, down to the screen's bottom edge */
         box(s->body, 0, 0, w, h);
@@ -792,6 +823,17 @@ lv_obj_t *meshcore_workspace_create(lv_obj_t *parent, unsigned int page)
         if (lv_obj_add_event_cb(c, draw_card, LV_EVENT_DRAW_POST, s) == NULL)
             goto fail;
     }
+    if (page == MESSAGES_PAGE && s->card_count >= 2) {
+        /* Unread DMs (0.9.17): a pill beside the DM count, over the card. */
+        s->badge = meshcore_ui_panel(s->clips[1]);
+        if (s->badge == NULL ||
+            label(s->badge, "0", s->compact ? meshcore_typography_micro() : meshcore_typography_controls(), 0xFFFFFF, 0) == NULL)
+            goto fail;
+        lv_obj_set_style_bg_color(s->badge, lv_color_hex(0xE0457B), 0);
+        lv_obj_set_style_bg_opa(s->badge, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(s->badge, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_hidden(s->badge, true);
+    }
     s->body = meshcore_ui_panel(root);
     s->stage = meshcore_ui_panel(root);
     s->header = meshcore_ui_panel(root);
@@ -1034,11 +1076,33 @@ static void set_counts(workspace_t *s, int a, int b, int c)
     }
     set_card_texts(s, text);
 }
-void meshcore_workspace_set_messages(lv_obj_t *root, int channels, int unread, int rooms)
+void meshcore_workspace_set_messages(lv_obj_t *root, int channels, int dms, int unread, int rooms)
 {
     workspace_t *s = state(root);
-    if (s && s->page == MESSAGES_PAGE)
-        set_counts(s, channels, unread, rooms);
+    if (!s || s->page != MESSAGES_PAGE)
+        return;
+    if (s->badge != NULL) {
+        char text[12];
+        snprintf(text, sizeof(text), "%d", unread > 999 ? 999 : unread);
+        lv_obj_t *l = lv_obj_get_child(s->badge, 0);
+        bool show = unread > 0 && dms >= 0;
+        if (strcmp(lv_label_get_text(l), text) != 0 || lv_obj_is_hidden(s->badge) == show) {
+            lv_label_set_text(l, text);
+            lv_obj_set_hidden(s->badge, !show);
+            s->badge_changed = true;
+        }
+    }
+    set_counts(s, channels, dms, rooms);
+    if (s->badge_changed && lv_obj_get_width(s->root) > 0) {
+        s->badge_changed = false;
+        layout(s); /* the badge follows the count */
+    }
+}
+
+lv_obj_t *meshcore_workspace_unread_badge(lv_obj_t *root)
+{
+    workspace_t *s = state(root);
+    return s != NULL ? s->badge : NULL;
 }
 void meshcore_workspace_set_contacts(lv_obj_t *root, int clients, int repeaters, int rooms)
 {

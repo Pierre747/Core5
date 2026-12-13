@@ -269,8 +269,14 @@ static void history_tick(lv_timer_t *t)
 static void restart_now(void)
 {
     ESP_LOGI(TAG, "restart asked from Options (language)");
-    if (history_model != NULL && !meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
-        ESP_LOGW(TAG, "history: not all written before the restart");
+    if (history_model != NULL) {
+        unsigned int written = history.written;
+        if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
+            ESP_LOGW(TAG, "history: not all written before the restart");
+        else
+            ESP_LOGI(TAG, "history: kept before the restart (%u conversation(s) written now, %u kept in all)",
+                     history.written - written, (unsigned)history.known_count);
+    }
     /* Light off first: without it, the panel shows a cyan screen while the
      * chip resets, which looks like a crash (0.9.9 log). */
     tab5_board_backlight(0);

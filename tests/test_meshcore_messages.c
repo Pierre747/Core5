@@ -229,6 +229,10 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.rows == 2);
     CHECK(strcmp(card_value(workspace, 1), "2") == 0 && strcmp(card_value(workspace, 0), "2") == 0 &&
           strcmp(card_value(workspace, 2), "1") == 0);
+    /* 0.9.17: 2 DM conversations, their 2 unread messages in the badge. */
+    lv_obj_t *unread_badge = meshcore_workspace_unread_badge(workspace);
+    CHECK(unread_badge != NULL && !lv_obj_is_hidden(unread_badge) &&
+          strcmp(lv_label_get_text(lv_obj_get_child(unread_badge, 0)), "2") == 0);
     CHECK(meshcore_workspace_card_selected(workspace) == 1);
     lv_obj_t *first = lv_obj_get_child(messages, 0);
     CHECK(find_text(first, "Portable Alpha") && find_shown(first, "Je te préviens quand je redescends.") &&
@@ -341,7 +345,7 @@ static void test_screen(int32_t width, int32_t height)
     lv_obj_send_event(lv_obj_get_child(messages, 0), LV_EVENT_SHORT_CLICKED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.open && snap.conversation == alpha && snap.bubbles == 3);
     CHECK(meshcore_workspace_is_staged(workspace) && meshcore_model_unread(&model) == 0);
-    CHECK(strcmp(card_value(workspace, 1), "0") == 0);
+    CHECK(strcmp(card_value(workspace, 1), "2") == 0 && lv_obj_is_hidden(unread_badge)); /* read: no badge */
     lv_obj_t *stage = meshcore_workspace_stage(workspace);
     lv_obj_update_layout(nav);
     check_inside(stage, workspace);

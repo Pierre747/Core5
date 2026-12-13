@@ -276,6 +276,19 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.17
+
+- **Carte DM de Messages** : comme CANAUX et ROOMS, elle compte les
+  conversations (le nombre de messages directs ouverts), et les messages
+  directs non lus s'affichent dans une pastille rose à côté du nombre
+  (rien quand tout est lu). Avant, elle ne montrait que les non lus, ce
+  qui prêtait à confusion.
+- Historique : le journal dit aussi ce qui est gardé juste avant un
+  RESTART (`history: kept before the restart …`).
+- Packs de langue : la page ne signale un pack trop ancien que si des
+  textes ont été ajoutés depuis (`MESHCORE_CORE5_TEXTS_VERSION`, à relever
+  quand une version ajoute des textes).
+
 ## Depuis la 0.9.16
 
 - **Historique des messages gardé** après un redémarrage, un flash ou une

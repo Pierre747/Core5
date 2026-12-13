@@ -108,14 +108,15 @@ static void sync_pages(lv_obj_t *navigation)
     if (s->pages[active] != NULL)
         meshcore_overlay_close_outside(s->pages[active]);
 }
-/* Messages cards: configured channels, unread direct messages, rooms
- * listed below the cards. */
+/* Messages cards: configured channels, direct-message conversations (their
+ * unread messages in a badge, 0.9.17), rooms listed below the cards. */
 static void forward_messages(navigation_t *s, const meshcore_model_t *model)
 {
     unsigned int channels = 0;
     bool known = model != NULL && meshcore_model_channel_count(model, &channels);
     meshcore_workspace_set_messages(
         s->pages[MESHCORE_TAB_MESSAGES], known ? (int)channels : -1,
+        model ? (int)meshcore_model_conversation_count_of(model, MESHCORE_CONVERSATION_DIRECT) : -1,
         model ? (int)meshcore_model_unread_of(model, MESHCORE_CONVERSATION_DIRECT) : -1,
         model ? (int)meshcore_model_conversation_count_of(model, MESHCORE_CONVERSATION_ROOM) : -1);
 }
