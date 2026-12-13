@@ -11,6 +11,16 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.25 — 2026-12-14
+
+A test version: the first update downloaded by 0.9.24, whose program runs
+from the PSRAM.
+
+### Minor
+- Checks on the Tab5 whether the blue/cyan flashes during INSTALL are gone.
+- Serial log at start: where the program runs (`program in the PSRAM: flash
+  writes keep the cache on`).
+
 ## 0.9.24 — 2026-12-13
 
 ### Major

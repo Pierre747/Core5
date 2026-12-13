@@ -114,6 +114,11 @@ void tab5_ota_boot_report(void)
     ESP_LOGI(TAG, "running from %s at 0x%lx (%s), build %s, %s", run->label, (unsigned long)run->address,
              state_name(st), app->version, esp_ota_get_next_update_partition(NULL) != NULL
                  ? "the other slot is free for updates" : "no slot for updates (old partition table)");
+#if CONFIG_SPIRAM_XIP_FROM_PSRAM
+    ESP_LOGI(TAG, "program in the PSRAM: flash writes keep the cache on (no screen cut, 0.9.24)");
+#else
+    ESP_LOGI(TAG, "program in the flash: each flash write suspends the cache");
+#endif
     const esp_partition_t *bad = esp_ota_get_last_invalid_partition();
     if (bad != NULL) {
         esp_app_desc_t d;

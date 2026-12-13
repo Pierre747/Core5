@@ -11,6 +11,17 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.25 — 14/12/2026
+
+Une version de test : la première mise à jour téléchargée par la 0.9.24,
+dont le programme tourne depuis la PSRAM.
+
+### Mineur
+- Vérifie sur la Tab5 si les éclairs bleu-cyan pendant INSTALLER ont
+  disparu.
+- Journal série au démarrage : où tourne le programme (`program in the
+  PSRAM: flash writes keep the cache on`).
+
 ## 0.9.24 — 13/12/2026
 
 ### Majeur

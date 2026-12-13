@@ -284,6 +284,15 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.25
+
+- Version de test (14/12) : la première téléchargée par la 0.9.24 (programme
+  en PSRAM). Si l'écran clignote encore pendant INSTALLER, la cause n'est pas
+  (seulement) la suspension du cache : regarder alors dans le journal les
+  lignes `underrun` du pont DSI, absentes jusqu'ici.
+- Journal au démarrage : `program in the PSRAM: flash writes keep the cache
+  on` (ou `program in the flash…`).
+
 ## Depuis la 0.9.24
 
 - **Éclairs cyan pendant INSTALLER : la vraie cause.** La vidéo du passage
