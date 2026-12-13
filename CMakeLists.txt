@@ -166,7 +166,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_geo_filter.c src/app/meshcore_radio_presets.c src/app/meshcore_touch.c src/app/meshcore_packet.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_seen.c src/app/meshcore_sound.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
-    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_wipe.c src/app/meshcore_net_probe.c
+    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
@@ -281,6 +281,16 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_wipe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_wipe PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_wipe COMMAND test_meshcore_wipe)
+    add_executable(test_meshcore_log_export tests/test_meshcore_log_export.c)
+    target_link_libraries(test_meshcore_log_export PRIVATE meshcore_app pthread)
+    set_target_properties(test_meshcore_log_export PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_log_export PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_log_export COMMAND test_meshcore_log_export)
+    # Logic of the problem report page (site/report), when Node.js is there.
+    find_program(MESHCORE_NODE NAMES node nodejs PATHS /opt/node22/bin)
+    if(MESHCORE_NODE)
+        add_test(NAME report_page COMMAND ${MESHCORE_NODE} ${PROJECT_SOURCE_DIR}/tests/report_core_test.mjs)
+    endif()
     add_executable(test_meshcore_history tests/test_meshcore_history.c)
     target_link_libraries(test_meshcore_history PRIVATE meshcore_app)
     set_target_properties(test_meshcore_history PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

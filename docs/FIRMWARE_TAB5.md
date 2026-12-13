@@ -284,6 +284,36 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.22
+
+- **Éclair cyan pendant INSTALLER** (vu sur la Tab5 en passant de la 0.9.20 à
+  la 0.9.21, à chaque changement de pourcentage) : hypothèse d'un manque de
+  débit PSRAM pour l'écran quand un rafraîchissement tombe pendant un bloc
+  réseau + écriture flash. `tab5_ota.c` sérialise les deux : un verrou
+  `io_lock`, pris par `render_event` (LV_EVENT_RENDER_START, 150 ms au plus,
+  relâché à RENDER_READY) et par `io_begin()` autour de chaque
+  `esp_https_ota_begin` / `get_img_desc` / `perform` / `finish` (attend 200 ms
+  au plus la fin d'un dessin). `tab5_ota_attach(display)` dans `tab5_main.c`.
+  Et moins de dessin : la barre bouge à chaque pourcent, le texte tous les 5 %.
+  Non vérifié sur la Tab5.
+- **Barre de progression** (`install_bar`, violette, 0–100 ; pleine pendant la
+  vérification de la signature).
+- **Journaux par USB** (`src/app/meshcore_log_export.c`) : ENVOYER PAR USB
+  (Diagnostic) écrit sur la console, dans un fil, les fichiers ordinaires de
+  `core5/logs` (64 au plus, triés) : `CORE5-FILE-BEGIN <nom> <octets>`,
+  `CORE5-FILE|<ligne>` (repassée par `meshcore_logbook_clean`),
+  `CORE5-FILE-END <nom>`, `CORE5-FILES-DONE <n>`. Lu par `core5_log.py --sd`
+  et par la page de signalement.
+- **Page de signalement** (`site/report/`, publiée sur
+  `pierre747.github.io/Core5/report/`) : Web Serial dans le navigateur,
+  redémarrage par RTS comme `core5_log.py`, ne garde que version, raison du
+  démarrage, lignes E/W regroupées, rapport de plantage et lignes de problème
+  des journaux de la microSD ; masque noms entre guillemets, IP, MAC, hex long,
+  `key=`/`password=`. Rien ne part tout seul. Logique pure dans
+  `report-core.js`, testée par `tests/report_core_test.mjs` (Node, test
+  `report_page`).
+- Journal : `logs sent over USB: <n> file(s)`.
+
 ## Depuis la 0.9.21
 
 - **Effacement d'urgence** (`src/ui/meshcore_wipe_sheet.c`,
@@ -305,8 +335,8 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
 - Journal : `wipe: emergency wipe asked`, `wipe: radio: contacts removed`,
   `emergency wipe: history writes stopped`, `wipe: done: everything
   erased` ; `first start: set-up assistant`, `ui: set-up assistant done`.
-- À vérifier sur la Tab5 : l'installation de la 0.9.21 par INSTALLER depuis
-  la 0.9.20, puis `new program kept` 30 s après `ready`.
+- Vérifié sur la Tab5 : l'installation de la 0.9.21 par INSTALLER depuis la
+  0.9.20 (journal de l'essai pas encore lu).
 
 ## Depuis la 0.9.20
 

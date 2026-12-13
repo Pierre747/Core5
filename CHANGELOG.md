@@ -11,6 +11,27 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.22 — 2026-12-13
+
+Fixes from the first update over Wi-Fi, and a simpler way to report a problem.
+
+### Major
+- **Problem report page**: [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+  records the Tab5's log over USB in Chrome, Edge or Opera, keeps only the
+  version, the warnings, errors and crash report, masks names, addresses and
+  keys, and lets you download the report or open a prefilled GitHub issue.
+  Nothing leaves the browser by itself.
+- **Logs of the microSD over USB**: Options › Diagnostics › SEND OVER USB,
+  read by the report page or by `python3 core5_log.py --sd`, without removing
+  the card.
+- **Update progress bar** in Options › Update and about.
+
+### Minor
+- INSTALL: the screen no longer flashes cyan at each percent (downloads and
+  screen redraws take turns; fewer redraws). To be confirmed on more Tab5s.
+- The text of the download moves every 5 %, the bar every percent.
+- 4 texts translated (French, Spanish).
+
 ## 0.9.21 — 2026-12-13
 
 The first version that installs over Wi-Fi, from 0.9.20.

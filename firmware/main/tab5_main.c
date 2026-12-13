@@ -542,7 +542,7 @@ void app_main(void)
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
     meshcore_device_set_restart_hook(restart_now);
-    tab5_ota_attach(); /* 0.9.20: Options > Device > Update > INSTALL */
+    tab5_ota_attach(display); /* 0.9.20: Options > Device > Update > INSTALL */
     meshcore_device_set_wipe_hook(wipe_prepare);
     meshcore_device_set_memory_hook(read_memory);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */

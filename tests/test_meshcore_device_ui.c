@@ -1029,6 +1029,16 @@ static void test_tools(void)
     snprintf(path, sizeof(path), "%s/core5/logs/core5-log-001.txt", card);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && strncmp(t.logs_status, "Journal écrit : core5-log-001.txt", 33) == 0);
     CHECK(file_has(path, "# CORE5 log " MESHCORE_CORE5_VERSION) && file_has(path, "key=") && !file_has(path, SECRET));
+    /* 0.9.22: ENVOYER PAR USB sends them on the serial link, in a thread. */
+    CHECK(t.logs_usb != NULL && find_text(t.logs_usb, "ENVOYER PAR USB") != NULL);
+    click(t.logs_usb);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.logs_status, "core5_log.py --sd") != NULL &&
+          lv_obj_has_state(t.logs_usb, LV_STATE_DISABLED));
+    for (int i = 0; i < 100 && meshcore_device_settings_snapshot(holder, &t) && strstr(t.logs_status, "envoyé") == NULL; ++i) {
+        run(1000);
+        usleep(2000);
+    }
+    CHECK(strstr(t.logs_status, "1 fichier(s) de journal envoyé(s) par USB.") != NULL && !lv_obj_has_state(t.logs_usb, LV_STATE_DISABLED));
 
     /* RÉINITIALISER asks CONFIRMER; the moment passes, nothing happens. */
     click(t.reset);
@@ -1333,10 +1343,23 @@ static void test_update(void)
     run(300);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, "Téléchargement de v99.0.0 : 50 %") != NULL &&
           lv_obj_has_state(u.install, LV_STATE_DISABLED) && lv_obj_has_state(u.check, LV_STATE_DISABLED));
+    /* 0.9.22: the bar follows each percent, the text every 5 %. */
+    CHECK(u.install_bar != NULL && shown(u.install_bar) && lv_bar_get_value(u.install_bar) == 50);
+    fake_progress.done = 2280000; /* 53 % */
+    run(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && lv_bar_get_value(u.install_bar) == 53 &&
+          strstr(u.install_status, ": 50 %") != NULL);
+    fake_progress.done = 2400000; /* 55 % */
+    run(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, ": 55 %") != NULL);
+    fake_progress.state = MESHCORE_INSTALL_CHECKING;
+    run(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && lv_bar_get_value(u.install_bar) == 100 && shown(u.install_bar));
     fake_progress.state = MESHCORE_INSTALL_DONE;
     run(300);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, "v99.0.0 installée") == u.install_status &&
           restarts == 0);
+    CHECK(!shown(u.install_bar));
     run(3300);
     CHECK(restarts == 1);
     /* A refused signature: said, nothing restarts. */

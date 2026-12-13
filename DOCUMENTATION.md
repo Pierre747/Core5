@@ -90,8 +90,8 @@ Its own documentation:
 day and tells you when a new version is out. In Options › Update and about,
 tap **INSTALL**, then **CONFIRM**:
 
-1. the Tab5 downloads the new version over Wi-Fi (a bar shows the progress;
-   keep it on);
+1. the Tab5 downloads the new version over Wi-Fi (a bar moves with each
+   percent, the text every 5 %; keep it on);
 2. it checks its **signature**: only a version signed with the same key as
    the running one is accepted. A damaged, modified or foreign file is
    refused and nothing changes;
@@ -381,10 +381,22 @@ over Wi-Fi: flash the Release version over USB again.
 screens: the Tab5 went back to the previous one, as designed. The serial log
 says so (`was refused at start-up`); attach it to a report.
 
-**Something else.** Record a log: plug the Tab5 into the computer and run
-`python3 core5_log.py` from the package (it needs `pip install pyserial`).
-It restarts the Tab5, records 2 minutes and saves the log in
-`~/core5-logs/`; keys and passwords never appear in it. Join that file to an
+**Something else.** The simplest: open the
+[problem report page](https://pierre747.github.io/Core5/report/) in Chrome,
+Edge or Opera on a computer, plug the Tab5 in with a USB-C cable, touch
+**CONNECT**, do what goes wrong, then **STOP**. The page keeps only the
+version, the start reason, the warnings, errors and crash report, masks
+names, addresses and keys, and shows you the report before anything leaves:
+you download it or open a prefilled GitHub issue yourself. To add the logs of
+the microSD, while it records: Options › Diagnostics › **WRITE THE LOGS**,
+then **SEND OVER USB**.
+
+Without the page: run `python3 core5_log.py` from the package (it needs
+`pip install pyserial`). It restarts the Tab5, records 2 minutes and saves
+the log in `~/core5-logs/`. `python3 core5_log.py --sd`, then **SEND OVER
+USB** on the Tab5, copies the logs of the microSD into
+`~/core5-logs/sd_<date>/` without removing the card. Keys and passwords
+never appear in any of them. Join the files to an
 [issue on GitHub](https://github.com/Pierre747/Core5/issues).
 
 ## Known limitations

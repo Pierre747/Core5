@@ -19,6 +19,7 @@
 #include "spi_flash_mmap.h"
 #include "esp_image_format.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include <string.h>
 
@@ -32,6 +33,43 @@ static meshcore_install_progress_t now; /* under lock */
 static bool running;                    /* under lock */
 static char url[MESHCORE_UPDATE_URL_SIZE];
 static uint32_t expected;
+
+/* 0.9.22: no download chunk (network, flash erase and write) while LVGL
+ * draws, and no drawing while a chunk runs. On the 0.9.21 test, the screen
+ * flashed cyan (display underrun) at each new percent: the redraw went
+ * through the PSRAM while the installation was busy with it. */
+static SemaphoreHandle_t io_lock;
+static volatile bool drawing, installing;
+#define IO_WAIT_MS 200    /* a chunk waits at most that long for a drawing */
+#define DRAW_WAIT_MS 150  /* a drawing waits at most that long for a chunk */
+
+static void render_event(lv_event_t *e)
+{
+    if (!installing || io_lock == NULL)
+        return;
+    if (lv_event_get_code(e) == LV_EVENT_RENDER_START) {
+        drawing = true;
+        if (xSemaphoreTake(io_lock, pdMS_TO_TICKS(DRAW_WAIT_MS)) == pdTRUE) /* the chunk under way ends first */
+            xSemaphoreGive(io_lock);
+    } else {
+        drawing = false;
+    }
+}
+
+static void io_begin(void)
+{
+    TickType_t start = xTaskGetTickCount();
+    for (;;) {
+        while (drawing && xTaskGetTickCount() - start < pdMS_TO_TICKS(IO_WAIT_MS))
+            vTaskDelay(1);
+        xSemaphoreTake(io_lock, portMAX_DELAY);
+        if (!drawing || xTaskGetTickCount() - start >= pdMS_TO_TICKS(IO_WAIT_MS))
+            return;
+        xSemaphoreGive(io_lock); /* a drawing began meanwhile: after it */
+    }
+}
+
+static void io_end(void) { xSemaphoreGive(io_lock); }
 
 static void set_state(meshcore_install_state_t state, meshcore_install_reason_t reason)
 {
@@ -148,13 +186,17 @@ static void ota_task(void *arg)
     esp_https_ota_config_t cfg = {.http_config = &http};
     esp_https_ota_handle_t h = NULL;
     ESP_LOGI(TAG, "installation: download of %lu bytes starts", (unsigned long)expected);
+    io_begin();
     esp_err_t err = esp_https_ota_begin(&cfg, &h);
+    io_end();
     if (err != ESP_OK) {
         fail(NULL, reason_of(err), "could not start", err);
         goto out;
     }
     esp_app_desc_t desc;
+    io_begin();
     err = esp_https_ota_get_img_desc(h, &desc);
+    io_end();
     if (err != ESP_OK) {
         fail(h, MESHCORE_INSTALL_NOT_CORE5, "no program header", err);
         goto out;
@@ -173,7 +215,9 @@ static void ota_task(void *arg)
     set_bytes(0, size > 0 ? (uint32_t)size : expected);
     int logged = 0;
     for (;;) {
+        io_begin();
         err = esp_https_ota_perform(h);
+        io_end();
         int read = esp_https_ota_get_image_len_read(h);
         if (read > 0)
             set_bytes((uint32_t)read, 0);
@@ -193,7 +237,9 @@ static void ota_task(void *arg)
         goto out;
     }
     set_state(MESHCORE_INSTALL_CHECKING, MESHCORE_INSTALL_OK);
+    io_begin();
     err = esp_https_ota_finish(h); /* checks the signature, then sets the next start */
+    io_end();
     if (err != ESP_OK) {
         /* finish frees the handle, even on error */
         ESP_LOGE(TAG, "installation refused: %s", esp_err_to_name(err));
@@ -203,6 +249,8 @@ static void ota_task(void *arg)
     ESP_LOGI(TAG, "installation done: build %s starts on trial at the next start", desc.version);
     set_state(MESHCORE_INSTALL_DONE, MESHCORE_INSTALL_OK);
 out:
+    installing = false;
+    drawing = false;
     taskENTER_CRITICAL(&lock);
     running = false;
     taskEXIT_CRITICAL(&lock);
@@ -231,8 +279,10 @@ static bool ota_start(const char *address, uint32_t size)
     tab5_ota_confirm();
     strcpy(url, address);
     expected = size;
+    installing = true;
     if (xTaskCreate(ota_task, "core5_update", OTA_STACK, NULL, 4, NULL) != pdPASS) {
         ESP_LOGE(TAG, "no memory for the installation task");
+        installing = false;
         taskENTER_CRITICAL(&lock);
         running = false;
         now.state = MESHCORE_INSTALL_IDLE;
@@ -249,10 +299,16 @@ static void ota_progress(meshcore_install_progress_t *out)
     taskEXIT_CRITICAL(&lock);
 }
 
-void tab5_ota_attach(void)
+void tab5_ota_attach(lv_display_t *display)
 {
     if (esp_ota_get_next_update_partition(NULL) == NULL)
         return; /* the screens say "by USB" */
+    io_lock = xSemaphoreCreateMutex();
+    if (io_lock == NULL || display == NULL || lv_display_add_event_cb(display, render_event, LV_EVENT_RENDER_START, NULL) == NULL ||
+        lv_display_add_event_cb(display, render_event, LV_EVENT_RENDER_READY, NULL) == NULL) {
+        ESP_LOGE(TAG, "no lock between installation and drawing: INSTALL not offered");
+        return;
+    }
     static const meshcore_install_hooks_t hooks = {ota_start, ota_progress};
     meshcore_device_set_install_hooks(&hooks);
 }

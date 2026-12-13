@@ -6,6 +6,8 @@ Plug the Tab5 in with a USB-C data cable and run:
     python3 tools/core5_log.py            # restarts the Tab5, records 2 minutes
     python3 tools/core5_log.py -s 300     # 5 minutes
     python3 tools/core5_log.py --no-reset # keeps the Tab5 running, records from now
+    python3 tools/core5_log.py --sd       # the logs written on the microSD (0.9.22):
+                                          # then touch Options › Diagnostic › SEND OVER USB
 
 Ctrl+C stops the recording early. The log is printed live and saved under
 ~/core5-logs/ (one file per run, named after the firmware version and the
@@ -165,15 +167,62 @@ def summary(lines):
     return out
 
 
+def fetch_sd(port, out_root, wait_s=180):
+    """Waits for the files the Tab5 sends (Options › Diagnostic › SEND OVER
+    USB, 0.9.22) and saves them; the Tab5 keeps running."""
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    folder = os.path.join(out_root, f"sd_{stamp}")
+    s = open_port(port)
+    print("Listening. On the Tab5: Options › Diagnostic › SEND OVER USB (ENVOYER PAR USB).")
+    print("Sur la Tab5 : Options › Diagnostic › ENVOYER PAR USB.\n")
+    buf, current, lines, saved = b"", None, [], []
+    end = time.monotonic() + wait_s
+    try:
+        while time.monotonic() < end:
+            buf += s.read(4096)
+            while b"\n" in buf:
+                raw, buf = buf.split(b"\n", 1)
+                line = ANSI.sub("", raw.decode("utf-8", "replace").rstrip("\r"))
+                if line.startswith("CORE5-FILE-BEGIN "):
+                    name = os.path.basename(line.split(" ")[1])
+                    current, lines = name, []
+                    end = time.monotonic() + 60  # sending: give it time
+                elif line.startswith("CORE5-FILE|") and current:
+                    lines.append(line[len("CORE5-FILE|"):])
+                elif line.startswith("CORE5-FILE-END ") and current:
+                    os.makedirs(folder, exist_ok=True)
+                    with open(os.path.join(folder, current), "w", encoding="utf-8") as f:
+                        f.write("\n".join(lines) + "\n")
+                    saved.append(current)
+                    print(f"  {current}: {len(lines)} lines")
+                    current = None
+                elif line.startswith("CORE5-FILES-DONE"):
+                    if not saved:
+                        print("The Tab5 has no log on its microSD: touch WRITE THE LOGS first.")
+                    else:
+                        print(f"\nSaved in {folder}\nSend me these files.")
+                    return
+    except KeyboardInterrupt:
+        pass
+    finally:
+        s.close()
+    print("Nothing came: is CORE5 0.9.22 or later running, and was SEND OVER USB touched?" if not saved else
+          f"\nStopped early; saved in {folder}")
+
+
 def main():
     p = argparse.ArgumentParser(description="Collect and summarise the CORE5 serial log of a Tab5 over USB.")
     p.add_argument("-p", "--port", help="serial port (default: the first /dev/ttyACM*)")
     p.add_argument("-s", "--seconds", type=int, default=120, help="how long to record (default 120)")
     p.add_argument("--no-reset", action="store_true", help="do not restart the Tab5 first")
     p.add_argument("-o", "--out", default=os.path.expanduser("~/core5-logs"), help="folder for the logs")
+    p.add_argument("--sd", action="store_true", help="fetch the logs written on the microSD (SEND OVER USB on the Tab5)")
     a = p.parse_args()
     port = a.port or find_port()
     os.makedirs(a.out, exist_ok=True)
+    if a.sd:
+        fetch_sd(port, a.out)
+        return
     stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     path = os.path.join(a.out, f"core5_{stamp}.log")
     with open(path, "w", encoding="utf-8") as f:

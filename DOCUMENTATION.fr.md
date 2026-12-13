@@ -95,8 +95,8 @@ Sa propre documentation :
 fois par jour et prévient quand une nouvelle version sort. Dans Options ›
 Mise à jour et à propos, touche **INSTALLER**, puis **CONFIRMER** :
 
-1. la Tab5 télécharge la nouvelle version par le Wi-Fi (une barre suit
-   l'avancement ; garde-la allumée) ;
+1. la Tab5 télécharge la nouvelle version par le Wi-Fi (une barre avance à
+   chaque pourcent, le texte tous les 5 % ; garde-la allumée) ;
 2. elle vérifie sa **signature** : seule une version signée par la même clé
    que celle qui tourne est acceptée. Un fichier abîmé, modifié ou venu
    d'ailleurs est refusé et rien ne change ;
@@ -407,11 +407,23 @@ par USB.
 écrans : la Tab5 est revenue à la précédente, comme prévu. Le journal série
 le dit (`was refused at start-up`) ; joins-le à un signalement.
 
-**Autre chose.** Enregistre un journal : branche la Tab5 sur l'ordinateur et
-lance `python3 core5_log.py` depuis le paquet (il demande `pip install
-pyserial`). Il redémarre la Tab5, enregistre 2 minutes et range le journal
-dans `~/core5-logs/` ; les clés et les mots de passe n'y apparaissent
-jamais. Joins ce fichier à un
+**Autre chose.** Le plus simple : ouvre la
+[page de signalement](https://pierre747.github.io/Core5/report/) dans Chrome,
+Edge ou Opera sur un ordinateur, branche la Tab5 avec un câble USB-C, touche
+**CONNECTER**, refais ce qui ne va pas, puis **ARRÊTER**. La page ne garde
+que la version, la raison du démarrage, les avertissements, les erreurs et
+un éventuel rapport de plantage, masque noms, adresses et clés, et te montre
+le rapport avant que quoi que ce soit ne sorte : c'est toi qui le
+télécharges ou qui ouvres un ticket GitHub prérempli. Pour ajouter les
+journaux de la microSD, pendant l'enregistrement : Options › Diagnostic ›
+**GÉNÉRER LES JOURNAUX**, puis **ENVOYER PAR USB**.
+
+Sans la page : lance `python3 core5_log.py` depuis le paquet (il demande
+`pip install pyserial`). Il redémarre la Tab5, enregistre 2 minutes et range
+le journal dans `~/core5-logs/`. `python3 core5_log.py --sd`, puis
+**ENVOYER PAR USB** sur la Tab5, copie les journaux de la microSD dans
+`~/core5-logs/sd_<date>/` sans retirer la carte. Les clés et les mots de
+passe n'apparaissent jamais dans aucun d'eux. Joins les fichiers à un
 [signalement sur GitHub](https://github.com/Pierre747/Core5/issues).
 
 ## Limites connues

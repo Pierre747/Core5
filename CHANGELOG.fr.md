@@ -11,6 +11,31 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.22 — 13/12/2026
+
+Les corrections après la première mise à jour par le Wi-Fi, et une façon plus
+simple de signaler un problème.
+
+### Majeur
+- **Page de signalement** : [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+  enregistre le journal de la Tab5 par USB dans Chrome, Edge ou Opera, ne
+  garde que la version, les avertissements, les erreurs et le rapport de
+  plantage, masque noms, adresses et clés, et te laisse télécharger le
+  rapport ou ouvrir un ticket GitHub prérempli. Rien ne sort du navigateur
+  tout seul.
+- **Journaux de la microSD par USB** : Options › Diagnostic › ENVOYER PAR
+  USB, lus par la page de signalement ou par `python3 core5_log.py --sd`,
+  sans retirer la carte.
+- **Barre de progression** de la mise à jour dans Options › Mise à jour et à
+  propos.
+
+### Mineur
+- INSTALLER : l'écran ne clignote plus en cyan à chaque pourcent
+  (téléchargement et rafraîchissement de l'écran se relaient ; moins de
+  rafraîchissements). À confirmer sur d'autres Tab5.
+- Le texte du téléchargement avance tous les 5 %, la barre à chaque pourcent.
+- 4 textes traduits (français, espagnol).
+
 ## 0.9.21 — 13/12/2026
 
 La première version qui s'installe par le Wi-Fi, depuis la 0.9.20.

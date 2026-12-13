@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.21
+@version 0.9.22
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -97,6 +97,9 @@ msgstr " • nom à la prochaine annonce"
 
 msgid "#HASHTAG CHANNEL"
 msgstr "CANAL #HASHTAG"
+
+msgid "%d log file(s) sent over USB."
+msgstr "%d fichier(s) de journal envoyé(s) par USB."
 
 msgid "%d m away"
 msgstr "à %d m"
@@ -1694,6 +1697,9 @@ msgstr "Aucune clé"
 msgid "No known position (neither GPS nor fixed): nothing is sent."
 msgstr "Aucune position connue (ni GPS ni position fixe) : rien n'est envoyé."
 
+msgid "No log to send: WRITE THE LOGS first."
+msgstr "Aucun journal à envoyer : GÉNÈRE LES JOURNAUX d’abord."
+
 msgid "No messages"
 msgstr "Aucun message"
 
@@ -2207,6 +2213,9 @@ msgstr "SECTEUR  %s"
 msgid "SEND"
 msgstr "ENVOYER"
 
+msgid "SEND OVER USB"
+msgstr "ENVOYER PAR USB"
+
 msgid "SENDING…"
 msgstr "ENVOI…"
 
@@ -2323,6 +2332,9 @@ msgstr "Visible par les autres nœuds dans tes annonces. 31 octets au plus (un a
 
 msgid "Seen by the other nodes in your adverts. 31 bytes at most."
 msgstr "Vu par les autres nœuds dans tes annonces. 31 octets au plus."
+
+msgid "Sending the logs over USB… On the computer: python3 core5_log.py --sd"
+msgstr "Envoi des journaux par USB… Sur l’ordinateur : python3 core5_log.py --sd"
 
 msgid "Sending to the radio module (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…"
 msgstr "Envoi au module radio (CMD_SET_RADIO_PARAMS, CMD_SET_RADIO_TX_POWER)…"
