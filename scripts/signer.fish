@@ -9,7 +9,9 @@
 #   2. signe core5_tab5-unsigned.bin avec ta clé privée -> core5_tab5.bin ;
 #   3. revérifie la signature avec la clé publique tirée de la même clé ;
 #   4. refait l'image complète (-complet.bin) avec le programme signé ;
-#   5. écrit SHA256SUMS.signe (programme signé + image complète).
+#   5. écrit SHA256SUMS.signe (programme signé + image complète) ;
+#   6. prépare la Release : dossier core5-tab5-<version>/ et son zip, avec
+#      les seuls fichiers signés (ni ce script, ni le programme non signé).
 # La clé privée n'est jamais copiée : elle reste où elle est.
 # Le programme flashé par USB doit être signé : la Tab5 n'accepte ensuite
 # que les mises à jour signées par la même clé.
@@ -70,7 +72,25 @@ ok "$paquet-complet.bin refaite avec le programme signé"
 
 sha256sum core5_tab5.bin $paquet-complet.bin > SHA256SUMS.signe
 ok "SHA256SUMS.signe écrit"
+
+# Ce que reçoivent les utilisateurs : le paquet sans rien de non signé.
+set release core5-tab5-$version
+rm -rf $release $release.zip
+mkdir -p $release/bootloader $release/partition_table $release/lang
+cp bootloader/bootloader.bin $release/bootloader/
+cp partition_table/partition-table.bin $release/partition_table/
+cp ota_data_initial.bin core5_tab5.bin flash_args core5_log.py $release/
+cp lang/*.lang $release/lang/
+cp $paquet-complet.bin $release/$release-complet.bin
+cd $release
+sha256sum $release-complet.bin core5_tab5.bin ota_data_initial.bin bootloader/bootloader.bin \
+    partition_table/partition-table.bin flash_args core5_log.py lang/*.lang > SHA256SUMS
+cd ..
+python3 -m zipfile -c $release.zip $release/ >/dev/null
+or stop "zip de la Release impossible"
+ok "Release prête : $release.zip (et le dossier $release/)"
 echo
 echo "Prêt. Flash par USB :"
 echo "  esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args"
-echo "Pour la Release GitHub, joins core5_tab5.bin (ce nom exact) et $paquet-complet.bin."
+echo "Fichiers de la Release GitHub : core5_tab5.bin (ce nom exact, c'est lui que"
+echo "la Tab5 télécharge), $release-complet.bin et $release.zip."
