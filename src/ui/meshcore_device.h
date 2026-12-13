@@ -39,6 +39,11 @@ const char *meshcore_device_storage(void);
  * but no map tiles, and texts that say so. */
 void meshcore_device_set_storage_internal(bool internal);
 bool meshcore_device_storage_internal(void);
+/* The microSD pulled out (false) or put back (true) while running (0.9.12):
+ * logged, the settings written again when it is back; pages that show the
+ * card read it again when the generation changes. */
+void meshcore_device_card_changed(bool present);
+unsigned int meshcore_device_card_generation(void);
 /* The language of the settings (0.9.9), once, after set_storage and before
  * any screen is built: English, or the pack core5/lang/<code>.lang of the
  * card (English if it is missing or unreadable). Texts already handed out

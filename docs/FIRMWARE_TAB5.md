@@ -276,6 +276,20 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.13
+
+- **microSD retirée en marche** (journal 0.9.12 : Options › Stockage et
+  sauvegardes figé, chien de garde des tâches) : la carte est vérifiée
+  chaque seconde (CMD13, environ 1 ms). Retirée, elle est démontée tout de
+  suite (seul l'emplacement 0 est libéré, le SDIO de l'ESP32-C6 continue),
+  les appels de fichiers échouent sans attendre et les réglages restent en
+  mémoire vive ; remise, elle est remontée (essai toutes les 5 s) et les
+  réglages y sont réécrits. Une carte absente au démarrage ne change rien :
+  la mémoire interne reste en service.
+- Sauvegardes : la plus récente et la suivante se trouvent en une lecture
+  du dossier, au lieu de jusqu'à 1998 vérifications de fichier ; un trou
+  dans la numérotation n'est plus comblé.
+
 ## Depuis la 0.9.12
 
 - **PPA en pause pendant la caméra** : dans le journal de la 0.9.11, le PPA

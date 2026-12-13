@@ -1055,6 +1055,25 @@ static void test_tools(void)
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.card_status, "clés API illisibles") != NULL &&
           strstr(t.card_status, "Wi-Fi pas encore démarré") != NULL);
+    /* The card pulled out while running, then put back (0.9.12): the page
+     * reads it again at once, the settings are written back on its return. */
+    char moved[sizeof(card) + 8];
+    snprintf(moved, sizeof(moved), "%s.out", card);
+    CHECK(rename(card, moved) == 0);
+    unsigned int generation = meshcore_device_card_generation();
+    meshcore_device_card_changed(false);
+    CHECK(meshcore_device_card_generation() == generation + 1);
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && lv_obj_has_state(t.export_backup, LV_STATE_DISABLED) &&
+          lv_obj_has_state(t.restore, LV_STATE_DISABLED));
+    CHECK(rename(moved, card) == 0);
+    char prefs_file[300];
+    snprintf(prefs_file, sizeof(prefs_file), "%s/core5/config/prefs.txt", card);
+    (void)remove(prefs_file); /* written again on the return */
+    meshcore_device_card_changed(true);
+    CHECK(meshcore_storage_is_file(prefs_file));
+    meshcore_settings_update(settings);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.export_backup, LV_STATE_DISABLED));
     /* The Tab5's own store, no card (0.9.11): said so; logs stay for a card. */
     secrets_fake.keys_readable = true;
     secrets_fake.wifi_known = true;

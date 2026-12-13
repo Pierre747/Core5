@@ -146,7 +146,8 @@ static meshcore_key_backend_t map_keys_backend(void)
 static bool card_secrets(meshcore_card_secrets_t *out)
 {
     memset(out, 0, sizeof(*out));
-    out->card = keys_on_card;
+    /* 0.9.12: the card can be pulled out while running (then unmounted). */
+    out->card = keys_on_card && store_root != NULL && meshcore_storage_is_dir(store_root);
     out->keys = meshcore_keys_file_count(&key_file);
     out->keys_readable = key_file.state != MESHCORE_KEYS_FILE_REFUSED;
     bool wifi_readable = false;
@@ -154,7 +155,7 @@ static bool card_secrets(meshcore_card_secrets_t *out)
     out->wifi_known = networks >= 0;
     out->wifi_networks = networks > 0 ? (unsigned int)networks : 0;
     out->wifi_readable = wifi_readable;
-    return keys_on_card;
+    return out->card;
 }
 
 static bool card_recover(meshcore_card_secrets_t *out)
@@ -506,8 +507,20 @@ void app_main(void)
     uint32_t window_start = uptime_ms(), busy_ms = 0;
     tab5_display_stats_t before;
     tab5_display_stats(&before);
+    uint32_t card_check_at = uptime_ms();
+    bool card_gone = false;
     for (;;) {
         uint32_t t0 = uptime_ms();
+        /* microSD pulled out or put back (0.9.12): checked once a second with
+         * a card in, every 5 s while the slot is empty. */
+        if (t0 - card_check_at >= (card_gone ? 5000U : 1000U)) {
+            card_check_at = t0;
+            int change = tab5_board_sdcard_watch();
+            if (change != 0) {
+                card_gone = change < 0;
+                meshcore_device_card_changed(change > 0);
+            }
+        }
         uint32_t wait = lv_timer_handler();
         tab5_romlog_drain();
         uint32_t t1 = uptime_ms();

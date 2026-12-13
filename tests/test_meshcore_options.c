@@ -220,6 +220,18 @@ static void test_backup(const char *dir)
     CHECK(meshcore_backup_latest_path(dir, path, sizeof(path)) && strcmp(path, older) == 0);
     CHECK(meshcore_backup_next_path(dir, path, sizeof(path)) && strstr(path, "core5-backup-003.txt") != NULL);
     CHECK(remove(older) == 0);
+    /* One listing, the highest number wins (0.9.12, no stat() per number):
+     * a gap is not filled, odd names are ignored. */
+    char far[320], odd[320];
+    snprintf(far, sizeof(far), "%s/core5-backup-007.txt", dir);
+    snprintf(odd, sizeof(odd), "%s/core5-backup-900.bak", dir);
+    CHECK(meshcore_storage_write_atomic(far, text, n) && meshcore_storage_write_atomic(odd, text, n));
+    CHECK(meshcore_backup_latest_path(dir, path, sizeof(path)) && strcmp(path, far) == 0);
+    CHECK(meshcore_backup_next_path(dir, path, sizeof(path)) && strstr(path, "core5-backup-008.txt") != NULL);
+    CHECK(remove(far) == 0 && remove(odd) == 0);
+    /* No folder: nothing to restore, the first number to write. */
+    CHECK(!meshcore_backup_latest_path("/nonexistent/core5/backup", path, sizeof(path)));
+    CHECK(meshcore_backup_next_path("/nonexistent/core5/backup", path, sizeof(path)) && strstr(path, "-001.txt") != NULL);
 }
 
 static uint32_t fake_uptime(void) { return 12345; }

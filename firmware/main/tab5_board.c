@@ -474,10 +474,14 @@ esp_err_t tab5_board_internal_storage(const char *mount_point)
     return err;
 }
 
-esp_err_t tab5_board_sdcard(const char *mount_point)
+/* The card in use, NULL when none; the mount point of the card the Tab5
+ * started with (0.9.12: pulled out and put back while running). */
+static sdmmc_card_t *card;
+static const char *card_point;
+
+static esp_err_t mount_sdcard(const char *mount_point, bool quiet)
 {
     static sd_pwr_ctrl_handle_t power;
-    static sdmmc_card_t *card;
     if (card != NULL)
         return ESP_OK;
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
@@ -504,11 +508,56 @@ esp_err_t tab5_board_sdcard(const char *mount_point)
         .max_files = 8,
         .allocation_unit_size = 16 * 1024,
     };
+    /* Unmounting (or a failed mount) releases slot 0 only (deinit_p =
+     * sdmmc_host_deinit_slot): the ESP32-C6's SDIO on slot 1 shares the host
+     * and keeps running. */
     esp_err_t err = esp_vfs_fat_sdmmc_mount(mount_point, &host, &slot, &mount, &card);
     if (err == ESP_OK)
         ESP_LOGI(TAG, "microSD: %s, %llu Mio", card->cid.name,
                  (unsigned long long)card->csd.capacity * card->csd.sector_size / (1024 * 1024));
-    else
+    else if (!quiet)
         ESP_LOGW(TAG, "no microSD card (%s)", esp_err_to_name(err));
     return err;
+}
+
+esp_err_t tab5_board_sdcard(const char *mount_point)
+{
+    esp_err_t err = mount_sdcard(mount_point, false);
+    if (err == ESP_OK)
+        card_point = mount_point;
+    return err;
+}
+
+/* 0.9.12 log: the card pulled out while running, every read of the FAT
+ * timed out (0x107) and Options > Storage froze long enough for the task
+ * watchdog. The card is checked (CMD13, about 1 ms); gone, it is unmounted
+ * so that file calls fail at once; put back, it is mounted again. */
+int tab5_board_sdcard_watch(void)
+{
+    static const char *const tags[] = {"sdmmc_common", "sdmmc_init", "sdmmc_sd", "sdmmc_cmd", "sdmmc_req",
+                                       "sdmmc_periph", "vfs_fat_sdmmc", "diskio_sdmmc"};
+    if (card_point == NULL) /* started without a card: the internal store stays in use */
+        return 0;
+    if (card != NULL) {
+        if (sdmmc_get_status(card) == ESP_OK)
+            return 0;
+        ESP_LOGW(TAG, "microSD removed: unmounted; settings kept in RAM until it is back");
+        esp_vfs_fat_sdcard_unmount(card_point, card); /* frees card */
+        card = NULL;
+        return -1;
+    }
+    /* A card probed every few seconds: the driver's own errors would fill
+     * the serial log while the slot is empty. */
+    esp_log_level_t levels[sizeof(tags) / sizeof(tags[0])];
+    for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); ++i) {
+        levels[i] = esp_log_level_get(tags[i]);
+        esp_log_level_set(tags[i], ESP_LOG_NONE);
+    }
+    esp_err_t err = mount_sdcard(card_point, true);
+    for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); ++i)
+        esp_log_level_set(tags[i], levels[i]);
+    if (err != ESP_OK)
+        return 0;
+    ESP_LOGI(TAG, "microSD back: mounted again");
+    return 1;
 }

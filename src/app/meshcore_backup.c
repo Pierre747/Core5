@@ -1,4 +1,5 @@
 #include "meshcore_backup.h"
+#include <dirent.h>
 #include "meshcore_storage.h"
 #include "meshcore_version.h"
 #include <math.h>
@@ -137,24 +138,50 @@ static bool path_of(const char *dir, unsigned int n, bool older, char *out, size
     return k > 0 && (size_t)k < size;
 }
 
+/* One listing of the folder, not up to 1998 stat() calls (0.9.12: with the
+ * microSD pulled out, each failed after a timeout and Options froze for a
+ * minute). The highest NNN of either name; 0: none; -1: no folder. */
+static int highest(const char *dir, bool *older)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL)
+        return -1;
+    int best = 0;
+    *older = false;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        unsigned int n = 0;
+        char tail[8];
+        bool old = false;
+        if (sscanf(e->d_name, "core5-backup-%3u%7s", &n, tail) != 2 &&
+            !(old = sscanf(e->d_name, "core5-sauvegarde-%3u%7s", &n, tail) == 2))
+            continue;
+        if (strcmp(tail, ".txt") != 0 || n < 1 || n > 999)
+            continue;
+        if ((int)n > best || ((int)n == best && !old)) {
+            best = (int)n;
+            *older = old;
+        }
+    }
+    closedir(d);
+    return best;
+}
+
 bool meshcore_backup_next_path(const char *dir, char *out, size_t size)
 {
     if (dir == NULL || out == NULL)
         return false;
-    for (unsigned int n = 1; n <= 999; ++n)
-        if (path_of(dir, n, true, out, size) && !meshcore_storage_is_file(out) && path_of(dir, n, false, out, size) &&
-            !meshcore_storage_is_file(out))
-            return true;
-    return false;
+    bool older = false;
+    int n = highest(dir, &older);
+    n = n < 0 ? 1 : n + 1; /* no folder yet: it is made on writing */
+    return n <= 999 && path_of(dir, (unsigned int)n, false, out, size);
 }
 
 bool meshcore_backup_latest_path(const char *dir, char *out, size_t size)
 {
     if (dir == NULL || out == NULL)
         return false;
-    for (unsigned int n = 999; n >= 1; --n)
-        for (int older = 0; older <= 1; ++older)
-            if (path_of(dir, n, older != 0, out, size) && meshcore_storage_is_file(out))
-                return true;
-    return false;
+    bool older = false;
+    int n = highest(dir, &older);
+    return n > 0 && path_of(dir, (unsigned int)n, older, out, size) && meshcore_storage_is_file(out);
 }

@@ -76,6 +76,7 @@ typedef struct {
      * Tab5 each read blocks the interface (0.3.7: Options sluggish). */
     uint32_t info_at; /* 0: due */
     bool card_known, card, backup_any, was_visible;
+    unsigned int card_generation; /* meshcore_device_card_generation() when card_known was set */
     /* update */
     lv_obj_t *check, *update_status, *auto_check, *beta;
     bool checking;
@@ -817,7 +818,10 @@ static void refresh_tools(holder_t *h)
         h->restore_at = 0;
     meshcore_form_set_button(h->reset, resetting ? _("CONFIRM") : _("RESET SETTINGS"));
     meshcore_form_set_button(h->restore, restoring ? _("CONFIRM") : _("RESTORE"));
+    if (h->card_generation != meshcore_device_card_generation()) /* pulled out or put back */
+        h->card_known = false;
     if (!h->card_known) {
+        h->card_generation = meshcore_device_card_generation();
         char dir[MESHCORE_STORAGE_PATH_SIZE + 32];
         char latest[MESHCORE_STORAGE_PATH_SIZE + 64];
         h->card = card_dir("backup", dir, sizeof(dir));

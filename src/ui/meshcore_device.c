@@ -197,6 +197,17 @@ bool meshcore_device_apply_language(void)
 const char *meshcore_device_storage(void) { return dev.root; }
 
 static bool storage_internal;
+static unsigned int card_generation;
+
+void meshcore_device_card_changed(bool present)
+{
+    ++card_generation;
+    meshcore_logbook_add("options", present ? "microSD back: settings written to it again" : "microSD removed: settings kept in RAM");
+    if (present)
+        save(); /* what changed while it was out */
+}
+
+unsigned int meshcore_device_card_generation(void) { return card_generation; }
 void meshcore_device_set_storage_internal(bool internal) { storage_internal = internal; }
 bool meshcore_device_storage_internal(void) { return storage_internal && dev.root[0] != '\0'; }
 
