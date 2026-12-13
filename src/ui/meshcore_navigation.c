@@ -108,17 +108,21 @@ static void sync_pages(lv_obj_t *navigation)
     if (s->pages[active] != NULL)
         meshcore_overlay_close_outside(s->pages[active]);
 }
-/* Messages cards: configured channels, direct-message conversations (their
- * unread messages in a badge, 0.9.17), rooms listed below the cards. */
+/* Messages cards: configured channels, direct-message conversations, rooms
+ * listed below the cards; the unread messages of each in a badge (0.9.18). */
 static void forward_messages(navigation_t *s, const meshcore_model_t *model)
 {
     unsigned int channels = 0;
     bool known = model != NULL && meshcore_model_channel_count(model, &channels);
-    meshcore_workspace_set_messages(
-        s->pages[MESHCORE_TAB_MESSAGES], known ? (int)channels : -1,
-        model ? (int)meshcore_model_conversation_count_of(model, MESHCORE_CONVERSATION_DIRECT) : -1,
-        model ? (int)meshcore_model_unread_of(model, MESHCORE_CONVERSATION_DIRECT) : -1,
-        model ? (int)meshcore_model_conversation_count_of(model, MESHCORE_CONVERSATION_ROOM) : -1);
+    static const meshcore_conversation_type_t types[3] = {MESHCORE_CONVERSATION_CHANNEL, MESHCORE_CONVERSATION_DIRECT,
+                                                          MESHCORE_CONVERSATION_ROOM};
+    int counts[3], unread[3];
+    for (unsigned int i = 0; i < 3; ++i) {
+        counts[i] = model ? (int)meshcore_model_conversation_count_of(model, types[i]) : -1;
+        unread[i] = model ? (int)meshcore_model_unread_of(model, types[i]) : 0;
+    }
+    counts[0] = known ? (int)channels : -1; /* the radio's channels, listed or not */
+    meshcore_workspace_set_messages(s->pages[MESHCORE_TAB_MESSAGES], counts, unread);
 }
 /* One listener for the whole navigation: status bar and page indicators. */
 static void refresh_pages(navigation_t *s, const meshcore_model_t *model)

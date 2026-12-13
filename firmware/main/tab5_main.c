@@ -257,8 +257,11 @@ static uint32_t epoch_now(void)
 static void history_tick(lv_timer_t *t)
 {
     (void)t;
-    unsigned int written = history.written, failed = history.failed;
+    unsigned int written = history.written, failed = history.failed, loaded = history.loaded;
     meshcore_history_tick(&history, history_model, uptime_ms(), epoch_now());
+    if (history.loaded != loaded) /* a channel listed by the radio: its messages are back */
+        ESP_LOGI(TAG, "history: %u channel(s) back, %u still waiting for the radio", history.loaded - loaded,
+                 (unsigned)history.pending_count);
     if (history.failed != failed)
         ESP_LOGW(TAG, "history: a conversation could not be written to %s, tried again later", store_name());
     else if (history.written != written)

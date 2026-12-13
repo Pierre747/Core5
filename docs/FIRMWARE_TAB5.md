@@ -276,6 +276,15 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.18
+
+- **Pastille de non-lus sur les trois cartes de Messages** : CANAUX et
+  ROOMS ont maintenant la même pastille rose que DM, avec le nombre de
+  messages non lus à côté de leur compteur ; elle disparaît quand tout
+  est lu.
+- Historique : le journal dit quand les messages d'un canal reviennent
+  (`history: 1 channel(s) back`), une fois le canal listé par le C6L.
+
 ## Depuis la 0.9.17
 
 - **Carte DM de Messages** : comme CANAUX et ROOMS, elle compte les

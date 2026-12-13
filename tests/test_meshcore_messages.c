@@ -230,7 +230,9 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strcmp(card_value(workspace, 1), "2") == 0 && strcmp(card_value(workspace, 0), "2") == 0 &&
           strcmp(card_value(workspace, 2), "1") == 0);
     /* 0.9.17: 2 DM conversations, their 2 unread messages in the badge. */
-    lv_obj_t *unread_badge = meshcore_workspace_unread_badge(workspace);
+    lv_obj_t *unread_badge = meshcore_workspace_unread_badge(workspace, 1);
+    CHECK(lv_obj_is_hidden(meshcore_workspace_unread_badge(workspace, 0)) &&
+          lv_obj_is_hidden(meshcore_workspace_unread_badge(workspace, 2))); /* channels and rooms all read */
     CHECK(unread_badge != NULL && !lv_obj_is_hidden(unread_badge) &&
           strcmp(lv_label_get_text(lv_obj_get_child(unread_badge, 0)), "2") == 0);
     CHECK(meshcore_workspace_card_selected(workspace) == 1);
@@ -501,11 +503,17 @@ static void test_screen(int32_t width, int32_t height)
         CHECK(meshcore_model_receive_message(&model, longest, "Bob", t, 0, meshcore_sim_clock(&sim)));
     }
     size_t kept = meshcore_model_conversation(&model, longest)->count;
+    run(5);
+    lv_obj_t *channel_badge = meshcore_workspace_unread_badge(workspace, 0);
+    CHECK(!lv_obj_is_hidden(channel_badge) && /* 0.9.18: unread channel messages too */
+          strtoul(lv_label_get_text(lv_obj_get_child(channel_badge, 0)), NULL, 10) >= 120U);
     CHECK(kept > 2U * MESHCORE_MESSAGES_PAGE);
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
     CHECK(meshcore_messages_open(messages, longest));
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.bubbles == MESHCORE_MESSAGES_PAGE &&
           snap.earlier == kept - MESHCORE_MESSAGES_PAGE && snap.earlier_button != NULL);
+    run(5);
+    CHECK(lv_obj_is_hidden(channel_badge)); /* opened: read */
     CHECK(find_text(stage, "ancien 119") && !find_text(stage, "ancien 60"));
     char label[48];
     snprintf(label, sizeof(label), "MESSAGES PLUS ANCIENS (%u)", (unsigned int)(kept - MESHCORE_MESSAGES_PAGE));

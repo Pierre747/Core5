@@ -281,8 +281,8 @@ static void check_radio(lv_obj_t *parent)
     lv_obj_t *w = meshcore_workspace_create(parent, 0);
     CHECK(w);
     lv_obj_update_layout(w);
-    meshcore_workspace_set_messages(w, 1, 2, 3, 4); /* not the Messages page: ignored */
-    CHECK(meshcore_workspace_unread_badge(w) == NULL);
+    meshcore_workspace_set_messages(w, (const int[3]){1, 2, 3}, (const int[3]){4, 5, 6}); /* not the Messages page: ignored */
+    CHECK(meshcore_workspace_unread_badge(w, 1) == NULL);
     CHECK(!find_text(w, "CHANNELS"));
     lv_obj_t *card = lv_obj_get_parent(find_text(w, "BW"));
     lv_obj_t *value = lv_obj_get_child(card, 1), *unit = lv_obj_get_child(card, 3);
@@ -329,13 +329,13 @@ static void check_radio(lv_obj_t *parent)
      * DMs in a pink badge after the DM count, hidden at 0 or unknown. */
     lv_obj_update_layout(other);
     lv_obj_t *dm = lv_obj_get_parent(find_text(other, "DM"));
-    lv_obj_t *dm_value = lv_obj_get_child(dm, 1), *badge = meshcore_workspace_unread_badge(other);
+    lv_obj_t *dm_value = lv_obj_get_child(dm, 1), *badge = meshcore_workspace_unread_badge(other, 1);
     CHECK(lv_obj_get_child_count(dm) == 3); /* name, count, number: no unit any more */
     CHECK(strcmp(lv_label_get_text(dm_value), "—") == 0 && badge != NULL && lv_obj_is_hidden(badge));
-    meshcore_workspace_set_messages(other, 2, 4, 0, 1);
+    meshcore_workspace_set_messages(other, (const int[3]){2, 4, 1}, (const int[3]){0, 0, 0});
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "CHANNELS")), 1)), "2") == 0);
     CHECK(strcmp(lv_label_get_text(dm_value), "4") == 0 && lv_obj_is_hidden(badge));
-    meshcore_workspace_set_messages(other, 2, 4, 5, 1);
+    meshcore_workspace_set_messages(other, (const int[3]){2, 4, 1}, (const int[3]){0, 5, 0});
     CHECK(!lv_obj_is_hidden(badge) && strcmp(lv_label_get_text(lv_obj_get_child(badge, 0)), "5") == 0);
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "ROOMS")), 1)), "1") == 0);
     lv_obj_update_layout(other);
@@ -353,16 +353,37 @@ static void check_radio(lv_obj_t *parent)
     CHECK(badge_box.y1 > card_box.y1 && badge_box.y2 < card_box.y2);
     CHECK(abs((badge_box.y1 + badge_box.y2) / 2 - (card_box.y1 + card_box.y2) / 2) <= 2);
     CHECK(abs(name_box.x1 - (card_box.x1 + 16)) <= 1 && name_box.x2 < value_box.x1); /* + the border */
-    meshcore_workspace_set_messages(other, 2, 4, 1500, 1);
+    meshcore_workspace_set_messages(other, (const int[3]){2, 4, 1}, (const int[3]){0, 1500, 0});
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(badge, 0)), "999") == 0);
-    meshcore_workspace_set_messages(other, 2, 4, 0, 1); /* all read: no badge */
+    meshcore_workspace_set_messages(other, (const int[3]){2, 4, 1}, (const int[3]){0, 0, 0}); /* all read: no badge */
     CHECK(lv_obj_is_hidden(badge));
+    /* 0.9.18: channels and rooms too, the same badge, inside their cards. */
+    meshcore_workspace_set_messages(other, (const int[3]){2, 4, 1}, (const int[3]){7, 0, 3});
+    lv_obj_update_layout(other);
+    for (unsigned int k = 0; k < 3; ++k) {
+        lv_obj_t *b = meshcore_workspace_unread_badge(other, k);
+        CHECK(b != NULL && lv_obj_is_hidden(b) == (k == 1));
+        if (k == 1)
+            continue;
+        CHECK(strcmp(lv_label_get_text(lv_obj_get_child(b, 0)), k == 0 ? "7" : "3") == 0);
+        lv_obj_t *c = lv_obj_get_child(lv_obj_get_parent(b), 0); /* the card, in the same clip */
+        lv_area_t cb, bb, vb;
+        lv_obj_get_coords(c, &cb);
+        lv_obj_get_coords(b, &bb);
+        lv_obj_get_coords(lv_obj_get_child(c, 1), &vb);
+        CHECK(bb.x1 > vb.x2 && bb.x2 <= cb.x2 && bb.y1 > cb.y1 && bb.y2 < cb.y2);
+    }
+    meshcore_workspace_set_messages(other, (const int[3]){2, 4, 1}, NULL); /* NULL: no badge anywhere */
+    lv_obj_update_layout(other);
+    for (unsigned int k = 0; k < 3; ++k)
+        CHECK(lv_obj_is_hidden(meshcore_workspace_unread_badge(other, k)));
     lv_obj_t *channels_card = lv_obj_get_parent(find_text(other, "CHANNELS"));
     lv_area_t cc, cv;
     lv_obj_get_coords(channels_card, &cc);
     lv_obj_get_coords(lv_obj_get_child(channels_card, 1), &cv);
     CHECK(lv_area_get_width(&cv) > 0 && abs(cv.x2 - (cc.x2 - 16)) <= 2); /* no unit: the number at the right */
-    meshcore_workspace_set_messages(other, -1, 123456, 3, -1);
+    meshcore_workspace_set_messages(other, (const int[3]){-1, 123456, -1}, (const int[3]){3, 3, 3});
+    CHECK(lv_obj_is_hidden(meshcore_workspace_unread_badge(other, 0)) && lv_obj_is_hidden(meshcore_workspace_unread_badge(other, 2))); /* "—": no badge */
     CHECK(strcmp(lv_label_get_text(dm_value), "99999") == 0);
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(find_text(other, "ROOMS")), 1)), "—") == 0);
     meshcore_workspace_snapshot_t s;

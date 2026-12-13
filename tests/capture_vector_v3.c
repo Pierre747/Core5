@@ -382,6 +382,15 @@ int main(int argc, char **argv)
     advance(now + 1200);
     save(d, argv[1], "settings-diagnostic");
     meshcore_device_set_memory_hook(NULL);
+    /* 0.9.18: an unread badge on each Messages card. */
+    for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i) {
+        meshcore_conversation_type_t t = meshcore_model_conversation(&model, i)->type;
+        if (t != MESHCORE_CONVERSATION_DIRECT)
+            meshcore_model_receive_message(&model, i, "Bob", "Nouveau", 1, meshcore_sim_clock(&sim));
+    }
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    advance(now + 1400);
+    save(d, argv[1], "messages-badges");
     lv_obj_delete(nav);
     advance(now + 2000);
     lv_deinit();

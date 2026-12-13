@@ -63,13 +63,13 @@ void meshcore_workspace_set_headless(lv_obj_t *workspace, bool headless);
 /* Home cards: frequency (MHz), spreading factor, coding rate and bandwidth
  * (kHz) of the radio configuration; NULL shows "—". Other pages ignore it. */
 void meshcore_workspace_set_radio(lv_obj_t *workspace, const meshcore_radio_config_t *radio);
-/* Messages cards: channels, direct-message conversations and known room
- * servers; a negative value shows "—". 0.9.17: the DM card also shows the
- * unread direct messages in a coloured badge beside its count (hidden at
- * 0). Other pages ignore it. */
-void meshcore_workspace_set_messages(lv_obj_t *workspace, int channels, int dms, int unread, int rooms);
-/* The unread badge of the DM card (tests); NULL on other pages. */
-lv_obj_t *meshcore_workspace_unread_badge(lv_obj_t *workspace);
+/* Messages cards: counts[] of channels, direct-message conversations and
+ * known room servers (negative: "—"), and unread[] the unread messages of
+ * each, in a pink badge beside the count (hidden at 0; 0.9.17 for the DM
+ * card, every card 0.9.18). unread may be NULL. Other pages ignore it. */
+void meshcore_workspace_set_messages(lv_obj_t *workspace, const int counts[3], const int unread[3]);
+/* The unread badge of a card (tests); NULL on other pages. */
+lv_obj_t *meshcore_workspace_unread_badge(lv_obj_t *workspace, unsigned int card);
 /* Contacts cards: clients, repeaters and room servers known (-1: "—"),
  * centred like the Messages counts. */
 void meshcore_workspace_set_contacts(lv_obj_t *workspace, int clients, int repeaters, int rooms);
