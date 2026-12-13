@@ -154,6 +154,7 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
     if (c == NULL || msg == NULL)
         return;
     char when[MESHCORE_HOME_TEXT_SIZE], tries[24] = "";
+    unsigned int try_number;
     message_time(m, msg, when);
     if (msg->status != MESHCORE_MESSAGE_RECEIVED && msg->attempts > 1)
         snprintf(tries, sizeof(tries), _(" • %u tries"), (unsigned int)msg->attempts);
@@ -168,7 +169,16 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
                      msg->hops > 1 ? "s" : "");
         break;
     case MESHCORE_MESSAGE_PENDING:
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • sending…%s"), when, tries);
+        /* 0.9.14: a DM sent again by itself after a timeout; the last try
+         * floods (the radio forgets the route first). */
+        try_number = msg->queued ? msg->attempts + 1U : msg->attempts; /* queued: the next send */
+        if (c->type == MESHCORE_CONVERSATION_DIRECT && try_number >= 2U && try_number <= MESHCORE_MODEL_DM_ATTEMPTS)
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE,
+                     try_number == MESHCORE_MODEL_DM_ATTEMPTS ? _("%s • try %u of %u, by flood…")
+                                                              : _("%s • try %u of %u…"),
+                     when, try_number, (unsigned int)MESHCORE_MODEL_DM_ATTEMPTS);
+        else
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • sending…%s"), when, tries);
         break;
     case MESHCORE_MESSAGE_DELIVERED: /* two ticks: the recipient acknowledged */
         snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • received "
@@ -194,7 +204,11 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
                      tries);
         break;
     case MESHCORE_MESSAGE_FAILED:
-        snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received%s • long press to resend"), when, tries);
+        if (msg->awaiting) /* 0.9.14: sent again when its contact is heard */
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received • goes again when %s is heard"), when,
+                     c->name);
+        else
+            snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received%s • long press to resend"), when, tries);
         break;
     }
 }

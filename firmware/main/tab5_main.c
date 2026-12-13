@@ -452,7 +452,7 @@ void app_main(void)
     /* Real data only: no simulated mesh on the Tab5. The model is filled by
      * the Unit C6L on the Grove port (tab5_mesh, started below); without it
      * the screens stay empty ("AUCUN MODULE") and nothing goes on air. */
-    static meshcore_model_t model MESHCORE_PSRAM_BSS; /* about 46 KB */
+    static meshcore_model_t model MESHCORE_PSRAM_BSS; /* about 110 KB (500 nodes, 0.9.14) */
     meshcore_model_init(&model);
     /* Wi-Fi off until the C6 answers (crossed out, not an unknown state
      * that looked like full signal); the Wi-Fi manager then takes over.

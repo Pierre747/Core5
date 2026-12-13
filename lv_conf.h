@@ -60,7 +60,7 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
 /** Size of the pool `lv_malloc()` allocates from. Needs to be at least 2kB (2048). */
-#define LV_MEM_SIZE (1024 * 1024)
+#define LV_MEM_SIZE (2U * 1024U * 1024U) /* 0.9.14: room for a 500-node mesh in the simulator; the Tab5 allocates in PSRAM */
 
 /** Place the pool at a fixed address instead of allocating it as a normal array.
  *  0: unused.

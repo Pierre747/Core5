@@ -3,6 +3,8 @@
 #include "meshcore_motion.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_home.h"
+#include "meshcore_field.h"
+#include "meshcore_keyboard.h"
 #include "meshcore_node_sheet.h"
 #include "meshcore_scanner.h"
 #include "meshcore_share.h"
@@ -12,6 +14,7 @@
 #include "meshcore_workspace.h"
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Animation timing. */
@@ -62,7 +65,9 @@ typedef struct {
     lv_obj_t *qr_button, *share; /* "MON QR" in the strip, its card on the workspace */
     lv_obj_t *scan_button, *scanner; /* "SCANNER" next to it, the viewfinder card */
     lv_obj_t *node_sheet;            /* sheet of a repeater or a sensor */
-    uint8_t row_keys[MESHCORE_MODEL_MAX_NODES][MESHCORE_MODEL_KEY_PREFIX]; /* node of each row */
+    lv_obj_t *search, *keyboard;     /* search field over the list, its keyboard (0.9.14) */
+    uint8_t row_keys[MESHCORE_CONTACTS_MAX_ROWS][MESHCORE_MODEL_KEY_PREFIX]; /* node of each row */
+    size_t matching;
     uint8_t touched[MESHCORE_MODEL_KEY_PREFIX]; /* row touched, handled outside its event */
     meshcore_contacts_open_t open_cb;
     void *open_data;
@@ -515,18 +520,6 @@ static void snr_text(int snr, char *out, size_t size)
     snprintf(out, size, "%s%d.%d dB", snr < 0 ? "-" : "", (snr < 0 ? -snr : snr) / 10, (snr < 0 ? -snr : snr) % 10);
 }
 
-/* Replies to the last discovery first (best SNR first), then by last heard. */
-static bool before(const contacts_t *s, const meshcore_node_t *a, const meshcore_node_t *b)
-{
-    const meshcore_discovered_t *da = meshcore_model_find_discovered(s->model, a->key);
-    const meshcore_discovered_t *db = meshcore_model_find_discovered(s->model, b->key);
-    if ((da != NULL) != (db != NULL))
-        return da != NULL;
-    if (da != NULL)
-        return da->snr_tenth_db > db->snr_tenth_db;
-    return (int32_t)(a->last_heard_ms - b->last_heard_ms) > 0;
-}
-
 static void close_menu(contacts_t *s);
 
 /* Touching a node: clients and rooms open their conversation, repeaters
@@ -553,7 +546,7 @@ static void row_clicked(lv_event_t *e)
 {
     contacts_t *s = lv_event_get_user_data(e);
     size_t k = (size_t)(uintptr_t)lv_obj_get_user_data(lv_event_get_current_target(e));
-    if (k >= MESHCORE_MODEL_MAX_NODES)
+    if (k >= MESHCORE_CONTACTS_MAX_ROWS)
         return;
     close_menu(s);
     memcpy(s->touched, s->row_keys[k], sizeof(s->touched));
@@ -573,7 +566,7 @@ static void row_long_pressed(lv_event_t *e)
 {
     contacts_t *s = lv_event_get_user_data(e);
     size_t k = (size_t)(uintptr_t)lv_obj_get_user_data(lv_event_get_current_target(e));
-    if (k >= MESHCORE_MODEL_MAX_NODES)
+    if (k >= MESHCORE_CONTACTS_MAX_ROWS)
         return;
     lv_indev_t *indev = lv_indev_active();
     if (indev != NULL)
@@ -589,7 +582,7 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
 {
     const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, n->key);
     int32_t height = s->compact ? 46 : 58, size = s->compact ? 30 : 38;
-    lv_obj_t *row = s->rows < MESHCORE_MODEL_MAX_NODES ? box(s->list, true) : NULL;
+    lv_obj_t *row = s->rows < MESHCORE_CONTACTS_MAX_ROWS ? box(s->list, true) : NULL;
     if (row == NULL || lv_obj_add_event_cb(row, row_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(row, row_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
         return false;
@@ -674,23 +667,81 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
     return true;
 }
 
+/* Sorting room for build_list (UI thread only, not kept between calls). */
+struct sort_entry {
+    const meshcore_node_t *node;
+    int16_t snr;    /* reply to the last discovery, INT16_MIN: none */
+    uint16_t index; /* model order: a stable sort */
+};
+static struct sort_entry sort_room[MESHCORE_MODEL_MAX_NODES];
+
+/* Replies to the last discovery first (best SNR first), then by last
+ * heard; on values read once (0.9.14: up to 500 nodes). */
+static int sort_compare(const void *pa, const void *pb)
+{
+    const struct sort_entry *a = pa, *b = pb;
+    if (a->snr != b->snr)
+        return a->snr > b->snr ? -1 : 1;
+    int32_t age = (int32_t)(a->node->last_heard_ms - b->node->last_heard_ms);
+    if (age != 0)
+        return age > 0 ? -1 : 1;
+    return a->index < b->index ? -1 : 1;
+}
+
+static char fold(char ch) { return ch >= 'A' && ch <= 'Z' ? (char)(ch - 'A' + 'a') : ch; }
+
+/* Does text contain query, ASCII letters in any case (UTF-8 kept as is)? */
+static bool contains(const char *text, const char *query)
+{
+    size_t q = strlen(query);
+    for (const char *t = text; *t != '\0'; ++t) {
+        size_t k = 0;
+        while (k < q && t[k] != '\0' && fold(t[k]) == fold(query[k]))
+            ++k;
+        if (k == q)
+            return true;
+    }
+    return q == 0;
+}
+
+/* The search: words of the name, or the start of the key in hexadecimal. */
+static bool matches(const contacts_t *s, const meshcore_node_t *n)
+{
+    const char *query = s->search ? lv_textarea_get_text(s->search) : "";
+    if (query == NULL || query[0] == '\0')
+        return true;
+    if (contains(n->name, query))
+        return true;
+    char hex[2U * MESHCORE_MODEL_KEY_PREFIX + 1U];
+    for (size_t i = 0; i < MESHCORE_MODEL_KEY_PREFIX; ++i)
+        snprintf(hex + 2U * i, 3, "%02x", n->key[i]);
+    size_t q = strlen(query);
+    if (q > sizeof(hex) - 1U)
+        return false;
+    for (size_t i = 0; i < q; ++i)
+        if (fold(query[i]) != hex[i])
+            return false;
+    return true;
+}
+
 static void build_list(contacts_t *s, bool force)
 {
     if (s->list == NULL)
         return;
-    const meshcore_node_t *order[MESHCORE_MODEL_MAX_NODES];
     size_t n = 0;
     for (size_t i = 0; s->model != NULL && i < meshcore_model_node_count(s->model); ++i) {
         const meshcore_node_t *node = meshcore_model_node(s->model, i);
-        if (s->filter >= 0 && node->type != card_types[s->filter])
+        if ((s->filter >= 0 && node->type != card_types[s->filter]) || !matches(s, node))
             continue;
-        size_t k = n++;
-        while (k > 0 && before(s, node, order[k - 1])) {
-            order[k] = order[k - 1];
-            --k;
-        }
-        order[k] = node;
+        const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, node->key);
+        sort_room[n].node = node;
+        sort_room[n].snr = d != NULL ? d->snr_tenth_db : INT16_MIN;
+        sort_room[n].index = (uint16_t)i;
+        ++n;
     }
+    qsort(sort_room, n, sizeof(sort_room[0]), sort_compare);
+    size_t shown = n < MESHCORE_CONTACTS_MAX_ROWS ? n : MESHCORE_CONTACTS_MAX_ROWS;
+    const char *query = s->search ? lv_textarea_get_text(s->search) : "";
     /* Rebuild only when what is shown changes (ages to the minute). */
     uint32_t h = 2166136261U, now = 0;
     meshcore_model_now(s->model, &now);
@@ -698,31 +749,40 @@ static void build_list(contacts_t *s, bool force)
     h = hash(h, &simulated, sizeof(simulated));
     h = hash(h, &s->filter, sizeof(s->filter));
     h = hash(h, &n, sizeof(n));
-    for (size_t k = 0; k < n; ++k) {
-        const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, order[k]->key);
-        uint32_t minutes = (now - order[k]->last_heard_ms) / 60000U;
-        h = hash(h, order[k], sizeof(*order[k]));
+    h = hash(h, query, strlen(query));
+    for (size_t k = 0; k < shown; ++k) {
+        const meshcore_node_t *node = sort_room[k].node;
+        const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, node->key);
+        uint32_t minutes = (now - node->last_heard_ms) / 60000U;
+        h = hash(h, node, sizeof(*node));
         h = hash(h, &minutes, sizeof(minutes));
         if (d != NULL)
             h = hash(h, d, sizeof(*d));
     }
+    s->matching = n;
     if (!force && h == s->signature)
         return;
     s->signature = h;
     lv_obj_clean(s->list);
     s->rows = s->in_range = 0;
-    for (size_t k = 0; k < n; ++k)
-        if (!add_row(s, order[k])) {
+    for (size_t k = 0; k < shown; ++k)
+        if (!add_row(s, sort_room[k].node)) {
             LV_LOG_ERROR("Cannot build the node list");
             break;
         }
     static const char *const kinds[3] = {N_("Clients: companions and apps • "),
                                          N_("Repeaters: relay the packets of the mesh • "),
                                          N_("Rooms: room servers • ")};
-    char note[224];
-    snprintf(note, sizeof(note), _("%s%sDiscover: 0-hop request, only nodes in direct range answer%s"),
-             n == 0 ? (s->filter >= 0 ? _("No node of this type • ") : _("No node heard • ")) : "",
-             s->filter >= 0 ? _(kinds[s->filter]) : "", simulated ? _(" • made-up data") : "");
+    char note[320], more[96] = "";
+    if (n > shown)
+        snprintf(more, sizeof(more), _("%u of %u shown: search to find the others • "), (unsigned int)shown,
+                 (unsigned int)n);
+    snprintf(note, sizeof(note), _("%s%s%sDiscover: 0-hop request, only nodes in direct range answer%s"),
+             n == 0 ? (query[0] != '\0'          ? _("No node matches this search • ")
+                       : s->filter >= 0 ? _("No node of this type • ")
+                                        : _("No node heard • "))
+                    : "",
+             more, s->filter >= 0 ? _(kinds[s->filter]) : "", simulated ? _(" • made-up data") : "");
     lv_obj_t *label = text(s->list, note, meshcore_typography_mono(), n == 0 ? 0x9D96B3 : 0x6F6585);
     if (label != NULL) {
         lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);
@@ -983,6 +1043,97 @@ static bool build_menu(contacts_t *s)
     return true;
 }
 
+/* ---- Search (0.9.14) ---------------------------------------------------------------- */
+
+static void keyboard_action(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user_data);
+
+static void show_keyboard(contacts_t *s, bool shown)
+{
+    /* Made on the first search: one keyboard less in memory until then. */
+    if (shown && s->keyboard == NULL && s->frame != NULL)
+        s->keyboard = meshcore_keyboard_create(s->frame, s->compact, keyboard_action, s);
+    if (s->keyboard == NULL || lv_obj_is_hidden(s->keyboard) != shown)
+        return;
+    meshcore_keyboard_show(s->keyboard, shown);
+    /* The keyboard takes the lower part of the screen: the titles, the
+     * buttons and the cards step aside so the results stay in sight. */
+    meshcore_workspace_set_headless(s->workspace, shown);
+    lv_keyboard_set_textarea(s->keyboard, shown ? s->search : NULL);
+    meshcore_keyboard_set_target(s->keyboard, shown ? s->search : NULL);
+    if (shown) {
+        close_menu(s);
+        meshcore_keyboard_set_layout(s->keyboard, MESHCORE_KEYBOARD_TEXT);
+        meshcore_keyboard_focus(s->search);
+    } else {
+        lv_obj_remove_state(s->search, LV_STATE_FOCUSED);
+    }
+}
+
+static void search_event(lv_event_t *e)
+{
+    contacts_t *s = lv_event_get_user_data(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_INSERT) {
+        /* Not lv_textarea_set_max_length: with it, emptying the field
+         * by lv_textarea_set_text("") sends no VALUE_CHANGED. */
+        const char *added = lv_event_get_param(e);
+        if (added != NULL && strlen(lv_textarea_get_text(s->search)) + strlen(added) >= MESHCORE_CONTACTS_QUERY_SIZE)
+            lv_textarea_set_insert_replace(s->search, "");
+    } else if (code == LV_EVENT_CLICKED)
+        show_keyboard(s, true);
+    else if (code == LV_EVENT_VALUE_CHANGED)
+        build_list(s, false); /* the query is part of the signature */
+    else if (code == LV_EVENT_READY)
+        show_keyboard(s, false);
+}
+
+static void keyboard_action(lv_obj_t *keyboard, meshcore_keyboard_action_t action, void *user_data)
+{
+    (void)keyboard;
+    (void)action; /* hide or enter: the list already follows the text */
+    show_keyboard(user_data, false);
+}
+
+static void list_pressed(lv_event_t *e) { show_keyboard(lv_event_get_user_data(e), false); }
+
+static bool build_search(contacts_t *s)
+{
+    bool c = s->compact;
+    lv_obj_t *bar = box(s->frame, false);
+    s->search = bar ? lv_textarea_create(bar) : NULL;
+    if (s->search == NULL)
+        return false;
+    lv_obj_set_size(bar, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_hor(bar, c ? 6 : 20, 0);
+    lv_obj_set_style_pad_ver(bar, c ? 4 : 8, 0);
+    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(bar, 1, 0);
+    lv_obj_set_style_border_color(bar, lv_color_hex(0x251D33), 0);
+    lv_textarea_set_one_line(s->search, true);
+    lv_textarea_set_placeholder_text(s->search, _("Search by name or key…"));
+    lv_obj_set_size(s->search, lv_pct(100), c ? 32 : 44);
+    lv_obj_set_scroll_on_focus(s->search, false);
+    lv_obj_set_style_text_font(s->search, meshcore_typography_navigation(c ? 320 : 1280), 0);
+    lv_obj_set_style_text_color(s->search, lv_color_hex(0xF0E8FF), 0);
+    lv_obj_set_style_text_color(s->search, lv_color_hex(0x7F7598), LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_set_style_bg_color(s->search, lv_color_hex(0x120D1C), 0);
+    lv_obj_set_style_bg_opa(s->search, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(s->search, lv_color_hex(0x514269), 0);
+    lv_obj_set_style_border_color(s->search, lv_color_hex(0xB58CF0), LV_STATE_FOCUSED);
+    lv_obj_set_style_border_width(s->search, 1, 0);
+    lv_obj_set_style_radius(s->search, 10, 0);
+    lv_obj_set_style_pad_hor(s->search, c ? 6 : 14, 0);
+    lv_obj_set_style_pad_ver(s->search, c ? 5 : 9, 0);
+    meshcore_ui_text_cursor(s->search);
+    if (!meshcore_field_setup(s->search, false))
+        return false;
+    static const lv_event_code_t codes[] = {LV_EVENT_INSERT, LV_EVENT_CLICKED, LV_EVENT_VALUE_CHANGED, LV_EVENT_READY};
+    for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); ++i)
+        if (lv_obj_add_event_cb(s->search, search_event, codes[i], s) == NULL)
+            return false;
+    return true;
+}
+
 static void workspace_deleted(lv_event_t *e)
 {
     if (lv_event_get_target(e) != lv_event_get_current_target(e))
@@ -1114,8 +1265,11 @@ lv_obj_t *meshcore_contacts_create(lv_obj_t *workspace)
         lv_obj_set_clickable(card, true);
     }
 
+    if (!build_search(s))
+        goto fail;
     s->list = box(s->frame, false);
-    if (s->list == NULL || !meshcore_ui_scroller(s->list) || !build_menu(s))
+    if (s->list == NULL || !meshcore_ui_scroller(s->list) || !build_menu(s) ||
+        lv_obj_add_event_cb(s->list, list_pressed, LV_EVENT_PRESSED, s) == NULL)
         goto fail;
     lv_obj_set_width(s->list, lv_pct(100));
     lv_obj_set_flex_grow(s->list, 1);
@@ -1210,6 +1364,7 @@ void meshcore_contacts_dismiss(lv_obj_t *contacts)
     contacts_t *s = state(contacts);
     if (s != NULL) {
         close_menu(s);
+        show_keyboard(s, false);
         meshcore_share_hide(s->share);
         meshcore_scanner_close(s->scanner);
         meshcore_node_sheet_close(s->node_sheet);
@@ -1223,6 +1378,9 @@ bool meshcore_contacts_snapshot(lv_obj_t *contacts, meshcore_contacts_snapshot_t
         return false;
     memset(out, 0, sizeof(*out));
     out->rows = s->rows;
+    out->matching = s->matching;
+    out->keyboard = s->keyboard != NULL && !lv_obj_is_hidden(s->keyboard);
+    out->search = s->search;
     out->in_range = s->in_range;
     out->advert_menu = s->menu_open;
     out->animating = animating(s);

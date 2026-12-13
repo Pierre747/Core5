@@ -17,7 +17,12 @@
 #define MESHCORE_MODEL_NAME_SIZE 33U       /* 32 bytes of UTF-8 + NUL */
 #define MESHCORE_MODEL_PRESET_SIZE 24U
 #define MESHCORE_MODEL_KEY_PREFIX 6U       /* Public-key prefix used as identity */
-#define MESHCORE_MODEL_MAX_NODES 32U
+/* 0.9.14: as many nodes as the C6L keeps contacts (MeshCore companion
+ * firmware: up to 500), about 110 bytes each (PSRAM on the Tab5). */
+#define MESHCORE_MODEL_MAX_NODES 500U
+#define MESHCORE_MODEL_PATH_BYTES 32U /* route to a contact kept (MeshCore allows 64) */
+#define MESHCORE_MODEL_DM_ATTEMPTS 3U /* sends of a DM before it waits for its contact; the last one floods */
+#define MESHCORE_MODEL_TRACE_HOPS 16U /* hops of a trace-route, there and back */
 #define MESHCORE_MODEL_MAX_EVENTS 16U
 #define MESHCORE_MODEL_MAX_LISTENERS 4U
 /* Messages. MeshCore carries at most 160 bytes of text (MAX_TEXT_LEN,
@@ -90,6 +95,13 @@ typedef struct {
     /* MeshCore favourite (contact flags bit 0): kept by the radio when its
      * contacts are full, and by CORE5's clean-up of inactive contacts. */
     bool favourite;
+    /* Route the radio keeps to it (0.9.14, contact out_path): path_hops
+     * repeaters of path_hash_size bytes; has_path false: unknown (the radio
+     * floods), path_hops 0: in direct range. */
+    bool has_path;
+    uint8_t path_hash_size; /* 1..3 */
+    uint8_t path_hops;
+    uint8_t path[MESHCORE_MODEL_PATH_BYTES];
 } meshcore_node_t;
 
 typedef enum {
@@ -166,6 +178,7 @@ typedef struct {
     uint8_t hops;
     bool queued;      /* outgoing: not yet taken by the provider */
     uint8_t attempts; /* outgoing: sends so far, resends included */
+    bool awaiting;    /* DM not received after MESHCORE_MODEL_DM_ATTEMPTS sends: sent again when its contact is heard */
     char sender[MESHCORE_MODEL_NAME_SIZE]; /* received in a channel or room */
     char text[MESHCORE_MODEL_TEXT_SIZE];
     /* Outgoing channel message: relays heard (meshcore_model_relay_tracking). */
@@ -213,6 +226,27 @@ typedef struct {
  * direct radio range only; flood is relayed by repeaters across the mesh and
  * costs more airtime. */
 typedef enum { MESHCORE_ADVERT_ZERO_HOP, MESHCORE_ADVERT_FLOOD } meshcore_advert_scope_t;
+
+/* Trace-route (0.9.14, CMD_SEND_TRACE_PATH): the packet goes along the
+ * route to the node and back; each repeater adds the SNR it heard it with.
+ * hops[i] is the i-th node passed (its key prefix, hash_size bytes) and
+ * snr_quarter_db[i] what it heard; snr_quarter_db[hops] is this radio's. */
+typedef struct {
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX]; /* node traced */
+    uint32_t received_ms;
+    uint8_t hash_size; /* 1, 2 or 4 */
+    uint8_t hops;
+    uint8_t hashes[MESHCORE_MODEL_TRACE_HOPS][4];
+    int8_t snr_quarter_db[MESHCORE_MODEL_TRACE_HOPS + 1];
+} meshcore_trace_t;
+
+typedef enum {
+    MESHCORE_TRACE_FAIL_NONE,
+    MESHCORE_TRACE_FAIL_NO_ANSWER, /* sent, not back in time */
+    MESHCORE_TRACE_FAIL_NO_ROUTE,  /* the radio knows no route to it yet (it floods) */
+    MESHCORE_TRACE_FAIL_DIRECT,    /* a client or room in direct range: no repeater to trace */
+    MESHCORE_TRACE_FAIL_NO_RADIO
+} meshcore_trace_failure_t;
 
 /* Why the last status / telemetry request failed (0.6.12). */
 typedef enum {
@@ -334,6 +368,11 @@ struct meshcore_model {
     meshcore_node_status_t status;          /* last answer */
     bool has_status;
     meshcore_status_failure_t status_failure; /* why the last request failed */
+    meshcore_action_state_t trace_state;    /* trace-route asked from a node sheet (0.9.14) */
+    uint8_t trace_key[MESHCORE_MODEL_KEY_PREFIX];
+    meshcore_trace_t trace;                 /* last answer */
+    bool has_trace;
+    meshcore_trace_failure_t trace_failure;
     meshcore_action_state_t login_state;   /* login to a room */
     uint8_t login_key[MESHCORE_MODEL_KEY_PREFIX];
     char login_password[MESHCORE_MODEL_PASSWORD_SIZE];
@@ -557,6 +596,31 @@ meshcore_action_state_t meshcore_model_status_state(const meshcore_model_t *mode
  * NULL means MESHCORE_STATUS_FAIL_NO_ANSWER). */
 bool meshcore_model_status_failed(meshcore_model_t *model, meshcore_status_failure_t reason);
 meshcore_status_failure_t meshcore_model_status_failure(const meshcore_model_t *model);
+/* Trace-route to a node of the radio's contacts (0.9.14), from its sheet.
+ * Refused while one is queued or running. */
+bool meshcore_model_request_trace(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+bool meshcore_model_take_trace(meshcore_model_t *model, uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+/* The hops a trace to node goes through (0.9.14): the route to it, the node
+ * if it is a repeater (only repeaters pass a trace on), and the way back;
+ * *hash_size 1 or 2 bytes per hop (a 3-byte route is cut to 2: they are key
+ * prefixes either way). Returns the count, 0 with *failure set if none. */
+size_t meshcore_model_trace_plan(const meshcore_node_t *node, uint8_t hashes[MESHCORE_MODEL_TRACE_HOPS][2],
+                                 uint8_t *hash_size, meshcore_trace_failure_t *failure);
+/* Provider: the answer (NULL: failed for that reason). */
+bool meshcore_model_trace_result(meshcore_model_t *model, const meshcore_trace_t *trace,
+                                 meshcore_trace_failure_t reason, uint32_t now_ms);
+meshcore_action_state_t meshcore_model_trace_state(const meshcore_model_t *model);
+meshcore_trace_failure_t meshcore_model_trace_failure(const meshcore_model_t *model);
+/* Last trace of that node, NULL if none. */
+const meshcore_trace_t *meshcore_model_node_trace(const meshcore_model_t *model,
+                                                  const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+/* Provider: the route the radio keeps to a known node changed (0.9.14);
+ * only the route fields of route are read. */
+bool meshcore_model_set_node_route(meshcore_model_t *model, const meshcore_node_t *route);
+/* Provider: this contact was just heard (advert, 0.9.14): its DMs that were
+ * not received after every attempt are sent again, once. */
+void meshcore_model_contact_heard(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                  uint32_t now_ms);
 /* Last answer of that node, NULL if none. */
 const meshcore_node_status_t *meshcore_model_node_status(const meshcore_model_t *model,
                                                          const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
@@ -617,12 +681,16 @@ bool meshcore_model_take_outgoing(meshcore_model_t *model, uint32_t *id);
 /* Provider side, after take_outgoing. Allowed steps:
  *   PENDING -> SENT (transmitted) or FAILED, in any conversation;
  *   PENDING or SENT -> DELIVERED or FAILED, in a DM only (ack or timeout).
+ * 0.9.14: a DM that fails before its MESHCORE_MODEL_DM_ATTEMPTS-th send is
+ * queued again at once (no event); after the last, it is FAILED and
+ * awaiting: meshcore_model_contact_heard sends it again.
  * MeshCore has no read receipt, so nothing goes past DELIVERED. Records
  * MESHCORE_EVENT_MESSAGE_SENT on the final success (SENT outside DMs,
  * DELIVERED in a DM) or MESHCORE_EVENT_MESSAGE_FAILED. */
 bool meshcore_model_message_result(meshcore_model_t *model, uint32_t id, meshcore_message_status_t status,
                                    uint32_t now_ms);
-/* User side: a FAILED outgoing message becomes pending and queued again.
+/* User side: a FAILED outgoing message becomes pending and queued again,
+ * with a full set of attempts (0.9.14).
  * MeshCore cannot edit or recall a message, so this is the only action. */
 bool meshcore_model_resend_message(meshcore_model_t *model, uint32_t id, uint32_t now_ms);
 /* Removes one message from its conversation (local history only: what the

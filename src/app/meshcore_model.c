@@ -1070,7 +1070,16 @@ bool meshcore_model_message_result(meshcore_model_t *m, uint32_t id, meshcore_me
                    (status == MESHCORE_MESSAGE_FAILED && (pending || waiting_ack));
     if (!allowed)
         return false;
+    /* 0.9.14: a DM not received is tried again by itself, the last time
+     * after the radio forgets its route (flood, see the companion). */
+    if (direct && status == MESHCORE_MESSAGE_FAILED && msg->attempts < MESHCORE_MODEL_DM_ATTEMPTS) {
+        msg->status = MESHCORE_MESSAGE_PENDING; /* written then: its time stays */
+        msg->queued = true;
+        notify(m);
+        return true;
+    }
     msg->status = status;
+    msg->awaiting = direct && status == MESHCORE_MESSAGE_FAILED;
     /* A DM transmitted but not yet acknowledged is not an outcome yet. */
     if (!(direct && status == MESHCORE_MESSAGE_SENT))
         record(m, status == MESHCORE_MESSAGE_FAILED ? MESHCORE_EVENT_MESSAGE_FAILED : MESHCORE_EVENT_MESSAGE_SENT,
@@ -1090,9 +1099,51 @@ bool meshcore_model_resend_message(meshcore_model_t *m, uint32_t id, uint32_t no
     msg->queued = true;
     msg->time_ms = now_ms;
     msg->unrelayed = false;
+    msg->awaiting = false;
+    msg->attempts = 0; /* a full set of tries again */
     m->conversations[index].activity = ++m->activity_counter;
     notify(m);
     return true;
+}
+
+bool meshcore_model_set_node_route(meshcore_model_t *m, const meshcore_node_t *route)
+{
+    size_t i = writable(m) && route != NULL ? node_index(m, route->key) : MESHCORE_MODEL_MAX_NODES;
+    if (i == MESHCORE_MODEL_MAX_NODES || route->path_hash_size > 3U ||
+        (size_t)route->path_hash_size * route->path_hops > MESHCORE_MODEL_PATH_BYTES)
+        return false;
+    meshcore_node_t *n = &m->nodes[i];
+    n->has_path = route->has_path;
+    n->path_hash_size = route->path_hash_size;
+    n->path_hops = route->path_hops;
+    memcpy(n->path, route->path, sizeof(n->path));
+    notify(m);
+    return true;
+}
+
+void meshcore_model_contact_heard(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX], uint32_t now_ms)
+{
+    (void)now_ms; /* the messages keep the time they were written */
+    if (!writable(m) || key == NULL)
+        return;
+    bool changed = false;
+    for (size_t i = 0; i < m->conversation_count; ++i) {
+        meshcore_conversation_t *c = &m->conversations[i];
+        if (c->type != MESHCORE_CONVERSATION_DIRECT || memcmp(c->key, key, MESHCORE_MODEL_KEY_PREFIX) != 0)
+            continue;
+        for (size_t k = 0; k < c->count; ++k) {
+            meshcore_message_t *msg = slot(c, k);
+            if (msg->status != MESHCORE_MESSAGE_FAILED || !msg->awaiting)
+                continue;
+            msg->status = MESHCORE_MESSAGE_PENDING; /* written then: its time stays */
+            msg->queued = true;
+            msg->awaiting = false;
+            msg->attempts = 0;
+            changed = true;
+        }
+    }
+    if (changed)
+        notify(m);
 }
 
 bool meshcore_model_delete_message(meshcore_model_t *m, uint32_t id)
@@ -1660,6 +1711,97 @@ const meshcore_node_status_t *meshcore_model_node_status(const meshcore_model_t 
 {
     return m && key && m->has_status && memcmp(m->status.key, key, MESHCORE_MODEL_KEY_PREFIX) == 0 ? &m->status
                                                                                                    : NULL;
+}
+
+/* ---- Trace-route (0.9.14) ------------------------------------------------------------------ */
+
+bool meshcore_model_request_trace(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    const meshcore_node_t *n = key ? meshcore_model_find_node(m, key) : NULL;
+    if (!writable(m) || busy(m->trace_state) || n == NULL || n->pending)
+        return false;
+    memcpy(m->trace_key, key, sizeof(m->trace_key));
+    m->trace_state = MESHCORE_ACTION_QUEUED;
+    m->trace_failure = MESHCORE_TRACE_FAIL_NONE;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_take_trace(meshcore_model_t *m, uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    if (!writable(m) || m->trace_state != MESHCORE_ACTION_QUEUED)
+        return false;
+    m->trace_state = MESHCORE_ACTION_RUNNING;
+    if (key != NULL)
+        memcpy(key, m->trace_key, MESHCORE_MODEL_KEY_PREFIX);
+    notify(m);
+    return true;
+}
+
+size_t meshcore_model_trace_plan(const meshcore_node_t *n, uint8_t hashes[MESHCORE_MODEL_TRACE_HOPS][2],
+                                 uint8_t *hash_size, meshcore_trace_failure_t *failure)
+{
+    meshcore_trace_failure_t why = MESHCORE_TRACE_FAIL_NONE;
+    size_t count = 0;
+    unsigned int size = n != NULL && n->path_hash_size >= 2U ? 2U : 1U;
+    bool repeater = n != NULL && n->type == MESHCORE_NODE_REPEATER;
+    unsigned int hops = n != NULL ? n->path_hops : 0U;
+    if (n == NULL || !n->has_path || n->path_hash_size == 0 || (size_t)n->path_hash_size * hops > MESHCORE_MODEL_PATH_BYTES)
+        why = MESHCORE_TRACE_FAIL_NO_ROUTE;
+    else if (hops == 0 && !repeater)
+        why = MESHCORE_TRACE_FAIL_DIRECT;
+    else if (hops + (repeater ? 1U + hops : hops - 1U) > MESHCORE_MODEL_TRACE_HOPS)
+        why = MESHCORE_TRACE_FAIL_NO_ROUTE; /* longer than a trace carries here */
+    if (why == MESHCORE_TRACE_FAIL_NONE) {
+        /* There: r1..rk (and the node); back: rk-1..r1 (rk..r1 after a repeater). */
+        for (unsigned int i = 0; i < hops; ++i)
+            memcpy(hashes[count++], n->path + (size_t)i * n->path_hash_size, size);
+        if (repeater)
+            memcpy(hashes[count++], n->key, size);
+        for (unsigned int i = repeater ? hops : hops - 1U; i > 0; --i)
+            memcpy(hashes[count++], n->path + (size_t)(i - 1U) * n->path_hash_size, size);
+    }
+    if (hash_size != NULL)
+        *hash_size = (uint8_t)size;
+    if (failure != NULL)
+        *failure = why;
+    return count;
+}
+
+bool meshcore_model_trace_result(meshcore_model_t *m, const meshcore_trace_t *trace, meshcore_trace_failure_t reason,
+                                 uint32_t now_ms)
+{
+    if (!writable(m) || !busy(m->trace_state))
+        return false;
+    if (trace != NULL) {
+        m->trace = *trace;
+        if (m->trace.hops > MESHCORE_MODEL_TRACE_HOPS)
+            m->trace.hops = MESHCORE_MODEL_TRACE_HOPS;
+        memcpy(m->trace.key, m->trace_key, sizeof(m->trace.key));
+        m->trace.received_ms = now_ms;
+        m->has_trace = true;
+    }
+    m->trace_state = trace != NULL ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    m->trace_failure = trace != NULL ? MESHCORE_TRACE_FAIL_NONE
+                       : reason == MESHCORE_TRACE_FAIL_NONE ? MESHCORE_TRACE_FAIL_NO_ANSWER
+                                                            : reason;
+    notify(m);
+    return true;
+}
+
+meshcore_action_state_t meshcore_model_trace_state(const meshcore_model_t *m)
+{
+    return m ? m->trace_state : MESHCORE_ACTION_IDLE;
+}
+
+meshcore_trace_failure_t meshcore_model_trace_failure(const meshcore_model_t *m)
+{
+    return m ? m->trace_failure : MESHCORE_TRACE_FAIL_NONE;
+}
+
+const meshcore_trace_t *meshcore_model_node_trace(const meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    return m && key && m->has_trace && memcmp(m->trace.key, key, MESHCORE_MODEL_KEY_PREFIX) == 0 ? &m->trace : NULL;
 }
 
 bool meshcore_model_request_login(meshcore_model_t *m, size_t conversation, const char *password)

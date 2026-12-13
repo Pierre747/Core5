@@ -33,7 +33,7 @@
 #define MESHCORE_COMPANION_KEEPALIVE_MS 5000U  /* unplugged C6L noticed within 7 s */
 #define MESHCORE_COMPANION_DISCOVERY_MS 8000U /* repeaters answer after a random delay */
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
-#define MESHCORE_COMPANION_MAX_KEYS 64U     /* full keys kept for removals */
+#define MESHCORE_COMPANION_MAX_KEYS 512U    /* full keys kept for removals (0.9.14: a contact each) */
 #define MESHCORE_COMPANION_MAX_ACKS 8U
 #define MESHCORE_COMPANION_MAX_LOGINS 8U         /* nodes logged in this session */
 #define MESHCORE_COMPANION_REQ_MIN_MS 4000U      /* wait at least, whatever the radio estimates */
@@ -104,6 +104,9 @@ typedef struct {
     meshcore_radio_config_t radio_request;
     meshcore_advert_location_t location_request; /* LATLON sent, policy next */
     bool favourite_on;              /* mark being set (record asked first) */
+    uint32_t reset_message_id;      /* DM whose route is reset before its last send (0.9.14) */
+    uint32_t trace_tag, trace_deadline_ms; /* trace-route on air (0.9.14), 0: none */
+    bool trace_waiting;
     uint8_t purge_keys[MESHCORE_MODEL_MAX_NODES][MESHCORE_MODEL_KEY_PREFIX];
     size_t purge_count, purge_next;
     bool purge_failed;

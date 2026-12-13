@@ -25,8 +25,8 @@ static const profile_t profiles[MESHCORE_SIM_SCENARIO_COUNT] = {
     [MESHCORE_SIM_NORMAL] = {6, 12, 20000, 60000, 45000, 120000, -92, 12, 55, 30, 0, false, true, false,
                              MESHCORE_LINK_CONNECTED},
     [MESHCORE_SIM_EMPTY] = {0, 0, 0, 0, 0, 0, -92, 12, 55, 30, 0, false, true, false, MESHCORE_LINK_CONNECTED},
-    [MESHCORE_SIM_BUSY] = {32, 48, 2000, 6000, 5000, 15000, -95, 15, 40, 50, 0, false, true, false,
-                           MESHCORE_LINK_CONNECTED},
+    [MESHCORE_SIM_BUSY] = {MESHCORE_MODEL_MAX_NODES, MESHCORE_MODEL_MAX_NODES + 16U, 2000, 6000, 5000, 15000, -95, 15,
+                           40, 50, 0, false, true, false, MESHCORE_LINK_CONNECTED}, /* full: 500 nodes (0.9.14) */
     [MESHCORE_SIM_DEGRADED] = {6, 12, 20000, 60000, 30000, 90000, -120, 5, -100, 50, 30, false, true, false,
                                MESHCORE_LINK_CONNECTED},
     [MESHCORE_SIM_DISCONNECTED] = {6, 12, 20000, 60000, 45000, 120000, -92, 12, 55, 30, 0, false, true, false,
@@ -130,6 +130,22 @@ static void make_node(meshcore_sim_t *s, uint16_t identity, uint32_t heard_ms, m
         n->latitude_e6 = 45000000L + (int32_t)(h % 40000U) - 20000;
         n->longitude_e6 = 5000000L + (int32_t)((h >> 12) % 60000U) - 30000;
     }
+    /* Routes (0.9.14), 2 bytes per hop (every key starts with C0): direct,
+     * through Relais Crête, through Relais Vallée then Crête, or unknown. */
+    static const uint16_t via[3][2] = {{0, 0}, {0, 0}, {5, 0}};
+    unsigned int route = identity % 4U;
+    if (route < 3U && identity != STRANGER) {
+        n->has_path = true;
+        n->path_hash_size = 2;
+        n->path_hops = (uint8_t)route;
+        for (unsigned int i = 0; i < route; ++i) {
+            uint8_t k[MESHCORE_MODEL_KEY_PREFIX];
+            identity_key(s, via[route][i], k);
+            memcpy(n->path + 2U * i, k, 2);
+        }
+        if ((route >= 1U && identity == via[route][0]) || (route == 2U && identity == via[route][1]))
+            n->path_hops = 0; /* not through itself: in direct range */
+    }
     if (n->type == MESHCORE_NODE_CHAT || n->type == MESHCORE_NODE_SENSOR) {
         n->has_battery = true;
         n->battery_percent = (uint8_t)(20U + (h >> 24) % 81U);
@@ -155,6 +171,7 @@ static void hear(meshcore_sim_t *s, uint16_t identity, uint32_t heard_ms)
     const meshcore_node_t *known = meshcore_model_find_node(s->model, node.key);
     node.pending = (known == NULL || known->pending) && !meshcore_model_autoadd_allows(s->model, node.type, 0);
     meshcore_model_heard_node(s->model, &node);
+    meshcore_model_contact_heard(s->model, node.key, heard_ms); /* its DMs waiting go again */
 }
 
 static const uint8_t *random_key(meshcore_sim_t *s)
@@ -357,6 +374,10 @@ static void take_actions(meshcore_sim_t *s)
         s->status_pending = true;
         s->status_due_ms = s->clock_ms + MESHCORE_SIM_STATUS_MS;
     }
+    if (!s->trace_pending && meshcore_model_take_trace(s->model, s->trace_key)) {
+        s->trace_pending = true;
+        s->trace_due_ms = s->clock_ms + MESHCORE_SIM_TRACE_MS;
+    }
     if (!s->login_pending && meshcore_model_take_login(s->model, NULL, NULL)) {
         s->login_pending = true;
         s->login_due_ms = s->clock_ms + MESHCORE_SIM_LOGIN_MS;
@@ -468,6 +489,24 @@ static void process_actions(meshcore_sim_t *s)
             st.noise_floor_dbm = -118;
         }
         meshcore_model_status_result(s->model, connected(s) ? &st : NULL, s->clock_ms);
+    }
+    if (s->trace_pending && due(s->clock_ms, s->trace_due_ms)) {
+        s->trace_pending = false;
+        uint8_t hashes[MESHCORE_MODEL_TRACE_HOPS][2], size = 1;
+        meshcore_trace_failure_t why = MESHCORE_TRACE_FAIL_NO_ROUTE;
+        size_t hops =
+            meshcore_model_trace_plan(meshcore_model_find_node(s->model, s->trace_key), hashes, &size, &why);
+        meshcore_trace_t t;
+        memset(&t, 0, sizeof(t));
+        t.hash_size = size;
+        t.hops = (uint8_t)hops;
+        for (size_t i = 0; i < hops; ++i) {
+            memcpy(t.hashes[i], hashes[i], size);
+            t.snr_quarter_db[i] = (int8_t)spread(s, 24, 16); /* about 6 dB, fictional */
+        }
+        t.snr_quarter_db[hops] = (int8_t)spread(s, 20, 16);
+        meshcore_model_trace_result(s->model, connected(s) && hops > 0 ? &t : NULL,
+                                    connected(s) ? why : MESHCORE_TRACE_FAIL_NO_RADIO, s->clock_ms);
     }
     if (s->login_pending && due(s->clock_ms, s->login_due_ms)) {
         s->login_pending = false;
@@ -597,10 +636,14 @@ static void update_device(meshcore_sim_t *s)
 static void seed_own(meshcore_sim_t *s, size_t conversation, const char *text, uint32_t age,
                      meshcore_message_status_t result)
 {
-    uint32_t id;
-    if (meshcore_model_send_message(s->model, conversation, text, s->clock_ms - age, &id) &&
-        meshcore_model_take_outgoing(s->model, &id))
-        meshcore_model_message_result(s->model, id, result, s->clock_ms - age);
+    uint32_t id, taken;
+    if (!meshcore_model_send_message(s->model, conversation, text, s->clock_ms - age, &id))
+        return;
+    /* A DM not received is tried again by itself (0.9.14): to the end. */
+    while (meshcore_model_take_outgoing(s->model, &taken) && taken == id &&
+           meshcore_model_message_result(s->model, id, result, s->clock_ms - age) &&
+           meshcore_model_find_message(s->model, id, NULL)->status == MESHCORE_MESSAGE_PENDING) {
+    }
 }
 
 static void seed_received(meshcore_sim_t *s, size_t conversation, const char *sender, const char *text, int hops,

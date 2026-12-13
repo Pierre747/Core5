@@ -24,6 +24,7 @@
 #define CMD_SET_RADIO_PARAMS 11
 #define CMD_SET_RADIO_TX_POWER 12
 #define CMD_SET_ADVERT_LATLON 14
+#define CMD_RESET_PATH 13
 #define CMD_REMOVE_CONTACT 15
 #define CMD_DEVICE_QUERY 22
 #define CMD_GET_CONTACT_BY_KEY 30
@@ -31,6 +32,7 @@
 #define CMD_SEND_LOGIN 26
 #define CMD_SEND_STATUS_REQ 27
 #define CMD_SET_CHANNEL 32
+#define CMD_SEND_TRACE_PATH 36
 #define CMD_SET_OTHER_PARAMS 38
 #define CMD_SEND_TELEMETRY_REQ 39
 #define CMD_SEND_CONTROL_DATA 55
@@ -65,6 +67,7 @@
 #define PUSH_LOGIN_FAIL 0x86
 #define PUSH_STATUS_RESPONSE 0x87
 #define PUSH_LOG_RX_DATA 0x88
+#define PUSH_TRACE_DATA 0x89
 #define PUSH_NEW_ADVERT 0x8A
 #define PUSH_TELEMETRY_RESPONSE 0x8B
 #define PUSH_CONTROL_DATA 0x8E
@@ -116,7 +119,10 @@ enum {
     KIND_FAV_WRITE,  /* CMD_ADD_UPDATE_CONTACT, the record as read, flag changed */
     KIND_STATS,      /* CMD_GET_STATS, radio */
     KIND_LOGIN,  /* CMD_SEND_LOGIN: RESP_SENT, then PUSH_LOGIN_SUCCESS / FAIL */
-    KIND_REQUEST /* CMD_SEND_STATUS_REQ / TELEMETRY_REQ: RESP_SENT, then the answer push */
+    KIND_REQUEST, /* CMD_SEND_STATUS_REQ / TELEMETRY_REQ: RESP_SENT, then the answer push */
+    KIND_RESET_PATH, /* CMD_RESET_PATH before a DM's last send (0.9.14), then KIND_MESSAGE */
+    KIND_TRACE_READ, /* CMD_GET_CONTACT_BY_KEY: the route as the radio has it now, then KIND_TRACE */
+    KIND_TRACE       /* CMD_SEND_TRACE_PATH: RESP_SENT, then PUSH_CODE_TRACE_DATA */
 };
 
 /* Stages of a request to a node (c->req.stage). */
@@ -423,6 +429,10 @@ static void next_step(meshcore_companion_t *c)
     }
 }
 
+static bool send_message(meshcore_companion_t *c, uint32_t id);
+static void send_trace(meshcore_companion_t *c, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+static void trace_frame(meshcore_companion_t *c, const uint8_t *f, size_t n);
+
 /* The link is gone (no answer, or lost): actions in flight fail. */
 static void lose(meshcore_companion_t *c, const char *why)
 {
@@ -451,11 +461,16 @@ static void lose(meshcore_companion_t *c, const char *why)
     case KIND_FAV_READ:
     case KIND_FAV_WRITE: meshcore_model_favourite_result(m, false); break;
     case KIND_STATS: meshcore_model_radio_stats_result(m, NULL); break;
+    case KIND_RESET_PATH: meshcore_model_message_result(m, c->message_id, MESHCORE_MESSAGE_FAILED, c->now_ms); break;
     default: break;
     }
     if (c->discovery_running || kind == KIND_DISCOVERY) {
         c->discovery_running = false;
         meshcore_model_end_discovery(m, false, c->now_ms);
+    }
+    if (kind == KIND_TRACE_READ || kind == KIND_TRACE || c->trace_waiting) {
+        c->trace_waiting = false;
+        meshcore_model_trace_result(m, NULL, MESHCORE_TRACE_FAIL_NO_RADIO, c->now_ms);
     }
     if (c->req.stage != REQ_NONE)
         req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_RADIO);
@@ -490,6 +505,25 @@ static uint32_t heard_ms(const meshcore_companion_t *c, uint32_t epoch)
 }
 
 /* RESP_CODE_CONTACT and PUSH_CODE_NEW_ADVERT share this layout. */
+/* Route of a contact record (0.9.14): out_path_len 0xFF unknown (flood);
+ * else the low six bits count the hops, the top two give the bytes per hop
+ * minus one. */
+static void contact_route(const uint8_t *f, meshcore_node_t *node)
+{
+    uint8_t path_len = f[1 + PUB_KEY + 2];
+    node->has_path = false;
+    node->path_hash_size = node->path_hops = 0;
+    if (path_len == 0xFFU)
+        return;
+    uint8_t size = (uint8_t)((path_len >> 6) + 1U), hops = (uint8_t)(path_len & 0x3FU);
+    if (size > 3U || (size_t)size * hops > MESHCORE_MODEL_PATH_BYTES)
+        return; /* longer than kept: as unknown */
+    node->has_path = true;
+    node->path_hash_size = size;
+    node->path_hops = hops;
+    memcpy(node->path, f + 1 + PUB_KEY + 3, (size_t)size * hops);
+}
+
 static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
 {
     if (n < CONTACT_FRAME)
@@ -507,6 +541,7 @@ static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     int32_t lat = (int32_t)le32(f + i), lon = (int32_t)le32(f + i + 4);
     i += 8;
     uint32_t lastmod = le32(f + i);
+    contact_route(f, &node);
     node.type = node_type(type);
     node.favourite = (flags & 0x01U) != 0; /* MeshCore's favourite bit */
     node.last_heard_ms = f[0] == PUSH_NEW_ADVERT ? c->now_ms : heard_ms(c, lastmod);
@@ -666,6 +701,7 @@ static void advert_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     if (n >= 1U + PUB_KEY)
         remember_key(c, f + 1);
     meshcore_model_heard_node(c->model, &node);
+    meshcore_model_contact_heard(c->model, node.key, c->now_ms); /* DMs waiting for it go again */
 }
 
 static void confirmed_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
@@ -1121,6 +1157,32 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
     case KIND_FAV_WRITE:
         meshcore_model_favourite_result(m, ok);
         break;
+    case KIND_RESET_PATH: /* the route forgotten or not: the message goes now */
+        if (!send_message(c, c->message_id))
+            meshcore_model_message_result(m, c->message_id, MESHCORE_MESSAGE_FAILED, c->now_ms);
+        break;
+    case KIND_TRACE_READ:
+        if (code == RESP_CONTACT && n >= CONTACT_FRAME) { /* the fresh route into the model */
+            meshcore_node_t route;
+            memset(&route, 0, sizeof(route));
+            memcpy(route.key, f + 1, MESHCORE_MODEL_KEY_PREFIX);
+            contact_route(f, &route);
+            meshcore_model_set_node_route(m, &route);
+        }
+        send_trace(c, m->trace_key);
+        break;
+    case KIND_TRACE:
+        if (code == RESP_SENT && n >= 10) {
+            uint32_t timeout = le32(f + 6);
+            if (timeout > 60000U)
+                timeout = 60000U;
+            c->trace_waiting = true;
+            c->trace_deadline_ms = c->now_ms + timeout + MESHCORE_COMPANION_ACK_MARGIN_MS;
+        } else {
+            logf_(c, "MeshCore: trace-route refused by the radio (code %u)", (unsigned)code);
+            meshcore_model_trace_result(m, NULL, MESHCORE_TRACE_FAIL_NO_ANSWER, c->now_ms);
+        }
+        break;
     case KIND_STATS:
         if (code == RESP_STATS && n >= 14 && f[1] == STATS_TYPE_RADIO) {
             meshcore_radio_stats_t st = {
@@ -1192,6 +1254,9 @@ static void frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         return;
     case PUSH_ADVERT:
         advert_frame(c, f, n);
+        return;
+    case PUSH_TRACE_DATA:
+        trace_frame(c, f, n);
         return;
     case PUSH_MSG_WAITING:
         c->sync_wanted = true;
@@ -1359,14 +1424,95 @@ static bool send_message(meshcore_companion_t *c, uint32_t id)
     return send(c, f, n, KIND_MESSAGE);
 }
 
+/* ---- Trace-route (0.9.14) ------------------------------------------------------------------ */
+
+/* CMD_SEND_TRACE_PATH along meshcore_model_trace_plan(). */
+static void send_trace(meshcore_companion_t *c, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    meshcore_model_t *m = c->model;
+    uint8_t hashes[MESHCORE_MODEL_TRACE_HOPS][2], size = 1;
+    meshcore_trace_failure_t why = MESHCORE_TRACE_FAIL_NO_ROUTE;
+    size_t hops = meshcore_model_trace_plan(meshcore_model_find_node(m, key), hashes, &size, &why);
+    if (hops == 0) {
+        meshcore_model_trace_result(m, NULL, why, c->now_ms);
+        return;
+    }
+    uint8_t f[10U + MESHCORE_MODEL_TRACE_HOPS * 2U];
+    size_t len = 10;
+    f[0] = CMD_SEND_TRACE_PATH;
+    c->trace_tag = random32(c);
+    put32(f + 1, c->trace_tag);
+    put32(f + 5, 0); /* auth: none */
+    f[9] = size == 2U ? 1U : 0U; /* bytes per hop: 1 << flags */
+    for (size_t i = 0; i < hops; ++i, len += size)
+        memcpy(f + len, hashes[i], size);
+    logf_(c, "MeshCore: trace-route to %02X%02X%02X, %u hops", key[0], key[1], key[2], (unsigned)hops);
+    if (!send(c, f, len, KIND_TRACE))
+        meshcore_model_trace_result(m, NULL, MESHCORE_TRACE_FAIL_NO_RADIO, c->now_ms);
+}
+
+/* PUSH_CODE_TRACE_DATA: reserved, path_len, flags, tag, auth, the hops'
+ * hashes, the SNR each hop heard (x4), then this radio's SNR (x4). */
+static void trace_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
+{
+    if (!c->trace_waiting || n < 13)
+        return;
+    uint8_t path_len = f[2], shift = f[3] & 0x03U;
+    if (le32(f + 4) != c->trace_tag || shift > 2U)
+        return; /* someone else's trace */
+    size_t hops = (size_t)path_len >> shift;
+    if (n < 12U + path_len + hops + 1U || hops > MESHCORE_MODEL_TRACE_HOPS || (path_len & ((1U << shift) - 1U)) != 0)
+        return;
+    meshcore_trace_t t;
+    memset(&t, 0, sizeof(t));
+    t.hash_size = (uint8_t)(1U << shift);
+    t.hops = (uint8_t)hops;
+    for (size_t i = 0; i < hops; ++i) {
+        memcpy(t.hashes[i], f + 12 + i * t.hash_size, t.hash_size);
+        t.snr_quarter_db[i] = (int8_t)f[12 + path_len + i];
+    }
+    t.snr_quarter_db[hops] = (int8_t)f[12 + path_len + hops];
+    c->trace_waiting = false;
+    meshcore_model_trace_result(c->model, &t, MESHCORE_TRACE_FAIL_NONE, c->now_ms);
+}
+
 /* At most one command per call, only when none is in flight. */
 static void take_action(meshcore_companion_t *c)
 {
     meshcore_model_t *m = c->model;
     uint32_t id;
     if (meshcore_model_take_outgoing(m, &id)) {
+        /* 0.9.14: the last try of a DM goes without the stored route (it may
+         * be stale): the radio forgets it and floods, as the MeshCore app. */
+        size_t conv = 0;
+        const meshcore_message_t *msg = meshcore_model_find_message(m, id, &conv);
+        const meshcore_conversation_t *cv = meshcore_model_conversation(m, conv);
+        const uint8_t *key = cv != NULL && cv->type == MESHCORE_CONVERSATION_DIRECT ? full_key(c, cv->key) : NULL;
+        if (msg != NULL && key != NULL && msg->attempts == MESHCORE_MODEL_DM_ATTEMPTS) {
+            uint8_t f[1U + PUB_KEY];
+            f[0] = CMD_RESET_PATH;
+            memcpy(f + 1, key, PUB_KEY);
+            c->message_id = id;
+            if (send(c, f, sizeof(f), KIND_RESET_PATH))
+                return;
+        }
         if (!send_message(c, id))
             meshcore_model_message_result(m, id, MESHCORE_MESSAGE_FAILED, c->now_ms);
+        return;
+    }
+    uint8_t trace_key[MESHCORE_MODEL_KEY_PREFIX];
+    if (!c->trace_waiting && meshcore_model_take_trace(m, trace_key)) {
+        /* The route as the radio has it now (it changes as messages come
+         * and go); without the full key, the one read at start. */
+        const uint8_t *key = full_key(c, trace_key);
+        if (key != NULL) {
+            uint8_t f[1U + PUB_KEY];
+            f[0] = CMD_GET_CONTACT_BY_KEY;
+            memcpy(f + 1, key, PUB_KEY);
+            if (send(c, f, sizeof(f), KIND_TRACE_READ))
+                return;
+        }
+        send_trace(c, trace_key);
         return;
     }
     if (c->sync_wanted) {
@@ -1625,6 +1771,8 @@ static void refuse_actions(meshcore_companion_t *c)
         meshcore_model_status_failed(m, MESHCORE_STATUS_FAIL_NO_RADIO);
     if (meshcore_model_take_login(m, NULL, NULL))
         meshcore_model_login_result(m, false);
+    if (meshcore_model_take_trace(m, NULL))
+        meshcore_model_trace_result(m, NULL, MESHCORE_TRACE_FAIL_NO_RADIO, c->now_ms);
     /* The auto-add setting stays queued: it is sent once the radio is back. */
 }
 
@@ -1667,6 +1815,10 @@ void meshcore_companion_tick(meshcore_companion_t *c, uint32_t now_ms)
     if (c->discovery_running && due(now_ms, c->discovery_end_ms)) {
         c->discovery_running = false;
         meshcore_model_end_discovery(c->model, true, now_ms);
+    }
+    if (c->trace_waiting && due(now_ms, c->trace_deadline_ms)) { /* not back in time */
+        c->trace_waiting = false;
+        meshcore_model_trace_result(c->model, NULL, MESHCORE_TRACE_FAIL_NO_ANSWER, now_ms);
     }
     if (c->pending == 0)
         take_action(c);

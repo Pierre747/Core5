@@ -1,4 +1,5 @@
 #include "tab5_mesh.h"
+#include "app/meshcore_attr.h"
 #include "app/meshcore_companion.h"
 #include "driver/uart.h"
 #include "esp_check.h"
@@ -15,7 +16,7 @@ static const char *TAG = "c6l";
 #define RX_BUFFER 4096
 #define TICK_MS 20
 
-static meshcore_companion_t companion;
+static meshcore_companion_t companion MESHCORE_PSRAM_BSS; /* about 21 KB (512 keys, 0.9.14) */
 static bool swapped;              /* RX on the white wire */
 static bool wiring_known;         /* the C6L answered on this wiring: keep it */
 static unsigned int silent_seen;  /* silent start-ups already handled */

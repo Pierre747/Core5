@@ -62,6 +62,19 @@ static lv_obj_t *find_shown(lv_obj_t *root, const char *text)
     return NULL;
 }
 
+/* Label containing part. */
+static lv_obj_t *find_part(lv_obj_t *root, const char *part)
+{
+    if (lv_obj_check_type(root, &lv_label_class) && strstr(lv_label_get_text(root), part) != NULL)
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_part(lv_obj_get_child(root, (int32_t)i), part);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
 static lv_obj_t *button_of(lv_obj_t *root, const char *label)
 {
     lv_obj_t *l = find_text(root, label);
@@ -194,7 +207,7 @@ static void test_screen(int32_t width, int32_t height)
     /* Progress inside the button: 90 % at 3 s, here 450 ms in. */
     CHECK(snap.progress[0] >= 120 && snap.progress[0] <= 150 && !snap.progress_failed[0] && snap.progress[1] == 0);
     CHECK(lv_obj_get_child_count(discover) == 1U); /* the word only (hidden in compact): no figure */
-    CHECK(find_text(lv_obj_get_child(lv_obj_get_child(contacts, 1), 0), "À PORTÉE")); /* first row */
+    CHECK(find_text(lv_obj_get_child(lv_obj_get_child(contacts, 2), 0), "À PORTÉE")); /* first row (strip, search, list) */
     CHECK(find_shown(contacts, "Découverte en cours… 1 réponse"));
     /* Always usable: a tap during the discovery starts it over. */
     lv_obj_send_event(discover, LV_EVENT_CLICKED, NULL);
@@ -354,6 +367,21 @@ static void test_screen(int32_t width, int32_t height)
     lv_obj_send_event(ns.favourite, LV_EVENT_CLICKED, NULL);
     run(100);
     CHECK(!meshcore_model_find_node(&model, ns.key)->favourite);
+    /* 0.9.14: its route, then a trace-route (a repeater in direct range:
+     * itself and back). */
+    CHECK(strstr(ns.facts, "\nRoute : directe") != NULL && ns.route[0] == '\0');
+    CHECK(!lv_obj_is_hidden(ns.trace) && find_shown(snap.node_sheet, width < 640 ? "TRACE" : "TRACE-ROUTE"));
+    check_inside(ns.trace, workspace);
+    lv_obj_send_event(ns.trace, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.tracing && lv_obj_has_state(ns.trace, LV_STATE_DISABLED));
+    CHECK(strcmp(ns.status, "Trace-route envoyé, en attente de son retour…") == 0);
+    run(MESHCORE_SIM_TRACE_MS + 50U);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.tracing && ns.status[0] == '\0');
+    CHECK(strncmp(ns.route, "Trace-route : 1 saut aller-retour\n1. Relais Crête (C000) l’a entendu à ",
+                  strlen("Trace-route : 1 saut aller-retour\n1. Relais Crête (C000) l’a entendu à ")) == 0);
+    CHECK(strstr(ns.route, "\nRevenu ici à ") != NULL);
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
     lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
     /* A sensor: its measures. */
@@ -510,6 +538,33 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.animating); /* a failure does not flash */
     CHECK(snap.progress[0] == 0 && snap.progress[1] == 0 && !snap.progress_failed[0]);
 
+    /* 0.9.14: the search, by name in any case or by the start of the key. */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.search != NULL && !snap.keyboard);
+    size_t everyone = snap.rows;
+    lv_obj_send_event(snap.search, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.keyboard);
+    lv_textarea_set_text(snap.search, "relais");
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows > 0 && snap.rows < everyone &&
+          snap.matching == snap.rows);
+    CHECK(find_shown(contacts, "Relais Crête") && !find_shown(contacts, "Portable Alpha"));
+    lv_textarea_set_text(snap.search, "C005"); /* Relais Vallée's key */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == 1 && find_shown(contacts, "Relais Vallée"));
+    lv_textarea_set_text(snap.search, "zzz");
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == 0 &&
+          find_part(contacts, "Aucun nœud ne correspond à cette recherche • "));
+    meshcore_contacts_dismiss(contacts); /* leaving the tab: the keyboard goes */
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && !snap.keyboard);
+    lv_textarea_set_text(snap.search, "");
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == everyone);
+    char longer[MESHCORE_CONTACTS_QUERY_SIZE + 8];
+    memset(longer, 'a', sizeof(longer) - 1U);
+    longer[sizeof(longer) - 1U] = '\0';
+    lv_textarea_add_text(snap.search, longer); /* 32 bytes at most */
+    CHECK(strlen(lv_textarea_get_text(snap.search)) == 0);
+    lv_textarea_add_text(snap.search, "Relais");
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows < everyone);
+    lv_textarea_set_text(snap.search, "");
+
     /* A long discovery: the bar is full at 7 s and waits for the end. */
     static meshcore_model_t slow;
     meshcore_model_init(&slow);
@@ -530,6 +585,19 @@ static void test_screen(int32_t width, int32_t height)
     run(600);
     CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.progress[0] == 0);
     CHECK(meshcore_navigation_bind_model(nav, &model));
+
+    /* 0.9.14: a busy mesh, 500 nodes: the first 40 rows, the search finds the rest. */
+    CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_BUSY, 5));
+    CHECK(meshcore_navigation_bind_model(nav, &model));
+    run(50);
+    CHECK(meshcore_model_node_count(&model) == MESHCORE_MODEL_MAX_NODES);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows == MESHCORE_CONTACTS_MAX_ROWS &&
+          snap.matching == MESHCORE_MODEL_MAX_NODES);
+    CHECK(find_part(contacts, "40 sur 500 affichés : cherche pour trouver les autres • "));
+    lv_textarea_set_text(snap.search, "Relais Crête 4");
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.rows > 0 && snap.rows < MESHCORE_CONTACTS_MAX_ROWS);
+    CHECK(find_shown(contacts, "Relais Crête 49"));
+    lv_textarea_set_text(snap.search, "");
 
     /* Unbinding disables the buttons; everything goes with the navigation. */
     CHECK(meshcore_navigation_bind_model(nav, NULL));

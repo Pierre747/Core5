@@ -12,6 +12,9 @@
  * sheet waits, shows a failure in place, and keeps the last answer.
  * A node the radio does not keep (auto-add off for its type) gets
  * AJOUTER AUX CONTACTS (0.8.2); a contact gets the favourite mark.
+ * 0.9.14: the route the radio keeps to the node among the facts, and
+ * TRACE-ROUTE (CMD_SEND_TRACE_PATH): each repeater on the way there and
+ * back, by name when the model knows it, with the SNR it heard.
  *
  * UI thread only. The model is borrowed: bind NULL before it goes away. */
 #include "lvgl/lvgl.h"
@@ -36,9 +39,14 @@ typedef struct {
     bool add_contact; /* the favourite button is AJOUTER AUX CONTACTS (node not kept by the radio) */
     bool adding;      /* that request awaits the radio */
     char status[160]; /* the line under the facts, error or not */
+    lv_obj_t *trace;  /* TRACE-ROUTE, for tests */
+    bool tracing;     /* trace-route sent, answer awaited */
+    char route[512];  /* last trace of this node, "" before one */
 } meshcore_node_sheet_snapshot_t;
 bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_t *output);
 
+/* Text of a trace-route, lines separated by '\n' ("" for NULL). */
+void meshcore_node_trace_text(const meshcore_model_t *model, const meshcore_trace_t *trace, char *output, size_t size);
 /* Text of an answer, lines separated by '\n' (also used by tests). */
 void meshcore_node_status_text(const meshcore_node_status_t *status, char *output, size_t size);
 #endif

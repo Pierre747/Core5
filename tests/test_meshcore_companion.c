@@ -21,6 +21,8 @@ typedef struct {
     int32_t lat, lon;
     uint32_t lastmod;
     uint8_t flags; /* bit 0: favourite */
+    bool path_set; /* route known (else out_path_len 0xFF) */
+    uint8_t path_len, path[8];
 } contact_t;
 
 typedef struct {
@@ -48,6 +50,7 @@ typedef struct {
     int32_t advert_lat, advert_lon; /* CMD_SET_ADVERT_LATLON */
     uint8_t loc_policy;         /* byte 3 of CMD_SET_OTHER_PARAMS */
     bool old_firmware;          /* refuses the protocol 8+ commands */
+    int8_t trace_snr;           /* SNR x4 each hop of a trace reports */
     uint8_t written[148];       /* last ADD_UPDATE_CONTACT record */
 } radio_t;
 
@@ -117,7 +120,9 @@ static size_t contact_bytes(uint8_t code, const contact_t *c, uint8_t *f)
     i += 32;
     f[i++] = c->type;
     f[i++] = c->flags;
-    f[i++] = 0xFF; /* out path length */
+    f[i++] = c->path_set ? c->path_len : 0xFF; /* out path length */
+    if (c->path_set)
+        memcpy(f + i, c->path, sizeof(c->path));
     i += 64;
     memcpy(f + i, c->name, strlen(c->name));
     i += 32;
@@ -410,6 +415,37 @@ static void handle(const uint8_t *f, size_t n)
         reply(push, m);
         return;
     }
+    case 13: /* RESET_PATH */
+        CHECK(n == 33);
+        ok();
+        return;
+    case 36: { /* SEND_TRACE_PATH */
+        CHECK(n >= 11);
+        uint8_t shift = f[9] & 3U;
+        size_t len = n - 10, hops = len >> shift;
+        o[0] = 6;
+        o[1] = 0;
+        memcpy(o + 2, f + 1, 4);
+        put32(o + 6, 3000);
+        reply(o, 10);
+        if (radio.node_silent)
+            return;
+        uint8_t push[120];
+        size_t m = 0;
+        push[m++] = 0x89;
+        push[m++] = 0;
+        push[m++] = (uint8_t)len;
+        push[m++] = f[9];
+        memcpy(push + m, f + 1, 8); /* tag, auth */
+        m += 8;
+        memcpy(push + m, f + 10, len);
+        m += len;
+        for (size_t k = 0; k < hops; ++k)
+            push[m++] = (uint8_t)(radio.trace_snr + (int8_t)k);
+        push[m++] = (uint8_t)(int8_t)-10; /* -2.5 dB back here */
+        reply(push, m);
+        return;
+    }
     case 2: /* SEND_TXT_MSG */
         o[0] = 6;
         o[1] = 0;
@@ -651,8 +687,28 @@ static void test_actions(void)
     CHECK(meshcore_model_send_message(&model, dm, "Allô", clock_ms, &id));
     run(50, 0);
     CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_SENT);
+    /* 0.9.14: sent again by itself; the last time after the radio forgot
+     * the route (CMD_RESET_PATH: flood). */
+    const meshcore_message_t *allo = meshcore_model_find_message(&model, id, NULL);
+    unsigned int sends = radio.commands[2], resets = radio.commands[13];
     run(4000 + MESHCORE_COMPANION_ACK_MARGIN_MS + 100, 0);
-    CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
+    CHECK(allo->status == MESHCORE_MESSAGE_SENT && allo->attempts == 2 && radio.commands[2] == sends + 1);
+    CHECK(radio.commands[13] == resets && radio.last_cmd[2] == 1);
+    run(4000 + MESHCORE_COMPANION_ACK_MARGIN_MS + 100, 0);
+    CHECK(allo->status == MESHCORE_MESSAGE_SENT && allo->attempts == 3 && radio.commands[2] == sends + 2);
+    CHECK(radio.commands[13] == resets + 1 && radio.last_cmd[0] == 2 && radio.last_cmd[2] == 2);
+    run(4000 + MESHCORE_COMPANION_ACK_MARGIN_MS + 100, 0);
+    CHECK(allo->status == MESHCORE_MESSAGE_FAILED && allo->awaiting && radio.commands[2] == sends + 2);
+    /* Bob's advert: the message goes again (a full set of tries). */
+    uint8_t advert[1 + 32] = {0x80};
+    memcpy(advert + 1, radio.contacts[1].key, 32);
+    reply(advert, sizeof(advert));
+    run(50, 0);
+    CHECK(allo->status == MESHCORE_MESSAGE_SENT && allo->attempts == 1 && !allo->awaiting);
+    put32(conf + 1, 0x55667788U);
+    reply(conf, sizeof(conf));
+    run(20, 0);
+    CHECK(allo->status == MESHCORE_MESSAGE_DELIVERED);
 
     /* Channel message: one tick. */
     size_t local = channel_conversation(1);
@@ -829,6 +885,77 @@ static void test_clean_text(void)
 
 /* 0.6.12: status of a repeater, telemetry of a sensor, room login: a guest
  * login first (repeaters answer only clients in their access list). */
+/* 0.9.14: routes from the contacts, trace-route. */
+static void test_trace(void)
+{
+    setup_radio();
+    radio.contacts[0].path_set = true; /* the relay: direct */
+    radio.contacts[0].path_len = 0;
+    radio.contacts[1].path_set = true; /* Bob: through the relay, 2 bytes a hop */
+    radio.contacts[1].path_len = 0x41;
+    radio.contacts[1].path[0] = 0x10;
+    radio.contacts[1].path[1] = 0x11;
+    radio.trace_snr = 22;
+    start(0);
+    const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
+    const meshcore_node_t *bob = meshcore_model_find_node(&model, radio.contacts[1].key);
+    const meshcore_node_t *room = meshcore_model_find_node(&model, radio.contacts[2].key);
+    CHECK(relay && relay->has_path && relay->path_hops == 0 && relay->path_hash_size == 1);
+    CHECK(bob && bob->has_path && bob->path_hops == 1 && bob->path_hash_size == 2 && bob->path[0] == 0x10 &&
+          bob->path[1] == 0x11);
+    CHECK(room && !room->has_path);
+
+    /* Bob, a client: there through the relay; the route is read again first. */
+    unsigned int reads = radio.commands[30];
+    CHECK(meshcore_model_request_trace(&model, bob->key));
+    CHECK(!meshcore_model_request_trace(&model, relay->key)); /* one at a time */
+    run(100, 0);
+    CHECK(radio.commands[30] == reads + 1 && radio.commands[36] == 1);
+    CHECK(radio.last_len == 12 && radio.last_cmd[9] == 1 && radio.last_cmd[10] == 0x10 && radio.last_cmd[11] == 0x11);
+    CHECK(meshcore_model_trace_state(&model) == MESHCORE_ACTION_IDLE);
+    const meshcore_trace_t *t = meshcore_model_node_trace(&model, bob->key);
+    CHECK(t && t->hops == 1 && t->hash_size == 2 && t->hashes[0][0] == 0x10 && t->hashes[0][1] == 0x11);
+    CHECK(t->snr_quarter_db[0] == 22 && t->snr_quarter_db[1] == -10);
+    CHECK(meshcore_model_node_trace(&model, relay->key) == NULL);
+
+    /* The relay, a repeater in direct range: itself and back. */
+    CHECK(meshcore_model_request_trace(&model, relay->key));
+    run(100, 0);
+    CHECK(radio.commands[36] == 2 && radio.last_len == 11 && radio.last_cmd[9] == 0 && radio.last_cmd[10] == 0x10);
+    t = meshcore_model_node_trace(&model, relay->key);
+    CHECK(t && t->hops == 1 && t->hash_size == 1 && t->hashes[0][0] == 0x10);
+
+    /* The room: no route known, nothing sent. */
+    CHECK(meshcore_model_request_trace(&model, room->key));
+    run(100, 0);
+    CHECK(radio.commands[36] == 2 && meshcore_model_trace_state(&model) == MESHCORE_ACTION_FAILED &&
+          meshcore_model_trace_failure(&model) == MESHCORE_TRACE_FAIL_NO_ROUTE);
+
+    /* Not back: failure after the radio's estimate plus margin. */
+    radio.node_silent = true;
+    CHECK(meshcore_model_request_trace(&model, relay->key));
+    run(1000, 0);
+    CHECK(meshcore_model_trace_state(&model) == MESHCORE_ACTION_RUNNING);
+    run(2000 + MESHCORE_COMPANION_ACK_MARGIN_MS + 100, 0);
+    CHECK(meshcore_model_trace_state(&model) == MESHCORE_ACTION_FAILED &&
+          meshcore_model_trace_failure(&model) == MESHCORE_TRACE_FAIL_NO_ANSWER);
+    /* Someone else's trace (another tag) is ignored. */
+    radio.node_silent = false;
+    uint8_t foreign[16] = {0x89, 0, 1, 0, 0xEE, 0xEE, 0xEE, 0xEE, 0, 0, 0, 0, 0x10, 5, 5, 0};
+    reply(foreign, 15);
+    run(50, 0);
+    CHECK(meshcore_model_trace_state(&model) == MESHCORE_ACTION_FAILED);
+    /* Route changed in the radio: the trace reads it first. */
+    radio.contacts[1].path_len = 0x42; /* two hops now */
+    radio.contacts[1].path[2] = 0x70;
+    radio.contacts[1].path[3] = 0x71;
+    CHECK(meshcore_model_request_trace(&model, bob->key));
+    run(100, 0);
+    CHECK(bob->path_hops == 2 && radio.last_len == 10 + 2 * 3);
+    t = meshcore_model_node_trace(&model, bob->key);
+    CHECK(t && t->hops == 3 && t->hashes[2][0] == 0x10 && t->snr_quarter_db[2] == 24);
+}
+
 static void test_node_requests(void)
 {
     setup_radio();
@@ -1020,6 +1147,7 @@ int main(void)
     test_startup(7);
     test_actions();
     test_node_requests();
+    test_trace();
     test_stage2();
     test_no_radio();
     test_lost_after_ready();

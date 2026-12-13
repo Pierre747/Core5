@@ -20,11 +20,17 @@
  *   first. A node found by Discover is shown by type and key until its
  *   advert names it; a node auto-add left out reads NON AJOUTÉ.
  *
+ * - 0.9.14: a search field over the list (name or key, any case); the list
+ *   shows MESHCORE_CONTACTS_MAX_ROWS rows at most, the search finds the rest.
+ *
  * UI thread only. The model is borrowed: bind NULL before it goes away.
  * meshcore_contacts_update() only reads the model (a model listener may call
  * it); requests are written on user actions. */
 #include "lvgl/lvgl.h"
 #include "app/meshcore_model.h"
+
+#define MESHCORE_CONTACTS_MAX_ROWS 40U /* about 1.5 KB of LVGL memory a row */
+#define MESHCORE_CONTACTS_QUERY_SIZE 33U
 
 /* Returns the handle (child of the workspace body) or NULL on failure.
  * Everything is deleted with the workspace. */
@@ -43,6 +49,9 @@ bool meshcore_contacts_show_node(lv_obj_t *contacts, const uint8_t key[MESHCORE_
 
 typedef struct {
     size_t rows;            /* nodes listed */
+    size_t matching;        /* nodes of the card and the search (rows: the first MAX_ROWS) */
+    bool keyboard;          /* search keyboard shown */
+    lv_obj_t *search;       /* search field, for tests */
     size_t in_range;        /* ... of which replied to the last discovery */
     bool advert_menu;       /* zero-hop / flood menu shown */
     bool animating;         /* a button animation is running */

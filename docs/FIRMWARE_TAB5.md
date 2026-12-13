@@ -276,6 +276,35 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.14 (réseau)
+
+- **500 nœuds gardés** au lieu de 32, comme la liste de contacts du
+  firmware compagnon MeshCore ; modèle (environ 110 Ko) et lien radio
+  (environ 21 Ko) en PSRAM. La liste des Contacts affiche les 40 premiers
+  (réponses à la dernière découverte, puis les plus récents) et dit combien
+  il en reste.
+- **Recherche dans les Contacts** : un champ au-dessus de la liste filtre
+  par nom (majuscules indifférentes) ou par début de clé en hexadécimal
+  (« C005 »), avec la carte choisie (clients, répéteurs, rooms). Pendant
+  la frappe, titres, boutons et cartes s'effacent pour laisser les
+  résultats au-dessus du clavier.
+- **Messages directs plus fiables** : un message direct sans accusé repart
+  tout seul, jusqu'à 3 envois ; avant le dernier, la radio oublie la route
+  qu'elle avait (CMD_RESET_PATH) et l'envoie en flood, comme l'application
+  MeshCore. Toujours rien : il attend son destinataire et repart quand son
+  annonce est entendue. L'appui long « Renvoyer » reste possible à tout
+  moment et redonne trois essais.
+- **Trace-route** (fiche d'un nœud, bouton TRACE-ROUTE) : la route que la
+  radio garde vers le nœud (directe, n sauts, inconnue) est lue à nouveau,
+  puis un paquet de trace (CMD_SEND_TRACE_PATH) suit cette route aller et
+  retour ; chaque répéteur ajoute le SNR auquel il l'a reçu. La fiche
+  affiche chaque saut par son nom quand un seul nœud connu porte ce début
+  de clé, sinon en hexadécimal. Seuls les répéteurs relaient une trace :
+  un client à portée directe n'a rien à tracer.
+- Simulateur : routes fictives et trace-route ; le scénario « Réseau
+  chargé » remplit les 500 places. La mémoire LVGL du simulateur passe à
+  2 Mo (la Tab5 alloue en PSRAM).
+
 ## Depuis la 0.9.13
 
 - **microSD retirée en marche** (journal 0.9.12 : Options › Stockage et

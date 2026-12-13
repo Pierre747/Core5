@@ -176,13 +176,26 @@ static void test_status_texts(void)
     CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1));
     meshcore_messages_status_text(&model, dm, last_of(dm), out);
     CHECK(strcmp(out, "14:30 • envoyé " LV_SYMBOL_OK) == 0); /* transmitted, ack awaited */
+    /* 0.9.14: tried again by itself, the last time by flood, then it waits
+     * for its contact; a long press still sends it at once. */
     CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_FAILED, 1));
     meshcore_messages_status_text(&model, dm, last_of(dm), out);
-    CHECK(strcmp(out, "14:30 • non reçu • appui long pour renvoyer") == 0);
+    CHECK(strcmp(out, "14:30 • essai 2 sur 3…") == 0);
+    CHECK(meshcore_model_take_outgoing(&model, &id) && meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_FAILED, 1));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strcmp(out, "14:30 • essai 3 sur 3, en flood…") == 0);
+    CHECK(meshcore_model_take_outgoing(&model, &id) && meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_SENT, 1));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strcmp(out, "14:30 • envoyé " LV_SYMBOL_OK " • 3 essais") == 0);
+    CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_FAILED, 1));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strcmp(out, "14:30 • non reçu • repart quand Alpha sera entendu") == 0);
     CHECK(meshcore_model_resend_message(&model, id, 600000) && meshcore_model_take_outgoing(&model, &id));
+    meshcore_messages_status_text(&model, dm, last_of(dm), out);
+    CHECK(strcmp(out, "14:30 • envoi…") == 0);
     CHECK(meshcore_model_message_result(&model, id, MESHCORE_MESSAGE_DELIVERED, 1));
     meshcore_messages_status_text(&model, dm, last_of(dm), out);
-    CHECK(strcmp(out, "14:30 • reçu " LV_SYMBOL_OK LV_SYMBOL_OK " • 2 essais") == 0);
+    CHECK(strcmp(out, "14:30 • reçu " LV_SYMBOL_OK LV_SYMBOL_OK) == 0);
     /* Without a device clock: an age. */
     d.has_clock = false;
     CHECK(meshcore_model_set_device(&model, &d) && meshcore_model_set_time(&model, 600000 + 5U * 60000U));
@@ -409,7 +422,8 @@ static void test_screen(int32_t width, int32_t height)
     lv_obj_send_event(send, LV_EVENT_CLICKED, NULL);
     id = last_of(alpha)->id;
     CHECK(lv_obj_has_state(send, LV_STATE_DISABLED)); /* input cleared */
-    run(MESHCORE_SIM_ACK_MS + 100U);
+    for (unsigned int k = 0; k < MESHCORE_MODEL_DM_ATTEMPTS; ++k) /* tried again by itself (0.9.14) */
+        run(MESHCORE_SIM_ACK_MS + 100U);
     CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_FAILED);
     lv_obj_t *bubble = find_bubble(stage, id);
     CHECK(bubble != NULL);
@@ -430,9 +444,9 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.menu);
     CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_PENDING && last_of(alpha)->id == id);
     run(MESHCORE_SIM_ACK_MS + 100U);
-    CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_DELIVERED && last_of(alpha)->attempts == 2);
+    CHECK(last_of(alpha)->status == MESHCORE_MESSAGE_DELIVERED && last_of(alpha)->attempts == 1);
     meshcore_messages_status_text(&model, alpha, last_of(alpha), status);
-    CHECK(find_text(stage, status) && strstr(status, "2 essais"));
+    CHECK(find_text(stage, status) && strstr(status, "reçu") && !strstr(status, "essais")); /* a new set of tries */
     /* 0.6.9: delivered, its menu has Supprimer only; two touches delete it. */
     bubble = find_bubble(stage, id);
     CHECK(bubble != NULL);

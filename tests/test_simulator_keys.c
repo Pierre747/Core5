@@ -56,7 +56,8 @@ int main(void)
             alpha = i;
     uint32_t id = 0;
     CHECK(alpha != SIZE_MAX && meshcore_model_send_message(&model, alpha, "Test F2", 0, &id));
-    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    for (unsigned int k = 0; k < MESHCORE_MODEL_DM_ATTEMPTS; ++k) /* tried again by itself (0.9.14) */
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
     CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
 
     /* F3: a demo code, only while the scanner is shown, fed from the loop. */

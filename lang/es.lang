@@ -7,17 +7,32 @@
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
 
+msgid "\n%u. %s heard it at %s"
+msgstr "\n%u. %s lo oyó a %s"
+
 msgid "\nAdvertised battery %u %%"
 msgstr "\nBatería anunciada %u %%"
 
 msgid "\nAdvertised position %s"
 msgstr "\nPosición anunciada %s"
 
+msgid "\nBack here at %s"
+msgstr "\nDe vuelta aquí a %s"
+
 msgid "\nHeard %s"
 msgstr "\nOído %s"
 
 msgid "\nNot in the radio contacts: forgotten on restart"
 msgstr "\nNo está en los contactos de la radio: se olvida al reiniciar"
+
+msgid "\nRoute unknown: messages flood"
+msgstr "\nRuta desconocida: mensajes por flood"
+
+msgid "\nRoute: %u hop%s"
+msgstr "\nRuta: %u salto%s"
+
+msgid "\nRoute: direct"
+msgstr "\nRuta: directa"
 
 msgid "\nSignal %d dBm • SNR %s%d%c%d dB"
 msgstr "\nSeñal %d dBm • SNR %s%d%c%d dB"
@@ -196,6 +211,9 @@ msgstr "%s • clave %02x%02x%02x%02x%02x%02x…"
 msgid "%s • no relay heard%s • long press to resend"
 msgstr "%s • ningún relé oído%s • pulsación larga para reenviar"
 
+msgid "%s • not received • goes again when %s is heard"
+msgstr "%s • no recibido • se reenvía cuando se oiga a %s"
+
 msgid "%s • not received%s • long press to resend"
 msgstr "%s • no recibido%s • pulsación larga para reenviar"
 
@@ -208,8 +226,14 @@ msgstr "%s • recibido %s"
 msgid "%s • sending…%s"
 msgstr "%s • enviando…%s"
 
-msgid "%s%sDiscover: 0-hop request, only nodes in direct range answer%s"
-msgstr "%s%sDescubrir: solicitud a 0 saltos, solo responden los nodos al alcance directo%s"
+msgid "%s • try %u of %u, by flood…"
+msgstr "%s • intento %u de %u, por flood…"
+
+msgid "%s • try %u of %u…"
+msgstr "%s • intento %u de %u…"
+
+msgid "%s%s%sDiscover: 0-hop request, only nodes in direct range answer%s"
+msgstr "%s%s%sDescubrir: solicitud a 0 saltos, solo responden los nodos al alcance directo%s"
 
 msgid "%s: %s"
 msgstr "%s: %s"
@@ -258,6 +282,9 @@ msgstr "%u nodo%s al alcance directo"
 
 msgid "%u node%s in direct range • %s"
 msgstr "%u nodo%s al alcance directo • %s"
+
+msgid "%u of %u shown: search to find the others • "
+msgstr "%u de %u mostrados: busca para encontrar los demás • "
 
 msgid "+ MIN"
 msgstr "+ MIN"
@@ -339,6 +366,9 @@ msgstr "Se genera una clave secreta en este dispositivo. Luego compártela con l
 
 msgid "A settings change is already running, try again in a moment."
 msgstr "Ya hay un cambio de ajustes en curso, vuelve a intentarlo en un momento."
+
+msgid "A trace-route is already running, try again in a moment."
+msgstr "Ya hay un trace-route en curso, vuelve a intentarlo en un momento."
 
 msgid "ACCEPTED"
 msgstr "ACEPTADO"
@@ -1066,6 +1096,9 @@ msgstr "Humedad %s %%\n"
 msgid "IN RANGE"
 msgstr "AL ALCANCE"
 
+msgid "In direct range: no repeater on the way to trace."
+msgstr "Al alcance directo: no hay repetidor que trazar en el camino."
+
 msgid "In the Tab5 memory (no microSD): %s, %s.%s%s"
 msgstr "En la memoria de la Tab5 (sin microSD): %s, %s.%s%s"
 
@@ -1501,6 +1534,9 @@ msgstr "Ningún nodo oído (1 h)"
 msgid "No node heard • "
 msgstr "Ningún nodo oído • "
 
+msgid "No node matches this search • "
+msgstr "Ningún nodo coincide con esta búsqueda • "
+
 msgid "No node of this type • "
 msgstr "Ningún nodo de este tipo • "
 
@@ -1542,6 +1578,9 @@ msgstr "Aún sin lectura"
 
 msgid "No repeater relayed this message."
 msgstr "Ningún repetidor ha retransmitido este mensaje."
+
+msgid "No route to this node yet: send it a message or wait for its next advert, then try again."
+msgstr "Aún no hay ruta hacia este nodo: envíale un mensaje o espera su próximo anuncio y vuelve a intentarlo."
 
 msgid "No unread messages"
 msgstr "No hay mensajes sin leer"
@@ -2020,6 +2059,9 @@ msgstr "Pantalla y bloqueo"
 msgid "Screensaver: time and summary"
 msgstr "Salvapantallas: hora y resumen"
 
+msgid "Search by name or key…"
+msgstr "Buscar por nombre o clave…"
+
 msgid "Search done: %u device%s."
 msgstr "Búsqueda terminada: %u dispositivo%s."
 
@@ -2149,6 +2191,12 @@ msgstr "TLS: certificado o cifrado rechazado"
 msgid "TOUCH THE SCREEN TO WAKE UP"
 msgstr "TOCA LA PANTALLA PARA DESPERTAR"
 
+msgid "TRACE"
+msgstr "TRAZA"
+
+msgid "TRACE-ROUTE"
+msgstr "TRACE-ROUTE"
+
 msgid "TRY"
 msgstr "PROBAR"
 
@@ -2233,6 +2281,12 @@ msgstr "El texto que has escrito se borrará."
 msgid "The time zone follows the position (GPS, fixed or approximate): France, Europe, United Kingdom, Portugal, French overseas territories and eastern North America. Anywhere else, it stays as it is."
 msgstr "La zona horaria sigue a la posición (GPS, fija o aproximada): Francia, Europa, Reino Unido, Portugal, territorios franceses de ultramar y el este de Norteamérica. En otros lugares, se queda como está."
 
+msgid "The trace-route did not come back in time: a repeater on the way is out of range. Try again."
+msgstr "El trace-route no volvió a tiempo: un repetidor del camino está fuera de alcance. Vuelve a intentarlo."
+
+msgid "The trace-route did not come back."
+msgstr "El trace-route no volvió."
+
 msgid "The two codes differ: try again"
 msgstr "Los dos códigos no coinciden: vuelve a intentarlo"
 
@@ -2295,6 +2349,12 @@ msgstr "Toca CONFIRMAR para enviar estos ajustes al módulo de radio."
 
 msgid "Touch for details; it is installed over USB with the flash package."
 msgstr "Toca para ver los detalles; se instala por USB con el paquete de flasheo."
+
+msgid "Trace-route sent, waiting for it to come back…"
+msgstr "Trace-route enviado, esperando su regreso…"
+
+msgid "Trace-route: %u hop%s there and back"
+msgstr "Trace-route: %u salto%s ida y vuelta"
 
 msgid "Transmit power"
 msgstr "Potencia de emisión"

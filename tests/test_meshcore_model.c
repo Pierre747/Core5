@@ -21,12 +21,13 @@ static meshcore_radio_config_t eu_radio(void)
     meshcore_radio_config_t r = {869618000UL, 62500UL, 8, 8, 14, true, "EU/UK Narrow"};
     return r;
 }
-static meshcore_node_t node(uint8_t id, uint32_t heard)
+static meshcore_node_t node(uint16_t id, uint32_t heard)
 {
     meshcore_node_t n;
     memset(&n, 0, sizeof(n));
     n.key[0] = 0x10;
-    n.key[1] = id;
+    n.key[1] = (uint8_t)id;
+    n.key[2] = (uint8_t)(id >> 8);
     snprintf(n.name, sizeof(n.name), "Nœud %u", (unsigned int)id);
     n.type = MESHCORE_NODE_CHAT;
     n.last_heard_ms = heard;
@@ -177,14 +178,14 @@ static void test_nodes_and_events(void)
     CHECK(e.type == MESHCORE_EVENT_ADVERT && e.time_ms == 2000 && memcmp(e.key, n.key, sizeof(e.key)) == 0);
 
     /* Full table: the node heard least recently is replaced. */
-    for (uint8_t i = 2; i <= MESHCORE_MODEL_MAX_NODES; ++i) {
+    for (uint16_t i = 2; i <= MESHCORE_MODEL_MAX_NODES; ++i) {
         meshcore_node_t more = node(i, 3000U + i);
         CHECK(meshcore_model_heard_node(&model, &more));
     }
     CHECK(meshcore_model_node_count(&model) == MESHCORE_MODEL_MAX_NODES);
     n.last_heard_ms = 9000;
     CHECK(meshcore_model_heard_node(&model, &n)); /* node 1 is recent again */
-    meshcore_node_t newcomer = node(200, 9100);
+    meshcore_node_t newcomer = node(MESHCORE_MODEL_MAX_NODES + 100U, 9100);
     CHECK(meshcore_model_heard_node(&model, &newcomer));
     CHECK(meshcore_model_node_count(&model) == MESHCORE_MODEL_MAX_NODES);
     CHECK(meshcore_model_find_node(&model, newcomer.key) && meshcore_model_find_node(&model, n.key));
@@ -329,7 +330,8 @@ static void test_simulation(void)
     CHECK(meshcore_model_node_count(&model) == MESHCORE_MODEL_MAX_NODES);
     bool newcomer = false;
     for (size_t i = 0; i < meshcore_model_node_count(&model); ++i)
-        newcomer = newcomer || meshcore_model_node(&model, i)->key[1] >= MESHCORE_MODEL_MAX_NODES;
+        newcomer = newcomer || (meshcore_model_node(&model, i)->key[1] | (meshcore_model_node(&model, i)->key[2] << 8)) >=
+                                   (int)MESHCORE_MODEL_MAX_NODES;
     CHECK(newcomer && meshcore_model_event_count(&model) == MESHCORE_MODEL_MAX_EVENTS);
 
     /* D: weak signals and failures. */
@@ -680,10 +682,31 @@ static void test_messages(void)
     CHECK(meshcore_model_find_message(&model, sent_dm, NULL)->status == MESHCORE_MESSAGE_SENT);
     CHECK(meshcore_model_event_count(&model) == events);
     CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_SENT, 4260)); /* once */
+    /* 0.9.14: a DM not received goes again by itself, up to
+     * MESHCORE_MODEL_DM_ATTEMPTS sends, without an event in between. */
+    for (unsigned int k = 1; k < MESHCORE_MODEL_DM_ATTEMPTS; ++k) {
+        CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_FAILED, 4300));
+        msg = meshcore_model_find_message(&model, sent_dm, NULL);
+        CHECK(msg->status == MESHCORE_MESSAGE_PENDING && msg->queued && !msg->awaiting && msg->attempts == k);
+        CHECK(meshcore_model_event_count(&model) == events);
+        CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_dm && msg->attempts == k + 1U);
+    }
     CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_FAILED, 4300));
+    CHECK(msg->status == MESHCORE_MESSAGE_FAILED && msg->awaiting && !msg->queued);
     CHECK(!meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_DELIVERED, 4310)); /* too late */
     meshcore_event_t e;
     CHECK(meshcore_model_event(&model, 0, &e) && e.type == MESHCORE_EVENT_MESSAGE_FAILED && memcmp(e.key, alpha, 6) == 0);
+    /* Its contact heard (advert): sent again, once, with all its tries. */
+    uint8_t stranger[6] = {0x77, 1, 2, 3, 4, 5};
+    meshcore_model_contact_heard(&model, stranger, 4400);
+    CHECK(msg->status == MESHCORE_MESSAGE_FAILED && msg->awaiting);
+    meshcore_model_contact_heard(&model, alpha, 4400);
+    CHECK(msg->status == MESHCORE_MESSAGE_PENDING && msg->queued && !msg->awaiting && msg->attempts == 0);
+    for (unsigned int k = 0; k < MESHCORE_MODEL_DM_ATTEMPTS; ++k) {
+        CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_dm);
+        CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_FAILED, 4450));
+    }
+    CHECK(msg->status == MESHCORE_MESSAGE_FAILED && msg->awaiting);
 
     /* Resend: only a failed outgoing message, which is queued again. */
     CHECK(!meshcore_model_resend_message(&model, sent_pub, 5000));
@@ -691,9 +714,10 @@ static void test_messages(void)
     CHECK(!meshcore_model_resend_message(&model, 0, 5000) && !meshcore_model_resend_message(&model, 999999, 5000));
     CHECK(meshcore_model_resend_message(&model, sent_dm, 5000));
     msg = meshcore_model_find_message(&model, sent_dm, NULL);
-    CHECK(msg->status == MESHCORE_MESSAGE_PENDING && msg->queued && msg->time_ms == 5000 && msg->attempts == 1);
+    CHECK(msg->status == MESHCORE_MESSAGE_PENDING && msg->queued && msg->time_ms == 5000 && msg->attempts == 0 &&
+          !msg->awaiting); /* a full set of tries again */
     CHECK(!meshcore_model_resend_message(&model, sent_dm, 5000)); /* already pending */
-    CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_dm && msg->attempts == 2);
+    CHECK(meshcore_model_take_outgoing(&model, &id) && id == sent_dm && msg->attempts == 1);
     CHECK(meshcore_model_message_result(&model, sent_dm, MESHCORE_MESSAGE_DELIVERED, 5100));
     CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED);
 
@@ -790,13 +814,17 @@ static void test_sim_messages(void)
     /* Lost acknowledgement: failed, then resent and delivered. */
     meshcore_sim_set_ack_loss(&sim, true);
     CHECK(meshcore_model_send_message(&model, alpha, "Tu me reçois ?", meshcore_sim_clock(&sim), &id));
-    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
     msg = meshcore_model_find_message(&model, id, NULL);
-    CHECK(msg->status == MESHCORE_MESSAGE_FAILED);
+    for (unsigned int k = 1; k < MESHCORE_MODEL_DM_ATTEMPTS; ++k) { /* tried again by itself (0.9.14) */
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+        CHECK(msg->status != MESHCORE_MESSAGE_FAILED && msg->attempts >= k);
+    }
+    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    CHECK(msg->status == MESHCORE_MESSAGE_FAILED && msg->attempts == MESHCORE_MODEL_DM_ATTEMPTS);
     meshcore_sim_set_ack_loss(&sim, false);
     CHECK(meshcore_model_resend_message(&model, id, meshcore_sim_clock(&sim)));
     meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
-    CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED && msg->attempts == 2);
+    CHECK(msg->status == MESHCORE_MESSAGE_DELIVERED && msg->attempts == 1);
     /* Channels have no acknowledgement: sent, even with lost acks. */
     meshcore_sim_set_ack_loss(&sim, true);
     CHECK(meshcore_model_send_message(&model, pub, "Bonjour le canal", meshcore_sim_clock(&sim), &id));
@@ -819,14 +847,16 @@ static void test_sim_messages(void)
     /* Without a radio module, a send fails. */
     CHECK(meshcore_sim_inject(&sim, MESHCORE_SIM_INJECT_LINK_LOSS));
     CHECK(meshcore_model_send_message(&model, alpha, "Hors ligne", meshcore_sim_clock(&sim), &id));
-    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    for (unsigned int k = 0; k < MESHCORE_MODEL_DM_ATTEMPTS; ++k)
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
     CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
     /* "Transmission en échec": every direct message stays unacknowledged. */
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_TX_FAILURE, 5));
     alpha = find_conversation(&model, "Portable Alpha");
     CHECK(alpha != SIZE_MAX && meshcore_model_unread(&model) == 0);
     CHECK(meshcore_model_send_message(&model, alpha, "Essai", meshcore_sim_clock(&sim), &id));
-    meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
+    for (unsigned int k = 0; k < MESHCORE_MODEL_DM_ATTEMPTS; ++k)
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ACK_MS + 250U);
     CHECK(meshcore_model_find_message(&model, id, NULL)->status == MESHCORE_MESSAGE_FAILED);
     /* Empty network: channels only; incomplete data: no conversation. */
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_EMPTY, 5) && meshcore_model_conversation_count(&model) == 2);

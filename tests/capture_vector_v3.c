@@ -341,6 +341,23 @@ int main(int argc, char **argv)
     }
     advance(now + 300);
     save(d, argv[1], "contacts-node-sheet");
+    /* 0.9.14: its trace-route, then a search in the list. */
+    {
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.shown);
+        lv_obj_send_event(ns.trace, LV_EVENT_CLICKED, NULL);
+        meshcore_sim_advance(&sim, MESHCORE_SIM_TRACE_MS + 50U);
+    }
+    advance(now + 300);
+    save(d, argv[1], "contacts-trace");
+    meshcore_contacts_dismiss(contacts);
+    advance(now + 300);
+    CHECK(meshcore_contacts_snapshot(contacts, &cs));
+    lv_obj_send_event(cs.search, LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(cs.search, "relais");
+    advance(now + 400);
+    save(d, argv[1], "contacts-search");
+    lv_textarea_set_text(cs.search, "");
     meshcore_contacts_dismiss(contacts);
     meshcore_sim_advance(&sim, 400);
     advance(now + 1400);
