@@ -993,6 +993,7 @@ bool meshcore_model_restore_messages(meshcore_model_t *m, size_t conversation, c
             m->message_counter = 1;
         msg->id = m->message_counter;
         msg->queued = false;
+        msg->restored = true;
         msg->text[MESHCORE_MODEL_TEXT_SIZE - 1U] = '\0';
         msg->sender[MESHCORE_MODEL_NAME_SIZE - 1U] = '\0';
         if (msg->status == MESHCORE_MESSAGE_PENDING)

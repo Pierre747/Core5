@@ -286,7 +286,9 @@ static size_t put_back(meshcore_history_t *h, meshcore_model_t *m, const char *i
     char check[MESHCORE_HISTORY_ID_SIZE];
     if (index != SIZE_MAX && meshcore_history_id(meshcore_model_conversation(m, index), check) &&
         strcmp(check, id) == 0 &&
-        meshcore_model_restore_messages(m, index, restored, u.count, u.unread, now_ms, now_epoch)) {
+        /* 0.9.19: they come back read. They were seen in their session; only
+         * what arrives in this one counts as new (Pierre, 13/12). */
+        meshcore_model_restore_messages(m, index, restored, u.count, 0, now_ms, now_epoch)) {
         n = u.count;
         remember(h, id, signature(m, index));
         ++h->loaded;

@@ -109,6 +109,25 @@ int main(void)
     CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible);
     CHECK(meshcore_model_receive_message(&model, pub, "Bob", "Nouveau départ", 1, 90));
     CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && strcmp(n.text, "Bob : Nouveau départ") == 0);
+    /* 0.9.19: messages put back from the history (a channel listed late by
+     * the radio) bring no banner and no chime; the next real one does. */
+    meshcore_notify_hide(notify);
+    meshcore_message_t old[2];
+    memset(old, 0, sizeof(old));
+    for (int i = 0; i < 2; ++i) {
+        old[i].status = MESHCORE_MESSAGE_RECEIVED;
+        snprintf(old[i].sender, sizeof(old[i].sender), "Bob");
+        snprintf(old[i].text, sizeof(old[i].text), "Ancien %d", i);
+    }
+    sounds = meshcore_device_sounds();
+    unsigned int unread_before = meshcore_model_unread(&model);
+    CHECK(meshcore_model_restore_messages(&model, pub, old, 2, 0, 95, 0)); /* Ana is open: Public */
+    CHECK(meshcore_notify_snapshot(notify, &n) && !n.visible && meshcore_device_sounds() == sounds);
+    CHECK(meshcore_model_unread(&model) == unread_before);
+    CHECK(meshcore_model_receive_message(&model, pub, "Eve", "Vraiment nouveau", 1, 96));
+    CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && n.count == 1 && n.conversation == pub &&
+          strcmp(n.text, "Eve : Vraiment nouveau") == 0);
+    meshcore_notify_hide(notify);
     /* A long text stays on one line. */
     char text[MESHCORE_MODEL_TEXT_SIZE];
     memset(text, 'a', sizeof(text) - 1U);

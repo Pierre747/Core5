@@ -246,6 +246,8 @@ void meshcore_notify_update(lv_obj_t *notify)
             const meshcore_message_t *m = meshcore_model_message(model, c, i);
             if (m == NULL || m->status != MESHCORE_MESSAGE_RECEIVED || m->id <= n->last_id)
                 continue;
+            if (m->restored)
+                continue; /* 0.9.19: put back from the history, not new */
             if (fresh == 0)
                 first_place = c;
             else if (c != first_place)

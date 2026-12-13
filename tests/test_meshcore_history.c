@@ -151,7 +151,7 @@ int main(void)
           m0->hops == 2);
     CHECK(m1->status == MESHCORE_MESSAGE_DELIVERED && strcmp(m1->text, "Reçu, merci") == 0);
     CHECK(m2->status == MESHCORE_MESSAGE_FAILED && !m2->queued); /* not sent again by itself */
-    CHECK(c->unread == 1); /* unread kept */
+    CHECK(c->unread == 0 && m0->restored && m1->restored); /* 0.9.19: back read, never new */
     /* Received about an hour before: its age follows from the date. */
     CHECK(!m0->undated && m0->epoch == E + 1 && 5000U - m0->time_ms == (3600U - 1U) * 1000U);
     CHECK(meshcore_model_message(&model, room, 0)->sender[0] == 'C' &&
@@ -161,9 +161,11 @@ int main(void)
     meshcore_history_tick(&h, &model, 6000, E + 3601);
     CHECK(h.pending_count == 0 && meshcore_model_conversation(&model, chan)->count == 1 &&
           strcmp(meshcore_model_message(&model, chan, 0)->sender, "Bob") == 0);
+    CHECK(meshcore_model_conversation(&model, chan)->unread == 0 && meshcore_model_unread(&model) == 0);
     /* A new message after the restart lands after the old ones. */
     CHECK(meshcore_model_receive_message(&model, dm, NULL, "Toujours là", 0, 7000));
     CHECK(strcmp(meshcore_model_message(&model, dm, 3)->text, "Toujours là") == 0);
+    CHECK(!meshcore_model_message(&model, dm, 3)->restored && meshcore_model_conversation(&model, dm)->unread == 1);
     unsigned int before = h.written;
     meshcore_history_tick(&h, &model, 7000, E + 3602);
     meshcore_history_tick(&h, &model, 7000 + MESHCORE_HISTORY_QUIET_MS, E + 3607);

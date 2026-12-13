@@ -176,6 +176,7 @@ typedef struct {
     uint32_t time_ms; /* provider clock at reception or at the last send */
     uint32_t epoch;   /* the same moment in Unix seconds (0.9.16, history), 0 until the date is known */
     bool undated;     /* read back from the history before the date was known: time_ms not set yet */
+    bool restored;    /* put back from the history (0.9.19): already seen, never announced again */
     bool has_hops;    /* received: path length; 0 means heard directly */
     uint8_t hops;
     bool queued;      /* outgoing: not yet taken by the provider */
@@ -685,8 +686,9 @@ bool meshcore_model_take_outgoing(meshcore_model_t *model, uint32_t *id);
  * it may already hold (the oldest dropped past MESHCORE_MODEL_MAX_MESSAGES).
  * Each keeps its status (an outgoing one still pending becomes FAILED), its
  * texts and its epoch; time_ms is computed from now_epoch when known (0:
- * marked undated, see meshcore_model_date_messages). New ids; no event;
- * unread added to the conversation's. One notification. */
+ * marked undated, see meshcore_model_date_messages). New ids, marked
+ * restored (no banner, no sound); no event; unread added to the
+ * conversation's (the history passes 0 since 0.9.19). One notification. */
 bool meshcore_model_restore_messages(meshcore_model_t *model, size_t conversation, const meshcore_message_t *messages,
                                      size_t count, uint16_t unread, uint32_t now_ms, uint32_t now_epoch);
 /* Once the date is known: an epoch for the messages without one, and a
