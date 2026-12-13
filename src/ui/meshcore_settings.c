@@ -4,6 +4,7 @@
 #include "app/meshcore_version.h"
 #include "meshcore_device.h"
 #include "meshcore_battery_view.h"
+#include "meshcore_memory_view.h"
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_wifi.h"
 #include "meshcore_connectivity.h"
@@ -40,7 +41,7 @@ typedef struct {
     lv_obj_t *dnd; /* Notifications: Ne pas déranger */
     /* 0.9.8: its daily schedule; the battery curve (Diagnostic). */
     lv_obj_t *dnd_schedule, *dnd_times, *dnd_from_less, *dnd_from, *dnd_from_more, *dnd_to_less, *dnd_to, *dnd_to_more,
-        *dnd_note, *battery;
+        *dnd_note, *battery, *memory;
     lv_timer_t *timer;
     int open; /* category shown, -1 tiles */
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
@@ -952,6 +953,10 @@ static bool build_parts(settings_t *s)
     if ((s->battery = meshcore_battery_view_create(col[MESHCORE_OPTIONS_DIAGNOSTIC], c)) == NULL)
         return false;
     lv_obj_move_to_index(s->battery, 0);
+    /* Mémoire (0.9.15): the Tab5 and the microSD, under the battery. */
+    if ((s->memory = meshcore_memory_view_create(col[MESHCORE_OPTIONS_DIAGNOSTIC], c)) == NULL)
+        return false;
+    lv_obj_move_to_index(s->memory, 1);
     lv_obj_t *danger = meshcore_form_section(col[MESHCORE_OPTIONS_STORAGE], _("Danger zone"), c);
     if (danger == NULL || !move(lv_obj_get_parent(ds.reset), danger) ||
         meshcore_form_text(danger, _("Resets all CORE5 settings. Messages, the radio contacts and the microSD data stay."),
@@ -1234,6 +1239,7 @@ bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t
     out->dnd_to = s->dnd_to;
     out->dnd_note = s->dnd_note;
     out->battery = s->battery;
+    out->memory = s->memory;
     for (unsigned int c = 0; c < CATS; ++c) {
         out->tiles[c] = s->tile[c];
         out->columns[c] = s->column[c];

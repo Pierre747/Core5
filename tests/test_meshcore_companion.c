@@ -916,6 +916,7 @@ static void test_trace(void)
     const meshcore_trace_t *t = meshcore_model_node_trace(&model, bob->key);
     CHECK(t && t->hops == 1 && t->hash_size == 2 && t->hashes[0][0] == 0x10 && t->hashes[0][1] == 0x11);
     CHECK(t->snr_quarter_db[0] == 22 && t->snr_quarter_db[1] == -10);
+    CHECK(logged("trace-route to 404142, 1 hops") && logged("trace-route back, 1 hops, SNR back here -2.50 dB"));
     CHECK(meshcore_model_node_trace(&model, relay->key) == NULL);
 
     /* The relay, a repeater in direct range: itself and back. */
@@ -930,6 +931,7 @@ static void test_trace(void)
     run(100, 0);
     CHECK(radio.commands[36] == 2 && meshcore_model_trace_state(&model) == MESHCORE_ACTION_FAILED &&
           meshcore_model_trace_failure(&model) == MESHCORE_TRACE_FAIL_NO_ROUTE);
+    CHECK(logged("trace-route to 707172 not sent: no route known yet"));
 
     /* Not back: failure after the radio's estimate plus margin. */
     radio.node_silent = true;
@@ -939,6 +941,7 @@ static void test_trace(void)
     run(2000 + MESHCORE_COMPANION_ACK_MARGIN_MS + 100, 0);
     CHECK(meshcore_model_trace_state(&model) == MESHCORE_ACTION_FAILED &&
           meshcore_model_trace_failure(&model) == MESHCORE_TRACE_FAIL_NO_ANSWER);
+    CHECK(logged("trace-route not back in time"));
     /* Someone else's trace (another tag) is ignored. */
     radio.node_silent = false;
     uint8_t foreign[16] = {0x89, 0, 1, 0, 0xEE, 0xEE, 0xEE, 0xEE, 0, 0, 0, 0, 0x10, 5, 5, 0};

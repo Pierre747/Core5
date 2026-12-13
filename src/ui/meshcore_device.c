@@ -164,6 +164,33 @@ void meshcore_device_set_storage(const char *root)
     apply();
 }
 
+static meshcore_device_memory_hook_t memory_hook;
+
+void meshcore_device_set_memory_hook(meshcore_device_memory_hook_t hook) { memory_hook = hook; }
+
+bool meshcore_device_memory(meshcore_device_memory_t *out)
+{
+    if (out == NULL)
+        return false;
+    memset(out, 0, sizeof(*out));
+    if (memory_hook != NULL) {
+        (void)memory_hook(out); /* what it could not measure stays at zero */
+        return true;
+    }
+    lv_mem_monitor_t mon;
+    lv_mem_monitor(&mon);
+    out->ram.free = mon.free_size;
+    out->ram.total = mon.total_size;
+    if (mon.max_used <= mon.total_size)
+        out->ram_lowest = mon.total_size - mon.max_used;
+#ifndef ESP_PLATFORM
+    const char *root = meshcore_device_storage();
+    if (root != NULL && root[0] != '\0' && !meshcore_device_storage_internal())
+        (void)meshcore_storage_space(root, &out->card.total, &out->card.free);
+#endif
+    return true;
+}
+
 static void (*restart_hook)(void);
 
 void meshcore_device_set_restart_hook(void (*hook)(void)) { restart_hook = hook; }

@@ -50,6 +50,24 @@ unsigned int meshcore_device_card_generation(void);
  * by _() die with a new pack: never call it once screens exist. True when
  * the language asked for is in use. */
 bool meshcore_device_apply_language(void);
+/* Free and total memory (0.9.15, Options › Diagnostic), in bytes; a total
+ * of 0: absent or unknown. The Tab5 sets the hook (heap_caps, FAT); without
+ * one (simulator, tests): the LVGL pool as the RAM, nothing as the PSRAM
+ * and the internal storage, statvfs of the store as the microSD. */
+typedef struct {
+    uint64_t free, total;
+} meshcore_space_t;
+typedef struct {
+    meshcore_space_t ram;   /* internal RAM */
+    uint64_t ram_lowest;    /* least free since start, 0: unknown */
+    meshcore_space_t psram;
+    meshcore_space_t flash; /* internal storage (0.9.11): mounted only without a microSD at start */
+    meshcore_space_t card;  /* microSD */
+} meshcore_device_memory_t;
+typedef bool (*meshcore_device_memory_hook_t)(meshcore_device_memory_t *out);
+void meshcore_device_set_memory_hook(meshcore_device_memory_hook_t hook);
+/* Always fills out (zeros where unknown); false without out. */
+bool meshcore_device_memory(meshcore_device_memory_t *out);
 /* Restart of the program (0.9.9: a new language): the Tab5 sets it
  * (esp_restart); without a hook (simulator, tests) there is none. */
 void meshcore_device_set_restart_hook(void (*hook)(void));

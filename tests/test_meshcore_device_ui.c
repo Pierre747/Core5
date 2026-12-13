@@ -16,6 +16,7 @@
 #include "ui/meshcore_input.h"
 #include "ui/meshcore_pinpad.h"
 #include "ui/meshcore_battery_view.h"
+#include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_map_settings.h"
 #include "app/meshcore_gps.h"
@@ -1414,6 +1415,13 @@ static void test_v098(void)
     meshcore_battery_view_snapshot_t bv;
     CHECK(meshcore_battery_view_snapshot(ss.battery, &bv) && strcmp(bv.now, "79 % • sur batterie") == 0);
     CHECK(strstr(bv.left, "30 min") != NULL);
+    /* Mémoire (0.9.15): under the battery; here the LVGL pool and the card folder. */
+    meshcore_memory_view_snapshot_t mv;
+    CHECK(ss.memory != NULL && shown(ss.memory) && lv_obj_get_index(ss.memory) == 1);
+    meshcore_memory_view_refresh(ss.memory);
+    CHECK(meshcore_memory_view_snapshot(ss.memory, &mv) && mv.device_rings == 2 && mv.card_present);
+    CHECK(strncmp(mv.ram, "RAM interne : ", strlen("RAM interne : ")) == 0 && strstr(mv.card_line, " libres sur "));
+    CHECK(strcmp(mv.psram, "PSRAM : non mesurée ici") == 0);
 
     /* PIN: set in Options (twice), wrong confirmation, then the lock screen. */
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
@@ -1517,6 +1525,80 @@ static void test_battery_curve(void)
     lv_display_delete(display);
 }
 
+/* 0.9.15: the two memory gauges, from a fake Tab5. */
+static meshcore_device_memory_t fake_memory;
+static bool read_fake_memory(meshcore_device_memory_t *out)
+{
+    *out = fake_memory;
+    return true;
+}
+
+static void test_memory_view(int32_t width, int32_t height)
+{
+    char t[24];
+    meshcore_memory_view_size(0, t, sizeof(t));
+    CHECK(strcmp(t, "0 Ko") == 0);
+    meshcore_memory_view_size(168U * 1024U, t, sizeof(t));
+    CHECK(strcmp(t, "168 Ko") == 0);
+    meshcore_memory_view_size(23580ULL * 1024U, t, sizeof(t));
+    CHECK(strcmp(t, "23,0 Mo") == 0);
+    meshcore_memory_view_size(60906ULL * 1024U * 1024U, t, sizeof(t));
+    CHECK(strcmp(t, "59,4 Go") == 0);
+
+    static uint16_t band[1280 * 36];
+    lv_display_t *display = lv_display_create(width, height);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, band, NULL, sizeof(band), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush_nothing);
+    memset(&fake_memory, 0, sizeof(fake_memory));
+    fake_memory.ram = (meshcore_space_t){168U * 1024U, 512U * 1024U};
+    fake_memory.ram_lowest = 91U * 1024U;
+    fake_memory.psram = (meshcore_space_t){23580ULL * 1024U, 32533ULL * 1024U};
+    fake_memory.card = (meshcore_space_t){50ULL << 30, 60906ULL << 20};
+    meshcore_device_set_memory_hook(read_fake_memory);
+    unsigned int timers = timer_count();
+    lv_obj_t *view = meshcore_memory_view_create(lv_display_get_screen_active(display), width < 640);
+    CHECK(view != NULL && timer_count() == timers + 1);
+    lv_obj_update_layout(view);
+    lv_refr_now(display);
+    meshcore_memory_view_snapshot_t mv;
+    CHECK(meshcore_memory_view_snapshot(view, &mv) && mv.device_rings == 2 && mv.card_present);
+    CHECK(mv.ram_free_pct == 32 && mv.card_free_pct == 84);
+    CHECK(strcmp(mv.ram, "RAM interne : 168 Ko libres sur 512 Ko (au plus bas 91 Ko)") == 0);
+    CHECK(strcmp(mv.psram, "PSRAM : 23,0 Mo libres sur 31,7 Mo") == 0);
+    CHECK(strcmp(mv.flash, "Stockage interne : inutilisé (il sert quand la Tab5 démarre sans microSD)") == 0);
+    CHECK(strcmp(mv.card_line, "50,0 Go libres sur 59,4 Go") == 0);
+    CHECK(lv_obj_get_width(mv.device) > 0 && lv_obj_get_height(mv.card) > 0);
+    /* Hidden, then shown again: read at once, without waiting 10 s. */
+    lv_obj_set_hidden(view, true);
+    run(1100);
+    fake_memory.ram.free = 256U * 1024U;
+    run(1100);
+    CHECK(meshcore_memory_view_snapshot(view, &mv) && mv.ram_free_pct == 32); /* not while hidden */
+    lv_obj_set_hidden(view, false);
+    run(1100);
+    CHECK(meshcore_memory_view_snapshot(view, &mv) && mv.ram_free_pct == 50);
+    /* Without a card: the internal storage, a third ring; the card empty. */
+    fake_memory.card = (meshcore_space_t){0, 0};
+    fake_memory.flash = (meshcore_space_t){3500U * 1024U, 3968U * 1024U};
+    fake_memory.ram.free = 40U * 1024U; /* less than 15 %: pink */
+    meshcore_memory_view_refresh(view);
+    lv_refr_now(display);
+    CHECK(meshcore_memory_view_snapshot(view, &mv) && mv.device_rings == 3 && !mv.card_present && mv.card_free_pct == 0);
+    CHECK(strcmp(mv.flash, "Stockage interne : 3,4 Mo libres sur 3,8 Mo") == 0);
+    CHECK(strcmp(mv.card_line, "Pas de microSD") == 0 && mv.ram_free_pct == 7);
+    /* Nothing measured at all: no division, dashes. */
+    memset(&fake_memory, 0, sizeof(fake_memory));
+    meshcore_memory_view_refresh(view);
+    lv_refr_now(display);
+    CHECK(meshcore_memory_view_snapshot(view, &mv) && mv.ram_free_pct == 0 && strcmp(mv.ram, "RAM interne : non mesurée") == 0);
+    lv_obj_delete(view);
+    CHECK(timer_count() == timers);
+    meshcore_device_set_memory_hook(NULL);
+    lv_display_delete(display);
+}
+
 static void test_screen(int32_t width, int32_t height)
 {
     lv_display_t *display = lv_display_create(width, height);
@@ -1580,6 +1662,8 @@ int main(void)
     test_screen(1024, 576); /* smaller landscape screen (layout kept from 0.9.0) */
     test_keyboard_redraw();
     test_battery_curve();
+    test_memory_view(1280, 720);
+    test_memory_view(320, 480);
     test_taps();
     test_keyboard_ascii();
     meshcore_update_settings_shutdown();

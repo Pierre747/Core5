@@ -32,6 +32,10 @@ uint64_t meshcore_storage_free_bytes(const char *path);
 typedef uint64_t (*meshcore_storage_free_hook_t)(const char *path);
 void meshcore_storage_set_free_hook(meshcore_storage_free_hook_t hook);
 
+/* Size and free bytes of the file system holding path (statvfs; 0.9.15);
+ * false (zeros) when unknown, and always on the Tab5 (FAT: esp_vfs_fat_info). */
+bool meshcore_storage_space(const char *path, uint64_t *total, uint64_t *free_bytes);
+
 /* mkdir -p; true when the folder exists afterwards. */
 bool meshcore_storage_make_dirs(const char *dir);
 /* Writes the whole file under "<path>.part", flushes it to the card, then

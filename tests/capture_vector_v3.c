@@ -10,6 +10,7 @@
 #include "ui/meshcore_connectivity.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_device.h"
 #include "app/meshcore_sim.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
@@ -54,6 +55,15 @@ static size_t conversation_named(const meshcore_model_t *model, const char *name
             return i;
     return SIZE_MAX;
 }
+static bool capture_memory(meshcore_device_memory_t *out)
+{
+    out->ram = (meshcore_space_t){168U * 1024U, 512U * 1024U};
+    out->ram_lowest = 91U * 1024U;
+    out->psram = (meshcore_space_t){23572ULL * 1024U, 32533ULL * 1024U};
+    out->card = (meshcore_space_t){58120ULL << 20, 60906ULL << 20};
+    return true;
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
@@ -364,6 +374,14 @@ int main(int argc, char **argv)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
     advance(now + 1400);
     save(d, argv[1], "home-shortcut");
+    /* 0.9.15: Options › Diagnostic, memories as in a Tab5 log. */
+    meshcore_device_set_memory_hook(capture_memory);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
+    advance(now + 1400);
+    CHECK(meshcore_settings_open(meshcore_navigation_get_settings(nav), MESHCORE_OPTIONS_DIAGNOSTIC));
+    advance(now + 1200);
+    save(d, argv[1], "settings-diagnostic");
+    meshcore_device_set_memory_hook(NULL);
     lv_obj_delete(nav);
     advance(now + 2000);
     lv_deinit();

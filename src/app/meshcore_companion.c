@@ -1434,6 +1434,8 @@ static void send_trace(meshcore_companion_t *c, const uint8_t key[MESHCORE_MODEL
     meshcore_trace_failure_t why = MESHCORE_TRACE_FAIL_NO_ROUTE;
     size_t hops = meshcore_model_trace_plan(meshcore_model_find_node(m, key), hashes, &size, &why);
     if (hops == 0) {
+        logf_(c, "MeshCore: trace-route to %02X%02X%02X not sent: %s", key[0], key[1], key[2],
+              why == MESHCORE_TRACE_FAIL_DIRECT ? "in direct range, no repeater" : "no route known yet");
         meshcore_model_trace_result(m, NULL, why, c->now_ms);
         return;
     }
@@ -1473,6 +1475,9 @@ static void trace_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     }
     t.snr_quarter_db[hops] = (int8_t)f[12 + path_len + hops];
     c->trace_waiting = false;
+    int back = t.snr_quarter_db[hops] * 25; /* hundredths of dB */
+    logf_(c, "MeshCore: trace-route back, %u hops, SNR back here %s%d.%02d dB", (unsigned)hops, back < 0 ? "-" : "",
+          (back < 0 ? -back : back) / 100, (back < 0 ? -back : back) % 100);
     meshcore_model_trace_result(c->model, &t, MESHCORE_TRACE_FAIL_NONE, c->now_ms);
 }
 
@@ -1818,6 +1823,7 @@ void meshcore_companion_tick(meshcore_companion_t *c, uint32_t now_ms)
     }
     if (c->trace_waiting && due(now_ms, c->trace_deadline_ms)) { /* not back in time */
         c->trace_waiting = false;
+        logf_(c, "MeshCore: trace-route not back in time");
         meshcore_model_trace_result(c->model, NULL, MESHCORE_TRACE_FAIL_NO_ANSWER, now_ms);
     }
     if (c->pending == 0)

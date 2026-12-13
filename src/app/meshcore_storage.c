@@ -49,6 +49,27 @@ bool meshcore_storage_poll(meshcore_storage_t *s)
 
 void meshcore_storage_set_free_hook(meshcore_storage_free_hook_t hook) { free_hook = hook; }
 
+bool meshcore_storage_space(const char *path, uint64_t *total, uint64_t *free_bytes)
+{
+    if (total != NULL)
+        *total = 0;
+    if (free_bytes != NULL)
+        *free_bytes = 0;
+#ifdef ESP_PLATFORM
+    (void)path;
+    return false;
+#else
+    struct statvfs st;
+    if (path == NULL || statvfs(path, &st) != 0)
+        return false;
+    if (total != NULL)
+        *total = (uint64_t)st.f_blocks * (uint64_t)st.f_frsize;
+    if (free_bytes != NULL)
+        *free_bytes = (uint64_t)st.f_bavail * (uint64_t)st.f_frsize;
+    return true;
+#endif
+}
+
 uint64_t meshcore_storage_free_bytes(const char *path)
 {
     if (path == NULL)

@@ -264,6 +264,23 @@ static uint64_t card_free(const char *path)
     return esp_vfs_fat_info(mount, &total, &free_bytes) == ESP_OK ? free_bytes : 0;
 }
 
+/* Options › Diagnostic › Memory (0.9.15): the heaps and both FAT volumes.
+ * esp_vfs_fat_info fails at once on a volume not mounted (card pulled out,
+ * internal storage unused while a microSD is in). */
+static bool read_memory(meshcore_device_memory_t *out)
+{
+    out->ram.free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    out->ram.total = heap_caps_get_total_size(MALLOC_CAP_INTERNAL);
+    out->ram_lowest = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+    out->psram.free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    out->psram.total = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+    if (store_internal && esp_vfs_fat_info(FLASH_MOUNT, &out->flash.total, &out->flash.free) != ESP_OK)
+        out->flash.total = out->flash.free = 0;
+    if (esp_vfs_fat_info(SD_MOUNT, &out->card.total, &out->card.free) != ESP_OK)
+        out->card.total = out->card.free = 0;
+    return true;
+}
+
 static void halt(const char *why)
 {
     ESP_LOGE(TAG, "%s", why);
@@ -430,6 +447,7 @@ void app_main(void)
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
     meshcore_device_set_restart_hook(restart_now);
+    meshcore_device_set_memory_hook(read_memory);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
     /* Speaker (0.9.0): notification chimes; without it, silent banners. */
     if (tab5_audio_init() == ESP_OK)

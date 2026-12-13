@@ -276,6 +276,21 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.15
+
+- **Mémoire en jauges** (Options › Diagnostic, sous la batterie) :
+  - TAB5 : un anneau par mémoire, la part libre en couleur. RAM interne à
+    l'extérieur (son pourcentage libre au milieu, et le plus bas atteint
+    depuis le démarrage), puis PSRAM, puis le stockage interne quand il
+    sert (démarrage sans microSD) ;
+  - MICROSD : la part libre de la carte, libre et total dessous, ou « Pas
+    de microSD ».
+  En rose sous 15 % libres. Relu à l'ouverture de la page, toutes les 10 s
+  tant qu'elle est affichée, et dès que la carte part ou revient.
+- Trace-route : le journal dit aussi s'il est revenu (`trace-route back,
+  n hops, SNR back here …`), s'il n'est pas revenu à temps, ou pourquoi
+  il n'est pas parti (pas de route connue, portée directe).
+
 ## Depuis la 0.9.14 (réseau)
 
 - **500 nœuds gardés** au lieu de 32, comme la liste de contacts du

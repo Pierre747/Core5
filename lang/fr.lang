@@ -160,6 +160,9 @@ msgstr "%s n’autorise pas le préchargement."
 msgid "%s forgotten."
 msgstr "%s oublié."
 
+msgid "%s free of %s"
+msgstr "%s libres sur %s"
+
 msgid "%s from you"
 msgstr "%s de toi"
 
@@ -247,11 +250,17 @@ msgstr "%s : pas de tuile ici • quadrillage de repli"
 msgid "%sGPS time %02u:%02u:%02u UTC"
 msgstr "%sheure GPS %02u:%02u:%02u UTC"
 
+msgid "%u %%\nfree"
+msgstr "%u %%\nlibre"
+
 msgid "%u %% • %s"
 msgstr "%u %% • %s"
 
 msgid "%u API key%s"
 msgstr "%u clé%s API"
+
+msgid "%u KB"
+msgstr "%u Ko"
 
 msgid "%u Wi-Fi network%s"
 msgstr "%u réseau%s Wi-Fi"
@@ -285,6 +294,12 @@ msgstr "%u nœud%s à portée directe • %s"
 
 msgid "%u of %u shown: search to find the others • "
 msgstr "%u sur %u affichés : cherche pour trouver les autres • "
+
+msgid "%u%c%u GB"
+msgstr "%u%c%u Go"
+
+msgid "%u%c%u MB"
+msgstr "%u%c%u Mo"
 
 msgid "+ MIN"
 msgstr "+ MIN"
@@ -1114,6 +1129,21 @@ msgstr "Contacts inactifs supprimés du module radio."
 msgid "Installed version: CORE5 %s"
 msgstr "Version installée : CORE5 %s"
 
+msgid "Internal RAM: %s free of %s"
+msgstr "RAM interne : %s libres sur %s"
+
+msgid "Internal RAM: %s free of %s (least %s)"
+msgstr "RAM interne : %s libres sur %s (au plus bas %s)"
+
+msgid "Internal RAM: not measured"
+msgstr "RAM interne : non mesurée"
+
+msgid "Internal storage: %s free of %s"
+msgstr "Stockage interne : %s libres sur %s"
+
+msgid "Internal storage: unused (it serves when the Tab5 starts without a microSD)"
+msgstr "Stockage interne : inutilisé (il sert quand la Tab5 démarre sans microSD)"
+
 msgid "Internet OK"
 msgstr "Internet OK"
 
@@ -1351,6 +1381,9 @@ msgstr "Martinique, Guadeloupe (AST)"
 msgid "Maximum size"
 msgstr "Taille maximale"
 
+msgid "Memory"
+msgstr "Mémoire"
+
 msgid "Memory, logs"
 msgstr "Mémoire, journaux"
 
@@ -1512,6 +1545,9 @@ msgstr "Aucune position connue (ni GPS ni position fixe) : rien n'est envoyé."
 
 msgid "No messages"
 msgstr "Aucun message"
+
+msgid "No microSD"
+msgstr "Pas de microSD"
 
 msgid "No microSD • no local map"
 msgstr "microSD absente • aucune carte locale"
@@ -1728,6 +1764,12 @@ msgstr "PRÉCHARGEMENT ET ZONES"
 
 msgid "PRIVATE CHANNEL"
 msgstr "CANAL PRIVÉ"
+
+msgid "PSRAM: %s free of %s"
+msgstr "PSRAM : %s libres sur %s"
+
+msgid "PSRAM: not measured here"
+msgstr "PSRAM : non mesurée ici"
 
 msgid "PUBLIC CHANNEL"
 msgstr "CANAL PUBLIC"
