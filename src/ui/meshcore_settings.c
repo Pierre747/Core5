@@ -1,10 +1,12 @@
 #include "meshcore_settings.h"
+#include "app/meshcore_trace.h"
 #include "app/meshcore_i18n.h"
 #include "meshcore_options_icons.h"
 #include "app/meshcore_version.h"
 #include "meshcore_device.h"
 #include "meshcore_battery_view.h"
 #include "meshcore_memory_view.h"
+#include "meshcore_storage_view.h"
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_wifi.h"
 #include "meshcore_connectivity.h"
@@ -41,7 +43,7 @@ typedef struct {
     lv_obj_t *dnd; /* Notifications: Ne pas déranger */
     /* 0.9.8: its daily schedule; the battery curve (Diagnostic). */
     lv_obj_t *dnd_schedule, *dnd_times, *dnd_from_less, *dnd_from, *dnd_from_more, *dnd_to_less, *dnd_to, *dnd_to_more,
-        *dnd_note, *battery, *memory;
+        *dnd_note, *battery, *memory, *storage;
     lv_timer_t *timer;
     int open; /* category shown, -1 tiles */
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
@@ -652,6 +654,8 @@ static void draw_tile(lv_event_t *e)
 static void show_page(settings_t *s, int category)
 {
     meshcore_settings_dismiss(s->frame); /* no sheet stays open over another page */
+    if (category != s->open)
+        meshcore_notice("ui", "Options %s", category >= 0 ? cats[category].name : "tiles"); /* 0.9.19 */
     s->open = category;
     lv_obj_set_hidden(s->landing, category >= 0);
     lv_obj_set_hidden(s->page, category < 0);
@@ -963,6 +967,10 @@ static bool build_parts(settings_t *s)
                            true, 0x81758E, true, c) == NULL)
         return false;
     retitle(danger, _("Danger zone"));
+    /* Contenu (0.9.19): what CORE5 keeps, first in Stockage. */
+    if ((s->storage = meshcore_storage_view_create(col[MESHCORE_OPTIONS_STORAGE], c)) == NULL)
+        return false;
+    lv_obj_move_to_index(s->storage, 0);
     /* Mise à jour et à propos: the version, RECHERCHER (GitHub Releases,
      * 0.8.1) and the automatic check (0.9.0). */
     if ((s->update = meshcore_update_settings_create(col[MESHCORE_OPTIONS_ABOUT], c)) == NULL)
@@ -1240,6 +1248,7 @@ bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t
     out->dnd_note = s->dnd_note;
     out->battery = s->battery;
     out->memory = s->memory;
+    out->storage = s->storage;
     for (unsigned int c = 0; c < CATS; ++c) {
         out->tiles[c] = s->tile[c];
         out->columns[c] = s->column[c];

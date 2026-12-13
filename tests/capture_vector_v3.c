@@ -1,4 +1,6 @@
+#define _POSIX_C_SOURCE 200809L
 #include "simulator.h"
+#include "ui/meshcore_boot_screen.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
 #include "ui/meshcore_messages.h"
@@ -12,6 +14,9 @@
 #include "ui/meshcore_node_sheet.h"
 #include "ui/meshcore_device.h"
 #include "app/meshcore_sim.h"
+#include "app/meshcore_storage.h"
+#include "app/meshcore_i18n.h"
+#include "app/meshcore_version.h"
 #include "ui_test_helpers.h"
 #include <SDL.h>
 static uint32_t now;
@@ -381,6 +386,39 @@ int main(int argc, char **argv)
     CHECK(meshcore_settings_open(meshcore_navigation_get_settings(nav), MESHCORE_OPTIONS_DIAGNOSTIC));
     advance(now + 1200);
     save(d, argv[1], "settings-diagnostic");
+    /* 0.9.19: Storage, its content measured (a sample card in /tmp). */
+    {
+        static const struct {
+            const char *rel;
+            size_t bytes;
+        } sample[] = {{"core5/cache/carto/dark_all/12/2040/1480.png", 48000},
+                      {"core5/cache/carto/dark_all/12/2041/1480.png", 51000},
+                      {"core5/cache/osm/standard/11/1020/740.png", 39000},
+                      {"core5/history/k0102030405aa.bin", 12000},
+                      {"core5/logs/core5-log-001.txt", 30000},
+                      {"core5/backup/core5-backup-001.txt", 900},
+                      {"core5/backup/core5-backup-002.txt", 950},
+                      {"core5/lang/fr.lang", 61000},
+                      {"core5/config/prefs.txt", 400}};
+        static char card[64] = "/tmp/core5-capture-XXXXXX";
+        CHECK(mkdtemp(card) != NULL);
+        static unsigned char fill[64000];
+        for (size_t i = 0; i < sizeof(sample) / sizeof(sample[0]); ++i) {
+            char path[256];
+            snprintf(path, sizeof(path), "%s/%s", card, sample[i].rel);
+            CHECK(meshcore_storage_write_atomic(path, fill, sample[i].bytes));
+        }
+        meshcore_device_set_storage(card);
+        CHECK(meshcore_settings_open(meshcore_navigation_get_settings(nav), MESHCORE_OPTIONS_STORAGE));
+        for (int i = 0; i < 100; ++i) { /* the walk runs in its own thread */
+            advance(now + 50);
+            SDL_Delay(10);
+        }
+        advance(now + 1200);
+        save(d, argv[1], "settings-storage");
+        meshcore_device_set_storage(NULL);
+        meshcore_storage_remove_tree(card);
+    }
     meshcore_device_set_memory_hook(NULL);
     /* 0.9.18: an unread badge on each Messages card. */
     for (size_t i = 0; i < meshcore_model_conversation_count(&model); ++i) {
@@ -391,6 +429,22 @@ int main(int argc, char **argv)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
     advance(now + 1400);
     save(d, argv[1], "messages-badges");
+    /* 0.9.19: the start-up screen, half way through the start. */
+    lv_obj_t *boot = meshcore_boot_screen_create(lv_display_get_layer_top(d), false, MESHCORE_CORE5_VERSION);
+    CHECK(boot);
+    static const char *const steps[] = {N_("Screen"), N_("Storage"), N_("Speaker"), N_("Keys"), N_("Wi-Fi module"),
+                                        N_("Screens"), N_("Message history"), N_("GPS"), N_("LoRa radio")};
+    for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); ++i)
+        CHECK(meshcore_boot_screen_add(boot, _(steps[i])) == (int)i);
+    meshcore_boot_screen_set(boot, 0, MESHCORE_BOOT_DONE, "ST7121, 720 x 1280");
+    meshcore_boot_screen_set(boot, 1, MESHCORE_BOOT_DONE, "microSD 59.4 GB");
+    meshcore_boot_screen_set(boot, 2, MESHCORE_BOOT_DONE, "ES8388");
+    meshcore_boot_screen_set(boot, 3, MESHCORE_BOOT_DONE, "1 map key");
+    meshcore_boot_screen_set(boot, 4, MESHCORE_BOOT_WARNING, "ESP32-C6 wakes up");
+    meshcore_boot_screen_set(boot, 5, MESHCORE_BOOT_RUNNING, NULL);
+    advance(now + 600);
+    save(d, argv[1], "boot-screen");
+    lv_obj_delete(boot);
     lv_obj_delete(nav);
     advance(now + 2000);
     lv_deinit();

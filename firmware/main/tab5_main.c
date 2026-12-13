@@ -30,7 +30,9 @@
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_version.h"
+#include "ui/meshcore_boot_screen.h"
 #include "ui/meshcore_device.h"
+#include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_gps_link.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_motion.h"
@@ -316,6 +318,30 @@ static bool read_memory(meshcore_device_memory_t *out)
     return true;
 }
 
+/* Start-up screen (0.9.19): one line per step, drawn at once (the start runs
+ * in this task, nothing else draws meanwhile); gone a little after "ready". */
+static lv_obj_t *boot;
+
+static void boot_step(int step, meshcore_boot_state_t state, const char *detail)
+{
+    if (boot != NULL && meshcore_boot_screen_set(boot, step, state, detail))
+        lv_refr_now(NULL);
+}
+
+static void boot_done_now(void);
+static void boot_done(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    boot_done_now();
+}
+
+static void boot_done_now(void)
+{
+    if (boot != NULL)
+        lv_obj_delete(boot);
+    boot = NULL;
+}
+
 static void halt(const char *why)
 {
     ESP_LOGE(TAG, "%s", why);
@@ -485,9 +511,39 @@ void app_main(void)
     meshcore_device_set_memory_hook(read_memory);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
     /* Speaker (0.9.0): notification chimes; without it, silent banners. */
-    if (tab5_audio_init() == ESP_OK)
+    bool speaker = tab5_audio_init() == ESP_OK;
+    if (speaker)
         meshcore_device_set_sound_hook(play_sound);
     meshcore_device_attach(display);
+
+    /* 0.9.19: the start-up screen, lit as soon as it is drawn (before, the
+     * light came on with the screens, about 6 s after power-on). */
+    boot = meshcore_boot_screen_create(lv_layer_top(), false, MESHCORE_CORE5_VERSION);
+    int step_screen = meshcore_boot_screen_add(boot, _("Screen")), step_store = meshcore_boot_screen_add(boot, _("Storage"));
+    int step_speaker = meshcore_boot_screen_add(boot, _("Speaker")), step_keys = meshcore_boot_screen_add(boot, _("Keys"));
+    int step_wifi = meshcore_boot_screen_add(boot, _("Wi-Fi module")), step_screens = meshcore_boot_screen_add(boot, _("Screens"));
+    int step_history = meshcore_boot_screen_add(boot, _("Message history")), step_gps = meshcore_boot_screen_add(boot, _("GPS"));
+    int step_radio = meshcore_boot_screen_add(boot, _("LoRa radio"));
+    if (boot == NULL)
+        ESP_LOGW(TAG, "start-up screen: not enough memory, the light comes on with the screens");
+    meshcore_boot_screen_set(boot, step_screen, MESHCORE_BOOT_DONE, tab5_board_screen_name());
+    {
+        char detail[MESHCORE_BOOT_TEXT_SIZE], size[24];
+        uint64_t total = 0, free_bytes = 0;
+        if (card && esp_vfs_fat_info(SD_MOUNT, &total, &free_bytes) == ESP_OK) {
+            meshcore_memory_view_size(total, size, sizeof(size));
+            snprintf(detail, sizeof(detail), _("microSD, %s"), size);
+        } else {
+            snprintf(detail, sizeof(detail), "%s", card ? _("microSD") : store_internal ? _("no microSD: Tab5 memory") : _("none: nothing kept"));
+        }
+        meshcore_boot_screen_set(boot, step_store, card ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING, detail);
+    }
+    meshcore_boot_screen_set(boot, step_speaker, speaker ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
+                             speaker ? "ES8388" : _("not found: silent banners"));
+    if (boot != NULL) {
+        lv_refr_now(display);
+        tab5_board_backlight(meshcore_device_prefs()->backlight);
+    }
 
     /* Map API keys: on the microSD, sealed with this chip's key
      * (core5/keys.bin, tab5_secrets.c), so they survive restarts and updates;
@@ -496,6 +552,8 @@ void app_main(void)
     meshcore_keys_init(&map_keys, &key_backend, false);
     meshcore_map_set_keys(&map_keys);
     meshcore_device_set_card_secrets_hooks(card_secrets, card_recover);
+    boot_step(step_keys, store_root != NULL ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
+              card ? _("on the microSD") : store_internal ? _("in the Tab5 memory") : _("until the next restart"));
 
     /* The moving Vector field repaints the whole screen 25 times a second:
      * too much for software rendering at 1280 x 720. Still on the Tab5; the
@@ -513,14 +571,19 @@ void app_main(void)
      * about 2 s of waiting in its own task, building the screens about 4 s;
      * the Wi-Fi manager itself starts with the first LVGL loop. */
     meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
-    if (tab5_wifi_start(&model) != ESP_OK)
+    bool wifi = tab5_wifi_start(&model) == ESP_OK;
+    if (!wifi)
         ESP_LOGW(TAG, "Wi-Fi: not started");
+    boot_step(step_wifi, wifi ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
+              wifi ? _("ESP32-C6 waking up, it goes on by itself") : _("not started"));
+    boot_step(step_screens, MESHCORE_BOOT_RUNNING, NULL);
 
     lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
     if (navigation == NULL)
         halt("screens: not enough memory");
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
+    boot_step(step_screens, MESHCORE_BOOT_DONE, NULL);
     /* History (0.9.16): the conversations of the last session, before the
      * C6L lists its contacts and channels (channels come back as listed). */
     if (store_root != NULL && tab5_secrets_ready()) {
@@ -532,10 +595,15 @@ void app_main(void)
                      (unsigned)n, store_name(), history.loaded, history.refused ? ", some unreadable" : "",
                      (unsigned)history.pending_count);
             lv_timer_create(history_tick, 1000, NULL);
+            char detail[MESHCORE_BOOT_TEXT_SIZE];
+            snprintf(detail, sizeof(detail), _("%u message(s) back"), (unsigned)n);
+            boot_step(step_history, MESHCORE_BOOT_DONE, detail);
         }
     } else {
         ESP_LOGW(TAG, "history: not kept (%s)", store_root == NULL ? "no microSD and no internal storage" : "no sealing key");
     }
+    if (history_model == NULL)
+        boot_step(step_history, MESHCORE_BOOT_WARNING, _("not kept"));
     meshcore_navigation_set_deferred(navigation, 100); /* one refresh per burst of radio frames */
     /* Battery: charging enabled, level and cable in the status bar. */
     if (tab5_power_start(&model) != ESP_OK)
@@ -552,14 +620,21 @@ void app_main(void)
     /* Front camera for the QR code scanner: set up on its first use. */
     if (tab5_camera_attach() != ESP_OK)
         ESP_LOGW(TAG, "camera: scanner hooks not set");
-    if (tab5_gps_start() != ESP_OK)
+    bool gps = tab5_gps_start() == ESP_OK;
+    if (!gps)
         ESP_LOGW(TAG, "GPS: serial port not started");
+    boot_step(step_gps, gps ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING, gps ? _("listening") : _("not started"));
     meshcore_gps_link_start();
 
     /* Unit C6L (MeshCore companion) on the Grove port: start-up check, then
      * contacts, channels, messages and the actions of the screens. */
-    if (tab5_mesh_start(&model) != ESP_OK)
+    bool mesh = tab5_mesh_start(&model) == ESP_OK;
+    if (!mesh)
         ESP_LOGW(TAG, "C6L: Grove serial port not started");
+    boot_step(step_radio, mesh ? MESHCORE_BOOT_RUNNING : MESHCORE_BOOT_WARNING,
+              mesh ? _("looking for the Unit C6L, it goes on by itself") : _("not started"));
+    if (boot != NULL && lv_timer_create(boot_done, 700, NULL) == NULL)
+        boot_done_now();
 
     lv_refr_now(display); /* a first frame before the light comes on */
     tab5_board_backlight(meshcore_device_prefs()->backlight);
@@ -610,6 +685,10 @@ void app_main(void)
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
                      (unsigned)st.lost);
+            static bool capture_told;
+            if (!capture_told && !tab5_romlog_checked())
+                ESP_LOGW(TAG, "ROM messages do NOT reach this log: a screen flash (underrun) would not show here");
+            capture_told = true;
             static unsigned int underruns_before;
             unsigned int underruns = tab5_romlog_underruns(true);
             if (underruns != underruns_before)

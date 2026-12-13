@@ -10,6 +10,8 @@ void tab5_romlog_start(void);
 void tab5_romlog_drain(void);
 /* Display underruns since start; new_period lets the next one be logged in full. */
 unsigned int tab5_romlog_underruns(bool new_period);
+/* The start's test line came through: underruns would show (0.9.19). */
+bool tab5_romlog_checked(void);
 /* Characters lost while the ring was full. */
 unsigned int tab5_romlog_lost(void);
 #endif

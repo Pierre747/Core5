@@ -106,6 +106,9 @@ bool meshcore_map_card_present(void);
  * permanent maps). */
 uint64_t meshcore_map_cache_used(void);
 bool meshcore_map_clear_cache(void);
+/* The cache was emptied elsewhere (Options › Storage, 0.9.19): the map
+ * forgets the tiles it holds and draws again. */
+void meshcore_map_cache_cleared(void);
 /* Centre of the map on screen (else the default position). */
 meshcore_geo_point_t meshcore_map_centre(void);
 /* Internet reachable (Wi-Fi manager, or the computer in the simulator). */

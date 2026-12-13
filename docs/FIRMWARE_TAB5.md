@@ -276,6 +276,38 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   recalcule le flou à chaque image, et les grands panneaux en avaient de 30
   à 40 px.
 
+## Depuis la 0.9.19
+
+- **Correctif : plus de faux nouveaux messages au démarrage** (signalé le
+  13/12 sur la 0.9.18). L'historique remettait les anciens messages avec
+  de nouveaux numéros : pastilles, bandeau « Nouveau message » et carillon
+  les prenaient pour des messages arrivés. Ils reviennent maintenant lus
+  (`restored` dans `meshcore_message_t`), sans bandeau ni son ; seuls les
+  messages reçus pendant la session comptent comme nouveaux.
+- **Écran de démarrage** (`src/ui/meshcore_boot_screen.c`) : le losange
+  CORE5, la version, puis une ligne par étape (écran, stockage,
+  haut-parleur, clés, module Wi-Fi, écrans, historique, GPS, radio LoRa),
+  verte quand elle est faite, ambre quand le démarrage continue sans elle.
+  Le rétroéclairage s'allume dès ce premier écran, vers 4 s au lieu de
+  6 s ; l'écran disparaît 0,7 s après « ready ».
+- **Options › Stockage › Contenu** (`src/ui/meshcore_storage_view.c`,
+  `src/app/meshcore_storage_usage.c`) : ce que CORE5 garde par type (cache
+  de carte, cartes permanentes, historique, journaux, sauvegardes, langues,
+  réglages et clés), avec la place libre. VIDER (cache de carte), EFFACER
+  (journaux) et GARDER LA DERNIÈRE (sauvegardes) demandent CONFIRMER. La
+  mesure et le nettoyage tournent dans un fil à part, jamais dans la tâche
+  de l'écran.
+- Correctif carte : VIDER LE CACHE oubliait le dossier `osm`
+  (OpenStreetMap, le fond par défaut) et effaçait le compteur du quota
+  Geoapify (`quota.txt`) ; les deux sont corrigés.
+- **Enquête écran (PPA, éclair cyan)** : au démarrage, une ligne de test
+  vérifie que les messages ROM arrivent dans le journal USB (`ROM messages
+  reach this log`) ; sinon un avertissement dit qu'un underrun n'y
+  apparaîtrait pas. Le journal note aussi chaque page ouverte
+  (`ui: page …`, `ui: Options …`) et toute image de plus de 250 ms
+  (`slow frame`), pour relier un éclair ou une perte à ce qui était à
+  l'écran.
+
 ## Depuis la 0.9.18
 
 - **Pastille de non-lus sur les trois cartes de Messages** : CANAUX et

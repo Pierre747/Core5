@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.18
+@version 0.9.19
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -55,6 +55,9 @@ msgstr " %u satélites a la vista"
 
 msgid " %u satellites used out of %u in view"
 msgstr " %u satélites usados de %u a la vista"
+
+msgid " (at least)"
+msgstr " (como mínimo)"
 
 msgid " (beta)"
 msgstr " (beta)"
@@ -239,14 +242,32 @@ msgstr "%s • intento %u de %u…"
 msgid "%s%s%sDiscover: 0-hop request, only nodes in direct range answer%s"
 msgstr "%s%s%sDescubrir: solicitud a 0 saltos, solo responden los nodos al alcance directo%s"
 
+msgid "%s, %u file"
+msgstr "%s, %u archivo"
+
+msgid "%s, %u files"
+msgstr "%s, %u archivos"
+
 msgid "%s: %s"
 msgstr "%s: %s"
 
 msgid "%s: %s (Options > Map)"
 msgstr "%s: %s (Opciones > Mapa)"
 
+msgid "%s: CORE5 uses %s%s."
+msgstr "%s: CORE5 ocupa %s%s."
+
+msgid "%s: CORE5 uses %s%s; %s free of %s."
+msgstr "%s: CORE5 ocupa %s%s; %s libres de %s."
+
+msgid "%s: done."
+msgstr "%s: hecho."
+
 msgid "%s: no tile here • fallback graticule"
 msgstr "%s: no hay tesela aquí • cuadrícula de reserva"
+
+msgid "%s: some files could not be removed."
+msgstr "%s: algunos archivos no se pudieron borrar."
 
 msgid "%sGPS time %02u:%02u:%02u UTC"
 msgstr "%sHora GPS %02u:%02u:%02u UTC"
@@ -280,6 +301,9 @@ msgstr "%u, de ellos %u relé%s"
 
 msgid "%u known network(s)"
 msgstr "%u red(es) conocida(s)"
+
+msgid "%u message(s) back"
+msgstr "%u mensaje(s) recuperado(s)"
 
 msgid "%u new messages • %s"
 msgstr "%u mensajes nuevos • %s"
@@ -617,6 +641,9 @@ msgstr "Bluetooth: teclado y ratón"
 msgid "Both times are equal: the window is empty."
 msgstr "Las dos horas son iguales: la franja está vacía."
 
+msgid "Busy: try again in a moment."
+msgstr "Ocupado: inténtalo de nuevo en un momento."
+
 msgid "By its name • readable by whoever knows it"
 msgstr "Por su nombre • legible por quien lo conozca"
 
@@ -824,6 +851,9 @@ msgstr "Contacto guardado en el módulo de radio."
 msgid "Contacts"
 msgstr "Contactos"
 
+msgid "Content"
+msgstr "Contenido"
+
 msgid "Could not read it again."
 msgstr "No se pudo volver a leer."
 
@@ -941,11 +971,20 @@ msgstr "MENSAJES ANTERIORES (%u)"
 msgid "EDIT"
 msgstr "EDITAR"
 
+msgid "EMPTY"
+msgstr "VACIAR"
+
 msgid "EMPTY THE CACHE"
 msgstr "VACIAR LA CACHÉ"
 
 msgid "ENTER"
 msgstr "INTRO"
+
+msgid "ERASE"
+msgstr "BORRAR"
+
+msgid "ESP32-C6 waking up, it goes on by itself"
+msgstr "el ESP32-C6 se despierta, sigue solo"
 
 msgid "EXACT"
 msgstr "EXACTA"
@@ -1202,6 +1241,9 @@ msgstr "Unirse a un canal privado"
 msgid "KEEP EDITING"
 msgstr "SEGUIR ESCRIBIENDO"
 
+msgid "KEEP THE LATEST"
+msgstr "CONSERVAR LA ÚLTIMA"
+
 msgid "KEY (32 HEX CHARACTERS)"
 msgstr "CLAVE (32 CARACTERES HEX)"
 
@@ -1235,6 +1277,9 @@ msgstr "Teclado"
 msgid "Keyboard and language"
 msgstr "Teclado e idioma"
 
+msgid "Keys"
+msgstr "Claves"
+
 msgid "Keys kept on the %s (a file unreadable on another device), never in logs or backups; only the last four characters are shown."
 msgstr "Claves guardadas en la %s (un archivo ilegible en otro dispositivo), nunca en registros ni copias; solo se muestran los cuatro últimos caracteres."
 
@@ -1264,6 +1309,9 @@ msgstr "RADIO LORA • PREAJUSTES MESHCORE"
 
 msgid "Language"
 msgstr "Idioma"
+
+msgid "Languages"
+msgstr "Idiomas"
 
 msgid "Last advert %s"
 msgstr "Último anuncio %s"
@@ -1346,6 +1394,12 @@ msgstr "MARZO"
 msgid "MAY"
 msgstr "MAYO"
 
+msgid "MEASURE AGAIN"
+msgstr "MEDIR DE NUEVO"
+
+msgid "MEASURING…"
+msgstr "MIDIENDO…"
+
 msgid "MEMORY"
 msgstr "MEMORIA"
 
@@ -1379,6 +1433,9 @@ msgstr "Mapa"
 msgid "Map API keys and Wi-Fi passwords, encrypted for this Tab5 in core5 on the microSD: read at every startup, after an update too. RECOVER reads them now (a card inserted after startup, for example)."
 msgstr "Claves API del mapa y contraseñas Wi-Fi, cifradas para esta Tab5 en core5 en la microSD: se leen en cada arranque, también tras una actualización. RECUPERAR las lee ahora (por ejemplo, una tarjeta insertada tras el arranque)."
 
+msgid "Map cache"
+msgstr "Caché del mapa"
+
 msgid "Martinique, Guadeloupe (AST)"
 msgstr "Martinica, Guadalupe (AST)"
 
@@ -1393,6 +1450,9 @@ msgstr "Memoria, registros"
 
 msgid "MeshCore QR code unreadable or incomplete."
 msgstr "Código QR MeshCore ilegible o incompleto."
+
+msgid "Message history"
+msgstr "Historial de mensajes"
 
 msgid "Messages"
 msgstr "Mensajes"
@@ -1552,6 +1612,9 @@ msgstr "Sin mensajes"
 
 msgid "No microSD"
 msgstr "Sin microSD"
+
+msgid "No microSD and no internal storage: nothing is kept."
+msgstr "Ni microSD ni memoria interna: no se guarda nada."
 
 msgid "No microSD • no local map"
 msgstr "Sin microSD • sin mapa local"
@@ -1819,6 +1882,9 @@ msgstr "Pega las coordenadas copiadas con una pulsación larga en el mapa, o esc
 
 msgid "Path identifiers"
 msgstr "Identificadores de ruta"
+
+msgid "Permanent maps"
+msgstr "Mapas permanentes"
 
 msgid "Placeholder"
 msgstr "Marcador de posición"
@@ -2108,6 +2174,9 @@ msgstr "Pantalla"
 msgid "Screen and lock"
 msgstr "Pantalla y bloqueo"
 
+msgid "Screens"
+msgstr "Pantallas"
+
 msgid "Screensaver: time and summary"
 msgstr "Salvapantallas: hora y resumen"
 
@@ -2159,6 +2228,9 @@ msgstr "Servicio no disponible"
 msgid "Setting kept by the radio module (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG)."
 msgstr "Ajuste guardado por el módulo de radio (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOADD_CONFIG)."
 
+msgid "Settings and keys"
+msgstr "Ajustes y claves"
+
 msgid "Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
 msgstr "Ajustes de CORE5, del mapa y del añadido automático, en core5/backup en la microSD (sin tarjeta: en la memoria de la Tab5). Nunca una clave API, una contraseña Wi-Fi ni una clave de canal."
 
@@ -2194,6 +2266,9 @@ msgstr "Sonido"
 
 msgid "Sounds"
 msgstr "Sonidos"
+
+msgid "Speaker"
+msgstr "Altavoz"
 
 msgid "Starting the Wi-Fi (ESP32-C6)…"
 msgstr "Iniciando el Wi-Fi (ESP32-C6)…"
@@ -2257,6 +2332,9 @@ msgstr "MARTES"
 
 msgid "Tab5 memory"
 msgstr "memoria de la Tab5"
+
+msgid "Tab5 memory (no microSD)"
+msgstr "Memoria de la Tab5 (sin microSD)"
 
 msgid "Tab5 memory, encrypted for this Tab5"
 msgstr "memoria de la Tab5, cifrado propio de esta Tab5"
@@ -2495,6 +2573,9 @@ msgstr "ESCRIBIR LOS REGISTROS"
 msgid "Waiting for the date (Internet or GPS)"
 msgstr "Esperando la fecha (Internet o GPS)"
 
+msgid "What CORE5 keeps, by kind. Permanent maps, the message history and the settings are never erased from here."
+msgstr "Lo que CORE5 guarda, por tipo. Los mapas permanentes, el historial de mensajes y los ajustes nunca se borran desde aquí."
+
 msgid "Whoever scans this code reads the channel: show it to members only."
 msgstr "Quien escanee este código lee el canal: muéstralo solo a los miembros."
 
@@ -2503,6 +2584,9 @@ msgstr "Wi-Fi"
 
 msgid "Wi-Fi connected, but the Internet does not answer (last test): try again in a moment."
 msgstr "Wi-Fi conectado, pero Internet no responde (última prueba): vuelve a intentarlo en un momento."
+
+msgid "Wi-Fi module"
+msgstr "Módulo Wi-Fi"
 
 msgid "Wi-Fi not connected: cannot check for now."
 msgstr "Wi-Fi no conectado: no se puede comprobar por ahora."
@@ -2609,6 +2693,9 @@ msgstr "no molestar, contactos nuevos"
 msgid "done"
 msgstr "hecho"
 
+msgid "empty"
+msgstr "vacío"
+
 msgid "every %u h"
 msgstr "cada %u h"
 
@@ -2626,6 +2713,9 @@ msgstr "formato no admitido"
 
 msgid "found"
 msgstr "encontrado"
+
+msgid "in the Tab5 memory"
+msgstr "en la memoria de la Tab5"
 
 msgid "installed version"
 msgstr "versión instalada"
@@ -2663,8 +2753,17 @@ msgstr "layer.json ilegible"
 msgid "license not given"
 msgstr "licencia no indicada"
 
+msgid "listening"
+msgstr "escuchando"
+
+msgid "looking for the Unit C6L, it goes on by itself"
+msgstr "buscando el Unit C6L, sigue solo"
+
 msgid "memory, uptime, logs"
 msgstr "memoria, tiempo en marcha, registros"
+
+msgid "microSD"
+msgstr "microSD"
 
 msgid "microSD card, encrypted for this Tab5"
 msgstr "tarjeta microSD, cifrado propio de esta Tab5"
@@ -2677,6 +2776,9 @@ msgstr "microSD presente"
 
 msgid "microSD • zooms %u–%u • %s"
 msgstr "microSD • zooms %u–%u • %s"
+
+msgid "microSD, %s"
+msgstr "microSD, %s"
 
 msgid "missing tiles come from the provider and stay in the cache."
 msgstr "las teselas que faltan vienen del proveedor y se quedan en la caché."
@@ -2717,6 +2819,9 @@ msgstr "sin mapa local"
 msgid "no microSD"
 msgstr "sin microSD"
 
+msgid "no microSD: Tab5 memory"
+msgstr "sin microSD: memoria de la Tab5"
+
 msgid "no position"
 msgstr "sin posición"
 
@@ -2726,11 +2831,23 @@ msgstr "sin módulo de radio"
 msgid "none"
 msgstr "ninguno"
 
+msgid "none: nothing kept"
+msgstr "ninguno: no se guarda nada"
+
 msgid "not allowed"
 msgstr "no permitido"
 
+msgid "not found: silent banners"
+msgstr "no encontrado: avisos sin sonido"
+
 msgid "not in your contacts"
 msgstr "no está en tus contactos"
+
+msgid "not kept"
+msgstr "no se guarda"
+
+msgid "not started"
+msgstr "no iniciado"
 
 msgid "nothing on the microSD"
 msgstr "nada en la microSD"
@@ -2749,6 +2866,9 @@ msgstr "activado"
 
 msgid "on battery"
 msgstr "con batería"
+
+msgid "on the microSD"
+msgstr "en la microSD"
 
 msgid "on, not connected"
 msgstr "activado, no conectado"
@@ -2861,8 +2981,17 @@ msgstr "a"
 msgid "unavailable"
 msgstr "no disponible"
 
+msgid "under 1 KB"
+msgstr "menos de 1 KB"
+
 msgid "unnamed"
 msgstr "sin nombre"
+
+msgid "until the next restart"
+msgstr "hasta el próximo reinicio"
+
+msgid "version %s"
+msgstr "versión %s"
 
 msgid "yesterday "
 msgstr "ayer "

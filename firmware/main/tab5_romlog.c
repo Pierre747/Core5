@@ -31,7 +31,19 @@ static void IRAM_ATTR putc_ring(char c)
     atomic_store_explicit(&head, h + 1U, memory_order_release);
 }
 
-void tab5_romlog_start(void) { esp_rom_install_channel_putc(2, putc_ring); }
+/* 0.9.19: a test line at start. Without it, a log with no underrun could
+ * mean either a clean screen or a capture that does not work (13/12: a cyan
+ * flash in Options with nothing in the log). */
+#define CHECK_LINE "CORE5 ROM capture check"
+static bool checked;
+
+void tab5_romlog_start(void)
+{
+    esp_rom_install_channel_putc(2, putc_ring);
+    esp_rom_printf(CHECK_LINE "\n");
+}
+
+bool tab5_romlog_checked(void) { return checked; }
 
 static char line[160];
 static size_t line_len;
@@ -43,6 +55,12 @@ static void finish_line(void)
     line_len = 0;
     if (line[0] == '\0')
         return;
+    if (strstr(line, CHECK_LINE) != NULL) {
+        if (!checked)
+            ESP_LOGI(TAG, "ROM messages reach this log: display underruns are counted");
+        checked = true;
+        return;
+    }
     if (strstr(line, "underrun") != NULL) {
         ++underruns; /* the screen could not read its frame buffer in time: it flashes blue */
         if (underruns_logged_period++ == 0)

@@ -1,4 +1,5 @@
 #include "meshcore_navigation.h"
+#include "app/meshcore_trace.h"
 #include "app/meshcore_i18n.h"
 #include "meshcore_chrome.h"
 #include "meshcore_home.h"
@@ -91,6 +92,11 @@ static void sync_pages(lv_obj_t *navigation)
             active = s->shown;
             lv_tabview_set_active(navigation, active, LV_ANIM_OFF);
         }
+    }
+    if (active != s->shown && active < MESHCORE_TAB_COUNT) {
+        /* 0.9.19: the log says which page was on screen when (a flash, a lost transfer). */
+        static const char *const names[MESHCORE_TAB_COUNT] = {"Home", "Messages", "Contacts", "Map", "Options"};
+        meshcore_notice("ui", "page %s", names[active]);
     }
     s->shown = active;
     for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i)

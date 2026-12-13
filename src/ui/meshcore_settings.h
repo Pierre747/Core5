@@ -101,6 +101,7 @@ typedef struct {
     lv_obj_t *dnd_schedule, *dnd_from_less, *dnd_from_more, *dnd_to_less, *dnd_to_more, *dnd_from, *dnd_to, *dnd_note;
     lv_obj_t *battery; /* meshcore_battery_view */
     lv_obj_t *memory;  /* meshcore_memory_view (0.9.15) */
+    lv_obj_t *storage; /* meshcore_storage_view, first in Storage (0.9.19) */
     lv_obj_t *tiles[MESHCORE_OPTIONS_CATEGORIES], *columns[MESHCORE_OPTIONS_CATEGORIES];
     lv_obj_t *quick[MESHCORE_QUICK_COUNT];
     bool quick_on[MESHCORE_QUICK_COUNT];

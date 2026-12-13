@@ -1,4 +1,5 @@
 #include "meshcore_map.h"
+#include "app/meshcore_storage_usage.h"
 #include "app/meshcore_i18n.h"
 #include "meshcore_gps_link.h"
 #include "app/meshcore_attr.h"
@@ -2283,20 +2284,21 @@ uint64_t meshcore_map_cache_used(void)
     return cache_dir(dir, sizeof(dir)) ? meshcore_tile_cache_bytes(dir) : 0;
 }
 
-bool meshcore_map_clear_cache(void)
+void meshcore_map_cache_cleared(void)
 {
-    char dir[MESHCORE_STORAGE_PATH_SIZE + 32];
-    bool ok = shared.root[0] != '\0';
-    /* Only the provider folders: core5/maps (permanent) is never touched. */
-    static const char *providers[] = {"carto", "geoapify"};
-    for (size_t i = 0; ok && i < 2; ++i) {
-        int n = snprintf(dir, sizeof(dir), "%s/core5/cache/%s", shared.root, providers[i]);
-        ok = n > 0 && (size_t)n < sizeof(dir) && meshcore_storage_remove_tree(dir);
-    }
     if (shared.live != NULL && shared.live->tiles != NULL) {
         meshcore_tiles_forget(shared.live->tiles);
         lv_obj_invalidate(shared.live->map);
     }
+}
+
+bool meshcore_map_clear_cache(void)
+{
+    /* 0.9.19: every provider (OpenStreetMap's "osm" folder was left out),
+     * and Geoapify's daily quota count stays; core5/maps (permanent) is
+     * never touched. */
+    bool ok = shared.root[0] != '\0' && meshcore_usage_clean(shared.root, MESHCORE_USAGE_MAP_CACHE);
+    meshcore_map_cache_cleared();
     return ok;
 }
 

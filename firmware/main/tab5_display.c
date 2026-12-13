@@ -59,6 +59,7 @@ static const char *TAG = "tab5-lvgl";
 #define BAND_LINES 36
 #define BAND_LINES_SHORT 24
 #define INTERNAL_MARGIN (160U * 1024U) /* internal RAM to leave free after the bands */
+#define SLOW_FRAME_US 250000         /* a refresh this long is logged (0.9.19) */
 #define FLUSH_TIMEOUT_MS 100           /* a band takes a few ms: 100 ms means lost */
 #define PPA_RETRY_MS 15000             /* after a loss, the PPA is tried again this much later */
 /* 0.9.7: a PPA tried again and lost within PPA_RELAPSE_MS is stuck: the
@@ -194,8 +195,18 @@ static void refresh_event(lv_event_t *e)
             stats.render_us += (uint32_t)(esp_timer_get_time() - render_start);
         render_start = 0;
     } else if (glue.refr_start != 0) {
-        stats.refresh_us += (uint32_t)(esp_timer_get_time() - glue.refr_start);
+        int64_t now = esp_timer_get_time();
+        uint32_t took = (uint32_t)(now - glue.refr_start);
+        stats.refresh_us += took;
         glue.refr_start = 0;
+        /* 0.9.19 (PPA and cyan-flash survey): one long refresh, with when and
+         * how many pixels, at most one line every 2 s. */
+        static int64_t slow_told;
+        if (took >= SLOW_FRAME_US && now - slow_told >= 2000000) {
+            slow_told = now;
+            ESP_LOGI(TAG, "slow frame: %u ms, %u kpx drawn, PPA %s", (unsigned)(took / 1000U),
+                     (unsigned)((stats.pixels - pixels_at_start) / 1000U), glue.ppa != NULL ? "on" : "off (CPU)");
+        }
         if (stats.pixels != pixels_at_start) /* a refresh that drew something */
             ++stats.frames;
     }
