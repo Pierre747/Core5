@@ -11,6 +11,13 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## À venir
+
+### Mineur
+- Documentation et README : CORE5 ne fonctionne pour l'instant qu'avec le
+  M5Stack Unit C6L sur le port Grove (pas de compagnon MeshCore en Bluetooth
+  ni en USB).
+
 ## 0.9.20 — 13/12/2026
 
 Première Release GitHub publique.

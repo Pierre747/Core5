@@ -21,6 +21,11 @@ a 5-inch touch screen: no phone, no Internet, no app.
 - 🗺️ **See**: the nodes around you on a map and a radar, a trace-route hop by hop.
 - 🔋 **Live with it**: history kept, Wi-Fi, GPS, PIN code, in English, French or Spanish.
 
+> [!IMPORTANT]
+> **Unit C6L only, for now.** CORE5 talks to the radio over the Tab5's Grove
+> port: other MeshCore radios (Bluetooth or USB companions) are not supported
+> yet.
+
 <p align="center">
   <img src="docs/readme/tour-en.gif" alt="CORE5 starting, then Home, Messages, Contacts and Options" width="800">
 </p>
