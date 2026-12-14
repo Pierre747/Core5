@@ -407,7 +407,7 @@ static void log_tasks(void)
 {
 #if CONFIG_FREERTOS_USE_TRACE_FACILITY && CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
     enum { MAX_TASKS = 32 };
-    static TaskStatus_t now[MAX_TASKS];
+    static TaskStatus_t now[MAX_TASKS] MESHCORE_PSRAM_BSS;
     static struct { TaskHandle_t handle; configRUN_TIME_COUNTER_TYPE runtime; } last[MAX_TASKS];
     static unsigned int last_count;
     static configRUN_TIME_COUNTER_TYPE last_total;
@@ -541,6 +541,7 @@ void app_main(void)
     /* Language (0.9.9): before anything shows text, the Wi-Fi notes
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
+    meshcore_device_apply_text_size(); /* 0.9.26: normal or large, before any text */
     meshcore_device_set_restart_hook(restart_now);
     tab5_ota_attach(display); /* 0.9.20: Options > Device > Update > INSTALL */
     meshcore_device_set_wipe_hook(wipe_prepare);
@@ -669,7 +670,7 @@ void app_main(void)
     if (!mesh)
         ESP_LOGW(TAG, "C6L: Grove serial port not started");
     boot_step(step_radio, mesh ? MESHCORE_BOOT_RUNNING : MESHCORE_BOOT_WARNING,
-              mesh ? _("looking for the Unit C6L, it goes on by itself") : _("not started"));
+              mesh ? _("looking for the radio module, it goes on by itself") : _("not started"));
     if (boot != NULL && lv_timer_create(boot_done, 700, NULL) == NULL)
         boot_done_now();
 

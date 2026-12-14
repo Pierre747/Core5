@@ -60,8 +60,11 @@ typedef struct {
     lv_obj_t *wipe; /* 0.9.21: HOLD TO ERASE EVERYTHING */
     lv_obj_t *install_bar; /* 0.9.22: the bar under the installation text */
     lv_obj_t *logs_usb;    /* 0.9.22: SEND OVER USB */
+    lv_obj_t *report_qr;   /* 0.9.26: QR code of the report page */
     lv_obj_t *logs_erase;  /* 0.9.24: ERASE THE SENT LOGS (its row hidden until a send) */
     char wipe_note[320];
+    lv_obj_t *text_size[2], *text_restart; /* 0.9.26: NORMAL / LARGE, RESTART when it waits */
+    char text_note[160];
     /* Bluetooth */
     lv_obj_t *bt, *bt_scan, *bt_found[8], *bt_pair[8], *bt_paired[4], *bt_forget[4];
     unsigned int bt_found_rows, bt_paired_rows;

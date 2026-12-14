@@ -15,6 +15,31 @@ LV_FONT_DECLARE(meshcore_mono_9)
 LV_FONT_DECLARE(meshcore_value_35)
 LV_FONT_DECLARE(meshcore_clock_220)
 LV_FONT_DECLARE(meshcore_clock_96)
+/* 0.9.26, "large text": drawn at their size (tools/fonts/large.py), with the
+ * Spanish letters inside. */
+LV_FONT_DECLARE(meshcore_text_30)
+LV_FONT_DECLARE(meshcore_menu_27)
+LV_FONT_DECLARE(meshcore_display_29)
+LV_FONT_DECLARE(meshcore_mono_13)
+LV_FONT_DECLARE(meshcore_mono_18)
+
+/* Chosen before the first font is asked for (the chains below are made
+ * once): a change applies at the next start. */
+static bool large;
+static bool handed_out;
+
+bool meshcore_typography_set_large(bool on)
+{
+    if(handed_out && on != large)
+        return false;
+    large = on;
+    return true;
+}
+
+bool meshcore_typography_large(void)
+{
+    return large;
+}
 /* Spanish letters (ñ Ñ ¿ ¡, 0.9.9) of each text font: tools/fonts/supplement.py. */
 LV_FONT_DECLARE(meshcore_display_32_es)
 LV_FONT_DECLARE(meshcore_display_24_es)
@@ -57,6 +82,7 @@ static const lv_font_t * supplement_of(const lv_font_t * base)
 /* base, its Spanish letters, then after (may be NULL). */
 static const lv_font_t * chain(chain_t * c, const lv_font_t * base, const lv_font_t * after)
 {
+    handed_out = true;
     if(!c->ready) {
         const lv_font_t * extra = supplement_of(base);
         c->font = *base;
@@ -89,13 +115,13 @@ const lv_font_t * meshcore_typography_title(void)
 const lv_font_t * meshcore_typography_section(void)
 {
     static chain_t c;
-    return chain(&c, &meshcore_display_24, NULL);
+    return chain(&c, large ? &meshcore_display_29 : &meshcore_display_24, NULL);
 }
 
 static const lv_font_t * text_with_emoji(void)
 {
     static chain_t c;
-    return with_emoji(&c, &meshcore_text_24, MESHCORE_EMOJI_TEXT);
+    return with_emoji(&c, large ? &meshcore_text_30 : &meshcore_text_24, MESHCORE_EMOJI_TEXT);
 }
 const lv_font_t * meshcore_typography_body(void)
 {
@@ -104,15 +130,15 @@ const lv_font_t * meshcore_typography_body(void)
 
 const lv_font_t * meshcore_typography_navigation(int32_t viewport_width)
 {
-    static chain_t small, large;
+    static chain_t small, big;
     return viewport_width < 640 ? with_emoji(&small, &meshcore_menu_14, MESHCORE_EMOJI_SMALL)
-           : with_emoji(&large, &meshcore_menu_22, MESHCORE_EMOJI_TEXT);
+           : with_emoji(&big, large ? &meshcore_menu_27 : &meshcore_menu_22, MESHCORE_EMOJI_TEXT);
 }
 
 const lv_font_t * meshcore_typography_hero(bool compact)
 {
-    static chain_t small, large;
-    return compact ? chain(&small, &meshcore_display_24, NULL) : chain(&large, &meshcore_hero_52, NULL);
+    static chain_t small, big;
+    return compact ? chain(&small, &meshcore_display_24, NULL) : chain(&big, &meshcore_hero_52, NULL);
 }
 const lv_font_t * meshcore_typography_brand(void)
 {
@@ -122,24 +148,24 @@ const lv_font_t * meshcore_typography_brand(void)
 const lv_font_t * meshcore_typography_mono(void)
 {
     static chain_t c;
-    return with_emoji(&c, &meshcore_mono_11, MESHCORE_EMOJI_SMALL);
+    return with_emoji(&c, large ? &meshcore_mono_13 : &meshcore_mono_11, MESHCORE_EMOJI_SMALL);
 }
 const lv_font_t * meshcore_typography_terminal(void)
 {
     static chain_t c;
-    return with_emoji(&c, &meshcore_mono_15, MESHCORE_EMOJI_SMALL);
+    return with_emoji(&c, large ? &meshcore_mono_18 : &meshcore_mono_15, MESHCORE_EMOJI_SMALL);
 }
 const lv_font_t * meshcore_typography_micro(void)
 {
     static chain_t c;
-    return with_emoji(&c, &meshcore_mono_9, MESHCORE_EMOJI_SMALL);
+    return with_emoji(&c, large ? &meshcore_mono_11 : &meshcore_mono_9, MESHCORE_EMOJI_SMALL);
 }
 /* Digits only (tools/fonts/clock_font.py): nothing to add. */
 const lv_font_t * meshcore_typography_clock(bool compact) { return compact ? &meshcore_clock_96 : &meshcore_clock_220; }
 const lv_font_t * meshcore_typography_value(bool compact)
 {
-    static chain_t small, large;
-    return compact ? chain(&small, &meshcore_display_24, NULL) : chain(&large, &meshcore_value_35, NULL);
+    static chain_t small, big;
+    return compact ? chain(&small, &meshcore_display_24, NULL) : chain(&big, &meshcore_value_35, NULL);
 }
 const lv_font_t * meshcore_typography_message(void) { return text_with_emoji(); }
 
@@ -148,17 +174,18 @@ const lv_font_t * meshcore_typography_controls(void)
 {
     static chain_t c;
     static lv_font_t symbols; /* LVGL symbols, then emoji */
+    const lv_font_t * base = large ? &meshcore_menu_27 : &meshcore_menu_22;
     if(!c.ready) {
-        symbols = lv_font_montserrat_22;
-        symbols.fallback = meshcore_emoji_font_for(&meshcore_menu_22);
+        symbols = lv_font_montserrat_22; /* the Tab5 build has no 26 px Montserrat */
+        symbols.fallback = meshcore_emoji_font_for(base);
     }
-    return chain(&c, &meshcore_menu_22, &symbols);
+    return chain(&c, base, &symbols);
 }
 
 const lv_font_t * meshcore_typography_status(void)
 {
     static chain_t c;
-    return chain(&c, &meshcore_mono_11, &lv_font_montserrat_12);
+    return large ? chain(&c, &meshcore_mono_13, &lv_font_montserrat_14) : chain(&c, &meshcore_mono_11, &lv_font_montserrat_12);
 }
 
 /* The keyboard's emoji page: the control font, LVGL symbols, then emoji at

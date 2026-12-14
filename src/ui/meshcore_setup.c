@@ -103,7 +103,7 @@ static void refresh(setup_t *s)
         }
         lv_obj_set_state(s->field, LV_STATE_DISABLED, !ready);
         set_note(s, ready ? _("Seen by the other nodes in your adverts. 31 bytes at most.")
-                          : _("Waiting for the Unit C6L… You can also name the node later in Options > Profile and adverts."));
+                          : _("Waiting for the radio module… You can also name the node later in Options > Profile and adverts."));
         break;
     case MESHCORE_SETUP_RADIO: {
         meshcore_form_set(s->title, _("Radio settings for your region"));
@@ -116,7 +116,7 @@ static void refresh(setup_t *s)
             lv_obj_set_state(s->preset[i], LV_STATE_DISABLED, !ready);
         }
         set_note(s, ready ? _("Every node of your mesh must use the same settings. In France: EU/UK (Narrow).")
-                          : _("Waiting for the Unit C6L… You can also choose later in Options > LoRa radio."));
+                          : _("Waiting for the radio module… You can also choose later in Options > LoRa radio."));
         break;
     }
     case MESHCORE_SETUP_PIN:

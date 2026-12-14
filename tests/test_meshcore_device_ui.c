@@ -1,4 +1,5 @@
 #define _GNU_SOURCE /* memmem */
+#include "ui/meshcore_typography.h"
 /* Options, the screens of phase 1a: Affichage et verrouillage (theme, night
  * filter, backlight veil and hook, keyboard letters, 12/24 h, time zone,
  * manual time, sleep and lock), Système (MeshCore radio editor, auto-add,
@@ -6,6 +7,7 @@
  * and Mise à jour (simulated check). At 1280×720 and 320×480. */
 #include "ui_test_helpers.h"
 #include "app/meshcore_radio_presets.h"
+#include "app/meshcore_radio_link.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
@@ -591,6 +593,18 @@ static void test_display(bool compact)
     click(d.theme[0]);
     CHECK(p->theme == MESHCORE_THEME_VIOLET && meshcore_device_snapshot(&dev) && !dev.night);
 
+    /* 0.9.26, text size: NORMAL by default; LARGE waits for a restart (the
+     * simulator cannot restart: no RESTART button, the note says when). */
+    CHECK(lv_obj_has_state(d.text_size[0], LV_STATE_CHECKED) && !lv_obj_has_state(d.text_size[1], LV_STATE_CHECKED));
+    CHECK(!p->text_large && lv_obj_is_hidden(d.text_restart) && strstr(d.text_note, "Grand") != NULL);
+    click(d.text_size[1]);
+    CHECK(p->text_large && meshcore_device_settings_snapshot(holder, &d));
+    CHECK(lv_obj_has_state(d.text_size[1], LV_STATE_CHECKED) && !lv_obj_has_state(d.text_size[0], LV_STATE_CHECKED));
+    CHECK(strstr(d.text_note, "prochain démarrage") != NULL && lv_obj_is_hidden(d.text_restart));
+    CHECK(!meshcore_typography_large()); /* the fonts in use stay */
+    click(d.text_size[0]);
+    CHECK(!p->text_large && meshcore_device_settings_snapshot(holder, &d) && strstr(d.text_note, "Grand") != NULL);
+
     /* Backlight: without hardware, a black veil (none at 100 %). */
     slide(d.backlight, 10);
     CHECK(p->backlight == 10 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "10 %") == 0);
@@ -776,6 +790,38 @@ static void test_mesh(void)
     meshcore_mesh_settings_snapshot_t m;
     meshcore_settings_update(settings);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.radio, " MHz • ") != NULL && !m.editor_open);
+    /* 0.9.26: the radio module's port. The simulator has none: it says what
+     * the Tab5 takes. AUTOMATIC by default, kept in the preferences. */
+    CHECK(m.link[0] != NULL && find_text(m.link[0], "AUTOMATIQUE") != NULL && lv_obj_has_state(m.link[0], LV_STATE_CHECKED));
+    CHECK(strstr(m.link_status, "un Unit C6L sur le port Grove, ou un compagnon MeshCore") != NULL);
+    click(m.link[2]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_USB);
+    CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && lv_obj_has_state(m.link[2], LV_STATE_CHECKED) &&
+          !lv_obj_has_state(m.link[0], LV_STATE_CHECKED));
+    {
+        meshcore_radio_link_status_t st = {.available = true, .port = MESHCORE_RADIO_PORT_NONE};
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.link_status, "USB seulement : branche") != NULL);
+        st.port = MESHCORE_RADIO_PORT_USB;
+        st.usb_present = true;
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.link_status, "Appareil USB trouvé") != NULL);
+        st.ready = true;
+        snprintf(st.device, sizeof(st.device), "Heltec T096");
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strcmp(m.link_status, "Connecté par USB : Heltec T096.") == 0);
+        st.port = MESHCORE_RADIO_PORT_GROVE;
+        snprintf(st.device, sizeof(st.device), "M5Stack Unit C6L");
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strcmp(m.link_status, "Connecté sur le port Grove : M5Stack Unit C6L.") == 0);
+        meshcore_radio_link_publish(NULL);
+    }
+    click(m.link[0]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);
     const meshcore_radio_config_t *r = meshcore_model_radio(&model);
     CHECK(r != NULL);
     meshcore_radio_config_t was = *r;
@@ -1031,6 +1077,14 @@ static void test_tools(void)
     CHECK(file_has(path, "# CORE5 log " MESHCORE_CORE5_VERSION) && file_has(path, "key=") && !file_has(path, SECRET));
     /* 0.9.22: ENVOYER PAR USB sends them on the serial link, in a thread. */
     CHECK(t.logs_usb != NULL && find_text(t.logs_usb, "ENVOYER PAR USB") != NULL);
+    /* 0.9.26: the report page as a QR code, its address and the way to go. */
+    CHECK(t.report_qr != NULL && lv_obj_check_type(t.report_qr, &lv_qrcode_class) && !lv_obj_is_hidden(t.report_qr));
+    CHECK(lv_obj_get_width(t.report_qr) >= 96);
+    lv_obj_t *report = lv_obj_get_parent(t.report_qr);
+    CHECK(find_text(report, "Signaler un problème") != NULL && find_text(report, MESHCORE_CORE5_REPORT_URL) != NULL);
+    lv_obj_t *how = lv_obj_get_child(lv_obj_get_child(report, 1), 1);
+    CHECK(how != NULL && lv_obj_check_type(how, &lv_label_class) && strstr(lv_label_get_text(how), "Chrome, Edge ou Opera") != NULL);
+    CHECK(strstr(lv_label_get_text(how), "CONNECTER") != NULL);
     CHECK(t.logs_erase != NULL && lv_obj_is_hidden(lv_obj_get_parent(t.logs_erase))); /* nothing sent yet */
     click(t.logs_usb);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.logs_status, "core5_log.py --sd") != NULL &&
@@ -1466,7 +1520,10 @@ static void test_update(void)
     CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
     /* Not again before a day; nothing in Ne pas déranger. */
     run(5000);
-    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    CHECK(meshcore_notify_snapshot(notify, &ns));
+    if (ns.visible) /* seen once under load (ASan, ctest -j2): which banner? */
+        fprintf(stderr, "unexpected banner: \"%s\" update=%d contact=%d\n", ns.title, ns.update, ns.contact);
+    CHECK(!ns.visible);
     p = *meshcore_device_prefs();
     p.dnd = true;
     meshcore_device_set_prefs(&p);
@@ -1709,7 +1766,7 @@ static void test_wipe(void)
     lv_obj_send_event(d.wipe, LV_EVENT_LONG_PRESSED, NULL);
     CHECK(meshcore_wipe_sheet_snapshot(&w));
     click(w.erase);
-    CHECK(meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_RADIO && strstr(w.status, "Unit C6L") != NULL);
+    CHECK(meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_RADIO && strstr(w.status, "module radio") != NULL);
     for (int i = 0; i < 200 && meshcore_wipe_sheet_snapshot(&w) && w.step != MESHCORE_WIPE_SHEET_DONE; ++i) {
         run(50);
         struct timespec t = {0, 2 * 1000 * 1000};

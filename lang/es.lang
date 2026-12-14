@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.25
+@version 0.9.26
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -488,6 +488,9 @@ msgstr "PEDIR ESTADO"
 msgid "AUGUST"
 msgstr "AGOSTO"
 
+msgid "AUTOMATIC"
+msgstr "AUTOMÁTICO"
+
 msgid "About"
 msgstr "Acerca de"
 
@@ -592,6 +595,9 @@ msgstr "Anuncio automático"
 
 msgid "Automatic time (Internet or mesh)"
 msgstr "Hora automática (Internet o mesh)"
+
+msgid "Automatic: USB when a companion is plugged in there, else the Grove port."
+msgstr "Automático: USB cuando hay un compañero conectado ahí; si no, el puerto Grove."
 
 msgid "B"
 msgstr "B"
@@ -857,11 +863,20 @@ msgstr "Código guardado: se pide al arrancar y para desbloquear."
 msgid "Companion"
 msgstr "Compañero"
 
+msgid "Connected by USB: %s."
+msgstr "Conectado por USB: %s."
+
+msgid "Connected on the Grove port: %s."
+msgstr "Conectado en el puerto Grove: %s."
+
 msgid "Connected to %s • %s • %d dBm"
 msgstr "Conectado a %s • %s • %d dBm"
 
 msgid "Connecting to %s…"
 msgstr "Conectando a %s…"
+
+msgid "Connection"
+msgstr "Conexión"
 
 msgid "Connection failed"
 msgstr "Conexión fallida"
@@ -1163,6 +1178,9 @@ msgstr "GPS, posición fija, mapa base"
 msgid "GPS: use the GPS module when there is one"
 msgstr "GPS: usar el módulo GPS cuando lo haya"
 
+msgid "GROVE"
+msgstr "GROVE"
+
 msgid "Geoapify Dark Matter grey"
 msgstr "Geoapify Dark Matter gris"
 
@@ -1192,6 +1210,9 @@ msgstr "Ponle un nombre al canal (31 bytes como máximo)."
 
 msgid "Give the node a name (31 bytes at most)."
 msgstr "Ponle un nombre al nodo (31 bytes como máximo)."
+
+msgid "Grove port: no answer yet. Plug a Unit C6L into it, or a MeshCore companion (USB firmware) into the USB-A port."
+msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, o un compañero MeshCore (firmware USB) al puerto USB-A."
 
 msgid "HIDDEN"
 msgstr "OCULTA"
@@ -1367,6 +1388,9 @@ msgstr "Claves guardadas en la %s (un archivo ilegible en otro dispositivo), nun
 msgid "KiB"
 msgstr "KiB"
 
+msgid "LARGE"
+msgstr "GRANDE"
+
 msgid "LAST ADVERT"
 msgstr "ÚLTIMO ANUNCIO"
 
@@ -1393,6 +1417,9 @@ msgstr "Idioma"
 
 msgid "Languages"
 msgstr "Idiomas"
+
+msgid "Large: bigger letters everywhere, drawn sharp at their size. Applies after a restart."
+msgstr "Grande: letras más grandes en todas partes, dibujadas nítidas a su tamaño. Se aplica tras un reinicio."
 
 msgid "Last advert %s"
 msgstr "Último anuncio %s"
@@ -1541,8 +1568,14 @@ msgstr "Mensajes"
 msgid "Messages and history, the contacts and repeaters of the Unit C6L, the positions heard, the Wi-Fi passwords, the map keys, the backups, the logs and the map cache. The settings, the PIN code, the language packs and the permanent maps stay. It cannot be undone."
 msgstr "Los mensajes y el historial, los contactos y repetidores del Unit C6L, las posiciones oídas, las contraseñas Wi-Fi, las claves de mapa, las copias de seguridad, los registros y la caché de mapa. Los ajustes, el código PIN, los paquetes de idioma y los mapas permanentes se conservan. No se puede deshacer."
 
+msgid "Messages and history, the contacts and repeaters of the radio module, the positions heard, the Wi-Fi passwords, the map keys, the backups, the logs and the map cache. The settings, the PIN code, the language packs and the permanent maps stay. It cannot be undone."
+msgstr "Los mensajes y el historial, los contactos y repetidores del módulo de radio, las posiciones oídas, las contraseñas Wi-Fi, las claves de mapa, las copias de seguridad, los registros y la caché de mapa. Los ajustes, el código PIN, los paquetes de idioma y los mapas permanentes se conservan. No se puede deshacer."
+
 msgid "Messages, contacts of the Unit C6L, positions heard, Wi-Fi passwords, map keys, backups, logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."
 msgstr "Mensajes, contactos del Unit C6L, posiciones oídas, contraseñas Wi-Fi, claves de mapa, copias de seguridad, registros y caché de mapa, de una vez; luego CORE5 se reinicia. Los ajustes y el código PIN se conservan."
+
+msgid "Messages, contacts of the radio module, positions heard, Wi-Fi passwords, map keys, backups, logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."
+msgstr "Mensajes, contactos del módulo de radio, posiciones oídas, contraseñas Wi-Fi, claves de mapa, copias de seguridad, registros y caché de mapa, de una vez; luego CORE5 se reinicia. Los ajustes y el código PIN se conservan."
 
 msgid "Messages: —"
 msgstr "Mensajes: —"
@@ -1612,6 +1645,9 @@ msgstr "NODOS · 1 H"
 
 msgid "NONE"
 msgstr "NINGUNO"
+
+msgid "NORMAL"
+msgstr "NORMAL"
 
 msgid "NOT ADDED • "
 msgstr "NO AÑADIDO • "
@@ -1865,6 +1901,9 @@ msgstr "Modo sin conexión activado (ajustes rápidos de Opciones): ninguna soli
 msgid "Offline mode on (Options quick settings): turn it off to install."
 msgstr "Modo Sin conexión activo (ajustes rápidos de Opciones): desactívalo para instalar."
 
+msgid "On the Tab5: a Unit C6L on the Grove port, or a MeshCore companion with its USB firmware on the USB-A port."
+msgstr "En la Tab5: un Unit C6L en el puerto Grove, o un compañero MeshCore con su firmware USB en el puerto USB-A."
+
 msgid "On the map: a touch recenters; without a GPS position, it also points out your position and the reticle locks on it. A long press gives the coordinates of the place, to copy then paste here. Your position stays on the device: nothing is sent on the mesh."
 msgstr "En el mapa: un toque recentra; sin posición GPS, también marca tu posición y la retícula se fija en ella. Una pulsación larga da las coordenadas del lugar, para copiarlas y pegarlas aquí. Tu posición se queda en el dispositivo: no se envía nada a la red mesh."
 
@@ -2093,6 +2132,9 @@ msgstr "Radio"
 msgid "Radio error"
 msgstr "Error de radio"
 
+msgid "Radio module"
+msgstr "Módulo de radio"
+
 msgid "Radio ready"
 msgstr "Radio lista"
 
@@ -2147,11 +2189,17 @@ msgstr "Quitando de favoritos…"
 msgid "Removing the contacts and repeaters from the Unit C6L…"
 msgstr "Quitando los contactos y repetidores del Unit C6L…"
 
+msgid "Removing the contacts and repeaters from the radio module…"
+msgstr "Quitando los contactos y repetidores del módulo de radio…"
+
 msgid "Repeater"
 msgstr "Repetidor"
 
 msgid "Repeaters: relay the packets of the mesh • "
 msgstr "Repetidores: retransmiten los paquetes de la red mesh • "
+
+msgid "Report a problem"
+msgstr "Informar de un problema"
 
 msgid "Repository Pierre747/Core5 not found on GitHub: it may be private."
 msgstr "Repositorio Pierre747/Core5 no encontrado en GitHub: puede que sea privado."
@@ -2299,6 +2347,9 @@ msgstr "No se pudo guardar la clave."
 
 msgid "Scan a QR code"
 msgstr "Escanear un código QR"
+
+msgid "Scan the code, or open the address in Chrome, Edge or Opera on a computer. Plug the Tab5 into it with a USB-C cable and touch CONNECT on the page: it records the log, keeps what helps and prepares the report."
+msgstr "Escanea el código, o abre la dirección en Chrome, Edge u Opera en un ordenador. Conecta la Tab5 con un cable USB-C y toca CONNECT en la página: graba el registro, conserva lo útil y prepara el informe."
 
 msgid "Scan this code with the MeshCore app (or another CORE5) to add me as a contact."
 msgstr "Escanea este código con la app MeshCore (u otro CORE5) para añadirme como contacto."
@@ -2498,6 +2549,9 @@ msgstr "Respuesta de prueba"
 msgid "Test mode: VERIFY returns the test answer chosen above, marked “simulated test”. A key is never declared valid without an answer from the provider."
 msgstr "Modo de prueba: VERIFICAR devuelve la respuesta de prueba elegida arriba, marcada «prueba simulada». Una clave nunca se declara válida sin respuesta del proveedor."
 
+msgid "Text size"
+msgstr "Tamaño del texto"
+
 msgid "That is already the name of this node."
 msgstr "Ese ya es el nombre de este nodo."
 
@@ -2545,6 +2599,12 @@ msgstr "Los últimos eventos (mapa, red, ajustes) en core5/logs en la microSD, p
 
 msgid "The name the other nodes see in your adverts (CMD_SET_ADVERT_NAME)."
 msgstr "El nombre que ven los demás nodos en tus anuncios (CMD_SET_ADVERT_NAME)."
+
+msgid "The new text size applies after a restart."
+msgstr "El nuevo tamaño del texto se aplica tras un reinicio."
+
+msgid "The new text size applies when CORE5 starts again."
+msgstr "El nuevo tamaño del texto se aplica cuando CORE5 vuelva a arrancar."
 
 msgid "The node refuses guest login: it asks for a password."
 msgstr "El nodo rechaza el acceso de invitado: pide una contraseña."
@@ -2675,6 +2735,15 @@ msgstr "ACTUALIZAR %s"
 msgid "UPDATES"
 msgstr "ACTUALIZACIONES"
 
+msgid "USB"
+msgstr "USB"
+
+msgid "USB device found: waiting for its answer. It needs the MeshCore companion firmware for USB."
+msgstr "Dispositivo USB encontrado: esperando su respuesta. Necesita el firmware MeshCore compañero para USB."
+
+msgid "USB only: plug a MeshCore companion (USB firmware) into the USB-A port."
+msgstr "Solo USB: conecta un compañero MeshCore (firmware USB) al puerto USB-A."
+
 msgid "UTC (universal time)"
 msgstr "UTC (tiempo universal)"
 
@@ -2737,6 +2806,12 @@ msgstr "Esperando al Unit C6L… También puedes nombrar el nodo más tarde en O
 
 msgid "Waiting for the date (Internet or GPS)"
 msgstr "Esperando la fecha (Internet o GPS)"
+
+msgid "Waiting for the radio module… You can also choose later in Options > LoRa radio."
+msgstr "Esperando al módulo de radio… También puedes elegir más tarde en Opciones > Radio LoRa."
+
+msgid "Waiting for the radio module… You can also name the node later in Options > Profile and adverts."
+msgstr "Esperando al módulo de radio… También puedes nombrar el nodo más tarde en Opciones > Perfil y anuncios."
 
 msgid "What CORE5 keeps, by kind. Permanent maps, the message history and the settings are never erased from here."
 msgstr "Lo que CORE5 guarda, por tipo. Los mapas permanentes, el historial de mensajes y los ajustes nunca se borran desde aquí."
@@ -2926,6 +3001,9 @@ msgstr "escuchando"
 
 msgid "looking for the Unit C6L, it goes on by itself"
 msgstr "buscando el Unit C6L, sigue solo"
+
+msgid "looking for the radio module, it goes on by itself"
+msgstr "buscando el módulo de radio, sigue solo"
 
 msgid "memory, uptime, logs"
 msgstr "memoria, tiempo en marcha, registros"

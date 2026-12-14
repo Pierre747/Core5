@@ -9,6 +9,7 @@
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
 #include "app/meshcore_prefs.h"
+#include "app/meshcore_radio_link.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include <stdio.h>
@@ -69,11 +70,23 @@ static void test_prefs(void)
     p.dnd_from = 23 * 60 + 30;
     p.dnd_to = 6 * 60;
     p.timezone_auto = false;
+    p.radio_link = MESHCORE_RADIO_LINK_USB;
+    p.text_large = true;
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 26);
+    CHECK(meshcore_prefs_read(&q, text) == 28);
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
+    CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL);
+    /* 0.9.26: automatic link and normal text by default; a bad value is
+     * ignored, an impossible one brought back to automatic. */
+    meshcore_prefs_defaults(&q);
+    CHECK(q.radio_link == MESHCORE_RADIO_LINK_AUTO && !q.text_large);
+    CHECK(meshcore_prefs_read(&q, "radio_link=bluetooth\n") == 0 && q.radio_link == MESHCORE_RADIO_LINK_AUTO);
+    CHECK(meshcore_prefs_read(&q, "radio_link=grove\n") == 1 && q.radio_link == MESHCORE_RADIO_LINK_GROVE);
+    q.radio_link = 7;
+    meshcore_prefs_sanitize(&q);
+    CHECK(q.radio_link == MESHCORE_RADIO_LINK_AUTO);
     /* Set-up assistant (0.9.21): not done by default, done once written;
      * a prefs.txt from before 0.9.21 (no setup_done line) counts as done. */
     meshcore_prefs_defaults(&q);
@@ -380,11 +393,33 @@ static void test_model_radio_and_purge(void)
     }
 }
 
+/* 0.9.26: which port the companion runs on. */
+static void test_radio_link(void)
+{
+    meshcore_radio_link_mode_t m = MESHCORE_RADIO_LINK_USB;
+    CHECK(strcmp(meshcore_radio_link_mode_name(MESHCORE_RADIO_LINK_AUTO), "auto") == 0);
+    CHECK(strcmp(meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)9), "auto") == 0);
+    CHECK(meshcore_radio_link_mode_parse("grove", &m) && m == MESHCORE_RADIO_LINK_GROVE);
+    CHECK(!meshcore_radio_link_mode_parse("GROVE", &m) && !meshcore_radio_link_mode_parse(NULL, &m) && m == MESHCORE_RADIO_LINK_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, false) == MESHCORE_RADIO_PORT_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, true) == MESHCORE_RADIO_PORT_USB);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_GROVE, true) == MESHCORE_RADIO_PORT_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, false) == MESHCORE_RADIO_PORT_NONE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, true) == MESHCORE_RADIO_PORT_USB);
+    meshcore_radio_link_status_t st = {.available = true, .port = MESHCORE_RADIO_PORT_USB, .ready = true};
+    memset(st.device, 'x', sizeof(st.device)); /* no NUL: cut */
+    meshcore_radio_link_publish(&st);
+    CHECK(meshcore_radio_link_status()->ready && strlen(meshcore_radio_link_status()->device) == sizeof(st.device) - 1);
+    meshcore_radio_link_publish(NULL);
+    CHECK(!meshcore_radio_link_status()->available && meshcore_radio_link_status()->port == MESHCORE_RADIO_PORT_NONE);
+}
+
 int main(void)
 {
     char dir[] = "/tmp/meshcore-options-XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     test_prefs();
+    test_radio_link();
     test_backup(dir);
     test_seen(dir);
     test_logbook(dir);
@@ -393,6 +428,6 @@ int main(void)
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
     CHECK(system(cmd) == 0);
-    puts("Options (app): preferences, backups, logbook, Bluetooth, radio settings and contact purge passed");
+    puts("Options (app): preferences, radio link, backups, logbook, Bluetooth, radio settings and contact purge passed");
     return EXIT_SUCCESS;
 }

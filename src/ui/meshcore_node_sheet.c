@@ -389,7 +389,8 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     if (s->card == NULL || lv_obj_add_event_cb(scrim, scrim_clicked, LV_EVENT_CLICKED, NULL) == NULL)
         goto fail;
     meshcore_ui_surface(s->card);
-    lv_obj_set_size(s->card, compact ? lv_pct(94) : 560, LV_SIZE_CONTENT);
+    /* 0.9.26: wider with the large text, its buttons on one line. */
+    lv_obj_set_size(s->card, compact ? lv_pct(94) : meshcore_typography_large() ? 680 : 560, LV_SIZE_CONTENT);
     lv_obj_center(s->card);
     lv_obj_set_flex_flow(s->card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(s->card, compact ? 12 : 24, 0);

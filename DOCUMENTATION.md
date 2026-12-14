@@ -4,7 +4,7 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.25**; what changed
+and building from source. This page describes **CORE5 0.9.26**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
@@ -31,7 +31,8 @@ in each version is in the [changelog](CHANGELOG.md).
 > radio over the Tab5's Grove port only. Other MeshCore radios are not
 > supported yet, even with a companion firmware: neither over Bluetooth (BLE),
 > nor over USB (Heltec, LilyGo, RAK boards and the like), nor wired by hand.
-> Support for USB companions is being considered for a later version.
+> 0.9.26 adds a **USB connection that is being tested**: see
+> [Try a USB companion](#try-a-usb-companion-being-tested).
 
 CORE5 is the client: it replaces the phone app, and the Unit C6L does the
 LoRa work. CORE5 talks to it only through official commands of the MeshCore
@@ -58,6 +59,25 @@ in Chrome, Edge or Opera on a computer (not Firefox, Safari or a phone).
 
 Its own documentation:
 [MeshCore for the Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/documentation/).
+
+### Try a USB companion (being tested)
+
+Since 0.9.26, CORE5 can also talk to a MeshCore radio plugged into the Tab5's
+**USB-A** port, in the same companion language as over Grove. It is being
+tested with a **Heltec Mesh Node T096**; other boards may work, nothing is
+promised yet.
+
+1. Open the [MeshCore flasher](https://flasher.meshcore.io) in Chrome, Edge
+   or Opera, pick the board (for the T096: *Heltec Mesh Node T096*) and the
+   **USB Serial Companion** firmware (*companion radio USB*), then flash it.
+   The Bluetooth companion does not answer over USB.
+2. Plug the board into the Tab5's USB-A port (the Tab5 powers it).
+3. Options › **LoRa radio** › **Radio module** › Connection: **AUTOMATIC**
+   (USB when a companion is plugged in there, else the Grove port), **GROVE**
+   or **USB**. The line below says which radio answers, and where.
+
+If nothing answers, [send a report](#report-a-problem): the serial log says
+what the USB port saw (`usb-radio: …`).
 
 ## Install and update
 
@@ -164,7 +184,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.25   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-0.9.26   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -179,7 +199,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.25        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.26        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -188,7 +208,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.25        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.26        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -415,14 +435,14 @@ disturb and Offline (no Internet request at all). Below, one tile per page:
 | Page | What you set there |
 | --- | --- |
 | Profile and adverts | name, public key, automatic advert, position in adverts |
-| LoRa radio | MeshCore preset, power, path identifiers, radio survey |
+| LoRa radio | radio module (Grove or USB), MeshCore preset, power, path identifiers, radio survey |
 | Contacts | auto-add, clean-up of inactive contacts |
 | Notifications | sounds, volume, touch click, Do not disturb (also scheduled), new contact alert |
 | Position and map | GPS, fixed position, basemap, API keys, cache, approximate position |
 | Wi-Fi | networks, passwords, Internet check |
 | Date and time | automatic or manual time, time zone (automatic from the position) |
 | Storage and backups | content of the card, clean-ups, backups, microSD data, reset |
-| Screen and lock | theme, backlight, screensaver, sleep, lock, PIN code, emergency wipe |
+| Screen and lock | theme, backlight, **text size**, screensaver, sleep, lock, PIN code, emergency wipe |
 | Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs |
 | Diagnostics | battery curve, memory gauges, device, logs |
 | Update and about | version, SEARCH for a new one, automatic check |
@@ -433,6 +453,10 @@ disturb and Offline (no Internet request at all). Below, one tile per page:
 free space. **EMPTY** (map cache), **ERASE** (logs) and **KEEP THE LATEST**
 (backups) each ask for **CONFIRM**. Permanent maps, the message history and
 the settings are never erased from there.
+
+**Text size** (Screen and lock › Display): **NORMAL** or **LARGE**. Large
+letters are drawn sharp at their size, not enlarged; the change applies
+after a restart (**RESTART**).
 
 **PIN code** (Screen and lock): 4 to 6 digits, asked at start-up and when
 unlocking. After 5 wrong tries, a wait that doubles each time (5 minutes at
@@ -507,6 +531,7 @@ Tab5's log in your browser, keeps only what helps, and lets you send it.
 
 1. Plug the Tab5 into a computer with a USB-C **data** cable and open
    [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+   (or scan the QR code in Options › Diagnostics, under the logs)
    in **Chrome, Edge or Opera** (they can talk to a USB serial port; Firefox
    and Safari cannot). Close any other program using the port first.
 2. Touch **CONNECT** and pick the Tab5 (*USB JTAG/serial debug unit*). Leave
@@ -609,7 +634,8 @@ the report tells what went wrong.
 ## Known limitations
 
 - Works only with the M5Stack Unit C6L on the Grove port, for now (no
-  Bluetooth or USB MeshCore companions).
+  Bluetooth companion; a USB companion is being tested, see
+  [Try a USB companion](#try-a-usb-companion-being-tested)).
 - The emergency wipe deletes files without overwriting them, and keeps the
   Unit C6L's channels.
 - 0.9.20 is installed over USB (the Tab5's memory is reorganised); later

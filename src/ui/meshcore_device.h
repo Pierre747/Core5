@@ -50,6 +50,10 @@ unsigned int meshcore_device_card_generation(void);
  * by _() die with a new pack: never call it once screens exist. True when
  * the language asked for is in use. */
 bool meshcore_device_apply_language(void);
+/* 0.9.26: Options > Device > Display > Text size, read from the options at
+ * start, before anything shows text; false once fonts are in use (the
+ * change then waits for a restart). */
+bool meshcore_device_apply_text_size(void);
 /* Free and total memory (0.9.15, Options › Diagnostic), in bytes; a total
  * of 0: absent or unknown. The Tab5 sets the hook (heap_caps, FAT); without
  * one (simulator, tests): the LVGL pool as the RAM, nothing as the PSRAM

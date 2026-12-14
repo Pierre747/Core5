@@ -1,4 +1,5 @@
 #include "meshcore_seen.h"
+#include "meshcore_attr.h"
 #include "meshcore_storage.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +15,7 @@ static struct {
     uint8_t keys[MESHCORE_SEEN_MAX][MESHCORE_MODEL_KEY_PREFIX];
     size_t count;
     char root[MESHCORE_STORAGE_PATH_SIZE];
-} seen;
+} seen MESHCORE_PSRAM_BSS;
 
 static int hex(char c)
 {

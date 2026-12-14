@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.25** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.26** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
@@ -34,8 +34,8 @@ installé).
 > parle à la radio uniquement par le port Grove de la Tab5. Les autres radios
 > MeshCore ne sont pas encore prises en charge, même avec un firmware
 > compagnon : ni en Bluetooth (BLE), ni en USB (cartes Heltec, LilyGo, RAK…),
-> ni câblées à la main. La prise en charge des compagnons USB est envisagée
-> pour une version suivante.
+> ni câblées à la main. La 0.9.26 ajoute une **liaison USB en cours
+> d'essai** : voir [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai).
 
 CORE5 est le client : il remplace l'application du téléphone, et le Unit C6L
 fait le travail LoRa. CORE5 ne lui parle que par des commandes officielles du
@@ -63,6 +63,25 @@ téléphone).
 
 Sa propre documentation :
 [MeshCore pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/documentation/fr/).
+
+### Essayer un compagnon USB (en essai)
+
+Depuis la 0.9.26, CORE5 sait aussi parler à une radio MeshCore branchée sur
+le port **USB-A** de la Tab5, dans le même langage compagnon que par le
+Grove. C'est en essai avec un **Heltec Mesh Node T096** ; d'autres cartes
+peuvent marcher, rien n'est encore promis.
+
+1. Ouvre le [flasheur MeshCore](https://flasher.meshcore.io) dans Chrome,
+   Edge ou Opera, choisis la carte (pour la T096 : *Heltec Mesh Node T096*)
+   et le firmware **USB Serial Companion** (*companion radio USB*), puis
+   flashe. Le compagnon Bluetooth ne répond pas par l'USB.
+2. Branche la carte sur le port USB-A de la Tab5 (la Tab5 l'alimente).
+3. Options › **Radio LoRa** › **Module radio** › Connexion : **AUTOMATIQUE**
+   (l'USB si un compagnon y est branché, sinon le port Grove), **GROVE** ou
+   **USB**. La ligne en dessous dit quelle radio répond, et par où.
+
+Si rien ne répond, [envoie un signalement](#signaler-un-problème) : le
+journal série dit ce que le port USB a vu (`usb-radio: …`).
 
 ## Installer et mettre à jour
 
@@ -174,7 +193,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.25   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.26   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -189,7 +208,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.25        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.26        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -198,7 +217,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.25        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.26        # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -439,14 +458,14 @@ Dessous, une tuile par page :
 | Page | Ce qu'on y règle |
 | --- | --- |
 | Profil et annonces | nom, clé publique, annonce automatique, position dans les annonces |
-| Radio LoRa | préréglage MeshCore, puissance, identifiants de chemin, relevé radio |
+| Radio LoRa | module radio (Grove ou USB), préréglage MeshCore, puissance, identifiants de chemin, relevé radio |
 | Contacts | ajout automatique, nettoyage des contacts inactifs |
 | Notifications | sons, volume, clic au toucher, Ne pas déranger (aussi programmé), alerte nouveau contact |
 | Position et carte | GPS, position fixe, fond de carte, clés API, cache, position approximative |
 | Wi-Fi | réseaux, mots de passe, vérification d'Internet |
 | Date et heure | heure automatique ou manuelle, fuseau (automatique d'après la position) |
 | Stockage et sauvegardes | contenu de la carte, nettoyages, sauvegardes, données de la microSD, réinitialisation |
-| Écran et verrouillage | thème, rétroéclairage, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
+| Écran et verrouillage | thème, rétroéclairage, **taille du texte**, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
 | Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue |
 | Diagnostic | courbe de batterie, jauges de mémoire, appareil, journaux |
 | Mise à jour et à propos | version, RECHERCHER une nouvelle version, vérification automatique |
@@ -458,6 +477,10 @@ la place libre. **VIDER** (cache de carte), **EFFACER** (journaux) et
 **GARDER LA DERNIÈRE** (sauvegardes) demandent chacun **CONFIRMER**. Les
 cartes permanentes, l'historique des messages et les réglages ne s'effacent
 jamais d'ici.
+
+**Taille du texte** (Écran et verrouillage › Affichage) : **NORMAL** ou
+**GRAND**. Les grandes lettres sont dessinées nettes à leur taille, pas
+agrandies ; le changement s'applique après un redémarrage (**REDÉMARRER**).
 
 **Code PIN** (Écran et verrouillage) : 4 à 6 chiffres, demandé au démarrage
 et au déverrouillage. Après 5 erreurs, une attente qui double à chaque fois
@@ -538,6 +561,7 @@ aide, et te laisse l'envoyer.
 
 1. Branche la Tab5 à un ordinateur avec un câble USB-C **de données** et
    ouvre [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
+   (ou scanne le QR code d'Options › Diagnostic, sous les journaux)
    dans **Chrome, Edge ou Opera** (ils savent parler à un port série USB ;
    Firefox et Safari non). Ferme d'abord tout autre programme qui utilise le
    port.
@@ -645,7 +669,8 @@ minutes, et le rapport dit ce qui s'est mal passé.
 ## Limites connues
 
 - Fonctionne uniquement avec le M5Stack Unit C6L sur le port Grove, pour
-  l'instant (pas de compagnon MeshCore en Bluetooth ni en USB).
+  l'instant (pas de compagnon Bluetooth ; un compagnon USB est en essai,
+  voir [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai)).
 - L'effacement d'urgence supprime les fichiers sans les écraser, et garde
   les canaux du Unit C6L.
 - La 0.9.20 s'installe par USB (la mémoire de la Tab5 est réorganisée) ;

@@ -46,6 +46,7 @@ static const char *TAG = "tab5";
  * before 0.4.1: charging stayed disabled (the IP2326 only charges once the
  * Tab5 enables it). */
 #define PIN_WLAN_PWR    IO_EXPANDER_PIN_NUM_0 /* power of the ESP32-C6 (Wi-Fi) */
+#define PIN_USB_A_5V    IO_EXPANDER_PIN_NUM_3 /* 5 V of the USB-A port (BSP: USB5V_EN), 0.9.26 */
 #define PIN_QC_EN_N     IO_EXPANDER_PIN_NUM_5 /* quick charge, active low */
 #define PIN_USB_C_DET   IO_EXPANDER_PIN_NUM_6 /* input: USB-C power present */
 #define PIN_CHG_EN      IO_EXPANDER_PIN_NUM_7 /* battery charging enabled */
@@ -214,6 +215,17 @@ esp_err_t tab5_board_wifi_power(bool on)
     err |= esp_io_expander_set_level(expander2, PIN_WLAN_PWR, on ? 1 : 0);
     if (err == ESP_OK)
         ESP_LOGI(TAG, "ESP32-C6 (Wi-Fi) power %s", on ? "on" : "off");
+    return err;
+}
+
+esp_err_t tab5_board_usb_a_power(bool on)
+{
+    ESP_RETURN_ON_ERROR(expander2_ready(), TAG, "I/O expander 0x44");
+    esp_err_t err = esp_io_expander_set_dir(expander2, PIN_USB_A_5V, IO_EXPANDER_OUTPUT);
+    err |= esp_io_expander_set_output_mode(expander2, PIN_USB_A_5V, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
+    err |= esp_io_expander_set_level(expander2, PIN_USB_A_5V, on ? 1 : 0);
+    if (err == ESP_OK)
+        ESP_LOGI(TAG, "USB-A port 5 V %s", on ? "on" : "off");
     return err;
 }
 

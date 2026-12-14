@@ -1,6 +1,8 @@
 #include "meshcore_mesh_settings.h"
 #include "app/meshcore_i18n.h"
+#include "app/meshcore_radio_link.h"
 #include "app/meshcore_radio_presets.h"
+#include "meshcore_device.h"
 #include "meshcore_form.h"
 #include "meshcore_overlay.h"
 #include "meshcore_typography.h"
@@ -22,6 +24,8 @@ typedef struct {
     lv_obj_t *holder, *workspace;
     meshcore_model_t *model;
     bool compact;
+    /* link (0.9.26): automatic, Grove, USB */
+    lv_obj_t *link[MESHCORE_RADIO_LINK_MODES], *link_status;
     /* radio */
     lv_obj_t *radio, *radio_status, *edit;
     lv_obj_t *scrim, *panel, *list, *presets[MESHCORE_MESH_PRESETS_MAX], *current, *power, *power_less, *power_more,
@@ -420,6 +424,44 @@ static void overwrite_changed(lv_event_t *e)
 
 static void edit_clicked(lv_event_t *e) { open_editor(lv_event_get_user_data(e)); }
 
+/* 0.9.26: the port of the radio module, kept in prefs.txt. */
+static void link_clicked(lv_event_t *e)
+{
+    mesh_t *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    for (unsigned int i = 0; s != NULL && i < MESHCORE_RADIO_LINK_MODES; ++i) {
+        if (t != s->link[i])
+            continue;
+        meshcore_prefs_t p = *meshcore_device_prefs();
+        if (p.radio_link != i) {
+            p.radio_link = i;
+            meshcore_device_set_prefs(&p);
+        }
+        meshcore_mesh_settings_update(s->holder);
+        return;
+    }
+}
+
+static void link_line(char *line, size_t size)
+{
+    const meshcore_radio_link_status_t *st = meshcore_radio_link_status();
+    if (!st->available)
+        snprintf(line, size, "%s", _("On the Tab5: a Unit C6L on the Grove port, or a MeshCore companion with its USB "
+                                     "firmware on the USB-A port."));
+    else if (st->port == MESHCORE_RADIO_PORT_NONE)
+        snprintf(line, size, "%s", _("USB only: plug a MeshCore companion (USB firmware) into the USB-A port."));
+    else if (st->port == MESHCORE_RADIO_PORT_USB && st->ready)
+        snprintf(line, size, _("Connected by USB: %s."), st->device[0] ? st->device : "MeshCore");
+    else if (st->port == MESHCORE_RADIO_PORT_USB)
+        snprintf(line, size, "%s", _("USB device found: waiting for its answer. It needs the MeshCore companion firmware "
+                                     "for USB."));
+    else if (st->ready)
+        snprintf(line, size, _("Connected on the Grove port: %s."), st->device[0] ? st->device : "Unit C6L");
+    else
+        snprintf(line, size, "%s", _("Grove port: no answer yet. Plug a Unit C6L into it, or a MeshCore companion (USB "
+                                     "firmware) into the USB-A port."));
+}
+
 static void holder_deleted(lv_event_t *e)
 {
     lv_obj_t *obj = lv_event_get_current_target(e);
@@ -456,7 +498,16 @@ lv_obj_t *meshcore_mesh_settings_create(lv_obj_t *column, lv_obj_t *workspace, b
     lv_obj_set_flex_flow(s->holder, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s->holder, c ? 3 : 10, 0);
     lv_obj_t *sec, *row;
-    bool ok = (sec = meshcore_form_section(s->holder, _("LoRa radio (MeshCore)"), c)) != NULL &&
+    static const char *const link_names[MESHCORE_RADIO_LINK_MODES] = {N_("AUTOMATIC"), N_("GROVE"), N_("USB")};
+    bool ok = (sec = meshcore_form_section(s->holder, _("Radio module"), c)) != NULL &&
+              meshcore_form_text(sec, _("Connection"), true, 0xE6DCF7, false, c) != NULL &&
+              (row = meshcore_form_row(sec, c)) != NULL;
+    for (unsigned int i = 0; ok && i < MESHCORE_RADIO_LINK_MODES; ++i)
+        ok = (s->link[i] = meshcore_form_button(row, _(link_names[i]), false, c, link_clicked, s)) != NULL;
+    ok = ok && (s->link_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) != NULL &&
+         meshcore_form_text(sec, _("Automatic: USB when a companion is plugged in there, else the Grove port."), true,
+                            0x81758E, true, c) != NULL;
+    ok = ok && (sec = meshcore_form_section(s->holder, _("LoRa radio (MeshCore)"), c)) != NULL &&
               (row = meshcore_form_row(sec, c)) != NULL &&
               (s->radio = meshcore_form_text(row, "", false, 0xF0E8FF, true, c)) != NULL &&
               (s->edit = meshcore_form_button(row, c ? LV_SYMBOL_EDIT : _("EDIT"), true, c, edit_clicked, s)) != NULL &&
@@ -515,6 +566,11 @@ void meshcore_mesh_settings_update(lv_obj_t *mesh)
         return;
     const meshcore_radio_config_t *r = s->model ? meshcore_model_radio(s->model) : NULL;
     char line[200];
+    unsigned int link = meshcore_device_prefs()->radio_link;
+    for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
+        lv_obj_set_state(s->link[i], LV_STATE_CHECKED, i == link);
+    link_line(line, sizeof(line));
+    meshcore_form_set(s->link_status, line);
     if (r != NULL)
         radio_line(r, line, sizeof(line));
     else
@@ -598,6 +654,8 @@ bool meshcore_mesh_settings_snapshot(lv_obj_t *mesh, meshcore_mesh_settings_snap
         return false;
     memset(out, 0, sizeof(*out));
     snprintf(out->radio, sizeof(out->radio), "%s", lv_label_get_text(s->radio));
+    snprintf(out->link_status, sizeof(out->link_status), "%s", lv_label_get_text(s->link_status));
+    memcpy(out->link, s->link, sizeof(out->link));
     snprintf(out->radio_status, sizeof(out->radio_status), "%s", lv_label_get_text(s->radio_status));
     snprintf(out->purge_count, sizeof(out->purge_count), "%s", lv_label_get_text(s->purge_count));
     snprintf(out->purge_status, sizeof(out->purge_status), "%s", lv_label_get_text(s->purge_status));

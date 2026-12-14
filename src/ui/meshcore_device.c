@@ -63,7 +63,7 @@ static struct {
     uint32_t pin_wait_until, pin_wait_ms; /* lv_tick; 0: no wait */
     bool pin_wait_shown;                  /* the keypad says to wait */
     lv_obj_t *pinpad, *lock_word, *lock_hint;
-} dev;
+} dev MESHCORE_PSRAM_BSS;
 
 static void ensure(void)
 {
@@ -156,7 +156,7 @@ void meshcore_device_set_storage(const char *root)
     dev.battery_loaded = false;
     dev.pin_loaded = false;
     char path[MESHCORE_STORAGE_PATH_SIZE + 32];
-    static uint8_t text[2048];
+    static uint8_t text[2048] MESHCORE_PSRAM_BSS;
     size_t size = 0;
     if (prefs_path(path, sizeof(path)) && meshcore_storage_read(path, text, sizeof(text) - 1, &size)) {
         text[size] = '\0';
@@ -248,6 +248,15 @@ bool meshcore_device_apply_language(void)
     else
         snprintf(line, sizeof(line), "language: %s pack missing or unreadable, English used", dev.prefs.language);
     meshcore_logbook_add("options", line);
+    return ok;
+}
+
+bool meshcore_device_apply_text_size(void)
+{
+    ensure();
+    bool ok = meshcore_typography_set_large(dev.prefs.text_large);
+    meshcore_logbook_add("options", !ok ? "text size: fonts already in use, the new size waits for a restart"
+                                    : dev.prefs.text_large ? "text size: large" : "text size: normal");
     return ok;
 }
 

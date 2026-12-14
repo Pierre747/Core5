@@ -48,6 +48,8 @@ esp_err_t tab5_board_backlight(unsigned int percent);
 esp_err_t tab5_board_ext_5v(bool on);
 /* Power of the ESP32-C6 that carries the Wi-Fi (expander 0x44, P0). */
 esp_err_t tab5_board_wifi_power(bool on);
+/* 5 V on the USB-A port (a USB radio companion is powered by it), 0.9.26. */
+esp_err_t tab5_board_usb_a_power(bool on);
 /* Camera sensor out of reset (expander 0x43, P6), or held in it. */
 esp_err_t tab5_board_camera_enable(bool on);
 /* Speaker amplifier (NS4150B, expander 0x43, P1): on only while a sound

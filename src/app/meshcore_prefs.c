@@ -1,5 +1,6 @@
 #include "meshcore_prefs.h"
 #include "meshcore_i18n.h"
+#include "meshcore_radio_link.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -142,6 +143,8 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
         return;
     if ((unsigned int)p->theme >= MESHCORE_THEME_COUNT)
         p->theme = MESHCORE_THEME_VIOLET;
+    if (p->radio_link >= MESHCORE_RADIO_LINK_MODES)
+        p->radio_link = MESHCORE_RADIO_LINK_AUTO;
     if ((unsigned int)p->layout >= MESHCORE_LAYOUT_COUNT)
         p->layout = MESHCORE_LAYOUT_QWERTY;
     /* A code, then zeros: two equal settings compare equal byte for byte. */
@@ -215,12 +218,14 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "theme=%s\nsound=%d\nvolume=%u\ntouch_sound=%d\nkeyboard=%s\nlanguage=%s\nclock_24h=%d\n"
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
-                     "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n",
+                     "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n"
+                     "radio_link=%s\ntext_large=%d\n",
                      theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
-                     c.timezone_auto, c.setup_done);
+                     c.timezone_auto, c.setup_done, meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)c.radio_link),
+                     c.text_large);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
@@ -278,6 +283,7 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                 const char *k = line, *v = eq + 1;
                 int i;
                 unsigned int u;
+                meshcore_radio_link_mode_t link;
                 bool b, ok = true;
                 if (strcmp(k, "theme") == 0 && (i = pick(v, theme_ids, 2)) >= 0)
                     p->theme = (meshcore_theme_t)i;
@@ -311,6 +317,10 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->dnd_schedule = b;
                 else if (strcmp(k, "timezone_auto") == 0 && flag(v, &b))
                     p->timezone_auto = b;
+                else if (strcmp(k, "text_large") == 0 && flag(v, &b))
+                    p->text_large = b;
+                else if (strcmp(k, "radio_link") == 0 && meshcore_radio_link_mode_parse(v, &link))
+                    p->radio_link = (unsigned int)link;
                 else if (strcmp(k, "setup_done") == 0 && flag(v, &b)) {
                     p->setup_done = b;
                     saw_setup = true;

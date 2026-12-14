@@ -238,6 +238,16 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   déplacement.
 - **Rotation de l'écran** : après un transfert PPA perdu, la rotation passe au
   processeur puis le PPA est réessayé toutes les 15 s, 3 fois au plus.
+- **Cause des transferts PPA perdus (0.9.26)** : le bogue matériel DIG-734
+  du PPA (un petit dernier bloc échappe au comptage du DMA, qui n'envoie
+  jamais sa fin). ESP-IDF 5.5.6 le contourne, mais mesure ce dernier bloc
+  sur la zone non tournée ; pour une rotation de 90° il faut la zone tournée
+  (corrigé dans la branche master d'ESP-IDF). Les premières pertes de tous
+  les journaux jusqu'à la 0.9.25 (dont 477,378 94×145, la plus fréquente)
+  ont toutes cette forme. `firmware/components/esp_driver_ppa` est une copie
+  du pilote de la 5.5.6 avec la correction de master (voir son README ; à
+  retirer avec une version d'ESP-IDF qui la contient). Une perte écrit
+  désormais « small last unit (DIG-734) » si sa zone a encore cette forme.
 - **0.6.1** : la priorité AXI 8 donnée au DMA2D en 0.6.0 faisait planter la
   Tab5 en quelques secondes (les caches du processeur, servis en dernier,
   dépassaient leur délai : « access fault » sur des adresses valides). Le
@@ -622,6 +632,16 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   FreeType comme lv_font_conv, `--verify` compare 704 glyphes : 690
   identiques), chaîné après chaque police texte par
   `meshcore_typography.c`. Les polices générées ne changent pas.
+- **Texte grand** (0.9.26, Options › Écran et verrouillage › Affichage ›
+  Taille du texte) : des polices dessinées à leur taille, pas agrandies
+  (corps 30 px, menus 27, sections 29, mono 13 et 18, micro 11), produites
+  par `tools/fonts/large.py` (FreeType comme lv_font_conv, sans node ;
+  `--check` compare) dans `src/ui/fonts/meshcore_large.c` (≈ 73 Ko de
+  flash). Choisies au démarrage avant le premier texte
+  (`meshcore_device_apply_text_size`) : un changement s’applique au
+  redémarrage suivant. La barre de gauche s’élargit de 20 px, les
+  raccourcis d’Options passent sur deux lignes et l’accueil prend les noms
+  courts.
 - **Fichiers** : les sauvegardes s’appellent `core5-backup-NNN.txt` et les
   journaux `core5-log-NNN.txt` ; les anciennes `core5-sauvegarde-NNN.txt`
   sont toujours lues (même numérotation). Le journal série et les traces

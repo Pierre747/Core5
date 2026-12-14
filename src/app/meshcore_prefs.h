@@ -66,6 +66,13 @@ typedef struct {
     /* 0.9.21: the set-up assistant was gone through (or skipped). A
      * prefs.txt written before 0.9.21 counts as done. */
     bool setup_done;
+    /* 0.9.26: how the radio module is reached (meshcore_radio_link.h):
+     * 0 automatic (USB when a companion is plugged in, else Grove), 1 the
+     * Grove port only, 2 USB only. */
+    unsigned int radio_link;
+    /* 0.9.26: bigger text everywhere (fonts drawn at that size, not
+     * scaled up). */
+    bool text_large;
 } meshcore_prefs_t;
 
 /* Allowed automatic advert periods, value -> next one (as sleep_step). */

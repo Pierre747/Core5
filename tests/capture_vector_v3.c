@@ -15,6 +15,7 @@
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_setup.h"
 #include "ui/meshcore_wipe_sheet.h"
+#include "ui/meshcore_typography.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_i18n.h"
@@ -71,10 +72,26 @@ static bool capture_memory(meshcore_device_memory_t *out)
     return true;
 }
 
+/* The first QR code shown under root (Diagnostic's report page). */
+static lv_obj_t *find_qr(lv_obj_t *root)
+{
+    if (lv_obj_check_type(root, &lv_qrcode_class) && !lv_obj_is_hidden(root))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_qr(lv_obj_get_child(root, (int32_t)i));
+        if (found != NULL)
+            return found;
+    }
+    return NULL;
+}
+
 int main(int argc, char **argv)
 {
+    /* 0.9.26: MESHCORE_TEXT=large, the captures with the large text. */
     CHECK(argc == 2);
     lv_init();
+    const char *text = getenv("MESHCORE_TEXT");
+    CHECK(meshcore_typography_set_large(text != NULL && strcmp(text, "large") == 0));
     lv_display_t *d = meshcore_simulator_create(1);
     CHECK(d);
     lv_tick_set_cb(clock_now);
@@ -388,6 +405,14 @@ int main(int argc, char **argv)
     CHECK(meshcore_settings_open(meshcore_navigation_get_settings(nav), MESHCORE_OPTIONS_DIAGNOSTIC));
     advance(now + 1200);
     save(d, argv[1], "settings-diagnostic");
+    /* 0.9.26: further down, Report a problem and its QR code. */
+    {
+        lv_obj_t *qr = find_qr(meshcore_navigation_get_settings(nav));
+        CHECK(qr != NULL);
+        lv_obj_scroll_to_view_recursive(qr, LV_ANIM_OFF);
+        advance(now + 600);
+        save(d, argv[1], "settings-diagnostic-report");
+    }
     /* 0.9.19: Storage, its content measured (a sample card in /tmp). */
     {
         static const struct {
@@ -446,7 +471,7 @@ int main(int argc, char **argv)
     snprintf(back, sizeof(back), _("%u message(s) back"), 4U);
     const char *const details[] = {"ST7121", size, "ES8388", _("on the microSD"),
                                    _("ESP32-C6 waking up, it goes on by itself"), NULL, back,
-                                   _("listening"), _("looking for the Unit C6L, it goes on by itself")};
+                                   _("listening"), _("looking for the radio module, it goes on by itself")};
     for (int i = 0; i < 9; ++i) {
         CHECK(meshcore_boot_screen_set(boot, i, MESHCORE_BOOT_RUNNING, NULL));
         advance(now + 120);

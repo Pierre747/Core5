@@ -16,3 +16,6 @@ dependencies:
   ## (Espressif, Apache-2.0). firmware/components/esp_hal_cam stands in for
   ## the camera HAL component that esp_video 2.6 asks for (ESP-IDF 6).
   espressif/esp_video: "2.6.0"
+  ## 0.9.26: a MeshCore companion on the USB-A port, seen as a CDC-ACM serial
+  ## port (Espressif, Apache-2.0).
+  espressif/usb_host_cdc_acm: "^2.4.1"

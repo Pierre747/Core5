@@ -167,7 +167,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_seen.c src/app/meshcore_sound.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
-    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
+    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_radio_link.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
     src/app/meshcore_battery_log.c
@@ -210,7 +210,7 @@ add_library(meshcore_ui STATIC
     src/ui/fonts/meshcore_mono_11.c src/ui/fonts/meshcore_mono_15.c
     src/ui/fonts/meshcore_mono_9.c src/ui/fonts/meshcore_value_35.c
     src/ui/fonts/meshcore_clock_220.c src/ui/fonts/meshcore_clock_96.c
-    src/ui/fonts/meshcore_supplement.c)
+    src/ui/fonts/meshcore_supplement.c src/ui/fonts/meshcore_large.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl meshcore_app)
 target_include_directories(meshcore_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -493,6 +493,8 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_typography PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_typography COMMAND test_meshcore_typography)
     set_tests_properties(meshcore_typography PROPERTIES TIMEOUT 30)
+    add_test(NAME meshcore_typography_large COMMAND test_meshcore_typography large) # 0.9.26
+    set_tests_properties(meshcore_typography_large PROPERTIES TIMEOUT 30)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         add_test(NAME utf8_nfc COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/check_utf8_nfc.py)
@@ -518,12 +520,20 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     # Real SDL mouse, wheel and key events on every page; each resolution and
     # window zoom in its own process.
     foreach(config "1280;720;1" "1280;720;0.75" "1280;720;0.5" "320;480;1" "320;480;0.75" "320;480;0.5"
-                   "1024;576;1") # interface scale 125 % (0.9.0)
+                   "1024;576;1" # interface scale 125 % (0.9.0)
+                   "1280;720;1;large" "320;480;1;large") # large text (0.9.26)
         list(GET config 0 w)
         list(GET config 1 h)
         list(GET config 2 z)
-        add_test(NAME interactions_${w}x${h}_z${z} COMMAND test_interactions ${w} ${h} ${z})
-        set_tests_properties(interactions_${w}x${h}_z${z} PROPERTIES TIMEOUT 180
+        list(LENGTH config n)
+        if(n EQUAL 4)
+            set(name interactions_${w}x${h}_z${z}_large)
+            add_test(NAME ${name} COMMAND test_interactions ${w} ${h} ${z} large)
+        else()
+            set(name interactions_${w}x${h}_z${z})
+            add_test(NAME ${name} COMMAND test_interactions ${w} ${h} ${z})
+        endif()
+        set_tests_properties(${name} PROPERTIES TIMEOUT 180
             ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
     endforeach()
 

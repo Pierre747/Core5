@@ -7,6 +7,8 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
+#include "esp_heap_caps.h"
 
 static const char *TAG = "tab5-gps";
 
@@ -45,7 +47,9 @@ esp_err_t tab5_gps_start(void)
     ESP_RETURN_ON_ERROR(uart_set_pin(GPS_UART, TAB5_GPS_TX_PIN, TAB5_GPS_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE),
                         TAG, "UART pins");
     meshcore_gps_reset();
-    if (xTaskCreate(reader, "gps", 4096, NULL, 5, NULL) != pdPASS)
+    /* Its stack in PSRAM (0.9.26): it reads the UART and parses, nothing more. */
+    if (xTaskCreatePinnedToCoreWithCaps(reader, "gps", 4096, NULL, 5, NULL, tskNO_AFFINITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) !=
+        pdPASS)
         return ESP_ERR_NO_MEM;
     ESP_LOGI(TAG, "listening: RX G%d, TX G%d, %d bauds", TAB5_GPS_RX_PIN, TAB5_GPS_TX_PIN, TAB5_GPS_BAUD);
     return ESP_OK;

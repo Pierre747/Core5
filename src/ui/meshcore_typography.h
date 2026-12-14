@@ -3,6 +3,13 @@
 
 #include "lvgl/lvgl.h"
 
+/* 0.9.26, "large text": bigger fonts drawn at their own size (body 30 px,
+ * menus 27, sections 29, mono 13 and 18). Set before the first font is
+ * asked for; false (refused) once fonts were handed out with the other
+ * choice: the user's change applies at the next start. */
+bool meshcore_typography_set_large(bool on);
+bool meshcore_typography_large(void);
+
 /* Immutable static resources: never free these pointers. Text must be UTF-8 NFC.
  * Unsupported scripts and decomposed combining sequences are not included. */
 const lv_font_t * meshcore_typography_title(void);

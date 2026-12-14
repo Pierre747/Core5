@@ -53,9 +53,21 @@ static void check_glyph(const lv_font_t * font, uint32_t codepoint)
     lv_font_glyph_release_draw_data(&glyph);
 }
 
-int main(void)
+/* The large fonts (tools/fonts/large.py) carry ñ Ñ ¿ ¡ themselves. */
+static bool own_spanish(const lv_font_t * font, bool big)
 {
+    return big && (font == meshcore_typography_body() || font == meshcore_typography_section() ||
+                   font == meshcore_typography_navigation(1280) || font == meshcore_typography_mono() ||
+                   font == meshcore_typography_terminal());
+}
+
+int main(int argc, char ** argv)
+{
+    /* 0.9.26: "large", the fonts of the large text option. */
+    bool big = argc == 2 && strcmp(argv[1], "large") == 0;
+    CHECK(argc == 1 || big);
     lv_init();
+    CHECK(meshcore_typography_set_large(big) && meshcore_typography_large() == big);
     const lv_font_t * fonts[] = {
         meshcore_typography_title(), meshcore_typography_section(),
         meshcore_typography_body(), meshcore_typography_navigation(1280),
@@ -64,6 +76,15 @@ int main(void)
         meshcore_typography_mono(),meshcore_typography_terminal(),meshcore_typography_micro(),
         meshcore_typography_value(false),
     };
+    /* Chosen once: the other size waits for a restart. */
+    CHECK(!meshcore_typography_set_large(!big) && meshcore_typography_large() == big);
+    /* Large: drawn at their size, not scaled (body 30, menus 27, sections
+     * 29, mono 13 and 18, micro 11); the rest as in normal. */
+    CHECK(meshcore_typography_body()->line_height == (big ? 30 : 24));
+    CHECK(meshcore_typography_navigation(1280)->line_height == (big ? 27 : 22));
+    CHECK(meshcore_typography_controls()->line_height == (big ? 27 : 22));
+    CHECK(meshcore_typography_section()->line_height == (big ? 35 : 29));
+    CHECK(meshcore_typography_title()->line_height < 50);
     CHECK(meshcore_typography_navigation(640) == meshcore_typography_navigation(1280));
     CHECK(meshcore_typography_navigation(639) == meshcore_typography_navigation(320));
     /* Names and typed text show emoji: the message field, contacts, node name. */
@@ -77,7 +98,8 @@ int main(void)
         for(size_t k = 0; k < sizeof(spanish) / sizeof(spanish[0]); ++k) {
             lv_font_glyph_dsc_t g;
             CHECK(lv_font_get_glyph_dsc(fonts[f], &g, spanish[k], 0) && g.box_w > 0 && g.box_h > 0 && g.adv_w > 0);
-            CHECK(g.resolved_font != NULL && g.resolved_font != fonts[f]); /* from the supplement */
+            /* from the supplement; the large fonts hold them */
+            CHECK(g.resolved_font != NULL && (g.resolved_font == fonts[f]) == own_spanish(fonts[f], big));
         }
     static const char french[] =
         " §«°±·»ÀÁÂÄÆÇÈÉÊËÍÎÏÓÔÖÙÚÛÜàáâäæçèéêëíîïóôöùúûüÿŒœŸ–—‘’“”•…€−";
@@ -88,8 +110,9 @@ int main(void)
          * colour emoji, and nothing after it: 24 px for body text and large
          * menus, 16 px for monospaced text and compact menus. Titles and
          * figures have none. */
-        CHECK(fonts[f]->fallback != NULL);
-        const lv_font_t * after = fonts[f]->fallback->fallback;
+        bool own = own_spanish(fonts[f], big);
+        CHECK(fonts[f]->fallback != NULL || own);
+        const lv_font_t * after = own ? fonts[f]->fallback : fonts[f]->fallback->fallback;
         if(after != NULL) {
             lv_font_glyph_dsc_t emoji;
             bool large = fonts[f] == meshcore_typography_body() || fonts[f] == meshcore_typography_navigation(1280);
@@ -112,6 +135,7 @@ int main(void)
         }
     }
     lv_deinit();
+    puts(big ? "Typography (large text):" : "Typography (normal text):");
     puts("Typography: every subset glyph, no placeholder, emoji fallback for names and typed text, bitmaps and French samples passed");
     return EXIT_SUCCESS;
 }

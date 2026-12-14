@@ -1,4 +1,5 @@
 #include "meshcore_device_settings.h"
+#include "app/meshcore_attr.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
 #include "app/meshcore_backup.h"
@@ -24,7 +25,7 @@
 #define CONFIRM_MS 4000U
 /* The update check (0.8.1): one for the program, its thread outlives the
  * screens; a result is shown by the section that asked. */
-static meshcore_update_check_t updates;
+static meshcore_update_check_t updates MESHCORE_PSRAM_BSS;
 static bool updates_ready;
 /* Automatic check (0.9.0): when it last ran (lv tick), whether it ever did,
  * the version already announced, and who shows the banner. */
@@ -35,10 +36,10 @@ static void (*auto_notice)(void *, const char *, bool);
 static void *auto_notice_context;
 /* Language packs (0.9.9): one download at a time for the program, its
  * thread outlives the screens like the update check's. */
-static meshcore_lang_download_t lang_download;
+static meshcore_lang_download_t lang_download MESHCORE_PSRAM_BSS;
 static bool lang_download_ready;
 /* 0.9.22: the logs sent over USB, one export at a time for the program. */
-static meshcore_log_export_t log_export;
+static meshcore_log_export_t log_export MESHCORE_PSRAM_BSS;
 static bool log_export_ready;
 #define TICK_MS 300U
 
@@ -66,6 +67,7 @@ typedef struct {
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
     lv_obj_t *wipe, *wipe_note; /* 0.9.21: emergency wipe, a long press */
+    lv_obj_t *text_size[2], *text_note, *text_restart; /* 0.9.26: large text, at the next start */
     int pin_step, pin_goal;
     char pin_first[MESHCORE_PIN_MAX + 1];
     /* Bluetooth */
@@ -77,6 +79,7 @@ typedef struct {
     /* tools */
     lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status, *card_recover, *card_status;
     lv_obj_t *logs_usb, *logs_erase; /* 0.9.24: ERASE THE SENT LOGS, after a send */
+    lv_obj_t *report_qr;             /* 0.9.26: the report page, to open on a phone or a computer */
     bool logs_sending;
     uint32_t logs_erase_at;
     char card_note[96]; /* the last RÉCUPÉRER, shown under the summary */
@@ -330,6 +333,15 @@ static void refresh_display(holder_t *h)
     const meshcore_prefs_t *p = meshcore_device_prefs();
     char t[96];
     meshcore_form_choose(h->theme, 2, p->theme);
+    meshcore_form_choose(h->text_size, 2, p->text_large ? 1 : 0);
+    {
+        /* The fonts are chosen at start: a new size waits for a restart. */
+        bool pending = p->text_large != meshcore_typography_large();
+        meshcore_form_set(h->text_note, pending ? (meshcore_device_can_restart() ? _("The new text size applies after a restart.")
+                                                                                 : _("The new text size applies when CORE5 starts again."))
+                                                : _("Large: bigger letters everywhere, drawn sharp at their size. Applies after a restart."));
+        lv_obj_set_hidden(h->text_restart, !pending || !meshcore_device_can_restart());
+    }
     lv_obj_set_state(h->sound, LV_STATE_CHECKED, p->sound);
     lv_slider_set_value(h->volume, (int32_t)p->volume, LV_ANIM_OFF);
     lv_obj_set_state(h->volume, LV_STATE_DISABLED, !p->sound);
@@ -513,6 +525,13 @@ static void display_clicked(lv_event_t *e)
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
             p.layout = (meshcore_layout_t)i;
+    for (unsigned int i = 0; i < 2; ++i)
+        if (t == h->text_size[i])
+            p.text_large = i == 1;
+    if (t == h->text_restart) {
+        meshcore_device_restart();
+        return;
+    }
     if (t == h->zone_less && p.timezone > 0)
         --p.timezone;
     else if (t == h->zone_more)
@@ -632,7 +651,12 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     if ((sec = meshcore_form_section(h->holder, _("Display"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
         meshcore_form_text(row, _("Backlight"), true, 0xE6DCF7, false, c) == NULL ||
         (h->backlight = meshcore_form_slider(row, 10, 100, c, display_changed, h)) == NULL ||
-        (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL)
+        (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL || meshcore_form_text(row, _("Text size"), true, 0xE6DCF7, false, c) == NULL ||
+        (h->text_size[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||
+        (h->text_size[1] = meshcore_form_button(row, _("LARGE"), false, c, display_clicked, h)) == NULL ||
+        (h->text_restart = meshcore_form_button(row, _("RESTART"), true, c, display_clicked, h)) == NULL ||
+        (h->text_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
         return fail(h, "Display");
     /* Veille et verrouillage */
     if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
@@ -659,7 +683,7 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->wipe = meshcore_form_button(sec, _("HOLD TO ERASE EVERYTHING"), false, c, wipe_pressed, h)) == NULL ||
         lv_obj_add_event_cb(h->wipe, wipe_pressed, LV_EVENT_LONG_PRESSED, h) == NULL ||
         (h->wipe_note = meshcore_form_text(sec,
-                                           _("Messages, contacts of the Unit C6L, positions heard, Wi-Fi passwords, map keys, backups, "
+                                           _("Messages, contacts of the radio module, positions heard, Wi-Fi passwords, map keys, backups, "
                                              "logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."),
                                            true, 0x81758E, true, c)) == NULL)
         return fail(h, "Emergency wipe");
@@ -961,7 +985,7 @@ static void backup_now(holder_t *h)
 static void restore_now(holder_t *h)
 {
     char dir[MESHCORE_STORAGE_PATH_SIZE + 32], path[MESHCORE_STORAGE_PATH_SIZE + 64], line[200];
-    static uint8_t text[MESHCORE_BACKUP_MAX + 1];
+    static uint8_t text[MESHCORE_BACKUP_MAX + 1] MESHCORE_PSRAM_BSS;
     size_t size = 0;
     meshcore_backup_t b;
     memset(&b, 0, sizeof(b));
@@ -1075,6 +1099,37 @@ static void tools_clicked(lv_event_t *e)
     refresh_tools(h);
 }
 
+/* 0.9.26: Report a problem, the QR code of the report page beside the way
+ * to go: the Tab5 on a computer by USB-C, the page in Chrome, Edge or Opera. */
+static bool report_row(holder_t *h, lv_obj_t *sec)
+{
+    bool c = h->compact;
+    lv_obj_t *row = meshcore_form_row(sec, c), *words;
+    if (row == NULL)
+        return false;
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_top(row, c ? 4 : 10, 0);
+    if ((h->report_qr = lv_qrcode_create(row)) == NULL || (words = meshcore_ui_panel(row)) == NULL)
+        return false;
+    lv_qrcode_set_size(h->report_qr, c ? 96 : 148);
+    lv_qrcode_set_dark_color(h->report_qr, lv_color_hex(0x120C1E));
+    lv_qrcode_set_light_color(h->report_qr, lv_color_hex(0xF4F0FF));
+    lv_qrcode_set_quiet_zone(h->report_qr, true);
+    if (lv_qrcode_update(h->report_qr, MESHCORE_CORE5_REPORT_URL, (uint32_t)strlen(MESHCORE_CORE5_REPORT_URL)) != LV_RESULT_OK)
+        return false;
+    lv_obj_set_height(words, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(words, 1);
+    lv_obj_set_width(words, 1);
+    lv_obj_set_flex_flow(words, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(words, c ? 2 : 6, 0);
+    return meshcore_form_text(words, _("Report a problem"), false, 0xE6DCF7, true, c) != NULL &&
+           meshcore_form_text(words, _("Scan the code, or open the address in Chrome, Edge or Opera on a computer. Plug the "
+                                       "Tab5 into it with a USB-C cable and touch CONNECT on the page: it records the log, "
+                                       "keeps what helps and prepares the report."),
+                              true, 0x81758E, true, c) != NULL &&
+           meshcore_form_text(words, MESHCORE_CORE5_REPORT_URL, true, 0xCBB8EA, true, c) != NULL;
+}
+
 lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
 {
     holder_t *h = new_holder(column, TOOLS, compact);
@@ -1114,7 +1169,7 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->logs_erase = meshcore_form_button(row, _("ERASE THE SENT LOGS"), false, c, tools_clicked, h)) == NULL ||
         (h->logs_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
-        (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
+        !report_row(h, sec) || (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
         return fail(h, "Logs");
     remember_sections(h);
     refresh_tools(h);
@@ -1588,6 +1643,9 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->pin_pad = h->pin_pad;
         snprintf(out->pin_note, sizeof(out->pin_note), "%s", h->pin_note ? lv_label_get_text(h->pin_note) : "");
         out->wipe = h->wipe;
+        memcpy(out->text_size, h->text_size, sizeof(out->text_size));
+        out->text_restart = h->text_restart;
+        snprintf(out->text_note, sizeof(out->text_note), "%s", h->text_note ? lv_label_get_text(h->text_note) : "");
         snprintf(out->wipe_note, sizeof(out->wipe_note), "%s", h->wipe_note ? lv_label_get_text(h->wipe_note) : "");
         out->hour_less = h->hour_less;
         out->hour_more = h->hour_more;
@@ -1626,6 +1684,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->restore = h->restore;
         out->logs = h->logs;
         out->logs_usb = h->logs_usb;
+        out->report_qr = h->report_qr;
         out->logs_erase = h->logs_erase;
         out->card_recover = h->card_recover;
         snprintf(out->card_status, sizeof(out->card_status), "%s", lv_label_get_text(h->card_status));

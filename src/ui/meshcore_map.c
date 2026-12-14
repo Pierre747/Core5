@@ -234,7 +234,7 @@ void meshcore_map_set_internal_storage(const char *root)
 static void load_config(void)
 {
     char path[MESHCORE_STORAGE_PATH_SIZE + 32];
-    static uint8_t text[MESHCORE_MAP_CONFIG_FILE_MAX + 1];
+    static uint8_t text[MESHCORE_MAP_CONFIG_FILE_MAX + 1] MESHCORE_PSRAM_BSS;
     size_t size = 0;
     if (!config_path(path, sizeof(path), false) || !meshcore_storage_read(path, text, sizeof(text) - 1, &size))
         return; /* no file yet: the settings stay as they are */
@@ -2129,7 +2129,8 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
         /* Under 1200 px (smaller screens, 0.9.0) the status line is as wide
          * as the map: the note goes over it, on the right. */
         lv_display_t *d = lv_obj_get_display(s->map);
-        bool narrow = d != NULL && lv_display_get_horizontal_resolution(d) < 1200;
+        bool narrow = (d != NULL && lv_display_get_horizontal_resolution(d) < 1200) ||
+                      meshcore_typography_large(); /* 0.9.26: the large text, as wide */
         lv_obj_set_width(s->note, lv_pct(narrow ? 60 : 46));
         lv_obj_set_style_text_align(s->note, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_align(s->note, LV_ALIGN_BOTTOM_RIGHT, -52, narrow ? -36 : -14);

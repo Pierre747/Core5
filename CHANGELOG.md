@@ -11,6 +11,33 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.26 — 2026-12-14
+
+### Major
+- **MeshCore radio over USB (to be tested)**: a MeshCore companion with the
+  *USB* companion firmware, plugged into the Tab5's USB-A port, works like
+  the Unit C6L on the Grove port. Options › LoRa radio › Radio module ›
+  Connection: AUTOMATIC (USB when a companion is plugged in there, else the
+  Grove port), GROVE or USB. First board to try: Heltec Mesh Node T096.
+- **Large text**: Options › Screen and lock › Display › Text size, NORMAL or
+  LARGE. The large letters are drawn sharp at their size (body 30 px, menus
+  27 px, small lines 13 to 18 px), not enlarged; the left bar gets wider and
+  the Options shortcuts use two lines. Applies after a restart (RESTART
+  button).
+- **Report a problem** in Options › Diagnostic: the QR code of the report
+  page, its address and the way to go.
+- **Fix: no more lost screen transfers.** The cause of the "transfer lost
+  (PPA …)" lines: the PPA hardware bug DIG-734, which ESP-IDF 5.5.6 worked
+  around for unturned areas only. CORE5 now carries ESP-IDF's later fix.
+
+### Minor
+- About 33 KB of internal RAM given back (large buffers and the stacks of the
+  USB and GPS tasks now in the PSRAM).
+- Texts say "radio module" instead of "Unit C6L" where both radios fit.
+- Serial log: the radio link chosen (`radio link: …`), the text size, and
+  for a lost screen transfer whether its area has the DIG-734 shape.
+- Language packs: new texts in French and Spanish.
+
 ## 0.9.25 — 2026-12-14
 
 A test version: the first update downloaded by 0.9.24, whose program runs

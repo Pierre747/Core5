@@ -1,6 +1,9 @@
 #include "tab5_mesh.h"
 #include "app/meshcore_attr.h"
 #include "app/meshcore_companion.h"
+#include "app/meshcore_radio_link.h"
+#include "tab5_usb_radio.h"
+#include "ui/meshcore_device.h"
 #include "driver/uart.h"
 #include "esp_check.h"
 #include "esp_log.h"
@@ -24,14 +27,59 @@ static int64_t gps_epoch;         /* last GPS time, and when */
 static uint32_t gps_epoch_ms;
 static bool clock_request;        /* send the time to the radio at the next tick */
 static uint32_t busy_us;          /* time spent in tick(), for the perf line */
+static meshcore_radio_port_t port = MESHCORE_RADIO_PORT_GROVE; /* where the companion protocol runs (0.9.26) */
+static bool port_ready_logged;
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
 static size_t write_bytes(const uint8_t *data, size_t length, void *user)
 {
     (void)user;
+    if (port == MESHCORE_RADIO_PORT_USB)
+        return tab5_usb_radio_write(data, length);
+    if (port == MESHCORE_RADIO_PORT_NONE)
+        return 0;
     int n = uart_write_bytes(MESH_UART, data, length);
     return n < 0 ? 0 : (size_t)n;
+}
+
+static const char *port_name(meshcore_radio_port_t p)
+{
+    return p == MESHCORE_RADIO_PORT_USB ? "USB-A port" : p == MESHCORE_RADIO_PORT_GROVE ? "Grove port" : "no port";
+}
+
+/* 0.9.26: the port follows the Options (automatic, Grove, USB) and what is
+ * plugged into the USB-A port; a change starts the companion again. */
+static void choose_port(uint32_t now)
+{
+    meshcore_radio_link_mode_t mode = (meshcore_radio_link_mode_t)meshcore_device_prefs()->radio_link;
+    if (mode != MESHCORE_RADIO_LINK_GROVE && !tab5_usb_radio_started() && tab5_usb_radio_start() != ESP_OK) {
+        static bool told;
+        if (!told)
+            ESP_LOGE(TAG, "USB-A port unavailable: only the Grove port is used");
+        told = true;
+    }
+    bool usb = tab5_usb_radio_present();
+    meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb);
+    if (want != port) {
+        ESP_LOGI(TAG, "radio link: %s (was the %s)", port_name(want), port_name(port));
+        port = want;
+        port_ready_logged = false;
+        uart_flush_input(MESH_UART);
+        tab5_usb_radio_flush();
+        meshcore_companion_start(&companion, now);
+    }
+    bool ready = meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY;
+    meshcore_radio_link_status_t st = {.available = true, .port = port, .usb_present = usb, .ready = ready};
+    if (ready) {
+        const meshcore_companion_info_t *info = meshcore_companion_info(&companion);
+        snprintf(st.device, sizeof(st.device), "%s", info->manufacturer[0] ? info->manufacturer : "MeshCore");
+        if (!port_ready_logged)
+            ESP_LOGI(TAG, "radio ready on the %s: %s%s%s", port_name(port), st.device,
+                     port == MESHCORE_RADIO_PORT_USB ? ", USB " : "", port == MESHCORE_RADIO_PORT_USB ? tab5_usb_radio_ids() : "");
+        port_ready_logged = true;
+    }
+    meshcore_radio_link_publish(&st);
 }
 
 static void log_line(const char *line, void *user)
@@ -70,15 +118,27 @@ static void tick_body(void)
         clock_request = false;
         meshcore_companion_request_clock(&companion);
     }
+    choose_port(now);
     static uint8_t chunk[256];
     for (int round = 0; round < 8; ++round) { /* at most 2 KB per tick */
-        int got = uart_read_bytes(MESH_UART, chunk, sizeof(chunk), 0);
+        int got;
+        if (port == MESHCORE_RADIO_PORT_USB) {
+            got = (int)tab5_usb_radio_read(chunk, sizeof(chunk));
+        } else {
+            got = uart_read_bytes(MESH_UART, chunk, sizeof(chunk), 0);
+            if (port == MESHCORE_RADIO_PORT_NONE)
+                got = 0; /* read and dropped */
+        }
         if (got <= 0)
             break;
         meshcore_companion_feed(&companion, chunk, (size_t)got, now);
     }
+    if (port != MESHCORE_RADIO_PORT_GROVE)
+        uart_flush_input(MESH_UART); /* a C6L still plugged in: its bytes are not for this link */
     meshcore_companion_tick(&companion, now);
-    if (!wiring_known && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY) {
+    if (port != MESHCORE_RADIO_PORT_GROVE) /* the Grove wiring is not guessed from another port's silence */
+        silent_seen = meshcore_companion_silent_starts(&companion);
+    if (!wiring_known && port == MESHCORE_RADIO_PORT_GROVE && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY) {
         wiring_known = true; /* 0.4.2: after an unplug it swapped pins for nothing */
         ESP_LOGI(TAG, "wiring found: RX G%d, TX G%d (kept from now on)", swapped ? GROVE_WHITE : GROVE_YELLOW,
                  swapped ? GROVE_YELLOW : GROVE_WHITE);

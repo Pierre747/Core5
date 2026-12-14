@@ -11,6 +11,36 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.26 — 14/12/2026
+
+### Majeur
+- **Radio MeshCore par USB (à essayer)** : un compagnon MeshCore avec le
+  firmware compagnon *USB*, branché sur le port USB-A de la Tab5, fonctionne
+  comme le Unit C6L sur le port Grove. Options › Radio LoRa › Module radio ›
+  Connexion : AUTOMATIQUE (l'USB si un compagnon y est branché, sinon le port
+  Grove), GROVE ou USB. Première carte à essayer : Heltec Mesh Node T096.
+- **Texte grand** : Options › Écran et verrouillage › Affichage › Taille du
+  texte, NORMAL ou GRAND. Les grandes lettres sont dessinées nettes à leur
+  taille (corps 30 px, menus 27 px, petites lignes de 13 à 18 px), pas
+  agrandies ; la barre de gauche s'élargit et les raccourcis d'Options
+  passent sur deux lignes. S'applique après un redémarrage (bouton
+  REDÉMARRER).
+- **Signaler un problème** dans Options › Diagnostic : le QR code de la
+  page de signalement, son adresse et la marche à suivre.
+- **Correctif : plus de transferts d'écran perdus.** La cause des lignes
+  « transfer lost (PPA …) » : le bogue matériel DIG-734 du PPA, qu'ESP-IDF
+  5.5.6 ne contournait que pour les zones non tournées. CORE5 embarque la
+  correction parue depuis dans ESP-IDF.
+
+### Mineur
+- Environ 33 Ko de RAM interne rendus (grands tampons et piles des tâches
+  USB et GPS désormais en PSRAM).
+- Les textes disent « module radio » au lieu de « Unit C6L » là où les deux
+  radios conviennent.
+- Journal série : la liaison radio choisie (`radio link: …`), la taille du
+  texte, et pour un transfert d'écran perdu si sa zone a la forme DIG-734.
+- Packs de langue : nouveaux textes en français et en espagnol.
+
 ## 0.9.25 — 14/12/2026
 
 Une version de test : la première mise à jour téléchargée par la 0.9.24,

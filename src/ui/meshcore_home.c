@@ -629,7 +629,9 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
     /* Under 1200 px (smaller screens, 0.9.0): short names, room for the values. */
     static const char *const short_names[ROWS] = {N_("NODES · 1 H"), N_("SIGNAL"), N_("UNREAD"), N_("ADVERT")};
     lv_display_t *shown_on = lv_obj_get_display(home);
-    bool short_rows = !compact && shown_on != NULL && lv_display_get_horizontal_resolution(shown_on) < 1200;
+    /* 0.9.26: the large text takes the short names too. */
+    bool short_rows = !compact && ((shown_on != NULL && lv_display_get_horizontal_resolution(shown_on) < 1200) ||
+                                   meshcore_typography_large());
     for (unsigned int i = 0; i < ROWS; ++i) {
         lv_obj_t *row = meshcore_ui_panel(stack);
         if (!row)

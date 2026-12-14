@@ -447,7 +447,9 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     lv_obj_set_scrollable(nav, false);
     lv_obj_set_style_pad_top(nav, compact ? 52 : 73, 0);
     lv_tabview_set_tab_bar_position(nav, LV_DIR_LEFT);
-    lv_tabview_set_tab_bar_size(nav, compact ? 48 : 109);
+    /* 0.9.26: the large text widens the rail by 20 px, names in full. */
+    bool large = meshcore_typography_large();
+    lv_tabview_set_tab_bar_size(nav, compact ? 48 : large ? 129 : 109);
     if (!meshcore_motion_attach(nav))
         goto fail;
     s->chrome = meshcore_chrome_attach(nav);
@@ -522,7 +524,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         lv_obj_set_flex_grow(button, 0);
         /* Labelled tiles on the landscape layout: icon above a readable name,
          * one larger touch target. The compact layout keeps icons only. */
-        lv_obj_set_size(button, compact ? 34 : 98, compact ? 40 : short_bar ? 58 : 78);
+        lv_obj_set_size(button, compact ? 34 : large ? 118 : 98, compact ? 40 : short_bar ? 58 : large ? 84 : 78);
         lv_obj_set_style_radius(button, 9, 0);
         lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, LV_STATE_CHECKED);
