@@ -68,12 +68,37 @@ Sa propre documentation :
 
 ### Installer CORE5
 
-**Le plus simple : M5Burner, en un clic.** Installe
-[M5Burner](https://docs.m5stack.com/en/download) (Windows, macOS, Linux),
-ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/HUH22Z), branche la Tab5 avec un câble USB-C et
-touche **Burn**. Tes réglages et ton historique sur la microSD restent. Les
-étapes ci-dessous font la même chose depuis un terminal, avec d'abord une
-copie du firmware d'usine.
+> [!IMPORTANT]
+> **M5Burner pour la première installation, le Wi-Fi pour chaque mise à
+> jour.** M5Burner efface toute la mémoire de la Tab5 avant d'écrire CORE5.
+> Pas de souci la première fois, mais ensuite il effacerait ce que la Tab5
+> garde : mots de passe Wi-Fi, code PIN, réglages enregistrés sans microSD.
+> Une fois CORE5 installé, mets-le à jour depuis la Tab5, par le Wi-Fi
+> ([Mettre à jour](#mettre-à-jour)) : tout est gardé.
+
+#### Option 1 — M5Burner (conseillé)
+
+<p align="center">
+  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
+</p>
+
+1. Prépare le **Unit C6L** avec son
+   [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
+   mets-le en mode **Grove** et branche-le sur le port Grove de la Tab5.
+2. Installe [M5Burner](https://docs.m5stack.com/en/download) (Windows,
+   macOS, Linux) et branche la Tab5 à l'ordinateur avec un câble USB-C de
+   données.
+3. Ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/KJ5AVE) (ou cherche CORE5 parmi les firmwares
+   de la Tab5 dans l'application), choisis le port de la Tab5 et touche
+   **Burn**.
+4. La Tab5 redémarre sur CORE5 et son assistant de mise en route s'ouvre.
+   C'est fini : les versions suivantes arrivent par le Wi-Fi.
+
+#### Option 2 — Terminal (avancé)
+
+Pour garder d'abord une copie du firmware d'usine, ou travailler hors ligne.
+Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
+à jour restent plus simples par le Wi-Fi.
 
 1. Télécharge le dernier paquet depuis les
    [Releases](https://github.com/Pierre747/Core5/releases) et
@@ -187,8 +212,9 @@ copie du firmware d'usine.
 
 ### Mettre à jour
 
-**Depuis la 0.9.20, sans ordinateur.** CORE5 consulte les Releases GitHub une
-fois par jour et prévient quand une nouvelle version sort. Dans Options ›
+**Toujours par le Wi-Fi, depuis la Tab5 : tous tes réglages sont gardés.**
+CORE5 consulte les Releases GitHub une fois par jour et prévient quand une
+nouvelle version sort. Dans Options ›
 Mise à jour et à propos, touche **INSTALLER**, puis **CONFIRMER** :
 
 1. la Tab5 télécharge la nouvelle version par le Wi-Fi (une barre avance à
@@ -206,8 +232,11 @@ version en cours n'est jamais effacée pendant le téléchargement. Tes réglage
 tes clés et ton historique restent. INSTALLER est grisé en mode *Hors ligne*
 ou sans Internet.
 
-**Par USB**, une nouvelle version se flashe comme à l'installation, avec les
-mêmes garanties pour tes données.
+> [!WARNING]
+> **Ne mets pas à jour avec M5Burner.** Il efface d'abord toute la mémoire :
+> mots de passe Wi-Fi, code PIN et réglages gardés dans la Tab5 seraient
+> perdus (ce qui est sur la microSD reste). Garde-le pour une première
+> installation, ou pour repartir de zéro.
 
 > [!IMPORTANT]
 > **Passage à la 0.9.20 : une fois par USB, avec l'image complète.** La

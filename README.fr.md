@@ -36,11 +36,11 @@ application.
 | | |
 |:---:|---|
 | **1** | **Prépare le Unit C6L** avec son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mets-le en mode **Grove**, branche-le sur le port Grove de la Tab5. |
-| **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/HUH22Z) (Windows, macOS, Linux) : branche la Tab5 en USB, ouvre CORE5, touche **Burn**. |
-| **3** | **C'est fini !** Les versions suivantes s'installent depuis la Tab5, par le Wi-Fi : Options › Mise à jour › **INSTALLER**. |
+| **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux) : branche la Tab5 en USB, ouvre CORE5, touche **Burn**. |
+| **3** | **C'est fini !** Chaque mise à jour arrive ensuite **par le Wi-Fi**, depuis la Tab5 : Options › Mise à jour › **INSTALLER**. Tes réglages restent. M5Burner ne sert qu'à la première installation : il efface toute la mémoire. |
 
 <p align="center">
-  <a href="https://burner.m5stack.com/HUH22Z"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
+  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
   <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-fr.svg" alt="Télécharger CORE5" width="440"></a>
 </p>
 

@@ -24,8 +24,9 @@ from the PSRAM.
 - README and documentation: a **Report a problem** section, a button to the
   report page, and a link to it in the top bar of the documentation site.
 - **CORE5 on M5Burner**: install in one click
-  (https://burner.m5stack.com/HUH22Z), first in the README and the
-  documentation.
+  (https://burner.m5stack.com/KJ5AVE), first in the README and the
+  documentation. M5Burner erases the whole memory: it is for the first
+  install only; every update goes over Wi-Fi and keeps the settings.
 - Documentation: every command comes for **Windows (PowerShell), macOS and
   Linux**, with a selector on the site (remembered) and three folding blocks
   on GitHub.

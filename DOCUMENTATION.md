@@ -63,12 +63,34 @@ Its own documentation:
 
 ### Install CORE5
 
-**The easiest: M5Burner, in one click.** Install
-[M5Burner](https://docs.m5stack.com/en/download) (Windows, macOS, Linux),
-open [CORE5 on M5Burner](https://burner.m5stack.com/HUH22Z), plug the Tab5 in with a USB-C cable and
-touch **Burn**. Your settings and history on the microSD stay. The steps
-below do the same from a terminal, with a backup of the factory firmware
-first.
+> [!IMPORTANT]
+> **M5Burner for the first install, Wi-Fi for every update.** M5Burner erases
+> the whole memory of the Tab5 before writing CORE5. That is fine the first
+> time, but later it would wipe what the Tab5 keeps: Wi-Fi passwords, PIN,
+> settings stored without a microSD. Once CORE5 is installed, update it from
+> the Tab5 itself, over Wi-Fi ([Update](#update)): everything stays.
+
+#### Option 1 — M5Burner (recommended)
+
+<p align="center">
+  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-en.svg" alt="Install CORE5 with M5Burner" width="440"></a>
+</p>
+
+1. Prepare the **Unit C6L** with its
+   [web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), set
+   it to **Grove** mode and plug it into the Tab5's Grove port.
+2. Install [M5Burner](https://docs.m5stack.com/en/download) (Windows, macOS,
+   Linux) and plug the Tab5 into the computer with a USB-C data cable.
+3. Open [CORE5 on M5Burner](https://burner.m5stack.com/KJ5AVE) (or find CORE5 among the Tab5 firmware in
+   the app), choose the Tab5's port and touch **Burn**.
+4. The Tab5 restarts on CORE5 and its set-up assistant opens. That's it:
+   the next versions come over Wi-Fi.
+
+#### Option 2 — Terminal (advanced)
+
+For those who want to keep a copy of the factory firmware first, or to work
+offline. These commands write CORE5 without erasing the rest of the memory;
+updates are still simpler over Wi-Fi.
 
 1. Download the latest package from
    [Releases](https://github.com/Pierre747/Core5/releases) and unzip it. It
@@ -180,8 +202,8 @@ first.
 
 ### Update
 
-**From 0.9.20 on, without a computer.** CORE5 checks GitHub Releases once a
-day and tells you when a new version is out. In Options › Update and about,
+**Always over Wi-Fi, from the Tab5: it keeps all your settings.** CORE5
+checks GitHub Releases once a day and tells you when a new version is out. In Options › Update and about,
 tap **INSTALL**, then **CONFIRM**:
 
 1. the Tab5 downloads the new version over Wi-Fi (a bar moves with each
@@ -198,8 +220,11 @@ The update is written to a second reserved place in memory: the running
 version is never erased during the download. Your settings, keys and
 history stay. INSTALL is greyed out in *Offline* mode or without Internet.
 
-**Over USB**, a new version is flashed as at installation, with the same
-guarantees for your data.
+> [!WARNING]
+> **Do not update with M5Burner.** It erases the whole memory first: Wi-Fi
+> passwords, PIN and the settings kept in the Tab5 would be lost (what is on
+> the microSD stays). Use it only for a first install, or to start again
+> from scratch.
 
 > [!IMPORTANT]
 > **Moving to 0.9.20: once over USB, with the complete image.** The Tab5's
