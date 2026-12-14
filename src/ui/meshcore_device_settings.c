@@ -32,7 +32,8 @@ static bool updates_ready;
 static uint32_t auto_last_ms;
 static bool auto_ran;
 static char auto_told[24]; /* as meshcore_update_release_t.tag */
-static char available_tag[24]; /* 0.9.28: a newer version found, "" when none */
+static char available_tag[24]; /* 0.9.29: a newer version found, "" when none */
+static bool available_beta;     /* it is a pre-release */
 static bool net_was;            /* Internet seen at the last tick */
 static uint32_t net_since;      /* when it came */
 static void (*auto_notice)(void *, const char *, bool);
@@ -1302,9 +1303,13 @@ void meshcore_update_settings_auto_reset(void)
 
 bool meshcore_update_settings_available(char *tag, size_t size)
 {
+    /* The user's choice first (0.9.29): no automatic check, no pastille; a
+     * beta found earlier goes when betas are turned off. */
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    bool shown = available_tag[0] != '\0' && p->update_check && (!available_beta || p->update_beta);
     if (tag != NULL && size > 0)
-        snprintf(tag, size, "%s", available_tag);
-    return available_tag[0] != '\0';
+        snprintf(tag, size, "%s", shown ? available_tag : "");
+    return shown;
 }
 
 /* Automatic check: MESHCORE_UPDATE_AUTO_AFTER_NET_MS after Internet arrives,
@@ -1466,7 +1471,10 @@ static void refresh_update(holder_t *h)
         if (r.state != MESHCORE_UPDATE_CHECKING) {
             h->checking = false;
             if (r.state == MESHCORE_UPDATE_NEWER) /* the pastille (0.9.29) */
+            {
                 snprintf(available_tag, sizeof(available_tag), "%s", r.newest.tag);
+                available_beta = r.newest.prerelease;
+            }
             else if (r.state == MESHCORE_UPDATE_UP_TO_DATE || r.state == MESHCORE_UPDATE_AHEAD ||
                      r.state == MESHCORE_UPDATE_NOTHING)
                 available_tag[0] = '\0';
@@ -1549,9 +1557,20 @@ static void update_switched(lv_event_t *e)
 {
     holder_t *h = lv_event_get_user_data(e);
     meshcore_prefs_t p = prefs_copy();
+    bool was_check = p.update_check, was_beta = p.update_beta;
     p.update_check = lv_obj_has_state(h->auto_check, LV_STATE_CHECKED);
     p.update_beta = lv_obj_has_state(h->beta, LV_STATE_CHECKED);
     meshcore_device_set_prefs(&p);
+    /* 0.9.29: a choice that widens what is wanted (the automatic check on,
+     * betas on) asks GitHub again in a few seconds, not tomorrow; one that
+     * narrows it hides what no longer fits (meshcore_update_settings_available). */
+    if ((p.update_check && !was_check) || (p.update_check && p.update_beta && !was_beta)) {
+        auto_ran = false;
+        net_was = false; /* counts from now, as if Internet had just come */
+        auto_told[0] = '\0';
+    }
+    if (p.update_beta != was_beta)
+        available_tag[0] = '\0'; /* the next answer says again, for the new choice */
     refresh_update(h);
 }
 

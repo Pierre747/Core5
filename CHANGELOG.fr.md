@@ -11,6 +11,22 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.30 — 14/12/2026
+
+### Majeur
+- **Les mises à jour suivent ton choix.** Rechercher les mises à jour
+  automatiquement coupé : aucune vérification seule, ni bandeau, ni
+  pastille (RECHERCHER marche toujours). Proposer aussi les versions bêta
+  coupé : seules les versions officielles sont annoncées, et une bêta
+  trouvée avant n'est plus affichée. Rallumer l'un des deux redemande à
+  GitHub dans les secondes qui suivent, au lieu du lendemain.
+- **Plus tôt :** la vérification automatique part 3 s après l'arrivée
+  d'Internet (10 s en 0.9.29, une minute avant).
+
+### Mineur
+- Tests : un message de canal de la radio simulée ne compte plus comme un
+  bandeau de mise à jour inattendu (l'échec vu une fois sous charge).
+
 ## 0.9.29 — 14/12/2026
 
 ### Majeur

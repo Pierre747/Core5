@@ -1555,17 +1555,31 @@ static void test_update(void)
           meshcore_settings_opened(settings) == MESHCORE_OPTIONS_ABOUT);
     /* Not again before a day; nothing in Ne pas déranger. */
     run(5000);
-    CHECK(meshcore_notify_snapshot(notify, &ns));
-    if (ns.visible) /* seen once under load (ASan, ctest -j2): which banner? */
-        fprintf(stderr, "unexpected banner: \"%s\" update=%d contact=%d\n", ns.title, ns.update, ns.contact);
-    CHECK(!ns.visible);
+    /* (a channel message of the simulated radio may show meanwhile: that
+     * was the banner seen once under load before 0.9.29) */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update));
     p = *meshcore_device_prefs();
     p.dnd = true;
     meshcore_device_set_prefs(&p);
-    meshcore_notify_show_update(notify, "v99.0.1", false);
-    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    CHECK(!meshcore_notify_show_update(notify, "v99.0.1", false));
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update));
     p.dnd = false;
     meshcore_device_set_prefs(&p);
+    /* 0.9.29: the user's choice rules. Automatic check off: no pastille at
+     * once; on again: GitHub asked again within seconds, not tomorrow. */
+    flip(u.auto_check);
+    CHECK(!meshcore_device_prefs()->update_check && !meshcore_update_settings_available(NULL, 0));
+    run(1200);
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) == 0);
+    meshcore_notify_hide(notify);
+    flip(u.auto_check);
+    CHECK(meshcore_device_prefs()->update_check);
+    for (int i = 0; i < 200 && !(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update); ++i) {
+        usleep(5000);
+        run(150);
+    }
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update && meshcore_update_settings_available(NULL, 0));
+    meshcore_notify_hide(notify);
     flip(u.auto_check);
     CHECK(!meshcore_device_prefs()->update_check);
     meshcore_map_set_network(false);

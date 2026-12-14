@@ -11,6 +11,21 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.30 — 2026-12-14
+
+### Major
+- **Updates follow your choice.** Check for updates automatically off: no
+  check by itself, no banner, no pastille (SEARCH still works). Offer beta
+  versions too off: only official versions are announced, and a beta found
+  earlier is no longer shown. Turning one of them on asks GitHub again
+  within seconds instead of the next day.
+- **Sooner:** the automatic check runs 3 s after Internet comes (10 s in
+  0.9.29, a minute before).
+
+### Minor
+- Tests: a channel message of the simulated radio no longer counts as an
+  unexpected update banner (the flake seen once under load).
+
 ## 0.9.29 — 2026-12-14
 
 ### Major
