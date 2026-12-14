@@ -25,6 +25,14 @@ dont le programme tourne depuis la PSRAM.
 - README et documentation : une section **Signaler un problème**, un bouton
   vers la page de signalement, et un lien vers elle dans la barre du haut du
   site de documentation.
+- **CORE5 sur M5Burner** : installation en un clic
+  (https://burner.m5stack.com/HUH22Z), en premier dans le README et la
+  documentation.
+- Documentation : chaque commande existe pour **Windows (PowerShell), macOS
+  et Linux**, avec un sélecteur sur le site (retenu) et trois blocs
+  repliables sur GitHub.
+- `core5_log.py` trouve la Tab5 tout seul aussi sous Windows et macOS (`-p`
+  marche toujours).
 
 ## 0.9.24 — 13/12/2026
 

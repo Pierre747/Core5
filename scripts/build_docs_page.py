@@ -74,6 +74,54 @@ def fix_links(body: str, repo: str, branch: str, root: str) -> str:
     return re.sub(r'(href|src)="([^"]+)"', repl, body)
 
 
+# Commands for each system (0.9.25). In the Markdown, GitHub shows three
+# folding <details>; the site turns them into one block with a Windows /
+# macOS / Linux selector, remembered by the browser:
+#   <!-- os -->
+#   <details><summary>🪟 Windows · PowerShell</summary>
+#   (blank line, a fenced block and/or text, blank line)
+#   </details>
+#   … macOS …, … Linux …
+#   <!-- /os -->
+OS_BLOCK = re.compile(r"^(?P<indent>[ \t]*)<!-- os -->\n(?P<body>.*?)\n[ \t]*<!-- /os -->[ \t]*$", re.M | re.S)
+OS_PART = re.compile(r"<details[^>]*>\s*<summary>(?P<label>.*?)</summary>(?P<content>.*?)</details>", re.S)
+OS_KEYS = (("win", "Windows"), ("mac", "macOS"), ("linux", "Linux"))
+
+
+def os_blocks(text: str):
+    """Replaces each OS block by a placeholder; returns the text and the HTML."""
+    parts_html = []
+
+    def repl(m: re.Match) -> str:
+        indent = m.group("indent")
+        panels, buttons = [], []
+        for part in OS_PART.finditer(m.group("body")):
+            label = re.sub(r"^[^A-Za-z]+", "", part.group("label")).strip()  # no emoji
+            key = next((k for k, name in OS_KEYS if label.startswith(name)), None)
+            if key is None:
+                raise SystemExit(f"OS block: unknown system in {label!r}")
+            name, _, shell = label.partition("·")
+            content = "\n".join(l[len(indent):] if l.startswith(indent) else l for l in part.group("content").split("\n"))
+            inner = markdown.Markdown(extensions=["extra", "pymdownx.superfences"]).convert(content.strip("\n"))
+            buttons.append(f'<button type="button" role="tab" data-os="{key}">{html.escape(name.strip())}</button>')
+            shell_html = f'<p class="os-shell">{html.escape(shell.strip())}</p>' if shell.strip() else ""
+            panels.append(f'<div class="os-panel" data-os="{key}" role="tabpanel">{shell_html}{inner}</div>')
+        if len(panels) != 3:
+            raise SystemExit("OS block: Windows, macOS and Linux are all needed")
+        parts_html.append('<div class="os-tabs"><div class="os-switch" role="tablist">' + "".join(buttons) + "</div>" + "".join(panels) + "</div>")
+        return f"{indent}OSTABS{len(parts_html) - 1}X"
+
+    return OS_BLOCK.sub(repl, text), parts_html
+
+
+def put_os_blocks(body: str, parts_html) -> str:
+    for i, h in enumerate(parts_html):
+        body, n = re.subn(rf"<p>OSTABS{i}X</p>|OSTABS{i}X", lambda _m: h, body, count=1)
+        if n != 1:
+            raise SystemExit(f"OS block {i} lost in the page")
+    return body
+
+
 def fix_alerts(body: str, lang: str) -> str:
     names = ALERTS[lang]
 
@@ -233,6 +281,39 @@ TEMPLATE = """<!DOCTYPE html>
     document.querySelectorAll(".seg-btn[data-lang]").forEach(function (a) {
       a.addEventListener("click", function () { try { localStorage.setItem("core5-lang", a.dataset.lang); } catch (e) {} });
     });
+    // Commands for each system: one choice for the whole page, remembered.
+    (function () {
+      var groups = document.querySelectorAll(".os-tabs");
+      if (!groups.length) return;
+      var os = null;
+      try { os = localStorage.getItem("core5-os"); } catch (e) {}
+      if (!os) {
+        var p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "").toLowerCase();
+        os = p.indexOf("win") >= 0 ? "win" : (p.indexOf("mac") >= 0 ? "mac" : "linux");
+      }
+      function show(choice) {
+        groups.forEach(function (g) {
+          g.querySelectorAll("[data-os]").forEach(function (el) {
+            var on = el.getAttribute("data-os") === choice;
+            if (el.tagName === "BUTTON") el.setAttribute("aria-selected", on ? "true" : "false");
+            else el.hidden = !on;
+          });
+        });
+      }
+      groups.forEach(function (g) {
+        g.querySelectorAll("button[data-os]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            os = b.getAttribute("data-os");
+            try { localStorage.setItem("core5-os", os); } catch (e) {}
+            var y = b.getBoundingClientRect().top;
+            show(os);
+            scrollBy(0, b.getBoundingClientRect().top - y); // the clicked block stays in place
+          });
+        });
+      });
+      show(os);
+    })();
+
     // Highlight the section being read in the menu.
     (function () {
       var links = {};
@@ -268,9 +349,10 @@ def build(lang: str, repo: str, branch: str) -> None:
     text = src.read_text(encoding="utf-8")
     # Two alerts in a row would merge into one blockquote: separate them.
     text = re.sub(r"\n\n(?=> \[!)", "\n\n<!-- -->\n\n", text)
+    text, os_html = os_blocks(text)
     # Markdown inside <details> (GitHub renders it).
     text = text.replace("<details>", '<details markdown="1">')
-    body = md.convert(text)
+    body = put_os_blocks(md.convert(text), os_html)
     # The "Version française / English version" line is for GitHub; the site has the EN / FR switch.
     body = re.sub(r'<p><em><a href="DOCUMENTATION(\.fr)?\.md">[^<]*</a></em></p>\s*', "", body, count=1)
     body = fix_alerts(fix_links(body, repo, branch, cfg["root"]), lang)

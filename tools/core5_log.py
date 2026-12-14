@@ -45,9 +45,22 @@ CRASH = ("Guru Meditation", "abort()", "Backtrace:", "panic'ed", "assert failed"
 
 
 def find_port():
-    ports = sorted(glob.glob("/dev/ttyACM*")) + sorted(glob.glob("/dev/ttyUSB*"))
+    """The Tab5's port on Linux, macOS and Windows: the Espressif USB device
+    (vendor 0x303A) first, then the usual names."""
+    if serial is not None:
+        try:
+            from serial.tools import list_ports
+            found = sorted(list_ports.comports(), key=lambda p: p.device)
+            esp = [p.device for p in found if p.vid == 0x303A]
+            if esp:
+                return esp[0]
+        except Exception:  # an old pyserial: the names below
+            pass
+    ports = (sorted(glob.glob("/dev/ttyACM*")) + sorted(glob.glob("/dev/cu.usbmodem*")) +
+             sorted(glob.glob("/dev/ttyUSB*")))
     if not ports:
-        sys.exit("No Tab5 found: plug it in with a USB-C data cable (no /dev/ttyACM*).")
+        sys.exit("No Tab5 found: plug it in with a USB-C data cable, or give its port with -p "
+                 "(COM3 on Windows, /dev/cu.usbmodem… on macOS, /dev/ttyACM0 on Linux).")
     return ports[0]
 
 
@@ -314,7 +327,7 @@ def selftest():
 
 def main():
     p = argparse.ArgumentParser(description="Collect and summarise the CORE5 serial log of a Tab5 over USB.")
-    p.add_argument("-p", "--port", help="serial port (default: the first /dev/ttyACM*)")
+    p.add_argument("-p", "--port", help="serial port (default: the Tab5 found by itself; COM3, /dev/cu.usbmodem…, /dev/ttyACM0)")
     p.add_argument("-s", "--seconds", type=int, default=120, help="how long to record (default 120)")
     p.add_argument("--no-reset", action="store_true", help="do not restart the Tab5 first")
     p.add_argument("-o", "--out", default=os.path.expanduser("~/core5-logs"), help="folder for the logs")

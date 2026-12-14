@@ -36,17 +36,19 @@ application.
 | | |
 |:---:|---|
 | **1** | **Prépare le Unit C6L** avec son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mets-le en mode **Grove**, branche-le sur le port Grove de la Tab5. |
-| **2** | **Télécharge CORE5** depuis les [Releases](https://github.com/Pierre747/Core5/releases) et décompresse-le. |
-| **3** | **Flashe-le**, Tab5 branchée en USB : `esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args`. C'est fini ! Les versions suivantes s'installent depuis la Tab5 : Options › Mise à jour › **INSTALLER**. |
+| **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/HUH22Z) (Windows, macOS, Linux) : branche la Tab5 en USB, ouvre CORE5, touche **Burn**. |
+| **3** | **C'est fini !** Les versions suivantes s'installent depuis la Tab5, par le Wi-Fi : Options › Mise à jour › **INSTALLER**. |
 
 <p align="center">
+  <a href="https://burner.m5stack.com/HUH22Z"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
   <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-fr.svg" alt="Télécharger CORE5" width="440"></a>
 </p>
 
 > [!TIP]
-> Rien ne touche aux eFuses de la Tab5 : tu peux toujours revenir au firmware
-> d'usine. La [documentation](DOCUMENTATION.fr.md#installer-et-mettre-à-jour)
-> explique comment en garder une copie avant.
+> Tu préfères un terminal ? La [documentation](DOCUMENTATION.fr.md#installer-et-mettre-à-jour)
+> donne les commandes pour Windows, macOS et Linux, avec d'abord une copie du
+> firmware d'usine. Rien ne touche aux eFuses de la Tab5 : tu peux toujours
+> revenir en arrière.
 
 ## 📚 Envie de tous les détails ?
 
