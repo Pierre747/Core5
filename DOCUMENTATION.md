@@ -63,26 +63,116 @@ Its own documentation:
 
 ### Install CORE5
 
+**The easiest: M5Burner, in one click.** Install
+[M5Burner](https://docs.m5stack.com/en/download) (Windows, macOS, Linux),
+open [CORE5 on M5Burner](https://burner.m5stack.com/HUH22Z), plug the Tab5 in with a USB-C cable and
+touch **Burn**. Your settings and history on the microSD stay. The steps
+below do the same from a terminal, with a backup of the factory firmware
+first.
+
 1. Download the latest package from
    [Releases](https://github.com/Pierre747/Core5/releases) and unzip it. It
    holds the firmware, `flash_args`, a complete image (`…-complet.bin`), the
    language packs (`lang/`), `core5_log.py` and `SHA256SUMS`.
-2. Install esptool once: `pip install esptool`.
-3. Plug the Tab5 into the computer. Its port is `/dev/ttyACM0` on Linux,
-   `/dev/cu.usbmodem…` on macOS, `COMx` on Windows. On Linux, if access is
-   refused: `sudo usermod -aG uucp $USER` (`dialout` on Debian and Ubuntu),
-   then log in again.
-4. **First time only**, keep a full copy of the factory firmware (16 MB, a
-   few minutes):
-   ```sh
-   esptool --chip esp32p4 -p PORT read-flash 0 0x1000000 tab5-factory.bin
+2. Install esptool once, then find the Tab5's port (plug it in first):
+
+   <!-- os -->
+   <details><summary>🪟 Windows · PowerShell</summary>
+
+   ```powershell
+   py -m pip install esptool
+   [System.IO.Ports.SerialPort]::GetPortNames()   # the Tab5's port, e.g. COM3
    ```
-5. Check the files, then flash, from the unzipped folder:
+
+   Python from [python.org](https://www.python.org/downloads/) is needed (tick *Add python.exe to PATH*).
+
+   </details>
+   <details><summary>🍎 macOS · Terminal</summary>
+
    ```sh
+   brew install pipx && pipx ensurepath   # Homebrew: https://brew.sh
+   pipx install esptool                   # in a new terminal
+   ls /dev/cu.usbmodem*                   # the Tab5's port
+   ```
+
+   </details>
+   <details><summary>🐧 Linux · bash / fish</summary>
+
+   ```sh
+   pipx install esptool                   # Arch, CachyOS: sudo pacman -S esptool
+   ls /dev/ttyACM*                        # the Tab5's port, usually /dev/ttyACM0
+   ```
+
+   If access is refused: `sudo usermod -aG uucp $USER` (`dialout` on Debian and Ubuntu), then log in again.
+
+   </details>
+   <!-- /os -->
+
+3. **First time only**, keep a full copy of the factory firmware (16 MB, a
+   few minutes). Replace the port with yours:
+
+   <!-- os -->
+   <details><summary>🪟 Windows · PowerShell</summary>
+
+   ```powershell
+   py -m esptool --chip esp32p4 -p COM3 read-flash 0 0x1000000 tab5-factory.bin
+   ```
+
+   </details>
+   <details><summary>🍎 macOS · Terminal</summary>
+
+   ```sh
+   esptool --chip esp32p4 -p /dev/cu.usbmodem1101 read-flash 0 0x1000000 tab5-factory.bin
+   ```
+
+   </details>
+   <details><summary>🐧 Linux · bash / fish</summary>
+
+   ```sh
+   esptool --chip esp32p4 -p /dev/ttyACM0 read-flash 0 0x1000000 tab5-factory.bin
+   ```
+
+   </details>
+   <!-- /os -->
+
+4. Check the files, then flash, from the unzipped folder. Every line of the
+   check must say **OK**:
+
+   <!-- os -->
+   <details><summary>🪟 Windows · PowerShell</summary>
+
+   ```powershell
+   cd $HOME\Downloads\core5-tab5-0.9.25   # the unzipped folder
+   Get-Content SHA256SUMS | ForEach-Object {
+     $hash, $file = $_ -split '\s+', 2
+     $file = $file.TrimStart('*')
+     if ((Get-FileHash $file -Algorithm SHA256).Hash -eq $hash) { "OK      $file" } else { "FAILED  $file" }
+   }
+   py -m esptool --chip esp32p4 -p COM3 -b 460800 write-flash "@flash_args"
+   ```
+
+   The quotes around `"@flash_args"` are needed: without them PowerShell reads `@` its own way.
+
+   </details>
+   <details><summary>🍎 macOS · Terminal</summary>
+
+   ```sh
+   cd ~/Downloads/core5-tab5-0.9.25        # the unzipped folder
+   shasum -a 256 -c SHA256SUMS
+   esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
+   ```
+
+   </details>
+   <details><summary>🐧 Linux · bash / fish</summary>
+
+   ```sh
+   cd ~/Downloads/core5-tab5-0.9.25        # the unzipped folder
    sha256sum -c SHA256SUMS
-   esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args
+   esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
-   On macOS: `shasum -a 256 -c SHA256SUMS`.
+
+   </details>
+   <!-- /os -->
 
 > [!TIP]
 > If esptool cannot connect: hold **BOOT**, press **RESET**, release
@@ -121,9 +211,29 @@ guarantees for your data.
 
 Nothing touches the chip's eFuses:
 
-```sh
-esptool --chip esp32p4 -p PORT write-flash 0 tab5-factory.bin
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+py -m esptool --chip esp32p4 -p COM3 write-flash 0 tab5-factory.bin
 ```
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
+```sh
+esptool --chip esp32p4 -p /dev/cu.usbmodem1101 write-flash 0 tab5-factory.bin
+```
+
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
+
+```sh
+esptool --chip esp32p4 -p /dev/ttyACM0 write-flash 0 tab5-factory.bin
+```
+
+</details>
+<!-- /os -->
 
 ## First start
 
@@ -398,12 +508,42 @@ password in its logs anyway.
 
 ### Without the page: core5_log.py
 
-The package has the same tool for the terminal: run `python3 core5_log.py`
-(it needs `pip install pyserial`). It restarts the Tab5, records 2 minutes
-(`-s 300` for 5) and saves the log in `~/core5-logs/`, with a summary.
-To record an update, start it **before** touching INSTALL.
+The package has the same tool for the terminal. It finds the Tab5 by itself,
+restarts it, records 2 minutes (`-s 300` for 5) and saves the log in
+`core5-logs` in your home folder, with a summary. To record an update, start
+it **before** touching INSTALL.
 
-`python3 core5_log.py --sd`, then **SEND OVER USB** on the Tab5, copies the
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+py -m pip install pyserial          # once
+py core5_log.py -p COM3             # 2 minutes (-s 300 for 5)
+py core5_log.py -p COM3 --sd        # then SEND OVER USB on the Tab5
+```
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
+```sh
+python3 -m venv ~/core5-venv && ~/core5-venv/bin/pip install pyserial   # once
+~/core5-venv/bin/python3 core5_log.py -p /dev/cu.usbmodem1101 # 2 minutes (-s 300 for 5)
+~/core5-venv/bin/python3 core5_log.py -p /dev/cu.usbmodem1101 --sd # then SEND OVER USB on the Tab5
+```
+
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
+
+```sh
+sudo pacman -S python-pyserial      # Debian, Ubuntu: sudo apt install python3-serial
+python3 core5_log.py                # 2 minutes (-s 300 for 5)
+python3 core5_log.py --sd           # then SEND OVER USB on the Tab5
+```
+
+</details>
+<!-- /os -->
+
+`core5_log.py --sd`, then **SEND OVER USB** on the Tab5, copies the
 logs of the microSD (and the QR reader's picture) into
 `~/core5-logs/sd_<date>/` without removing the card; a file already received
 is not saved again. Once the computer has them, **ERASE THE SENT LOGS** on
@@ -472,10 +612,32 @@ limits to check every proposal against:
 
 ### Get the sources
 
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+git clone --recursive https://github.com/Pierre747/Core5.git
+cd Core5; git checkout dev/core5
+```
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
 ```sh
 git clone --recursive https://github.com/Pierre747/Core5.git
 cd Core5 && git checkout dev/core5
 ```
+
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
+
+```sh
+git clone --recursive https://github.com/Pierre747/Core5.git
+cd Core5 && git checkout dev/core5
+```
+
+</details>
+<!-- /os -->
 
 The `lvgl/` and `FreeRTOS/` submodules must be at their recorded revisions
 (`git submodule update --init --recursive`). The generated fonts are in the
@@ -486,12 +648,42 @@ repository.
 Needs a C compiler, CMake, make or Ninja, and SDL2 with its headers.
 Validated on CachyOS Linux.
 
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+wsl --install -d Ubuntu     # once, then restart Windows
+wsl                         # then, inside Ubuntu, the Linux tab's commands
+```
+
+The simulator needs Linux tools: on Windows it runs in WSL (Linux inside Windows), with the Linux tab's commands (Debian, Ubuntu).
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
 ```sh
+brew install cmake sdl2
 cmake -S . -B build
 cmake --build build -j 4
 ctest --test-dir build --output-on-failure
 ./bin/main
 ```
+
+Not tried on macOS yet: tell us if something gets stuck.
+
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
+
+```sh
+sudo pacman -S --needed base-devel cmake sdl2    # Debian, Ubuntu: sudo apt install build-essential cmake libsdl2-dev
+cmake -S . -B build
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure
+./bin/main
+```
+
+</details>
+<!-- /os -->
 
 In VS Code: open `simulator.code-workspace`, pick **Debug LVGL demo with
 gdb**, press **F5**. The logical resolution is always 1280 × 720;
@@ -519,6 +711,16 @@ About sixty tests: model and companion protocol, history, storage, maps,
 every screen at 1280 × 720 and 320 × 480. AddressSanitizer and
 UndefinedBehaviorSanitizer run in a separate build directory:
 
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+wsl    # then, inside Ubuntu, the Linux tab's commands
+```
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
 ```sh
 cmake -S . -B build/sanitizers -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DLV_BUILD_CONF_PATH=tests/lv_conf_sanitizers.h \
@@ -529,12 +731,54 @@ cmake --build build/sanitizers -j 4
 ctest --test-dir build/sanitizers --output-on-failure
 ```
 
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
+
+```sh
+cmake -S . -B build/sanitizers -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DLV_BUILD_CONF_PATH=tests/lv_conf_sanitizers.h \
+  '-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer' \
+  '-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer' \
+  '-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined'
+cmake --build build/sanitizers -j 4
+ctest --test-dir build/sanitizers --output-on-failure
+```
+
+</details>
+<!-- /os -->
+
 `build/tests/capture_vector_v3 <folder>` saves every screen (French;
 `CORE5_TEST_LANG=en` for English): the images of this page come from there.
 
 ### The firmware
 
-ESP-IDF **v5.5.6** (on Arch or CachyOS):
+ESP-IDF **v5.5.6**:
+
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+mkdir $HOME\esp; cd $HOME\esp
+git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git
+cd esp-idf; .\install.ps1 esp32p4
+. $HOME\esp\esp-idf\export.ps1      # in every new PowerShell
+```
+
+Git and Python are needed; otherwise Espressif's installer (ESP-IDF Installation Manager) does it all, version 5.5.6.
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
+```sh
+brew install cmake ninja dfu-util ccache python3
+mkdir -p ~/esp && cd ~/esp
+git clone -b v5.5.6 --recursive https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32p4
+. ~/esp/esp-idf/export.sh          # in every new terminal
+```
+
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
 
 ```sh
 sudo pacman -S --needed git wget flex bison gperf python cmake ninja ccache dfu-util libusb
@@ -544,7 +788,35 @@ cd esp-idf && ./install.sh esp32p4
 . ~/esp/esp-idf/export.sh          # in every new terminal (export.fish with Fish)
 ```
 
+Debian, Ubuntu: `sudo apt install git wget flex bison gperf python3 python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0`.
+
+</details>
+<!-- /os -->
+
 Build and flash:
+
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+cd firmware
+idf.py set-target esp32p4          # the first time only
+idf.py build
+idf.py -p COM3 flash monitor
+```
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
+```sh
+cd firmware
+idf.py set-target esp32p4          # the first time only
+idf.py build
+idf.py -p /dev/cu.usbmodem1101 flash monitor
+```
+
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
 
 ```sh
 cd firmware
@@ -552,6 +824,9 @@ idf.py set-target esp32p4          # the first time only
 idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
+
+</details>
+<!-- /os -->
 
 The first build downloads the screen, touch and Wi-Fi drivers; offline, see
 “Construction hors ligne” in [FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md). For a

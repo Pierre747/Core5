@@ -35,17 +35,18 @@ a 5-inch touch screen: no phone, no Internet, no app.
 | | |
 |:---:|---|
 | **1** | **Prepare the Unit C6L** with its [web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), set it to **Grove** mode, plug it into the Tab5's Grove port. |
-| **2** | **Download CORE5** from the [Releases](https://github.com/Pierre747/Core5/releases) and unzip it. |
-| **3** | **Flash it** with the Tab5 plugged in by USB: `esptool --chip esp32p4 -p PORT -b 460800 write-flash @flash_args`. Done! Later versions install from the Tab5 itself: Options › Update › **INSTALL**. |
+| **2** | **Install CORE5 in one click** with [M5Burner](https://burner.m5stack.com/HUH22Z) (Windows, macOS, Linux): plug the Tab5 in by USB, open CORE5, touch **Burn**. |
+| **3** | **That's it!** Later versions install from the Tab5 itself, over Wi-Fi: Options › Update › **INSTALL**. |
 
 <p align="center">
+  <a href="https://burner.m5stack.com/HUH22Z"><img src="docs/readme/button-burner-en.svg" alt="Install CORE5 with M5Burner" width="440"></a>
   <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-en.svg" alt="Download CORE5" width="440"></a>
 </p>
 
 > [!TIP]
-> Nothing touches the Tab5's eFuses: you can always go back to the factory
-> firmware. The [documentation](DOCUMENTATION.md#install-and-update) shows how
-> to keep a copy first.
+> Prefer a terminal? The [documentation](DOCUMENTATION.md#install-and-update)
+> gives the commands for Windows, macOS and Linux, with a copy of the factory
+> firmware first. Nothing touches the Tab5's eFuses: you can always go back.
 
 ## 📚 Want all the details?
 

@@ -23,6 +23,14 @@ from the PSRAM.
 - Confirmed on the Tab5 (14/12): no more flashes during an update.
 - README and documentation: a **Report a problem** section, a button to the
   report page, and a link to it in the top bar of the documentation site.
+- **CORE5 on M5Burner**: install in one click
+  (https://burner.m5stack.com/HUH22Z), first in the README and the
+  documentation.
+- Documentation: every command comes for **Windows (PowerShell), macOS and
+  Linux**, with a selector on the site (remembered) and three folding blocks
+  on GitHub.
+- `core5_log.py` finds the Tab5 by itself on Windows and macOS too (`-p`
+  still works).
 
 ## 0.9.24 — 2026-12-13
 

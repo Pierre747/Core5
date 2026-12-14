@@ -74,3 +74,13 @@
 
 /* CORE5: screenshots of the Tab5 framed like its screen. */
 .doc p > img { display: block; margin: 6px auto 18px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); max-width: min(100%, 860px); }
+
+/* Commands for each system (0.9.25): Windows / macOS / Linux selector. */
+.os-tabs { margin: 12px 0 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }
+.os-switch { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
+.os-switch button { font: 600 13px/1 var(--font-ui); padding: 7px 12px; border-radius: 6px; border: 0; background: transparent; color: var(--text-2); cursor: pointer; }
+.os-switch button:hover { color: var(--text); background: var(--surface-hover); }
+.os-switch button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.os-panel { padding: 0 12px 4px; }
+.os-panel pre { margin: 8px 0; }
+.os-shell { margin: 10px 0 0; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
