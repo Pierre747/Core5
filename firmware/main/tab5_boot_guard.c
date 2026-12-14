@@ -1,6 +1,7 @@
 #include "tab5_boot_guard.h"
 #include "app/meshcore_boot_guard.h"
 #include "ui/meshcore_emoji.h"
+#include "ui/meshcore_draw_guard.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
@@ -119,6 +120,10 @@ static void watchdog(void *arg)
                 used += (size_t)snprintf(list + used, sizeof(list) - used, " %04x", (unsigned)codes[i]);
             ESP_LOGE(TAG, "characters sent on to the emoji: %u in all; the last ones (font %d px):%s", (unsigned)count,
                      (int)line, list);
+            char changed[160];
+            if (meshcore_draw_guard_last(changed, sizeof(changed)) > 0)
+                ESP_LOGE(TAG, "texts changed while drawn: %u, the last %s", (unsigned)meshcore_draw_guard_changed(),
+                         changed);
             vTaskDelay(pdMS_TO_TICKS(100)); /* the line reaches the log */
             esp_restart();
         }

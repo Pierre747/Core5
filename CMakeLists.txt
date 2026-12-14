@@ -204,7 +204,7 @@ add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
     src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_map_nodes.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_screensaver.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c src/ui/meshcore_mesh_options.c
     src/ui/meshcore_pinpad.c src/ui/meshcore_battery_view.c src/ui/meshcore_memory_view.c src/ui/meshcore_boot_screen.c src/ui/meshcore_storage_view.c src/ui/meshcore_wipe_sheet.c src/ui/meshcore_setup.c src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
-    src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
+    src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c src/ui/meshcore_draw_guard.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
     src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c
     src/ui/fonts/meshcore_hero_52.c src/ui/fonts/meshcore_brand_20.c
@@ -213,6 +213,8 @@ add_library(meshcore_ui STATIC
     src/ui/fonts/meshcore_clock_220.c src/ui/fonts/meshcore_clock_96.c
     src/ui/fonts/meshcore_supplement.c src/ui/fonts/meshcore_large.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl meshcore_app)
+# 0.9.34: labels drawn from a copy of their text (src/ui/meshcore_draw_guard.h).
+target_link_options(meshcore_ui INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters" "-Wl,-u,__wrap_lv_draw_label_iterate_characters")
 target_include_directories(meshcore_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(meshcore_ui PRIVATE -Wall -Wextra -Wpedantic)
@@ -443,6 +445,10 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_notify PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_notify PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_notify COMMAND test_meshcore_notify)
+    add_executable(test_meshcore_draw_guard tests/test_meshcore_draw_guard.c)
+    target_link_libraries(test_meshcore_draw_guard PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_draw_guard PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_draw_guard COMMAND test_meshcore_draw_guard)
     add_executable(test_meshcore_emoji tests/test_meshcore_emoji.c)
     target_link_libraries(test_meshcore_emoji PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_emoji PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

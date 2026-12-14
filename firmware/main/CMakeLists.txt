@@ -40,6 +40,10 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "-u lv_mem_init")
 # reset (its GPIO15 is inverted). tab5_wifi.c replaces that reset at link time.
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=eh_host_port_reset_slave")
 
+# 0.9.34: LVGL draws each label from a copy of its text, taken by CORE5
+# (src/ui/meshcore_draw_guard.h): the large-text start-up freeze of 14/12.
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters" "-u __wrap_lv_draw_label_iterate_characters")
+
 # quirc, as Espressif builds it (floats, tgmath); its own warnings are not ours.
 set_source_files_properties(${repo}/third_party/quirc/decode.c ${repo}/third_party/quirc/identify.c
     ${repo}/third_party/quirc/quirc.c ${repo}/third_party/quirc/version_db.c

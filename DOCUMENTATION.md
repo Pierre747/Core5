@@ -4,7 +4,7 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.33**; what changed
+and building from source. This page describes **CORE5 0.9.34**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
@@ -213,7 +213,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.33   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-0.9.34   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -228,7 +228,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.33        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.34        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -237,7 +237,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.33        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.34        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -512,7 +512,8 @@ the settings are never erased from there.
 
 **Text size** (Screen and lock › Display): **NORMAL** or **LARGE**. Large
 letters are drawn sharp at their size, not enlarged; the change applies
-after a restart (**RESTART**).
+after a restart (**RESTART**). Before 0.9.34, **LARGE** could freeze the
+start (the safe start then put **NORMAL** back): fixed.
 
 **PIN code** (Screen and lock): 4 to 6 digits, asked at start-up and when
 unlocking. After 5 wrong tries, a wait that doubles each time (5 minutes at

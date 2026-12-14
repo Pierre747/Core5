@@ -11,6 +11,28 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.34 — 14/12/2026
+
+### Majeur
+- **Texte grand : fin du blocage au démarrage.** Le journal du 14/12 (0.9.32)
+  a montré la cause : pendant qu'un fil de dessin dessinait un texte, ce
+  texte a raccourci ; LVGL s'arrêtait alors sur la nouvelle fin du texte sans
+  jamais avancer (15 millions de recherches du caractère U+0000 en 20 s), et
+  le démarrage sécurisé redémarrait la Tab5. Chaque texte est désormais
+  dessiné depuis sa propre copie, prise au début de son dessin, que rien
+  d'autre n'écrit : la boucle ne peut plus se bloquer, quel que soit le texte.
+  Le texte grand reste disponible.
+
+### Mineur
+- Le journal série signale tout texte changé pendant son dessin
+  (`text changed while it was being drawn`, avec l'avant et l'après), pour
+  trouver et corriger à la source le texte qui change ; le démarrage
+  sécurisé l'ajoute aussi à son message s'il redémarre.
+- Test de non-régression : le blocage est reproduit (texte raccourci pendant
+  son dessin, LVGL seul reste bloqué) et la copie le supprime.
+- Aucune modification de LVGL : la copie passe par l'éditeur de liens
+  (`--wrap`).
+
 ## 0.9.33 — 14/12/2026
 
 ### Majeur

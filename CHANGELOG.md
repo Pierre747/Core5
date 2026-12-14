@@ -11,6 +11,26 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.34 — 2026-12-14
+
+### Major
+- **Large text: the start-up freeze is gone.** The 14/12 log (0.9.32) showed
+  the cause: while a drawing thread was drawing a text, that text got
+  shorter; LVGL then stopped on the new end of the text without ever moving
+  on (15 million look-ups of U+0000 in 20 s), and the safe start restarted
+  the Tab5. Every text is now drawn from its own copy, taken when its
+  drawing starts, which nothing else writes: the loop can no longer get
+  stuck, whatever the text. The large text stays available.
+
+### Minor
+- The serial log reports any text changed while it was drawn
+  (`text changed while it was being drawn`, with the before and after), to
+  find and fix the text that changes at its source; the safe start adds it
+  to its message when it restarts.
+- Regression test: the freeze is reproduced (a text shortened while drawn,
+  LVGL alone stays stuck) and the copy removes it.
+- No change to LVGL: the copy goes through the linker (`--wrap`).
+
 ## 0.9.33 — 2026-12-14
 
 ### Major

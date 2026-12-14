@@ -32,6 +32,7 @@
 #include "app/meshcore_storage.h"
 #include "app/meshcore_version.h"
 #include "ui/meshcore_boot_screen.h"
+#include "ui/meshcore_draw_guard.h"
 #include "ui/meshcore_notify.h"
 #include "app/meshcore_boot_guard.h"
 #include "tab5_boot_guard.h"
@@ -364,6 +365,23 @@ static void keep_new_program(lv_timer_t *timer)
     tab5_ota_confirm();
 }
 /* 0.9.31: 30 s after "ready", this start went well. */
+/* 0.9.34: a label's text changed while a draw thread was drawing it (the
+ * large-text start-up freeze of 14/12): drawn from a copy now, and said in
+ * the log to find who changes it. */
+static void draw_guard_watch(lv_timer_t *timer)
+{
+    (void)timer;
+    static uint32_t told;
+    uint32_t changed = meshcore_draw_guard_changed();
+    if (changed == told)
+        return;
+    char last[160];
+    meshcore_draw_guard_last(last, sizeof(last));
+    ESP_LOGW(TAG, "text changed while it was being drawn (%u in all, drawn from its copy): the last %s",
+             (unsigned)changed, last);
+    told = changed;
+}
+
 static void start_went_well(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
@@ -707,6 +725,9 @@ void app_main(void)
     tab5_board_backlight(meshcore_device_prefs()->backlight);
     ESP_LOGI(TAG, "ready: %s, microSD %s%s", tab5_board_screen_name(), card ? "mounted" : "absent",
              store_internal ? ", settings in the internal storage" : "");
+    draw_guard_watch(NULL); /* the start-up screen's */
+    if (lv_timer_create(draw_guard_watch, 2000, NULL) == NULL)
+        ESP_LOGW(TAG, "texts changed while drawn: not watched (no memory)");
     if (lv_timer_create(start_went_well, MESHCORE_BOOT_GUARD_GOOD_MS, NULL) == NULL)
         tab5_boot_guard_good();
     if (tab5_boot_guard_restored()) {
