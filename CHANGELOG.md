@@ -11,6 +11,23 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.31 — 2026-12-14
+
+### Major
+- **Hardware not compatible with CORE5: the Tab5 says so.** A device on the
+  USB-A port that cannot work gets a banner (also in Ne pas déranger; a
+  touch opens Options › LoRa radio) and a line under Connection, with its
+  USB ID: no serial port (keyboard, memory stick, hub), a USB-to-serial chip
+  (CP210x, CH34x, FTDI, PL2303) not supported yet, or a board that does not
+  answer as a MeshCore companion (Bluetooth or repeater firmware…).
+- **AUTOMATIC goes back to the Grove port** when the USB board cannot work,
+  instead of staying without a radio.
+
+### Minor
+- README: "Unit C6L only" becomes "Unit C6L on the Grove port; USB
+  companions on trial", with the boards that should work.
+- Language packs: 1117 texts (French and Spanish, built in as well).
+
 ## 0.9.30 — 2026-12-14
 
 ### Major

@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.30** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.31** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
@@ -30,12 +30,13 @@ installé).
 | Facultatif | Un réseau **Wi-Fi** : tuiles de carte, heure réseau, packs de langue, vérification des mises à jour |
 
 > [!IMPORTANT]
-> **Pour l'instant, CORE5 ne fonctionne qu'avec le M5Stack Unit C6L.** Il
-> parle à la radio uniquement par le port Grove de la Tab5. Les autres radios
-> MeshCore ne sont pas encore prises en charge, même avec un firmware
-> compagnon : ni en Bluetooth (BLE), ni en USB (cartes Heltec, LilyGo, RAK…),
-> ni câblées à la main. La 0.9.26 ajoute une **liaison USB en cours
-> d'essai** : voir [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai).
+> **Le M5Stack Unit C6L sur le port Grove ; les compagnons USB en essai.**
+> Depuis la 0.9.26, une radio MeshCore à USB natif en firmware compagnon USB
+> peut aussi aller sur le port USB-A (vérifié : Heltec Mesh Node T096) : voir
+> [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai). Pas encore :
+> les compagnons Bluetooth (BLE), les cartes à puce USB-série (CP210x, CH340,
+> FTDI), les radios câblées à la main. Depuis la 0.9.31, la Tab5 dit quand le
+> matériel branché ne peut pas marcher.
 
 CORE5 est le client : il remplace l'application du téléphone, et le Unit C6L
 fait le travail LoRa. CORE5 ne lui parle que par des commandes officielles du
@@ -82,6 +83,23 @@ peuvent marcher, rien n'est encore promis.
 3. Options › **Radio LoRa** › **Module radio** › Connexion : **AUTOMATIQUE**
    (l'USB si un compagnon y est branché, sinon le port Grove), **GROVE** ou
    **USB**. La ligne en dessous dit quelle radio répond, et par où.
+
+**Quelles cartes ?** Celles qui ont un **USB natif** : nRF52840 (Heltec
+T096 vérifiée, RAK4631, T-Echo, T114…), ESP32-S3/C3/C6 qui utilisent leur
+propre USB, RP2040. Pas encore celles qui passent par une **puce USB-série**
+(CP210x, CH340/CH9102, FTDI : Heltec V3, anciens T-Beam…).
+
+**Matériel non compatible.** Depuis la 0.9.31, la Tab5 le dit elle-même, en
+bandeau (même en Ne pas déranger ; un toucher ouvre Options › Radio LoRa) et
+sous Connexion, avec l'identifiant USB de l'appareil :
+- un appareil qui n'est pas un port série (clavier, clé USB, hub…), au bout
+  de 3 s ;
+- une carte à puce USB-série, après deux essais (7 s) ;
+- une carte qui ne répond pas en compagnon MeshCore (firmware Bluetooth,
+  répéteur, autre firmware), après cinq essais (15 s).
+
+En AUTOMATIQUE, la Tab5 revient alors au port Grove tant que la carte reste
+branchée ; en USB, elle attend.
 
 Si rien ne répond, [envoie un signalement](#signaler-un-problème) : le
 journal série dit ce que le port USB a vu (`usb-radio: …`).
@@ -206,7 +224,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.30   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.31   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -221,7 +239,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.30        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.31        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -230,7 +248,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.30        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.31        # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -690,9 +708,9 @@ minutes, et le rapport dit ce qui s'est mal passé.
 
 ## Limites connues
 
-- Fonctionne uniquement avec le M5Stack Unit C6L sur le port Grove, pour
-  l'instant (pas de compagnon Bluetooth ; un compagnon USB est en essai,
-  voir [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai)).
+- La radio : le M5Stack Unit C6L sur le port Grove, ou un compagnon USB à
+  USB natif en essai (voir [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai)) ;
+  pas encore de compagnon Bluetooth ni de carte à puce USB-série.
 - L'effacement d'urgence supprime les fichiers sans les écraser, et garde
   les canaux du Unit C6L.
 - La 0.9.20 s'installe par USB (la mémoire de la Tab5 est réorganisée) ;

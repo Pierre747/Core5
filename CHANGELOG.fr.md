@@ -11,6 +11,24 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.31 — 14/12/2026
+
+### Majeur
+- **Matériel non compatible avec CORE5 : la Tab5 le dit.** Un appareil du
+  port USB-A qui ne peut pas marcher a droit à un bandeau (même en Ne pas
+  déranger ; un toucher ouvre Options › Radio LoRa) et à une ligne sous
+  Connexion, avec son identifiant USB : pas un port série (clavier, clé USB,
+  hub), puce USB-série (CP210x, CH34x, FTDI, PL2303) pas encore prise en
+  charge, ou carte qui ne répond pas en compagnon MeshCore (firmware
+  Bluetooth, répéteur…).
+- **AUTOMATIQUE revient au port Grove** quand la carte USB ne peut pas
+  marcher, au lieu de rester sans radio.
+
+### Mineur
+- README : « Unit C6L uniquement » devient « Unit C6L sur le port Grove ;
+  compagnons USB en essai », avec les cartes qui devraient marcher.
+- Packs de langue : 1117 textes (français et espagnol, aussi intégrés).
+
 ## 0.9.30 — 14/12/2026
 
 ### Majeur

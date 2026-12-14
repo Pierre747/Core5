@@ -23,9 +23,12 @@ application.
 - 🔋 **Vivre avec** : historique gardé, Wi-Fi, GPS, code PIN, en français, anglais ou espagnol.
 
 > [!IMPORTANT]
-> **Unit C6L uniquement, pour l'instant.** CORE5 parle à la radio par le port
-> Grove de la Tab5 : les autres radios MeshCore (compagnons en Bluetooth ou en
-> USB) ne sont pas encore prises en charge.
+> **Unit C6L sur le port Grove ; compagnons USB en essai.** CORE5 parle à la
+> radio par le port Grove de la Tab5. Une radio MeshCore à USB natif
+> (nRF52840, ESP32-S3…) en firmware compagnon USB peut aussi aller sur le port
+> USB-A : vérifié avec la Heltec Mesh Node T096, les autres sont en essai. Les
+> cartes à puce USB-série (CP210x, CH340, FTDI) et les compagnons Bluetooth ne
+> sont pas encore pris en charge ; la Tab5 le dit quand on en branche une.
 
 <p align="center">
   <img src="docs/readme/tour-fr.gif" alt="CORE5 qui démarre, puis l'Accueil, les Messages, les Contacts et les Options" width="800">

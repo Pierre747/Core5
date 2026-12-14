@@ -22,9 +22,12 @@ a 5-inch touch screen: no phone, no Internet, no app.
 - 🔋 **Live with it**: history kept, Wi-Fi, GPS, PIN code, in English, French or Spanish.
 
 > [!IMPORTANT]
-> **Unit C6L only, for now.** CORE5 talks to the radio over the Tab5's Grove
-> port: other MeshCore radios (Bluetooth or USB companions) are not supported
-> yet.
+> **Unit C6L on the Grove port; USB companions on trial.** CORE5 talks to
+> the radio over the Tab5's Grove port. A MeshCore radio with native USB
+> (nRF52840, ESP32-S3…) running the USB companion firmware can also go on the
+> USB-A port: checked with the Heltec Mesh Node T096, others are on trial.
+> Boards with a USB-to-serial chip (CP210x, CH340, FTDI) and Bluetooth
+> companions are not supported yet; the Tab5 says so when one is plugged in.
 
 <p align="center">
   <img src="docs/readme/tour-en.gif" alt="CORE5 starting, then Home, Messages, Contacts and Options" width="800">

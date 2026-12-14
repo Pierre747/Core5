@@ -4,7 +4,7 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.30**; what changed
+and building from source. This page describes **CORE5 0.9.31**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
@@ -27,12 +27,13 @@ in each version is in the [changelog](CHANGELOG.md).
 | Optional | A **Wi-Fi** network: map tiles, network time, language packs, update check |
 
 > [!IMPORTANT]
-> **For now, CORE5 works only with the M5Stack Unit C6L.** It talks to the
-> radio over the Tab5's Grove port only. Other MeshCore radios are not
-> supported yet, even with a companion firmware: neither over Bluetooth (BLE),
-> nor over USB (Heltec, LilyGo, RAK boards and the like), nor wired by hand.
-> 0.9.26 adds a **USB connection that is being tested**: see
-> [Try a USB companion](#try-a-usb-companion-being-tested).
+> **The M5Stack Unit C6L on the Grove port; USB companions on trial.**
+> Since 0.9.26 a MeshCore radio with native USB and the USB companion
+> firmware can also go on the USB-A port (checked: Heltec Mesh Node T096):
+> see [Try a USB companion](#try-a-usb-companion-being-tested). Not yet:
+> Bluetooth (BLE) companions, boards with a USB-to-serial chip (CP210x,
+> CH340, FTDI), radios wired by hand. Since 0.9.31 the Tab5 says when the
+> hardware plugged in cannot work.
 
 CORE5 is the client: it replaces the phone app, and the Unit C6L does the
 LoRa work. CORE5 talks to it only through official commands of the MeshCore
@@ -77,6 +78,23 @@ promised yet.
 3. Options › **LoRa radio** › **Radio module** › Connection: **AUTOMATIC**
    (USB when a companion is plugged in there, else the Grove port), **GROVE**
    or **USB**. The line below says which radio answers, and where.
+
+**Which boards?** Those with **native USB**: nRF52840 (Heltec T096
+checked, RAK4631, T-Echo, T114…), ESP32-S3/C3/C6 using their own USB,
+RP2040. Not yet those behind a **USB-to-serial chip** (CP210x, CH340/CH9102,
+FTDI: Heltec V3, older T-Beams…).
+
+**Hardware not compatible.** Since 0.9.31 the Tab5 says so itself, as a
+banner (also in Ne pas déranger; a touch opens Options › LoRa radio) and
+under Connection, with the device's USB ID:
+- a device that is no serial port (keyboard, memory stick, hub…), after
+  3 s;
+- a board with a USB-to-serial chip, after two tries (7 s);
+- a board that does not answer as a MeshCore companion (Bluetooth firmware,
+  repeater, another firmware), after five tries (15 s).
+
+In AUTOMATIC the Tab5 then goes back to the Grove port while the board stays
+plugged in; in USB it waits.
 
 If nothing answers, [send a report](#report-a-problem): the serial log says
 what the USB port saw (`usb-radio: …`).
@@ -195,7 +213,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.30   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-0.9.31   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -210,7 +228,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.30        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.31        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -219,7 +237,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.30        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.31        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -652,9 +670,9 @@ the report tells what went wrong.
 
 ## Known limitations
 
-- Works only with the M5Stack Unit C6L on the Grove port, for now (no
-  Bluetooth companion; a USB companion is being tested, see
-  [Try a USB companion](#try-a-usb-companion-being-tested)).
+- The radio: the M5Stack Unit C6L on the Grove port, or a USB companion
+  with native USB on trial (see [Try a USB companion](#try-a-usb-companion-being-tested));
+  no Bluetooth companion nor board with a USB-to-serial chip yet.
 - The emergency wipe deletes files without overwriting them, and keeps the
   Unit C6L's channels.
 - 0.9.20 is installed over USB (the Tab5's memory is reorganised); later
