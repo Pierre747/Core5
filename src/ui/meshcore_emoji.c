@@ -50,6 +50,30 @@ bool meshcore_emoji_invisible(uint32_t code)
 size_t meshcore_emoji_count(void) { return meshcore_emoji_total; }
 const char *meshcore_emoji_text(size_t index) { return index < meshcore_emoji_total ? meshcore_emoji_typed[index] : NULL; }
 
+/* Diagnosis (0.9.32): written by the draw threads, read by the start-up
+ * guard; a torn value only spoils a log line. */
+#define TRACE 32U
+static volatile uint32_t trace_codes[TRACE];
+static volatile uint32_t trace_count;
+static volatile int32_t trace_line;
+
+size_t meshcore_emoji_trace(uint32_t *codes, size_t max, uint32_t *count, int32_t *line)
+{
+    uint32_t total = trace_count;
+    if (count != NULL)
+        *count = total;
+    if (line != NULL)
+        *line = trace_line;
+    size_t n = total < TRACE ? total : TRACE;
+    if (codes == NULL || max == 0)
+        return 0;
+    if (n > max)
+        n = max;
+    for (size_t i = 0; i < n; ++i)
+        codes[i] = trace_codes[(total - n + i) % TRACE];
+    return n;
+}
+
 /* Glyph images. LVGL puts a glyph's top at line top + (line height -
  * baseline) - height - ofs_y, with the text font's metrics: ofs_y centres
  * the emoji on the line. */
@@ -60,6 +84,10 @@ static const void *path_cb(const lv_font_t *font, uint32_t unicode, uint32_t uni
     (void)unicode_next;
     const struct made *m = user_data;
     const lv_font_t *text = m->text;
+    uint32_t at = trace_count;
+    trace_codes[at % TRACE] = unicode;
+    trace_line = text != NULL ? text->line_height : 0;
+    trace_count = at + 1U;
     if (meshcore_emoji_invisible(unicode))
         return &blank;
     const lv_image_dsc_t *img = meshcore_emoji_image_scaled(unicode, m->scale);

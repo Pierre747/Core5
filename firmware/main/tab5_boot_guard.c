@@ -1,5 +1,6 @@
 #include "tab5_boot_guard.h"
 #include "app/meshcore_boot_guard.h"
+#include "ui/meshcore_emoji.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
@@ -107,6 +108,17 @@ static void watchdog(void *arg)
         vTaskDelay(pdMS_TO_TICKS(1000));
         if (!atomic_load(&good) && now_ms() - atomic_load(&beat_ms) > MESHCORE_BOOT_GUARD_STUCK_MS) {
             ESP_LOGE(TAG, "the start is stuck (nothing for %u s): restarting", MESHCORE_BOOT_GUARD_STUCK_MS / 1000U);
+            /* 0.9.32: what the text drawing was looking for (14/12, large text). */
+            uint32_t codes[24], count = 0;
+            int32_t line = 0;
+            size_t n = meshcore_emoji_trace(codes, 24, &count, &line);
+            char list[24 * 9 + 1];
+            size_t used = 0;
+            list[0] = '\0';
+            for (size_t i = 0; i < n && used + 10 < sizeof(list); ++i)
+                used += (size_t)snprintf(list + used, sizeof(list) - used, " %04x", (unsigned)codes[i]);
+            ESP_LOGE(TAG, "characters sent on to the emoji: %u in all; the last ones (font %d px):%s", (unsigned)count,
+                     (int)line, list);
             vTaskDelay(pdMS_TO_TICKS(100)); /* the line reaches the log */
             esp_restart();
         }

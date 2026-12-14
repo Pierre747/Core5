@@ -11,6 +11,17 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.32 — 2026-12-14
+
+### Minor
+- Safe start, checked on the Tab5 (14/12): with the large text, the start
+  stuck twice, restarted by itself each time, and the third start put the
+  settings of the last good start back.
+- Diagnosis of that stuck start: a drawing thread keeps looking up
+  characters that the large small-text font does not have. When a start is
+  stuck, the log now lists the last ones (`characters sent on to the emoji`),
+  to find the text at fault.
+
 ## 0.9.31 — 2026-12-14
 
 ### Major

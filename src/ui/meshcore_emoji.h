@@ -46,5 +46,12 @@ const lv_font_t *meshcore_emoji_font_sized(const lv_font_t *text, bool big);
 const lv_font_t *meshcore_emoji_font_scaled(const lv_font_t *text, meshcore_emoji_scale_t scale);
 /* Keyboard: the emoji in page order, as they are typed. */
 size_t meshcore_emoji_count(void);
+/* 0.9.32, diagnosis: every character a text font sent on to the emoji (it
+ * was not in the font) is counted and the last ones kept; the start-up
+ * guard prints them when a start is stuck (14/12: a draw thread looped on
+ * such characters with the large text). Fills codes (oldest first, at most
+ * max) and returns how many; *count gets the total so far, *line the line
+ * height of the text font of the last one. */
+size_t meshcore_emoji_trace(uint32_t *codes, size_t max, uint32_t *count, int32_t *line);
 const char *meshcore_emoji_text(size_t index);
 #endif

@@ -11,6 +11,17 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.32 — 14/12/2026
+
+### Mineur
+- Démarrage sécurisé vérifié sur la Tab5 (14/12) : avec le texte grand, le
+  démarrage a bloqué deux fois, la Tab5 a redémarré seule à chaque fois, et
+  le troisième démarrage a remis les réglages du dernier démarrage réussi.
+- Diagnostic de ce blocage : un fil de dessin cherche sans fin des
+  caractères absents de la petite police du texte grand. Quand un démarrage
+  bloque, le journal liste désormais les derniers (`characters sent on to
+  the emoji`), pour trouver le texte fautif.
+
 ## 0.9.31 — 14/12/2026
 
 ### Majeur
