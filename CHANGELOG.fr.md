@@ -11,6 +11,24 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.33 — 14/12/2026
+
+### Majeur
+- **INSTALLER et la batterie.** Sur batterie, une mise à jour ne s'installe
+  qu'à partir de 20 % : en dessous, INSTALLER est grisé et dit pourquoi
+  (« Batterie à 12 % : branche le câble USB-C pour installer »). Avec le câble
+  USB-C, toujours. Niveau pas encore connu : seulement avec le câble. Pendant
+  le téléchargement, câble retiré et batterie sous 10 % : le téléchargement
+  s'arrête proprement, rien ne change. La nouvelle version reste annoncée
+  (pastille, bandeau). Une coupure pendant une installation n'a jamais cassé
+  la Tab5 (la version en marche reste jusqu'à ce que la nouvelle soit
+  vérifiée) : ça évite une installation ratée.
+
+### Mineur
+- Contient le diagnostic de la 0.9.32 (démarrage bloqué en texte grand).
+- Tests : les étapes de batterie laissent le réseau simulé suivre son cours.
+- Packs de langue : 1122 textes.
+
 ## 0.9.32 — 14/12/2026
 
 ### Mineur

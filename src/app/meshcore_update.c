@@ -327,3 +327,17 @@ void meshcore_update_check_deinit(meshcore_update_check_t *c)
     c->started = false;
     pthread_mutex_destroy(&c->lock);
 }
+
+meshcore_update_power_t meshcore_update_power(bool known, unsigned int level, bool cable)
+{
+    if (cable)
+        return MESHCORE_UPDATE_POWER_OK;
+    if (!known)
+        return MESHCORE_UPDATE_POWER_UNKNOWN;
+    return level >= MESHCORE_UPDATE_MIN_BATTERY ? MESHCORE_UPDATE_POWER_OK : MESHCORE_UPDATE_POWER_LOW;
+}
+
+bool meshcore_update_power_stop(bool known, unsigned int level, bool cable)
+{
+    return !cable && known && level < MESHCORE_UPDATE_STOP_BATTERY;
+}

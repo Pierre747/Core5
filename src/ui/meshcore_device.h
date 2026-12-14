@@ -94,6 +94,7 @@ typedef enum {
     MESHCORE_INSTALL_NOT_CORE5, /* another program */
     MESHCORE_INSTALL_FLASH,     /* writing the slot failed */
     MESHCORE_INSTALL_NO_SLOT,   /* no free slot (partition table before 0.9.20) */
+    MESHCORE_INSTALL_STOPPED,   /* 0.9.33: stopped on purpose (battery too low) */
 } meshcore_install_reason_t;
 typedef struct {
     meshcore_install_state_t state;
@@ -103,12 +104,15 @@ typedef struct {
 typedef struct {
     bool (*start)(const char *url, uint32_t size); /* false: one already runs, or no slot */
     void (*progress)(meshcore_install_progress_t *out);
+    void (*stop)(void); /* 0.9.33: stop the download cleanly (may be NULL) */
 } meshcore_install_hooks_t;
 void meshcore_device_set_install_hooks(const meshcore_install_hooks_t *hooks); /* NULL: none */
 bool meshcore_device_can_install(void);
 bool meshcore_device_install_start(const char *url, uint32_t size);
 /* IDLE without hooks. */
 meshcore_install_progress_t meshcore_device_install_progress(void);
+/* 0.9.33: asks the running download to stop (nothing installed). */
+void meshcore_device_install_stop(void);
 void meshcore_device_set_restart_hook(void (*hook)(void));
 /* Emergency wipe (0.9.21): the platform stops writing the message history
  * and returns another storage root to wipe too (the Tab5's internal storage
@@ -190,6 +194,8 @@ void meshcore_device_position(double latitude, double longitude);
 /* 0.9.8: battery level from the model, every second from the navigation;
  * one reading kept every 5 min once the date is known. */
 void meshcore_device_battery(bool has_battery, uint8_t level, bool charging, bool external);
+/* 0.9.33: the last reading (INSTALL and the battery): known level, level, cable. */
+void meshcore_device_power(bool *known, uint8_t *level, bool *cable);
 /* The 24 h of readings, never NULL. */
 const meshcore_battery_log_t *meshcore_device_battery_log(void);
 /* Now, as the module's clock sees it (0 when the date is not known). */

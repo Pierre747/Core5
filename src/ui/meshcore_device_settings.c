@@ -102,6 +102,7 @@ typedef struct {
     int install_pct, install_text_pct;                /* shown now; -1 none */
     meshcore_release_t offer;
     bool offered, installing, install_done, restart_pending;
+    bool power_told, stop_asked; /* 0.9.33: the battery said why; a stop asked */
     uint32_t install_at, restart_at;
     bool checking;
     bool auto_run; /* the check under way is the automatic one */
@@ -807,6 +808,7 @@ static void update_holder(holder_t *h);
 static void auto_update(holder_t *h);
 static void refresh_update(holder_t *h);
 static void refresh_install(holder_t *h);
+static bool power_text(char *out, size_t size);
 
 static void tick(lv_timer_t *timer)
 {
@@ -815,8 +817,8 @@ static void tick(lv_timer_t *timer)
         auto_update(h);
         if (h->checking)
             refresh_update(h);
-        else if (h->installing || h->restart_pending || h->install_at != 0)
-            refresh_install(h); /* the progress, the restart, the confirmation running out */
+        else if (h->installing || h->restart_pending || h->install_at != 0 || h->offered)
+            refresh_install(h); /* the progress, the restart, the confirmation running out, the battery */
     }
     bool visible = false;
     for (unsigned int i = 0; i < sizeof(h->sections) / sizeof(h->sections[0]) && h->sections[i] != NULL; ++i)
@@ -1353,6 +1355,9 @@ static const char *install_reason(meshcore_install_reason_t reason)
         return _("Writing to the memory failed. Nothing changed: try again.");
     case MESHCORE_INSTALL_NO_SLOT:
         return _("This Tab5 cannot install by itself yet: flash version 0.9.20 or later once over USB.");
+    case MESHCORE_INSTALL_STOPPED:
+        return _("Stopped: the battery got too low without the cable. Nothing changed: plug the USB-C cable and "
+                 "install again.");
     default:
         return _("Download failed (Wi-Fi or GitHub). Nothing changed: try again.");
     }
@@ -1424,8 +1429,47 @@ buttons:
     else
         snprintf(label, sizeof(label), _("INSTALL %s"), h->offer.tag);
     meshcore_form_set_button(h->install, label);
-    lv_obj_set_state(h->install, LV_STATE_DISABLED, h->installing || h->install_done || h->checking);
+    /* 0.9.33: the battery. Before: INSTALL greyed with the reason; during the
+     * download: stopped cleanly if the level falls without the cable. */
+    char power[160];
+    bool blocked = h->offered && !h->installing && !h->install_done && power_text(power, sizeof(power));
+    if (blocked && strcmp(lv_label_get_text(h->install_status), power) != 0) {
+        meshcore_form_set(h->install_status, power);
+        show(h->install_status, true);
+    } else if (!blocked && h->power_told && !h->installing && !h->install_done) {
+        meshcore_form_set(h->install_status, "");
+        show(h->install_status, false);
+    }
+    h->power_told = blocked;
+    if (h->installing && !h->stop_asked) {
+        bool known = false, cable = false;
+        uint8_t level = 0;
+        meshcore_device_power(&known, &level, &cable);
+        if (meshcore_update_power_stop(known, level, cable)) {
+            h->stop_asked = true;
+            meshcore_notice("update", "battery at %u %% without the cable: download stopped", (unsigned int)level);
+            meshcore_device_install_stop();
+        }
+    }
+    if (!h->installing)
+        h->stop_asked = false;
+    lv_obj_set_state(h->install, LV_STATE_DISABLED, h->installing || h->install_done || h->checking || blocked);
     lv_obj_set_state(h->check, LV_STATE_DISABLED, h->checking || h->installing || h->install_done);
+}
+
+/* 0.9.33: why the battery does not allow INSTALL now (false: it does). */
+static bool power_text(char *out, size_t size)
+{
+    bool known = false, cable = false;
+    uint8_t level = 0;
+    meshcore_device_power(&known, &level, &cable);
+    meshcore_update_power_t p = meshcore_update_power(known, level, cable);
+    if (p == MESHCORE_UPDATE_POWER_LOW)
+        snprintf(out, size, _("Battery at %u %%: plug the USB-C cable to install (%u %% at least on battery)."),
+                 (unsigned int)level, MESHCORE_UPDATE_MIN_BATTERY);
+    else if (p == MESHCORE_UPDATE_POWER_UNKNOWN)
+        snprintf(out, size, "%s", _("Battery level not known yet: plug the USB-C cable to install, or wait a moment."));
+    return p != MESHCORE_UPDATE_POWER_OK;
 }
 
 static void install_clicked(lv_event_t *e)
@@ -1442,7 +1486,10 @@ static void install_clicked(lv_event_t *e)
     }
     h->install_at = 0;
     const char *why = NULL;
-    if (meshcore_map_config()->offline_only)
+    char power[160];
+    if (power_text(power, sizeof(power)))
+        why = power;
+    else if (meshcore_map_config()->offline_only)
         why = _("Offline mode on (Options quick settings): turn it off to install.");
     else if (!meshcore_map_network())
         why = _("No Internet access: connect the Wi-Fi to install.");

@@ -4,7 +4,7 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.32**; what changed
+and building from source. This page describes **CORE5 0.9.33**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
@@ -213,7 +213,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.32   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-0.9.33   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -228,7 +228,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.32        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.33        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -237,7 +237,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.32        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.33        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -259,7 +259,9 @@ updates automatically** off, it never checks by itself and shows nothing;
 versions. Turning one of them on asks GitHub again within seconds. When a new version is out: a banner once, and until it is
 installed, on every page, a lit **update icon with a pink dot** beside the
 clock and a **pink dot on Options**, also in Ne pas déranger (silently).
-Touch the icon or the banner: Options › Update and about opens. There,
+Touch the icon or the banner: Options › Update and about opens.
+On battery, installing needs at least **20 %** (INSTALL is greyed under it
+and says why); with the USB-C cable plugged in, always. There,
 tap **INSTALL**, then **CONFIRM**:
 
 1. the Tab5 downloads the new version over Wi-Fi (a bar moves with each

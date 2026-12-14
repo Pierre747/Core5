@@ -58,6 +58,30 @@ static void run(uint32_t elapsed)
         lv_timer_handler();
     }
 }
+/* The screens' clock only: the simulated mesh keeps its timeline, so the
+ * tests after see the same adverts at the same moments (0.9.33). */
+static void run_quiet(uint32_t elapsed)
+{
+    for (uint32_t done = 0; done < elapsed;) {
+        uint32_t step = elapsed - done < 50U ? elapsed - done : 50U;
+        now += step;
+        done += step;
+        lv_timer_handler();
+    }
+}
+
+/* 0.9.33: the battery as the Tab5 reports it, through the model (the
+ * navigation passes it on every second) and at once. */
+static void set_power(bool known, uint8_t level, bool charging, bool cable)
+{
+    meshcore_device_status_t d = *meshcore_model_device(&model);
+    d.has_battery = known;
+    d.battery_percent = level;
+    d.charging = charging;
+    d.external_power = cable;
+    CHECK(meshcore_model_set_device(&model, &d));
+    meshcore_device_battery(known, level, charging, cable);
+}
 
 static void click(lv_obj_t *obj)
 {
@@ -1304,6 +1328,8 @@ static bool fake_install_start(const char *url, uint32_t size)
     install_size = size;
     return true;
 }
+static int fake_stops; /* 0.9.33 */
+static void fake_install_stop(void) { ++fake_stops; }
 static void fake_install_progress(meshcore_install_progress_t *out) { *out = fake_progress; }
 static void fake_restart(void) { ++restarts; }
 
@@ -1413,8 +1439,10 @@ static void test_update(void)
     memset(&fake_progress, 0, sizeof(fake_progress)); /* this part runs at each screen size */
     restarts = 0;
     install_url[0] = '\0';
-    meshcore_install_hooks_t hooks = {fake_install_start, fake_install_progress};
+    meshcore_install_hooks_t hooks = {fake_install_start, fake_install_progress, fake_install_stop};
     meshcore_device_set_install_hooks(&hooks);
+    fake_stops = 0;
+    set_power(true, 80, false, false); /* 0.9.33: enough on battery */
     meshcore_device_set_restart_hook(fake_restart);
     release_answer = "[{\"tag_name\":\"v99.0.0\",\"draft\":false,\"prerelease\":false,"
                      "\"published_at\":\"2027-01-05T10:00:00Z\",\"assets\":[{\"name\":\"core5_tab5.bin\",\"size\":4300000,"
@@ -1422,6 +1450,24 @@ static void test_update(void)
     click(u.check);
     wait_check(holder, &u);
     CHECK(strstr(u.update_status, "INSTALLER la télécharge par le Wi-Fi") != NULL);
+    /* 0.9.33: the battery. Not known, then 12 % on battery: INSTALL greyed,
+     * the reason said; the cable or enough battery: back. */
+    set_power(false, 0, false, false);
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && shown(u.install) && lv_obj_has_state(u.install, LV_STATE_DISABLED) &&
+          strstr(u.install_status, "Niveau de batterie pas encore connu") == u.install_status);
+    set_power(true, 19, false, false);
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && lv_obj_has_state(u.install, LV_STATE_DISABLED) &&
+          strcmp(u.install_status, "Batterie à 19 % : branche le câble USB-C pour installer (20 % au moins sur batterie).") == 0);
+    set_power(true, 19, false, true); /* the cable */
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && !lv_obj_has_state(u.install, LV_STATE_DISABLED) &&
+          u.install_status[0] == '\0');
+    set_power(true, 20, false, false); /* 20 % on battery: enough */
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && !lv_obj_has_state(u.install, LV_STATE_DISABLED));
+    set_power(true, 80, false, false);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && shown(u.install) && find_text(u.install, "INSTALLER v99.0.0"));
     click(u.install);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && find_text(u.install, "CONFIRMER") && install_url[0] == '\0');
@@ -1441,6 +1487,14 @@ static void test_update(void)
     run(300);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && lv_bar_get_value(u.install_bar) == 53 &&
           strstr(u.install_status, ": 50 %") != NULL);
+    /* 0.9.33: during the download, 10 % on battery: going on; 9 %: stopped once. */
+    set_power(true, 10, false, false);
+    run_quiet(300);
+    CHECK(fake_stops == 0);
+    set_power(true, 9, false, false);
+    run_quiet(600);
+    CHECK(fake_stops == 1);
+    set_power(true, 80, false, false);
     fake_progress.done = 2400000; /* 55 % */
     run(300);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, ": 55 %") != NULL);

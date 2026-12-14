@@ -11,6 +11,23 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.33 — 2026-12-14
+
+### Major
+- **INSTALL and the battery.** On battery, an update installs from 20 %
+  only: under it, INSTALL is greyed and says why ("Battery at 12 %: plug the
+  USB-C cable to install"). With the USB-C cable, always. Level not known yet:
+  only with the cable. During the download, cable gone and battery under
+  10 %: the download stops cleanly, nothing changes. The new version is still
+  announced (pastille, banner). A cut during an installation never broke the
+  Tab5 anyway (the running version stays until the new one is checked): this
+  avoids a failed installation.
+
+### Minor
+- Contains the 0.9.32 diagnosis of the stuck start with the large text.
+- Tests: the battery steps keep the simulated mesh on its timeline.
+- Language packs: 1122 texts.
+
 ## 0.9.32 — 2026-12-14
 
 ### Minor

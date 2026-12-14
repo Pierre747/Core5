@@ -220,6 +220,12 @@ meshcore_install_progress_t meshcore_device_install_progress(void)
     return p;
 }
 
+void meshcore_device_install_stop(void)
+{
+    if (install_hooks.stop != NULL)
+        install_hooks.stop();
+}
+
 void meshcore_device_set_restart_hook(void (*hook)(void)) { restart_hook = hook; }
 
 static const char *(*wipe_hook)(void);
@@ -444,9 +450,27 @@ static bool battery_path(char *out, size_t size)
     return dev.root[0] != '\0' && n > 0 && (size_t)n < size;
 }
 
+static struct {
+    bool known, cable;
+    uint8_t level;
+} power_now;
+
+void meshcore_device_power(bool *known, uint8_t *level, bool *cable)
+{
+    if (known != NULL)
+        *known = power_now.known;
+    if (level != NULL)
+        *level = power_now.level;
+    if (cable != NULL)
+        *cable = power_now.cable;
+}
+
 void meshcore_device_battery(bool has_battery, uint8_t level, bool charging, bool external)
 {
     ensure();
+    power_now.known = has_battery && level <= 100;
+    power_now.level = power_now.known ? level : 0;
+    power_now.cable = external || (has_battery && charging);
     int64_t t = meshcore_device_now();
     if (!has_battery || t == 0)
         return;

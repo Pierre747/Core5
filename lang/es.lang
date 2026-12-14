@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.31
+@version 0.9.33
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -631,6 +631,12 @@ msgstr "Batería"
 
 msgid "Battery %u%c%02u V • running for %s\n"
 msgstr "Batería %u%c%02u V • en marcha desde hace %s\n"
+
+msgid "Battery at %u %%: plug the USB-C cable to install (%u %% at least on battery)."
+msgstr "Batería al %u %%: conecta el cable USB-C para instalar (%u %% como mínimo con batería)."
+
+msgid "Battery level not known yet: plug the USB-C cable to install, or wait a moment."
+msgstr "Nivel de batería aún desconocido: conecta el cable USB-C para instalar, o espera un momento."
 
 msgid "Battery life: 30 min of discharge are needed to estimate it"
 msgstr "Autonomía: hacen falta 30 min de descarga para estimarla"
@@ -2488,6 +2494,9 @@ msgstr "Iniciando la cámara…"
 
 msgid "Step %u of %u"
 msgstr "Paso %u de %u"
+
+msgid "Stopped: the battery got too low without the cable. Nothing changed: plug the USB-C cable and install again."
+msgstr "Detenido: la batería está demasiado baja sin el cable. Nada ha cambiado: conecta el cable USB-C e instala de nuevo."
 
 msgid "Storage"
 msgstr "Datos"

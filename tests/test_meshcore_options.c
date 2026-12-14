@@ -11,6 +11,7 @@
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_radio_link.h"
 #include "app/meshcore_boot_guard.h"
+#include "app/meshcore_update.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include <stdio.h>
@@ -453,6 +454,14 @@ static void test_radio_link(void)
         meshcore_grove_watch_feed(&w, junk, sizeof(junk), t + 100);
     }
     CHECK(t == 200000000U && !meshcore_grove_watch_present(&w, t + 100));
+    /* 0.9.33: the battery and INSTALL. */
+    CHECK(meshcore_update_power(true, 20, false) == MESHCORE_UPDATE_POWER_OK);
+    CHECK(meshcore_update_power(true, 19, false) == MESHCORE_UPDATE_POWER_LOW);
+    CHECK(meshcore_update_power(true, 0, true) == MESHCORE_UPDATE_POWER_OK); /* the cable */
+    CHECK(meshcore_update_power(false, 0, false) == MESHCORE_UPDATE_POWER_UNKNOWN);
+    CHECK(meshcore_update_power(false, 0, true) == MESHCORE_UPDATE_POWER_OK);
+    CHECK(!meshcore_update_power_stop(true, 10, false) && meshcore_update_power_stop(true, 9, false));
+    CHECK(!meshcore_update_power_stop(true, 2, true) && !meshcore_update_power_stop(false, 0, false));
     /* 0.9.31: starts that do not finish. */
     CHECK(meshcore_boot_guard_decide(0, true, false) == MESHCORE_BOOT_GUARD_NOTHING);
     CHECK(meshcore_boot_guard_decide(1, true, false) == MESHCORE_BOOT_GUARD_NOTHING);
