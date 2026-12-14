@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.26** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.27** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
@@ -193,7 +193,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.26   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.27   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -208,7 +208,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.26        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.27        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -217,7 +217,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.26        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.27        # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -303,8 +303,8 @@ microSD, pas de GPS…) ; **violet** : en cours. Le Wi-Fi et la radio finissent
 de démarrer en arrière-plan une fois l'Accueil affiché.
 
 **Au tout premier démarrage**, un **assistant de mise en route** s'affiche
-en quatre étapes, chacune facultative (**PASSER**) : la langue (anglais ou
-un pack déjà sur la microSD), le nom de ton nœud, le préréglage radio de ta
+en quatre étapes, chacune facultative (**PASSER**) : la langue (anglais, français ou
+espagnol : intégrés depuis la 0.9.27, sans microSD ni Wi-Fi), le nom de ton nœud, le préréglage radio de ta
 région et un code PIN facultatif. Le nom et le préréglage attendent le Unit
 C6L ; sans lui, SUIVANT continue et les Options le feront plus tard. Il ne
 revient plus, sauf si les réglages sont réinitialisés (Options › Stockage ›
@@ -325,10 +325,11 @@ Ensuite, dans cet ordre (ce que l'assistant a fait est déjà fait) :
 4. **Le Wi-Fi** (facultatif). Options › Wi-Fi : choisis ton réseau, tape le
    mot de passe. L'heure est alors prise sur le réseau pour la Tab5 et la
    radio.
-5. **La langue** (facultatif). L'interface est en anglais américain.
-   Options › Keyboard and language › Language : **GET Français** ou
-   **GET Español**, puis **RESTART**. Hors ligne, copie `lang/fr.lang` du
-   paquet dans `core5/lang/` sur la microSD.
+5. **La langue** (facultatif). L'interface est en anglais américain ; le
+   français et l'espagnol sont intégrés. Options › Keyboard and language ›
+   Language : **Français** ou **Español**, puis **RESTART**. **UPDATE**
+   récupère un pack plus récent sur la microSD (un pack sur la carte passe
+   devant s'il est aussi récent que les textes du firmware, ou plus).
 6. **Annonce-toi.** Contacts › **ADVERTISE** signale ta présence aux nœuds à
    portée (appui long : en flood, par les répéteurs).
 

@@ -117,7 +117,10 @@ void meshcore_device_set_wipe_hook(const char *(*prepare)(void));
 const char *meshcore_device_wipe_prepare(void); /* NULL without a hook */
 bool meshcore_device_can_restart(void);
 /* Settings already saved: calls the hook; false without one. */
-bool meshcore_device_restart(void); /* "" none */
+/* 0.9.27: why, for the serial log and the logbook (14/12: a restart in the
+ * first 30 s of 0.9.26 sent the Tab5 back to 0.9.25; the log did not say
+ * which button). False when there is no restart hook. */
+bool meshcore_device_restart(const char *why);
 const meshcore_prefs_t *meshcore_device_prefs(void);
 /* Sanitized, applied, saved. */
 void meshcore_device_set_prefs(const meshcore_prefs_t *prefs);

@@ -11,7 +11,12 @@
  * A download runs in its own thread (it blocks on the network), checks the
  * whole pack (meshcore_i18n_check: header, UTF-8, printf conversions) and
  * writes it atomically; a pack that is not the language asked for, or that
- * holds no usable translation, never reaches the card. Plain C. */
+ * holds no usable translation, never reaches the card.
+ *
+ * Since 0.9.26 the French and Spanish packs of this version are also built
+ * in (meshcore_lang_builtin.c, from lang/<code>.lang by tools/i18n/embed.py):
+ * the set-up assistant offers them at the very first start. A pack on the
+ * card wins when it is as recent as the firmware's texts or newer. Plain C. */
 #include "meshcore_http.h"
 #include "meshcore_i18n.h"
 #include <pthread.h>
@@ -28,6 +33,7 @@ typedef struct {
     char name[MESHCORE_I18N_NAME_SIZE];
     bool on_card;      /* core5/lang/<code>.lang is there and readable */
     bool downloadable; /* a pack of the CORE5 repository */
+    bool built_in;     /* 0.9.26: usable with no pack on the card */
 } meshcore_lang_entry_t;
 
 /* "en", "fr", "pt-br": 2 to 8 of a-z, 0-9, '-'. */
@@ -39,8 +45,17 @@ bool meshcore_lang_path(const char *root, const char *code, char *out, size_t si
  * for is the one in use. stats may be NULL. */
 bool meshcore_lang_apply(const char *root, const char *code, meshcore_i18n_stats_t *stats);
 /* English first, then the packs of the card, then the packs of the
- * repository that are not on the card. Returns the count. */
+ * repository that are not on the card (built in, or to get). Returns the
+ * count. */
 size_t meshcore_lang_list(const char *root, meshcore_lang_entry_t *out, size_t max);
+
+/* 0.9.26: the packs inside the firmware. meshcore_lang_builtin() returns a
+ * copy of the whole pack (malloc, NUL-terminated; free it), NULL when there
+ * is none for that code or no memory. */
+bool meshcore_lang_builtin_has(const char *code);
+char *meshcore_lang_builtin(const char *code, size_t *size);
+/* Which pack meshcore_lang_apply() took: the card's or the built-in one. */
+bool meshcore_lang_from_builtin(void);
 
 typedef enum {
     MESHCORE_LANG_IDLE = 0,

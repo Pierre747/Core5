@@ -1,5 +1,6 @@
 #include "meshcore_lang.h"
 #include "meshcore_storage.h"
+#include "meshcore_version.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,10 +65,23 @@ static char *read_file(const char *path, size_t *size)
     return text;
 }
 
+static bool used_builtin;
+
+bool meshcore_lang_from_builtin(void) { return used_builtin; }
+
+/* The text must be a pack of the language it is said to be. */
+static bool load(const char *text, size_t size, const char *code, meshcore_i18n_stats_t *stats)
+{
+    char got[MESHCORE_I18N_CODE_SIZE], name[MESHCORE_I18N_NAME_SIZE];
+    return text != NULL && meshcore_i18n_peek(text, size, got, name) && strcmp(got, code) == 0 &&
+           meshcore_i18n_load(text, size, stats);
+}
+
 bool meshcore_lang_apply(const char *root, const char *code, meshcore_i18n_stats_t *stats)
 {
     if (stats != NULL)
         memset(stats, 0, sizeof(*stats));
+    used_builtin = false;
     if (code == NULL || strcmp(code, "en") == 0 || !meshcore_lang_code_valid(code)) {
         meshcore_i18n_reset();
         return code != NULL && strcmp(code, "en") == 0;
@@ -75,11 +89,26 @@ bool meshcore_lang_apply(const char *root, const char *code, meshcore_i18n_stats
     char path[MESHCORE_STORAGE_PATH_SIZE + 32];
     size_t size = 0;
     char *text = meshcore_lang_path(root, code, path, sizeof(path)) ? read_file(path, &size) : NULL;
-    char got[MESHCORE_I18N_CODE_SIZE], name[MESHCORE_I18N_NAME_SIZE];
-    /* The file must be the language it is named after. */
-    bool ok = text != NULL && meshcore_i18n_peek(text, size, got, name) && strcmp(got, code) == 0 &&
-              meshcore_i18n_load(text, size, stats);
+    bool card = load(text, size, code, stats);
     free(text);
+    bool ok = card;
+    /* 0.9.26: no pack on the card, an unreadable one, or one older than the
+     * firmware's texts: the built-in pack, when there is one. */
+    used_builtin = false;
+    if ((!card || meshcore_i18n_version_compare(meshcore_i18n_version(), MESHCORE_CORE5_TEXTS_VERSION) < 0) &&
+        meshcore_lang_builtin_has(code)) {
+        text = meshcore_lang_builtin(code, &size);
+        if (load(text, size, code, stats)) {
+            ok = used_builtin = true;
+        } else if (card) {
+            /* Never expected (the tests load every built-in pack); the
+             * card's older pack is still better than none. */
+            free(text);
+            text = read_file(path, &size);
+            ok = load(text, size, code, stats);
+        }
+        free(text);
+    }
     if (!ok)
         meshcore_i18n_reset();
     return ok;
@@ -134,6 +163,7 @@ size_t meshcore_lang_list(const char *root, meshcore_lang_entry_t *out, size_t m
         snprintf(out[n].code, sizeof(out[n].code), "%s", code);
         snprintf(out[n].name, sizeof(out[n].name), "%s", name);
         out[n].on_card = true;
+        out[n].built_in = meshcore_lang_builtin_has(code);
         for (size_t k = 0; k < KNOWN_COUNT; ++k)
             out[n].downloadable |= strcmp(known[k].code, code) == 0;
         ++n;
@@ -146,6 +176,7 @@ size_t meshcore_lang_list(const char *root, meshcore_lang_entry_t *out, size_t m
         memset(&out[n], 0, sizeof(out[n]));
         snprintf(out[n].code, sizeof(out[n].code), "%s", known[k].code);
         snprintf(out[n].name, sizeof(out[n].name), "%s", known[k].name);
+        out[n].built_in = meshcore_lang_builtin_has(known[k].code);
         out[n++].downloadable = true;
     }
     return n;

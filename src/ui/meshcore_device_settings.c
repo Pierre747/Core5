@@ -200,12 +200,12 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
         const meshcore_lang_entry_t *l = &h->langs[i];
         if (strcmp(l->code, p->language) == 0)
             chosen = i;
-        lv_obj_set_hidden(h->lang_pick[i], !l->on_card);
+        lv_obj_set_hidden(h->lang_pick[i], !(l->on_card || l->built_in)); /* 0.9.26: built in */
         /* 0.9.16: a pack on the card can be fetched again, with the texts
          * of the newer versions. */
         lv_obj_set_hidden(h->lang_get[i], !l->downloadable);
         char label[MESHCORE_I18N_NAME_SIZE + 24];
-        snprintf(label, sizeof(label), l->on_card ? _("UPDATE %s") : _("GET %s"), l->name);
+        snprintf(label, sizeof(label), l->on_card || l->built_in ? _("UPDATE %s") : _("GET %s"), l->name);
         meshcore_form_set_button(h->lang_get[i], label);
         lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, h->lang_waiting || !lang_download_ready ||
                                                                 meshcore_device_storage()[0] == '\0');
@@ -269,7 +269,7 @@ static void language_clicked(lv_event_t *e)
     holder_t *h = lv_event_get_user_data(e);
     lv_obj_t *t = lv_event_get_current_target(e);
     if (t == h->restart) {
-        meshcore_device_restart();
+        meshcore_device_restart("RESTART, Keyboard and language");
         return;
     }
     for (unsigned int i = 0; i < h->lang_count; ++i) {
@@ -529,7 +529,7 @@ static void display_clicked(lv_event_t *e)
         if (t == h->text_size[i])
             p.text_large = i == 1;
     if (t == h->text_restart) {
-        meshcore_device_restart();
+        meshcore_device_restart("RESTART, text size");
         return;
     }
     if (t == h->zone_less && p.timezone > 0)
@@ -1387,7 +1387,7 @@ buttons:
     show(h->install_bar, h->installing);
     if (h->restart_pending && lv_tick_elaps(h->restart_at) >= 3000U) {
         h->restart_pending = false;
-        meshcore_device_restart(); /* the Tab5 keeps the history first */
+        meshcore_device_restart("update installed"); /* the Tab5 keeps the history first */
     }
     bool armed = meshcore_form_armed(h->install_at, CONFIRM_MS);
     if (!armed)

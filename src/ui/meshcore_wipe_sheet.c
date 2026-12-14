@@ -119,7 +119,7 @@ static void tick(lv_timer_t *timer)
     case MESHCORE_WIPE_SHEET_DONE:
         if (!s->restarting && meshcore_device_can_restart() && lv_tick_elaps(s->step_at) >= RESTART_AFTER_MS) {
             s->restarting = true;
-            meshcore_device_restart();
+            meshcore_device_restart("emergency wipe done");
         }
         break;
     default:

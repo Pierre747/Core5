@@ -11,6 +11,26 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.27 — 14/12/2026
+
+### Majeur
+- **Français et espagnol intégrés** : l'assistant de mise en route propose
+  English, Français et Español dès le tout premier démarrage, sans pack sur
+  la microSD ni Wi-Fi. Un pack sur la microSD passe devant s'il est aussi
+  récent que les textes du firmware, ou plus (METTRE À JOUR en récupère
+  toujours un).
+- **Correctif : un redémarrage depuis les Options n'annule plus une mise à
+  jour.** RESTART dans les 30 premières secondes d'une nouvelle version (pour
+  un pack de langue, par exemple) comptait comme un échec, et la Tab5
+  revenait à la version précédente. La nouvelle version est d'abord gardée.
+
+### Mineur
+- microSD : une carte qui répond mais ne démarre pas (vu après un
+  redémarrage logiciel) a droit à un second essai avant que la Tab5 passe sur
+  sa mémoire interne.
+- Journal série : `language: fr pack (built in)` ou `(microSD)`, et ce qui
+  a demandé un redémarrage (`restart asked: RESTART, Keyboard and language`…).
+
 ## 0.9.26 — 14/12/2026
 
 ### Majeur

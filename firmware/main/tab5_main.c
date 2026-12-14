@@ -276,6 +276,11 @@ static void history_tick(lv_timer_t *t)
 static void restart_now(void)
 {
     ESP_LOGI(TAG, "restart asked by the Options (language, update or emergency wipe)");
+    /* 0.9.27: a program on trial that the user drives as far as RESTART is
+     * good. Before, a restart in its first 30 s (14/12: a new language
+     * pack, 24 s after the start of 0.9.26) counted as a failure, and the
+     * bootloader went back to the previous version. */
+    tab5_ota_confirm();
     if (history_model != NULL) {
         unsigned int written = history.written;
         if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))

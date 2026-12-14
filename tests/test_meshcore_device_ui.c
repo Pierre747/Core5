@@ -541,7 +541,8 @@ static void test_language(lv_obj_t *holder)
     char path[400];
     snprintf(path, sizeof(path), "%s/core5/lang/fr.lang", card);
     if (!meshcore_storage_is_file(path)) { /* first screen size: the pack is not there yet */
-        CHECK(lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]));
+        /* 0.9.26: built in, so chosen even before; UPDATE puts it on the card. */
+        CHECK(!lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]));
         /* A file that is not the language asked for never reaches the card. */
         click(d.language_get[es]);
         wait_language(holder, &d, "refus");
@@ -553,11 +554,12 @@ static void test_language(lv_obj_t *holder)
         CHECK(meshcore_storage_is_file(path));
     }
     CHECK(meshcore_device_settings_snapshot(holder, &d));
-    /* 0.9.16: a pack on the card offers UPDATE, one to fetch GET. */
+    /* 0.9.16: a pack on the card offers UPDATE; 0.9.26: a built-in one too,
+     * and it can be chosen without the card's pack. */
     CHECK(!lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]) &&
           find_text(d.language_get[fr], "METTRE À JOUR Français"));
-    CHECK(!lv_obj_is_hidden(d.language_get[es]) && lv_obj_is_hidden(d.language[es]) &&
-          find_text(d.language_get[es], "OBTENIR Español"));
+    CHECK(!lv_obj_is_hidden(d.language_get[es]) && !lv_obj_is_hidden(d.language[es]) &&
+          find_text(d.language_get[es], "METTRE À JOUR Español"));
     click(d.language[fr]);
     CHECK(strcmp(p->language, "fr") == 0 && lv_obj_has_state(d.language[fr], LV_STATE_CHECKED));
     /* The French of the tests is already in use: nothing to restart. */
@@ -1817,6 +1819,9 @@ static void test_setup(void)
     meshcore_setup_snapshot_t w;
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_LANGUAGE && !shown(w.back) && w.languages[0] != NULL);
     CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 4") != NULL);
+    /* 0.9.26: French and Spanish are built in, offered with or without a pack. */
+    CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] == NULL);
+    CHECK(find_text(w.languages[1], "Français") != NULL && find_text(w.languages[2], "Español") != NULL);
     click(w.languages[0]); /* English */
     click(w.next);
     /* Name: the radio's, changed and sent. */

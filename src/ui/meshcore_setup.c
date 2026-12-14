@@ -327,7 +327,7 @@ static void tick(lv_timer_t *timer)
     if (s->restarting) {
         if (lv_tick_elaps(s->finish_at) >= RESTART_AFTER_MS) {
             s->restarting = false; /* once */
-            meshcore_device_restart();
+            meshcore_device_restart("set-up assistant, new language");
         }
         return;
     }
@@ -365,7 +365,8 @@ static bool build_language(setup_t *s)
     meshcore_lang_entry_t found[MESHCORE_LANG_MAX];
     size_t n = meshcore_lang_list(meshcore_device_storage(), found, MESHCORE_LANG_MAX);
     for (size_t i = 0; i < n && s->lang_count < LANGS; ++i) {
-        if (!found[i].on_card || strcmp(found[i].code, "en") == 0)
+        /* 0.9.26: the built-in packs too, from the very first start. */
+        if (!(found[i].on_card || found[i].built_in) || strcmp(found[i].code, "en") == 0)
             continue;
         snprintf(s->lang_code[s->lang_count], sizeof(s->lang_code[0]), "%.8s", found[i].code);
         snprintf(s->lang_name[s->lang_count], sizeof(s->lang_name[0]), "%.31s", found[i].name);

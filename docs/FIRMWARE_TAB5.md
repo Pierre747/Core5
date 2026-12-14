@@ -619,8 +619,17 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   après un redémarrage (bouton REDÉMARRER sur la Tab5). Les packs sont
   aussi dans le paquet de flash, dossier `lang/` : les copier dans
   `core5/lang/` de la carte marche hors ligne.
-- **Ancien réglage `language=fr`** : il reste ; sans `core5/lang/fr.lang`
-  sur la carte, la Tab5 démarre en anglais (journal : `language: fr pack
+- **Packs intégrés (0.9.27)** : `lang/fr.lang` et `lang/es.lang` sont
+  aussi dans le firmware (`src/app/meshcore_lang_builtin.c`, une chaîne C
+  par ligne, produit par `tools/i18n/embed.py` ; le test `lang_builtin`
+  échoue s’il ne correspond plus à `lang/`). Après chaque `genall.py`,
+  relancer `embed.py`. Au démarrage, le pack de la carte sert s’il est lu et
+  que son `@version` vaut au moins `MESHCORE_CORE5_TEXTS_VERSION` ; sinon le
+  pack intégré (journal : `language: fr pack (built in)` ou `(microSD)`).
+  L’assistant de mise en route et Options proposent donc toujours English,
+  Français et Español. Environ 200 Ko de flash.
+- **Ancien réglage `language=fr`** : il reste ; une langue sans pack sur la
+  carte ni pack intégré démarre en anglais (journal : `language: xx pack
   missing or unreadable, English used`).
 - **Format d’un pack** (`lang/fr.lang`, `lang/es.lang`) : lignes `@code`,
   `@name`, `@decimal`, `@date` (jetons `{weekday} {month} {day} {dd} {mm}

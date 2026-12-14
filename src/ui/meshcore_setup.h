@@ -27,7 +27,7 @@ lv_obj_t *meshcore_setup_current(void);
 typedef struct {
     meshcore_setup_step_t step;
     lv_obj_t *back, *next, *skip;
-    lv_obj_t *languages[9]; /* English first, then the packs on the storage; NULL past the end */
+    lv_obj_t *languages[9]; /* English first, then the built-in packs and those on the storage; NULL past the end */
     lv_obj_t *name_field, *keyboard;
     lv_obj_t *presets;      /* the list (scrolls) */
     lv_obj_t *pin_set, *pin_pad;

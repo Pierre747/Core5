@@ -8,6 +8,7 @@
 #include "app/meshcore_seen.h"
 #include "app/meshcore_sha256.h"
 #include "app/meshcore_storage.h"
+#include "app/meshcore_trace.h"
 #include "app/meshcore_tzauto.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_pinpad.h"
@@ -226,11 +227,14 @@ void meshcore_device_set_wipe_hook(const char *(*prepare)(void)) { wipe_hook = p
 const char *meshcore_device_wipe_prepare(void) { return wipe_hook != NULL ? wipe_hook() : NULL; }
 bool meshcore_device_can_restart(void) { return restart_hook != NULL; }
 
-bool meshcore_device_restart(void)
+bool meshcore_device_restart(const char *why)
 {
     if (restart_hook == NULL)
         return false;
-    meshcore_logbook_add("options", "restart asked from Options");
+    char line[96];
+    snprintf(line, sizeof(line), "restart asked: %s", why != NULL ? why : "?");
+    meshcore_logbook_add("options", line);
+    meshcore_notice("ui", "%s", line);
     restart_hook();
     return true;
 }
@@ -244,7 +248,8 @@ bool meshcore_device_apply_language(void)
     if (strcmp(dev.prefs.language, "en") == 0)
         snprintf(line, sizeof(line), "language: English (built in)");
     else if (ok)
-        snprintf(line, sizeof(line), "language: %s pack, %u texts, %u set aside", dev.prefs.language, st.taken, st.refused);
+        snprintf(line, sizeof(line), "language: %s pack%s, %u texts, %u set aside", dev.prefs.language,
+                 meshcore_lang_from_builtin() ? " (built in)" : " (microSD)", st.taken, st.refused);
     else
         snprintf(line, sizeof(line), "language: %s pack missing or unreadable, English used", dev.prefs.language);
     meshcore_logbook_add("options", line);

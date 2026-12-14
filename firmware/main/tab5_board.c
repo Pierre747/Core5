@@ -534,7 +534,18 @@ static esp_err_t mount_sdcard(const char *mount_point, bool quiet)
 
 esp_err_t tab5_board_sdcard(const char *mount_point)
 {
-    esp_err_t err = mount_sdcard(mount_point, false);
+    esp_err_t err = mount_sdcard(mount_point, true);
+    /* 0.9.27: 14/12 log, after a software restart: the card answered, then
+     * timed out reading its SCR (0x106), and the Tab5 started on its internal
+     * storage (set-up assistant, English only). A card that answers gets a
+     * second try; no answer at all (timeout) means no card. */
+    if (err != ESP_OK && err != ESP_ERR_TIMEOUT) {
+        ESP_LOGW(TAG, "microSD answered but did not start (%s): trying again", esp_err_to_name(err));
+        vTaskDelay(pdMS_TO_TICKS(300));
+        err = mount_sdcard(mount_point, true);
+    }
+    if (err != ESP_OK)
+        ESP_LOGW(TAG, "no microSD card (%s)", esp_err_to_name(err));
     if (err == ESP_OK)
         card_point = mount_point;
     return err;

@@ -4,7 +4,7 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.26**; what changed
+and building from source. This page describes **CORE5 0.9.27**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
@@ -184,7 +184,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.26   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-0.9.27   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -199,7 +199,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.26        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.27        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -208,7 +208,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.26        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.27        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -291,8 +291,8 @@ GPS…), **violet** means under way. The Wi-Fi and the radio keep starting in
 the background once Home shows.
 
 **On the very first start**, a **set-up assistant** goes over the screens
-in four steps, each one skippable (**SKIP**): the language (English or a
-pack already on the microSD), the name of your node, the radio preset of
+in four steps, each one skippable (**SKIP**): the language (English, French or
+Spanish: built in since 0.9.27, no microSD or Wi-Fi needed), the name of your node, the radio preset of
 your region and an optional PIN code. The name and the preset wait for the
 Unit C6L; without it, NEXT goes on and Options does it later. It never comes
 back, unless the settings are reset (Options › Storage › RESET SETTINGS).
@@ -312,10 +312,11 @@ Then, in this order (what the assistant did is already done):
 4. **Wi-Fi** (optional). Options › Wi-Fi: pick your network, type the
    password. The time is then set from the network for the Tab5 and the
    radio.
-5. **Language** (optional). The interface is in US English. Options ›
-   Keyboard and language › Language: **GET Français** or **GET Español**,
-   then **RESTART**. Offline, copy `lang/fr.lang` from the package into
-   `core5/lang/` on the microSD.
+5. **Language** (optional). The interface is in US English; French and
+   Spanish are built in. Options › Keyboard and language › Language:
+   **Français** or **Español**, then **RESTART**. **UPDATE** fetches a newer
+   pack onto the microSD (a pack there wins when it is as recent as the
+   firmware's texts or newer).
 6. **Advertise.** Contacts › **ADVERTISE** tells the nodes in range that you
    exist (long press: by flood, through the repeaters).
 

@@ -173,6 +173,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_battery_log.c
     src/app/meshcore_i18n.c
     src/app/meshcore_lang.c
+    src/app/meshcore_lang_builtin.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
     src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c
     src/app/meshcore_qr_reader.c)
@@ -499,6 +500,8 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     if(Python3_Interpreter_FOUND)
         add_test(NAME utf8_nfc COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/check_utf8_nfc.py)
         add_test(NAME core5_log_tool COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/core5_log.py --selftest)
+        # 0.9.26: the packs built into the firmware match lang/*.lang.
+        add_test(NAME lang_builtin COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/i18n/embed.py --check)
         # Map tile files written by tools/maps (needs Pillow, optional).
         execute_process(COMMAND ${Python3_EXECUTABLE} -c "import PIL" RESULT_VARIABLE MESHCORE_NO_PIL
                         OUTPUT_QUIET ERROR_QUIET)

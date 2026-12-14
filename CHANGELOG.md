@@ -11,6 +11,25 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.27 — 2026-12-14
+
+### Major
+- **French and Spanish built in**: the set-up assistant offers English,
+  Français and Español at the very first start, with no microSD pack and no
+  Wi-Fi. A pack on the microSD wins when it is as recent as the firmware's
+  texts or newer (UPDATE still fetches one).
+- **Fix: a restart from the Options no longer undoes an update.** RESTART in
+  the first 30 s of a new version (a language pack, for example) counted as
+  a failure, and the Tab5 went back to the previous version. The new
+  version is now kept first.
+
+### Minor
+- microSD: a card that answers but does not start (seen after a software
+  restart) gets a second try before the Tab5 falls back to its internal
+  storage.
+- Serial log: `language: fr pack (built in)` or `(microSD)`, and what asked
+  a restart (`restart asked: RESTART, Keyboard and language`…).
+
 ## 0.9.26 — 2026-12-14
 
 ### Major
