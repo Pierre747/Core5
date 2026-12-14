@@ -822,6 +822,23 @@ static void test_mesh(void)
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
               strstr(m.link_status, "Deux radios branchées : Heltec T096, par USB, est utilisée") == m.link_status);
         st.grove_also = false;
+        /* 0.9.31: a board that cannot work, said in the Options. */
+        st.usb_problem = MESHCORE_USB_NO_COMPANION;
+        snprintf(st.usb_ids, sizeof(st.usb_ids), "303a:1001");
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "La carte du port USB-A (303a:1001) ne répond pas en compagnon MeshCore : flashe-la "
+                                    "avec le firmware compagnon USB (ni Bluetooth, ni répéteur).") == 0);
+        st.port = MESHCORE_RADIO_PORT_GROVE; /* AUTOMATIC: the Grove port meanwhile */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strstr(m.link_status, "flashe-la avec le firmware compagnon USB (ni Bluetooth, ni répéteur). En attendant, "
+                                    "la radio du port Grove est utilisée.") != NULL);
+        st.port = MESHCORE_RADIO_PORT_USB;
+        st.usb_problem = MESHCORE_USB_FINE;
+        st.usb_ids[0] = '\0';
         st.port = MESHCORE_RADIO_PORT_GROVE;
         snprintf(st.device, sizeof(st.device), "M5Stack Unit C6L");
         meshcore_radio_link_publish(&st);
@@ -1621,6 +1638,30 @@ static void test_update(void)
     CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio);
     run(MESHCORE_NOTIFY_WARN_MS + 500);
     CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    /* 0.9.31: hardware that cannot work on the USB-A port: once per device,
+     * also in Ne pas déranger; a tap opens Options > Radio LoRa. */
+    meshcore_radio_link_status_t hw = {.available = true, .port = MESHCORE_RADIO_PORT_GROVE, .usb_present = true,
+                                       .usb_problem = MESHCORE_USB_BRIDGE};
+    snprintf(hw.usb_ids, sizeof(hw.usb_ids), "10c4:ea60");
+    meshcore_radio_link_publish(&hw);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio &&
+          strcmp(ns.title, "Matériel non compatible avec CORE5") == 0 &&
+          strstr(ns.text, "(10c4:ea60) passe par une puce USB-série") != NULL);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS && meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
+    run(1200); /* the same device: not again */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.radio));
+    hw.usb_problem = MESHCORE_USB_FINE; /* unplugged; another board that is no companion */
+    meshcore_radio_link_publish(&hw);
+    run(1200);
+    hw.usb_problem = MESHCORE_USB_NO_COMPANION;
+    snprintf(hw.usb_ids, sizeof(hw.usb_ids), "303a:1001");
+    meshcore_radio_link_publish(&hw);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio && strstr(ns.text, "303a:1001") != NULL);
+    meshcore_notify_hide(notify);
     meshcore_radio_link_publish(NULL);
     run(1200);
     p.dnd = false;

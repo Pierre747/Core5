@@ -1,3 +1,4 @@
+#include "app/meshcore_radio_link.h"
 #include "meshcore_notify.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_seen.h"
@@ -337,6 +338,23 @@ void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb)
              _("The %s on the USB-A port is used; the radio on the Grove port stays on but is no longer followed. "
                "Unplug it."),
              usb != NULL && usb[0] != '\0' ? usb : _("USB radio"));
+    lv_label_set_text(n->text, text);
+    n->contact = false;
+    n->update = false;
+    n->radio = true;
+    n->count = 0;
+    show(n);
+    meshcore_device_play(MESHCORE_SOUND_CONTACT, false); /* silent in Ne pas déranger */
+}
+
+void meshcore_notify_show_hardware(lv_obj_t *notify, int problem, const char *ids)
+{
+    notify_t *n = state(notify);
+    char text[320];
+    meshcore_radio_link_problem_text((meshcore_usb_problem_t)problem, ids, text, sizeof(text));
+    if (n == NULL || text[0] == '\0')
+        return;
+    lv_label_set_text(n->title, _("Hardware not compatible with CORE5"));
     lv_label_set_text(n->text, text);
     n->contact = false;
     n->update = false;

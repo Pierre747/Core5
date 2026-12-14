@@ -30,12 +30,44 @@ typedef enum {
 
 #define MESHCORE_RADIO_LINK_DEVICE_SIZE 48
 
+/* 0.9.31: what is wrong with the device on the USB-A port, if anything,
+ * so the user who plugs in any board is told (a banner and the Options),
+ * without reading the README. */
+typedef enum {
+    MESHCORE_USB_FINE,          /* nothing plugged in, a radio answers, or too soon to say */
+    MESHCORE_USB_NOT_SERIAL,    /* a device that is no serial port (keyboard, memory stick, hub…) */
+    MESHCORE_USB_BRIDGE,        /* a board behind a USB-to-serial chip (CP210x, CH34x, FTDI, PL2303) */
+    MESHCORE_USB_NO_COMPANION,  /* a serial port that does not answer as a MeshCore companion */
+} meshcore_usb_problem_t;
+
+#define MESHCORE_USB_NOT_SERIAL_MS 3000U /* plugged in, still not opened: no serial port */
+#define MESHCORE_USB_ANSWER_MS 15000U    /* opened, five tries of the companion without an answer */
+#define MESHCORE_USB_BRIDGE_MS 7000U     /* the same for a USB-to-serial chip: two tries */
+
+typedef struct {
+    bool unopened;        /* a device is plugged in and could not be opened as a serial port */
+    uint32_t unopened_ms; /* for how long */
+    bool open;            /* a serial port is open */
+    uint16_t vid;         /* its USB vendor ID */
+    bool answered;        /* the companion protocol answered on it since it was opened */
+    uint32_t open_ms;     /* for how long it is open */
+} meshcore_usb_seen_t;
+
+meshcore_usb_problem_t meshcore_radio_link_usb_problem(const meshcore_usb_seen_t *seen);
+/* What to tell the user about a problem, translated ("" for none); ids is
+ * the device's "VID:PID". */
+void meshcore_radio_link_problem_text(meshcore_usb_problem_t problem, const char *ids, char *out, size_t size);
+/* USB-to-serial chip makers: Silicon Labs, WCH, FTDI, Prolific. */
+bool meshcore_radio_link_bridge_vid(uint16_t vid);
+
 typedef struct {
     bool available;   /* this build has the two ports (the Tab5; not the simulator) */
     meshcore_radio_port_t port; /* the port the companion protocol runs on */
     bool usb_present; /* a USB serial device is plugged into the USB-A port */
     bool ready;       /* the radio answered on that port */
     bool grove_also;  /* 0.9.28: USB in use and a radio still answers on the Grove port */
+    meshcore_usb_problem_t usb_problem; /* 0.9.31 */
+    char usb_ids[16]; /* "10c4:ea60" of the device the problem is about */
     char device[MESHCORE_RADIO_LINK_DEVICE_SIZE]; /* what answered, e.g. "Heltec T096" */
 } meshcore_radio_link_status_t;
 

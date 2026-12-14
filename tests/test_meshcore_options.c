@@ -452,6 +452,40 @@ static void test_radio_link(void)
         meshcore_grove_watch_feed(&w, junk, sizeof(junk), t + 100);
     }
     CHECK(t == 200000000U && !meshcore_grove_watch_present(&w, t + 100));
+    /* 0.9.31: what is wrong with the device on the USB-A port. */
+    CHECK(meshcore_radio_link_usb_problem(NULL) == MESHCORE_USB_FINE);
+    meshcore_usb_seen_t u = {0};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* nothing plugged in */
+    u.unopened = true;
+    u.unopened_ms = MESHCORE_USB_NOT_SERIAL_MS - 1; /* still enumerating */
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    u.unopened_ms = MESHCORE_USB_NOT_SERIAL_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_NOT_SERIAL);
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x239A, .open_ms = MESHCORE_USB_ANSWER_MS - 1};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* the T096, still trying */
+    u.open_ms = MESHCORE_USB_ANSWER_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_NO_COMPANION);
+    u.answered = true; /* answered once: fine, however long */
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x10C4, .open_ms = MESHCORE_USB_BRIDGE_MS - 1};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* a CP2102: two tries first */
+    u.open_ms = MESHCORE_USB_BRIDGE_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_BRIDGE);
+    u.vid = 0x1A86; /* a CH9102 that answers (plain CDC-ACM): fine */
+    u.answered = true;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    CHECK(meshcore_radio_link_bridge_vid(0x10C4) && meshcore_radio_link_bridge_vid(0x1A86) &&
+          meshcore_radio_link_bridge_vid(0x0403) && meshcore_radio_link_bridge_vid(0x067B) &&
+          !meshcore_radio_link_bridge_vid(0x239A) && !meshcore_radio_link_bridge_vid(0x303A));
+    char why[320];
+    meshcore_radio_link_problem_text(MESHCORE_USB_BRIDGE, "10c4:ea60", why, sizeof(why));
+    CHECK(strstr(why, "(10c4:ea60)") != NULL && strstr(why, "CP210x") != NULL);
+    meshcore_radio_link_problem_text(MESHCORE_USB_NO_COMPANION, "", why, sizeof(why));
+    CHECK(strstr(why, "(?)") != NULL && strstr(why, "USB") != NULL);
+    meshcore_radio_link_problem_text(MESHCORE_USB_NOT_SERIAL, "046d:c52b", why, sizeof(why));
+    CHECK(strstr(why, "046d:c52b") != NULL);
+    meshcore_radio_link_problem_text(MESHCORE_USB_FINE, "x", why, sizeof(why));
+    CHECK(why[0] == '\0');
     meshcore_grove_watch_stop(&w);
     meshcore_grove_watch_feed(&w, time_answer, sizeof(time_answer), 200);
     CHECK(!meshcore_grove_watch_present(&w, 200) && meshcore_grove_watch_poll(&w, 99999, ask, sizeof(ask)) == 0);

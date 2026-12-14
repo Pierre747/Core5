@@ -26,7 +26,7 @@ void meshcore_mesh_settings_dismiss(lv_obj_t *mesh);
 typedef struct {
     char radio[128], radio_status[160], purge_count[160], purge_status[160];
     lv_obj_t *link[3];     /* 0.9.26: AUTOMATIC, GROVE, USB */
-    char link_status[200];
+    char link_status[400];
     lv_obj_t *edit, *mode[3], *types[4], *hops_less, *hops_more, *overwrite, *age[3], *purge;
     char hops[24];
     bool editor_open, waiting;

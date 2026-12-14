@@ -36,6 +36,8 @@ static SemaphoreHandle_t lock;      /* a write and the close never overlap */
 static StaticSemaphore_t lock_struct;
 static char ids[16];                /* "239a:8029" */
 static uint16_t seen_vid, seen_pid; /* last device enumerated */
+static atomic_bool unopened;        /* 0.9.31: a device is plugged in but is no serial port */
+static uint16_t open_vid;           /* vendor ID of the open device */
 
 /* USB host library events (enumeration, freeing): its own task. */
 static void lib_task(void *arg)
@@ -118,10 +120,26 @@ static void connect_loop(void *arg)
                 (void)cdc_acm_host_set_control_line_state(h, true, false);
                 xStreamBufferReset(rx);
                 snprintf(ids, sizeof(ids), "%04x:%04x", seen_vid, seen_pid);
+                open_vid = seen_vid;
+                atomic_store(&unopened, false);
                 dev = h;
                 atomic_store(&gone, false);
                 atomic_store(&present, true);
                 ESP_LOGI(TAG, "USB serial device open (%s): MeshCore companion expected", ids);
+            }
+        }
+        /* 0.9.31: still nothing open, but something is plugged in (a
+         * keyboard, a memory stick, a hub): say so, the user may expect a
+         * radio there. */
+        if (dev == NULL) {
+            uint8_t addresses[8];
+            int count = 0;
+            bool plugged = usb_host_device_addr_list_fill((int)sizeof(addresses), addresses, &count) == ESP_OK &&
+                           count > 0;
+            if (plugged != atomic_load(&unopened)) {
+                if (plugged)
+                    ESP_LOGW(TAG, "USB device %04x:%04x plugged in, but it is no serial port", seen_vid, seen_pid);
+                atomic_store(&unopened, plugged);
             }
         }
         /* Woken by a new device or an unplug; else try again in 2 s (a device
@@ -196,3 +214,13 @@ void tab5_usb_radio_flush(void)
 }
 
 const char *tab5_usb_radio_ids(void) { return tab5_usb_radio_present() ? ids : ""; }
+
+bool tab5_usb_radio_unopened(char ids_out[16])
+{
+    bool u = atomic_load(&unopened);
+    if (ids_out != NULL)
+        snprintf(ids_out, 16, "%04x:%04x", seen_vid, seen_pid);
+    return u;
+}
+
+uint16_t tab5_usb_radio_vid(void) { return atomic_load(&present) ? open_vid : 0; }

@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.29
+@version 0.9.31
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -1229,6 +1229,9 @@ msgstr "ACCUEIL"
 msgid "HTTPS • ONLINE"
 msgstr "HTTPS • EN LIGNE"
 
+msgid "Hardware not compatible with CORE5"
+msgstr "Matériel non compatible avec CORE5"
+
 msgid "Heard %s"
 msgstr "Entendu %s"
 
@@ -1549,6 +1552,12 @@ msgstr "Martinique, Guadeloupe (AST)"
 
 msgid "Maximum size"
 msgstr "Taille maximale"
+
+msgid "Meanwhile, the Grove port is used."
+msgstr "En attendant, le port Grove est utilisé."
+
+msgid "Meanwhile, the radio of the Grove port is used."
+msgstr "En attendant, la radio du port Grove est utilisée."
 
 msgid "Memory"
 msgstr "Mémoire"
@@ -2573,6 +2582,12 @@ msgstr "Le module Wi-Fi ESP32-C6 ne répond pas. Redémarre la Tab5 pour réessa
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "La Tab5 télécharge la nouvelle version, vérifie sa signature, puis redémarre dessus. Touche CONFIRMER."
 
+msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater)."
+msgstr "La carte du port USB-A (%s) ne répond pas en compagnon MeshCore : flashe-la avec le firmware compagnon USB (ni Bluetooth, ni répéteur)."
+
+msgid "The board on the USB-A port (%s) talks through a USB-to-serial chip (CP210x, CH340, FTDI) that CORE5 does not support yet."
+msgstr "La carte du port USB-A (%s) passe par une puce USB-série (CP210x, CH340, FTDI) que CORE5 ne gère pas encore."
+
 msgid "The channel open to all"
 msgstr "Le canal ouvert à tous"
 
@@ -2587,6 +2602,9 @@ msgstr "Le code n’a pas pu être enregistré sur la microSD."
 
 msgid "The curve starts at the first dated reading, then one every 5 minutes."
 msgstr "La courbe commence au premier relevé daté, puis un toutes les 5 minutes."
+
+msgid "The device on the USB-A port (%s) is not a serial port: this port is for MeshCore radios with the companion firmware for USB."
+msgstr "L’appareil du port USB-A (%s) n’est pas un port série : ce port sert aux radios MeshCore en firmware compagnon USB."
 
 msgid "The key comes from the name: anyone who knows this name can read the channel. Letters, digits and dashes, no spaces."
 msgstr "La clé vient du nom : toute personne qui connaît ce nom peut lire le canal. Lettres, chiffres et tirets, sans espace."

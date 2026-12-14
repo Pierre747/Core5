@@ -32,6 +32,10 @@ static bool port_ready_logged;
 static meshcore_grove_watch_t grove_watch; /* 0.9.28: a radio left on the Grove port while USB is used */
 static bool grove_warned;
 static uint32_t grove_seen_at; /* 0.9.29: last time the Grove radio was known to answer (0: never) */
+/* 0.9.31: the device on the USB-A port, to tell the user when it cannot work. */
+static uint32_t usb_open_at, usb_unopened_at; /* 0: not now */
+static bool usb_answered;
+static meshcore_usb_problem_t usb_told;
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -63,7 +67,40 @@ static void choose_port(uint32_t now)
         told = true;
     }
     bool usb = tab5_usb_radio_present();
-    meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb);
+    /* 0.9.31: what the USB-A port holds, and whether it can work. */
+    char unopened_ids[16] = "";
+    bool unopened = !usb && tab5_usb_radio_unopened(unopened_ids);
+    if (usb && usb_open_at == 0) {
+        usb_open_at = now != 0 ? now : 1;
+        usb_answered = false;
+    } else if (!usb) {
+        usb_open_at = 0;
+        usb_answered = false;
+    }
+    if (unopened && usb_unopened_at == 0)
+        usb_unopened_at = now != 0 ? now : 1;
+    else if (!unopened)
+        usb_unopened_at = 0;
+    if (usb && port == MESHCORE_RADIO_PORT_USB && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY)
+        usb_answered = true;
+    meshcore_usb_seen_t seen = {.unopened = unopened,
+                                .unopened_ms = unopened ? now - usb_unopened_at : 0,
+                                .open = usb,
+                                .vid = tab5_usb_radio_vid(),
+                                .answered = usb_answered,
+                                .open_ms = usb ? now - usb_open_at : 0};
+    meshcore_usb_problem_t problem = meshcore_radio_link_usb_problem(&seen);
+    if (problem != usb_told) {
+        static const char *const why[] = {"", "it is no serial port", "its USB-to-serial chip is not supported yet",
+                                          "it does not answer as a MeshCore companion (USB firmware needed)"};
+        if (problem != MESHCORE_USB_FINE)
+            ESP_LOGW(TAG, "USB-A port: %s cannot be used: %s", usb ? tab5_usb_radio_ids() : unopened_ids, why[problem]);
+        usb_told = problem;
+    }
+    /* In AUTOMATIC, a USB board that cannot work gives the Grove port back. */
+    bool usb_usable = usb && (mode == MESHCORE_RADIO_LINK_USB ||
+                              (problem != MESHCORE_USB_BRIDGE && problem != MESHCORE_USB_NO_COMPANION));
+    meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb_usable);
     if (want != port) {
         ESP_LOGI(TAG, "radio link: %s (was the %s)", port_name(want), port_name(port));
         /* A short USB cut (a hub reset) must not forget a radio heard on the
@@ -95,7 +132,8 @@ static void choose_port(uint32_t now)
         grove_warned = grove_also;
     }
     meshcore_radio_link_status_t st = {.available = true, .port = port, .usb_present = usb, .ready = ready,
-                                       .grove_also = grove_also};
+                                       .grove_also = grove_also, .usb_problem = problem};
+    snprintf(st.usb_ids, sizeof(st.usb_ids), "%s", usb ? tab5_usb_radio_ids() : unopened ? unopened_ids : "");
     if (ready) {
         const meshcore_companion_info_t *info = meshcore_companion_info(&companion);
         snprintf(st.device, sizeof(st.device), "%s", info->manufacturer[0] ? info->manufacturer : "MeshCore");

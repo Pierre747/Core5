@@ -445,7 +445,14 @@ static void link_clicked(lv_event_t *e)
 static void link_line(char *line, size_t size)
 {
     const meshcore_radio_link_status_t *st = meshcore_radio_link_status();
-    if (st->available && st->port == MESHCORE_RADIO_PORT_USB && st->grove_also) /* 0.9.28 */
+    if (st->available && st->usb_problem != MESHCORE_USB_FINE) { /* 0.9.31 */
+        meshcore_radio_link_problem_text(st->usb_problem, st->usb_ids, line, size);
+        size_t used = strlen(line);
+        if (st->port == MESHCORE_RADIO_PORT_GROVE && used + 2 < size)
+            snprintf(line + used, size - used, " %s",
+                     st->ready ? _("Meanwhile, the radio of the Grove port is used.")
+                               : _("Meanwhile, the Grove port is used."));
+    } else if (st->available && st->port == MESHCORE_RADIO_PORT_USB && st->grove_also) /* 0.9.28 */
         snprintf(line, size,
                  _("Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer "
                    "followed (its messages do not show here). Unplug it."),
@@ -570,7 +577,7 @@ void meshcore_mesh_settings_update(lv_obj_t *mesh)
     if (s == NULL)
         return;
     const meshcore_radio_config_t *r = s->model ? meshcore_model_radio(s->model) : NULL;
-    char line[200];
+    char line[400];
     unsigned int link = meshcore_device_prefs()->radio_link;
     for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
         lv_obj_set_state(s->link[i], LV_STATE_CHECKED, i == link);

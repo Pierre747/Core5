@@ -37,6 +37,7 @@ typedef struct {
     lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
     bool two_radios;           /* 0.9.28: the two-radios warning was shown for this time */
     char update_wait[24];      /* 0.9.29: a version whose banner could not show yet */
+    int usb_problem;           /* 0.9.31: the hardware warning shown for this device */
     bool update_wait_beta;
     meshcore_mesh_auto_t mesh_auto;
 } navigation_t;
@@ -328,6 +329,12 @@ static void mesh_tick(lv_timer_t *t)
         s->two_radios = link->grove_also;
         if (link->grove_also && s->notify != NULL)
             meshcore_notify_show_radio(s->notify, link->device);
+    }
+    /* 0.9.31: a device on the USB-A port that cannot work: once, as it is found. */
+    if (s != NULL && (int)link->usb_problem != s->usb_problem) {
+        s->usb_problem = (int)link->usb_problem;
+        if (link->usb_problem != MESHCORE_USB_FINE && s->notify != NULL)
+            meshcore_notify_show_hardware(s->notify, (int)link->usb_problem, link->usb_ids);
     }
     if (s == NULL || s->model == NULL)
         return;

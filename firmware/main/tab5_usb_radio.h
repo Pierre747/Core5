@@ -28,4 +28,9 @@ size_t tab5_usb_radio_write(const uint8_t *data, size_t length);
 void tab5_usb_radio_flush(void);
 /* "VID:PID" of the open device, "" when none. */
 const char *tab5_usb_radio_ids(void);
+/* 0.9.31: something is plugged into the USB-A port that could not be opened
+ * as a serial port; ids_out (16 bytes) gets its "VID:PID". */
+bool tab5_usb_radio_unopened(char ids_out[16]);
+/* Vendor ID of the open device, 0 when none. */
+uint16_t tab5_usb_radio_vid(void);
 #endif
