@@ -307,22 +307,23 @@ void meshcore_notify_update(lv_obj_t *notify)
     meshcore_device_play(MESHCORE_SOUND_MESSAGE, false); /* 0.9.0: one chime per banner update */
 }
 
-void meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool beta)
+bool meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool beta)
 {
     notify_t *n = state(notify);
     if (n == NULL || version == NULL || meshcore_device_dnd() ||
         ((!lv_obj_is_hidden(n->banner) && !n->contact && !n->update) || n->radio))
-        return; /* Ne pas déranger, or a message banner on screen */
+        return false; /* Ne pas déranger, or a message banner on screen */
     char title[96];
     snprintf(title, sizeof(title), _("New version available • CORE5 %s%s"), version, beta ? _(" (beta)") : "");
     lv_label_set_text(n->title, title);
-    lv_label_set_text(n->text, _("Touch for details; it is installed over USB with the flash package."));
+    lv_label_set_text(n->text, _("Touch to open Update and about: INSTALL brings it over Wi-Fi."));
     n->contact = false;
     n->update = true;
     n->radio = false;
     n->count = 0;
     show(n);
     meshcore_device_play(MESHCORE_SOUND_UPDATE, false);
+    return true;
 }
 
 void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb)

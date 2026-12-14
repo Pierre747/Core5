@@ -32,14 +32,19 @@ bool meshcore_statusbar_battery_low(const meshcore_device_status_t *device);
  * cut-off Tab5 says so on every page. */
 #define MESHCORE_STATUSBAR_DND 1U     /* Ne pas déranger: crossed-out bell */
 #define MESHCORE_STATUSBAR_OFFLINE 2U /* Hors ligne: crossed-out cloud */
+#define MESHCORE_STATUSBAR_UPDATE 4U  /* 0.9.29: a new version, lit arrows with a dot */
+#define MESHCORE_STATUSBAR_MODES 3U   /* how many can show at once */
 
-/* Where the mode icons go: one square per mode set, DND first, right of
- * the clock. Returns how many were placed (0..2). */
+/* Where the mode icons go: one square per mode set, right of the clock, in
+ * the order DND, Hors ligne, update. Returns how many were placed (0..3);
+ * modes[i] gets the mode of out[i] when modes_out is not NULL. */
 unsigned int meshcore_statusbar_mode_areas(const lv_area_t *band, const meshcore_device_status_t *device, bool compact,
-                                           unsigned int modes, lv_area_t out[2]);
+                                           unsigned int modes, lv_area_t out[MESHCORE_STATUSBAR_MODES]);
+unsigned int meshcore_statusbar_mode_at(const lv_area_t *band, const meshcore_device_status_t *device, bool compact,
+                                        unsigned int modes, lv_point_t point);
 
 /* Draws into band, the top bar area. compact omits the battery percentage.
- * modes: MESHCORE_STATUSBAR_DND | MESHCORE_STATUSBAR_OFFLINE, or 0. */
+ * modes: MESHCORE_STATUSBAR_DND | _OFFLINE | _UPDATE, or 0. */
 void meshcore_statusbar_draw(lv_layer_t *layer, const lv_area_t *band, const meshcore_device_status_t *device,
                              bool compact, unsigned int modes);
 #endif

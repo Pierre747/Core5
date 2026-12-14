@@ -16,7 +16,7 @@ static const char *const fr_lines[] = {
     "@name Français",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.28",
+    "@version 0.9.29",
     "",
     "msgid \"\\n%u. %s heard it at %s\"",
     "msgstr \"\\n%u. %s l’a entendu à %s\"",
@@ -2715,6 +2715,9 @@ static const char *const fr_lines[] = {
     "msgid \"Touch for details; it is installed over USB with the flash package.\"",
     "msgstr \"Touche pour les détails ; elle s’installe par USB avec le paquet de flash.\"",
     "",
+    "msgid \"Touch to open Update and about: INSTALL brings it over Wi-Fi.\"",
+    "msgstr \"Touche pour ouvrir Mise à jour et à propos : INSTALLER l’apporte par le Wi-Fi.\"",
+    "",
     "msgid \"Trace-route sent, waiting for it to come back…\"",
     "msgstr \"Trace-route envoyé, en attente de son retour…\"",
     "",
@@ -3359,7 +3362,7 @@ static const char *const es_lines[] = {
     "@name Español",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.28",
+    "@version 0.9.29",
     "",
     "msgid \"\\n%u. %s heard it at %s\"",
     "msgstr \"\\n%u. %s lo oyó a %s\"",
@@ -6058,6 +6061,9 @@ static const char *const es_lines[] = {
     "msgid \"Touch for details; it is installed over USB with the flash package.\"",
     "msgstr \"Toca para ver los detalles; se instala por USB con el paquete de flasheo.\"",
     "",
+    "msgid \"Touch to open Update and about: INSTALL brings it over Wi-Fi.\"",
+    "msgstr \"Toca para abrir Actualización y acerca de: INSTALAR la trae por Wi-Fi.\"",
+    "",
     "msgid \"Trace-route sent, waiting for it to come back…\"",
     "msgstr \"Trace-route enviado, esperando su regreso…\"",
     "",
@@ -6698,8 +6704,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 96684U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 95709U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 96847U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 95861U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

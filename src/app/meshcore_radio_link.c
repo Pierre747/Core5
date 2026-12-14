@@ -80,20 +80,23 @@ void meshcore_grove_watch_feed(meshcore_grove_watch_t *w, const uint8_t *data, s
 {
     if (w == NULL || !w->on || data == NULL)
         return;
+    static const uint8_t answer[4] = {'>', 5, 0, 9}; /* then four bytes of time */
     for (size_t i = 0; i < length; ++i) {
         uint8_t b = data[i];
-        if (w->state == 1) {
-            w->length_low = b;
-            w->state = 2;
-        } else if (w->state == 2) {
-            unsigned int n = (unsigned int)w->length_low | ((unsigned int)b << 8);
-            if (n >= 1 && n <= 300) { /* a companion frame: the radio is there */
-                w->heard = true;
-                w->heard_at = now;
-            }
-            w->state = 0;
-        } else if (b == '>') {
-            w->state = 1;
+        if (w->state < 4) {
+            if (b == answer[w->state])
+                ++w->state;
+            else
+                w->state = b == answer[0] ? 1 : 0;
+            continue;
+        }
+        if (++w->state < 8)
+            continue;
+        w->state = 0; /* the whole answer: only right after our question */
+        if (w->asked && (uint32_t)(now - w->asked_at) <= MESHCORE_GROVE_WATCH_ANSWER_MS) {
+            w->heard = true;
+            w->heard_at = now;
+            w->asked = false;
         }
     }
 }

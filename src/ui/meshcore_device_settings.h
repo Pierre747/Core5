@@ -24,14 +24,19 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact);
  * screens; later calls are ignored. */
 void meshcore_update_settings_set_transport(const meshcore_http_transport_t *transport);
 /* Automatic check (0.9.0, "Rechercher les mises à jour automatiquement"):
- * a minute after the start, then once a day; again after an hour when
- * GitHub could not answer. A newer version is announced once, through
+ * MESHCORE_UPDATE_AUTO_AFTER_NET_MS after Internet arrives (0.9.29; a
+ * minute after the start before), then once a day; again after an hour
+ * when GitHub could not answer. A newer version is announced once, through
  * notice (the navigation's banner). */
-#define MESHCORE_UPDATE_AUTO_FIRST_MS 60000U
+#define MESHCORE_UPDATE_AUTO_AFTER_NET_MS 10000U
 #define MESHCORE_UPDATE_AUTO_EVERY_MS (24U * 3600U * 1000U)
 #define MESHCORE_UPDATE_AUTO_RETRY_MS (3600U * 1000U)
 void meshcore_update_settings_set_notice(void (*notice)(void *context, const char *version, bool beta), void *context);
 void meshcore_update_settings_clear_notice(void *context);
+/* 0.9.29: a newer version found by the last check that answered (automatic
+ * or RECHERCHER), for the pastille in the top bar and on Options; tag gets
+ * its name ("v0.9.29") when not NULL. Cleared by an answer "up to date". */
+bool meshcore_update_settings_available(char *tag, size_t size);
 /* Tests: as at the start (never checked, nothing announced). */
 void meshcore_update_settings_auto_reset(void);
 /* Tests: forgets an installation shown in the Update section (0.9.20). */

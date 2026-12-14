@@ -32,6 +32,9 @@ static bool updates_ready;
 static uint32_t auto_last_ms;
 static bool auto_ran;
 static char auto_told[24]; /* as meshcore_update_release_t.tag */
+static char available_tag[24]; /* 0.9.28: a newer version found, "" when none */
+static bool net_was;            /* Internet seen at the last tick */
+static uint32_t net_since;      /* when it came */
 static void (*auto_notice)(void *, const char *, bool);
 static void *auto_notice_context;
 /* Language packs (0.9.9): one download at a time for the program, its
@@ -1292,20 +1295,33 @@ void meshcore_update_settings_auto_reset(void)
     auto_ran = false;
     auto_last_ms = 0;
     auto_told[0] = '\0';
+    available_tag[0] = '\0';
+    net_was = false;
+    net_since = 0;
 }
 
-/* Automatic check: MESHCORE_UPDATE_AUTO_FIRST_MS after the start, then every
- * MESHCORE_UPDATE_AUTO_EVERY_MS; when it could not answer, again after
- * MESHCORE_UPDATE_AUTO_RETRY_MS. Only with Internet and Hors ligne off. */
+bool meshcore_update_settings_available(char *tag, size_t size)
+{
+    if (tag != NULL && size > 0)
+        snprintf(tag, size, "%s", available_tag);
+    return available_tag[0] != '\0';
+}
+
+/* Automatic check: MESHCORE_UPDATE_AUTO_AFTER_NET_MS after Internet arrives,
+ * then every MESHCORE_UPDATE_AUTO_EVERY_MS; when it could not answer, again
+ * after MESHCORE_UPDATE_AUTO_RETRY_MS. Only with Internet and Hors ligne off. */
 static void auto_update(holder_t *h)
 {
     const meshcore_prefs_t *p = meshcore_device_prefs();
-    if (h->checking || !p->update_check || !updates_ready || !meshcore_map_network() ||
-        meshcore_map_config()->offline_only)
-        return;
     uint32_t now = lv_tick_get();
+    bool net = meshcore_map_network() && !meshcore_map_config()->offline_only;
+    if (net && !net_was)
+        net_since = now;
+    net_was = net;
+    if (h->checking || !p->update_check || !updates_ready || !net)
+        return;
     bool due = auto_ran ? lv_tick_diff(now, auto_last_ms) >= MESHCORE_UPDATE_AUTO_EVERY_MS
-                        : now >= MESHCORE_UPDATE_AUTO_FIRST_MS;
+                        : lv_tick_diff(now, net_since) >= MESHCORE_UPDATE_AUTO_AFTER_NET_MS;
     if (!due || !meshcore_update_check_start(&updates, p->update_beta))
         return;
     auto_ran = true;
@@ -1449,6 +1465,11 @@ static void refresh_update(holder_t *h)
         meshcore_update_result_t r = meshcore_update_check_result(&updates);
         if (r.state != MESHCORE_UPDATE_CHECKING) {
             h->checking = false;
+            if (r.state == MESHCORE_UPDATE_NEWER) /* the pastille (0.9.29) */
+                snprintf(available_tag, sizeof(available_tag), "%s", r.newest.tag);
+            else if (r.state == MESHCORE_UPDATE_UP_TO_DATE || r.state == MESHCORE_UPDATE_AHEAD ||
+                     r.state == MESHCORE_UPDATE_NOTHING)
+                available_tag[0] = '\0';
             if (h->auto_run) {
                 h->auto_run = false;
                 if (r.state == MESHCORE_UPDATE_FAILED || r.state == MESHCORE_UPDATE_LIMITED) /* again sooner */

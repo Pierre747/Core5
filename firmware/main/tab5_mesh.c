@@ -31,6 +31,7 @@ static meshcore_radio_port_t port = MESHCORE_RADIO_PORT_GROVE; /* where the comp
 static bool port_ready_logged;
 static meshcore_grove_watch_t grove_watch; /* 0.9.28: a radio left on the Grove port while USB is used */
 static bool grove_warned;
+static uint32_t grove_seen_at; /* 0.9.29: last time the Grove radio was known to answer (0: never) */
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -65,8 +66,11 @@ static void choose_port(uint32_t now)
     meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb);
     if (want != port) {
         ESP_LOGI(TAG, "radio link: %s (was the %s)", port_name(want), port_name(port));
-        bool grove_was_ready = port == MESHCORE_RADIO_PORT_GROVE &&
-                               meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY;
+        /* A short USB cut (a hub reset) must not forget a radio heard on the
+         * Grove port just before (0.9.29). */
+        bool grove_was_ready = (port == MESHCORE_RADIO_PORT_GROVE &&
+                                meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY) ||
+                               (grove_seen_at != 0 && now - grove_seen_at < MESHCORE_GROVE_WATCH_GONE_MS);
         if (want == MESHCORE_RADIO_PORT_USB)
             meshcore_grove_watch_start(&grove_watch, now, grove_was_ready);
         else
@@ -79,11 +83,15 @@ static void choose_port(uint32_t now)
     }
     bool ready = meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY;
     bool grove_also = port == MESHCORE_RADIO_PORT_USB && meshcore_grove_watch_present(&grove_watch, now);
+    if (grove_also || (port == MESHCORE_RADIO_PORT_GROVE && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY))
+        grove_seen_at = now != 0 ? now : 1;
     if (grove_also != grove_warned) {
         if (grove_also)
             ESP_LOGW(TAG, "two radios: the USB one is used, the one on the Grove port still answers (unplug it)");
         else
-            ESP_LOGI(TAG, "Grove port: no radio answers any more");
+            ESP_LOGI(TAG, "%s", port == MESHCORE_RADIO_PORT_USB
+                                    ? "Grove port: no radio answers any more"
+                                    : "two radios: the USB one is gone, the Grove port is used again");
         grove_warned = grove_also;
     }
     meshcore_radio_link_status_t st = {.available = true, .port = port, .usb_present = usb, .ready = ready,

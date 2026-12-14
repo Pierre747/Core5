@@ -11,6 +11,31 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.29 — 14/12/2026
+
+### Majeur
+- **Nouvelle version : une pastille sur toutes les pages.** La
+  vérification automatique part 10 s après l'arrivée d'Internet (Wi-Fi
+  connecté), au lieu d'une minute après le démarrage, puis une fois par
+  jour. Une nouvelle version allume une icône de mise à jour avec une
+  pastille rose à côté de l'heure et une pastille rose sur Options, sur
+  toutes les pages et en Ne pas déranger (sans bruit), jusqu'à son
+  installation ; toucher l'icône ouvre Options › Mise à jour et à propos.
+  Le bandeau, retenu par un bandeau de message ou Ne pas déranger, arrive
+  dès qu'il peut (avant, il était perdu) et dit qu'INSTALLER l'apporte par
+  le Wi-Fi.
+- **Deux radios : plus de fausses alertes.** Sans rien sur le port Grove,
+  la ligne ouverte capte du bruit, que la vérification de la 0.9.28 prenait
+  de temps en temps pour une radio. Seule la réponse exacte à sa question,
+  dans les 2 s, compte désormais. Une courte coupure USB n'oublie plus une
+  radio entendue sur le Grove.
+
+### Mineur
+- Journal : `two radios: the USB one is gone, the Grove port is used again`
+  au lieu d'un trompeur `no radio answers any more` quand la radio USB
+  disparaît.
+- Packs de langue : 1111 textes (français et espagnol, aussi intégrés).
+
 ## 0.9.28 — 14/12/2026
 
 ### Majeur

@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.28
+@version 0.9.29
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -2704,6 +2704,9 @@ msgstr "Touche CONFIRMER pour envoyer ces réglages au module radio."
 
 msgid "Touch for details; it is installed over USB with the flash package."
 msgstr "Touche pour les détails ; elle s’installe par USB avec le paquet de flash."
+
+msgid "Touch to open Update and about: INSTALL brings it over Wi-Fi."
+msgstr "Touche pour ouvrir Mise à jour et à propos : INSTALLER l’apporte par le Wi-Fi."
 
 msgid "Trace-route sent, waiting for it to come back…"
 msgstr "Trace-route envoyé, en attente de son retour…"

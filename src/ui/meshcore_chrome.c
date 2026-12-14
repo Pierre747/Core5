@@ -34,7 +34,9 @@ struct meshcore_chrome {
     lv_obj_t *navigation;
     const meshcore_model_t *model; /* borrowed; may be NULL */
     meshcore_device_status_t shown;
-    unsigned int modes; /* MESHCORE_STATUSBAR_DND | _OFFLINE */
+    unsigned int modes; /* MESHCORE_STATUSBAR_DND | _OFFLINE | _UPDATE */
+    void (*tap)(void *user, unsigned int mode); /* a touch on a mode icon (0.9.29) */
+    void *tap_user;
 };
 static int32_t top_height(lv_obj_t *nav) { return meshcore_ui_compact(nav) ? 52 : 73; }
 static void invalidate_status(meshcore_chrome_t *c)
@@ -63,6 +65,13 @@ void meshcore_chrome_set_modes(meshcore_chrome_t *c, unsigned int modes)
     invalidate_status(c);
 }
 unsigned int meshcore_chrome_modes(const meshcore_chrome_t *c) { return c != NULL ? c->modes : 0U; }
+void meshcore_chrome_on_tap(meshcore_chrome_t *c, void (*tap)(void *user, unsigned int mode), void *user)
+{
+    if (c == NULL)
+        return;
+    c->tap = tap;
+    c->tap_user = user;
+}
 /* lv_area_intersect() is private in this LVGL. */
 static bool crosses(const lv_area_t *a, const lv_area_t *b)
 {
@@ -136,6 +145,16 @@ static void icon(lv_event_t *e)
     uint32_t color = lv_obj_has_state(obj, LV_STATE_CHECKED) ? 0xD9B8FF : 0x8F82A9;
     if (lv_obj_has_state(obj, LV_STATE_CHECKED))
         line(l, a.x1 - (labelled ? 4 : 8), mid - 12, a.x1 - (labelled ? 4 : 8), mid + 12, 0xC99AFF, 255);
+    if (lv_obj_has_state(obj, MESHCORE_CHROME_BADGE)) { /* a new version (0.9.29): the pink pastille */
+        lv_draw_rect_dsc_t d;
+        lv_draw_rect_dsc_init(&d);
+        d.radius = LV_RADIUS_CIRCLE;
+        d.bg_color = lv_color_hex(0xE0457B);
+        d.border_width = 2;
+        d.border_color = lv_color_hex(0x080711);
+        lv_area_t b = {cx + 6, cy - 15, cx + 16, cy - 5};
+        lv_draw_rect(l, &d, &b);
+    }
     if (index == 0) {
         for (int32_t j = 0; j < 4; ++j) {
             int32_t x = cx - 8 + (j % 2) * 10, y = cy - 8 + (j / 2) * 10;
@@ -201,6 +220,20 @@ static void chrome_event(lv_event_t *e)
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_DRAW_POST)
         draw_chrome(e, c);
+    else if (code == LV_EVENT_CLICKED && c->tap != NULL && c->modes != 0) {
+        lv_indev_t *indev = lv_indev_active();
+        if (indev == NULL)
+            return;
+        lv_point_t p;
+        lv_indev_get_point(indev, &p);
+        lv_area_t a;
+        lv_obj_get_coords(c->navigation, &a);
+        lv_area_t band = {a.x1, a.y1, a.x2, a.y1 + top_height(c->navigation) - 1};
+        unsigned int mode = meshcore_statusbar_mode_at(&band, c->model ? meshcore_model_device(c->model) : NULL,
+                                                       meshcore_ui_compact(c->navigation), c->modes, p);
+        if (mode != 0)
+            c->tap(c->tap_user, mode);
+    }
     else if (code == LV_EVENT_DELETE)
         lv_free(c);
 }

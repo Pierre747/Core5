@@ -11,6 +11,28 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.29 — 2026-12-14
+
+### Major
+- **New version: a pastille on every page.** The automatic check now runs
+  10 s after Internet comes (Wi-Fi connected), instead of a minute after
+  the start, then once a day. A new version lights an update icon with a
+  pink dot beside the clock and puts a pink dot on Options, on every page
+  and in Ne pas déranger (silently), until it is installed; a touch on the
+  icon opens Options › Update and about. The banner, held back by a
+  message banner or Ne pas déranger, now comes as soon as it can (it used
+  to be lost) and says INSTALL brings it over Wi-Fi.
+- **Two radios: no more false warnings.** With nothing on the Grove port,
+  the open line picks up noise, and the 0.9.28 check now and then took it
+  for a radio. Only the exact answer to its question, within 2 s, counts
+  now. A short USB cut no longer forgets a radio heard on the Grove port.
+
+### Minor
+- Log: `two radios: the USB one is gone, the Grove port is used again`
+  instead of a misleading `no radio answers any more` when the USB radio
+  goes away.
+- Language packs: 1111 texts (French and Spanish, built in as well).
+
 ## 0.9.28 — 2026-12-14
 
 ### Major

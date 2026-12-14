@@ -49,16 +49,20 @@ meshcore_radio_port_t meshcore_radio_link_choose(meshcore_radio_link_mode_t mode
  * stays on (powered by the Tab5), keeps its own MeshCore identity and is
  * no longer followed. Every MESHCORE_GROVE_WATCH_EVERY_MS the firmware
  * sends it CMD_GET_DEVICE_TIME (nothing goes on the air) and feeds what
- * comes back; any companion frame ('>' + a sensible length) counts as an
- * answer. Pure C, no I/O. */
+ * comes back. 0.9.29: only the exact answer counts ('>' 5 0, RESP_CODE_CURR_TIME
+ * 9, four bytes of time) within MESHCORE_GROVE_WATCH_ANSWER_MS of the
+ * question: with nothing plugged in, the open Grove line picks up noise, and
+ * '>' + any sensible length came by chance now and then (Pierre, 14/12).
+ * Pure C, no I/O. */
 #define MESHCORE_GROVE_WATCH_EVERY_MS 10000U
 #define MESHCORE_GROVE_WATCH_GONE_MS 25000U /* two questions unanswered, and a margin */
+#define MESHCORE_GROVE_WATCH_ANSWER_MS 2000U
 
 typedef struct {
     bool on, heard, asked;
     uint32_t asked_at, heard_at;
-    uint8_t state;       /* frame parser: 0 idle, 1 '>', 2 length low byte */
-    uint8_t length_low;
+    uint8_t state;       /* bytes of the expected answer matched so far (0..7) */
+    uint8_t length_low;  /* unused since 0.9.29 */
 } meshcore_grove_watch_t;
 
 /* Starts watching; heard_now when the radio of the Grove port was just in

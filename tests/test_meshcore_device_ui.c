@@ -27,6 +27,7 @@
 #include "ui/meshcore_keyboard.h"
 #include "ui/meshcore_mesh_settings.h"
 #include "ui/meshcore_navigation.h"
+#include "ui/meshcore_chrome.h"
 #include "ui/meshcore_notify.h"
 #include "ui/meshcore_overlay.h"
 #include "ui/meshcore_settings.h"
@@ -1511,13 +1512,32 @@ static void test_update(void)
     meshcore_update_settings_auto_reset();
     flip(u.auto_check);
     CHECK(meshcore_device_prefs()->update_check);
-    meshcore_map_set_network(true);
     meshcore_notify_snapshot_t ns;
-    for (int i = 0; i < 200 && !(meshcore_notify_snapshot(notify, &ns) && ns.visible); ++i) {
+    /* 0.9.29: no check without Internet, however long; then 10 s after it comes. */
+    meshcore_map_set_network(false);
+    run(70000);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update) &&
+          !meshcore_update_settings_available(NULL, 0));
+    meshcore_map_set_network(true);
+    run(MESHCORE_UPDATE_AUTO_AFTER_NET_MS - 1500);
+    for (int i = 0; i < 20; ++i)
+        usleep(5000);
+    run(200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update)); /* not yet */
+    lv_obj_t *options_button = lv_tabview_get_tab_button(nav, MESHCORE_TAB_SETTINGS);
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) == 0 &&
+          !lv_obj_has_state(options_button, MESHCORE_CHROME_BADGE));
+    /* (the simulated radio's channel messages may show meanwhile) */
+    for (int i = 0; i < 200 && !(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update); ++i) {
         usleep(5000);
         run(150);
     }
     CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update && !ns.contact);
+    char found[24];
+    CHECK(meshcore_update_settings_available(found, sizeof(found)) && strcmp(found, "v99.0.0") == 0);
+    run(1200); /* the pastille, on every page: the top bar and Options */
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) != 0 &&
+          lv_obj_has_state(options_button, MESHCORE_CHROME_BADGE));
     CHECK(strcmp(ns.title, "Nouvelle version disponible • CORE5 v99.0.0") == 0);
     wait_check(holder, &u);
     CHECK(strstr(u.update_status, "Nouvelle version disponible : v99.0.0") == u.update_status);
@@ -1526,6 +1546,13 @@ static void test_update(void)
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS &&
           meshcore_settings_opened(settings) == MESHCORE_OPTIONS_ABOUT);
     CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    CHECK(meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE); /* the pastille stays */
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    meshcore_navigation_tap_mode(nav, MESHCORE_STATUSBAR_DND); /* nothing */
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_HOME);
+    meshcore_navigation_tap_mode(nav, MESHCORE_STATUSBAR_UPDATE); /* the top bar icon: À propos */
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS &&
+          meshcore_settings_opened(settings) == MESHCORE_OPTIONS_ABOUT);
     /* Not again before a day; nothing in Ne pas déranger. */
     run(5000);
     CHECK(meshcore_notify_snapshot(notify, &ns));
@@ -1542,6 +1569,10 @@ static void test_update(void)
     flip(u.auto_check);
     CHECK(!meshcore_device_prefs()->update_check);
     meshcore_map_set_network(false);
+    meshcore_update_settings_auto_reset(); /* the pastille goes with the version found */
+    run(1200);
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) == 0 &&
+          !lv_obj_has_state(lv_tabview_get_tab_button(nav, MESHCORE_TAB_SETTINGS), MESHCORE_CHROME_BADGE));
 
     /* 0.9.28: two radios plugged in (USB in use, the Grove one answers):
      * the warning, even in Ne pas déranger, over a message; a tap opens

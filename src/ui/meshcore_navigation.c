@@ -1,4 +1,5 @@
 #include "meshcore_navigation.h"
+#include <stdio.h>
 #include "app/meshcore_trace.h"
 #include "app/meshcore_i18n.h"
 #include "meshcore_chrome.h"
@@ -21,6 +22,7 @@
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
+    lv_obj_t *nav;             /* the navigation itself */
     meshcore_chrome_t *chrome; /* owned by the navigation object */
     meshcore_model_t *model;   /* borrowed, single subscription */
     lv_obj_t *messages;        /* Messages screen handle, inside its workspace */
@@ -34,6 +36,8 @@ typedef struct {
     lv_obj_t *notify;          /* new message banner, on the display's top layer */
     lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
     bool two_radios;           /* 0.9.28: the two-radios warning was shown for this time */
+    char update_wait[24];      /* 0.9.29: a version whose banner could not show yet */
+    bool update_wait_beta;
     meshcore_mesh_auto_t mesh_auto;
 } navigation_t;
 static const char *const names[] = {N_("Home"), N_("Messages"), N_("Contacts"), N_("Map"), N_("Options")};
@@ -214,12 +218,17 @@ static void notify_node(void *user, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]
     meshcore_contacts_show_node(s->contacts, key);
 }
 /* A new version (automatic check, 0.9.0): the banner; a tap opens
- * Options > À propos. */
+ * Options > À propos. Not shown now (a message banner, Ne pas déranger):
+ * tried again every second until it is (0.9.29). */
 static void update_notice(void *context, const char *version, bool beta)
 {
     navigation_t *s = context != NULL ? lv_obj_get_user_data(context) : NULL;
-    if (s != NULL && s->notify != NULL)
-        meshcore_notify_show_update(s->notify, version, beta);
+    if (s == NULL || version == NULL)
+        return;
+    snprintf(s->update_wait, sizeof(s->update_wait), "%s", version);
+    s->update_wait_beta = beta;
+    if (s->notify != NULL && meshcore_notify_show_update(s->notify, version, beta))
+        s->update_wait[0] = '\0';
 }
 
 static void notify_radio(void *user) /* 0.9.28 */
@@ -240,6 +249,13 @@ static void notify_update(void *user)
         return;
     meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS);
     meshcore_settings_open(s->settings, MESHCORE_OPTIONS_ABOUT);
+}
+
+/* A touch on the update icon of the top bar (0.9.29): Options > À propos. */
+static void mode_tap(void *user, unsigned int mode)
+{
+    if (mode == MESHCORE_STATUSBAR_UPDATE)
+        notify_update(user);
 }
 
 /* The banner can go first (its layer is deleted with the display). */
@@ -281,11 +297,18 @@ static void page_deleted(lv_event_t *e)
 /* Automatic MeshCore actions: the position in adverts (Options > Profil),
  * from the GPS fix or the fixed position (a point touched on the map is
  * not "where I am"), and the automatic advert. */
-/* Ne pas déranger and Hors ligne, as icons beside the clock (0.9.1). */
+/* Ne pas déranger and Hors ligne, as icons beside the clock (0.9.1); a new
+ * version found (0.9.29) as a lit icon there and a pastille on Options,
+ * on every page, until it is installed. */
 static void sync_modes(navigation_t *s)
 {
+    bool update = meshcore_update_settings_available(NULL, 0);
     meshcore_chrome_set_modes(s->chrome, (meshcore_device_dnd() ? MESHCORE_STATUSBAR_DND : 0U) |
-                                             (meshcore_map_config()->offline_only ? MESHCORE_STATUSBAR_OFFLINE : 0U));
+                                             (meshcore_map_config()->offline_only ? MESHCORE_STATUSBAR_OFFLINE : 0U) |
+                                             (update ? MESHCORE_STATUSBAR_UPDATE : 0U));
+    lv_obj_t *button = s->nav != NULL ? lv_tabview_get_tab_button(s->nav, MESHCORE_TAB_SETTINGS) : NULL;
+    if (button != NULL && lv_obj_has_state(button, MESHCORE_CHROME_BADGE) != update)
+        lv_obj_set_state(button, MESHCORE_CHROME_BADGE, update);
 }
 
 static void mesh_tick(lv_timer_t *t)
@@ -293,6 +316,12 @@ static void mesh_tick(lv_timer_t *t)
     navigation_t *s = lv_obj_get_user_data(lv_timer_get_user_data(t));
     if (s != NULL)
         sync_modes(s);
+    if (s != NULL && s->update_wait[0] != '\0' && s->notify != NULL) { /* 0.9.29 */
+        if (!meshcore_update_settings_available(NULL, 0))
+            s->update_wait[0] = '\0'; /* installed or withdrawn meanwhile */
+        else if (meshcore_notify_show_update(s->notify, s->update_wait, s->update_wait_beta))
+            s->update_wait[0] = '\0';
+    }
     /* 0.9.28: two radios plugged in: the warning, once each time it starts. */
     const meshcore_radio_link_status_t *link = meshcore_radio_link_status();
     if (s != NULL && link->grove_also != s->two_radios) {
@@ -412,6 +441,14 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     return true;
 }
 
+unsigned int meshcore_navigation_modes(lv_obj_t *navigation)
+{
+    navigation_t *s = navigation != NULL ? lv_obj_get_user_data(navigation) : NULL;
+    return s != NULL ? meshcore_chrome_modes(s->chrome) : 0U;
+}
+
+void meshcore_navigation_tap_mode(lv_obj_t *navigation, unsigned int mode) { mode_tap(navigation, mode); }
+
 lv_obj_t *meshcore_navigation_get_notify(lv_obj_t *navigation)
 {
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
@@ -471,10 +508,12 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     lv_tabview_set_tab_bar_size(nav, compact ? 48 : large ? 129 : 109);
     if (!meshcore_motion_attach(nav))
         goto fail;
+    s->nav = nav;
     s->chrome = meshcore_chrome_attach(nav);
-    sync_modes(s);
     if (!s->chrome)
         goto fail;
+    meshcore_chrome_on_tap(s->chrome, mode_tap, nav);
+    sync_modes(s);
     lv_obj_t *bar = lv_tabview_get_tab_bar(nav), *content = lv_tabview_get_content(nav);
     if (!bar || !content)
         goto fail;

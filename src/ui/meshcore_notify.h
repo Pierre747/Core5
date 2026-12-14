@@ -41,7 +41,9 @@ void meshcore_notify_update(lv_obj_t *notify);
 void meshcore_notify_hide(lv_obj_t *notify);
 /* "Nouvelle version disponible" (automatic check, 0.9.0): over anything but
  * a message banner, with its sound; nothing in Ne pas déranger. */
-void meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool beta);
+/* False when not shown (Ne pas déranger, a message or the radio warning on
+ * screen): the navigation tries again (0.9.29). */
+bool meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool beta);
 /* 0.9.28, a safety warning: two radios plugged in (USB in use, a radio
  * still answers on the Grove port). Over any other banner and in Ne pas
  * déranger too (silent there); stays MESHCORE_NOTIFY_WARN_MS. usb names

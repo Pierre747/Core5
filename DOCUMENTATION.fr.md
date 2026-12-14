@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.28** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.29** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
@@ -90,7 +90,9 @@ journal série dit ce que le port USB a vu (`usb-radio: …`).
 passe devant et le port Grove n'est plus suivi. Rien ne s'abîme, mais la
 radio restée sur le Grove reste allumée avec sa propre identité MeshCore :
 ses messages ne s'affichent plus. Depuis la 0.9.28, la Tab5 lui demande
-toutes les 10 s si elle est encore là (rien ne part sur les ondes) et
+toutes les 10 s si elle est encore là (rien ne part sur les ondes ; depuis
+la 0.9.29, seule sa réponse exacte compte : un port Grove vide ne déclenche
+plus l'alerte) et
 affiche **Deux radios branchées … Débranche-la** en bandeau et dans
 Options › Radio LoRa › Module radio, jusqu'à ce qu'elle soit débranchée.
 
@@ -204,7 +206,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.28   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.29   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -219,7 +221,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.28        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.29        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -228,7 +230,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.28        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.29        # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -243,9 +245,13 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
 ### Mettre à jour
 
 **Toujours par le Wi-Fi, depuis la Tab5 : tous tes réglages sont gardés.**
-CORE5 consulte les Releases GitHub une fois par jour et prévient quand une
-nouvelle version sort. Dans Options ›
-Mise à jour et à propos, touche **INSTALLER**, puis **CONFIRMER** :
+CORE5 consulte les Releases GitHub 10 secondes après l'arrivée d'Internet
+(Wi-Fi connecté), puis une fois par jour. Quand une nouvelle version sort :
+un bandeau une fois, et jusqu'à son installation, sur toutes les pages, une
+**icône de mise à jour allumée avec une pastille rose** à côté de l'heure et
+une **pastille rose sur Options**, même en Ne pas déranger (sans bruit).
+Touche l'icône ou le bandeau : Options › Mise à jour et à propos s'ouvre.
+Là, touche **INSTALLER**, puis **CONFIRMER** :
 
 1. la Tab5 télécharge la nouvelle version par le Wi-Fi (une barre avance à
    chaque pourcent, le texte tous les 5 % ; jusqu'au redémarrage, l'écran

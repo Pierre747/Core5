@@ -8,6 +8,8 @@
 #define TEXT 0xEEE5FFU
 #define SECONDARY 0xB4A7C8U
 #define LOW 0xFF7A8AU
+#define ACCENT 0xC99AFFU /* 0.9.29: the update icon */
+#define BADGE 0xE0457BU  /* the unread pink of the pastilles (CANAUX, DM, ROOMS) */
 
 static bool clock_24h = true;
 
@@ -207,23 +209,45 @@ static int32_t clock_place(const lv_area_t *band, const meshcore_device_status_t
 }
 
 unsigned int meshcore_statusbar_mode_areas(const lv_area_t *band, const meshcore_device_status_t *d, bool compact,
-                                           unsigned int modes, lv_area_t out[2])
+                                           unsigned int modes, lv_area_t out[MESHCORE_STATUSBAR_MODES])
 {
     if (band == NULL || out == NULL)
         return 0;
     char clock[MESHCORE_STATUSBAR_CLOCK_SIZE];
     int32_t width, x = clock_place(band, d, compact, clock, &width) + width;
-    int32_t size = compact ? 18 : 28, gap = compact ? 6 : 12, cy = (band->y1 + band->y2) / 2;
+    unsigned int count = 0;
+    for (unsigned int i = 0; i < MESHCORE_STATUSBAR_MODES; ++i)
+        count += (modes >> i) & 1U;
+    /* 320 px wide with a 12-hour clock: three icons fit only a little smaller. */
+    bool tight = compact && count == MESHCORE_STATUSBAR_MODES;
+    int32_t size = compact ? (tight ? 14 : 18) : 28, gap = compact ? (tight ? 3 : 6) : 12, cy = (band->y1 + band->y2) / 2;
     unsigned int n = 0;
-    static const unsigned int order[] = {MESHCORE_STATUSBAR_DND, MESHCORE_STATUSBAR_OFFLINE};
-    for (unsigned int i = 0; i < 2; ++i) {
-        if ((modes & order[i]) == 0)
+    for (unsigned int i = 0; i < MESHCORE_STATUSBAR_MODES; ++i) {
+        if ((modes & (1U << i)) == 0)
             continue;
-        x += n == 0 ? (compact ? 8 : 18) : gap;
+        x += n == 0 ? (compact ? 6 : 18) : gap;
         out[n++] = (lv_area_t){x, cy - size / 2, x + size - 1, cy - size / 2 + size - 1};
         x += size;
     }
     return n;
+}
+
+/* Which mode icon a touch falls on (a margin around each), 0 for none. */
+unsigned int meshcore_statusbar_mode_at(const lv_area_t *band, const meshcore_device_status_t *d, bool compact,
+                                        unsigned int modes, lv_point_t point)
+{
+    lv_area_t icons[MESHCORE_STATUSBAR_MODES];
+    unsigned int n = meshcore_statusbar_mode_areas(band, d, compact, modes, icons), k = 0;
+    int32_t margin = compact ? 4 : 10;
+    for (unsigned int i = 0; i < MESHCORE_STATUSBAR_MODES; ++i) {
+        if ((modes & (1U << i)) == 0)
+            continue;
+        const lv_area_t *a = &icons[k++];
+        if (k <= n && point.x >= a->x1 - margin && point.x <= a->x2 + margin && point.y >= band->y1 &&
+            point.y <= band->y2)
+            return 1U << i;
+    }
+    return 0;
 }
 
 void meshcore_statusbar_draw(lv_layer_t *layer, const lv_area_t *band, const meshcore_device_status_t *d,
@@ -236,14 +260,27 @@ void meshcore_statusbar_draw(lv_layer_t *layer, const lv_area_t *band, const mes
     int32_t width, spacing = compact ? 1 : 4;
     int32_t left = clock_place(band, d, compact, clock, &width);
     text(layer, clock, left, cy, meshcore_typography_brand(), d != NULL && d->has_clock ? TEXT : SECONDARY, spacing);
-    lv_area_t icons[2];
-    unsigned int n = meshcore_statusbar_mode_areas(band, d, compact, modes, icons);
-    bool dnd = (modes & MESHCORE_STATUSBAR_DND) != 0;
-    for (unsigned int i = 0; i < n; ++i)
-        meshcore_options_icon_draw(layer,
-                                   i == 0 && dnd ? MESHCORE_OPTIONS_ICON_BELL_OFF : MESHCORE_OPTIONS_ICON_CLOUD_OFF,
-                                   (icons[i].x1 + icons[i].x2) / 2, (icons[i].y1 + icons[i].y2) / 2,
-                                   lv_area_get_width(&icons[i]), 2, LIT);
+    lv_area_t icons[MESHCORE_STATUSBAR_MODES];
+    unsigned int n = meshcore_statusbar_mode_areas(band, d, compact, modes, icons), k = 0;
+    static const meshcore_options_icon_t kinds[MESHCORE_STATUSBAR_MODES] = {
+        MESHCORE_OPTIONS_ICON_BELL_OFF, MESHCORE_OPTIONS_ICON_CLOUD_OFF, MESHCORE_OPTIONS_ICON_UPDATE};
+    for (unsigned int i = 0; i < MESHCORE_STATUSBAR_MODES && k < n; ++i) {
+        if ((modes & (1U << i)) == 0)
+            continue;
+        const lv_area_t *a = &icons[k++];
+        int32_t s = lv_area_get_width(a), x = (a->x1 + a->x2) / 2, y = (a->y1 + a->y2) / 2;
+        bool update = (1U << i) == MESHCORE_STATUSBAR_UPDATE;
+        meshcore_options_icon_draw(layer, kinds[i], x, y, s, 2, update ? ACCENT : LIT);
+        if (update) { /* the pastille, top right, as on the rail */
+            lv_draw_rect_dsc_t dot;
+            lv_draw_rect_dsc_init(&dot);
+            dot.radius = LV_RADIUS_CIRCLE;
+            dot.bg_color = lv_color_hex(BADGE);
+            int32_t r = compact ? 3 : 5;
+            lv_area_t b = {a->x2 - r, a->y1 - r / 2, a->x2 + r, a->y1 - r / 2 + 2 * r};
+            lv_draw_rect(layer, &dot, &b);
+        }
+    }
 
     int32_t scale = compact ? 1 : 2;
     int32_t right = band->x2 - (compact ? 10 : 38);
