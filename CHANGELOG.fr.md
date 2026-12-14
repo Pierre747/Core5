@@ -26,8 +26,10 @@ dont le programme tourne depuis la PSRAM.
   vers la page de signalement, et un lien vers elle dans la barre du haut du
   site de documentation.
 - **CORE5 sur M5Burner** : installation en un clic
-  (https://burner.m5stack.com/HUH22Z), en premier dans le README et la
-  documentation.
+  (https://burner.m5stack.com/KJ5AVE), en premier dans le README et la
+  documentation. M5Burner efface toute la mémoire : il ne sert qu'à la
+  première installation ; chaque mise à jour passe par le Wi-Fi et garde les
+  réglages.
 - Documentation : chaque commande existe pour **Windows (PowerShell), macOS
   et Linux**, avec un sélecteur sur le site (retenu) et trois blocs
   repliables sur GitHub.

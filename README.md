@@ -35,11 +35,11 @@ a 5-inch touch screen: no phone, no Internet, no app.
 | | |
 |:---:|---|
 | **1** | **Prepare the Unit C6L** with its [web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), set it to **Grove** mode, plug it into the Tab5's Grove port. |
-| **2** | **Install CORE5 in one click** with [M5Burner](https://burner.m5stack.com/HUH22Z) (Windows, macOS, Linux): plug the Tab5 in by USB, open CORE5, touch **Burn**. |
-| **3** | **That's it!** Later versions install from the Tab5 itself, over Wi-Fi: Options › Update › **INSTALL**. |
+| **2** | **Install CORE5 in one click** with [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux): plug the Tab5 in by USB, open CORE5, touch **Burn**. |
+| **3** | **That's it!** Every update then comes **over Wi-Fi**, from the Tab5 itself: Options › Update › **INSTALL**. Your settings stay. M5Burner is for the first install only: it erases the whole memory. |
 
 <p align="center">
-  <a href="https://burner.m5stack.com/HUH22Z"><img src="docs/readme/button-burner-en.svg" alt="Install CORE5 with M5Burner" width="440"></a>
+  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-en.svg" alt="Install CORE5 with M5Burner" width="440"></a>
   <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-en.svg" alt="Download CORE5" width="440"></a>
 </p>
 
