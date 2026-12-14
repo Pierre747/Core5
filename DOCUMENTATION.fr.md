@@ -331,6 +331,24 @@ esptool --chip esp32p4 -p /dev/ttyACM0 write-flash 0 tab5-usine.bin
 </details>
 <!-- /os -->
 
+### Démarrage sécurisé
+
+Depuis la 0.9.31, un démarrage qui ne finit pas se répare seul, sans sortir
+la microSD :
+
+- un démarrage qui n'avance plus pendant 20 s redémarre tout seul ;
+- après **deux** démarrages ratés de suite, les réglages du dernier
+  démarrage réussi reviennent (ceux qui ont échoué restent dans
+  `core5/config/prefs.bad.txt`), et le bandeau **Démarrage sécurisé** le
+  dit ;
+- après **quatre**, la Tab5 revient au programme précédent (la version
+  d'avant la dernière mise à jour), une seule fois.
+
+Un démarrage est réussi 30 s après l'écran « prêt », ou dès qu'on touche
+REDÉMARRER dans les Options. Éteindre la Tab5 deux fois de suite avant ces
+30 s compte aussi comme deux démarrages ratés : les réglages du dernier
+démarrage réussi reviennent alors, sans dommage.
+
 ## Premier démarrage
 
 ![Écran de démarrage](docs/images/fr/boot-screen.png)

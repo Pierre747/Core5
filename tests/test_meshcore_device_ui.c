@@ -1662,6 +1662,14 @@ static void test_update(void)
     run(1200);
     CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio && strstr(ns.text, "303a:1001") != NULL);
     meshcore_notify_hide(notify);
+    /* 0.9.31: a note from the system (safe start): shown, a tap only closes it. */
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    meshcore_notify_show_system(notify, "Démarrage sécurisé", "réglages remis");
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && strcmp(ns.title, "Démarrage sécurisé") == 0);
+    meshcore_notify_show_update(notify, "v99.0.3", false); /* does not replace it */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && strcmp(ns.title, "Démarrage sécurisé") == 0);
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible && lv_tabview_get_tab_active(nav) == MESHCORE_TAB_HOME);
     meshcore_radio_link_publish(NULL);
     run(1200);
     p.dnd = false;

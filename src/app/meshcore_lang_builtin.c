@@ -774,6 +774,9 @@ static const char *const fr_lines[] = {
     "msgid \"CORE5 %s • LVGL %d.%d • free memory %lu KiB • up for %lu h %02lu min\"",
     "msgstr \"CORE5 %s • LVGL %d.%d • mémoire libre %lu Kio • en marche depuis %lu h %02lu min\"",
     "",
+    "msgid \"CORE5 did not finish starting twice in a row: the settings of the last good start are back (the others are kept in core5/config/prefs.bad.txt).\"",
+    "msgstr \"CORE5 n’a pas fini de démarrer deux fois de suite : les réglages du dernier démarrage réussi sont remis (les autres sont gardés dans core5/config/prefs.bad.txt).\"",
+    "",
     "msgid \"CORE5 map (BIN)\"",
     "msgstr \"Carte CORE5 (BIN)\"",
     "",
@@ -2351,6 +2354,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"SYSTEM\"",
     "msgstr \"SYSTÈME\"",
+    "",
+    "msgid \"Safe start\"",
+    "msgstr \"Démarrage sécurisé\"",
     "",
     "msgid \"Satellites connected: %u\"",
     "msgstr \"Satellites connectés : %u\"",
@@ -4138,6 +4144,9 @@ static const char *const es_lines[] = {
     "msgid \"CORE5 %s • LVGL %d.%d • free memory %lu KiB • up for %lu h %02lu min\"",
     "msgstr \"CORE5 %s • LVGL %d.%d • memoria libre %lu KiB • en marcha desde hace %lu h %02lu min\"",
     "",
+    "msgid \"CORE5 did not finish starting twice in a row: the settings of the last good start are back (the others are kept in core5/config/prefs.bad.txt).\"",
+    "msgstr \"CORE5 no terminó de arrancar dos veces seguidas: se han repuesto los ajustes del último arranque correcto (los otros se guardan en core5/config/prefs.bad.txt).\"",
+    "",
     "msgid \"CORE5 map (BIN)\"",
     "msgstr \"Mapa CORE5 (BIN)\"",
     "",
@@ -5716,6 +5725,9 @@ static const char *const es_lines[] = {
     "msgid \"SYSTEM\"",
     "msgstr \"SISTEMA\"",
     "",
+    "msgid \"Safe start\"",
+    "msgstr \"Arranque seguro\"",
+    "",
     "msgid \"Satellites connected: %u\"",
     "msgstr \"Satélites conectados: %u\"",
     "",
@@ -6740,8 +6752,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 97973U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 96983U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 98355U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 97352U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

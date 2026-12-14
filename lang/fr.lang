@@ -764,6 +764,9 @@ msgstr "CORE5 %s est à jour : c’est la dernière version publiée%s.%s"
 msgid "CORE5 %s • LVGL %d.%d • free memory %lu KiB • up for %lu h %02lu min"
 msgstr "CORE5 %s • LVGL %d.%d • mémoire libre %lu Kio • en marche depuis %lu h %02lu min"
 
+msgid "CORE5 did not finish starting twice in a row: the settings of the last good start are back (the others are kept in core5/config/prefs.bad.txt)."
+msgstr "CORE5 n’a pas fini de démarrer deux fois de suite : les réglages du dernier démarrage réussi sont remis (les autres sont gardés dans core5/config/prefs.bad.txt)."
+
 msgid "CORE5 map (BIN)"
 msgstr "Carte CORE5 (BIN)"
 
@@ -2341,6 +2344,9 @@ msgstr "DIMANCHE"
 
 msgid "SYSTEM"
 msgstr "SYSTÈME"
+
+msgid "Safe start"
+msgstr "Démarrage sécurisé"
 
 msgid "Satellites connected: %u"
 msgstr "Satellites connectés : %u"

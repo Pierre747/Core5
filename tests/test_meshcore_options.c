@@ -10,6 +10,7 @@
 #include "app/meshcore_model.h"
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_radio_link.h"
+#include "app/meshcore_boot_guard.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include <stdio.h>
@@ -452,6 +453,17 @@ static void test_radio_link(void)
         meshcore_grove_watch_feed(&w, junk, sizeof(junk), t + 100);
     }
     CHECK(t == 200000000U && !meshcore_grove_watch_present(&w, t + 100));
+    /* 0.9.31: starts that do not finish. */
+    CHECK(meshcore_boot_guard_decide(0, true, false) == MESHCORE_BOOT_GUARD_NOTHING);
+    CHECK(meshcore_boot_guard_decide(1, true, false) == MESHCORE_BOOT_GUARD_NOTHING);
+    CHECK(meshcore_boot_guard_decide(2, true, false) == MESHCORE_BOOT_GUARD_RESTORE_SETTINGS);
+    CHECK(meshcore_boot_guard_decide(2, false, true) == MESHCORE_BOOT_GUARD_RESTORE_SETTINGS);
+    CHECK(meshcore_boot_guard_decide(3, true, false) == MESHCORE_BOOT_GUARD_NOTHING); /* the settings get a try */
+    CHECK(meshcore_boot_guard_decide(4, true, false) == MESHCORE_BOOT_GUARD_PREVIOUS_VERSION);
+    CHECK(meshcore_boot_guard_decide(7, true, false) == MESHCORE_BOOT_GUARD_PREVIOUS_VERSION);
+    CHECK(meshcore_boot_guard_decide(4, false, false) == MESHCORE_BOOT_GUARD_NOTHING); /* no program there */
+    CHECK(meshcore_boot_guard_decide(4, true, true) == MESHCORE_BOOT_GUARD_NOTHING);   /* once only */
+    CHECK(meshcore_boot_guard_decide(9, true, true) == MESHCORE_BOOT_GUARD_NOTHING);
     /* 0.9.31: what is wrong with the device on the USB-A port. */
     CHECK(meshcore_radio_link_usb_problem(NULL) == MESHCORE_USB_FINE);
     meshcore_usb_seen_t u = {0};

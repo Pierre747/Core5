@@ -23,11 +23,19 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   Bluetooth, répéteur…).
 - **AUTOMATIQUE revient au port Grove** quand la carte USB ne peut pas
   marcher, au lieu de rester sans radio.
+- **Démarrage sécurisé.** Un démarrage qui ne finit pas n'oblige plus à
+  sortir la microSD (14/12 : le texte grand bloquait la 0.9.29 sur l'écran
+  de démarrage, à chaque démarrage). Un démarrage qui n'avance plus pendant
+  20 s redémarre tout seul ; après deux démarrages ratés de suite, les
+  réglages du dernier démarrage réussi reviennent (les autres sont gardés
+  dans core5/config/prefs.bad.txt) et un bandeau le dit ; après quatre, la
+  Tab5 revient au programme précédent, une fois. Un démarrage est réussi
+  30 s après « prêt », ou quand on touche REDÉMARRER dans les Options.
 
 ### Mineur
 - README : « Unit C6L uniquement » devient « Unit C6L sur le port Grove ;
   compagnons USB en essai », avec les cartes qui devraient marcher.
-- Packs de langue : 1117 textes (français et espagnol, aussi intégrés).
+- Packs de langue : 1119 textes (français et espagnol, aussi intégrés).
 
 ## 0.9.30 — 14/12/2026
 

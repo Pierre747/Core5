@@ -54,6 +54,9 @@ void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb);
  * port that cannot work (meshcore_usb_problem_t); shown and tapped as the
  * two-radios warning (Options > Radio LoRa). */
 void meshcore_notify_show_hardware(lv_obj_t *notify, int problem, const char *ids);
+/* 0.9.31: a note from the system (the safe start): shown as the warnings,
+ * a tap only closes it. */
+void meshcore_notify_show_system(lv_obj_t *notify, const char *title, const char *text);
 
 typedef struct {
     bool visible;

@@ -13,7 +13,7 @@ if("$ENV{IDF_COMPONENT_MANAGER}" STREQUAL "0")
 endif()
 
 idf_component_register(
-    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_mesh.c tab5_power.c tab5_wifi.c tab5_secrets.c tab5_lv_mem.c tab5_romlog.c tab5_ota.c tab5_camera.c tab5_audio.c tab5_usb_radio.c
+    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_mesh.c tab5_power.c tab5_wifi.c tab5_secrets.c tab5_lv_mem.c tab5_romlog.c tab5_ota.c tab5_camera.c tab5_audio.c tab5_usb_radio.c tab5_boot_guard.c
          ${core5_app} ${core5_ui}
          # Network of the Tab5 (Wi-Fi backend, HTTPS transport); the encrypted
          # key store (meshcore_keys_nvs.c) waits for the eFuse decision.

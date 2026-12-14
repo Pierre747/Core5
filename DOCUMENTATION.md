@@ -316,6 +316,23 @@ esptool --chip esp32p4 -p /dev/ttyACM0 write-flash 0 tab5-factory.bin
 </details>
 <!-- /os -->
 
+### Safe start
+
+Since 0.9.31 a start that does not finish mends itself, without pulling
+the microSD out:
+
+- a start that stops moving for 20 s restarts by itself;
+- after **two** starts in a row that did not finish, the settings of the
+  last good start come back (the ones that failed stay in
+  `core5/config/prefs.bad.txt`), and the **Safe start** banner says so;
+- after **four**, the Tab5 goes back to the previous program (the version
+  before the last update), once.
+
+A start is good 30 s after the "ready" screen, or as soon as RESTART is
+touched in the Options. Switching the Tab5 off twice in a row before those
+30 s also counts as two starts that did not finish: the settings of the
+last good start then come back, no harm done.
+
 ## First start
 
 ![Start-up screen](docs/images/en/boot-screen.png)

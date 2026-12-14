@@ -22,11 +22,19 @@ detailed technical notes (in French) are in
   answer as a MeshCore companion (Bluetooth or repeater firmware…).
 - **AUTOMATIC goes back to the Grove port** when the USB board cannot work,
   instead of staying without a radio.
+- **Safe start.** A start that does not finish no longer needs the microSD
+  pulled out (14/12: the large text stopped 0.9.29 at the start-up screen,
+  at every start). A start that draws nothing for 20 s restarts by itself;
+  after two starts in a row that did not finish, the settings of the last
+  good start come back (the others are kept in core5/config/prefs.bad.txt)
+  and a banner says so; after four, the Tab5 goes back to the previous
+  program, once. A start is good 30 s after "ready", or when RESTART is
+  touched in the Options.
 
 ### Minor
 - README: "Unit C6L only" becomes "Unit C6L on the Grove port; USB
   companions on trial", with the boards that should work.
-- Language packs: 1117 texts (French and Spanish, built in as well).
+- Language packs: 1119 texts (French and Spanish, built in as well).
 
 ## 0.9.30 — 2026-12-14
 

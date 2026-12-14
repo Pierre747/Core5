@@ -32,6 +32,9 @@
 #include "app/meshcore_storage.h"
 #include "app/meshcore_version.h"
 #include "ui/meshcore_boot_screen.h"
+#include "ui/meshcore_notify.h"
+#include "app/meshcore_boot_guard.h"
+#include "tab5_boot_guard.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_gps_link.h"
@@ -281,6 +284,7 @@ static void restart_now(void)
      * pack, 24 s after the start of 0.9.26) counted as a failure, and the
      * bootloader went back to the previous version. */
     tab5_ota_confirm();
+    tab5_boot_guard_good(); /* driven as far as RESTART: the start went well */
     if (history_model != NULL) {
         unsigned int written = history.written;
         if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
@@ -343,6 +347,7 @@ static lv_obj_t *boot;
 
 static void boot_step(int step, meshcore_boot_state_t state, const char *detail)
 {
+    tab5_boot_guard_beat();
     if (boot != NULL && meshcore_boot_screen_set(boot, step, state, detail))
         lv_refr_now(NULL);
 }
@@ -357,6 +362,21 @@ static void keep_new_program(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
     tab5_ota_confirm();
+}
+/* 0.9.31: 30 s after "ready", this start went well. */
+static void start_went_well(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    tab5_boot_guard_good();
+}
+static lv_obj_t *guard_notify; /* the navigation's banner */
+static void tell_restored(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    if (guard_notify != NULL)
+        meshcore_notify_show_system(guard_notify, _("Safe start"),
+                                    _("CORE5 did not finish starting twice in a row: the settings of the last good "
+                                      "start are back (the others are kept in core5/config/prefs.bad.txt)."));
 }
 static void boot_done(lv_timer_t *timer)
 {
@@ -525,6 +545,10 @@ void app_main(void)
     /* No card (0.9.11): the settings go to the flash's own store. */
     store_internal = !card && tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK;
     store_root = card ? SD_MOUNT : store_internal ? FLASH_MOUNT : NULL;
+    /* 0.9.31: two starts in a row that did not finish put back the settings
+     * of the last good start; four, the previous program. Before anything
+     * reads the settings. */
+    tab5_boot_guard_begin(store_root);
 
     lv_init();
     lv_tick_set_cb(uptime_ms);
@@ -683,6 +707,12 @@ void app_main(void)
     tab5_board_backlight(meshcore_device_prefs()->backlight);
     ESP_LOGI(TAG, "ready: %s, microSD %s%s", tab5_board_screen_name(), card ? "mounted" : "absent",
              store_internal ? ", settings in the internal storage" : "");
+    if (lv_timer_create(start_went_well, MESHCORE_BOOT_GUARD_GOOD_MS, NULL) == NULL)
+        tab5_boot_guard_good();
+    if (tab5_boot_guard_restored()) {
+        guard_notify = meshcore_navigation_get_notify(navigation);
+        (void)lv_timer_create(tell_restored, 2500, NULL); /* once the start-up screen is gone */
+    }
     if (tab5_ota_on_trial()) {
         ESP_LOGI(TAG, "first start of this program after an update: kept in 30 s if all goes well");
         if (lv_timer_create(keep_new_program, 30000, NULL) == NULL)
@@ -702,6 +732,7 @@ void app_main(void)
     bool card_gone = false;
     for (;;) {
         uint32_t t0 = uptime_ms();
+        tab5_boot_guard_beat();
         /* microSD pulled out or put back (0.9.12): checked once a second with
          * a card in, every 5 s while the slot is empty. */
         if (t0 - card_check_at >= (card_gone ? 5000U : 1000U)) {

@@ -20,6 +20,7 @@ typedef struct {
     bool contact;          /* the banner shows a new contact */
     bool update;           /* the banner shows a new version */
     bool radio;            /* the banner warns of two radios (0.9.28) */
+    bool system;           /* a note from the system: a tap only closes it (0.9.31) */
     uint8_t node[MESHCORE_MODEL_KEY_PREFIX];
 } notify_t;
 
@@ -35,6 +36,7 @@ static void hide(notify_t *n)
     n->contact = false;
     n->update = false;
     n->radio = false;
+    n->system = false;
     lv_obj_set_hidden(n->banner, true);
 }
 
@@ -49,11 +51,13 @@ static void clicked(lv_event_t *e)
 {
     notify_t *n = lv_event_get_user_data(e);
     size_t conversation = n->conversation;
-    bool contact = n->contact, update = n->update, radio = n->radio;
+    bool contact = n->contact, update = n->update, radio = n->radio, system = n->system;
     uint8_t node[MESHCORE_MODEL_KEY_PREFIX];
     memcpy(node, n->node, sizeof(node));
     hide(n);
-    if (radio) {
+    if (system) {
+        /* a note: read, closed */
+    } else if (radio) {
         if (n->ops.open_radio != NULL)
             n->ops.open_radio(n->ops.user);
     } else if (update) {
@@ -225,6 +229,7 @@ static void new_contact(notify_t *n)
     n->contact = true;
     n->update = false;
     n->radio = false;
+    n->system = false;
     n->count = 0;
     memcpy(n->node, node->key, sizeof(n->node));
     show(n);
@@ -304,6 +309,7 @@ void meshcore_notify_update(lv_obj_t *notify)
     n->contact = false;
     n->update = false;
     n->radio = false;
+    n->system = false;
     show(n);
     meshcore_device_play(MESHCORE_SOUND_MESSAGE, false); /* 0.9.0: one chime per banner update */
 }
@@ -321,6 +327,7 @@ bool meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool bet
     n->contact = false;
     n->update = true;
     n->radio = false;
+    n->system = false;
     n->count = 0;
     show(n);
     meshcore_device_play(MESHCORE_SOUND_UPDATE, false);
@@ -342,6 +349,7 @@ void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb)
     n->contact = false;
     n->update = false;
     n->radio = true;
+    n->system = false;
     n->count = 0;
     show(n);
     meshcore_device_play(MESHCORE_SOUND_CONTACT, false); /* silent in Ne pas déranger */
@@ -359,9 +367,26 @@ void meshcore_notify_show_hardware(lv_obj_t *notify, int problem, const char *id
     n->contact = false;
     n->update = false;
     n->radio = true;
+    n->system = false;
     n->count = 0;
     show(n);
     meshcore_device_play(MESHCORE_SOUND_CONTACT, false); /* silent in Ne pas déranger */
+}
+
+void meshcore_notify_show_system(lv_obj_t *notify, const char *title, const char *text)
+{
+    notify_t *n = state(notify);
+    if (n == NULL || title == NULL || text == NULL)
+        return;
+    lv_label_set_text(n->title, title);
+    lv_label_set_text(n->text, text);
+    n->contact = false;
+    n->update = false;
+    n->radio = true; /* the warnings' priority and time on screen */
+    n->system = true;
+    n->count = 0;
+    show(n);
+    meshcore_device_play(MESHCORE_SOUND_CONTACT, false);
 }
 
 bool meshcore_notify_snapshot(lv_obj_t *notify, meshcore_notify_snapshot_t *out)
