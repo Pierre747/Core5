@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.26
+@version 0.9.28
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -2555,6 +2555,9 @@ msgstr "Tamaño del texto"
 msgid "That is already the name of this node."
 msgstr "Ese ya es el nombre de este nodo."
 
+msgid "The %s on the USB-A port is used; the radio on the Grove port stays on but is no longer followed. Unplug it."
+msgstr "Se usa la %s del puerto USB-A; la radio del puerto Grove sigue encendida pero ya no se sigue. Desconéctala."
+
 msgid "The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."
 msgstr "El paquete %s es anterior a CORE5 %s: los textos más recientes siguen en inglés. ACTUALIZAR descarga el paquete actual."
 
@@ -2717,6 +2720,12 @@ msgstr "Reintentando el Wi-Fi (ESP32-C6)…"
 msgid "Turn on the Wi-Fi to see the networks."
 msgstr "Activa el Wi-Fi para ver las redes."
 
+msgid "Two radios plugged in"
+msgstr "Dos radios conectadas"
+
+msgid "Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
+msgstr "Dos radios conectadas: se usa %s por USB; la radio del puerto Grove sigue encendida pero ya no se sigue (sus mensajes no aparecen aquí). Desconéctala."
+
 msgid "UNAVAILABLE"
 msgstr "NO DISPONIBLE"
 
@@ -2743,6 +2752,9 @@ msgstr "Dispositivo USB encontrado: esperando su respuesta. Necesita el firmware
 
 msgid "USB only: plug a MeshCore companion (USB firmware) into the USB-A port."
 msgstr "Solo USB: conecta un compañero MeshCore (firmware USB) al puerto USB-A."
+
+msgid "USB radio"
+msgstr "radio USB"
 
 msgid "UTC (universal time)"
 msgstr "UTC (tiempo universal)"
@@ -3205,6 +3217,9 @@ msgstr "detenido: clave rechazada"
 
 msgid "stopped: microSD full"
 msgstr "detenido: microSD llena"
+
+msgid "the USB radio"
+msgstr "la radio USB"
 
 msgid "the microSD and the cache are enough offline."
 msgstr "la microSD y la caché bastan sin conexión."

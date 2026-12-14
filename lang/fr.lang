@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.26
+@version 0.9.28
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -2555,6 +2555,9 @@ msgstr "Taille du texte"
 msgid "That is already the name of this node."
 msgstr "C’est déjà le nom de ce nœud."
 
+msgid "The %s on the USB-A port is used; the radio on the Grove port stays on but is no longer followed. Unplug it."
+msgstr "La %s du port USB-A est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie. Débranche-la."
+
 msgid "The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."
 msgstr "Le pack %s est plus ancien que CORE5 %s : les textes les plus récents restent en anglais. METTRE À JOUR récupère le pack actuel."
 
@@ -2717,6 +2720,12 @@ msgstr "Nouvel essai du Wi-Fi (ESP32-C6)…"
 msgid "Turn on the Wi-Fi to see the networks."
 msgstr "Active le Wi-Fi pour voir les réseaux."
 
+msgid "Two radios plugged in"
+msgstr "Deux radios branchées"
+
+msgid "Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
+msgstr "Deux radios branchées : %s, par USB, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie (ses messages ne s’affichent pas ici). Débranche-la."
+
 msgid "UNAVAILABLE"
 msgstr "INDISPONIBLE"
 
@@ -2743,6 +2752,9 @@ msgstr "Appareil USB trouvé : en attente de sa réponse. Il lui faut le firmwar
 
 msgid "USB only: plug a MeshCore companion (USB firmware) into the USB-A port."
 msgstr "USB seulement : branche un compagnon MeshCore (firmware USB) sur le port USB-A."
+
+msgid "USB radio"
+msgstr "radio USB"
 
 msgid "UTC (universal time)"
 msgstr "UTC (temps universel)"
@@ -3205,6 +3217,9 @@ msgstr "arrêté : clé refusée"
 
 msgid "stopped: microSD full"
 msgstr "arrêté : microSD pleine"
+
+msgid "the USB radio"
+msgstr "la radio USB"
 
 msgid "the microSD and the cache are enough offline."
 msgstr "la microSD et le cache suffisent hors ligne."

@@ -4,7 +4,7 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.27**; what changed
+and building from source. This page describes **CORE5 0.9.28**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
@@ -71,13 +71,23 @@ promised yet.
    or Opera, pick the board (for the T096: *Heltec Mesh Node T096*) and the
    **USB Serial Companion** firmware (*companion radio USB*), then flash it.
    The Bluetooth companion does not answer over USB.
-2. Plug the board into the Tab5's USB-A port (the Tab5 powers it).
+2. Plug the board into the Tab5's **USB-A** port with a **USB-A to USB-C**
+   data cable (the Tab5 powers it). The Tab5's USB-C port stays free for the
+   computer and `core5_log.py`; a board plugged in there gets no power.
 3. Options › **LoRa radio** › **Radio module** › Connection: **AUTOMATIC**
    (USB when a companion is plugged in there, else the Grove port), **GROVE**
    or **USB**. The line below says which radio answers, and where.
 
 If nothing answers, [send a report](#report-a-problem): the serial log says
 what the USB port saw (`usb-radio: …`).
+
+**Two radios at once.** In AUTOMATIC, a radio on the USB-A port wins and
+the Grove port is no longer followed. Nothing is damaged, but the radio
+left on the Grove port stays on with its own MeshCore identity: its
+messages no longer show. Since 0.9.28 the Tab5 asks it every 10 s whether
+it is still there (nothing goes on the air) and shows **Two radios plugged
+in … Unplug it** as a banner and in Options › LoRa radio › Radio module,
+until it is unplugged.
 
 ## Install and update
 
@@ -184,7 +194,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.27   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-0.9.28   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -199,7 +209,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.27        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.28        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -208,7 +218,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.27        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.28        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```

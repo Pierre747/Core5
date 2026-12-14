@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.27** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.28** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
@@ -75,13 +75,24 @@ peuvent marcher, rien n'est encore promis.
    Edge ou Opera, choisis la carte (pour la T096 : *Heltec Mesh Node T096*)
    et le firmware **USB Serial Companion** (*companion radio USB*), puis
    flashe. Le compagnon Bluetooth ne répond pas par l'USB.
-2. Branche la carte sur le port USB-A de la Tab5 (la Tab5 l'alimente).
+2. Branche la carte sur le port **USB-A** de la Tab5 avec un câble de
+   données **USB-A vers USB-C** (la Tab5 l'alimente). Le port USB-C de la
+   Tab5 reste libre pour l'ordinateur et `core5_log.py` ; une carte branchée
+   là n'est pas alimentée.
 3. Options › **Radio LoRa** › **Module radio** › Connexion : **AUTOMATIQUE**
    (l'USB si un compagnon y est branché, sinon le port Grove), **GROVE** ou
    **USB**. La ligne en dessous dit quelle radio répond, et par où.
 
 Si rien ne répond, [envoie un signalement](#signaler-un-problème) : le
 journal série dit ce que le port USB a vu (`usb-radio: …`).
+
+**Deux radios à la fois.** En AUTOMATIQUE, une radio sur le port USB-A
+passe devant et le port Grove n'est plus suivi. Rien ne s'abîme, mais la
+radio restée sur le Grove reste allumée avec sa propre identité MeshCore :
+ses messages ne s'affichent plus. Depuis la 0.9.28, la Tab5 lui demande
+toutes les 10 s si elle est encore là (rien ne part sur les ondes) et
+affiche **Deux radios branchées … Débranche-la** en bandeau et dans
+Options › Radio LoRa › Module radio, jusqu'à ce qu'elle soit débranchée.
 
 ## Installer et mettre à jour
 
@@ -193,7 +204,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.27   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.28   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -208,7 +219,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.27        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.28        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -217,7 +228,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.27        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.28        # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```

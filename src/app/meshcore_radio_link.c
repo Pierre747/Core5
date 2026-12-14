@@ -45,3 +45,60 @@ void meshcore_radio_link_publish(const meshcore_radio_link_status_t *status)
 }
 
 const meshcore_radio_link_status_t *meshcore_radio_link_status(void) { return &current; }
+
+void meshcore_grove_watch_start(meshcore_grove_watch_t *w, uint32_t now, bool heard_now)
+{
+    if (w == NULL)
+        return;
+    memset(w, 0, sizeof(*w));
+    w->on = true;
+    w->heard = heard_now;
+    w->heard_at = now;
+    w->asked_at = now; /* the first question waits one period */
+}
+
+void meshcore_grove_watch_stop(meshcore_grove_watch_t *w)
+{
+    if (w != NULL)
+        memset(w, 0, sizeof(*w));
+}
+
+size_t meshcore_grove_watch_poll(meshcore_grove_watch_t *w, uint32_t now, uint8_t *out, size_t size)
+{
+    if (w == NULL || !w->on || out == NULL || size < 4 || (uint32_t)(now - w->asked_at) < MESHCORE_GROVE_WATCH_EVERY_MS)
+        return 0;
+    w->asked_at = now;
+    w->asked = true;
+    out[0] = '<'; /* host to radio, length 1, CMD_GET_DEVICE_TIME */
+    out[1] = 1;
+    out[2] = 0;
+    out[3] = 5;
+    return 4;
+}
+
+void meshcore_grove_watch_feed(meshcore_grove_watch_t *w, const uint8_t *data, size_t length, uint32_t now)
+{
+    if (w == NULL || !w->on || data == NULL)
+        return;
+    for (size_t i = 0; i < length; ++i) {
+        uint8_t b = data[i];
+        if (w->state == 1) {
+            w->length_low = b;
+            w->state = 2;
+        } else if (w->state == 2) {
+            unsigned int n = (unsigned int)w->length_low | ((unsigned int)b << 8);
+            if (n >= 1 && n <= 300) { /* a companion frame: the radio is there */
+                w->heard = true;
+                w->heard_at = now;
+            }
+            w->state = 0;
+        } else if (b == '>') {
+            w->state = 1;
+        }
+    }
+}
+
+bool meshcore_grove_watch_present(const meshcore_grove_watch_t *w, uint32_t now)
+{
+    return w != NULL && w->on && w->heard && (uint32_t)(now - w->heard_at) < MESHCORE_GROVE_WATCH_GONE_MS;
+}

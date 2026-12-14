@@ -29,6 +29,8 @@ static bool clock_request;        /* send the time to the radio at the next tick
 static uint32_t busy_us;          /* time spent in tick(), for the perf line */
 static meshcore_radio_port_t port = MESHCORE_RADIO_PORT_GROVE; /* where the companion protocol runs (0.9.26) */
 static bool port_ready_logged;
+static meshcore_grove_watch_t grove_watch; /* 0.9.28: a radio left on the Grove port while USB is used */
+static bool grove_warned;
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -63,6 +65,12 @@ static void choose_port(uint32_t now)
     meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb);
     if (want != port) {
         ESP_LOGI(TAG, "radio link: %s (was the %s)", port_name(want), port_name(port));
+        bool grove_was_ready = port == MESHCORE_RADIO_PORT_GROVE &&
+                               meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY;
+        if (want == MESHCORE_RADIO_PORT_USB)
+            meshcore_grove_watch_start(&grove_watch, now, grove_was_ready);
+        else
+            meshcore_grove_watch_stop(&grove_watch);
         port = want;
         port_ready_logged = false;
         uart_flush_input(MESH_UART);
@@ -70,7 +78,16 @@ static void choose_port(uint32_t now)
         meshcore_companion_start(&companion, now);
     }
     bool ready = meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY;
-    meshcore_radio_link_status_t st = {.available = true, .port = port, .usb_present = usb, .ready = ready};
+    bool grove_also = port == MESHCORE_RADIO_PORT_USB && meshcore_grove_watch_present(&grove_watch, now);
+    if (grove_also != grove_warned) {
+        if (grove_also)
+            ESP_LOGW(TAG, "two radios: the USB one is used, the one on the Grove port still answers (unplug it)");
+        else
+            ESP_LOGI(TAG, "Grove port: no radio answers any more");
+        grove_warned = grove_also;
+    }
+    meshcore_radio_link_status_t st = {.available = true, .port = port, .usb_present = usb, .ready = ready,
+                                       .grove_also = grove_also};
     if (ready) {
         const meshcore_companion_info_t *info = meshcore_companion_info(&companion);
         snprintf(st.device, sizeof(st.device), "%s", info->manufacturer[0] ? info->manufacturer : "MeshCore");
@@ -133,8 +150,19 @@ static void tick_body(void)
             break;
         meshcore_companion_feed(&companion, chunk, (size_t)got, now);
     }
-    if (port != MESHCORE_RADIO_PORT_GROVE)
+    if (port == MESHCORE_RADIO_PORT_USB) {
+        /* 0.9.28: a radio left on the Grove port: asked every 10 s, its
+         * answers only tell that it is there. */
+        uint8_t ask[4];
+        size_t n = meshcore_grove_watch_poll(&grove_watch, now, ask, sizeof(ask));
+        if (n > 0)
+            uart_write_bytes(MESH_UART, ask, n);
+        int got;
+        while ((got = uart_read_bytes(MESH_UART, chunk, sizeof(chunk), 0)) > 0)
+            meshcore_grove_watch_feed(&grove_watch, chunk, (size_t)got, now);
+    } else if (port != MESHCORE_RADIO_PORT_GROVE) {
         uart_flush_input(MESH_UART); /* a C6L still plugged in: its bytes are not for this link */
+    }
     meshcore_companion_tick(&companion, now);
     if (port != MESHCORE_RADIO_PORT_GROVE) /* the Grove wiring is not guessed from another port's silence */
         silent_seen = meshcore_companion_silent_starts(&companion);

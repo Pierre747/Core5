@@ -815,6 +815,12 @@ static void test_mesh(void)
         meshcore_radio_link_publish(&st);
         meshcore_settings_update(settings);
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strcmp(m.link_status, "Connecté par USB : Heltec T096.") == 0);
+        st.grove_also = true; /* 0.9.28: the C6L left on the Grove port */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strstr(m.link_status, "Deux radios branchées : Heltec T096, par USB, est utilisée") == m.link_status);
+        st.grove_also = false;
         st.port = MESHCORE_RADIO_PORT_GROVE;
         snprintf(st.device, sizeof(st.device), "M5Stack Unit C6L");
         meshcore_radio_link_publish(&st);
@@ -1536,6 +1542,44 @@ static void test_update(void)
     flip(u.auto_check);
     CHECK(!meshcore_device_prefs()->update_check);
     meshcore_map_set_network(false);
+
+    /* 0.9.28: two radios plugged in (USB in use, the Grove one answers):
+     * the warning, even in Ne pas déranger, over a message; a tap opens
+     * Options > Radio LoRa; once per time. */
+    p = *meshcore_device_prefs();
+    p.dnd = true;
+    meshcore_device_set_prefs(&p);
+    meshcore_radio_link_status_t two = {.available = true, .port = MESHCORE_RADIO_PORT_USB, .usb_present = true,
+                                        .ready = true, .grove_also = true};
+    snprintf(two.device, sizeof(two.device), "Heltec T096");
+    meshcore_radio_link_publish(&two);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio && !ns.update && !ns.contact);
+    CHECK(strcmp(ns.title, "Deux radios branchées") == 0 && strstr(ns.text, "La Heltec T096 du port USB-A") != NULL &&
+          strstr(ns.text, "Débranche-la.") != NULL);
+    meshcore_notify_show_update(notify, "v99.0.2", false); /* does not replace it */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.radio);
+    run(MESHCORE_NOTIFY_SHOW_MS + 500); /* still there after a message banner's time */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS && meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
+    run(1200); /* the same occurrence: not again */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    two.grove_also = false; /* unplugged, then plugged again: again */
+    meshcore_radio_link_publish(&two);
+    run(1200);
+    two.grove_also = true;
+    meshcore_radio_link_publish(&two);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio);
+    run(MESHCORE_NOTIFY_WARN_MS + 500);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    meshcore_radio_link_publish(NULL);
+    run(1200);
+    p.dnd = false;
+    meshcore_device_set_prefs(&p);
 }
 
 /* 0.9.8: Ne pas déranger on a schedule, the battery curve, the PIN code. */

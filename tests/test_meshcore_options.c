@@ -412,6 +412,32 @@ static void test_radio_link(void)
     CHECK(meshcore_radio_link_status()->ready && strlen(meshcore_radio_link_status()->device) == sizeof(st.device) - 1);
     meshcore_radio_link_publish(NULL);
     CHECK(!meshcore_radio_link_status()->available && meshcore_radio_link_status()->port == MESHCORE_RADIO_PORT_NONE);
+
+    /* 0.9.28: the Grove watch while the USB radio is used. */
+    meshcore_grove_watch_t w;
+    uint8_t ask[8];
+    meshcore_grove_watch_start(&w, 1000, true); /* the C6L was in use */
+    CHECK(meshcore_grove_watch_present(&w, 1000) && meshcore_grove_watch_poll(&w, 5000, ask, sizeof(ask)) == 0);
+    CHECK(meshcore_grove_watch_poll(&w, 11000, ask, 3) == 0); /* too small */
+    CHECK(meshcore_grove_watch_poll(&w, 11000, ask, sizeof(ask)) == 4 && ask[0] == '<' && ask[1] == 1 && ask[2] == 0 &&
+          ask[3] == 5 && meshcore_grove_watch_poll(&w, 12000, ask, sizeof(ask)) == 0);
+    const uint8_t noise[] = {0x00, 0xFF, '>', 0x00, 0x00, '>', 0x2C, 0x01, 'x'}; /* length 0, then 300 */
+    meshcore_grove_watch_feed(&w, noise, 3, 20000); /* a frame cut in two reads */
+    meshcore_grove_watch_feed(&w, noise + 3, 2, 20000);
+    CHECK(meshcore_grove_watch_present(&w, 25999) && !meshcore_grove_watch_present(&w, 26000)); /* length 0: no */
+    meshcore_grove_watch_feed(&w, noise + 5, 4, 30000);
+    CHECK(meshcore_grove_watch_present(&w, 54999) && !meshcore_grove_watch_present(&w, 55000));
+    const uint8_t time_answer[] = {'>', 5, 0, 9, 1, 2, 3, 4};
+    meshcore_grove_watch_feed(&w, time_answer, sizeof(time_answer), 60000);
+    CHECK(meshcore_grove_watch_present(&w, 60000));
+    const uint8_t too_long[] = {'>', 0x2D, 0x01};
+    meshcore_grove_watch_start(&w, 0, false); /* nothing heard yet */
+    meshcore_grove_watch_feed(&w, too_long, sizeof(too_long), 100);
+    CHECK(!meshcore_grove_watch_present(&w, 100));
+    meshcore_grove_watch_stop(&w);
+    meshcore_grove_watch_feed(&w, time_answer, sizeof(time_answer), 200);
+    CHECK(!meshcore_grove_watch_present(&w, 200) && meshcore_grove_watch_poll(&w, 99999, ask, sizeof(ask)) == 0);
+    CHECK(!meshcore_grove_watch_present(NULL, 0));
 }
 
 int main(void)

@@ -445,7 +445,12 @@ static void link_clicked(lv_event_t *e)
 static void link_line(char *line, size_t size)
 {
     const meshcore_radio_link_status_t *st = meshcore_radio_link_status();
-    if (!st->available)
+    if (st->available && st->port == MESHCORE_RADIO_PORT_USB && st->grove_also) /* 0.9.28 */
+        snprintf(line, size,
+                 _("Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer "
+                   "followed (its messages do not show here). Unplug it."),
+                 st->device[0] ? st->device : _("the USB radio"));
+    else if (!st->available)
         snprintf(line, size, "%s", _("On the Tab5: a Unit C6L on the Grove port, or a MeshCore companion with its USB "
                                      "firmware on the USB-A port."));
     else if (st->port == MESHCORE_RADIO_PORT_NONE)

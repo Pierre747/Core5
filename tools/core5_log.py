@@ -121,7 +121,10 @@ def record(port, seconds, do_reset, out):
                 text = ANSI.sub("", raw.decode("utf-8", "replace")).rstrip("\r")
                 lines.append(text)
                 out.write(text + "\n")
-                print(text, flush=True)
+                if not text.startswith("CORE5-FILE"):
+                    print(text, flush=True)
+                elif text.startswith("CORE5-FILE-BEGIN "):
+                    print("  (microSD file arriving: " + text.split(" ", 2)[1] + ")", flush=True)
     except KeyboardInterrupt:
         print("\nStopped.", flush=True)
     finally:
@@ -356,6 +359,21 @@ def main():
     print("\n==== Summary ====")
     print("\n".join(report))
     print(f"\nSaved: {path}\nSend me this file.")
+    # 0.9.27 (14/12): SEND OVER USB touched while this recording ran: the
+    # files came here instead of to --sd. They are kept the same way.
+    sd = SdFiles()
+    for line in lines:
+        sd.feed(line)
+    if sd.files:
+        stamp_sd = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        folder = os.path.join(a.out, f"sd_{stamp_sd}")
+        new, again, broken = save_sd(sd.files, a.out, folder)
+        if new:
+            print(f"\nSEND OVER USB during the recording: {len(new)} new microSD file(s) saved in {folder}")
+        if again:
+            print(f"{len(again)} microSD file(s) already received before, not saved again: " + ", ".join(again))
+        if broken:
+            print(f"{len(broken)} microSD file(s) damaged on the way, send again: " + ", ".join(broken))
 
 
 if __name__ == "__main__":

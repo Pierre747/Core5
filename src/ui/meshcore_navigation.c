@@ -11,6 +11,7 @@
 #include "meshcore_device.h"
 #include "meshcore_motion.h"
 #include "app/meshcore_mesh_auto.h"
+#include "app/meshcore_radio_link.h"
 #include "meshcore_settings.h"
 #include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
@@ -32,6 +33,7 @@ typedef struct {
     lv_timer_t *refresh;       /* pending deferred refresh */
     lv_obj_t *notify;          /* new message banner, on the display's top layer */
     lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
+    bool two_radios;           /* 0.9.28: the two-radios warning was shown for this time */
     meshcore_mesh_auto_t mesh_auto;
 } navigation_t;
 static const char *const names[] = {N_("Home"), N_("Messages"), N_("Contacts"), N_("Map"), N_("Options")};
@@ -220,6 +222,16 @@ static void update_notice(void *context, const char *version, bool beta)
         meshcore_notify_show_update(s->notify, version, beta);
 }
 
+static void notify_radio(void *user) /* 0.9.28 */
+{
+    lv_obj_t *nav = user;
+    navigation_t *s = lv_obj_get_user_data(nav);
+    if (s == NULL || s->settings == NULL)
+        return;
+    meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS);
+    meshcore_settings_open(s->settings, MESHCORE_OPTIONS_RADIO);
+}
+
 static void notify_update(void *user)
 {
     lv_obj_t *nav = user;
@@ -281,6 +293,13 @@ static void mesh_tick(lv_timer_t *t)
     navigation_t *s = lv_obj_get_user_data(lv_timer_get_user_data(t));
     if (s != NULL)
         sync_modes(s);
+    /* 0.9.28: two radios plugged in: the warning, once each time it starts. */
+    const meshcore_radio_link_status_t *link = meshcore_radio_link_status();
+    if (s != NULL && link->grove_also != s->two_radios) {
+        s->two_radios = link->grove_also;
+        if (link->grove_also && s->notify != NULL)
+            meshcore_notify_show_radio(s->notify, link->device);
+    }
     if (s == NULL || s->model == NULL)
         return;
     const meshcore_prefs_t *p = meshcore_device_prefs();
@@ -562,7 +581,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     {
         const meshcore_notify_ops_t ops = {
             .open = notify_open, .reading = notify_reading, .user = nav, .open_node = notify_node,
-            .open_update = notify_update};
+            .open_update = notify_update, .open_radio = notify_radio};
         lv_display_t *display = lv_obj_get_display(nav);
         s->notify = display ? meshcore_notify_create(lv_display_get_layer_top(display), &ops) : NULL;
         if (!s->notify || lv_obj_add_event_cb(s->notify, notify_deleted, LV_EVENT_DELETE, nav) == NULL)

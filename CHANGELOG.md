@@ -11,6 +11,24 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.28 — 2026-12-14
+
+### Major
+- **Two radios plugged in: a warning.** With a radio on the USB-A port in
+  use, the Tab5 asks the Grove port every 10 s whether a radio is still
+  there (nothing goes on the air). If one answers: a banner, also in Ne pas
+  déranger, and a line in Options › LoRa radio › Radio module, until it is
+  unplugged. Nothing is damaged by two radios, but the one left on the Grove
+  port keeps its own identity and its messages no longer show.
+
+### Minor
+- Home radar: with five nodes of unknown position (and other counts), one
+  was rounded just outside the disc and the radar refused to draw (seen
+  with the Heltec T096).
+- `core5_log.py`: SEND OVER USB touched while a recording runs: the microSD
+  files are saved too (they used to stay inside the recording only).
+- Language packs: 5 new texts (French and Spanish, built in as well).
+
 ## 0.9.27 — 2026-12-14
 
 ### Major

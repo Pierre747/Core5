@@ -11,6 +11,27 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.28 — 14/12/2026
+
+### Majeur
+- **Deux radios branchées : une alerte.** Quand une radio du port USB-A est
+  utilisée, la Tab5 demande toutes les 10 s au port Grove si une radio y est
+  encore (rien ne part sur les ondes). Si elle répond : un bandeau, même en
+  Ne pas déranger, et une ligne dans Options › Radio LoRa › Module radio,
+  jusqu'à ce qu'elle soit débranchée. Deux radios n'abîment rien, mais celle
+  restée sur le Grove garde sa propre identité et ses messages ne
+  s'affichent plus.
+
+### Mineur
+- Radar de l'accueil : avec cinq nœuds sans position connue (et d'autres
+  nombres), l'un tombait d'un cheveu hors du disque et le radar refusait de
+  se dessiner (vu avec la Heltec T096).
+- `core5_log.py` : ENVOYER PAR USB touché pendant un enregistrement : les
+  fichiers de la microSD sont aussi rangés (avant, ils restaient seulement
+  dans l'enregistrement).
+- Packs de langue : 5 nouveaux textes (français et espagnol, aussi
+  intégrés).
+
 ## 0.9.27 — 14/12/2026
 
 ### Majeur

@@ -13,6 +13,7 @@
  * used from the LVGL thread only. */
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 typedef enum {
     MESHCORE_RADIO_LINK_AUTO,
@@ -34,6 +35,7 @@ typedef struct {
     meshcore_radio_port_t port; /* the port the companion protocol runs on */
     bool usb_present; /* a USB serial device is plugged into the USB-A port */
     bool ready;       /* the radio answered on that port */
+    bool grove_also;  /* 0.9.28: USB in use and a radio still answers on the Grove port */
     char device[MESHCORE_RADIO_LINK_DEVICE_SIZE]; /* what answered, e.g. "Heltec T096" */
 } meshcore_radio_link_status_t;
 
@@ -42,6 +44,32 @@ const char *meshcore_radio_link_mode_name(meshcore_radio_link_mode_t mode);
 bool meshcore_radio_link_mode_parse(const char *text, meshcore_radio_link_mode_t *out);
 /* The port to use for a mode, with or without a USB device plugged in. */
 meshcore_radio_port_t meshcore_radio_link_choose(meshcore_radio_link_mode_t mode, bool usb_present);
+
+/* 0.9.28: a radio left on the Grove port while the USB one is used. It
+ * stays on (powered by the Tab5), keeps its own MeshCore identity and is
+ * no longer followed. Every MESHCORE_GROVE_WATCH_EVERY_MS the firmware
+ * sends it CMD_GET_DEVICE_TIME (nothing goes on the air) and feeds what
+ * comes back; any companion frame ('>' + a sensible length) counts as an
+ * answer. Pure C, no I/O. */
+#define MESHCORE_GROVE_WATCH_EVERY_MS 10000U
+#define MESHCORE_GROVE_WATCH_GONE_MS 25000U /* two questions unanswered, and a margin */
+
+typedef struct {
+    bool on, heard, asked;
+    uint32_t asked_at, heard_at;
+    uint8_t state;       /* frame parser: 0 idle, 1 '>', 2 length low byte */
+    uint8_t length_low;
+} meshcore_grove_watch_t;
+
+/* Starts watching; heard_now when the radio of the Grove port was just in
+ * use (it is there until it stops answering). */
+void meshcore_grove_watch_start(meshcore_grove_watch_t *w, uint32_t now, bool heard_now);
+void meshcore_grove_watch_stop(meshcore_grove_watch_t *w);
+/* The question to write on the Grove port now ('<' 1 0 5), or 0 when it is
+ * not time. out holds at least 4 bytes. */
+size_t meshcore_grove_watch_poll(meshcore_grove_watch_t *w, uint32_t now, uint8_t *out, size_t size);
+void meshcore_grove_watch_feed(meshcore_grove_watch_t *w, const uint8_t *data, size_t length, uint32_t now);
+bool meshcore_grove_watch_present(const meshcore_grove_watch_t *w, uint32_t now);
 
 /* Set by the firmware, read by the Options. */
 void meshcore_radio_link_publish(const meshcore_radio_link_status_t *status);

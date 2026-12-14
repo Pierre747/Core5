@@ -18,6 +18,7 @@ typedef struct {
     uint32_t contacts_seen; /* new-contact count already announced or seen */
     bool contact;          /* the banner shows a new contact */
     bool update;           /* the banner shows a new version */
+    bool radio;            /* the banner warns of two radios (0.9.28) */
     uint8_t node[MESHCORE_MODEL_KEY_PREFIX];
 } notify_t;
 
@@ -32,6 +33,7 @@ static void hide(notify_t *n)
     n->mixed = false;
     n->contact = false;
     n->update = false;
+    n->radio = false;
     lv_obj_set_hidden(n->banner, true);
 }
 
@@ -46,11 +48,14 @@ static void clicked(lv_event_t *e)
 {
     notify_t *n = lv_event_get_user_data(e);
     size_t conversation = n->conversation;
-    bool contact = n->contact, update = n->update;
+    bool contact = n->contact, update = n->update, radio = n->radio;
     uint8_t node[MESHCORE_MODEL_KEY_PREFIX];
     memcpy(node, n->node, sizeof(node));
     hide(n);
-    if (update) {
+    if (radio) {
+        if (n->ops.open_radio != NULL)
+            n->ops.open_radio(n->ops.user);
+    } else if (update) {
         if (n->ops.open_update != NULL)
             n->ops.open_update(n->ops.user);
     } else if (contact) {
@@ -169,10 +174,12 @@ static void show(notify_t *n)
 {
     lv_obj_set_hidden(n->banner, false);
     lv_obj_move_foreground(n->banner);
-    if (n->hide_timer != NULL)
+    uint32_t period = n->radio ? MESHCORE_NOTIFY_WARN_MS : MESHCORE_NOTIFY_SHOW_MS;
+    if (n->hide_timer != NULL) {
+        lv_timer_set_period(n->hide_timer, period);
         lv_timer_reset(n->hide_timer);
-    else {
-        n->hide_timer = lv_timer_create(hide_due, MESHCORE_NOTIFY_SHOW_MS, n);
+    } else {
+        n->hide_timer = lv_timer_create(hide_due, period, n);
         if (n->hide_timer != NULL)
             lv_timer_set_repeat_count(n->hide_timer, 1);
     }
@@ -206,7 +213,7 @@ static void new_contact(notify_t *n)
      * does not keep (not added) comes back as "new" after each start. */
     if (node == NULL || meshcore_seen_check_and_add(node->key))
         return;
-    if (!p->new_contact_alert || meshcore_device_dnd() || (!lv_obj_is_hidden(n->banner) && !n->contact && !n->update))
+    if (!p->new_contact_alert || meshcore_device_dnd() || ((!lv_obj_is_hidden(n->banner) && !n->contact && !n->update) || n->radio))
         return;
     char title[96], text[96];
     snprintf(title, sizeof(title), _("New contact • %s"), node->name[0] ? node->name : _("unnamed"));
@@ -216,6 +223,7 @@ static void new_contact(notify_t *n)
     lv_label_set_text(n->text, text);
     n->contact = true;
     n->update = false;
+    n->radio = false;
     n->count = 0;
     memcpy(n->node, node->key, sizeof(n->node));
     show(n);
@@ -266,6 +274,8 @@ void meshcore_notify_update(lv_obj_t *notify)
         return; /* the user is reading it */
     if (meshcore_device_dnd())
         return; /* Ne pas déranger: the messages wait in Messages, unread */
+    if (n->radio && !lv_obj_is_hidden(n->banner))
+        return; /* 0.9.28: the two-radios warning stays; the messages wait, unread */
     /* Messages still on a banner shown for the same place add up. */
     bool same = !lv_obj_is_hidden(n->banner) && !n->contact && !n->update;
     unsigned int total = fresh + (same ? n->count : 0);
@@ -292,6 +302,7 @@ void meshcore_notify_update(lv_obj_t *notify)
     n->mixed = !together;
     n->contact = false;
     n->update = false;
+    n->radio = false;
     show(n);
     meshcore_device_play(MESHCORE_SOUND_MESSAGE, false); /* 0.9.0: one chime per banner update */
 }
@@ -300,7 +311,7 @@ void meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool bet
 {
     notify_t *n = state(notify);
     if (n == NULL || version == NULL || meshcore_device_dnd() ||
-        (!lv_obj_is_hidden(n->banner) && !n->contact && !n->update))
+        ((!lv_obj_is_hidden(n->banner) && !n->contact && !n->update) || n->radio))
         return; /* Ne pas déranger, or a message banner on screen */
     char title[96];
     snprintf(title, sizeof(title), _("New version available • CORE5 %s%s"), version, beta ? _(" (beta)") : "");
@@ -308,9 +319,30 @@ void meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool bet
     lv_label_set_text(n->text, _("Touch for details; it is installed over USB with the flash package."));
     n->contact = false;
     n->update = true;
+    n->radio = false;
     n->count = 0;
     show(n);
     meshcore_device_play(MESHCORE_SOUND_UPDATE, false);
+}
+
+void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb)
+{
+    notify_t *n = state(notify);
+    if (n == NULL)
+        return;
+    lv_label_set_text(n->title, _("Two radios plugged in"));
+    char text[320];
+    snprintf(text, sizeof(text),
+             _("The %s on the USB-A port is used; the radio on the Grove port stays on but is no longer followed. "
+               "Unplug it."),
+             usb != NULL && usb[0] != '\0' ? usb : _("USB radio"));
+    lv_label_set_text(n->text, text);
+    n->contact = false;
+    n->update = false;
+    n->radio = true;
+    n->count = 0;
+    show(n);
+    meshcore_device_play(MESHCORE_SOUND_CONTACT, false); /* silent in Ne pas déranger */
 }
 
 bool meshcore_notify_snapshot(lv_obj_t *notify, meshcore_notify_snapshot_t *out)
@@ -322,6 +354,7 @@ bool meshcore_notify_snapshot(lv_obj_t *notify, meshcore_notify_snapshot_t *out)
     out->visible = !lv_obj_is_hidden(n->banner);
     out->contact = n->contact;
     out->update = n->update;
+    out->radio = n->radio;
     out->conversation = n->conversation;
     out->count = n->count;
     snprintf(out->title, sizeof(out->title), "%s", lv_label_get_text(n->title));

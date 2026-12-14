@@ -6,6 +6,7 @@
 #include "meshcore_workspace.h"
 #include "app/meshcore_geo.h"
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -297,8 +298,18 @@ void meshcore_home_plot(const meshcore_model_t *m, const meshcore_map_position_t
             frac = 1.0;
         /* North up, x east, y down; steps of 5/1000 so GPS jitter does not redraw. */
         double rad = angle * 3.14159265358979323846 / 180.0;
-        pl->x = (int16_t)(lrint(sin(rad) * frac * 200.0) * 5L);
-        pl->y = (int16_t)(lrint(-cos(rad) * frac * 200.0) * 5L);
+        long x = lrint(sin(rad) * frac * 200.0), y = lrint(-cos(rad) * frac * 200.0);
+        /* 0.9.28: both rounded up near 45° put an edge node just outside the
+         * disc, and the radar refused the whole plot (14/12 log, 5 nodes of
+         * unknown position on the T096): pulled back inside. */
+        while (x * x + y * y > 200L * 200L) {
+            if (labs(x) >= labs(y))
+                x += x > 0 ? -1 : 1;
+            else
+                y += y > 0 ? -1 : 1;
+        }
+        pl->x = (int16_t)(x * 5L);
+        pl->y = (int16_t)(y * 5L);
     }
     *count = n;
     if (n == 0)
