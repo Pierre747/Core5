@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.40
+@version 0.9.41
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -67,6 +67,9 @@ msgstr " (comprobado a las %s)"
 
 msgid " (not in the radio contacts yet)"
 msgstr " (aún no está en los contactos de la radio)"
+
+msgid " (weak: bring it closer)"
+msgstr " (débil: acércalo)"
 
 msgid " A newer beta exists (%s): turn on “Offer beta versions too”."
 msgstr " Hay una beta más reciente (%s): activa «Ofrecer también las versiones beta»."
@@ -274,6 +277,9 @@ msgstr "%s: %s"
 
 msgid "%s: %s (Options > Map)"
 msgstr "%s: %s (Opciones > Mapa)"
+
+msgid "%s: %s, signal %d dBm%s."
+msgstr "%s: %s, señal %d dBm%s."
 
 msgid "%s: %s."
 msgstr "%s: %s."

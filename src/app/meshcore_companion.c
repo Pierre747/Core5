@@ -239,7 +239,8 @@ static bool send(meshcore_companion_t *c, const uint8_t *frame, size_t length, u
     uint8_t out[MESHCORE_COMPANION_FRAME_MAX + 3U];
     size_t n = meshcore_companion_encode(frame, length, out, sizeof(out));
     if (n == 0 || c->write == NULL || c->write(out, n, c->write_user) != n) {
-        logf_(c, "MeshCore: command %u not sent (link write failed)", (unsigned)frame[0]);
+        if (frame[0] != CMD_DEVICE_QUERY) /* 0.9.41: the first word of a start with no port yet: nothing to tell */
+            logf_(c, "MeshCore: command %u not sent (link write failed)", (unsigned)frame[0]);
         return false;
     }
     c->pending = frame[0];
@@ -1071,8 +1072,11 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
     case KIND_BATTERY:
         if (code == RESP_BATT_AND_STORAGE && n >= 3) {
             uint16_t mv = (uint16_t)le16(f + 1);
-            if (!c->info.has_battery || mv != c->info.battery_mv)
-                logf_(c, "MeshCore: radio battery %u mV", (unsigned)mv);
+            if (mv == 0 && !c->battery_none_told) /* 0.9.41: said once, not each minute */
+                logf_(c, "MeshCore: the radio reports no battery (0 mV)");
+            else if (mv != 0 && (!c->info.has_battery || mv / 50U != c->info.battery_mv / 50U))
+                logf_(c, "MeshCore: radio battery %u mV", (unsigned)mv); /* again only when it moves 50 mV */
+            c->battery_none_told = mv == 0;
             c->info.battery_mv = mv;
             c->info.has_battery = mv > 0;
             c->keepalive_ms = c->now_ms + MESHCORE_COMPANION_KEEPALIVE_MS; /* it answered */

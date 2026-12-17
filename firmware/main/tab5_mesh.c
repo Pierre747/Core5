@@ -12,7 +12,7 @@
 #include "esp_timer.h"
 #include "lvgl/lvgl.h"
 
-static const char *TAG = "c6l";
+static const char *TAG = "radio"; /* 0.9.41: "c6l" before (any radio now) */
 
 #define MESH_UART UART_NUM_1
 #define MESH_BAUD 115200

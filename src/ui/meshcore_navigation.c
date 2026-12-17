@@ -7,6 +7,7 @@
 #include "meshcore_map.h"
 #include "meshcore_messages.h"
 #include "meshcore_notify.h"
+#include "meshcore_radio_sheet.h"
 #include "meshcore_contacts.h"
 #include "meshcore_device_settings.h"
 #include "meshcore_device.h"
@@ -258,8 +259,10 @@ static void mode_tap(void *user, unsigned int mode)
 {
     if (mode == MESHCORE_STATUSBAR_UPDATE)
         notify_update(user);
-    else if (mode == MESHCORE_STATUSBAR_BLUETOOTH) /* 0.9.40: Options > LoRa radio */
-        notify_radio(user);
+    else if (mode == MESHCORE_STATUSBAR_BLUETOOTH) { /* 0.9.41: the RADIO sheet, quicker than the Options */
+        lv_display_t *d = lv_display_get_default();
+        meshcore_radio_sheet_open(d != NULL && lv_display_get_horizontal_resolution(d) < 600);
+    }
 }
 
 /* The banner can go first (its layer is deleted with the display). */

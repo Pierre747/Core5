@@ -90,6 +90,7 @@ typedef struct {
     uint32_t retry_ms;
     uint32_t keepalive_ms;
     uint32_t battery_ms;            /* 0.9.40: next battery question */
+    bool battery_none_told;         /* 0.9.41: "no battery" logged */
     unsigned int answered;          /* frames received since the last start */
     unsigned int silent_starts;     /* start-ups that got no answer at all */
     /* Clocks: the radio's (epoch seconds at a host time) and the host's. */

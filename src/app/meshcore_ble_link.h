@@ -72,6 +72,8 @@ typedef struct {
     size_t others_count;
     uint16_t searches;
     bool starting;
+    bool has_peer_rssi; /* 0.9.41: the signal of the companion connected, read every few seconds */
+    int8_t peer_rssi;
     char peer_name[MESHCORE_BLE_NAME_SIZE];       /* the companion connected or being connected */
     char peer_address[MESHCORE_BLE_ADDRESS_SIZE];
 } meshcore_ble_status_t;

@@ -168,8 +168,15 @@ def summary(lines):
     battery = [l for l in lines if "core5: battery:" in l]
     if battery:
         out.append("Battery   " + battery[-1].split("battery: ", 1)[1])
-    # The radio: the Grove port (c6l:) and, since 0.9.26, the USB-A port.
-    radio = [l.split("c6l: ", 1)[-1].split("usb-radio: ", 1)[-1] for l in lines if "c6l: " in l or "usb-radio: " in l]
+    # The radio: the Grove port (c6l:, radio: since 0.9.41), the USB-A port
+    # (0.9.26) and Bluetooth (ble-radio:, 0.9.36).
+    tags = ("c6l: ", "radio: ", "usb-radio: ", "ble-radio: ")
+    radio = []
+    for l in lines:
+        for t in tags:
+            if t in l and not (t == "radio: " and ("usb-radio: " in l or "ble-radio: " in l)):
+                radio.append(l.split(t, 1)[-1])
+                break
     if radio:
         out.append(f"Radio     {len(radio)} lines, the first ones:")
         out += ["  " + l for l in radio[:6]]

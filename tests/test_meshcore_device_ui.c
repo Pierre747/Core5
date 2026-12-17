@@ -1031,6 +1031,16 @@ static void test_mesh(void)
         meshcore_ble_panel_update(m.ble);
         CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "MeshCore-a1b2") == b.line &&
               strstr(b.line, "connecté") != NULL && shown(b.forget));
+        bs.has_peer_rssi = true; /* 0.9.41: the signal */
+        bs.peer_rssi = -95;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "-95 dBm") != NULL && strstr(b.line, "rapproche") != NULL);
+        bs.peer_rssi = -52;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "-52 dBm") != NULL && strstr(b.line, "rapproche") == NULL);
+        bs.has_peer_rssi = false;
         click(m.link[0]); /* automatic with a companion paired: the panel stays */
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && shown(m.ble));
         /* 0.9.40: another companion paired before: one touch uses it. */

@@ -767,6 +767,21 @@ bool tab5_ble_radio_poll(uint32_t now_ms, bool c6_ready, bool wanted, const char
     }
     if (st.state == MESHCORE_BLE_READY)
         retry_wait = RETRY_FIRST_MS;
+    /* 0.9.41: the signal of the companion connected, every 5 s. */
+    static uint32_t rssi_at;
+    if (st.state == MESHCORE_BLE_READY && conn != BLE_HS_CONN_HANDLE_NONE) {
+        if ((int32_t)(now_ms - rssi_at) >= 0) {
+            int8_t rssi = 0;
+            rssi_at = now_ms + 5000U;
+            if (ble_gap_conn_rssi(conn, &rssi) == 0 && rssi != 127) {
+                st.peer_rssi = rssi;
+                st.has_peer_rssi = true;
+            }
+        }
+    } else {
+        st.has_peer_rssi = false;
+        rssi_at = now_ms;
+    }
     if (!wanted && conn != BLE_HS_CONN_HANDLE_NONE && !target_new && st.state == MESHCORE_BLE_READY)
         drop_locked(MESHCORE_BLE_FAIL_NONE); /* another port chosen in the Options */
     send_next_locked();

@@ -79,7 +79,11 @@ static void compose(panel_t *p, char *out, size_t size)
         snprintf(out, size, "%s", state_text(st));
     } else if (st->state == MESHCORE_BLE_CONNECTING || st->state == MESHCORE_BLE_PAIRING ||
                st->state == MESHCORE_BLE_READY) {
-        snprintf(out, size, _("%s: %s."), st->peer_name[0] ? st->peer_name : "MeshCore", state_text(st));
+        if (st->state == MESHCORE_BLE_READY && st->has_peer_rssi) /* 0.9.41 */
+            snprintf(out, size, _("%s: %s, signal %d dBm%s."), st->peer_name[0] ? st->peer_name : "MeshCore", state_text(st),
+                     st->peer_rssi, st->peer_rssi < -90 ? _(" (weak: bring it closer)") : "");
+        else
+            snprintf(out, size, _("%s: %s."), st->peer_name[0] ? st->peer_name : "MeshCore", state_text(st));
     } else if (prefs->ble_address[0]) {
         snprintf(out, size, _("Paired: %s (%s), %s.%s%s"), prefs->ble_name[0] ? prefs->ble_name : "MeshCore",
                  prefs->ble_address, state_text(st), fail[0] ? " " : "", fail);

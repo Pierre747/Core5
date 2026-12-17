@@ -16,7 +16,7 @@ static const char *const fr_lines[] = {
     "@name Français",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.40",
+    "@version 0.9.41",
     "",
     "msgid \"\\n%u. %s heard it at %s\"",
     "msgstr \"\\n%u. %s l’a entendu à %s\"",
@@ -77,6 +77,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \" (not in the radio contacts yet)\"",
     "msgstr \" (pas encore dans les contacts de la radio)\"",
+    "",
+    "msgid \" (weak: bring it closer)\"",
+    "msgstr \" (faible : rapproche-le)\"",
     "",
     "msgid \" A newer beta exists (%s): turn on “Offer beta versions too”.\"",
     "msgstr \" Une bêta plus récente existe (%s) : active « Proposer aussi les versions bêta ».\"",
@@ -284,6 +287,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"%s: %s (Options > Map)\"",
     "msgstr \"%s : %s (Options > Carte)\"",
+    "",
+    "msgid \"%s: %s, signal %d dBm%s.\"",
+    "msgstr \"%s : %s, signal %d dBm%s.\"",
     "",
     "msgid \"%s: %s.\"",
     "msgstr \"%s : %s.\"",
@@ -3572,7 +3578,7 @@ static const char *const es_lines[] = {
     "@name Español",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.40",
+    "@version 0.9.41",
     "",
     "msgid \"\\n%u. %s heard it at %s\"",
     "msgstr \"\\n%u. %s lo oyó a %s\"",
@@ -3633,6 +3639,9 @@ static const char *const es_lines[] = {
     "",
     "msgid \" (not in the radio contacts yet)\"",
     "msgstr \" (aún no está en los contactos de la radio)\"",
+    "",
+    "msgid \" (weak: bring it closer)\"",
+    "msgstr \" (débil: acércalo)\"",
     "",
     "msgid \" A newer beta exists (%s): turn on “Offer beta versions too”.\"",
     "msgstr \" Hay una beta más reciente (%s): activa «Ofrecer también las versiones beta».\"",
@@ -3840,6 +3849,9 @@ static const char *const es_lines[] = {
     "",
     "msgid \"%s: %s (Options > Map)\"",
     "msgstr \"%s: %s (Opciones > Mapa)\"",
+    "",
+    "msgid \"%s: %s, signal %d dBm%s.\"",
+    "msgstr \"%s: %s, señal %d dBm%s.\"",
     "",
     "msgid \"%s: %s.\"",
     "msgstr \"%s: %s.\"",
@@ -7124,8 +7136,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 108084U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 106889U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 108221U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 107021U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)
