@@ -328,6 +328,11 @@ static void test_modes(void)
         /* 0.9.29: the update icon, last; all three still clear of the Wi-Fi. */
         CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, 7U, icons) == 3 && icons[1].x2 < icons[2].x1 &&
               icons[2].x2 + (compact ? 3 : 5) < wifi_left);
+        /* 0.9.40: and the Bluetooth icon, fourth; the amber flag is no slot. */
+        CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, 15U | MESHCORE_STATUSBAR_BLUETOOTH_WAIT, icons) == 4 &&
+              icons[2].x2 < icons[3].x1 && icons[3].x2 + (compact ? 3 : 5) < wifi_left);
+        lv_point_t rune = {(icons[3].x1 + icons[3].x2) / 2, (icons[3].y1 + icons[3].y2) / 2};
+        CHECK(meshcore_statusbar_mode_at(&a, &d, compact != 0, 15U, rune) == MESHCORE_STATUSBAR_BLUETOOTH);
         meshcore_statusbar_set_24h(true);
         CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, MESHCORE_STATUSBAR_UPDATE, icons) == 1);
         lv_point_t on = {(icons[0].x1 + icons[0].x2) / 2, (icons[0].y1 + icons[0].y2) / 2};

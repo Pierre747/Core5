@@ -361,6 +361,33 @@ void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb, bool bluetoot
     meshcore_device_play(MESHCORE_SOUND_CONTACT, false); /* silent in Ne pas déranger */
 }
 
+void meshcore_notify_show_ble(lv_obj_t *notify, bool back, const char *name)
+{
+    notify_t *n = state(notify);
+    if (n == NULL)
+        return;
+    const char *who = name != NULL && name[0] != '\0' ? name : _("The Bluetooth companion");
+    char text[200];
+    if (back) {
+        lv_label_set_text(n->title, _("Bluetooth companion back"));
+        snprintf(text, sizeof(text), _("%s answers again: messages go through it."), who);
+    } else {
+        lv_label_set_text(n->title, _("Bluetooth companion lost"));
+        snprintf(text, sizeof(text),
+                 _("%s does not answer any more (off, out of reach or connected to a phone). CORE5 tries again by "
+                   "itself."),
+                 who);
+    }
+    lv_label_set_text(n->text, text);
+    n->contact = false;
+    n->update = false;
+    n->radio = true;
+    n->system = false;
+    n->count = 0;
+    show(n);
+    meshcore_device_play(MESHCORE_SOUND_CONTACT, false); /* silent in Ne pas déranger */
+}
+
 void meshcore_notify_show_hardware(lv_obj_t *notify, int problem, const char *ids)
 {
     notify_t *n = state(notify);

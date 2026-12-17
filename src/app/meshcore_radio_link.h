@@ -115,5 +115,23 @@ bool meshcore_grove_watch_present(const meshcore_grove_watch_t *w, uint32_t now)
 
 /* Set by the firmware, read by the Options. */
 void meshcore_radio_link_publish(const meshcore_radio_link_status_t *status);
+
+/* 0.9.40: the Bluetooth icon of the top bar: none when Bluetooth is not
+ * used (another mode, or automatic with no companion paired), READY when
+ * the companion answers over Bluetooth, WAIT while it connects, reconnects
+ * or is lost. */
+typedef enum { MESHCORE_BLE_ICON_NONE, MESHCORE_BLE_ICON_READY, MESHCORE_BLE_ICON_WAIT } meshcore_ble_icon_t;
+meshcore_ble_icon_t meshcore_radio_link_ble_icon(const meshcore_radio_link_status_t *link, bool paired);
+
+/* 0.9.40: the banners "companion lost" (once the radio was ready over
+ * Bluetooth and stays down MESHCORE_BLE_LOST_MS) and "back" (ready again
+ * after "lost" was told). Leaving the Bluetooth mode resets it, silently. */
+#define MESHCORE_BLE_LOST_MS 4000U
+typedef struct {
+    bool ready_once, down, told;
+    uint32_t down_at;
+} meshcore_ble_watch_t;
+typedef enum { MESHCORE_BLE_WATCH_NONE, MESHCORE_BLE_WATCH_LOST, MESHCORE_BLE_WATCH_BACK } meshcore_ble_watch_event_t;
+meshcore_ble_watch_event_t meshcore_ble_watch(meshcore_ble_watch_t *w, uint32_t now, bool ready_on_ble, bool wanted);
 const meshcore_radio_link_status_t *meshcore_radio_link_status(void);
 #endif

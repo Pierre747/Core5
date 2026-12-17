@@ -304,9 +304,11 @@ void meshcore_wifi_step(meshcore_wifi_t *w, uint32_t now)
             touch(w);
         } else if (r.link == MESHCORE_WIFI_LINK_IDLE && r.error != MESHCORE_WIFI_ERROR_NONE) {
             if (w->remembered && w->quick_left > 0 && r.error != MESHCORE_WIFI_ERROR_NOT_FOUND) {
-                --w->quick_left; /* a network that worked before: ask again soon */
+                /* a network that worked before: ask again soon, the first time at once */
+                bool first = w->quick_left == MESHCORE_WIFI_QUICK_RETRIES;
+                --w->quick_left;
                 w->retry_pending = true;
-                w->retry_at = now + MESHCORE_WIFI_QUICK_RETRY_MS;
+                w->retry_at = now + (first ? MESHCORE_WIFI_FIRST_RETRY_MS : MESHCORE_WIFI_QUICK_RETRY_MS);
                 break;
             }
             s->link = MESHCORE_WIFI_LINK_IDLE;

@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.38
+@version 0.9.40
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -161,11 +161,17 @@ msgstr "%s MHz • SF%u • %s kHz"
 msgid "%s MHz • SF%u • %s kHz • %d dBm"
 msgstr "%s MHz • SF%u • %s kHz • %d dBm"
 
+msgid "%s answers again: messages go through it."
+msgstr "%s responde de nuevo: los mensajes pasan por él."
+
 msgid "%s connected."
 msgstr "%s conectado."
 
 msgid "%s does not allow prefetching."
 msgstr "%s no permite la descarga anticipada."
+
+msgid "%s does not answer any more (off, out of reach or connected to a phone). CORE5 tries again by itself."
+msgstr "%s ya no responde (apagado, fuera de alcance o conectado a un teléfono). CORE5 vuelve a intentarlo solo."
 
 msgid "%s forgotten."
 msgstr "%s olvidado."
@@ -665,8 +671,14 @@ msgstr "Bluetooth"
 msgid "Bluetooth Low Energy keyboards and mice (HID), through the ESP32-C6 module. The keyboard follows the layout chosen in Display. Simulator: made-up devices."
 msgstr "Teclados y ratones Bluetooth Low Energy (HID), a través del módulo ESP32-C6. El teclado sigue la distribución elegida en Pantalla. Simulador: dispositivos inventados."
 
+msgid "Bluetooth companion back"
+msgstr "Compañero Bluetooth de vuelta"
+
 msgid "Bluetooth companion connected: waiting for its answer."
 msgstr "Compañero Bluetooth conectado: esperando su respuesta."
+
+msgid "Bluetooth companion lost"
+msgstr "Compañero Bluetooth perdido"
 
 msgid "Bluetooth link lost: CORE5 tries again by itself."
 msgstr "Enlace Bluetooth perdido: CORE5 vuelve a intentarlo solo."
@@ -2692,6 +2704,9 @@ msgstr "El paquete %s se hizo para CORE5 %s y esta es la %s: los textos más rec
 
 msgid "The %s, by Bluetooth, is used; the radio on the Grove port stays on but is no longer followed. Unplug it."
 msgstr "Se usa la %s por Bluetooth; la radio del puerto Grove sigue encendida pero ya no se sigue. Desconéctala."
+
+msgid "The Bluetooth companion"
+msgstr "El compañero Bluetooth"
 
 msgid "The Bluetooth of the Tab5 (its ESP32-C6) did not start: see the serial log."
 msgstr "El Bluetooth de la Tab5 (su ESP32-C6) no arrancó: mira el registro serie."

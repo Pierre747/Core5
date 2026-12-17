@@ -165,3 +165,41 @@ void meshcore_radio_link_problem_text(meshcore_usb_problem_t problem, const char
         break;
     }
 }
+
+meshcore_ble_icon_t meshcore_radio_link_ble_icon(const meshcore_radio_link_status_t *link, bool paired)
+{
+    if (link == NULL || !link->available)
+        return MESHCORE_BLE_ICON_NONE;
+    bool used = link->mode == MESHCORE_RADIO_LINK_BLUETOOTH || link->port == MESHCORE_RADIO_PORT_BLE ||
+                (link->mode == MESHCORE_RADIO_LINK_AUTO && paired && link->port != MESHCORE_RADIO_PORT_USB);
+    if (!used)
+        return MESHCORE_BLE_ICON_NONE;
+    return link->port == MESHCORE_RADIO_PORT_BLE && link->ready ? MESHCORE_BLE_ICON_READY : MESHCORE_BLE_ICON_WAIT;
+}
+
+meshcore_ble_watch_event_t meshcore_ble_watch(meshcore_ble_watch_t *w, uint32_t now, bool ready_on_ble, bool wanted)
+{
+    if (w == NULL)
+        return MESHCORE_BLE_WATCH_NONE;
+    if (ready_on_ble) {
+        bool back = w->told;
+        w->ready_once = true;
+        w->down = w->told = false;
+        return back ? MESHCORE_BLE_WATCH_BACK : MESHCORE_BLE_WATCH_NONE;
+    }
+    if (!wanted) { /* another mode chosen: nothing to tell */
+        w->ready_once = w->down = w->told = false;
+        return MESHCORE_BLE_WATCH_NONE;
+    }
+    if (!w->ready_once)
+        return MESHCORE_BLE_WATCH_NONE;
+    if (!w->down) {
+        w->down = true;
+        w->down_at = now;
+    }
+    if (!w->told && (uint32_t)(now - w->down_at) >= MESHCORE_BLE_LOST_MS) {
+        w->told = true;
+        return MESHCORE_BLE_WATCH_LOST;
+    }
+    return MESHCORE_BLE_WATCH_NONE;
+}

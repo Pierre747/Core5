@@ -9,6 +9,7 @@
 #define SECONDARY 0xB4A7C8U
 #define LOW 0xFF7A8AU
 #define ACCENT 0xC99AFFU /* 0.9.29: the update icon */
+#define AMBER 0xF2B04CU  /* 0.9.40: Bluetooth connecting or lost */
 #define BADGE 0xE0457BU  /* the unread pink of the pastilles (CANAUX, DM, ROOMS) */
 
 static bool clock_24h = true;
@@ -218,14 +219,15 @@ unsigned int meshcore_statusbar_mode_areas(const lv_area_t *band, const meshcore
     unsigned int count = 0;
     for (unsigned int i = 0; i < MESHCORE_STATUSBAR_MODES; ++i)
         count += (modes >> i) & 1U;
-    /* 320 px wide with a 12-hour clock: three icons fit only a little smaller. */
-    bool tight = compact && count == MESHCORE_STATUSBAR_MODES;
-    int32_t size = compact ? (tight ? 14 : 18) : 28, gap = compact ? (tight ? 3 : 6) : 12, cy = (band->y1 + band->y2) / 2;
+    /* 320 px wide with a 12-hour clock: three or four icons fit only smaller. */
+    bool tight = compact && count >= 3, tighter = compact && count >= 4;
+    int32_t size = compact ? (tighter ? 11 : tight ? 14 : 18) : 28,
+            gap = compact ? (tighter ? 2 : tight ? 3 : 6) : 12, cy = (band->y1 + band->y2) / 2;
     unsigned int n = 0;
     for (unsigned int i = 0; i < MESHCORE_STATUSBAR_MODES; ++i) {
         if ((modes & (1U << i)) == 0)
             continue;
-        x += n == 0 ? (compact ? 6 : 18) : gap;
+        x += n == 0 ? (compact ? (tighter ? 3 : 6) : 18) : gap;
         out[n++] = (lv_area_t){x, cy - size / 2, x + size - 1, cy - size / 2 + size - 1};
         x += size;
     }
@@ -263,14 +265,16 @@ void meshcore_statusbar_draw(lv_layer_t *layer, const lv_area_t *band, const mes
     lv_area_t icons[MESHCORE_STATUSBAR_MODES];
     unsigned int n = meshcore_statusbar_mode_areas(band, d, compact, modes, icons), k = 0;
     static const meshcore_options_icon_t kinds[MESHCORE_STATUSBAR_MODES] = {
-        MESHCORE_OPTIONS_ICON_BELL_OFF, MESHCORE_OPTIONS_ICON_CLOUD_OFF, MESHCORE_OPTIONS_ICON_UPDATE};
+        MESHCORE_OPTIONS_ICON_BELL_OFF, MESHCORE_OPTIONS_ICON_CLOUD_OFF, MESHCORE_OPTIONS_ICON_UPDATE,
+        MESHCORE_OPTIONS_ICON_BLUETOOTH};
     for (unsigned int i = 0; i < MESHCORE_STATUSBAR_MODES && k < n; ++i) {
         if ((modes & (1U << i)) == 0)
             continue;
         const lv_area_t *a = &icons[k++];
         int32_t s = lv_area_get_width(a), x = (a->x1 + a->x2) / 2, y = (a->y1 + a->y2) / 2;
         bool update = (1U << i) == MESHCORE_STATUSBAR_UPDATE;
-        meshcore_options_icon_draw(layer, kinds[i], x, y, s, 2, update ? ACCENT : LIT);
+        bool waiting = (1U << i) == MESHCORE_STATUSBAR_BLUETOOTH && (modes & MESHCORE_STATUSBAR_BLUETOOTH_WAIT);
+        meshcore_options_icon_draw(layer, kinds[i], x, y, s, 2, update ? ACCENT : waiting ? AMBER : LIT);
         if (update) { /* the pastille, top right, as on the rail */
             lv_draw_rect_dsc_t dot;
             lv_draw_rect_dsc_init(&dot);

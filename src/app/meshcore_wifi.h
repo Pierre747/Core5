@@ -134,6 +134,10 @@ typedef struct {
 
 #define MESHCORE_WIFI_QUICK_RETRIES 2
 #define MESHCORE_WIFI_QUICK_RETRY_MS 1500U
+/* 0.9.40: the first quick retry sooner: reasons 2 and 202 are a refusal
+ * that comes back at once, asked again without waiting (logs of 17/12:
+ * up to 2 x 1.5 s lost at each start). */
+#define MESHCORE_WIFI_FIRST_RETRY_MS 300U
 
 void meshcore_wifi_init(meshcore_wifi_t *wifi, const meshcore_wifi_backend_t *backend,
                         const meshcore_wifi_store_t *store, const meshcore_wifi_probe_t *probe);

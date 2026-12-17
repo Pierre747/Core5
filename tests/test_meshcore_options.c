@@ -514,6 +514,50 @@ static void test_radio_link(void)
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
     u = (meshcore_usb_seen_t){.unopened = true, .unopened_ms = MESHCORE_USB_NOT_SERIAL_MS, .not_used = true};
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    /* 0.9.40: the Bluetooth icon of the top bar. */
+    {
+        meshcore_radio_link_status_t l = {.available = true, .mode = MESHCORE_RADIO_LINK_GROVE,
+                                          .port = MESHCORE_RADIO_PORT_GROVE, .ready = true};
+        CHECK(meshcore_radio_link_ble_icon(NULL, true) == MESHCORE_BLE_ICON_NONE);
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_NONE); /* Grove chosen */
+        l.mode = MESHCORE_RADIO_LINK_BLUETOOTH;
+        l.port = MESHCORE_RADIO_PORT_NONE;
+        l.ready = false;
+        CHECK(meshcore_radio_link_ble_icon(&l, false) == MESHCORE_BLE_ICON_WAIT); /* searching, connecting */
+        l.port = MESHCORE_RADIO_PORT_BLE;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_WAIT); /* connected, radio not ready yet */
+        l.ready = true;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_READY);
+        l.mode = MESHCORE_RADIO_LINK_AUTO;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_READY);
+        l.port = MESHCORE_RADIO_PORT_USB; /* automatic, the USB radio first */
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_NONE);
+        l.port = MESHCORE_RADIO_PORT_GROVE;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_WAIT &&
+              meshcore_radio_link_ble_icon(&l, false) == MESHCORE_BLE_ICON_NONE);
+        l.available = false; /* the simulator */
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_NONE);
+    }
+    /* 0.9.40: the banners "lost" and "back". */
+    {
+        meshcore_ble_watch_t w = {0};
+        CHECK(meshcore_ble_watch(NULL, 0, true, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 0, false, true) == MESHCORE_BLE_WATCH_NONE);      /* never ready: quiet */
+        CHECK(meshcore_ble_watch(&w, 9000, false, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 10000, true, true) == MESHCORE_BLE_WATCH_NONE);   /* ready: nothing to say */
+        CHECK(meshcore_ble_watch(&w, 11000, false, true) == MESHCORE_BLE_WATCH_NONE);  /* down... */
+        CHECK(meshcore_ble_watch(&w, 12000, true, true) == MESHCORE_BLE_WATCH_NONE);   /* a short drop: quiet */
+        CHECK(meshcore_ble_watch(&w, 13000, false, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 13000 + MESHCORE_BLE_LOST_MS - 1, false, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 13000 + MESHCORE_BLE_LOST_MS, false, true) == MESHCORE_BLE_WATCH_LOST);
+        CHECK(meshcore_ble_watch(&w, 30000, false, true) == MESHCORE_BLE_WATCH_NONE);  /* told once */
+        CHECK(meshcore_ble_watch(&w, 31000, true, true) == MESHCORE_BLE_WATCH_BACK);
+        CHECK(meshcore_ble_watch(&w, 32000, true, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 33000, false, false) == MESHCORE_BLE_WATCH_NONE); /* another mode */
+        CHECK(meshcore_ble_watch(&w, 60000, false, false) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 61000, false, true) == MESHCORE_BLE_WATCH_NONE);  /* back to Bluetooth: quiet */
+        CHECK(meshcore_ble_watch(&w, 90000, false, true) == MESHCORE_BLE_WATCH_NONE);
+    }
     CHECK(meshcore_radio_link_bridge_vid(0x067B) && !meshcore_radio_link_bridge_vid(0x10C4) &&
           !meshcore_radio_link_bridge_vid(0x1A86) && !meshcore_radio_link_bridge_vid(0x0403) &&
           !meshcore_radio_link_bridge_vid(0x239A) && !meshcore_radio_link_bridge_vid(0x303A));

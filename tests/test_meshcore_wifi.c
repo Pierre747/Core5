@@ -210,7 +210,9 @@ static void test_fast_join(void)
         if (s->link == MESHCORE_WIFI_LINK_CONNECTED)
             took = t + 50;
     }
-    CHECK(took > 0 && took <= 3 * 500 + 2 * MESHCORE_WIFI_QUICK_RETRY_MS + 200 && !error_seen);
+    CHECK(took > 0 && took <= 3 * 500 + MESHCORE_WIFI_FIRST_RETRY_MS + MESHCORE_WIFI_QUICK_RETRY_MS + 200 &&
+          !error_seen); /* 0.9.40: the first retry after 0.3 s */
+    CHECK(took > 3 * 500 + MESHCORE_WIFI_FIRST_RETRY_MS + MESHCORE_WIFI_QUICK_RETRY_MS - 200); /* not hammering either */
     CHECK(sc.connects == 3 && sc.scans == 0);
 
     /* Three failures: the error shows, then the usual backoff (no hammering). */

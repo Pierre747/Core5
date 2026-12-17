@@ -195,6 +195,16 @@ static void cloud(const pen_t *p)
     stroke(p, 14, 29, 28, 29);
 }
 
+/* 0.9.40: the Bluetooth rune. */
+static void bluetooth(const pen_t *p)
+{
+    stroke(p, 20, 5, 20, 35);
+    stroke(p, 20, 5, 28, 13);
+    stroke(p, 28, 13, 12, 27);
+    stroke(p, 20, 35, 28, 27);
+    stroke(p, 28, 27, 12, 13);
+}
+
 void meshcore_options_icon_draw(lv_layer_t *layer, meshcore_options_icon_t icon, int32_t cx, int32_t cy, int32_t size,
                                 int32_t width, uint32_t colour)
 {
@@ -237,5 +247,7 @@ void meshcore_options_icon_draw(lv_layer_t *layer, meshcore_options_icon_t icon,
     } else if (icon == MESHCORE_OPTIONS_ICON_CLOUD_OFF) {
         cloud(&p);
         stroke(&p, 6, 6, 34, 34);
+    } else if (icon == MESHCORE_OPTIONS_ICON_BLUETOOTH) {
+        bluetooth(&p);
     }
 }

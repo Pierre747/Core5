@@ -38,6 +38,7 @@ typedef struct {
     bool two_radios;           /* 0.9.28: the two-radios warning was shown for this time */
     char update_wait[24];      /* 0.9.29: a version whose banner could not show yet */
     int usb_problem;           /* 0.9.31: the hardware warning shown for this device */
+    meshcore_ble_watch_t ble_watch; /* 0.9.40: companion lost / back banners */
     bool update_wait_beta;
     meshcore_mesh_auto_t mesh_auto;
 } navigation_t;
@@ -257,6 +258,8 @@ static void mode_tap(void *user, unsigned int mode)
 {
     if (mode == MESHCORE_STATUSBAR_UPDATE)
         notify_update(user);
+    else if (mode == MESHCORE_STATUSBAR_BLUETOOTH) /* 0.9.40: Options > LoRa radio */
+        notify_radio(user);
 }
 
 /* The banner can go first (its layer is deleted with the display). */
@@ -304,9 +307,15 @@ static void page_deleted(lv_event_t *e)
 static void sync_modes(navigation_t *s)
 {
     bool update = meshcore_update_settings_available(NULL, 0);
+    /* 0.9.40: the Bluetooth companion, lit when it answers, amber while it
+     * connects or is lost. */
+    meshcore_ble_icon_t ble =
+        meshcore_radio_link_ble_icon(meshcore_radio_link_status(), meshcore_device_prefs()->ble_address[0] != '\0');
     meshcore_chrome_set_modes(s->chrome, (meshcore_device_dnd() ? MESHCORE_STATUSBAR_DND : 0U) |
                                              (meshcore_map_config()->offline_only ? MESHCORE_STATUSBAR_OFFLINE : 0U) |
-                                             (update ? MESHCORE_STATUSBAR_UPDATE : 0U));
+                                             (update ? MESHCORE_STATUSBAR_UPDATE : 0U) |
+                                             (ble != MESHCORE_BLE_ICON_NONE ? MESHCORE_STATUSBAR_BLUETOOTH : 0U) |
+                                             (ble == MESHCORE_BLE_ICON_WAIT ? MESHCORE_STATUSBAR_BLUETOOTH_WAIT : 0U));
     lv_obj_t *button = s->nav != NULL ? lv_tabview_get_tab_button(s->nav, MESHCORE_TAB_SETTINGS) : NULL;
     if (button != NULL && lv_obj_has_state(button, MESHCORE_CHROME_BADGE) != update)
         lv_obj_set_state(button, MESHCORE_CHROME_BADGE, update);
@@ -329,6 +338,16 @@ static void mesh_tick(lv_timer_t *t)
         s->two_radios = link->grove_also;
         if (link->grove_also && s->notify != NULL)
             meshcore_notify_show_radio(s->notify, link->device, link->port == MESHCORE_RADIO_PORT_BLE);
+    }
+    /* 0.9.40: the Bluetooth companion lost, then back. */
+    if (s != NULL) {
+        const meshcore_prefs_t *bp = meshcore_device_prefs();
+        bool wanted = link->mode == MESHCORE_RADIO_LINK_BLUETOOTH ||
+                      (link->mode == MESHCORE_RADIO_LINK_AUTO && bp->ble_address[0] != '\0');
+        meshcore_ble_watch_event_t ev = meshcore_ble_watch(
+            &s->ble_watch, lv_tick_get(), link->available && link->port == MESHCORE_RADIO_PORT_BLE && link->ready, wanted);
+        if (ev != MESHCORE_BLE_WATCH_NONE && s->notify != NULL)
+            meshcore_notify_show_ble(s->notify, ev == MESHCORE_BLE_WATCH_BACK, bp->ble_name);
     }
     /* 0.9.31: a device on the USB-A port that cannot work: once, as it is found. */
     if (s != NULL && (int)link->usb_problem != s->usb_problem) {
