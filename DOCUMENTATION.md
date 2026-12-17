@@ -4,7 +4,7 @@
 
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, installation, every screen, your data, troubleshooting,
-and building from source. This page describes **CORE5 0.9.35**; what changed
+and building from source. This page describes **CORE5 0.9.36**; what changed
 in each version is in the [changelog](CHANGELOG.md).
 
 > [!NOTE]
@@ -32,8 +32,9 @@ in each version is in the [changelog](CHANGELOG.md).
 > port ([Prepare a USB companion](#prepare-a-usb-companion)). Boards with
 > native USB (nRF52840, ESP32-S3…; checked: Heltec Mesh Node T096) and,
 > since 0.9.35, boards with a USB-to-serial chip (CP210x, CH340/CH9102, FTDI;
-> on trial). Not yet: **Bluetooth** companions (planned), the Prolific
-> PL2303 chip, radios wired by hand. The Tab5 says when the hardware plugged
+> on trial). Since 0.9.36, **Bluetooth** companions too (on trial,
+> [Pair a Bluetooth companion](#or-pair-a-bluetooth-companion)). Not yet:
+> the Prolific PL2303 chip, radios wired by hand. The Tab5 says when the hardware plugged
 > in cannot work.
 
 CORE5 is the client: it replaces the phone app, and your radio does the LoRa
@@ -84,6 +85,30 @@ with the device's USB ID:
 
 If nothing answers, [send a report](#report-a-problem): the serial log says
 what the USB port saw (`usb-radio: …`).
+
+### Or: pair a Bluetooth companion
+
+Since 0.9.36, on trial. Every MeshCore companion running the **Bluetooth
+companion firmware** speaks the same language, whatever the board: one
+pairing works for all.
+
+1. Flash your companion with the **Bluetooth Companion** firmware
+   ([MeshCore flasher](https://flasher.meshcore.io)). It must not be
+   connected to a phone at the same time: a companion talks to one app only.
+2. Options › **LoRa radio** › **Radio module** › Connection: **BLUETOOTH**
+   (or, at the first start, the assistant's step **Your MeshCore radio**).
+3. **SEARCH** (8 s): the companions found show with their signal. Touch
+   yours.
+4. Type its **PIN**: **123456** by default on boards without a screen, or
+   the one shown on its screen. The Tab5 pairs, then reconnects by itself at
+   every start, without asking the PIN again.
+
+**FORGET** removes the pairing. In **AUTOMATIC**, a paired companion comes
+after USB and before the Grove port.
+
+The Tab5's Bluetooth is its ESP32-C6's (the Wi-Fi module): it starts a few
+seconds after power-on, and only when used. The serial log says what
+happens: `ble-radio: …`.
 
 ### Or: prepare the Unit C6L
 
@@ -221,7 +246,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.35   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-0.9.36   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -236,7 +261,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.35        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.36        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -245,7 +270,7 @@ updates are still simpler over Wi-Fi.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.35        # the unzipped folder
+   cd ~/Downloads/core5-tab5-0.9.36        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -356,7 +381,8 @@ the background once Home shows.
 **On the very first start**, a **set-up assistant** goes over the screens
 in five steps, each one skippable (**SKIP**): the language (English, French or
 Spanish: built in since 0.9.27, no microSD or Wi-Fi needed), **your MeshCore
-radio** (since 0.9.35: AUTOMATIC, USB COMPANION or UNIT C6L (GROVE), with
+radio** (since 0.9.35: AUTOMATIC, USB COMPANION, BLUETOOTH COMPANION (0.9.36,
+searched and paired on the spot) or UNIT C6L (GROVE), with
 what answers, live), the name of your node, the radio preset of your region
 and an optional PIN code. The name and the preset wait for the radio;
 without it, NEXT goes on and Options does it later. It never comes
@@ -706,7 +732,8 @@ the report tells what went wrong.
 - The radio: a MeshCore companion with the USB companion firmware on the
   USB-A port (see [Prepare a USB companion](#prepare-a-usb-companion); boards
   with a USB-to-serial chip on trial since 0.9.35), or the Unit C6L on the
-  Grove port; no Bluetooth companion nor Prolific PL2303 chip yet.
+  Grove port, or a Bluetooth companion (on trial since 0.9.36); no Prolific
+  PL2303 chip yet.
 - The emergency wipe deletes files without overwriting them, and keeps the
   radio's channels.
 - 0.9.20 is installed over USB (the Tab5's memory is reorganised); later

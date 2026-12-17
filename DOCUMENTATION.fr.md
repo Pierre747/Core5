@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.35** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.36** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
@@ -35,8 +35,9 @@ installé).
 > brancher sur le port USB-A ([Préparer un compagnon USB](#préparer-un-compagnon-usb)).
 > Cartes à USB natif (nRF52840, ESP32-S3… ; vérifié : Heltec Mesh Node T096)
 > et, depuis la 0.9.35, cartes à puce USB-série (CP210x, CH340/CH9102, FTDI ;
-> en essai). Pas encore : les compagnons **Bluetooth** (prévus), la puce
-> Prolific PL2303, les radios câblées à la main. La Tab5 dit quand le
+> en essai). Depuis la 0.9.36, les compagnons **Bluetooth** aussi (en essai,
+> [Associer un compagnon Bluetooth](#ou--associer-un-compagnon-bluetooth)).
+> Pas encore : la puce Prolific PL2303, les radios câblées à la main. La Tab5 dit quand le
 > matériel branché ne peut pas marcher.
 
 CORE5 est le client : il remplace l'application du téléphone, et ta radio
@@ -89,6 +90,30 @@ avec l'identifiant USB de l'appareil :
 
 Si rien ne répond, [envoie un signalement](#signaler-un-problème) : le
 journal série dit ce que le port USB a vu (`usb-radio: …`).
+
+### Ou : associer un compagnon Bluetooth
+
+Depuis la 0.9.36, en essai. Tous les compagnons MeshCore en **firmware
+compagnon Bluetooth** parlent la même langue, quelle que soit la carte : une
+seule association marche pour tous.
+
+1. Flashe ton compagnon en firmware **Bluetooth Companion** ([flasheur
+   MeshCore](https://flasher.meshcore.io)). Il ne doit pas être connecté à
+   un téléphone en même temps : un compagnon ne parle qu'à une application.
+2. Options › **Radio LoRa** › **Module radio** › Connexion : **BLUETOOTH**
+   (ou, au premier démarrage, l'étape **Ta radio MeshCore** de l'assistant).
+3. **RECHERCHER** (8 s) : les compagnons trouvés s'affichent avec leur
+   signal. Touche le tien.
+4. Tape son **PIN** : **123456** par défaut sur les cartes sans écran, ou
+   celui affiché sur son écran. La Tab5 s'associe, puis s'y reconnecte
+   seule à chaque démarrage, sans redemander le PIN.
+
+**OUBLIER** retire l'association. En **AUTOMATIQUE**, un compagnon
+associé passe après l'USB et avant le port Grove.
+
+Le Bluetooth de la Tab5 est celui de son ESP32-C6 (le module Wi-Fi) : il
+démarre quelques secondes après l'allumage, et seulement si on s'en sert.
+Le journal série dit ce qui se passe : `ble-radio: …`.
 
 ### Ou : préparer le Unit C6L
 
@@ -233,7 +258,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.35   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.36   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -248,7 +273,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.35        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.36        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -257,7 +282,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.35        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.36        # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -373,7 +398,8 @@ de démarrer en arrière-plan une fois l'Accueil affiché.
 **Au tout premier démarrage**, un **assistant de mise en route** s'affiche
 en cinq étapes, chacune facultative (**PASSER**) : la langue (anglais, français ou
 espagnol : intégrés depuis la 0.9.27, sans microSD ni Wi-Fi), **ta radio
-MeshCore** (depuis la 0.9.35 : AUTOMATIQUE, COMPAGNON USB ou UNIT C6L (GROVE),
+MeshCore** (depuis la 0.9.35 : AUTOMATIQUE, COMPAGNON USB, COMPAGNON BLUETOOTH
+(0.9.36, recherche et PIN sur place) ou UNIT C6L (GROVE),
 avec ce qui répond, en direct), le nom de ton nœud, le préréglage radio de ta
 région et un code PIN facultatif. Le nom et le préréglage attendent la
 radio ; sans elle, SUIVANT continue et les Options le feront plus tard. Il ne
@@ -747,8 +773,8 @@ minutes, et le rapport dit ce qui s'est mal passé.
 - La radio : un compagnon MeshCore en firmware compagnon USB sur le port
   USB-A (voir [Préparer un compagnon USB](#préparer-un-compagnon-usb) ; les
   cartes à puce USB-série sont en essai depuis la 0.9.35), ou le Unit C6L sur
-  le port Grove ; pas encore de compagnon Bluetooth ni de puce Prolific
-  PL2303.
+  le port Grove, ou un compagnon Bluetooth (en essai depuis la 0.9.36) ; pas
+  encore de puce Prolific PL2303.
 - L'effacement d'urgence supprime les fichiers sans les écraser, et garde
   les canaux de la radio.
 - La 0.9.20 s'installe par USB (la mémoire de la Tab5 est réorganisée) ;

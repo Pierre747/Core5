@@ -28,8 +28,8 @@ touch screen: no phone, no Internet, no app.
 > goes on the Tab5's USB-A port (**always USB-A**, never USB-C): boards with native USB (nRF52840, ESP32-S3…;
 > checked with the Heltec Mesh Node T096) and, since 0.9.35, boards with a
 > USB-to-serial chip (CP210x, CH340/CH9102, FTDI; on trial). No Unit C6L is
-> needed. Bluetooth companions are not supported yet. The Tab5 says it when
-> what is plugged in cannot work.
+> needed. Since 0.9.36, **Bluetooth** companions too (on trial): SEARCH, then
+> the PIN. The Tab5 says it when what is plugged in cannot work.
 
 <p align="center">
   <img src="docs/readme/tour-en.gif" alt="CORE5 starting, then Home, Messages, Contacts and Options" width="800">

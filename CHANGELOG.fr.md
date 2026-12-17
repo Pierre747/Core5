@@ -11,6 +11,36 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.36 — 17/12/2026
+
+### Majeur
+- **Compagnons Bluetooth (en essai).** Tous les compagnons MeshCore en
+  firmware Bluetooth offrent le même service (Nordic UART) et le même
+  protocole : une seule association dans CORE5 marche pour tous.
+  - Options › Radio LoRa › Module radio : nouveau choix **BLUETOOTH**, avec
+    **RECHERCHER** (8 s), les compagnons trouvés et leur signal, le **PIN**
+    sur un clavier (123456 par défaut, ou celui affiché sur le compagnon),
+    puis **OUBLIER**. La Tab5 se reconnecte seule au compagnon associé, sans
+    redemander le PIN.
+  - **AUTOMATIQUE** : l'USB d'abord, puis le compagnon Bluetooth associé,
+    puis le port Grove.
+  - **Assistant de bienvenue** : l'étape « Your MeshCore radio » propose
+    AUTOMATIC, USB COMPANION, **BLUETOOTH COMPANION** et UNIT C6L (GROVE),
+    avec la recherche et le PIN sur place ; la page défile quand elle est
+    plus haute que l'écran.
+  - Technique : le Bluetooth est celui de l'ESP32-C6 de la Tab5 (HCI par
+    ESP-Hosted), la pile NimBLE tourne sur l'ESP32-P4 (central, une liaison,
+    mémoire en PSRAM, clés d'appairage dans la NVS). Elle ne démarre que si
+    on s'en sert. Le firmware de l'ESP32-C6 n'est pas touché.
+
+### Mineur
+- L'alerte « Deux radios » nomme le Bluetooth quand c'est lui qui est
+  utilisé ; la radio du port Grove est surveillée aussi pendant le Bluetooth.
+- Les réglages gardent le compagnon associé (adresse, type, nom), jamais ses
+  clés.
+- Documentation (FR/EN) : « Associer un compagnon Bluetooth ».
+- Textes : 1161 (français, espagnol).
+
 ## 0.9.35 — 17/12/2026
 
 ### Majeur

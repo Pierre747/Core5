@@ -11,6 +11,36 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.36 — 2026-12-17
+
+### Major
+- **Bluetooth companions (on trial).** Every MeshCore companion running the
+  Bluetooth firmware offers the same service (Nordic UART) and the same
+  protocol: one pairing in CORE5 works for all.
+  - Options › LoRa radio › Radio module: a new **BLUETOOTH** choice, with
+    **SEARCH** (8 s), the companions found and their signal, the **PIN** on
+    a keypad (123456 by default, or the one shown on the companion), then
+    **FORGET**. The Tab5 reconnects by itself to the paired companion,
+    without asking the PIN again.
+  - **AUTOMATIC**: USB first, then the paired Bluetooth companion, then the
+    Grove port.
+  - **Welcome assistant**: the step "Your MeshCore radio" offers AUTOMATIC,
+    USB COMPANION, **BLUETOOTH COMPANION** and UNIT C6L (GROVE), with the
+    search and the PIN on the spot; the page scrolls when taller than the
+    screen.
+  - Technical: the Bluetooth is the Tab5's ESP32-C6 (HCI over ESP-Hosted),
+    the NimBLE stack runs on the ESP32-P4 (central, one link, memory in
+    PSRAM, pairing keys in NVS). It starts only when used. The ESP32-C6
+    firmware is not touched.
+
+### Minor
+- The "Two radios" warning names Bluetooth when it is the one used; the
+  Grove port radio is watched during Bluetooth too.
+- The settings keep the paired companion (address, type, name), never its
+  keys.
+- Documentation (EN/FR): "Pair a Bluetooth companion".
+- Texts: 1161 (French, Spanish).
+
 ## 0.9.35 — 2026-12-17
 
 ### Major

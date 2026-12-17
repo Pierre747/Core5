@@ -28,8 +28,9 @@ tactile de 5 pouces : sans téléphone, sans Internet, sans application.
 > port USB-A de la Tab5 (**obligatoirement l'USB-A**, jamais l'USB-C) : les cartes à USB natif (nRF52840, ESP32-S3… ;
 > vérifié avec la Heltec Mesh Node T096) et, depuis la 0.9.35, les cartes à
 > puce USB-série (CP210x, CH340/CH9102, FTDI ; en essai). Pas besoin de Unit
-> C6L. Les compagnons Bluetooth ne sont pas encore pris en charge. La Tab5 le
-> dit quand ce qui est branché ne peut pas marcher.
+> C6L. Depuis la 0.9.36, les compagnons **Bluetooth** aussi (en essai) :
+> RECHERCHER, puis le PIN. La Tab5 dit quand ce qui est branché ne peut pas
+> marcher.
 
 <p align="center">
   <img src="docs/readme/tour-fr.gif" alt="CORE5 qui démarre, puis l'Accueil, les Messages, les Contacts et les Options" width="800">
