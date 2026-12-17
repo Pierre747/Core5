@@ -43,6 +43,11 @@ app.
 
 ### Prepare a USB companion
 
+> [!IMPORTANT]
+> **A USB companion must go on the Tab5's USB-A port**, whatever it is. The
+> USB-C port gives no power and stays for charging, M5Burner and the serial
+> log: a companion plugged in there is not seen.
+
 1. Open the [MeshCore flasher](https://flasher.meshcore.io) in Chrome, Edge
    or Opera on a computer, pick your board and the **USB Serial Companion**
    firmware (*companion radio USB*), then flash it. The **Bluetooth**

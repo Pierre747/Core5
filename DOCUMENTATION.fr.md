@@ -46,6 +46,12 @@ toutes les applications MeshCore.
 
 ### Préparer un compagnon USB
 
+> [!IMPORTANT]
+> **Un compagnon USB se branche obligatoirement sur le port USB-A de la
+> Tab5**, quel qu'il soit. Le port USB-C ne fournit pas de courant et reste
+> réservé à la charge, à M5Burner et au journal série : un compagnon branché
+> là n'est pas vu.
+
 1. Ouvre le [flasheur MeshCore](https://flasher.meshcore.io) dans Chrome,
    Edge ou Opera sur un ordinateur, choisis ta carte et le firmware
    **USB Serial Companion** (*companion radio USB*), puis flashe. Le

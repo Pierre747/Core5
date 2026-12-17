@@ -25,7 +25,7 @@ touch screen: no phone, no Internet, no app.
 > [!IMPORTANT]
 > **Your radio: a MeshCore companion on the USB-A port, or a Unit C6L on the
 > Grove port.** Any MeshCore companion running the **USB companion firmware**
-> goes on the Tab5's USB-A port: boards with native USB (nRF52840, ESP32-S3…;
+> goes on the Tab5's USB-A port (**always USB-A**, never USB-C): boards with native USB (nRF52840, ESP32-S3…;
 > checked with the Heltec Mesh Node T096) and, since 0.9.35, boards with a
 > USB-to-serial chip (CP210x, CH340/CH9102, FTDI; on trial). No Unit C6L is
 > needed. Bluetooth companions are not supported yet. The Tab5 says it when

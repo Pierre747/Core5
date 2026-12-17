@@ -25,7 +25,7 @@ tactile de 5 pouces : sans téléphone, sans Internet, sans application.
 > [!IMPORTANT]
 > **Ta radio : un compagnon MeshCore sur le port USB-A, ou un Unit C6L sur le
 > port Grove.** Tout compagnon MeshCore en **firmware compagnon USB** va sur le
-> port USB-A de la Tab5 : les cartes à USB natif (nRF52840, ESP32-S3… ;
+> port USB-A de la Tab5 (**obligatoirement l'USB-A**, jamais l'USB-C) : les cartes à USB natif (nRF52840, ESP32-S3… ;
 > vérifié avec la Heltec Mesh Node T096) et, depuis la 0.9.35, les cartes à
 > puce USB-série (CP210x, CH340/CH9102, FTDI ; en essai). Pas besoin de Unit
 > C6L. Les compagnons Bluetooth ne sont pas encore pris en charge. La Tab5 le
