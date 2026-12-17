@@ -122,8 +122,8 @@ bool meshcore_radio_link_bridge_vid(uint16_t vid)
 
 meshcore_usb_problem_t meshcore_radio_link_usb_problem(const meshcore_usb_seen_t *seen)
 {
-    if (seen == NULL)
-        return MESHCORE_USB_FINE;
+    if (seen == NULL || seen->not_used)
+        return MESHCORE_USB_FINE; /* 0.9.37: a C6L powered by the USB-A port in Bluetooth mode is no problem */
     if (seen->open) {
         if (seen->answered)
             return MESHCORE_USB_FINE;

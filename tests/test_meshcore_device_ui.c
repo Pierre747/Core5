@@ -905,16 +905,52 @@ static void test_mesh(void)
         CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH);
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && shown(m.ble));
         meshcore_ble_panel_snapshot_t b;
-        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
-              strstr(b.line, "firmware compagnon pour Bluetooth") != NULL); /* the simulator: no Bluetooth */
-        meshcore_ble_status_t bs = {.available = true, .state = MESHCORE_BLE_IDLE};
+        /* 0.9.37: nothing paired: the search is asked with the mode, and
+         * waits for Bluetooth while it starts (the simulator has none). */
+        meshcore_ble_request_t rq;
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.waiting && lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
+              strstr(b.line, "la recherche commence dès") != NULL);
+        meshcore_ble_status_t bs = {.starting = true};
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.waiting); /* still starting */
+        bs = (meshcore_ble_status_t){.fail = MESHCORE_BLE_FAIL_NO_STACK}; /* the ESP32-C6 never answers */
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.waiting && !lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
+              strstr(b.line, "ne répond pas") != NULL);
+        bs = (meshcore_ble_status_t){.available = true, .state = MESHCORE_BLE_IDLE};
         meshcore_ble_publish(&bs);
         meshcore_ble_panel_update(m.ble);
         CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
-              !shown(b.forget) && b.found[0] == NULL);
+              !shown(b.forget) && b.found[0] == NULL && b.others[0] == NULL);
         click(b.search);
-        meshcore_ble_request_t rq;
-        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN && meshcore_ble_panel_snapshot(m.ble, &b) &&
+              !b.waiting); /* ready: no waiting */
+        /* A search that found nothing, then one with only other devices. */
+        bs.searches = 1;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "Aucun compagnon trouvé") != NULL &&
+              strstr(b.line, "téléphone") != NULL);
+        bs.others_count = 1;
+        snprintf(bs.others[0].name, sizeof(bs.others[0].name), "Pierrot C6L");
+        snprintf(bs.others[0].address, sizeof(bs.others[0].address), "01:02:03:04:05:06");
+        bs.others[0].rssi = -50;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.others[0] != NULL && b.others[1] == NULL && shown(b.others[0]) &&
+              find_text(b.others[0], "Pierrot C6L  -50 dBm") != NULL && strstr(b.line, "autres appareils") != NULL);
+        click(b.others[0]); /* an other device: its PIN too, the firmware checks the service */
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown && strstr(b.line, "Pierrot C6L") != NULL &&
+              !shown(b.others[0]));
+        for (const char *d = "123456"; *d != '\0'; ++d)
+            click(meshcore_pinpad_key(b.pad, *d));
+        click(meshcore_pinpad_key(b.pad, '>'));
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_CONNECT &&
+              strcmp(rq.device.address, "01:02:03:04:05:06") == 0);
+        bs.others_count = 0;
         bs.state = MESHCORE_BLE_SCANNING;
         bs.found_count = 2;
         snprintf(bs.found[0].name, sizeof(bs.found[0].name), "MeshCore-a1b2");
@@ -2122,8 +2158,13 @@ static void test_setup(void)
     /* 0.9.36: BLUETOOTH COMPANION shows the Bluetooth panel. */
     CHECK(w.links[MESHCORE_RADIO_LINK_BLUETOOTH] != NULL && w.ble != NULL && !shown(w.ble));
     CHECK(find_text(w.links[MESHCORE_RADIO_LINK_BLUETOOTH], "COMPAGNON BLUETOOTH") != NULL);
+    meshcore_ble_request_t setup_rq;
+    while (meshcore_ble_take_request(&setup_rq)) {
+    }
     click(w.links[MESHCORE_RADIO_LINK_BLUETOOTH]);
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH && shown(w.ble));
+    /* 0.9.37: and the search is asked at once. */
+    CHECK(meshcore_ble_take_request(&setup_rq) && setup_rq.ask == MESHCORE_BLE_ASK_SCAN);
     click(w.links[MESHCORE_RADIO_LINK_AUTO]);
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO && !shown(w.ble));
     (void)link_before;

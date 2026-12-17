@@ -434,11 +434,14 @@ static void link_clicked(lv_event_t *e)
         if (t != s->link[i])
             continue;
         meshcore_prefs_t p = *meshcore_device_prefs();
-        if (p.radio_link != i) {
+        bool changed = p.radio_link != i;
+        if (changed) {
             p.radio_link = i;
             meshcore_device_set_prefs(&p);
         }
         meshcore_mesh_settings_update(s->holder);
+        if (changed && i == MESHCORE_RADIO_LINK_BLUETOOTH)
+            meshcore_ble_panel_activate(s->ble); /* 0.9.37: the search starts with the mode */
         return;
     }
 }

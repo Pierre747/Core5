@@ -152,8 +152,47 @@ static void settings(void)
     CHECK(q.ble_address[0] == '\0' && q.radio_link == 3);
 }
 
+/* 0.9.37: what a search keeps of each advertisement. */
+static void seen(void)
+{
+    meshcore_ble_status_t st = {0};
+    CHECK(meshcore_ble_seen(NULL, "11:22:33:44:55:66", 0, "x", true, -50) == MESHCORE_BLE_SEEN_IGNORED);
+    CHECK(meshcore_ble_seen(&st, "", 0, "x", true, -50) == MESHCORE_BLE_SEEN_IGNORED);
+    /* No name, no service: only counted by the firmware. */
+    CHECK(meshcore_ble_seen(&st, "00:00:00:00:00:01", 1, "", false, -70) == MESHCORE_BLE_SEEN_IGNORED);
+    CHECK(st.found_count == 0 && st.others_count == 0);
+    /* The service in the advertisement, the name in the scan answer. */
+    CHECK(meshcore_ble_seen(&st, "11:22:33:44:55:66", 1, "", true, -60) == MESHCORE_BLE_SEEN_COMPANION);
+    CHECK(st.found_count == 1 && strcmp(st.found[0].name, "MeshCore") == 0 && st.found[0].type == 1);
+    CHECK(meshcore_ble_seen(&st, "11:22:33:44:55:66", 1, "MeshCore-a1b2", false, -58) == MESHCORE_BLE_SEEN_KNOWN);
+    CHECK(st.found_count == 1 && strcmp(st.found[0].name, "MeshCore-a1b2") == 0 && st.found[0].rssi == -58);
+    CHECK(meshcore_ble_seen(&st, "11:22:33:44:55:66", 1, "Other", false, -57) == MESHCORE_BLE_SEEN_KNOWN);
+    CHECK(strcmp(st.found[0].name, "MeshCore-a1b2") == 0); /* a real name stays */
+    /* A name that says nothing: another device... */
+    CHECK(meshcore_ble_seen(&st, "AA:BB:CC:DD:EE:01", 0, "Pierrot C6L", false, -45) == MESHCORE_BLE_SEEN_OTHER);
+    CHECK(st.others_count == 1 && strcmp(st.others[0].name, "Pierrot C6L") == 0);
+    CHECK(meshcore_ble_seen(&st, "AA:BB:CC:DD:EE:02", 0, "Phone", false, -80) == MESHCORE_BLE_SEEN_OTHER);
+    /* ...until its scan answer lists the service: moved to the companions. */
+    CHECK(meshcore_ble_seen(&st, "AA:BB:CC:DD:EE:01", 0, "", true, -44) == MESHCORE_BLE_SEEN_COMPANION);
+    CHECK(st.found_count == 2 && strcmp(st.found[1].name, "Pierrot C6L") == 0 && st.found[1].rssi == -44);
+    CHECK(st.others_count == 1 && strcmp(st.others[0].address, "AA:BB:CC:DD:EE:02") == 0);
+    CHECK(meshcore_ble_seen(&st, "AA:BB:CC:DD:EE:02", 0, "Phone", false, -81) == MESHCORE_BLE_SEEN_KNOWN &&
+          st.others[0].rssi == -81);
+    /* Full lists. */
+    char a[MESHCORE_BLE_ADDRESS_SIZE];
+    for (int i = 0; i < 20; ++i) {
+        snprintf(a, sizeof(a), "00:00:00:00:01:%02X", i);
+        meshcore_ble_seen(&st, a, 0, "Watch", false, -90);
+        snprintf(a, sizeof(a), "00:00:00:00:02:%02X", i);
+        meshcore_ble_seen(&st, a, 0, "MeshCore-x", false, -90);
+    }
+    CHECK(st.found_count == MESHCORE_BLE_FOUND_MAX && st.others_count == MESHCORE_BLE_OTHERS_MAX);
+    CHECK(meshcore_ble_seen(&st, "00:00:00:00:03:00", 0, "MeshCore-late", true, -40) == MESHCORE_BLE_SEEN_IGNORED);
+}
+
 int main(void)
 {
+    seen();
     advertisements();
     addresses();
     frames();

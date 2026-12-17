@@ -508,6 +508,12 @@ static void test_radio_link(void)
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_BRIDGE);
     u.answered = true; /* it answered after all: fine */
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    /* 0.9.37: the Unit C6L in Bluetooth mode, powered by the USB-A port:
+     * its USB console never answers, and that is no problem. */
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x303A, .open_ms = MESHCORE_USB_ANSWER_MS, .not_used = true};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    u = (meshcore_usb_seen_t){.unopened = true, .unopened_ms = MESHCORE_USB_NOT_SERIAL_MS, .not_used = true};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
     CHECK(meshcore_radio_link_bridge_vid(0x067B) && !meshcore_radio_link_bridge_vid(0x10C4) &&
           !meshcore_radio_link_bridge_vid(0x1A86) && !meshcore_radio_link_bridge_vid(0x0403) &&
           !meshcore_radio_link_bridge_vid(0x239A) && !meshcore_radio_link_bridge_vid(0x303A));

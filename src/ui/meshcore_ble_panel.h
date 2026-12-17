@@ -16,10 +16,15 @@
 lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact);
 /* Again from the status (a timer of the panel does it every 500 ms). */
 void meshcore_ble_panel_update(lv_obj_t *panel);
+/* 0.9.37: the Bluetooth mode was just chosen: with no companion paired,
+ * the search starts at once (it waits for Bluetooth if it is starting). */
+void meshcore_ble_panel_activate(lv_obj_t *panel);
 
 typedef struct {
     lv_obj_t *search, *forget, *pad;
     lv_obj_t *found[MESHCORE_BLE_FOUND_MAX]; /* NULL past the end */
+    lv_obj_t *others[MESHCORE_BLE_OTHERS_MAX]; /* 0.9.37 */
+    bool waiting;                              /* a search waits for Bluetooth */
     char line[300];
     bool pin_shown;
 } meshcore_ble_panel_snapshot_t;

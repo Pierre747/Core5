@@ -27,6 +27,7 @@
 #define MESHCORE_BLE_NAME_SIZE 32
 #define MESHCORE_BLE_ADDRESS_SIZE 18 /* "AA:BB:CC:DD:EE:FF" */
 #define MESHCORE_BLE_FOUND_MAX 8
+#define MESHCORE_BLE_OTHERS_MAX 6 /* 0.9.37: named devices that do not say they are companions */
 #define MESHCORE_BLE_FRAME_MAX 176U /* MAX_FRAME_SIZE of the companion firmware */
 #define MESHCORE_BLE_DEFAULT_PIN 123456U
 #define MESHCORE_BLE_SCAN_MS 8000U
@@ -63,6 +64,14 @@ typedef struct {
     meshcore_ble_fail_t fail; /* the last one, until something else happens */
     meshcore_ble_found_t found[MESHCORE_BLE_FOUND_MAX];
     size_t found_count;
+    /* 0.9.37: other devices with a name seen by the last search (a companion
+     * whose advertisement says nothing can still be tried: the connection
+     * checks its service), how many searches ended since the start, and
+     * whether Bluetooth is still starting. */
+    meshcore_ble_found_t others[MESHCORE_BLE_OTHERS_MAX];
+    size_t others_count;
+    uint16_t searches;
+    bool starting;
     char peer_name[MESHCORE_BLE_NAME_SIZE];       /* the companion connected or being connected */
     char peer_address[MESHCORE_BLE_ADDRESS_SIZE];
 } meshcore_ble_status_t;
@@ -92,6 +101,18 @@ bool meshcore_ble_adv_parse(const uint8_t *data, size_t length, char *name, size
  * (MeshCore names its companions "MeshCore-…"; the service may only be in
  * the scan answer). */
 bool meshcore_ble_is_companion(bool nus, const char *name);
+
+/* 0.9.37: one advertisement seen during a search, kept in the status: a
+ * companion in found[], another named device in others[] (moved to found[]
+ * once its scan answer shows the service). What it was: */
+typedef enum {
+    MESHCORE_BLE_SEEN_IGNORED,   /* no name, not a companion, or no room left */
+    MESHCORE_BLE_SEEN_KNOWN,     /* seen before in this search (name or signal updated) */
+    MESHCORE_BLE_SEEN_COMPANION, /* a new companion */
+    MESHCORE_BLE_SEEN_OTHER,     /* a new other device */
+} meshcore_ble_seen_t;
+meshcore_ble_seen_t meshcore_ble_seen(meshcore_ble_status_t *st, const char *address, uint8_t type, const char *name,
+                                      bool nus, int8_t rssi);
 
 /* Addresses: NimBLE keeps the six bytes least significant first; the text
  * is the usual "AA:BB:CC:DD:EE:FF", most significant first. */

@@ -53,6 +53,7 @@ typedef struct {
     uint16_t vid;         /* its USB vendor ID */
     bool answered;        /* the companion protocol answered on it since it was opened */
     uint32_t open_ms;     /* for how long it is open */
+    bool not_used;        /* 0.9.37: the Bluetooth or Grove mode: the USB-A port only powers a board */
 } meshcore_usb_seen_t;
 
 meshcore_usb_problem_t meshcore_radio_link_usb_problem(const meshcore_usb_seen_t *seen);

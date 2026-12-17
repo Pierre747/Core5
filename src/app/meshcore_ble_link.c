@@ -105,6 +105,64 @@ bool meshcore_ble_is_companion(bool nus, const char *name)
     return nus || (name != NULL && strncmp(name, "MeshCore", 8) == 0);
 }
 
+static meshcore_ble_found_t *find(meshcore_ble_found_t *list, size_t count, const char *address)
+{
+    for (size_t i = 0; i < count; ++i)
+        if (strcmp(list[i].address, address) == 0)
+            return &list[i];
+    return NULL;
+}
+
+static void fill(meshcore_ble_found_t *f, const char *address, uint8_t type, const char *name, int8_t rssi)
+{
+    memset(f, 0, sizeof(*f));
+    snprintf(f->name, sizeof(f->name), "%s", name != NULL && name[0] ? name : "MeshCore");
+    snprintf(f->address, sizeof(f->address), "%s", address);
+    f->type = type;
+    f->rssi = rssi;
+}
+
+meshcore_ble_seen_t meshcore_ble_seen(meshcore_ble_status_t *st, const char *address, uint8_t type, const char *name,
+                                      bool nus, int8_t rssi)
+{
+    if (st == NULL || address == NULL || address[0] == '\0')
+        return MESHCORE_BLE_SEEN_IGNORED;
+    bool named = name != NULL && name[0] != '\0';
+    bool companion = meshcore_ble_is_companion(nus, name);
+    meshcore_ble_found_t *f = find(st->found, st->found_count, address);
+    if (f != NULL) {
+        if (named && strcmp(f->name, "MeshCore") == 0) /* the name came in the scan answer */
+            snprintf(f->name, sizeof(f->name), "%s", name);
+        f->rssi = rssi;
+        return MESHCORE_BLE_SEEN_KNOWN;
+    }
+    meshcore_ble_found_t *o = find(st->others, st->others_count, address);
+    if (o != NULL) {
+        if (!companion || st->found_count >= MESHCORE_BLE_FOUND_MAX) {
+            o->rssi = rssi;
+            return MESHCORE_BLE_SEEN_KNOWN;
+        }
+        /* Its scan answer lists the service: a companion after all. */
+        meshcore_ble_found_t moved = *o;
+        size_t at = (size_t)(o - st->others);
+        memmove(&st->others[at], &st->others[at + 1], (st->others_count - at - 1) * sizeof(*o));
+        --st->others_count;
+        moved.rssi = rssi;
+        st->found[st->found_count++] = moved;
+        return MESHCORE_BLE_SEEN_COMPANION;
+    }
+    if (companion) {
+        if (st->found_count >= MESHCORE_BLE_FOUND_MAX)
+            return MESHCORE_BLE_SEEN_IGNORED;
+        fill(&st->found[st->found_count++], address, type, name, rssi);
+        return MESHCORE_BLE_SEEN_COMPANION;
+    }
+    if (!named || st->others_count >= MESHCORE_BLE_OTHERS_MAX)
+        return MESHCORE_BLE_SEEN_IGNORED;
+    fill(&st->others[st->others_count++], address, type, name, rssi);
+    return MESHCORE_BLE_SEEN_OTHER;
+}
+
 void meshcore_ble_address_text(const uint8_t value[6], char out[MESHCORE_BLE_ADDRESS_SIZE])
 {
     if (out == NULL)
@@ -210,7 +268,8 @@ const char *meshcore_ble_fail_text(meshcore_ble_fail_t fail)
     case MESHCORE_BLE_FAIL_LOST:
         return _("Bluetooth link lost: CORE5 tries again by itself.");
     case MESHCORE_BLE_FAIL_NO_STACK:
-        return _("The Bluetooth of the Tab5 (its ESP32-C6) did not start: see the serial log.");
+        return _("The Bluetooth of the Tab5 (its ESP32-C6) does not answer: restart the Tab5; if it stays so, send the "
+                 "serial log.");
     default:
         return "";
     }

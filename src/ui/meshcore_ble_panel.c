@@ -16,6 +16,12 @@ typedef struct {
     lv_obj_t *found[MESHCORE_BLE_FOUND_MAX];
     meshcore_ble_found_t shown[MESHCORE_BLE_FOUND_MAX];
     size_t shown_count;
+    /* 0.9.37: the other named devices of the last search */
+    lv_obj_t *others_title, *others_list;
+    lv_obj_t *other[MESHCORE_BLE_OTHERS_MAX];
+    meshcore_ble_found_t others[MESHCORE_BLE_OTHERS_MAX];
+    size_t others_count;
+    bool waiting; /* a search asked while Bluetooth starts: it begins once ready */
     meshcore_ble_found_t chosen; /* waiting for its PIN */
     bool choosing;
     lv_timer_t *timer;
@@ -29,7 +35,7 @@ static const char *state_text(const meshcore_ble_status_t *st)
 {
     switch (st->state) {
     case MESHCORE_BLE_SCANNING:
-        return _("Searching for companions…");
+        return _("Searching for companions (8 s)…");
     case MESHCORE_BLE_CONNECTING:
         return _("Connecting…");
     case MESHCORE_BLE_PAIRING:
@@ -46,7 +52,13 @@ static void compose(panel_t *p, char *out, size_t size)
     const meshcore_ble_status_t *st = meshcore_ble_status();
     const meshcore_prefs_t *prefs = meshcore_device_prefs();
     const char *fail = meshcore_ble_fail_text(st->fail);
-    if (!st->available && st->fail != MESHCORE_BLE_FAIL_NO_STACK) {
+    if (!st->available && st->fail == MESHCORE_BLE_FAIL_NO_STACK) {
+        snprintf(out, size, "%s", fail);
+    } else if (!st->available && (p->waiting || st->starting)) {
+        snprintf(out, size, "%s",
+                 p->waiting ? _("Bluetooth starts on the Tab5 (a few seconds): the search begins as soon as it is ready.")
+                            : _("Bluetooth starts on the Tab5 (a few seconds)…"));
+    } else if (!st->available) {
         snprintf(out, size, "%s",
                  prefs->ble_address[0]
                      ? _("Bluetooth starts with the ESP32-C6 of the Tab5 (a few seconds after the start).")
@@ -64,19 +76,41 @@ static void compose(panel_t *p, char *out, size_t size)
                  prefs->ble_address, state_text(st), fail[0] ? " " : "", fail);
     } else if (fail[0]) {
         snprintf(out, size, "%s", fail);
-    } else if (st->found_count == 0 && p->shown_count == 0) {
-        snprintf(out, size, "%s", _("No companion paired. SEARCH, then touch yours."));
-    } else {
+    } else if (p->shown_count > 0) {
         snprintf(out, size, "%s", _("Touch your companion to pair it."));
+    } else if (st->searches > 0 && p->others_count > 0) {
+        snprintf(out, size, "%s",
+                 _("No device says it is a MeshCore companion. If yours is among the other devices, touch it: CORE5 "
+                   "checks it."));
+    } else if (st->searches > 0) {
+        snprintf(out, size, "%s",
+                 _("No companion found. Check that it is on, flashed with the companion firmware for Bluetooth, and "
+                   "not connected to a phone (a connected phone hides it), then SEARCH again."));
+    } else {
+        snprintf(out, size, "%s", _("No companion paired. SEARCH, then touch yours."));
     }
 }
 
-static void search_clicked(lv_event_t *e)
+static void search(panel_t *p)
 {
-    panel_t *p = lv_event_get_user_data(e);
     p->choosing = false;
+    p->waiting = !meshcore_ble_status()->available;
     meshcore_ble_request_scan();
     meshcore_ble_panel_update(p->root);
+}
+
+static void search_clicked(lv_event_t *e) { search(lv_event_get_user_data(e)); }
+
+void meshcore_ble_panel_activate(lv_obj_t *panel)
+{
+    panel_t *p = state(panel);
+    if (p == NULL)
+        return;
+    const meshcore_ble_status_t *st = meshcore_ble_status();
+    bool busy = st->state == MESHCORE_BLE_SCANNING || st->state == MESHCORE_BLE_CONNECTING ||
+                st->state == MESHCORE_BLE_PAIRING || st->state == MESHCORE_BLE_READY;
+    if (meshcore_device_prefs()->ble_address[0] == '\0' && !busy && !p->choosing)
+        search(p); /* 0.9.37: nothing paired yet: the search starts with the Bluetooth mode */
 }
 
 static void forget_clicked(lv_event_t *e)
@@ -98,9 +132,9 @@ static void found_clicked(lv_event_t *e)
 {
     panel_t *p = lv_event_get_user_data(e);
     lv_obj_t *t = lv_event_get_current_target(e);
-    for (size_t i = 0; i < p->shown_count; ++i)
-        if (t == p->found[i]) {
-            p->chosen = p->shown[i];
+    for (size_t i = 0; i < p->shown_count + p->others_count; ++i)
+        if (i < p->shown_count ? t == p->found[i] : t == p->other[i - p->shown_count]) {
+            p->chosen = i < p->shown_count ? p->shown[i] : p->others[i - p->shown_count];
             p->choosing = true;
             meshcore_pinpad_clear(p->pad);
             meshcore_pinpad_set_title(p->pad, _("PIN OF THE COMPANION"));
@@ -166,6 +200,9 @@ lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact)
               (p->search = meshcore_form_button(row, _("SEARCH"), true, c, search_clicked, p)) != NULL &&
               (p->forget = meshcore_form_button(row, _("FORGET"), false, c, forget_clicked, p)) != NULL &&
               (p->list = meshcore_form_row(p->root, c)) != NULL &&
+              (p->others_title = meshcore_form_text(p->root, _("Other devices nearby (touch one to try it):"), false,
+                                                    0x9C8CB8, true, c)) != NULL &&
+              (p->others_list = meshcore_form_row(p->root, c)) != NULL &&
               (p->pad = meshcore_pinpad_create(p->root, c, pin_entered, p)) != NULL &&
               (p->timer = lv_timer_create(tick, REFRESH_MS, p->root)) != NULL;
     if (!ok) {
@@ -173,6 +210,7 @@ lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact)
         return NULL;
     }
     lv_obj_set_flex_flow(p->list, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_flow(p->others_list, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_hidden(p->pad, true);
     meshcore_ble_panel_update(p->root);
     return p->root;
@@ -202,13 +240,38 @@ void meshcore_ble_panel_update(lv_obj_t *panel)
             p->shown_count = i + 1;
         }
     }
+    /* 0.9.37: the other named devices, the same way. */
+    changed = st->others_count != p->others_count;
+    for (size_t i = 0; !changed && i < st->others_count; ++i)
+        changed = strcmp(st->others[i].address, p->others[i].address) != 0 || strcmp(st->others[i].name, p->others[i].name) != 0;
+    if (changed && (st->others_count > 0 || st->state == MESHCORE_BLE_SCANNING)) {
+        lv_obj_clean(p->others_list);
+        memset(p->other, 0, sizeof(p->other));
+        p->others_count = 0;
+        for (size_t i = 0; i < st->others_count && i < MESHCORE_BLE_OTHERS_MAX; ++i) {
+            char label[MESHCORE_BLE_NAME_SIZE + 16];
+            snprintf(label, sizeof(label), "%s  %d dBm", st->others[i].name, st->others[i].rssi);
+            p->other[i] = meshcore_form_button(p->others_list, label, false, p->compact, found_clicked, p);
+            if (p->other[i] == NULL)
+                break;
+            p->others[i] = st->others[i];
+            p->others_count = i + 1;
+        }
+    }
+    if (st->available || st->fail == MESHCORE_BLE_FAIL_NO_STACK || st->state == MESHCORE_BLE_SCANNING)
+        p->waiting = false;
     bool busy = st->state == MESHCORE_BLE_SCANNING || st->state == MESHCORE_BLE_CONNECTING ||
                 st->state == MESHCORE_BLE_PAIRING;
-    lv_obj_set_state(p->search, LV_STATE_DISABLED, !st->available || busy);
+    /* 0.9.37: touchable while Bluetooth starts too (the search waits for it). */
+    lv_obj_set_state(p->search, LV_STATE_DISABLED, busy || p->waiting);
     lv_obj_set_hidden(p->forget, meshcore_device_prefs()->ble_address[0] == '\0' && st->state != MESHCORE_BLE_READY);
     for (size_t i = 0; i < p->shown_count; ++i)
         lv_obj_set_state(p->found[i], LV_STATE_DISABLED, busy);
+    for (size_t i = 0; i < p->others_count; ++i)
+        lv_obj_set_state(p->other[i], LV_STATE_DISABLED, busy);
     lv_obj_set_hidden(p->list, p->shown_count == 0 || p->choosing);
+    lv_obj_set_hidden(p->others_title, p->others_count == 0 || p->choosing);
+    lv_obj_set_hidden(p->others_list, p->others_count == 0 || p->choosing);
     lv_obj_set_hidden(p->pad, !p->choosing);
     lv_obj_set_hidden(p->buttons, p->choosing);
     char text[sizeof(p->text)];
@@ -228,6 +291,9 @@ bool meshcore_ble_panel_snapshot(lv_obj_t *panel, meshcore_ble_panel_snapshot_t 
     out->pad = p->pad;
     for (size_t i = 0; i < p->shown_count; ++i)
         out->found[i] = p->found[i];
+    for (size_t i = 0; i < p->others_count; ++i)
+        out->others[i] = p->other[i];
+    out->waiting = p->waiting;
     snprintf(out->line, sizeof(out->line), "%s", p->text);
     out->pin_shown = p->choosing;
     return true;

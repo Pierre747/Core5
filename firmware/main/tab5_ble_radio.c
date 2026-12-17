@@ -1,6 +1,9 @@
 #include "tab5_ble_radio.h"
 #include "app/meshcore_attr.h"
+#include "eh_host_feat_bt.h"
 #include "esp_hosted_bt_host_stack.h"
+#include "esp_timer.h"
+#include "tab5_wifi.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -25,6 +28,8 @@ static const char *TAG = "ble-radio";
 #define RETRY_FIRST_MS 5000U /* the paired companion, again after that, doubling */
 #define RETRY_MAX_MS 60000U
 #define MTU 247
+#define SYNC_MS 10000U       /* 0.9.37: the ESP32-C6 silent over HCI for that long: said */
+#define UNNAMED_MAX 32       /* devices without a name counted per search */
 
 typedef enum { STACK_OFF, STACK_STARTING, STACK_UP, STACK_FAILED } stack_t_;
 
@@ -37,6 +42,9 @@ static uint8_t rx_storage[RX_SIZE + 1] MESHCORE_PSRAM_BSS;
 static volatile stack_t_ stack;
 static uint8_t own_addr_type;
 static volatile bool synced;
+static volatile uint32_t host_started_ms; /* 0.9.37: when NimBLE was started, 0 not yet */
+static uint8_t unnamed[UNNAMED_MAX][6];
+static size_t unnamed_count, unnamed_more;
 
 /* Shared with the host task, under lock. */
 static meshcore_ble_status_t st;
@@ -311,24 +319,25 @@ static void seen_locked(const struct ble_gap_disc_desc *d)
     meshcore_ble_adv_parse(d->data, d->length_data, name, sizeof(name), &nus);
     char address[MESHCORE_BLE_ADDRESS_SIZE];
     meshcore_ble_address_text(d->addr.val, address);
-    for (size_t i = 0; i < st.found_count; ++i) {
-        meshcore_ble_found_t *f = &st.found[i];
-        if (strcmp(f->address, address) == 0) {
-            if (f->name[0] == '\0' && name[0] != '\0')
-                snprintf(f->name, sizeof(f->name), "%s", name);
-            f->rssi = d->rssi;
-            return;
-        }
+    meshcore_ble_seen_t what = meshcore_ble_seen(&st, address, d->addr.type, name, nus, d->rssi);
+    if (what == MESHCORE_BLE_SEEN_COMPANION) {
+        const meshcore_ble_found_t *f = &st.found[st.found_count - 1];
+        ESP_LOGI(TAG, "companion seen: %s (%s), %d dBm%s", f->name, f->address, f->rssi,
+                 nus ? ", MeshCore service advertised" : ", by its name");
+    } else if (what == MESHCORE_BLE_SEEN_OTHER) {
+        const meshcore_ble_found_t *f = &st.others[st.others_count - 1];
+        ESP_LOGI(TAG, "other device seen: %s (%s), %d dBm, no MeshCore service advertised", f->name, f->address,
+                 f->rssi);
+    } else if (what == MESHCORE_BLE_SEEN_IGNORED && name[0] == '\0' && !nus) {
+        /* 0.9.37: counted, to tell "Bluetooth hears nothing" from "nothing named" */
+        for (size_t i = 0; i < unnamed_count; ++i)
+            if (memcmp(unnamed[i], d->addr.val, 6) == 0)
+                return;
+        if (unnamed_count < UNNAMED_MAX)
+            memcpy(unnamed[unnamed_count++], d->addr.val, 6);
+        else
+            ++unnamed_more;
     }
-    if (!meshcore_ble_is_companion(nus, name) || st.found_count >= MESHCORE_BLE_FOUND_MAX)
-        return;
-    meshcore_ble_found_t *f = &st.found[st.found_count++];
-    memset(f, 0, sizeof(*f));
-    snprintf(f->name, sizeof(f->name), "%s", name[0] ? name : "MeshCore");
-    snprintf(f->address, sizeof(f->address), "%s", address);
-    f->type = d->addr.type;
-    f->rssi = d->rssi;
-    ESP_LOGI(TAG, "companion seen: %s (%s), %d dBm", f->name, f->address, f->rssi);
 }
 
 static void start_scan_locked(void)
@@ -341,6 +350,8 @@ static void start_scan_locked(void)
     p.itvl = 0x50;
     p.window = 0x30;
     st.found_count = 0;
+    st.others_count = 0;
+    unnamed_count = unnamed_more = 0;
     int rc = ble_gap_disc(own_addr_type, MESHCORE_BLE_SCAN_MS, &p, gap_event, NULL);
     if (rc == 0) {
         st.state = MESHCORE_BLE_SCANNING;
@@ -389,7 +400,10 @@ static int gap_event(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_DISC_COMPLETE:
         if (st.state == MESHCORE_BLE_SCANNING)
             st.state = MESHCORE_BLE_IDLE;
-        ESP_LOGI(TAG, "search done: %u companion(s)", (unsigned)st.found_count);
+        ++st.searches;
+        ESP_LOGI(TAG, "search done: %u companion(s), %u other named device(s), %u%s without a name",
+                 (unsigned)st.found_count, (unsigned)st.others_count, (unsigned)unnamed_count,
+                 unnamed_more ? "+" : "");
         break;
     case BLE_GAP_EVENT_CONNECT:
         if (event->connect.status == 0) {
@@ -487,7 +501,8 @@ static void on_sync(void)
         ESP_LOGW(TAG, "no Bluetooth address");
     synced = true;
     stack = STACK_UP;
-    ESP_LOGI(TAG, "Bluetooth ready (ESP32-C6 controller)");
+    uint32_t took = host_started_ms ? (uint32_t)(esp_timer_get_time() / 1000) - host_started_ms : 0;
+    ESP_LOGI(TAG, "Bluetooth ready (ESP32-C6 controller), %u ms after the host start", (unsigned)took);
 }
 
 static void on_reset(int reason)
@@ -506,17 +521,26 @@ static void host_task(void *param)
 static void start_task(void *arg)
 {
     (void)arg;
-    /* The controller of an older ESP-Hosted on the ESP32-C6 (1.4) is up
-     * from its start and knows no "Bluetooth init" request: tried, then
-     * the HCI pipe alone. */
-    esp_hosted_bt_host_stack_cfg_t cfg = ESP_HOSTED_BT_HOST_STACK_CONFIG_DEFAULT();
-    cfg.controller_ready_timeout_ms = 2000;
-    esp_err_t r = esp_hosted_bt_host_stack_setup(&cfg);
-    if (r != ESP_OK) {
-        ESP_LOGW(TAG, "Bluetooth controller of the ESP32-C6 not started by request (0x%x): HCI alone", r);
-        cfg.bring_up_controller = false;
-        r = esp_hosted_bt_host_stack_setup(&cfg);
+    /* 0.9.37: the ESP-Hosted 1.4.1 of the Tab5's ESP32-C6 starts its
+     * Bluetooth controller by itself and knows no "BT init" request: asked
+     * anyway, each try waited 5 s and the library tried 20 times (100 s
+     * before 0.9.36 gave up). Asked only of a newer C6 firmware, once. */
+    int major = tab5_wifi_c6_major();
+    if (major >= 2) {
+        esp_err_t r = eh_host_bt_controller_init();
+        if (r == ESP_OK || r == ESP_ERR_INVALID_STATE)
+            r = eh_host_bt_controller_enable();
+        if (r == ESP_OK || r == ESP_ERR_INVALID_STATE)
+            ESP_LOGI(TAG, "Bluetooth controller of the ESP32-C6 started by request (ESP-Hosted %d)", major);
+        else
+            ESP_LOGW(TAG, "Bluetooth controller of the ESP32-C6 not started by request (0x%x): HCI alone", r);
+    } else {
+        ESP_LOGI(TAG, "ESP-Hosted %s on the ESP32-C6: its Bluetooth controller is already on, HCI alone",
+                 major == 1 ? "1.x" : "of unknown version");
     }
+    esp_hosted_bt_host_stack_cfg_t cfg = ESP_HOSTED_BT_HOST_STACK_CONFIG_DEFAULT();
+    cfg.bring_up_controller = false;
+    esp_err_t r = esp_hosted_bt_host_stack_setup(&cfg);
     if (r == ESP_OK)
         r = nimble_port_init();
     if (r != ESP_OK) {
@@ -535,6 +559,8 @@ static void start_task(void *arg)
     ble_hs_cfg.sm_our_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
     ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
     ble_store_config_init();
+    uint32_t t = (uint32_t)(esp_timer_get_time() / 1000);
+    host_started_ms = t != 0 ? t : 1;
     nimble_port_freertos_init(host_task);
     ESP_LOGI(TAG, "Bluetooth host started, waiting for the ESP32-C6");
     vTaskDelete(NULL);
@@ -575,8 +601,22 @@ bool tab5_ble_radio_poll(uint32_t now_ms, bool c6_ready, bool wanted, const char
     bool newly = false;
     take();
     st.available = stack == STACK_UP && synced;
-    if (stack == STACK_FAILED)
+    st.starting = !st.available && stack == STACK_STARTING;
+    /* 0.9.37: started, but the ESP32-C6 never answers over HCI. */
+    static bool silent_told;
+    uint32_t hs = host_started_ms;
+    bool silent = stack == STACK_STARTING && !synced && hs != 0 &&
+                  (uint32_t)(esp_timer_get_time() / 1000) - hs >= SYNC_MS;
+    if (silent && !silent_told) {
+        ESP_LOGW(TAG, "the ESP32-C6 does not answer over Bluetooth HCI after %u s", SYNC_MS / 1000U);
+        silent_told = true;
+    }
+    if (stack == STACK_FAILED || silent) {
         st.fail = MESHCORE_BLE_FAIL_NO_STACK;
+        st.starting = false;
+    } else if (st.fail == MESHCORE_BLE_FAIL_NO_STACK) {
+        st.fail = MESHCORE_BLE_FAIL_NONE; /* it answered after all */
+    }
     if (asked && !st.available && ask.ask != MESHCORE_BLE_ASK_FORGET && stack != STACK_FAILED) {
         deferred = ask;
         has_deferred = true;

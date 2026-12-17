@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.36
+@version 0.9.37
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -685,6 +685,12 @@ msgstr "Bluetooth seulement : associe un compagnon MeshCore (firmware Bluetooth)
 
 msgid "Bluetooth radio"
 msgstr "radio Bluetooth"
+
+msgid "Bluetooth starts on the Tab5 (a few seconds): the search begins as soon as it is ready."
+msgstr "Le Bluetooth de la Tab5 démarre (quelques secondes) : la recherche commence dès qu’il est prêt."
+
+msgid "Bluetooth starts on the Tab5 (a few seconds)…"
+msgstr "Le Bluetooth de la Tab5 démarre (quelques secondes)…"
 
 msgid "Bluetooth starts with the ESP32-C6 of the Tab5 (a few seconds after the start)."
 msgstr "Le Bluetooth démarre avec l’ESP32-C6 de la Tab5 (quelques secondes après le démarrage)."
@@ -1787,6 +1793,9 @@ msgstr "Pas de réponse du nœud."
 msgid "No basemap"
 msgstr "Aucun fond de carte"
 
+msgid "No companion found. Check that it is on, flashed with the companion firmware for Bluetooth, and not connected to a phone (a connected phone hides it), then SEARCH again."
+msgstr "Aucun compagnon trouvé. Vérifie qu’il est allumé, flashé avec le firmware compagnon pour Bluetooth et pas connecté à un téléphone (un téléphone connecté le cache), puis RECHERCHER à nouveau."
+
 msgid "No companion paired. SEARCH, then touch yours."
 msgstr "Aucun compagnon associé. RECHERCHER, puis touche le tien."
 
@@ -1804,6 +1813,9 @@ msgstr "Aucun accusé de réception du destinataire."
 
 msgid "No device found yet."
 msgstr "Aucun appareil trouvé pour l’instant."
+
+msgid "No device says it is a MeshCore companion. If yours is among the other devices, touch it: CORE5 checks it."
+msgstr "Aucun appareil ne se présente comme compagnon MeshCore. Si le tien est parmi les autres appareils, touche-le : CORE5 le vérifie."
 
 msgid "No download running."
 msgstr "Aucun téléchargement en cours."
@@ -2017,6 +2029,9 @@ msgstr "Options"
 
 msgid "Other device"
 msgstr "Autre appareil"
+
+msgid "Other devices nearby (touch one to try it):"
+msgstr "Autres appareils à proximité (touche-en un pour l’essayer) :"
 
 msgid "Other languages: Options > Keyboard and language, once on Wi-Fi."
 msgstr "Autres langues : Options > Clavier et langue, une fois en Wi-Fi."
@@ -2474,6 +2489,9 @@ msgstr "Recherche terminée : %u appareil%s."
 msgid "Search done: nothing found."
 msgstr "Recherche terminée : rien trouvé."
 
+msgid "Searching for companions (8 s)…"
+msgstr "Recherche des compagnons (8 s)…"
+
 msgid "Searching for companions…"
 msgstr "Recherche des compagnons…"
 
@@ -2671,6 +2689,9 @@ msgstr "La %s, en Bluetooth, est utilisée ; la radio du port Grove reste allum�
 
 msgid "The Bluetooth of the Tab5 (its ESP32-C6) did not start: see the serial log."
 msgstr "Le Bluetooth de la Tab5 (son ESP32-C6) n’a pas démarré : voir le journal série."
+
+msgid "The Bluetooth of the Tab5 (its ESP32-C6) does not answer: restart the Tab5; if it stays so, send the serial log."
+msgstr "Le Bluetooth de la Tab5 (son ESP32-C6) ne répond pas : redémarre la Tab5 ; si ça continue, envoie le journal série."
 
 msgid "The ESP32-C6 Wi-Fi module does not answer (details in the serial log). Turn on the Wi-Fi to try again."
 msgstr "Le module Wi-Fi ESP32-C6 ne répond pas (détails dans le journal série). Active le Wi-Fi pour réessayer."

@@ -281,6 +281,8 @@ static void link_clicked(lv_event_t *e)
             p.radio_link = i;
             meshcore_device_set_prefs(&p);
             meshcore_notice("ui", "set-up: radio link %s", meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)i));
+            if (i == MESHCORE_RADIO_LINK_BLUETOOTH)
+                meshcore_ble_panel_activate(s->ble); /* 0.9.37: the search starts with the mode */
         }
     }
     refresh(s);

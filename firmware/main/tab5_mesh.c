@@ -95,7 +95,8 @@ static void choose_port(uint32_t now)
                                 .open = usb,
                                 .vid = tab5_usb_radio_vid(),
                                 .answered = usb_answered,
-                                .open_ms = usb ? now - usb_open_at : 0};
+                                .open_ms = usb ? now - usb_open_at : 0,
+                                .not_used = mode == MESHCORE_RADIO_LINK_BLUETOOTH || mode == MESHCORE_RADIO_LINK_GROVE};
     meshcore_usb_problem_t problem = meshcore_radio_link_usb_problem(&seen);
     if (problem != usb_told) {
         static const char *const why[] = {"", "it is no serial port", "its USB-to-serial chip (PL2303) has no driver",

@@ -30,4 +30,7 @@ int tab5_wifi_card_networks(bool *readable);
 bool tab5_wifi_card_reload(void);
 /* 0.9.36: the ESP32-C6 answers over SDIO (its Bluetooth can start). */
 bool tab5_wifi_c6_ready(void);
+/* 0.9.37: the ESP-Hosted major version of the C6 firmware (1 for the 1.4.1
+ * of the Tab5 as sold), 0 when it did not tell. */
+int tab5_wifi_c6_major(void);
 #endif
