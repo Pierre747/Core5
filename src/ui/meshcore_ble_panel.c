@@ -22,6 +22,10 @@ typedef struct {
     meshcore_ble_found_t others[MESHCORE_BLE_OTHERS_MAX];
     size_t others_count;
     bool waiting; /* a search asked while Bluetooth starts: it begins once ready */
+    /* 0.9.40: the other companions paired before, one touch to use one */
+    lv_obj_t *known_title, *known_list;
+    lv_obj_t *known[MESHCORE_PREFS_BLE_OTHERS];
+    char known_shown[MESHCORE_PREFS_BLE_OTHERS][18];
     /* 0.9.38: CANCEL, and a pairing started here (stopped if the panel is left) */
     lv_obj_t *cancel_row, *cancel;
     bool connecting, seen_busy, cancelled;
@@ -154,16 +158,30 @@ void meshcore_ble_panel_activate(lv_obj_t *panel)
         search(p); /* 0.9.37: nothing paired yet: the search starts with the Bluetooth mode */
 }
 
+static void known_clicked(lv_event_t *e)
+{
+    panel_t *p = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    for (size_t i = 0; i < MESHCORE_PREFS_BLE_OTHERS; ++i)
+        if (t == p->known[i]) {
+            meshcore_prefs_t prefs = *meshcore_device_prefs();
+            if (meshcore_prefs_ble_choose(&prefs, i))
+                meshcore_device_set_prefs(&prefs); /* the firmware drops the one connected, reaches this one */
+            p->cancelled = false;
+        }
+    meshcore_ble_panel_update(p->root);
+}
+
 static void forget_clicked(lv_event_t *e)
 {
     panel_t *p = lv_event_get_user_data(e);
     p->choosing = false;
-    meshcore_ble_request_forget();
-    /* Gone from the settings at once; the firmware drops the link and keys. */
+    /* Gone from the settings at once (0.9.40: the most recent other
+     * companion takes its place); the firmware drops the link and keys. */
     meshcore_prefs_t prefs = *meshcore_device_prefs();
+    meshcore_ble_request_forget_address(prefs.ble_address, prefs.ble_type);
     if (prefs.ble_address[0]) {
-        prefs.ble_address[0] = prefs.ble_name[0] = '\0';
-        prefs.ble_type = 0;
+        meshcore_prefs_ble_forget(&prefs);
         meshcore_device_set_prefs(&prefs);
     }
     meshcore_ble_panel_update(p->root);
@@ -258,6 +276,9 @@ lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact)
               (p->others_title = meshcore_form_text(p->root, _("Other devices nearby (touch one to try it):"), false,
                                                     0x9C8CB8, true, c)) != NULL &&
               (p->others_list = meshcore_form_row(p->root, c)) != NULL &&
+              (p->known_title = meshcore_form_text(p->root, _("Other companions paired before (touch one to use it):"),
+                                                   false, 0x9C8CB8, true, c)) != NULL &&
+              (p->known_list = meshcore_form_row(p->root, c)) != NULL &&
               /* 0.9.38: CANCEL above the keypad, in view without scrolling */
               (p->cancel_row = meshcore_form_row(p->root, c)) != NULL &&
               (p->cancel = meshcore_form_button(p->cancel_row, _("CANCEL"), false, c, cancel_clicked, p)) != NULL &&
@@ -269,6 +290,7 @@ lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact)
     }
     lv_obj_set_flex_flow(p->list, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_flow(p->others_list, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_flow(p->known_list, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_hidden(p->pad, true);
     meshcore_pinpad_set_digits(p->pad, MESHCORE_PIN_MAX); /* 0.9.38: a Bluetooth PIN has six digits */
     meshcore_ble_panel_update(p->root);
@@ -330,6 +352,30 @@ void meshcore_ble_panel_update(lv_obj_t *panel)
         lv_obj_set_state(p->other[i], LV_STATE_DISABLED, busy);
     lv_obj_set_hidden(p->list, p->shown_count == 0 || p->choosing);
     lv_obj_set_hidden(p->others_title, p->others_count == 0 || p->choosing);
+    /* 0.9.40: the other companions paired before. */
+    const meshcore_prefs_t *kp = meshcore_device_prefs();
+    bool known_changed = false;
+    for (size_t i = 0; i < MESHCORE_PREFS_BLE_OTHERS; ++i)
+        known_changed |= strcmp(p->known_shown[i], kp->ble_others[i].address) != 0;
+    if (known_changed) {
+        lv_obj_clean(p->known_list);
+        memset(p->known, 0, sizeof(p->known));
+        memset(p->known_shown, 0, sizeof(p->known_shown));
+        for (size_t i = 0; i < MESHCORE_PREFS_BLE_OTHERS && kp->ble_others[i].address[0] != '\0'; ++i) {
+            p->known[i] = meshcore_form_button(p->known_list,
+                                               kp->ble_others[i].name[0] ? kp->ble_others[i].name : kp->ble_others[i].address,
+                                               false, p->compact, known_clicked, p);
+            if (p->known[i] == NULL)
+                break;
+            snprintf(p->known_shown[i], sizeof(p->known_shown[i]), "%s", kp->ble_others[i].address);
+        }
+    }
+    bool any_known = p->known[0] != NULL;
+    lv_obj_set_hidden(p->known_title, !any_known || p->choosing);
+    lv_obj_set_hidden(p->known_list, !any_known || p->choosing);
+    for (size_t i = 0; i < MESHCORE_PREFS_BLE_OTHERS; ++i)
+        if (p->known[i] != NULL)
+            lv_obj_set_state(p->known[i], LV_STATE_DISABLED, busy);
     lv_obj_set_hidden(p->others_list, p->others_count == 0 || p->choosing);
     lv_obj_set_hidden(p->pad, !p->choosing);
     /* 0.9.38: a pairing started here is over (ready, refused, out of reach). */
@@ -364,6 +410,8 @@ bool meshcore_ble_panel_snapshot(lv_obj_t *panel, meshcore_ble_panel_snapshot_t 
         out->others[i] = p->other[i];
     out->waiting = p->waiting;
     out->cancel = p->cancel;
+    for (size_t i = 0; i < MESHCORE_PREFS_BLE_OTHERS; ++i)
+        out->known[i] = p->known[i];
     out->connecting = p->connecting;
     snprintf(out->line, sizeof(out->line), "%s", p->text);
     out->pin_shown = p->choosing;

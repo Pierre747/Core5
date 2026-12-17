@@ -1033,6 +1033,28 @@ static void test_mesh(void)
               strstr(b.line, "connecté") != NULL && shown(b.forget));
         click(m.link[0]); /* automatic with a companion paired: the panel stays */
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && shown(m.ble));
+        /* 0.9.40: another companion paired before: one touch uses it. */
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.known[0] == NULL);
+        pp = *meshcore_device_prefs();
+        snprintf(pp.ble_others[0].address, sizeof(pp.ble_others[0].address), "AA:BB:CC:DD:EE:01");
+        snprintf(pp.ble_others[0].name, sizeof(pp.ble_others[0].name), "MeshCore-TDeck");
+        meshcore_device_set_prefs(&pp);
+        bs.state = MESHCORE_BLE_IDLE;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.known[0] != NULL && b.known[1] == NULL && shown(b.known[0]) &&
+              find_text(b.known[0], "MeshCore-TDeck") != NULL);
+        click(b.known[0]);
+        CHECK(strcmp(meshcore_device_prefs()->ble_address, "AA:BB:CC:DD:EE:01") == 0 &&
+              strcmp(meshcore_device_prefs()->ble_others[0].address, "11:22:33:44:55:66") == 0);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.known[0] != NULL && find_text(b.known[0], "MeshCore-a1b2") != NULL);
+        /* FORGET: that one's keys go (named in the request), the other comes back. */
+        click(b.forget);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_FORGET &&
+              strcmp(rq.device.address, "AA:BB:CC:DD:EE:01") == 0 &&
+              strcmp(meshcore_device_prefs()->ble_address, "11:22:33:44:55:66") == 0);
         click(b.forget);
         CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_FORGET &&
               meshcore_device_prefs()->ble_address[0] == '\0');

@@ -96,6 +96,8 @@ typedef struct {
 void meshcore_ble_request_scan(void);
 void meshcore_ble_request_connect(const meshcore_ble_found_t *device, uint32_t pin);
 void meshcore_ble_request_forget(void);
+/* 0.9.40: forget that companion (its keys), not the one used now. */
+void meshcore_ble_request_forget_address(const char *address, unsigned int type);
 void meshcore_ble_request_cancel(void);
 /* The latest request, once (a newer one replaces an older not yet taken). */
 bool meshcore_ble_take_request(meshcore_ble_request_t *out);

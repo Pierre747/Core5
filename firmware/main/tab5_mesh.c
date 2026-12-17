@@ -118,17 +118,11 @@ static void choose_port(uint32_t now)
     if (tab5_ble_radio_poll(now, tab5_wifi_c6_ready(), ble_wanted, prefs->ble_address, prefs->ble_type,
                             prefs->ble_name, &paired, &forget)) {
         meshcore_prefs_t p = *prefs;
-        snprintf(p.ble_address, sizeof(p.ble_address), "%s", paired.address);
-        snprintf(p.ble_name, sizeof(p.ble_name), "%s", paired.name);
-        p.ble_type = paired.type;
+        meshcore_prefs_ble_paired(&p, paired.address, paired.type, paired.name); /* 0.9.40: the one before kept */
         meshcore_device_set_prefs(&p);
         ESP_LOGI(TAG, "Bluetooth companion paired and kept: %s (%s)", paired.name, paired.address);
-    } else if (forget) {
-        meshcore_prefs_t p = *prefs;
-        p.ble_address[0] = p.ble_name[0] = '\0';
-        p.ble_type = 0;
-        meshcore_device_set_prefs(&p);
     }
+    (void)forget; /* 0.9.40: the Options update the settings themselves (the next companion, if any) */
     bool ble = tab5_ble_radio_present();
     meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb_usable, ble);
     if (want != port) {

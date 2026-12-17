@@ -2061,6 +2061,9 @@ static const char *const fr_lines[] = {
     "msgid \"Options\"",
     "msgstr \"Options\"",
     "",
+    "msgid \"Other companions paired before (touch one to use it):\"",
+    "msgstr \"Autres compagnons déjà associés (touche-en un pour l’utiliser) :\"",
+    "",
     "msgid \"Other device\"",
     "msgstr \"Autre appareil\"",
     "",
@@ -5614,6 +5617,9 @@ static const char *const es_lines[] = {
     "msgid \"Options\"",
     "msgstr \"Opciones\"",
     "",
+    "msgid \"Other companions paired before (touch one to use it):\"",
+    "msgstr \"Otros compañeros ya emparejados (toca uno para usarlo):\"",
+    "",
     "msgid \"Other device\"",
     "msgstr \"Otro dispositivo\"",
     "",
@@ -7118,8 +7124,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107942U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 106760U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 108084U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 106889U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

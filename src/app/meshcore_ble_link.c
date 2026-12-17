@@ -45,6 +45,15 @@ void meshcore_ble_request_forget(void)
     pending.ask = MESHCORE_BLE_ASK_FORGET;
 }
 
+void meshcore_ble_request_forget_address(const char *address, unsigned int type)
+{
+    memset(&pending, 0, sizeof(pending));
+    pending.ask = MESHCORE_BLE_ASK_FORGET;
+    if (address != NULL)
+        snprintf(pending.device.address, sizeof(pending.device.address), "%s", address);
+    pending.device.type = (uint8_t)type;
+}
+
 void meshcore_ble_request_cancel(void)
 {
     memset(&pending, 0, sizeof(pending)); /* a connection not yet taken goes too */

@@ -190,8 +190,52 @@ static void seen(void)
     CHECK(meshcore_ble_seen(&st, "00:00:00:00:03:00", 0, "MeshCore-late", true, -40) == MESHCORE_BLE_SEEN_IGNORED);
 }
 
+/* 0.9.40: several companions paired, one used. */
+static void several(void)
+{
+    meshcore_prefs_t p;
+    meshcore_prefs_defaults(&p);
+    meshcore_prefs_ble_paired(&p, "11:11:11:11:11:11", 0, "C6L");
+    CHECK(strcmp(p.ble_address, "11:11:11:11:11:11") == 0 && p.ble_others[0].address[0] == '\0');
+    meshcore_prefs_ble_paired(&p, "22:22:22:22:22:22", 1, "T-Deck");
+    CHECK(strcmp(p.ble_address, "22:22:22:22:22:22") == 0 && p.ble_type == 1 &&
+          strcmp(p.ble_others[0].address, "11:11:11:11:11:11") == 0 && strcmp(p.ble_others[0].name, "C6L") == 0);
+    meshcore_prefs_ble_paired(&p, "33:33:33:33:33:33", 0, "Heltec");
+    meshcore_prefs_ble_paired(&p, "44:44:44:44:44:44", 0, "RAK");
+    meshcore_prefs_ble_paired(&p, "55:55:55:55:55:55", 0, "Wio"); /* the oldest (C6L) goes */
+    CHECK(strcmp(p.ble_others[0].name, "RAK") == 0 && strcmp(p.ble_others[1].name, "Heltec") == 0 &&
+          strcmp(p.ble_others[2].name, "T-Deck") == 0);
+    meshcore_prefs_ble_paired(&p, "33:33:33:33:33:33", 0, "Heltec"); /* paired again: out of the others */
+    CHECK(strcmp(p.ble_name, "Heltec") == 0 && strcmp(p.ble_others[0].name, "Wio") == 0 &&
+          strcmp(p.ble_others[1].name, "RAK") == 0 && strcmp(p.ble_others[2].name, "T-Deck") == 0);
+    CHECK(meshcore_prefs_ble_choose(&p, 2) && strcmp(p.ble_name, "T-Deck") == 0 && p.ble_type == 1 &&
+          strcmp(p.ble_others[2].name, "Heltec") == 0);
+    CHECK(!meshcore_prefs_ble_choose(&p, 3));
+    /* Written and read back. */
+    char text[2048];
+    CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0 && strstr(text, "ble_other1=55:55:55:55:55:55,0,Wio\n") != NULL);
+    meshcore_prefs_t q;
+    meshcore_prefs_defaults(&q);
+    CHECK(meshcore_prefs_read(&q, text) == 34);
+    CHECK(strcmp(q.ble_others[2].name, "Heltec") == 0 && strcmp(q.ble_name, "T-Deck") == 0);
+    /* Bad lines: ignored. */
+    meshcore_prefs_defaults(&q);
+    CHECK(meshcore_prefs_read(&q, "ble_other1=zz,0,x\nble_other2=11:11:11:11:11:11,7,x\nble_other4=11:11:11:11:11:11,0,x\n") == 0);
+    CHECK(q.ble_others[0].address[0] == '\0');
+    /* FORGET: the most recent other takes the place. */
+    meshcore_prefs_ble_forget(&p);
+    CHECK(strcmp(p.ble_name, "Wio") == 0 && strcmp(p.ble_others[0].name, "RAK") == 0 &&
+          strcmp(p.ble_others[1].name, "Heltec") == 0 && p.ble_others[2].address[0] == '\0');
+    meshcore_prefs_ble_forget(&p);
+    meshcore_prefs_ble_forget(&p);
+    meshcore_prefs_ble_forget(&p);
+    CHECK(p.ble_address[0] == '\0' && p.ble_others[0].address[0] == '\0');
+    meshcore_prefs_ble_forget(&p); /* nothing left: fine */
+}
+
 int main(void)
 {
+    several();
     seen();
     advertisements();
     addresses();

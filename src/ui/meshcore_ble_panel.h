@@ -11,6 +11,7 @@
  * and sends requests (meshcore_ble_request_*). UI thread. */
 #include "lvgl/lvgl.h"
 #include "app/meshcore_ble_link.h"
+#include "app/meshcore_prefs.h"
 #include <stdbool.h>
 
 lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact);
@@ -26,6 +27,7 @@ typedef struct {
     lv_obj_t *others[MESHCORE_BLE_OTHERS_MAX]; /* 0.9.37 */
     bool waiting;                              /* a search waits for Bluetooth */
     lv_obj_t *cancel;                          /* 0.9.38: CANCEL (PIN, connection, pairing) */
+    lv_obj_t *known[MESHCORE_PREFS_BLE_OTHERS]; /* 0.9.40: other companions paired before */
     bool connecting;                           /* a pairing started here is under way */
     char line[300];
     bool pin_shown;

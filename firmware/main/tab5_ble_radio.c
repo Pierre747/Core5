@@ -729,10 +729,14 @@ bool tab5_ble_radio_poll(uint32_t now_ms, bool c6_ready, bool wanted, const char
             connect_locked(&ask.device, ask.pin, true);
             retry_wait = RETRY_FIRST_MS;
         } else if (ask.ask == MESHCORE_BLE_ASK_FORGET) {
-            ble_addr_t a = {.type = (uint8_t)type};
-            if (has_peer && meshcore_ble_address_parse(address, a.val))
+            /* 0.9.40: the companion named in the request (the settings may
+             * already hold the next one). */
+            const char *gone = ask.device.address[0] ? ask.device.address : address;
+            ble_addr_t a = {.type = ask.device.address[0] ? ask.device.type : (uint8_t)type};
+            if (gone != NULL && meshcore_ble_address_parse(gone, a.val))
                 ble_store_util_delete_peer(&a);
-            drop_locked(MESHCORE_BLE_FAIL_NONE);
+            if (conn != BLE_HS_CONN_HANDLE_NONE && gone != NULL && strcmp(st.peer_address, gone) == 0)
+                drop_locked(MESHCORE_BLE_FAIL_NONE);
             st.peer_name[0] = st.peer_address[0] = '\0';
             if (forget != NULL)
                 *forget = true;
@@ -740,6 +744,15 @@ bool tab5_ble_radio_poll(uint32_t now_ms, bool c6_ready, bool wanted, const char
         }
     } else if (!st.available && asked && ask.ask == MESHCORE_BLE_ASK_FORGET && forget != NULL) {
         *forget = true; /* the keys go at the next start (a new pairing replaces them) */
+    }
+    /* 0.9.40: another paired companion chosen: the one connected goes, the
+     * chosen one is reached at once. */
+    if (st.available && has_peer && conn != BLE_HS_CONN_HANDLE_NONE && !target_new && !paired_now &&
+        strcmp(st.peer_address, address) != 0) {
+        ESP_LOGI(TAG, "another companion chosen: %s leaves", st.peer_address);
+        drop_locked(MESHCORE_BLE_FAIL_NONE);
+        next_try = now_ms;
+        retry_wait = RETRY_FIRST_MS;
     }
     /* The paired companion, kept connected while wanted. */
     if (st.available && wanted && has_peer && conn == BLE_HS_CONN_HANDLE_NONE && st.state == MESHCORE_BLE_IDLE &&

@@ -2051,6 +2051,9 @@ msgstr "OpenStreetMap clair"
 msgid "Options"
 msgstr "Options"
 
+msgid "Other companions paired before (touch one to use it):"
+msgstr "Autres compagnons déjà associés (touche-en un pour l’utiliser) :"
+
 msgid "Other device"
 msgstr "Autre appareil"
 

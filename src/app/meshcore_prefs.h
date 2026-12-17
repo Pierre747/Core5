@@ -12,6 +12,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#define MESHCORE_PREFS_BLE_OTHERS 3U /* 0.9.40: with the one used, the 4 bonds kept */
+
 typedef enum { MESHCORE_THEME_VIOLET = 0, MESHCORE_THEME_NIGHT, MESHCORE_THEME_COUNT } meshcore_theme_t;
 typedef enum {
     MESHCORE_LAYOUT_AZERTY = 0,
@@ -79,7 +81,23 @@ typedef struct {
     char ble_address[18];
     unsigned int ble_type;
     char ble_name[32];
+    /* 0.9.40: the other companions paired before, most recent first
+     * (ble_other1..3 in prefs.txt: "AA:BB:CC:DD:EE:FF,type,name"); their
+     * keys stay in the Bluetooth stack too (4 bonds). */
+    struct {
+        char address[18];
+        unsigned int type;
+        char name[32];
+    } ble_others[MESHCORE_PREFS_BLE_OTHERS];
 } meshcore_prefs_t;
+
+/* 0.9.40: the companion just paired becomes the one used; the one used
+ * before goes first among the others (one entry per address, 3 at most). */
+void meshcore_prefs_ble_paired(meshcore_prefs_t *p, const char *address, unsigned int type, const char *name);
+/* FORGET: the companion used goes; the most recent other takes its place. */
+void meshcore_prefs_ble_forget(meshcore_prefs_t *p);
+/* Another companion chosen (index in ble_others): it and the one used swap. */
+bool meshcore_prefs_ble_choose(meshcore_prefs_t *p, size_t index);
 
 /* Allowed automatic advert periods, value -> next one (as sleep_step). */
 unsigned int meshcore_prefs_advert_step(unsigned int minutes, int dir);
