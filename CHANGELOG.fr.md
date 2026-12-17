@@ -11,6 +11,16 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.39 — 17/12/2026
+
+### Majeur
+- **Reconnexion Bluetooth automatique au démarrage.** Le compagnon associé
+  n'était recontacté qu'après une recherche : l'état Bluetooth restait
+  « indisponible » une fois la pile prête, et la reconnexion n'était tentée
+  qu'à l'état « au repos ». Il passe maintenant au repos dès que le
+  Bluetooth est prêt : la Tab5 se reconnecte seule, avec les clés de
+  l'appairage, sans PIN. Journal : `reconnecting to the paired companion`.
+
 ## 0.9.38 — 17/12/2026
 
 ### Majeur

@@ -685,6 +685,13 @@ bool tab5_ble_radio_poll(uint32_t now_ms, bool c6_ready, bool wanted, const char
     bool newly = false;
     take();
     st.available = stack == STACK_UP && synced;
+    /* 0.9.39: ready means idle. The state stayed UNAVAILABLE until a first
+     * search, and the paired companion was only reconnected when idle:
+     * after a restart, nothing happened until SEARCH. */
+    if (st.available && st.state == MESHCORE_BLE_UNAVAILABLE)
+        st.state = MESHCORE_BLE_IDLE;
+    else if (!st.available && st.state == MESHCORE_BLE_IDLE)
+        st.state = MESHCORE_BLE_UNAVAILABLE;
     if (asked && ask.ask == MESHCORE_BLE_ASK_CANCEL) {
         has_deferred = false; /* a search waiting for Bluetooth goes too */
         if (st.available)
@@ -737,6 +744,7 @@ bool tab5_ble_radio_poll(uint32_t now_ms, bool c6_ready, bool wanted, const char
     /* The paired companion, kept connected while wanted. */
     if (st.available && wanted && has_peer && conn == BLE_HS_CONN_HANDLE_NONE && st.state == MESHCORE_BLE_IDLE &&
         (int32_t)(now_ms - next_try) >= 0) {
+        ESP_LOGI(TAG, "reconnecting to the paired companion%s", retry_wait > RETRY_FIRST_MS ? " (again)" : "");
         meshcore_ble_found_t d = {.type = (uint8_t)type};
         snprintf(d.address, sizeof(d.address), "%s", address);
         snprintf(d.name, sizeof(d.name), "%s", name != NULL && name[0] ? name : "MeshCore");

@@ -11,6 +11,16 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.39 — 2026-12-17
+
+### Major
+- **Bluetooth reconnects by itself at start.** The paired companion was
+  only reached again after a search: the Bluetooth state stayed
+  "unavailable" once the stack was ready, and reconnecting was only tried
+  when "idle". It turns idle as soon as Bluetooth is ready: the Tab5
+  reconnects by itself, with the pairing keys, without the PIN. Log:
+  `reconnecting to the paired companion`.
+
 ## 0.9.38 — 2026-12-17
 
 ### Major
