@@ -11,6 +11,37 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.35 — 2026-12-17
+
+### Major
+- **CORE5 without a Unit C6L.** Made first for those who have a MeshCore
+  companion (RAK, Heltec, LilyGO, Seeed…) and no Unit C6L:
+  - **boards with a USB-to-serial chip** on the USB-A port: **CP210x**
+    (Heltec V2/V3, older T-Beams…), **CH340/CH341**, **CH9102/CH343** and
+    **FTDI**. CORE5 sets the chip to 115 200 baud, 8N1, and leaves DTR and
+    RTS idle so the ESP32 behind it does not restart. On trial: not yet
+    checked on a real board;
+  - **set-up assistant**: a new step **Your MeshCore radio** (AUTOMATIC, USB
+    COMPANION, UNIT C6L (GROVE)), with what answers, live; five steps instead
+    of four;
+  - **without a radio**, Options › LoRa radio says what to plug in, USB
+    first: "No MeshCore radio yet: plug a MeshCore companion with its USB
+    firmware into the USB-A port (or a Unit C6L into the Grove port).";
+  - the "board that does not answer as a companion" message names the
+    MeshCore flasher (flasher.meshcore.io); "Meanwhile, the Grove port is
+    used" is no longer said when no radio answers there.
+
+### Minor
+- Only the Prolific PL2303 chip is left "not supported".
+- README, documentation (EN/FR): the USB companion comes first, the Unit C6L
+  becomes the other choice.
+- `core5_log.py`: the summary describes the **last** start of the file (it
+  took the first) and counts them; the file is named after the last start's
+  version; a **Radio** section gathers the Grove port and USB.
+- Log: "radio link" instead of "C6L link", Grove port messages without
+  "Unit C6L".
+- Texts: 1131 (French, Spanish).
+
 ## 0.9.34 — 2026-12-14
 
 ### Major

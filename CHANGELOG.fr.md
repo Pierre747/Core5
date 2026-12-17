@@ -11,6 +11,37 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.35 — 17/12/2026
+
+### Majeur
+- **CORE5 sans Unit C6L.** Pensé d'abord pour ceux qui ont un compagnon
+  MeshCore (RAK, Heltec, LilyGO, Seeed…) et pas de Unit C6L :
+  - **cartes à puce USB-série** sur le port USB-A : **CP210x** (Heltec V2/V3,
+    anciens T-Beam…), **CH340/CH341**, **CH9102/CH343** et **FTDI**. CORE5
+    règle la puce à 115 200 bauds, 8N1, et laisse DTR et RTS au repos pour
+    que l'ESP32 derrière ne redémarre pas. En essai : pas encore vérifié sur
+    une vraie carte ;
+  - **assistant de mise en route** : nouvelle étape **Ta radio MeshCore**
+    (AUTOMATIQUE, COMPAGNON USB, UNIT C6L (GROVE)), avec ce qui répond, en
+    direct ; cinq étapes au lieu de quatre ;
+  - **sans radio**, Options › Radio LoRa dit quoi brancher, l'USB d'abord :
+    « Pas encore de radio MeshCore : branche un compagnon MeshCore avec son
+    firmware USB sur le port USB-A (ou un Unit C6L sur le port Grove). » ;
+  - le message « une carte qui ne répond pas en compagnon » donne le
+    flasheur MeshCore (flasher.meshcore.io) ; « En attendant, le port Grove
+    est utilisé » n'est plus dit quand aucune radio n'y répond.
+
+### Mineur
+- Seule la puce Prolific PL2303 reste « non prise en charge ».
+- README, documentation (FR/EN) : le compagnon USB passe en premier, le
+  Unit C6L devient l'autre choix.
+- `core5_log.py` : le résumé décrit le **dernier** démarrage du fichier (il
+  prenait le premier) et le compte ; le fichier porte la version du dernier
+  démarrage ; une section **Radio** regroupe le port Grove et l'USB.
+- Journal : « radio link » au lieu de « C6L link », messages du port Grove
+  sans « Unit C6L ».
+- Textes : 1131 (français, espagnol).
+
 ## 0.9.34 — 14/12/2026
 
 ### Majeur

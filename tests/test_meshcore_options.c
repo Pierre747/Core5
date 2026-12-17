@@ -488,19 +488,24 @@ static void test_radio_link(void)
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_NO_COMPANION);
     u.answered = true; /* answered once: fine, however long */
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
-    u = (meshcore_usb_seen_t){.open = true, .vid = 0x10C4, .open_ms = MESHCORE_USB_BRIDGE_MS - 1};
-    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* a CP2102: two tries first */
+    /* 0.9.35: a CP2102 has its driver: silent like any companion, then
+     * "does not answer as a companion" after the five tries. */
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x10C4, .open_ms = MESHCORE_USB_BRIDGE_MS};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    u.open_ms = MESHCORE_USB_ANSWER_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_NO_COMPANION);
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x067B, .open_ms = MESHCORE_USB_BRIDGE_MS - 1};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* a PL2303: two tries first */
     u.open_ms = MESHCORE_USB_BRIDGE_MS;
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_BRIDGE);
-    u.vid = 0x1A86; /* a CH9102 that answers (plain CDC-ACM): fine */
-    u.answered = true;
+    u.answered = true; /* it answered after all: fine */
     CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
-    CHECK(meshcore_radio_link_bridge_vid(0x10C4) && meshcore_radio_link_bridge_vid(0x1A86) &&
-          meshcore_radio_link_bridge_vid(0x0403) && meshcore_radio_link_bridge_vid(0x067B) &&
+    CHECK(meshcore_radio_link_bridge_vid(0x067B) && !meshcore_radio_link_bridge_vid(0x10C4) &&
+          !meshcore_radio_link_bridge_vid(0x1A86) && !meshcore_radio_link_bridge_vid(0x0403) &&
           !meshcore_radio_link_bridge_vid(0x239A) && !meshcore_radio_link_bridge_vid(0x303A));
     char why[320];
-    meshcore_radio_link_problem_text(MESHCORE_USB_BRIDGE, "10c4:ea60", why, sizeof(why));
-    CHECK(strstr(why, "(10c4:ea60)") != NULL && strstr(why, "CP210x") != NULL);
+    meshcore_radio_link_problem_text(MESHCORE_USB_BRIDGE, "067b:2303", why, sizeof(why));
+    CHECK(strstr(why, "(067b:2303)") != NULL && strstr(why, "PL2303") != NULL);
     meshcore_radio_link_problem_text(MESHCORE_USB_NO_COMPANION, "", why, sizeof(why));
     CHECK(strstr(why, "(?)") != NULL && strstr(why, "USB") != NULL);
     meshcore_radio_link_problem_text(MESHCORE_USB_NOT_SERIAL, "046d:c52b", why, sizeof(why));

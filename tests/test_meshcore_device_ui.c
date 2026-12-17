@@ -820,7 +820,7 @@ static void test_mesh(void)
     /* 0.9.26: the radio module's port. The simulator has none: it says what
      * the Tab5 takes. AUTOMATIC by default, kept in the preferences. */
     CHECK(m.link[0] != NULL && find_text(m.link[0], "AUTOMATIQUE") != NULL && lv_obj_has_state(m.link[0], LV_STATE_CHECKED));
-    CHECK(strstr(m.link_status, "un Unit C6L sur le port Grove, ou un compagnon MeshCore") != NULL);
+    CHECK(strstr(m.link_status, "un compagnon MeshCore avec son firmware USB sur le port USB-A, ou un Unit C6L") != NULL);
     click(m.link[2]);
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_USB);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && lv_obj_has_state(m.link[2], LV_STATE_CHECKED) &&
@@ -853,13 +853,33 @@ static void test_mesh(void)
         meshcore_settings_update(settings);
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
               strcmp(m.link_status, "La carte du port USB-A (303a:1001) ne répond pas en compagnon MeshCore : flashe-la "
-                                    "avec le firmware compagnon USB (ni Bluetooth, ni répéteur).") == 0);
+                                    "avec le firmware compagnon USB (ni Bluetooth, ni répéteur), par exemple sur "
+                                    "flasher.meshcore.io.") == 0);
         st.port = MESHCORE_RADIO_PORT_GROVE; /* AUTOMATIC: the Grove port meanwhile */
         meshcore_radio_link_publish(&st);
         meshcore_settings_update(settings);
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
-              strstr(m.link_status, "flashe-la avec le firmware compagnon USB (ni Bluetooth, ni répéteur). En attendant, "
-                                    "la radio du port Grove est utilisée.") != NULL);
+              strstr(m.link_status, "par exemple sur flasher.meshcore.io. En attendant, la radio du port Grove est "
+                                    "utilisée.") != NULL);
+        st.ready = false; /* 0.9.35: no radio on the Grove port (no Unit C6L): nothing said about it */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.link_status, "Grove") == NULL);
+        st.usb_problem = MESHCORE_USB_FINE; /* AUTOMATIC, nothing anywhere: what to plug in, USB first */
+        st.usb_present = false;
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "Pas encore de radio MeshCore : branche un compagnon MeshCore avec son firmware USB "
+                                    "sur le port USB-A (ou un Unit C6L sur le port Grove).") == 0);
+        st.mode = MESHCORE_RADIO_LINK_GROVE; /* Grove only: the Unit C6L */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "Port Grove : pas encore de réponse. Branche-y un Unit C6L, avec son firmware "
+                                    "MeshCore.") == 0);
+        st.mode = MESHCORE_RADIO_LINK_AUTO;
+        st.ready = true;
         st.port = MESHCORE_RADIO_PORT_USB;
         st.usb_problem = MESHCORE_USB_FINE;
         st.usb_ids[0] = '\0';
@@ -1696,12 +1716,12 @@ static void test_update(void)
      * also in Ne pas déranger; a tap opens Options > Radio LoRa. */
     meshcore_radio_link_status_t hw = {.available = true, .port = MESHCORE_RADIO_PORT_GROVE, .usb_present = true,
                                        .usb_problem = MESHCORE_USB_BRIDGE};
-    snprintf(hw.usb_ids, sizeof(hw.usb_ids), "10c4:ea60");
+    snprintf(hw.usb_ids, sizeof(hw.usb_ids), "067b:2303"); /* 0.9.35: only the PL2303 is left without a driver */
     meshcore_radio_link_publish(&hw);
     run(1200);
     CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio &&
           strcmp(ns.title, "Matériel non compatible avec CORE5") == 0 &&
-          strstr(ns.text, "(10c4:ea60) passe par une puce USB-série") != NULL);
+          strstr(ns.text, "(067b:2303) passe par une puce USB-série Prolific (PL2303)") != NULL);
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
     lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS && meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
@@ -2010,11 +2030,28 @@ static void test_setup(void)
     CHECK(sheet != NULL && meshcore_setup_open(&model, false) == NULL && lv_obj_get_parent(sheet) == lv_layer_top());
     meshcore_setup_snapshot_t w;
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_LANGUAGE && !shown(w.back) && w.languages[0] != NULL);
-    CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 4") != NULL);
+    CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 5") != NULL);
     /* 0.9.26: French and Spanish are built in, offered with or without a pack. */
     CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] == NULL);
     CHECK(find_text(w.languages[1], "Français") != NULL && find_text(w.languages[2], "Español") != NULL);
     click(w.languages[0]); /* English */
+    click(w.next);
+    /* 0.9.35: the radio, for the many without a Unit C6L: AUTOMATIC by
+     * default, USB and GROVE kept at once, and the live line under them. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_LINK && shown(w.back));
+    CHECK(w.links[MESHCORE_RADIO_LINK_AUTO] != NULL && w.links[MESHCORE_RADIO_LINK_USB] != NULL &&
+          w.links[MESHCORE_RADIO_LINK_GROVE] != NULL);
+    CHECK(find_text(sheet, "Ta radio MeshCore") != NULL);
+    unsigned int link_before = meshcore_device_prefs()->radio_link;
+    click(w.links[MESHCORE_RADIO_LINK_USB]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_USB &&
+          lv_obj_has_state(w.links[MESHCORE_RADIO_LINK_USB], LV_STATE_CHECKED) &&
+          !lv_obj_has_state(w.links[MESHCORE_RADIO_LINK_AUTO], LV_STATE_CHECKED));
+    CHECK(meshcore_setup_snapshot(&w) && w.note[0] != '\0'); /* the simulator: "On the Tab5: a MeshCore companion…" */
+    CHECK(strstr(w.note, "compagnon MeshCore") != NULL);
+    click(w.links[MESHCORE_RADIO_LINK_AUTO]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);
+    (void)link_before;
     click(w.next);
     /* Name: the radio's, changed and sent. */
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && w.radio_ready && shown(w.back));

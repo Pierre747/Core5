@@ -21,6 +21,9 @@
 lv_obj_t *meshcore_mesh_settings_create(lv_obj_t *column, lv_obj_t *workspace, bool compact);
 void meshcore_mesh_settings_bind_model(lv_obj_t *mesh, meshcore_model_t *model);
 void meshcore_mesh_settings_update(lv_obj_t *mesh);
+/* 0.9.35: the line saying how the radio is reached, or what to plug in
+ * (also shown by the set-up assistant). */
+void meshcore_mesh_settings_link_text(char *line, size_t size);
 void meshcore_mesh_settings_dismiss(lv_obj_t *mesh);
 
 typedef struct {

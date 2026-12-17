@@ -167,7 +167,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_seen.c src/app/meshcore_sound.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
-    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_radio_link.c src/app/meshcore_boot_guard.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
+    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_radio_link.c src/app/meshcore_usb_serial.c src/app/meshcore_boot_guard.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
     src/app/meshcore_battery_log.c
@@ -359,6 +359,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_sound PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_sound PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_sound COMMAND test_meshcore_sound)
+    add_executable(test_meshcore_usb_serial tests/test_meshcore_usb_serial.c)
+    target_link_libraries(test_meshcore_usb_serial PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_usb_serial PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_usb_serial PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_usb_serial COMMAND test_meshcore_usb_serial)
     add_executable(test_meshcore_mesh_auto tests/test_meshcore_mesh_auto.c)
     target_link_libraries(test_meshcore_mesh_auto PRIVATE meshcore_app)
     set_target_properties(test_meshcore_mesh_auto PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

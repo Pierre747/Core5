@@ -36,7 +36,7 @@ typedef enum {
 typedef enum {
     MESHCORE_USB_FINE,          /* nothing plugged in, a radio answers, or too soon to say */
     MESHCORE_USB_NOT_SERIAL,    /* a device that is no serial port (keyboard, memory stick, hub…) */
-    MESHCORE_USB_BRIDGE,        /* a board behind a USB-to-serial chip (CP210x, CH34x, FTDI, PL2303) */
+    MESHCORE_USB_BRIDGE,        /* a board behind a USB-to-serial chip CORE5 has no driver for (PL2303; 0.9.35) */
     MESHCORE_USB_NO_COMPANION,  /* a serial port that does not answer as a MeshCore companion */
 } meshcore_usb_problem_t;
 
@@ -57,7 +57,7 @@ meshcore_usb_problem_t meshcore_radio_link_usb_problem(const meshcore_usb_seen_t
 /* What to tell the user about a problem, translated ("" for none); ids is
  * the device's "VID:PID". */
 void meshcore_radio_link_problem_text(meshcore_usb_problem_t problem, const char *ids, char *out, size_t size);
-/* USB-to-serial chip makers: Silicon Labs, WCH, FTDI, Prolific. */
+/* 0.9.35: a USB-to-serial chip without a driver in CORE5 (Prolific). */
 bool meshcore_radio_link_bridge_vid(uint16_t vid);
 
 typedef struct {
@@ -67,6 +67,7 @@ typedef struct {
     bool ready;       /* the radio answered on that port */
     bool grove_also;  /* 0.9.28: USB in use and a radio still answers on the Grove port */
     meshcore_usb_problem_t usb_problem; /* 0.9.31 */
+    meshcore_radio_link_mode_t mode;    /* 0.9.35: the user's choice (auto, Grove, USB) */
     char usb_ids[16]; /* "10c4:ea60" of the device the problem is about */
     char device[MESHCORE_RADIO_LINK_DEVICE_SIZE]; /* what answered, e.g. "Heltec T096" */
 } meshcore_radio_link_status_t;

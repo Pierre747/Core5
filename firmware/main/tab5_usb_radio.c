@@ -1,5 +1,6 @@
 #include "tab5_usb_radio.h"
 #include "app/meshcore_attr.h"
+#include "app/meshcore_usb_serial.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -38,6 +39,10 @@ static char ids[16];                /* "239a:8029" */
 static uint16_t seen_vid, seen_pid; /* last device enumerated */
 static atomic_bool unopened;        /* 0.9.31: a device is plugged in but is no serial port */
 static uint16_t open_vid;           /* vendor ID of the open device */
+static bool seen_high_speed;        /* 0.9.35: the last device enumerated at 480 Mbit/s */
+static volatile meshcore_usb_chip_t open_chip; /* 0.9.35: the USB-to-serial chip of the open device */
+static size_t ftdi_packet = 64;     /* FTDI: packet size, each one starting with two status bytes */
+static uint8_t ftdi_data[512];      /* FTDI: the data of one transfer, without those (USB task only) */
 
 /* USB host library events (enumeration, freeing): its own task. */
 static void lib_task(void *arg)
@@ -60,6 +65,8 @@ static void new_device(usb_device_handle_t usb_dev)
         seen_vid = desc->idVendor;
         seen_pid = desc->idProduct;
     }
+    usb_device_info_t info;
+    seen_high_speed = usb_host_device_info(usb_dev, &info) == ESP_OK && info.speed == USB_SPEED_HIGH;
     if (connect_task != NULL)
         xTaskNotifyGive(connect_task);
 }
@@ -67,6 +74,13 @@ static void new_device(usb_device_handle_t usb_dev)
 static bool received(const uint8_t *data, size_t length, void *user)
 {
     (void)user;
+    if (open_chip == MESHCORE_USB_CHIP_FTDI) {
+        size_t take = length < sizeof(ftdi_data) ? length : sizeof(ftdi_data);
+        length = meshcore_usb_ftdi_strip(data, take, ftdi_packet, ftdi_data);
+        data = ftdi_data;
+        if (length == 0)
+            return true; /* status only: nothing new */
+    }
     size_t sent = xStreamBufferSend(rx, data, length, 0);
     if (sent < length)
         atomic_fetch_add(&dropped, (unsigned int)(length - sent));
@@ -86,7 +100,35 @@ static void device_event(const cdc_acm_host_dev_event_data_t *event, void *user)
     }
 }
 
-/* Opens the first CDC-ACM device, closes it when it goes away. */
+/* 0.9.35: the vendor requests of a USB-to-serial chip (speed, 8N1, DTR
+ * and RTS off). The CH34x is asked its version first. */
+static void set_up_chip(cdc_acm_dev_hdl_t h, meshcore_usb_chip_t chip)
+{
+    uint8_t version = 0;
+    if (chip == MESHCORE_USB_CHIP_CH34X) {
+        meshcore_usb_request_t q = meshcore_usb_ch34x_version_request();
+        uint8_t answer[2] = {0};
+        if (cdc_acm_host_send_custom_request(h, q.type, q.request, q.value, q.index, q.length, answer) == ESP_OK)
+            version = answer[0];
+    }
+    meshcore_usb_request_t list[MESHCORE_USB_REQUESTS_MAX];
+    size_t n = meshcore_usb_serial_setup(chip, seen_pid, 115200, 0, version, list, MESHCORE_USB_REQUESTS_MAX);
+    size_t failed = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (cdc_acm_host_send_custom_request(h, list[i].type, list[i].request, list[i].value, list[i].index,
+                                             list[i].length, list[i].length ? list[i].data : NULL) != ESP_OK)
+            ++failed;
+    }
+    if (chip == MESHCORE_USB_CHIP_CH34X)
+        ESP_LOGI(TAG, "%s chip (version 0x%02x) set to 115200 bauds 8N1, DTR and RTS off%s",
+                 meshcore_usb_chip_name(chip), version, failed ? ": some requests refused" : "");
+    else
+        ESP_LOGI(TAG, "%s chip set to 115200 bauds 8N1, DTR and RTS off%s", meshcore_usb_chip_name(chip),
+                 failed ? ": some requests refused" : "");
+}
+
+/* Opens the first serial device (CDC-ACM, or a USB-to-serial chip since
+ * 0.9.35), closes it when it goes away. */
 static void connect_loop(void *arg)
 {
     (void)arg;
@@ -103,6 +145,7 @@ static void connect_loop(void *arg)
             xSemaphoreTake(lock, portMAX_DELAY);
             cdc_acm_host_close(dev);
             dev = NULL;
+            open_chip = MESHCORE_USB_CHIP_NATIVE;
             xSemaphoreGive(lock);
             ids[0] = '\0';
             atomic_store(&gone, false);
@@ -111,13 +154,24 @@ static void connect_loop(void *arg)
         if (dev == NULL) {
             cdc_acm_dev_hdl_t h = NULL;
             if (cdc_acm_host_open(CDC_HOST_ANY_VID, CDC_HOST_ANY_PID, 0, &config, &h) == ESP_OK) {
-                /* DTR on: the nRF52 USB serial (TinyUSB) talks only to an open
-                 * port. RTS off: on an ESP32's own USB serial, RTS alone does
-                 * not reset it. */
-                cdc_acm_line_coding_t coding = {.dwDTERate = 115200, .bCharFormat = 0, .bParityType = 0,
-                                                .bDataBits = 8};
-                (void)cdc_acm_host_line_coding_set(h, &coding);
-                (void)cdc_acm_host_set_control_line_state(h, true, false);
+                meshcore_usb_chip_t chip = meshcore_usb_chip(seen_vid, seen_pid);
+                ftdi_packet = chip == MESHCORE_USB_CHIP_FTDI && seen_high_speed ? 512 : 64;
+                open_chip = chip; /* before any data: FTDI status bytes come at once */
+                if (chip == MESHCORE_USB_CHIP_CP210X || chip == MESHCORE_USB_CHIP_CH34X ||
+                    chip == MESHCORE_USB_CHIP_FTDI) {
+                    set_up_chip(h, chip);
+                } else {
+                    cdc_acm_line_coding_t coding = {.dwDTERate = 115200, .bCharFormat = 0, .bParityType = 0,
+                                                    .bDataBits = 8};
+                    (void)cdc_acm_host_line_coding_set(h, &coding);
+                    /* Native USB: DTR on, the nRF52 USB serial (TinyUSB) talks
+                     * only to an open port; RTS off, on an ESP32's own USB
+                     * serial RTS alone does not reset it. A CDC-ACM chip
+                     * (CH9102): both off, its lines may drive the reset and
+                     * boot pins of the ESP32 behind it. */
+                    bool off = meshcore_usb_chip_lines_off(chip);
+                    (void)cdc_acm_host_set_control_line_state(h, !off, false);
+                }
                 xStreamBufferReset(rx);
                 snprintf(ids, sizeof(ids), "%04x:%04x", seen_vid, seen_pid);
                 open_vid = seen_vid;
@@ -125,7 +179,11 @@ static void connect_loop(void *arg)
                 dev = h;
                 atomic_store(&gone, false);
                 atomic_store(&present, true);
-                ESP_LOGI(TAG, "USB serial device open (%s): MeshCore companion expected", ids);
+                if (chip == MESHCORE_USB_CHIP_NATIVE)
+                    ESP_LOGI(TAG, "USB serial device open (%s): MeshCore companion expected", ids);
+                else
+                    ESP_LOGI(TAG, "USB serial device open (%s, %s chip): MeshCore companion expected", ids,
+                             meshcore_usb_chip_name(chip));
             }
         }
         /* 0.9.31: still nothing open, but something is plugged in (a

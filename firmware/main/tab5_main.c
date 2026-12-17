@@ -543,7 +543,8 @@ void app_main(void)
     threads.inherit_cfg = false;
     if (esp_pthread_set_cfg(&threads) != ESP_OK)
         ESP_LOGW(TAG, "background threads: default settings kept");
-    ESP_LOGI(TAG, "CORE5 %s, bêta (MeshCore par le Unit C6L, Wi-Fi par l'ESP32-C6)", MESHCORE_CORE5_VERSION);
+    ESP_LOGI(TAG, "CORE5 %s, bêta (MeshCore par un compagnon USB ou le Unit C6L, Wi-Fi par l'ESP32-C6)",
+             MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
@@ -799,7 +800,7 @@ void app_main(void)
             tab5_power_describe(power, sizeof(power));
             static uint32_t mesh_before;
             uint32_t mesh_us = tab5_mesh_busy_us();
-            ESP_LOGI(TAG, "battery: %s; time in the loop: C6L link %u ms/s, touch reads %u ms/s", power,
+            ESP_LOGI(TAG, "battery: %s; time in the loop: radio link %u ms/s, touch reads %u ms/s", power,
                      (unsigned)((mesh_us - mesh_before) / span), (unsigned)((st.touch_us - before.touch_us) / span));
             mesh_before = mesh_us;
             /* Internal RAM: the microSD, the C6 link and TLS draw on it

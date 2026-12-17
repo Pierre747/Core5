@@ -91,7 +91,7 @@ static void choose_port(uint32_t now)
                                 .open_ms = usb ? now - usb_open_at : 0};
     meshcore_usb_problem_t problem = meshcore_radio_link_usb_problem(&seen);
     if (problem != usb_told) {
-        static const char *const why[] = {"", "it is no serial port", "its USB-to-serial chip is not supported yet",
+        static const char *const why[] = {"", "it is no serial port", "its USB-to-serial chip (PL2303) has no driver",
                                           "it does not answer as a MeshCore companion (USB firmware needed)"};
         if (problem != MESHCORE_USB_FINE)
             ESP_LOGW(TAG, "USB-A port: %s cannot be used: %s", usb ? tab5_usb_radio_ids() : unopened_ids, why[problem]);
@@ -132,7 +132,7 @@ static void choose_port(uint32_t now)
         grove_warned = grove_also;
     }
     meshcore_radio_link_status_t st = {.available = true, .port = port, .usb_present = usb, .ready = ready,
-                                       .grove_also = grove_also, .usb_problem = problem};
+                                       .grove_also = grove_also, .usb_problem = problem, .mode = mode};
     snprintf(st.usb_ids, sizeof(st.usb_ids), "%s", usb ? tab5_usb_radio_ids() : unopened ? unopened_ids : "");
     if (ready) {
         const meshcore_companion_info_t *info = meshcore_companion_info(&companion);
@@ -224,10 +224,10 @@ static void tick_body(void)
         silent_seen = silent;
         swapped = !swapped;
         if (silent == 1)
-            ESP_LOGW(TAG, "no answer from the Unit C6L: trying the other wiring");
+            ESP_LOGW(TAG, "no answer on the Grove port: trying the other wiring");
         else if (silent % 10 == 0)
-            ESP_LOGW(TAG, "still no answer from the Unit C6L after %u attempts: is it plugged in, with the MeshCore "
-                     "companion firmware for the Grove port?", silent);
+            ESP_LOGW(TAG, "still no radio on the Grove port after %u attempts (fine without a Unit C6L: a USB "
+                     "companion is used as soon as it is plugged in)", silent);
         set_pins();
     }
 }

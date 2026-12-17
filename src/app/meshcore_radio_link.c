@@ -1,6 +1,7 @@
 #include "meshcore_radio_link.h"
 #include <stdio.h>
 #include "meshcore_i18n.h"
+#include "meshcore_usb_serial.h"
 #include <string.h>
 
 static const char *const names[MESHCORE_RADIO_LINK_MODES] = {"auto", "grove", "usb"};
@@ -110,8 +111,9 @@ bool meshcore_grove_watch_present(const meshcore_grove_watch_t *w, uint32_t now)
 
 bool meshcore_radio_link_bridge_vid(uint16_t vid)
 {
-    return vid == 0x10C4U /* Silicon Labs CP210x */ || vid == 0x1A86U /* WCH CH340, CH9102 */ ||
-           vid == 0x0403U /* FTDI */ || vid == 0x067BU /* Prolific PL2303 */;
+    /* 0.9.35: CP210x, CH34x/CH9102 and FTDI have their driver; only the
+     * Prolific PL2303 is left (its vendor ID alone tells it). */
+    return meshcore_usb_chip(vid, 0) == MESHCORE_USB_CHIP_UNSUPPORTED;
 }
 
 meshcore_usb_problem_t meshcore_radio_link_usb_problem(const meshcore_usb_seen_t *seen)
@@ -121,9 +123,7 @@ meshcore_usb_problem_t meshcore_radio_link_usb_problem(const meshcore_usb_seen_t
     if (seen->open) {
         if (seen->answered)
             return MESHCORE_USB_FINE;
-        /* A chip maker's ID gets two tries (some, as the CH9102, are plain
-         * CDC-ACM and may well work), then: its chip needs a driver CORE5
-         * does not have. */
+        /* A chip CORE5 has no driver for: said after two tries. */
         if (meshcore_radio_link_bridge_vid(seen->vid) && seen->open_ms >= MESHCORE_USB_BRIDGE_MS)
             return MESHCORE_USB_BRIDGE;
         return seen->open_ms >= MESHCORE_USB_ANSWER_MS ? MESHCORE_USB_NO_COMPANION : MESHCORE_USB_FINE;
@@ -146,14 +146,14 @@ void meshcore_radio_link_problem_text(meshcore_usb_problem_t problem, const char
         break;
     case MESHCORE_USB_BRIDGE:
         snprintf(out, size,
-                 _("The board on the USB-A port (%s) talks through a USB-to-serial chip (CP210x, CH340, FTDI) that "
-                   "CORE5 does not support yet."),
+                 _("The board on the USB-A port (%s) talks through a Prolific USB-to-serial chip (PL2303), which "
+                   "CORE5 does not support. CP210x, CH340, CH9102 and FTDI chips work."),
                  id);
         break;
     case MESHCORE_USB_NO_COMPANION:
         snprintf(out, size,
                  _("The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the "
-                   "companion firmware for USB (not Bluetooth, not repeater)."),
+                   "companion firmware for USB (not Bluetooth, not repeater), for example on flasher.meshcore.io."),
                  id);
         break;
     default:

@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.33
+@version 0.9.35
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -782,6 +782,9 @@ msgstr "CORE5 se reinicia en %s…"
 msgid "CORE5 restarts."
 msgstr "CORE5 se reinicia."
 
+msgid "CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, LilyGO, Seeed…) with its USB firmware on the USB-A port, or a Unit C6L on the Grove port. AUTOMATIC finds it."
+msgstr "CORE5 habla con una radio MeshCore: un compañero (RAK, Heltec, LilyGO, Seeed…) con su firmware USB en el puerto USB-A, o un Unit C6L en el puerto Grove. AUTOMÁTICO la encuentra."
+
 msgid "CORE5 • LOCKED"
 msgstr "CORE5 • BLOQUEADO"
 
@@ -1222,6 +1225,9 @@ msgstr "Ponle un nombre al nodo (31 bytes como máximo)."
 
 msgid "Grove port: no answer yet. Plug a Unit C6L into it, or a MeshCore companion (USB firmware) into the USB-A port."
 msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, o un compañero MeshCore (firmware USB) al puerto USB-A."
+
+msgid "Grove port: no answer yet. Plug a Unit C6L into it, with its MeshCore firmware."
+msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, con su firmware MeshCore."
 
 msgid "HIDDEN"
 msgstr "OCULTA"
@@ -1727,6 +1733,9 @@ msgstr "Sin acceso a Internet: conecta el Wi-Fi para instalar."
 msgid "No Internet access: connect the Wi-Fi."
 msgstr "Sin acceso a Internet: conecta el Wi-Fi."
 
+msgid "No MeshCore radio yet: plug a MeshCore companion with its USB firmware into the USB-A port (or a Unit C6L into the Grove port)."
+msgstr "Aún no hay radio MeshCore: conecta un compañero MeshCore con su firmware USB al puerto USB-A (o un Unit C6L al puerto Grove)."
+
 msgid "No answer from the node in time: out of range, or message lost. Try again."
 msgstr "El nodo no respondió a tiempo: fuera de alcance o mensaje perdido. Vuelve a intentarlo."
 
@@ -1918,6 +1927,9 @@ msgstr "Modo sin conexión activado (ajustes rápidos de Opciones): ninguna soli
 
 msgid "Offline mode on (Options quick settings): turn it off to install."
 msgstr "Modo Sin conexión activo (ajustes rápidos de Opciones): desactívalo para instalar."
+
+msgid "On the Tab5: a MeshCore companion with its USB firmware on the USB-A port, or a Unit C6L on the Grove port."
+msgstr "En la Tab5: un compañero MeshCore con su firmware USB en el puerto USB-A, o un Unit C6L en el puerto Grove."
 
 msgid "On the Tab5: a Unit C6L on the Grove port, or a MeshCore companion with its USB firmware on the USB-A port."
 msgstr "En la Tab5: un Unit C6L en el puerto Grove, o un compañero MeshCore con su firmware USB en el puerto USB-A."
@@ -2597,8 +2609,14 @@ msgstr "El módulo Wi-Fi ESP32-C6 no responde. Reinicia la Tab5 para volver a in
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "La Tab5 descarga la nueva versión, comprueba su firma y se reinicia con ella. Toca CONFIRMAR."
 
+msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater), for example on flasher.meshcore.io."
+msgstr "La placa del puerto USB-A (%s) no responde como compañero MeshCore: grábale el firmware compañero para USB (ni Bluetooth, ni repetidor), por ejemplo en flasher.meshcore.io."
+
 msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater)."
 msgstr "La placa del puerto USB-A (%s) no responde como compañero MeshCore: grábale el firmware compañero para USB (ni Bluetooth, ni repetidor)."
+
+msgid "The board on the USB-A port (%s) talks through a Prolific USB-to-serial chip (PL2303), which CORE5 does not support. CP210x, CH340, CH9102 and FTDI chips work."
+msgstr "La placa del puerto USB-A (%s) usa un chip USB-serie Prolific (PL2303), que CORE5 no admite. Los chips CP210x, CH340, CH9102 y FTDI funcionan."
 
 msgid "The board on the USB-A port (%s) talks through a USB-to-serial chip (CP210x, CH340, FTDI) that CORE5 does not support yet."
 msgstr "La placa del puerto USB-A (%s) usa un chip USB-serie (CP210x, CH340, FTDI) que CORE5 aún no admite."
@@ -2765,6 +2783,9 @@ msgstr "Dos radios conectadas: se usa %s por USB; la radio del puerto Grove sigu
 msgid "UNAVAILABLE"
 msgstr "NO DISPONIBLE"
 
+msgid "UNIT C6L (GROVE)"
+msgstr "UNIT C6L (GROVE)"
+
 msgid "UNREAD"
 msgstr "SIN LEER"
 
@@ -2782,6 +2803,9 @@ msgstr "ACTUALIZACIONES"
 
 msgid "USB"
 msgstr "USB"
+
+msgid "USB COMPANION"
+msgstr "COMPAÑERO USB"
 
 msgid "USB device found: waiting for its answer. It needs the MeshCore companion firmware for USB."
 msgstr "Dispositivo USB encontrado: esperando su respuesta. Necesita el firmware MeshCore compañero para USB."
@@ -2920,6 +2944,9 @@ msgstr "Código incorrecto"
 
 msgid "You: %s"
 msgstr "Tú: %s"
+
+msgid "Your MeshCore radio"
+msgstr "Tu radio MeshCore"
 
 msgid "Your current key: the eye shows it, fix the wrong character then SAVE."
 msgstr "Tu clave actual: el ojo la muestra, corrige el carácter erróneo y GUARDA."

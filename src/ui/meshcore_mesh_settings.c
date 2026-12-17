@@ -448,18 +448,18 @@ static void link_line(char *line, size_t size)
     if (st->available && st->usb_problem != MESHCORE_USB_FINE) { /* 0.9.31 */
         meshcore_radio_link_problem_text(st->usb_problem, st->usb_ids, line, size);
         size_t used = strlen(line);
-        if (st->port == MESHCORE_RADIO_PORT_GROVE && used + 2 < size)
-            snprintf(line + used, size - used, " %s",
-                     st->ready ? _("Meanwhile, the radio of the Grove port is used.")
-                               : _("Meanwhile, the Grove port is used."));
+        /* 0.9.35: said only when a radio answers there (most users have
+         * no Unit C6L). */
+        if (st->port == MESHCORE_RADIO_PORT_GROVE && st->ready && used + 2 < size)
+            snprintf(line + used, size - used, " %s", _("Meanwhile, the radio of the Grove port is used."));
     } else if (st->available && st->port == MESHCORE_RADIO_PORT_USB && st->grove_also) /* 0.9.28 */
         snprintf(line, size,
                  _("Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer "
                    "followed (its messages do not show here). Unplug it."),
                  st->device[0] ? st->device : _("the USB radio"));
     else if (!st->available)
-        snprintf(line, size, "%s", _("On the Tab5: a Unit C6L on the Grove port, or a MeshCore companion with its USB "
-                                     "firmware on the USB-A port."));
+        snprintf(line, size, "%s", _("On the Tab5: a MeshCore companion with its USB firmware on the USB-A port, or "
+                                     "a Unit C6L on the Grove port."));
     else if (st->port == MESHCORE_RADIO_PORT_NONE)
         snprintf(line, size, "%s", _("USB only: plug a MeshCore companion (USB firmware) into the USB-A port."));
     else if (st->port == MESHCORE_RADIO_PORT_USB && st->ready)
@@ -468,10 +468,18 @@ static void link_line(char *line, size_t size)
         snprintf(line, size, "%s", _("USB device found: waiting for its answer. It needs the MeshCore companion firmware "
                                      "for USB."));
     else if (st->ready)
-        snprintf(line, size, _("Connected on the Grove port: %s."), st->device[0] ? st->device : "Unit C6L");
-    else
-        snprintf(line, size, "%s", _("Grove port: no answer yet. Plug a Unit C6L into it, or a MeshCore companion (USB "
-                                     "firmware) into the USB-A port."));
+        snprintf(line, size, _("Connected on the Grove port: %s."), st->device[0] ? st->device : "MeshCore");
+    else if (st->mode == MESHCORE_RADIO_LINK_GROVE)
+        snprintf(line, size, "%s", _("Grove port: no answer yet. Plug a Unit C6L into it, with its MeshCore firmware."));
+    else /* 0.9.35: automatic and nothing answers: most users have no Unit C6L */
+        snprintf(line, size, "%s", _("No MeshCore radio yet: plug a MeshCore companion with its USB firmware into the "
+                                     "USB-A port (or a Unit C6L into the Grove port)."));
+}
+
+void meshcore_mesh_settings_link_text(char *line, size_t size)
+{
+    if (line != NULL && size > 0)
+        link_line(line, size);
 }
 
 static void holder_deleted(lv_event_t *e)

@@ -1,11 +1,13 @@
 #include "meshcore_setup.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
+#include "app/meshcore_radio_link.h"
 #include "app/meshcore_radio_presets.h"
 #include "app/meshcore_trace.h"
 #include "meshcore_device.h"
 #include "meshcore_form.h"
 #include "meshcore_keyboard.h"
+#include "meshcore_mesh_settings.h"
 #include "meshcore_pinpad.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
@@ -29,6 +31,9 @@ typedef struct {
     lv_obj_t *lang_pick[LANGS];
     char lang_code[LANGS][MESHCORE_I18N_CODE_SIZE], lang_name[LANGS][MESHCORE_I18N_NAME_SIZE];
     unsigned int lang_count, lang_chosen;
+    /* radio link (0.9.35) */
+    lv_obj_t *link[MESHCORE_RADIO_LINK_MODES];
+    char link_text[400];
     /* name */
     lv_obj_t *field, *keyboard;
     bool name_filled;
@@ -44,7 +49,7 @@ typedef struct {
     /* end */
     bool restarting;
     uint32_t finish_at;
-    char note_text[256];
+    char note_text[400]; /* 0.9.35: the radio line is longer */
 } setup_t;
 
 static setup_t *current;
@@ -77,7 +82,7 @@ static void show_keyboard(setup_t *s, bool shown)
     }
 }
 
-/* What a step shows, with the Unit C6L or without. */
+/* What a step shows, with the radio or without. */
 static void refresh(setup_t *s)
 {
     char counter[48];
@@ -95,6 +100,17 @@ static void refresh(setup_t *s)
         set_note(s, s->lang_count > 1 ? _("The language applies when CORE5 restarts, at the end.")
                                        : _("Other languages: Options > Keyboard and language, once on Wi-Fi."));
         break;
+    case MESHCORE_SETUP_LINK: {
+        meshcore_form_set(s->title, _("Your MeshCore radio"));
+        unsigned int mode = meshcore_device_prefs()->radio_link;
+        for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
+            lv_obj_set_state(s->link[i], LV_STATE_CHECKED, i == mode);
+        char text[400];
+        meshcore_mesh_settings_link_text(text, sizeof(text));
+        snprintf(s->link_text, sizeof(s->link_text), "%s", text);
+        set_note(s, text);
+        break;
+    }
     case MESHCORE_SETUP_NAME:
         meshcore_form_set(s->title, _("Name of your node"));
         if (ready && !s->name_filled) {
@@ -249,6 +265,25 @@ static void lang_clicked(lv_event_t *e)
     refresh(s);
 }
 
+/* 0.9.35: the port of the radio, kept in prefs.txt at once (the firmware
+ * follows it), as in Options > LoRa radio. */
+static void link_clicked(lv_event_t *e)
+{
+    setup_t *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i) {
+        if (t != s->link[i])
+            continue;
+        meshcore_prefs_t p = *meshcore_device_prefs();
+        if (p.radio_link != i) {
+            p.radio_link = i;
+            meshcore_device_set_prefs(&p);
+            meshcore_notice("ui", "set-up: radio link %s", meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)i));
+        }
+    }
+    refresh(s);
+}
+
 static void preset_clicked(lv_event_t *e)
 {
     setup_t *s = lv_event_get_user_data(e);
@@ -333,7 +368,12 @@ static void tick(lv_timer_t *timer)
     }
     if (s->step == MESHCORE_SETUP_NAME || s->step == MESHCORE_SETUP_RADIO) {
         bool was = lv_obj_has_state(s->step == MESHCORE_SETUP_NAME ? s->field : s->preset[0], LV_STATE_DISABLED);
-        if (was == radio_ready(s)) /* the Unit C6L came (or went) meanwhile */
+        if (was == radio_ready(s)) /* the radio came (or went) meanwhile */
+            refresh(s);
+    } else if (s->step == MESHCORE_SETUP_LINK) { /* what answers, live */
+        char text[400];
+        meshcore_mesh_settings_link_text(text, sizeof(text));
+        if (strcmp(text, s->link_text) != 0)
             refresh(s);
     }
 }
@@ -378,6 +418,33 @@ static bool build_language(setup_t *s)
         if (strcmp(s->lang_code[i], meshcore_device_prefs()->language) == 0)
             s->lang_chosen = i;
     }
+    return true;
+}
+
+static bool build_link(setup_t *s)
+{
+    lv_obj_t *p = s->pages[MESHCORE_SETUP_LINK] = page(s);
+    lv_obj_t *what = p != NULL ? meshcore_form_text(p, _("CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, "
+                                                         "LilyGO, Seeed…) with its USB firmware on the USB-A port, or "
+                                                         "a Unit C6L on the Grove port. AUTOMATIC finds it."),
+                                                    false, 0xCBB8EA, true, s->compact)
+                               : NULL;
+    lv_obj_t *row = what != NULL ? meshcore_form_row(p, s->compact) : NULL;
+    if (row == NULL)
+        return false;
+    lv_obj_set_width(what, lv_pct(100));
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+    /* Shown in the order most users need them. */
+    static const struct {
+        meshcore_radio_link_mode_t mode;
+        const char *label;
+    } order[MESHCORE_RADIO_LINK_MODES] = {{MESHCORE_RADIO_LINK_AUTO, N_("AUTOMATIC")},
+                                          {MESHCORE_RADIO_LINK_USB, N_("USB COMPANION")},
+                                          {MESHCORE_RADIO_LINK_GROVE, N_("UNIT C6L (GROVE)")}};
+    for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
+        if ((s->link[order[i].mode] = meshcore_form_button(row, _(order[i].label), false, s->compact, link_clicked, s)) ==
+            NULL)
+            return false;
     return true;
 }
 
@@ -481,7 +548,7 @@ lv_obj_t *meshcore_setup_open(meshcore_model_t *model, bool compact)
     lv_obj_set_flex_flow(s->body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_clickable(s->body, false);
     lv_obj_t *nav = NULL;
-    if (!build_language(s) || !build_name(s) || !build_radio(s) || !build_pin(s) ||
+    if (!build_language(s) || !build_link(s) || !build_name(s) || !build_radio(s) || !build_pin(s) ||
         (s->note = meshcore_form_text(sheet, "", false, 0x9C90B4, true, c)) == NULL || (nav = meshcore_form_row(sheet, c)) == NULL ||
         (s->skip = meshcore_form_button(nav, _("SKIP"), false, c, nav_clicked, s)) == NULL ||
         (s->back = meshcore_form_button(nav, _("BACK"), false, c, nav_clicked, s)) == NULL ||
@@ -513,6 +580,8 @@ bool meshcore_setup_snapshot(meshcore_setup_snapshot_t *out)
     out->skip = s->skip;
     for (unsigned int i = 0; i < s->lang_count && i < sizeof(out->languages) / sizeof(out->languages[0]); ++i)
         out->languages[i] = s->lang_pick[i];
+    for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES && i < 3; ++i)
+        out->links[i] = s->link[i];
     out->name_field = s->field;
     out->keyboard = s->keyboard;
     out->presets = s->list;

@@ -137,10 +137,14 @@ def record(port, seconds, do_reset, out):
 def summary(lines):
     out = []
     first = {}
+    begins = [i for i, l in enumerate(lines) if re.search(r"core5: CORE5 ", l)]
+    last_start = lines[begins[-1]:] if begins else lines
     for key, pattern in (("Firmware", r"core5: CORE5 "), ("Start", r"core5: start: "), ("Screen", r"tab5: screen"),
                          ("Rotation", r"rotation: "), ("Display", r"LVGL \d+x\d+"), ("Memory", r"memory left"),
                          ("GPS", r"tab5-gps: ")):
-        for l in lines:
+        # 0.9.35: the last start of the file (an update or RESTART during the
+        # recording starts a new one, often on another version).
+        for l in last_start:
             if re.search(pattern, l):
                 m = LINE.match(l)
                 text = m.group(4) if m else l
@@ -148,6 +152,9 @@ def summary(lines):
                 break
     for key in ("Firmware", "Start", "Screen", "Display", "Rotation", "Memory", "GPS"):
         out.append(f"{key:9} {first.get(key, '(not in the log: it starts at a restart)')}")
+    starts = sum(1 for l in lines if re.search(r"core5: CORE5 ", l))
+    if starts > 1:
+        out.append(f"Starts    {starts} in this log; the lines above are those of the last one")
     perf = [l for l in lines if "core5: perf:" in l]
     if perf:
         out.append(f"Perf      {len(perf)} measurements, the last ones:")
@@ -161,10 +168,11 @@ def summary(lines):
     battery = [l for l in lines if "core5: battery:" in l]
     if battery:
         out.append("Battery   " + battery[-1].split("battery: ", 1)[1])
-    c6l = [l.split("c6l: ", 1)[1] for l in lines if "c6l: " in l]
-    if c6l:
-        out.append(f"C6L       {len(c6l)} lines, the first ones:")
-        out += ["  " + l for l in c6l[:6]]
+    # The radio: the Grove port (c6l:) and, since 0.9.26, the USB-A port.
+    radio = [l.split("c6l: ", 1)[-1].split("usb-radio: ", 1)[-1] for l in lines if "c6l: " in l or "usb-radio: " in l]
+    if radio:
+        out.append(f"Radio     {len(radio)} lines, the first ones:")
+        out += ["  " + l for l in radio[:6]]
     problems = {}
     for l in lines:
         m = LINE.match(l)
@@ -351,7 +359,8 @@ def main():
         lines = record(port, max(1, a.seconds), not a.no_reset, f)
         report = summary(lines)
         f.write("\n==== Summary ====\n" + "\n".join(report) + "\n")
-    version = next((m.group(1) for l in lines for m in [re.search(r"CORE5 (\d+\.\d+\.\d+)", l)] if m), None)
+    version = next((m.group(1) for l in reversed(lines) for m in [re.search(r"CORE5 (\d+\.\d+\.\d+)", l)] if m),
+                   None)  # 0.9.35: the version of the last start
     if version:
         named = os.path.join(a.out, f"core5-{version}_{stamp}.log")
         os.replace(path, named)

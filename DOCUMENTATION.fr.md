@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.34** ; ce qui a
+compilation depuis les sources. Cette page décrit **CORE5 0.9.35** ; ce qui a
 changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
 Les noms des boutons sont ceux de l'interface en français (pack français
 installé).
@@ -23,27 +23,68 @@ installé).
 | Besoin | Quoi |
 | --- | --- |
 | **Indispensable** | Une **M5Stack Tab5** (ESP32-P4). Ses trois écrans sont reconnus : ILI9881C + GT911, ST7123 et ST7121 |
-| **Indispensable** | Un **M5Stack Unit C6L** sur le **port Grove** de la Tab5, avec un firmware MeshCore **compagnon** en mode Grove (115 200 bauds ; essayé avec MeshCore 1.19) |
+| **Indispensable** | **Ta radio MeshCore**, au choix : un **compagnon MeshCore** (RAK, Heltec, LilyGO, Seeed…) en firmware **compagnon USB** sur le **port USB-A** de la Tab5, ou un **M5Stack Unit C6L** sur le **port Grove** (firmware compagnon en mode Grove, 115 200 bauds). Essayé avec MeshCore 1.19 |
 | **Indispensable** | Un ordinateur avec Python 3 et un câble USB-C **de données**, pour flasher |
 | Facultatif | Une carte **microSD** (FAT32) : tuiles de carte, journaux, et copie de référence des réglages et de l'historique. Sans carte, tout sauf les tuiles est gardé dans la mémoire de la Tab5 |
 | Facultatif | Un **M5Stack GPS v2.1** sur le M5-Bus : interrupteurs **2 et 7 sur ON**, tous les autres sur OFF ; à monter Tab5 éteinte |
 | Facultatif | Un réseau **Wi-Fi** : tuiles de carte, heure réseau, packs de langue, vérification des mises à jour |
 
 > [!IMPORTANT]
-> **Le M5Stack Unit C6L sur le port Grove ; les compagnons USB en essai.**
-> Depuis la 0.9.26, une radio MeshCore à USB natif en firmware compagnon USB
-> peut aussi aller sur le port USB-A (vérifié : Heltec Mesh Node T096) : voir
-> [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai). Pas encore :
-> les compagnons Bluetooth (BLE), les cartes à puce USB-série (CP210x, CH340,
-> FTDI), les radios câblées à la main. Depuis la 0.9.31, la Tab5 dit quand le
+> **Pas besoin de Unit C6L.** La plupart des gens ont déjà un compagnon
+> MeshCore : il suffit de le flasher en **firmware compagnon USB** et de le
+> brancher sur le port USB-A ([Préparer un compagnon USB](#préparer-un-compagnon-usb)).
+> Cartes à USB natif (nRF52840, ESP32-S3… ; vérifié : Heltec Mesh Node T096)
+> et, depuis la 0.9.35, cartes à puce USB-série (CP210x, CH340/CH9102, FTDI ;
+> en essai). Pas encore : les compagnons **Bluetooth** (prévus), la puce
+> Prolific PL2303, les radios câblées à la main. La Tab5 dit quand le
 > matériel branché ne peut pas marcher.
 
-CORE5 est le client : il remplace l'application du téléphone, et le Unit C6L
+CORE5 est le client : il remplace l'application du téléphone, et ta radio
 fait le travail LoRa. CORE5 ne lui parle que par des commandes officielles du
 protocole compagnon MeshCore : il reste compatible avec tous les appareils et
 toutes les applications MeshCore.
 
-### Préparer le Unit C6L
+### Préparer un compagnon USB
+
+1. Ouvre le [flasheur MeshCore](https://flasher.meshcore.io) dans Chrome,
+   Edge ou Opera sur un ordinateur, choisis ta carte et le firmware
+   **USB Serial Companion** (*companion radio USB*), puis flashe. Le
+   firmware compagnon **Bluetooth** ne répond pas par l'USB ; un firmware
+   **répéteur** non plus.
+2. Branche la carte sur le port **USB-A** de la Tab5 avec un câble de
+   données (la Tab5 l'alimente). Le port USB-C de la Tab5 reste libre pour
+   l'ordinateur et `core5_log.py` ; une carte branchée là n'est pas
+   alimentée.
+3. C'est tout : en **AUTOMATIQUE** (le réglage par défaut), CORE5 la trouve.
+   Au premier démarrage, l'assistant de mise en route te montre ce qui
+   répond (étape **Ta radio MeshCore**). Ensuite : Options › **Radio LoRa** ›
+   **Module radio** › Connexion : **AUTOMATIQUE**, **USB** ou **GROVE** ; la
+   ligne en dessous dit quelle radio répond, et par où.
+
+**Quelles cartes ?**
+- **USB natif** : nRF52840 (Heltec T096 vérifiée, RAK4631, T-Echo, T114,
+  Xiao nRF52…), ESP32-S3/C3/C6 qui utilisent leur propre USB, RP2040.
+- **Puce USB-série** (depuis la 0.9.35, en essai) : **CP210x** (Heltec V2/V3,
+  anciens T-Beam…), **CH340/CH341** et **CH9102/CH343** (T-Beam récents…),
+  **FTDI**. CORE5 règle la puce à 115 200 bauds et laisse ses lignes DTR et
+  RTS au repos, pour que l'ESP32 derrière ne redémarre pas quand la Tab5
+  l'ouvre. Le journal série le dit : `usb-radio: CP210x chip set to 115200
+  bauds 8N1`.
+
+**Matériel non compatible.** La Tab5 le dit elle-même, en bandeau (même en
+Ne pas déranger ; un toucher ouvre Options › Radio LoRa) et sous Connexion,
+avec l'identifiant USB de l'appareil :
+- un appareil qui n'est pas un port série (clavier, clé USB, hub…), au bout
+  de 3 s ;
+- une carte à puce Prolific PL2303, après deux essais (7 s) ;
+- une carte qui ne répond pas en compagnon MeshCore (firmware Bluetooth,
+  répéteur, autre firmware), après cinq essais (15 s) : le message rappelle
+  le flasheur MeshCore.
+
+Si rien ne répond, [envoie un signalement](#signaler-un-problème) : le
+journal série dit ce que le port USB a vu (`usb-radio: …`).
+
+### Ou : préparer le Unit C6L
 
 Le plus simple est le
 **[flasheur web pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)**,
@@ -64,45 +105,6 @@ téléphone).
 
 Sa propre documentation :
 [MeshCore pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/documentation/fr/).
-
-### Essayer un compagnon USB (en essai)
-
-Depuis la 0.9.26, CORE5 sait aussi parler à une radio MeshCore branchée sur
-le port **USB-A** de la Tab5, dans le même langage compagnon que par le
-Grove. C'est en essai avec un **Heltec Mesh Node T096** ; d'autres cartes
-peuvent marcher, rien n'est encore promis.
-
-1. Ouvre le [flasheur MeshCore](https://flasher.meshcore.io) dans Chrome,
-   Edge ou Opera, choisis la carte (pour la T096 : *Heltec Mesh Node T096*)
-   et le firmware **USB Serial Companion** (*companion radio USB*), puis
-   flashe. Le compagnon Bluetooth ne répond pas par l'USB.
-2. Branche la carte sur le port **USB-A** de la Tab5 avec un câble de
-   données **USB-A vers USB-C** (la Tab5 l'alimente). Le port USB-C de la
-   Tab5 reste libre pour l'ordinateur et `core5_log.py` ; une carte branchée
-   là n'est pas alimentée.
-3. Options › **Radio LoRa** › **Module radio** › Connexion : **AUTOMATIQUE**
-   (l'USB si un compagnon y est branché, sinon le port Grove), **GROVE** ou
-   **USB**. La ligne en dessous dit quelle radio répond, et par où.
-
-**Quelles cartes ?** Celles qui ont un **USB natif** : nRF52840 (Heltec
-T096 vérifiée, RAK4631, T-Echo, T114…), ESP32-S3/C3/C6 qui utilisent leur
-propre USB, RP2040. Pas encore celles qui passent par une **puce USB-série**
-(CP210x, CH340/CH9102, FTDI : Heltec V3, anciens T-Beam…).
-
-**Matériel non compatible.** Depuis la 0.9.31, la Tab5 le dit elle-même, en
-bandeau (même en Ne pas déranger ; un toucher ouvre Options › Radio LoRa) et
-sous Connexion, avec l'identifiant USB de l'appareil :
-- un appareil qui n'est pas un port série (clavier, clé USB, hub…), au bout
-  de 3 s ;
-- une carte à puce USB-série, après deux essais (7 s) ;
-- une carte qui ne répond pas en compagnon MeshCore (firmware Bluetooth,
-  répéteur, autre firmware), après cinq essais (15 s).
-
-En AUTOMATIQUE, la Tab5 revient alors au port Grove tant que la carte reste
-branchée ; en USB, elle attend.
-
-Si rien ne répond, [envoie un signalement](#signaler-un-problème) : le
-journal série dit ce que le port USB a vu (`usb-radio: …`).
 
 **Deux radios à la fois.** En AUTOMATIQUE, une radio sur le port USB-A
 passe devant et le port Grove n'est plus suivi. Rien ne s'abîme, mais la
@@ -132,9 +134,10 @@ Options › Radio LoRa › Module radio, jusqu'à ce qu'elle soit débranchée.
   <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
 </p>
 
-1. Prépare le **Unit C6L** avec son
-   [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
-   mets-le en mode **Grove** et branche-le sur le port Grove de la Tab5.
+1. Prépare ta radio : un compagnon MeshCore en firmware **compagnon USB**
+   sur le port USB-A ([Préparer un compagnon USB](#préparer-un-compagnon-usb)),
+   ou le **Unit C6L** en mode **Grove** sur le port Grove
+   ([Ou : préparer le Unit C6L](#ou--préparer-le-unit-c6l)).
 2. Installe [M5Burner](https://docs.m5stack.com/en/download) (Windows,
    macOS, Linux) et branche la Tab5 à l'ordinateur avec un câble USB-C de
    données.
@@ -224,7 +227,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.34   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.35   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -239,7 +242,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.34        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.35        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -248,7 +251,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.34        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.35        # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -362,10 +365,12 @@ microSD, pas de GPS…) ; **violet** : en cours. Le Wi-Fi et la radio finissent
 de démarrer en arrière-plan une fois l'Accueil affiché.
 
 **Au tout premier démarrage**, un **assistant de mise en route** s'affiche
-en quatre étapes, chacune facultative (**PASSER**) : la langue (anglais, français ou
-espagnol : intégrés depuis la 0.9.27, sans microSD ni Wi-Fi), le nom de ton nœud, le préréglage radio de ta
-région et un code PIN facultatif. Le nom et le préréglage attendent le Unit
-C6L ; sans lui, SUIVANT continue et les Options le feront plus tard. Il ne
+en cinq étapes, chacune facultative (**PASSER**) : la langue (anglais, français ou
+espagnol : intégrés depuis la 0.9.27, sans microSD ni Wi-Fi), **ta radio
+MeshCore** (depuis la 0.9.35 : AUTOMATIQUE, COMPAGNON USB ou UNIT C6L (GROVE),
+avec ce qui répond, en direct), le nom de ton nœud, le préréglage radio de ta
+région et un code PIN facultatif. Le nom et le préréglage attendent la
+radio ; sans elle, SUIVANT continue et les Options le feront plus tard. Il ne
 revient plus, sauf si les réglages sont réinitialisés (Options › Stockage ›
 RÉINITIALISER LES RÉGLAGES).
 
@@ -374,7 +379,7 @@ RÉINITIALISER LES RÉGLAGES).
 Ensuite, dans cet ordre (ce que l'assistant a fait est déjà fait) :
 
 1. **La radio.** La pastille en haut à droite de chaque page dit *MODULE
-   CONNECTÉ* dès que le Unit C6L répond. CORE5 lit son nom, ses réglages
+   CONNECTÉ* dès que ta radio répond (compagnon USB ou Unit C6L). CORE5 lit son nom, ses réglages
    LoRa, ses contacts et ses canaux.
 2. **Ton nom.** Options › Profil et annonces : le nom que les autres voient.
 3. **Les réglages LoRa.** Options › Radio LoRa › MODIFIER : choisis le
@@ -585,14 +590,14 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 Options › Écran et verrouillage › **MAINTENIR POUR TOUT EFFACER** (un appui
 long), puis **EFFACER**. D'un coup, CORE5 :
 
-1. retire tous les contacts et répéteurs gardés par le **Unit C6L** ;
+1. retire tous les contacts et répéteurs gardés par **ta radio** ;
 2. efface l'historique des messages, les positions entendues, les mots de
    passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache
    de carte, sur la microSD **et** dans la mémoire de la Tab5 ;
 3. redémarre.
 
 Les réglages, le code PIN, les packs de langue et les cartes permanentes
-restent. Les canaux gardés par le Unit C6L aussi : retire un canal privé
+restent. Les canaux gardés par la radio aussi : retire un canal privé
 depuis Messages si besoin.
 
 ![Effacement d'urgence](docs/images/fr/wipe.png)
@@ -698,9 +703,12 @@ fichiers envoyés : le prochain signalement repart propre. Joins les fichiers
 
 ## Dépannage
 
-**La pastille dit AUCUN MODULE.** Vérifie que le Unit C6L est dans le port
-Grove, en mode Grove, avec un firmware MeshCore compagnon
-([flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)).
+**La pastille dit AUCUN MODULE.** Un compagnon sur le port USB-A : il doit
+avoir le firmware **compagnon USB** ([flasheur MeshCore](https://flasher.meshcore.io)),
+pas le Bluetooth ni le répéteur ; Options › Radio LoRa › Module radio dit ce
+que le port USB a vu. Un Unit C6L : vérifie qu'il est dans le port Grove, en
+mode Grove, avec un firmware MeshCore compagnon
+([flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)) ;
 CORE5 essaie les deux câblages tout seul et garde celui qui répond.
 
 **Personne ne reçoit mes messages.** Tous les nœuds doivent avoir les mêmes
@@ -730,11 +738,13 @@ minutes, et le rapport dit ce qui s'est mal passé.
 
 ## Limites connues
 
-- La radio : le M5Stack Unit C6L sur le port Grove, ou un compagnon USB à
-  USB natif en essai (voir [Essayer un compagnon USB](#essayer-un-compagnon-usb-en-essai)) ;
-  pas encore de compagnon Bluetooth ni de carte à puce USB-série.
+- La radio : un compagnon MeshCore en firmware compagnon USB sur le port
+  USB-A (voir [Préparer un compagnon USB](#préparer-un-compagnon-usb) ; les
+  cartes à puce USB-série sont en essai depuis la 0.9.35), ou le Unit C6L sur
+  le port Grove ; pas encore de compagnon Bluetooth ni de puce Prolific
+  PL2303.
 - L'effacement d'urgence supprime les fichiers sans les écraser, et garde
-  les canaux du Unit C6L.
+  les canaux de la radio.
 - La 0.9.20 s'installe par USB (la mémoire de la Tab5 est réorganisée) ;
   les versions suivantes s'installent depuis les Options.
 - Le module Wi-Fi ESP32-C6 de la Tab5 n'est jamais mis à jour par CORE5.

@@ -13,22 +13,23 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
-**CORE5 fait d'une M5Stack Tab5 une messagerie hors réseau.** Branche-lui une
-radio LoRa M5Stack Unit C6L, et tu parles à tout le maillage MeshCore depuis
-un écran tactile de 5 pouces : sans téléphone, sans Internet, sans
-application.
+**CORE5 fait d'une M5Stack Tab5 une messagerie hors réseau.** Branche-lui ta
+radio MeshCore (un compagnon RAK, Heltec, LilyGO ou Seeed en USB, ou un
+M5Stack Unit C6L), et tu parles à tout le maillage MeshCore depuis un écran
+tactile de 5 pouces : sans téléphone, sans Internet, sans application.
 
 - 💬 **Parler** : canaux, messages directs avec accusés de réception, rooms.
 - 🗺️ **Voir** : les nœuds autour de toi sur une carte et un radar, un trace-route saut par saut.
 - 🔋 **Vivre avec** : historique gardé, Wi-Fi, GPS, code PIN, en français, anglais ou espagnol.
 
 > [!IMPORTANT]
-> **Unit C6L sur le port Grove ; compagnons USB en essai.** CORE5 parle à la
-> radio par le port Grove de la Tab5. Une radio MeshCore à USB natif
-> (nRF52840, ESP32-S3…) en firmware compagnon USB peut aussi aller sur le port
-> USB-A : vérifié avec la Heltec Mesh Node T096, les autres sont en essai. Les
-> cartes à puce USB-série (CP210x, CH340, FTDI) et les compagnons Bluetooth ne
-> sont pas encore pris en charge ; la Tab5 le dit quand on en branche une.
+> **Ta radio : un compagnon MeshCore sur le port USB-A, ou un Unit C6L sur le
+> port Grove.** Tout compagnon MeshCore en **firmware compagnon USB** va sur le
+> port USB-A de la Tab5 : les cartes à USB natif (nRF52840, ESP32-S3… ;
+> vérifié avec la Heltec Mesh Node T096) et, depuis la 0.9.35, les cartes à
+> puce USB-série (CP210x, CH340/CH9102, FTDI ; en essai). Pas besoin de Unit
+> C6L. Les compagnons Bluetooth ne sont pas encore pris en charge. La Tab5 le
+> dit quand ce qui est branché ne peut pas marcher.
 
 <p align="center">
   <img src="docs/readme/tour-fr.gif" alt="CORE5 qui démarre, puis l'Accueil, les Messages, les Contacts et les Options" width="800">
@@ -38,7 +39,7 @@ application.
 
 | | |
 |:---:|---|
-| **1** | **Prépare le Unit C6L** avec son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mets-le en mode **Grove**, branche-le sur le port Grove de la Tab5. |
+| **1** | **Prépare ta radio.** Un compagnon MeshCore : flashe-le en firmware **compagnon USB** ([flasheur MeshCore](https://flasher.meshcore.io)), branche-le sur le port USB-A de la Tab5. Ou un Unit C6L : son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mode **Grove**, port Grove de la Tab5. |
 | **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux) : branche la Tab5 en USB, ouvre CORE5, touche **Burn**. |
 | **3** | **C'est fini !** Chaque mise à jour arrive ensuite **par le Wi-Fi**, depuis la Tab5 : Options › Mise à jour › **INSTALLER**. Tes réglages restent. M5Burner ne sert qu'à la première installation : il efface toute la mémoire. |
 
