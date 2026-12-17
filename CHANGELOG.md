@@ -11,6 +11,18 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.38 — 2026-12-17
+
+### Major
+- **The Bluetooth companion really pairs (PIN).** Trial of 17/12 with the
+  Unit C6L: 0.9.37 found it and connected, but the C6L refused every write
+  ("write refused (261)", insufficient authentication). It accepts the
+  notification subscription without encryption, and CORE5 only paired when
+  that subscription was refused. Now pairing (the PIN, or the keys of the
+  last time) always happens before the companion is called ready and kept;
+  a write refused for want of pairing starts it and is sent again once the
+  link is encrypted.
+
 ## 0.9.37 — 2026-12-17
 
 ### Major

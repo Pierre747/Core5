@@ -53,6 +53,9 @@ static uint16_t svc_start, svc_end, rx_handle, tx_handle, cccd_handle;
 static bool rx_no_rsp;
 static uint32_t pin = MESHCORE_BLE_DEFAULT_PIN;
 static bool secured, security_asked, subscribing;
+static bool notify_on; /* 0.9.37: the notifications are on (subscription done) */
+static uint8_t last_frame[MESHCORE_BLE_FRAME_MAX]; /* the frame being written, for a retry once paired */
+static uint16_t last_len;
 static meshcore_ble_found_t target;
 static bool target_new; /* connected for the first time from the Options: paired when ready */
 static bool paired_now;
@@ -91,6 +94,8 @@ static void send_next_locked(void)
         return;
     const uint8_t *f = queue[q_head];
     uint16_t n = queue_len[q_head];
+    memcpy(last_frame, f, n);
+    last_len = n;
     int rc = rx_no_rsp ? ble_gattc_write_no_rsp_flat(conn, rx_handle, f, n)
                        : ble_gattc_write_flat(conn, rx_handle, f, n, written, NULL);
     if (rc != 0) {
@@ -102,15 +107,50 @@ static void send_next_locked(void)
     writing = !rx_no_rsp;
 }
 
+static bool needs_pairing(int status)
+{
+    return status == BLE_HS_ATT_ERR(BLE_ATT_ERR_INSUFFICIENT_AUTHEN) ||
+           status == BLE_HS_ATT_ERR(BLE_ATT_ERR_INSUFFICIENT_ENC);
+}
+
+static void drop_locked(meshcore_ble_fail_t fail);
+
+/* 0.9.37: MeshCore companions only take writes over an encrypted link (the
+ * PIN); some let the subscription through without it. Under lock. */
+static void secure_locked(uint16_t conn_handle)
+{
+    security_asked = true;
+    ESP_LOGI(TAG, "pairing with the companion (PIN)");
+    int rc = ble_gap_security_initiate(conn_handle);
+    if (rc != 0 && rc != BLE_HS_EALREADY) {
+        ESP_LOGW(TAG, "pairing not started (%d)", rc);
+        drop_locked(MESHCORE_BLE_FAIL_PIN);
+    }
+}
+
 static int written(uint16_t conn_handle, const struct ble_gatt_error *error, struct ble_gatt_attr *attr, void *arg)
 {
-    (void)conn_handle;
     (void)attr;
     (void)arg;
-    if (error != NULL && error->status != 0)
-        ESP_LOGW(TAG, "write refused by the companion (%d)", error->status);
     take();
     writing = false;
+    if (error != NULL && error->status != 0 && needs_pairing(error->status) && !secured &&
+        conn != BLE_HS_CONN_HANDLE_NONE) {
+        /* Not paired yet: the frame waits at the head of the queue. */
+        if (q_count < QUEUE && last_len > 0) {
+            q_head = (q_head + QUEUE - 1) % QUEUE;
+            memcpy(queue[q_head], last_frame, last_len);
+            queue_len[q_head] = last_len;
+            ++q_count;
+        }
+        writing = true; /* held until the link is encrypted */
+        if (!security_asked)
+            secure_locked(conn_handle);
+        give();
+        return 0;
+    }
+    if (error != NULL && error->status != 0)
+        ESP_LOGW(TAG, "write refused by the companion (%d)", error->status);
     send_next_locked();
     give();
     return 0;
@@ -207,19 +247,19 @@ static int subscribed(uint16_t conn_handle, const struct ble_gatt_error *error, 
     take();
     subscribing = false;
     if (error->status == 0) {
-        ready_locked();
-    } else if ((error->status == BLE_HS_ATT_ERR(BLE_ATT_ERR_INSUFFICIENT_AUTHEN) ||
-                error->status == BLE_HS_ATT_ERR(BLE_ATT_ERR_INSUFFICIENT_ENC)) &&
-               !secured && !security_asked) {
-        /* The service wants an encrypted link: pair (the PIN), then again. */
-        security_asked = true;
-        st.state = MESHCORE_BLE_PAIRING;
-        ESP_LOGI(TAG, "the companion asks for pairing");
-        int rc = ble_gap_security_initiate(conn_handle);
-        if (rc != 0 && rc != BLE_HS_EALREADY) {
-            ESP_LOGW(TAG, "pairing not started (%d)", rc);
-            drop_locked(MESHCORE_BLE_FAIL_PIN);
+        notify_on = true;
+        if (secured) {
+            ready_locked();
+        } else if (!security_asked) {
+            /* 0.9.37: paired (or the keys of the last time) before it is
+             * ready: the companion refuses writes on a plain link. */
+            st.state = MESHCORE_BLE_PAIRING;
+            secure_locked(conn_handle);
         }
+    } else if (needs_pairing(error->status) && !secured && !security_asked) {
+        /* The service wants an encrypted link: pair (the PIN), then again. */
+        st.state = MESHCORE_BLE_PAIRING;
+        secure_locked(conn_handle);
     } else {
         ESP_LOGW(TAG, "subscription refused (%d)", error->status);
         drop_locked(error->status == BLE_HS_ATT_ERR(BLE_ATT_ERR_INSUFFICIENT_AUTHEN) ? MESHCORE_BLE_FAIL_PIN
@@ -374,7 +414,8 @@ static void connect_locked(const meshcore_ble_found_t *d, uint32_t with_pin, boo
     target = *d;
     target_new = from_options;
     pin = with_pin;
-    secured = security_asked = false;
+    secured = security_asked = notify_on = false;
+    last_len = 0;
     snprintf(st.peer_name, sizeof(st.peer_name), "%s", d->name);
     snprintf(st.peer_address, sizeof(st.peer_address), "%s", d->address);
     int rc = ble_gap_connect(own_addr_type, &a, CONNECT_MS, NULL, gap_event, NULL);
@@ -439,10 +480,20 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         if (event->enc_change.status == 0) {
             secured = true;
             ESP_LOGI(TAG, "link encrypted (paired)");
-            if (st.state == MESHCORE_BLE_PAIRING || (cccd_handle != 0 && !subscribing && st.state != MESHCORE_BLE_READY)) {
+            if (st.state == MESHCORE_BLE_READY) {
+                writing = false; /* a write refused before: sent again now */
+                send_next_locked();
+            } else if (notify_on) {
+                ready_locked();
+            } else if (cccd_handle != 0 && !subscribing) {
                 st.state = MESHCORE_BLE_CONNECTING;
                 subscribe_locked();
             }
+        } else if (notify_on && (event->enc_change.status == BLE_HS_SM_PEER_ERR(BLE_SM_ERR_PAIR_NOT_SUPP) ||
+                                 event->enc_change.status == BLE_HS_SM_US_ERR(BLE_SM_ERR_PAIR_NOT_SUPP))) {
+            ESP_LOGW(TAG, "the companion does not pair: plain link");
+            if (st.state != MESHCORE_BLE_READY)
+                ready_locked();
         } else {
             ESP_LOGW(TAG, "pairing failed (%d): wrong PIN?", event->enc_change.status);
             drop_locked(MESHCORE_BLE_FAIL_PIN);

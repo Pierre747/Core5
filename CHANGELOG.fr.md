@@ -11,6 +11,19 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.38 — 17/12/2026
+
+### Majeur
+- **Le compagnon Bluetooth s'appaire vraiment (PIN).** Essai du 17/12 avec
+  le Unit C6L : la 0.9.37 le trouvait et s'y connectait, mais le C6L
+  refusait chaque envoi (« write refused (261) », authentification
+  insuffisante). Il accepte l'abonnement aux notifications sans
+  chiffrement, et CORE5 ne lançait l'appairage que si cet abonnement était
+  refusé. Désormais, l'appairage (le PIN, ou les clés de la dernière fois)
+  se fait toujours avant que le compagnon soit déclaré prêt et gardé ; un
+  envoi refusé faute d'appairage le lance et repart une fois le lien
+  chiffré.
+
 ## 0.9.37 — 17/12/2026
 
 ### Majeur
