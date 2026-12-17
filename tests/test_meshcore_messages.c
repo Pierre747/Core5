@@ -4,6 +4,7 @@
 #include "ui_test_helpers.h"
 #include "ui/meshcore_channel_sheet.h"
 #include "ui/meshcore_messages.h"
+#include "ui/meshcore_map.h"
 #include "ui/meshcore_scanner.h"
 #include "app/meshcore_channel.h"
 #include "ui/meshcore_navigation.h"
@@ -811,6 +812,43 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     run(10);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.login && !snap.logging);
     CHECK(strcmp(snap.login_note, "Connexion refusée : mot de passe incorrect ou salon injoignable.") == 0);
+    meshcore_messages_close(messages);
+
+    /* 0.9.41: a channel message relayed: « Chemin sur la carte » shows its
+     * path on the map (the map tab comes on screen); the cross clears it. */
+    size_t pub = conversation_named("Public");
+    uint32_t sent = 0;
+    CHECK(meshcore_model_send_message(&model, pub, "Test chemin", meshcore_sim_clock(&sim), &sent));
+    CHECK(meshcore_model_relay_tracking(&model, sent));
+    meshcore_node_t rpt;
+    memset(&rpt, 0, sizeof(rpt));
+    rpt.key[0] = 0xD7;
+    snprintf(rpt.name, sizeof(rpt.name), "%s", "Relais-Meilhan");
+    rpt.type = MESHCORE_NODE_REPEATER;
+    rpt.has_location = true;
+    rpt.latitude_e6 = 44510000;
+    rpt.longitude_e6 = 30000;
+    CHECK(meshcore_model_heard_node(&model, &rpt));
+    CHECK(meshcore_model_relay_heard(&model, sent, (const uint8_t *)"\xD7\x55", 1, 2, 22));
+    CHECK(meshcore_messages_open(messages, pub));
+    run(400);
+    lv_obj_update_layout(nav);
+    lv_obj_t *mine = find_bubble(lv_display_get_screen_active(display), sent);
+    CHECK(mine != NULL);
+    lv_obj_send_event(mine, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_path != NULL);
+    CHECK(find_text(snap.menu_path, LV_SYMBOL_GPS "  Chemin sur la carte") != NULL);
+    CHECK(meshcore_map_path() == NULL);
+    lv_obj_send_event(snap.menu_path, LV_EVENT_CLICKED, NULL);
+    const meshcore_path_t *shown = meshcore_map_path();
+    CHECK(shown != NULL && shown->count == 2 && shown->placed == 1);
+    CHECK(strcmp(shown->hops[0].name, "Relais-Meilhan") == 0 && strcmp(shown->hops[1].name, "55") == 0);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
+    run(400);
+    lv_obj_t *map_tab = lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MAP);
+    CHECK(find_text(map_tab, "Chemin : 2 répéteur(s), 1 sur la carte") != NULL);
+    meshcore_map_clear_path();
+    CHECK(meshcore_map_path() == NULL);
     meshcore_messages_close(messages);
 
     CHECK(meshcore_navigation_bind_model(nav, NULL));

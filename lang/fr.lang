@@ -2180,6 +2180,9 @@ msgstr "Colle les coordonnées copiées d’un appui long sur la carte, ou tape-
 msgid "Path identifiers"
 msgstr "Identifiants de chemin"
 
+msgid "Path: %u repeater(s), %u on the map"
+msgstr "Chemin : %u répéteur(s), %u sur la carte"
+
 msgid "Permanent maps"
 msgstr "Cartes permanentes"
 
@@ -2386,6 +2389,9 @@ msgstr "Rooms : serveurs de salons • "
 
 msgid "Rooms: the server keeps the history"
 msgstr "Salons : le serveur garde l’historique"
+
+msgid "Route to %s: %u repeater(s), %u on the map"
+msgstr "Route vers %s : %u répéteur(s), %u sur la carte"
 
 msgid "Réunion (UTC+4)"
 msgstr "La Réunion (UTC+4)"
@@ -3535,6 +3541,12 @@ msgstr "  Partager le canal (QR)"
 
 msgid "  Whole mesh • flood"
 msgstr "  Tout le réseau • flood"
+
+msgid "  ON THE MAP"
+msgstr "  SUR LA CARTE"
+
+msgid "  Path on the map"
+msgstr "  Chemin sur la carte"
 
 msgid "  Nearby • 0 hop"
 msgstr "  À proximité • 0 saut"

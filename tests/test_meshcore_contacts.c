@@ -4,6 +4,7 @@
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_map.h"
 #include "ui/meshcore_messages.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_home.h"
@@ -370,6 +371,7 @@ static void test_screen(int32_t width, int32_t height)
     /* 0.9.14: its route, then a trace-route (a repeater in direct range:
      * itself and back). */
     CHECK(strstr(ns.facts, "\nRoute : directe") != NULL && ns.route[0] == '\0');
+    CHECK(ns.on_map == NULL); /* 0.9.41: direct, nothing to draw */
     CHECK(!lv_obj_is_hidden(ns.trace) && find_shown(snap.node_sheet, width < 640 ? "TRACE" : "TRACE-ROUTE"));
     check_inside(ns.trace, workspace);
     lv_obj_send_event(ns.trace, LV_EVENT_CLICKED, NULL);
@@ -392,6 +394,28 @@ static void test_screen(int32_t width, int32_t height)
     run(MESHCORE_SIM_STATUS_MS + 50U);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && strncmp(ns.answer, "Température ", 13) == 0);
     CHECK(strstr(ns.answer, "\nHumidité 86,4 %\nTension 3,71 V") != NULL);
+    /* 0.9.41: its route through two repeaters: SUR LA CARTE draws it. */
+    {
+        meshcore_node_t routed = *meshcore_model_find_node(&model, ns.key);
+        routed.has_path = true;
+        routed.path_hash_size = 2; /* two bytes: Relais Moulin shares C0 */
+        routed.path_hops = 2;
+        memcpy(routed.path, "\xC0\x00\x99\x99", 4);
+        CHECK(meshcore_model_set_node_route(&model, &routed));
+        run(20);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown && ns.on_map != NULL);
+        lv_obj_update_layout(nav);
+        check_inside(ns.on_map, workspace);
+        lv_obj_send_event(ns.on_map, LV_EVENT_CLICKED, NULL);
+        const meshcore_path_t *shown = meshcore_map_path();
+        CHECK(shown != NULL && shown->count == 2 && strcmp(shown->hops[0].name, "Relais Crête") == 0);
+        CHECK(strcmp(shown->hops[1].name, "9999") == 0);
+        CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
+        meshcore_map_clear_path();
+        CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_CONTACTS));
+        run(20);
+    }
     /* A repeater the radio does not keep (auto-add off for its type, 0.8.2):
      * AJOUTER AUX CONTACTS instead of the favourite; then a contact. */
     meshcore_node_t roof = {.key = {0xF5, 0x94, 0x60, 7, 7, 7}, .name = "Relais Toit", .type = MESHCORE_NODE_REPEATER,

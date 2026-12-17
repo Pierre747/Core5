@@ -2180,6 +2180,9 @@ msgstr "Pega las coordenadas copiadas con una pulsación larga en el mapa, o esc
 msgid "Path identifiers"
 msgstr "Identificadores de ruta"
 
+msgid "Path: %u repeater(s), %u on the map"
+msgstr "Ruta: %u repetidor(es), %u en el mapa"
+
 msgid "Permanent maps"
 msgstr "Mapas permanentes"
 
@@ -2386,6 +2389,9 @@ msgstr "Salas: servidores de sala • "
 
 msgid "Rooms: the server keeps the history"
 msgstr "Salas: el servidor conserva el historial"
+
+msgid "Route to %s: %u repeater(s), %u on the map"
+msgstr "Ruta hacia %s: %u repetidor(es), %u en el mapa"
 
 msgid "Réunion (UTC+4)"
 msgstr "Reunión (UTC+4)"
@@ -3535,6 +3541,12 @@ msgstr "  Compartir el canal (QR)"
 
 msgid "  Whole mesh • flood"
 msgstr "  Toda la red mesh • difusión"
+
+msgid "  ON THE MAP"
+msgstr "  EN EL MAPA"
+
+msgid "  Path on the map"
+msgstr "  Ruta en el mapa"
 
 msgid "  Nearby • 0 hop"
 msgstr "  Cerca • 0 saltos"

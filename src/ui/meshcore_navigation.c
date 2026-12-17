@@ -244,6 +244,14 @@ static void notify_radio(void *user) /* 0.9.28 */
     meshcore_settings_open(s->settings, MESHCORE_OPTIONS_RADIO);
 }
 
+/* 0.9.41: a message's path asked: the map on screen. */
+static void path_shown(void *user)
+{
+    lv_obj_t *nav = user;
+    if (nav != NULL && lv_obj_get_user_data(nav) != NULL)
+        meshcore_navigation_select(nav, MESHCORE_TAB_MAP);
+}
+
 static void notify_update(void *user)
 {
     lv_obj_t *nav = user;
@@ -652,6 +660,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
             .open_update = notify_update, .open_radio = notify_radio};
         lv_display_t *display = lv_obj_get_display(nav);
         s->notify = display ? meshcore_notify_create(lv_display_get_layer_top(display), &ops) : NULL;
+        meshcore_map_set_path_hook(path_shown, nav); /* 0.9.41 */
         if (!s->notify || lv_obj_add_event_cb(s->notify, notify_deleted, LV_EVENT_DELETE, nav) == NULL)
             goto fail;
     }
