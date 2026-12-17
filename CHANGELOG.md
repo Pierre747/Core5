@@ -11,6 +11,37 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.40 — 2026-12-18
+
+### Major
+- **Bluetooth icon in the top bar**, right of the clock: lavender when the
+  companion answers, amber while it connects, reconnects or after a loss. A
+  touch opens Options › LoRa radio.
+- **Banners "Bluetooth companion lost"** (4 s without an answer after being
+  ready) **and "back"**. Changing the mode shows none.
+- **The radio in one touch**: a "RADIO · BLUETOOTH" chip top right of the
+  NETWORK card of the home page (lavender when the radio answers, amber
+  otherwise). A touch opens a sheet with the four modes (AUTOMATIC, USB
+  COMPANION, BLUETOOTH COMPANION, UNIT C6L (GROVE)), the radio's state and,
+  in Bluetooth, the search and the PIN.
+- **The radio's battery** in Options › LoRa radio: "Radio battery: 3.92 V
+  (about 63 %)". Asked 2 s after the connection, then once a minute
+  (CMD_GET_BATT_AND_STORAGE); an old firmware that refuses is asked again an
+  hour later only.
+- **Several Bluetooth companions**: up to four stay paired. The panel lists
+  the ones paired before ("Other companions paired before"); one touch
+  switches without pairing again. FORGET removes the one used (its keys) and
+  brings back the most recent other.
+
+### Minor
+- Wi-Fi: the first retry of a remembered network after 0.3 s instead of
+  1.5 s (refusal 2 or 202 right after the ESP32-C6 starts).
+- Bluetooth log: "securing the link (keys of the last pairing, or the PIN)"
+  instead of "pairing … (PIN)" when only the keys are used; "another
+  companion chosen" when switching; "MeshCore: radio battery … mV".
+- prefs.txt: lines `ble_other1` to `ble_other3`.
+- 1181 texts (FR, ES).
+
 ## 0.9.39 — 2026-12-17
 
 ### Major

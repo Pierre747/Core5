@@ -115,6 +115,13 @@ seule association marche pour tous.
 **OUBLIER** retire l'association. En **AUTOMATIQUE**, un compagnon
 associé passe après l'USB et avant le port Grove.
 
+Depuis la 0.9.40 : jusqu'à **quatre compagnons** restent associés ; ceux
+d'avant sont listés sous « Autres compagnons déjà associés », un appui
+passe de l'un à l'autre sans PIN. L'**icône Bluetooth** à droite de l'heure
+est lavande quand le compagnon répond, ambre sinon ; un bandeau prévient
+s'il est perdu puis revenu. La **pastille RADIO** de l'accueil change de
+mode en un geste. Options › Radio LoRa donne la **batterie de la radio**.
+
 Le Bluetooth de la Tab5 est celui de son ESP32-C6 (le module Wi-Fi) : il
 démarre en une seconde environ une fois le Wi-Fi prêt, et seulement si on
 s'en sert. Une recherche demandée pendant qu'il démarre part dès qu'il est

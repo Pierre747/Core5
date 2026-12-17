@@ -11,6 +11,38 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.40 — 18/12/2026
+
+### Majeur
+- **Icône Bluetooth dans la barre d'état**, à droite de l'heure : lavande
+  quand le compagnon répond, ambre pendant la connexion, la reconnexion ou
+  après une perte. Un appui ouvre Options › Radio LoRa.
+- **Bandeaux « Compagnon Bluetooth perdu »** (4 s sans réponse après avoir
+  été prêt) **et « revenu »**. Changer de mode n'en affiche aucun.
+- **La radio en un geste** : une pastille « RADIO · BLUETOOTH » en haut à
+  droite de la carte RÉSEAU de l'accueil (lavande quand la radio répond,
+  ambre sinon). Un appui ouvre une fenêtre avec les quatre modes
+  (AUTOMATIQUE, COMPAGNON USB, COMPAGNON BLUETOOTH, UNIT C6L (GROVE)), l'état
+  de la radio et, en Bluetooth, la recherche et le PIN.
+- **Batterie de la radio** dans Options › Radio LoRa : « Batterie de la
+  radio : 3,92 V (environ 63 %) ». Demandée au compagnon 2 s après la
+  connexion puis chaque minute (CMD_GET_BATT_AND_STORAGE) ; un firmware
+  ancien qui refuse n'est redemandé qu'une heure après.
+- **Plusieurs compagnons Bluetooth** : jusqu'à quatre restent associés. Le
+  panneau liste ceux associés avant (« Autres compagnons déjà associés ») ;
+  un appui passe de l'un à l'autre sans réappairer. OUBLIER retire celui
+  utilisé (ses clés) et remet le plus récent des autres.
+
+### Mineur
+- Wi-Fi : le premier réessai d'un réseau connu part après 0,3 s au lieu de
+  1,5 s (refus 2 ou 202 juste après le démarrage de l'ESP32-C6).
+- Journal Bluetooth : « securing the link (keys of the last pairing, or the
+  PIN) » au lieu de « pairing … (PIN) » quand seules les clés servent ;
+  « another companion chosen » au changement de compagnon ;
+  « MeshCore: radio battery … mV ».
+- prefs.txt : lignes `ble_other1` à `ble_other3`.
+- 1181 textes (FR, ES).
+
 ## 0.9.39 — 17/12/2026
 
 ### Majeur

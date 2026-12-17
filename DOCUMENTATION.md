@@ -110,6 +110,13 @@ pairing works for all.
 **FORGET** removes the pairing. In **AUTOMATIC**, a paired companion comes
 after USB and before the Grove port.
 
+Since 0.9.40: up to **four companions** stay paired; the earlier ones are
+listed under "Other companions paired before", one touch switches without
+the PIN. The **Bluetooth icon** right of the clock is lavender when the
+companion answers, amber otherwise; a banner tells when it is lost, then
+back. The **RADIO chip** of the home page changes the mode in one touch.
+Options › LoRa radio gives the **radio's battery**.
+
 The Tab5's Bluetooth is its ESP32-C6's (the Wi-Fi module): it starts in
 about a second once Wi-Fi is up, and only when used. A search asked while
 it starts runs as soon as it is ready. **No companion found?** Most often a

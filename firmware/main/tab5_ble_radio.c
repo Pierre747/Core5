@@ -121,7 +121,7 @@ static void drop_locked(meshcore_ble_fail_t fail);
 static void secure_locked(uint16_t conn_handle)
 {
     security_asked = true;
-    ESP_LOGI(TAG, "pairing with the companion (PIN)");
+    ESP_LOGI(TAG, "securing the link (keys of the last pairing, or the PIN)");
     int rc = ble_gap_security_initiate(conn_handle);
     if (rc != 0 && rc != BLE_HS_EALREADY) {
         ESP_LOGW(TAG, "pairing not started (%d)", rc);
