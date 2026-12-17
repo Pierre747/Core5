@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.35
+@version 0.9.36
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -262,6 +262,9 @@ msgstr "%s : %s"
 
 msgid "%s: %s (Options > Map)"
 msgstr "%s : %s (Options > Carte)"
+
+msgid "%s: %s."
+msgstr "%s : %s."
 
 msgid "%s: CORE5 uses %s%s."
 msgstr "%s : CORE5 occupe %s%s."
@@ -596,6 +599,9 @@ msgstr "Annonce automatique"
 msgid "Automatic time (Internet or mesh)"
 msgstr "Heure automatique (Internet ou réseau maillé)"
 
+msgid "Automatic: USB when a companion is plugged in there, else the Bluetooth companion paired, else the Grove port."
+msgstr "Automatique : l’USB quand un compagnon y est branché, sinon le compagnon Bluetooth associé, sinon le port Grove."
+
 msgid "Automatic: USB when a companion is plugged in there, else the Grove port."
 msgstr "Automatique : l'USB quand un compagnon y est branché, sinon le port Grove."
 
@@ -610,6 +616,12 @@ msgstr "BANDWIDTH"
 
 msgid "BASEMAP"
 msgstr "FOND DE CARTE"
+
+msgid "BLUETOOTH"
+msgstr "BLUETOOTH"
+
+msgid "BLUETOOTH COMPANION"
+msgstr "COMPAGNON BLUETOOTH"
 
 msgid "Backlight"
 msgstr "Rétroéclairage"
@@ -650,6 +662,12 @@ msgstr "Bluetooth"
 msgid "Bluetooth Low Energy keyboards and mice (HID), through the ESP32-C6 module. The keyboard follows the layout chosen in Display. Simulator: made-up devices."
 msgstr "Claviers et souris Bluetooth basse consommation (HID), par le module ESP32-C6. Le clavier suit la disposition choisie dans Affichage. Simulateur : appareils fictifs."
 
+msgid "Bluetooth companion connected: waiting for its answer."
+msgstr "Compagnon Bluetooth connecté : en attente de sa réponse."
+
+msgid "Bluetooth link lost: CORE5 tries again by itself."
+msgstr "Liaison Bluetooth perdue : CORE5 réessaie tout seul."
+
 msgid "Bluetooth off."
 msgstr "Bluetooth désactivé."
 
@@ -662,8 +680,20 @@ msgstr "Bluetooth activé."
 msgid "Bluetooth on: start a search."
 msgstr "Bluetooth activé : lance une recherche."
 
+msgid "Bluetooth only: pair a MeshCore companion (Bluetooth firmware) below."
+msgstr "Bluetooth seulement : associe un compagnon MeshCore (firmware Bluetooth) ci-dessous."
+
+msgid "Bluetooth radio"
+msgstr "radio Bluetooth"
+
+msgid "Bluetooth starts with the ESP32-C6 of the Tab5 (a few seconds after the start)."
+msgstr "Le Bluetooth démarre avec l’ESP32-C6 de la Tab5 (quelques secondes après le démarrage)."
+
 msgid "Bluetooth: keyboard and mouse"
 msgstr "Bluetooth : clavier et souris"
+
+msgid "Bluetooth: on the Tab5, through its ESP32-C6. Flash your companion with the companion firmware for Bluetooth, then SEARCH."
+msgstr "Bluetooth : sur la Tab5, par son ESP32-C6. Flashe ton compagnon avec le firmware compagnon pour Bluetooth, puis RECHERCHER."
 
 msgid "Both times are equal: the window is empty."
 msgstr "Les deux heures sont égales : la plage est vide."
@@ -782,6 +812,9 @@ msgstr "CORE5 redémarre en %s…"
 msgid "CORE5 restarts."
 msgstr "CORE5 redémarre."
 
+msgid "CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, LilyGO, Seeed…) on the USB-A port or over Bluetooth, or a Unit C6L on the Grove port. AUTOMATIC finds it by USB or Grove; Bluetooth is paired here."
+msgstr "CORE5 parle à une radio MeshCore : un compagnon (RAK, Heltec, LilyGO, Seeed…) sur le port USB-A ou en Bluetooth, ou un Unit C6L sur le port Grove. AUTOMATIQUE la trouve par l’USB ou le Grove ; le Bluetooth s’associe ici."
+
 msgid "CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, LilyGO, Seeed…) with its USB firmware on the USB-A port, or a Unit C6L on the Grove port. AUTOMATIC finds it."
 msgstr "CORE5 parle à une radio MeshCore : un compagnon (RAK, Heltec, LilyGO, Seeed…) avec son firmware USB sur le port USB-A, ou un Unit C6L sur le port Grove. AUTOMATIQUE la trouve."
 
@@ -875,6 +908,9 @@ msgstr "Code enregistré : demandé au démarrage et pour déverrouiller."
 msgid "Companion"
 msgstr "Compagnon"
 
+msgid "Connected by Bluetooth: %s."
+msgstr "Connecté en Bluetooth : %s."
+
 msgid "Connected by USB: %s."
 msgstr "Connecté par USB : %s."
 
@@ -886,6 +922,9 @@ msgstr "Connecté à %s • %s • %d dBm"
 
 msgid "Connecting to %s…"
 msgstr "Connexion à %s…"
+
+msgid "Connecting…"
+msgstr "Connexion…"
 
 msgid "Connection"
 msgstr "Liaison"
@@ -1736,6 +1775,9 @@ msgstr "Pas d’accès Internet : connecte le Wi-Fi."
 msgid "No MeshCore radio yet: plug a MeshCore companion with its USB firmware into the USB-A port (or a Unit C6L into the Grove port)."
 msgstr "Pas encore de radio MeshCore : branche un compagnon MeshCore avec son firmware USB sur le port USB-A (ou un Unit C6L sur le port Grove)."
 
+msgid "No MeshCore radio yet: plug a MeshCore companion with its USB firmware into the USB-A port, pair one over Bluetooth, or plug a Unit C6L into the Grove port."
+msgstr "Pas encore de radio MeshCore : branche un compagnon MeshCore avec son firmware USB sur le port USB-A, associe-en un en Bluetooth, ou branche un Unit C6L sur le port Grove."
+
 msgid "No answer from the node in time: out of range, or message lost. Try again."
 msgstr "Pas de réponse du nœud dans le délai : hors de portée, ou message perdu. Réessaie."
 
@@ -1744,6 +1786,9 @@ msgstr "Pas de réponse du nœud."
 
 msgid "No basemap"
 msgstr "Aucun fond de carte"
+
+msgid "No companion paired. SEARCH, then touch yours."
+msgstr "Aucun compagnon associé. RECHERCHER, puis touche le tien."
 
 msgid "No connection • %s"
 msgstr "Connexion indisponible • %s"
@@ -1928,6 +1973,9 @@ msgstr "Mode Hors ligne actif (réglages rapides des Options) : aucune requête 
 msgid "Offline mode on (Options quick settings): turn it off to install."
 msgstr "Mode Hors ligne actif (réglages rapides des Options) : coupe-le pour installer."
 
+msgid "On the Tab5: a MeshCore companion on the USB-A port (USB firmware) or over Bluetooth (Bluetooth firmware), or a Unit C6L on the Grove port."
+msgstr "Sur la Tab5 : un compagnon MeshCore sur le port USB-A (firmware USB) ou en Bluetooth (firmware Bluetooth), ou un Unit C6L sur le port Grove."
+
 msgid "On the Tab5: a MeshCore companion with its USB firmware on the USB-A port, or a Unit C6L on the Grove port."
 msgstr "Sur la Tab5 : un compagnon MeshCore avec son firmware USB sur le port USB-A, ou un Unit C6L sur le port Grove."
 
@@ -1991,11 +2039,17 @@ msgstr "CARTES PERMANENTES"
 msgid "PIN CODE"
 msgstr "CODE PIN"
 
+msgid "PIN OF THE COMPANION"
+msgstr "PIN DU COMPAGNON"
+
 msgid "PIN code"
 msgstr "Code PIN"
 
 msgid "PIN code (optional)"
 msgstr "Code PIN (facultatif)"
+
+msgid "PIN of %s: 123456 by default, or the one shown on its screen."
+msgstr "PIN de %s : 123456 par défaut, ou celui affiché sur son écran."
 
 msgid "POINT COORDINATES • WGS84"
 msgstr "COORDONNÉES DU POINT • WGS84"
@@ -2036,8 +2090,17 @@ msgstr "Pack %s mis à jour : %u textes. Redémarre pour les utiliser."
 msgid "Packets received %s • sent %s\n"
 msgstr "Paquets reçus %s • émis %s\n"
 
+msgid "Paired: %s (%s), %s.%s%s"
+msgstr "Associé : %s (%s), %s.%s%s"
+
 msgid "Pairing %s…"
 msgstr "Appairage de %s…"
+
+msgid "Pairing (PIN)…"
+msgstr "Appairage (PIN)…"
+
+msgid "Pairing refused: check the PIN (123456 by default, or the one shown on the companion's screen)."
+msgstr "Appairage refusé : vérifie le PIN (123456 par défaut, ou celui affiché sur l’écran du compagnon)."
 
 msgid "Pairing with %s failed."
 msgstr "Échec de l’appairage avec %s."
@@ -2411,6 +2474,9 @@ msgstr "Recherche terminée : %u appareil%s."
 msgid "Search done: nothing found."
 msgstr "Recherche terminée : rien trouvé."
 
+msgid "Searching for companions…"
+msgstr "Recherche des compagnons…"
+
 msgid "Searching for nearby keyboards and mice…"
 msgstr "Recherche des claviers et souris à proximité…"
 
@@ -2600,6 +2666,12 @@ msgstr "Le pack %s est plus ancien que CORE5 %s : les textes les plus récents r
 msgid "The %s pack was made for CORE5 %s and this is %s: the newest texts stay in English. UPDATE fetches the current pack."
 msgstr "Le pack %s a été fait pour CORE5 %s et c’est la %s : les textes les plus récents restent en anglais. METTRE À JOUR récupère le pack actuel."
 
+msgid "The %s, by Bluetooth, is used; the radio on the Grove port stays on but is no longer followed. Unplug it."
+msgstr "La %s, en Bluetooth, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie. Débranche-la."
+
+msgid "The Bluetooth of the Tab5 (its ESP32-C6) did not start: see the serial log."
+msgstr "Le Bluetooth de la Tab5 (son ESP32-C6) n’a pas démarré : voir le journal série."
+
 msgid "The ESP32-C6 Wi-Fi module does not answer (details in the serial log). Turn on the Wi-Fi to try again."
 msgstr "Le module Wi-Fi ESP32-C6 ne répond pas (détails dans le journal série). Active le Wi-Fi pour réessayer."
 
@@ -2632,6 +2704,9 @@ msgstr "Le code n’a pas pu être retiré de la microSD."
 
 msgid "The code could not be saved to the microSD."
 msgstr "Le code n’a pas pu être enregistré sur la microSD."
+
+msgid "The companion does not answer: is it on, in reach, and not connected to a phone?"
+msgstr "Le compagnon ne répond pas : est-il allumé, à portée, et pas connecté à un téléphone ?"
 
 msgid "The curve starts at the first dated reading, then one every 5 minutes."
 msgstr "La courbe commence au premier relevé daté, puis un toutes les 5 minutes."
@@ -2708,6 +2783,9 @@ msgstr "Cette Tab5 ne peut pas encore installer seule : flashe une fois par USB 
 msgid "This channel is already in your list."
 msgstr "Ce canal est déjà dans ta liste."
 
+msgid "This device is no MeshCore companion: flash it with the companion firmware for Bluetooth."
+msgstr "Cet appareil n’est pas un compagnon MeshCore : flashe-le avec le firmware compagnon pour Bluetooth."
+
 msgid "This is your own QR code."
 msgstr "C’est ton propre QR code."
 
@@ -2759,6 +2837,9 @@ msgstr "Touche pour les détails ; elle s’installe par USB avec le paquet de f
 msgid "Touch to open Update and about: INSTALL brings it over Wi-Fi."
 msgstr "Touche pour ouvrir Mise à jour et à propos : INSTALLER l’apporte par le Wi-Fi."
 
+msgid "Touch your companion to pair it."
+msgstr "Touche ton compagnon pour l’associer."
+
 msgid "Trace-route sent, waiting for it to come back…"
 msgstr "Trace-route envoyé, en attente de son retour…"
 
@@ -2779,6 +2860,9 @@ msgstr "Deux radios branchées"
 
 msgid "Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
 msgstr "Deux radios branchées : %s, par USB, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie (ses messages ne s’affichent pas ici). Débranche-la."
+
+msgid "Two radios: %s by Bluetooth is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
+msgstr "Deux radios : %s, par Bluetooth, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie (ses messages ne s’affichent pas ici). Débranche-la."
 
 msgid "UNAVAILABLE"
 msgstr "INDISPONIBLE"
@@ -3158,6 +3242,9 @@ msgstr "aucun : rien n’est gardé"
 msgid "not allowed"
 msgstr "non autorisé"
 
+msgid "not connected"
+msgstr "pas connecté"
+
 msgid "not found: silent banners"
 msgstr "introuvable : bandeaux sans son"
 
@@ -3280,6 +3367,9 @@ msgstr "arrêté : clé refusée"
 
 msgid "stopped: microSD full"
 msgstr "arrêté : microSD pleine"
+
+msgid "the Bluetooth radio"
+msgstr "la radio Bluetooth"
 
 msgid "the USB radio"
 msgstr "la radio USB"

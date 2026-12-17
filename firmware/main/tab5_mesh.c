@@ -3,6 +3,8 @@
 #include "app/meshcore_companion.h"
 #include "app/meshcore_radio_link.h"
 #include "tab5_usb_radio.h"
+#include "tab5_ble_radio.h"
+#include "tab5_wifi.h"
 #include "ui/meshcore_device.h"
 #include "driver/uart.h"
 #include "esp_check.h"
@@ -44,6 +46,8 @@ static size_t write_bytes(const uint8_t *data, size_t length, void *user)
     (void)user;
     if (port == MESHCORE_RADIO_PORT_USB)
         return tab5_usb_radio_write(data, length);
+    if (port == MESHCORE_RADIO_PORT_BLE)
+        return tab5_ble_radio_write(data, length);
     if (port == MESHCORE_RADIO_PORT_NONE)
         return 0;
     int n = uart_write_bytes(MESH_UART, data, length);
@@ -52,7 +56,10 @@ static size_t write_bytes(const uint8_t *data, size_t length, void *user)
 
 static const char *port_name(meshcore_radio_port_t p)
 {
-    return p == MESHCORE_RADIO_PORT_USB ? "USB-A port" : p == MESHCORE_RADIO_PORT_GROVE ? "Grove port" : "no port";
+    return p == MESHCORE_RADIO_PORT_USB     ? "USB-A port"
+           : p == MESHCORE_RADIO_PORT_BLE   ? "Bluetooth"
+           : p == MESHCORE_RADIO_PORT_GROVE ? "Grove port"
+                                            : "no port";
 }
 
 /* 0.9.26: the port follows the Options (automatic, Grove, USB) and what is
@@ -100,7 +107,29 @@ static void choose_port(uint32_t now)
     /* In AUTOMATIC, a USB board that cannot work gives the Grove port back. */
     bool usb_usable = usb && (mode == MESHCORE_RADIO_LINK_USB ||
                               (problem != MESHCORE_USB_BRIDGE && problem != MESHCORE_USB_NO_COMPANION));
-    meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb_usable);
+    /* 0.9.36: a companion over Bluetooth: kept connected in the Bluetooth
+     * mode, and in automatic once one is paired. */
+    const meshcore_prefs_t *prefs = meshcore_device_prefs();
+    bool ble_wanted = mode == MESHCORE_RADIO_LINK_BLUETOOTH ||
+                      (mode == MESHCORE_RADIO_LINK_AUTO && prefs->ble_address[0] != '\0');
+    meshcore_ble_found_t paired;
+    bool forget = false;
+    if (tab5_ble_radio_poll(now, tab5_wifi_c6_ready(), ble_wanted, prefs->ble_address, prefs->ble_type,
+                            prefs->ble_name, &paired, &forget)) {
+        meshcore_prefs_t p = *prefs;
+        snprintf(p.ble_address, sizeof(p.ble_address), "%s", paired.address);
+        snprintf(p.ble_name, sizeof(p.ble_name), "%s", paired.name);
+        p.ble_type = paired.type;
+        meshcore_device_set_prefs(&p);
+        ESP_LOGI(TAG, "Bluetooth companion paired and kept: %s (%s)", paired.name, paired.address);
+    } else if (forget) {
+        meshcore_prefs_t p = *prefs;
+        p.ble_address[0] = p.ble_name[0] = '\0';
+        p.ble_type = 0;
+        meshcore_device_set_prefs(&p);
+    }
+    bool ble = tab5_ble_radio_present();
+    meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb_usable, ble);
     if (want != port) {
         ESP_LOGI(TAG, "radio link: %s (was the %s)", port_name(want), port_name(port));
         /* A short USB cut (a hub reset) must not forget a radio heard on the
@@ -108,7 +137,7 @@ static void choose_port(uint32_t now)
         bool grove_was_ready = (port == MESHCORE_RADIO_PORT_GROVE &&
                                 meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY) ||
                                (grove_seen_at != 0 && now - grove_seen_at < MESHCORE_GROVE_WATCH_GONE_MS);
-        if (want == MESHCORE_RADIO_PORT_USB)
+        if (want == MESHCORE_RADIO_PORT_USB || want == MESHCORE_RADIO_PORT_BLE) /* 0.9.36: Bluetooth too */
             meshcore_grove_watch_start(&grove_watch, now, grove_was_ready);
         else
             meshcore_grove_watch_stop(&grove_watch);
@@ -116,19 +145,22 @@ static void choose_port(uint32_t now)
         port_ready_logged = false;
         uart_flush_input(MESH_UART);
         tab5_usb_radio_flush();
+        tab5_ble_radio_flush();
         meshcore_companion_start(&companion, now);
     }
     bool ready = meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY;
-    bool grove_also = port == MESHCORE_RADIO_PORT_USB && meshcore_grove_watch_present(&grove_watch, now);
+    bool grove_also = (port == MESHCORE_RADIO_PORT_USB || port == MESHCORE_RADIO_PORT_BLE) &&
+                      meshcore_grove_watch_present(&grove_watch, now);
     if (grove_also || (port == MESHCORE_RADIO_PORT_GROVE && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY))
         grove_seen_at = now != 0 ? now : 1;
     if (grove_also != grove_warned) {
         if (grove_also)
-            ESP_LOGW(TAG, "two radios: the USB one is used, the one on the Grove port still answers (unplug it)");
+            ESP_LOGW(TAG, "two radios: the %s one is used, the one on the Grove port still answers (unplug it)",
+                     port == MESHCORE_RADIO_PORT_BLE ? "Bluetooth" : "USB");
         else
-            ESP_LOGI(TAG, "%s", port == MESHCORE_RADIO_PORT_USB
+            ESP_LOGI(TAG, "%s", port == MESHCORE_RADIO_PORT_USB || port == MESHCORE_RADIO_PORT_BLE
                                     ? "Grove port: no radio answers any more"
-                                    : "two radios: the USB one is gone, the Grove port is used again");
+                                    : "two radios: the other one is gone, the Grove port is used again");
         grove_warned = grove_also;
     }
     meshcore_radio_link_status_t st = {.available = true, .port = port, .usb_present = usb, .ready = ready,
@@ -139,7 +171,10 @@ static void choose_port(uint32_t now)
         snprintf(st.device, sizeof(st.device), "%s", info->manufacturer[0] ? info->manufacturer : "MeshCore");
         if (!port_ready_logged)
             ESP_LOGI(TAG, "radio ready on the %s: %s%s%s", port_name(port), st.device,
-                     port == MESHCORE_RADIO_PORT_USB ? ", USB " : "", port == MESHCORE_RADIO_PORT_USB ? tab5_usb_radio_ids() : "");
+                     port == MESHCORE_RADIO_PORT_USB ? ", USB " : port == MESHCORE_RADIO_PORT_BLE ? ", " : "",
+                     port == MESHCORE_RADIO_PORT_USB   ? tab5_usb_radio_ids()
+                     : port == MESHCORE_RADIO_PORT_BLE ? meshcore_ble_status()->peer_name
+                                                       : "");
         port_ready_logged = true;
     }
     meshcore_radio_link_publish(&st);
@@ -187,6 +222,8 @@ static void tick_body(void)
         int got;
         if (port == MESHCORE_RADIO_PORT_USB) {
             got = (int)tab5_usb_radio_read(chunk, sizeof(chunk));
+        } else if (port == MESHCORE_RADIO_PORT_BLE) {
+            got = (int)tab5_ble_radio_read(chunk, sizeof(chunk));
         } else {
             got = uart_read_bytes(MESH_UART, chunk, sizeof(chunk), 0);
             if (port == MESHCORE_RADIO_PORT_NONE)
@@ -196,7 +233,7 @@ static void tick_body(void)
             break;
         meshcore_companion_feed(&companion, chunk, (size_t)got, now);
     }
-    if (port == MESHCORE_RADIO_PORT_USB) {
+    if (port == MESHCORE_RADIO_PORT_USB || port == MESHCORE_RADIO_PORT_BLE) {
         /* 0.9.28: a radio left on the Grove port: asked every 10 s, its
          * answers only tell that it is there. */
         uint8_t ask[4];

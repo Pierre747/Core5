@@ -4,9 +4,10 @@
  * screen, each one skippable, then never again (prefs setup_done).
  *   1. Language: English or a pack already on the storage; applied by a
  *      restart at the end.
- *   2. The MeshCore radio (0.9.35): how it is plugged in (automatic, a
- *      companion on the USB-A port, a Unit C6L on the Grove port), with
- *      what answers, live. Most users have a companion and no Unit C6L.
+ *   2. The MeshCore radio (0.9.35): how it is reached (automatic, a
+ *      companion on the USB-A port, a companion over Bluetooth (0.9.36,
+ *      searched and paired here), a Unit C6L on the Grove port), with what
+ *      answers, live. Most users have a companion and no Unit C6L.
  *   3. Node name: sent to the radio (meshcore_model_request_name).
  *   4. Radio: a MeshCore preset for the region (meshcore_model_request_radio).
  *   5. PIN code, optional.
@@ -31,7 +32,9 @@ typedef struct {
     meshcore_setup_step_t step;
     lv_obj_t *back, *next, *skip;
     lv_obj_t *languages[9]; /* English first, then the built-in packs and those on the storage; NULL past the end */
-    lv_obj_t *links[3];     /* 0.9.35: by meshcore_radio_link_mode_t (auto, grove, usb); shown AUTOMATIC, USB, C6L */
+    lv_obj_t *links[4];     /* 0.9.35: by meshcore_radio_link_mode_t (auto, grove, usb, bluetooth);
+                             * shown AUTOMATIC, USB, BLUETOOTH, C6L */
+    lv_obj_t *ble;          /* 0.9.36: the Bluetooth panel, shown with BLUETOOTH COMPANION */
     lv_obj_t *name_field, *keyboard;
     lv_obj_t *presets;      /* the list (scrolls) */
     lv_obj_t *pin_set, *pin_pad;

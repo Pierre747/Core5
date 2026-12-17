@@ -28,7 +28,8 @@ void meshcore_mesh_settings_dismiss(lv_obj_t *mesh);
 
 typedef struct {
     char radio[128], radio_status[160], purge_count[160], purge_status[160];
-    lv_obj_t *link[3];     /* 0.9.26: AUTOMATIC, GROVE, USB */
+    lv_obj_t *link[4];     /* 0.9.26: AUTOMATIC, GROVE, USB; 0.9.36: BLUETOOTH */
+    lv_obj_t *ble;         /* 0.9.36: the Bluetooth panel (meshcore_ble_panel.h), shown in BLUETOOTH */
     char link_status[400];
     lv_obj_t *edit, *mode[3], *types[4], *hops_less, *hops_more, *overwrite, *age[3], *purge;
     char hops[24];

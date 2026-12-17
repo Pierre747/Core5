@@ -73,6 +73,12 @@ typedef struct {
     /* 0.9.26: bigger text everywhere (fonts drawn at that size, not
      * scaled up). */
     bool text_large;
+    /* 0.9.36: the Bluetooth companion paired ("" none): its address
+     * ("AA:BB:CC:DD:EE:FF"), address type (0 public, 1 random) and name.
+     * The pairing keys stay in the Bluetooth stack (NVS), never here. */
+    char ble_address[18];
+    unsigned int ble_type;
+    char ble_name[32];
 } meshcore_prefs_t;
 
 /* Allowed automatic advert periods, value -> next one (as sleep_step). */

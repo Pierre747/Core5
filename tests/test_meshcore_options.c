@@ -77,14 +77,14 @@ static void test_prefs(void)
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 28);
+    CHECK(meshcore_prefs_read(&q, text) == 31); /* 0.9.36: + ble_address, ble_type, ble_name */
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL);
     /* 0.9.26: automatic link and normal text by default; a bad value is
      * ignored, an impossible one brought back to automatic. */
     meshcore_prefs_defaults(&q);
     CHECK(q.radio_link == MESHCORE_RADIO_LINK_AUTO && !q.text_large);
-    CHECK(meshcore_prefs_read(&q, "radio_link=bluetooth\n") == 0 && q.radio_link == MESHCORE_RADIO_LINK_AUTO);
+    CHECK(meshcore_prefs_read(&q, "radio_link=infrared\n") == 0 && q.radio_link == MESHCORE_RADIO_LINK_AUTO); /* bluetooth exists since 0.9.36 */
     CHECK(meshcore_prefs_read(&q, "radio_link=grove\n") == 1 && q.radio_link == MESHCORE_RADIO_LINK_GROVE);
     q.radio_link = 7;
     meshcore_prefs_sanitize(&q);
@@ -403,11 +403,19 @@ static void test_radio_link(void)
     CHECK(strcmp(meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)9), "auto") == 0);
     CHECK(meshcore_radio_link_mode_parse("grove", &m) && m == MESHCORE_RADIO_LINK_GROVE);
     CHECK(!meshcore_radio_link_mode_parse("GROVE", &m) && !meshcore_radio_link_mode_parse(NULL, &m) && m == MESHCORE_RADIO_LINK_GROVE);
-    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, false) == MESHCORE_RADIO_PORT_GROVE);
-    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, true) == MESHCORE_RADIO_PORT_USB);
-    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_GROVE, true) == MESHCORE_RADIO_PORT_GROVE);
-    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, false) == MESHCORE_RADIO_PORT_NONE);
-    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, true) == MESHCORE_RADIO_PORT_USB);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, false, false) == MESHCORE_RADIO_PORT_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, true, false) == MESHCORE_RADIO_PORT_USB);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_GROVE, true, true) == MESHCORE_RADIO_PORT_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, false, true) == MESHCORE_RADIO_PORT_NONE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, true, false) == MESHCORE_RADIO_PORT_USB);
+    /* 0.9.36: Bluetooth; automatic takes USB first, then Bluetooth, then Grove. */
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, false, true) == MESHCORE_RADIO_PORT_BLE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, true, true) == MESHCORE_RADIO_PORT_USB);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_BLUETOOTH, false, true) == MESHCORE_RADIO_PORT_BLE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_BLUETOOTH, true, false) == MESHCORE_RADIO_PORT_NONE);
+    meshcore_radio_link_mode_t bt_mode;
+    CHECK(meshcore_radio_link_mode_parse("bluetooth", &bt_mode) && bt_mode == MESHCORE_RADIO_LINK_BLUETOOTH &&
+          strcmp(meshcore_radio_link_mode_name(MESHCORE_RADIO_LINK_BLUETOOTH), "bluetooth") == 0);
     meshcore_radio_link_status_t st = {.available = true, .port = MESHCORE_RADIO_PORT_USB, .ready = true};
     memset(st.device, 'x', sizeof(st.device)); /* no NUL: cut */
     meshcore_radio_link_publish(&st);

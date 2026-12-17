@@ -100,6 +100,8 @@ int __wrap_eh_host_port_reset_slave(void)
 
 static bool hosted_started; /* esp_hosted_init done once; never deinit (it hung in 0.5.1) */
 
+bool tab5_wifi_c6_ready(void) { return state == 1; }
+
 static void bring_up(void *arg)
 {
     bool cycle = arg != NULL; /* a retry: power the C6 off and on first */

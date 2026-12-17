@@ -49,7 +49,7 @@ bool meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool bet
  * déranger too (silent there); stays MESHCORE_NOTIFY_WARN_MS. usb names
  * the radio in use (may be ""). */
 #define MESHCORE_NOTIFY_WARN_MS 15000U
-void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb);
+void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb, bool bluetooth);
 /* 0.9.31: "Hardware not compatible with CORE5", for a device on the USB-A
  * port that cannot work (meshcore_usb_problem_t); shown and tapped as the
  * two-radios warning (Options > Radio LoRa). */

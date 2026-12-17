@@ -328,7 +328,7 @@ static void mesh_tick(lv_timer_t *t)
     if (s != NULL && link->grove_also != s->two_radios) {
         s->two_radios = link->grove_also;
         if (link->grove_also && s->notify != NULL)
-            meshcore_notify_show_radio(s->notify, link->device);
+            meshcore_notify_show_radio(s->notify, link->device, link->port == MESHCORE_RADIO_PORT_BLE);
     }
     /* 0.9.31: a device on the USB-A port that cannot work: once, as it is found. */
     if (s != NULL && (int)link->usb_problem != s->usb_problem) {

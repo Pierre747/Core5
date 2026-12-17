@@ -28,4 +28,6 @@ void tab5_wifi_set_time_hook(void (*hook)(int64_t epoch));
 int tab5_wifi_card_networks(bool *readable);
 /* Reads core5/wifi.bin again (Options > Outils > RÉCUPÉRER), LVGL thread. */
 bool tab5_wifi_card_reload(void);
+/* 0.9.36: the ESP32-C6 answers over SDIO (its Bluetooth can start). */
+bool tab5_wifi_c6_ready(void);
 #endif

@@ -19,13 +19,15 @@ typedef enum {
     MESHCORE_RADIO_LINK_AUTO,
     MESHCORE_RADIO_LINK_GROVE,
     MESHCORE_RADIO_LINK_USB,
+    MESHCORE_RADIO_LINK_BLUETOOTH, /* 0.9.36 */
     MESHCORE_RADIO_LINK_MODES
 } meshcore_radio_link_mode_t;
 
 typedef enum {
     MESHCORE_RADIO_PORT_NONE, /* nothing to talk to (USB only, nothing plugged in) */
     MESHCORE_RADIO_PORT_GROVE,
-    MESHCORE_RADIO_PORT_USB
+    MESHCORE_RADIO_PORT_USB,
+    MESHCORE_RADIO_PORT_BLE /* 0.9.36: a companion paired over Bluetooth (meshcore_ble_link.h) */
 } meshcore_radio_port_t;
 
 #define MESHCORE_RADIO_LINK_DEVICE_SIZE 48
@@ -72,11 +74,13 @@ typedef struct {
     char device[MESHCORE_RADIO_LINK_DEVICE_SIZE]; /* what answered, e.g. "Heltec T096" */
 } meshcore_radio_link_status_t;
 
-/* "auto", "grove", "usb" (prefs.txt). */
+/* "auto", "grove", "usb", "bluetooth" (prefs.txt). */
 const char *meshcore_radio_link_mode_name(meshcore_radio_link_mode_t mode);
 bool meshcore_radio_link_mode_parse(const char *text, meshcore_radio_link_mode_t *out);
-/* The port to use for a mode, with or without a USB device plugged in. */
-meshcore_radio_port_t meshcore_radio_link_choose(meshcore_radio_link_mode_t mode, bool usb_present);
+/* The port to use for a mode, with or without a USB device plugged in and
+ * a Bluetooth companion connected (0.9.36). Automatic: USB, then
+ * Bluetooth, then the Grove port. */
+meshcore_radio_port_t meshcore_radio_link_choose(meshcore_radio_link_mode_t mode, bool usb_present, bool ble_present);
 
 /* 0.9.28: a radio left on the Grove port while the USB one is used. It
  * stays on (powered by the Tab5), keeps its own MeshCore identity and is

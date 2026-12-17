@@ -6,6 +6,7 @@
 #include "app/meshcore_trace.h"
 #include "meshcore_device.h"
 #include "meshcore_form.h"
+#include "meshcore_ble_panel.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_mesh_settings.h"
 #include "meshcore_pinpad.h"
@@ -32,7 +33,7 @@ typedef struct {
     char lang_code[LANGS][MESHCORE_I18N_CODE_SIZE], lang_name[LANGS][MESHCORE_I18N_NAME_SIZE];
     unsigned int lang_count, lang_chosen;
     /* radio link (0.9.35) */
-    lv_obj_t *link[MESHCORE_RADIO_LINK_MODES];
+    lv_obj_t *link[MESHCORE_RADIO_LINK_MODES], *ble;
     char link_text[400];
     /* name */
     lv_obj_t *field, *keyboard;
@@ -105,6 +106,7 @@ static void refresh(setup_t *s)
         unsigned int mode = meshcore_device_prefs()->radio_link;
         for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
             lv_obj_set_state(s->link[i], LV_STATE_CHECKED, i == mode);
+        lv_obj_set_hidden(s->ble, mode != MESHCORE_RADIO_LINK_BLUETOOTH);
         char text[400];
         meshcore_mesh_settings_link_text(text, sizeof(text));
         snprintf(s->link_text, sizeof(s->link_text), "%s", text);
@@ -425,8 +427,9 @@ static bool build_link(setup_t *s)
 {
     lv_obj_t *p = s->pages[MESHCORE_SETUP_LINK] = page(s);
     lv_obj_t *what = p != NULL ? meshcore_form_text(p, _("CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, "
-                                                         "LilyGO, Seeed…) with its USB firmware on the USB-A port, or "
-                                                         "a Unit C6L on the Grove port. AUTOMATIC finds it."),
+                                                         "LilyGO, Seeed…) on the USB-A port or over Bluetooth, or a "
+                                                         "Unit C6L on the Grove port. AUTOMATIC finds it by USB or "
+                                                         "Grove; Bluetooth is paired here."),
                                                     false, 0xCBB8EA, true, s->compact)
                                : NULL;
     lv_obj_t *row = what != NULL ? meshcore_form_row(p, s->compact) : NULL;
@@ -440,12 +443,13 @@ static bool build_link(setup_t *s)
         const char *label;
     } order[MESHCORE_RADIO_LINK_MODES] = {{MESHCORE_RADIO_LINK_AUTO, N_("AUTOMATIC")},
                                           {MESHCORE_RADIO_LINK_USB, N_("USB COMPANION")},
+                                          {MESHCORE_RADIO_LINK_BLUETOOTH, N_("BLUETOOTH COMPANION")},
                                           {MESHCORE_RADIO_LINK_GROVE, N_("UNIT C6L (GROVE)")}};
     for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
         if ((s->link[order[i].mode] = meshcore_form_button(row, _(order[i].label), false, s->compact, link_clicked, s)) ==
             NULL)
             return false;
-    return true;
+    return (s->ble = meshcore_ble_panel_create(p, s->compact)) != NULL;
 }
 
 static bool build_name(setup_t *s)
@@ -547,6 +551,13 @@ lv_obj_t *meshcore_setup_open(meshcore_model_t *model, bool compact)
     lv_obj_set_flex_grow(s->body, 1);
     lv_obj_set_flex_flow(s->body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_clickable(s->body, false);
+    /* 0.9.36: a step taller than the screen (the Bluetooth PIN keypad at
+     * 320 x 480) scrolls, with the CORE5 rail. */
+    lv_obj_set_scrollable(s->body, true);
+    if (!meshcore_ui_scroller(s->body)) {
+        lv_obj_delete(sheet);
+        return NULL;
+    }
     lv_obj_t *nav = NULL;
     if (!build_language(s) || !build_link(s) || !build_name(s) || !build_radio(s) || !build_pin(s) ||
         (s->note = meshcore_form_text(sheet, "", false, 0x9C90B4, true, c)) == NULL || (nav = meshcore_form_row(sheet, c)) == NULL ||
@@ -580,8 +591,9 @@ bool meshcore_setup_snapshot(meshcore_setup_snapshot_t *out)
     out->skip = s->skip;
     for (unsigned int i = 0; i < s->lang_count && i < sizeof(out->languages) / sizeof(out->languages[0]); ++i)
         out->languages[i] = s->lang_pick[i];
-    for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES && i < 3; ++i)
+    for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES && i < 4; ++i)
         out->links[i] = s->link[i];
+    out->ble = s->ble;
     out->name_field = s->field;
     out->keyboard = s->keyboard;
     out->presets = s->list;

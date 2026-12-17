@@ -34,6 +34,8 @@
 #include "ui/meshcore_statusbar.h"
 #include "ui/meshcore_wipe_sheet.h"
 #include "ui/meshcore_setup.h"
+#include "ui/meshcore_ble_panel.h"
+#include "app/meshcore_ble_link.h"
 #include "app/meshcore_radio_presets.h"
 #include <time.h>
 #include <math.h>
@@ -820,7 +822,7 @@ static void test_mesh(void)
     /* 0.9.26: the radio module's port. The simulator has none: it says what
      * the Tab5 takes. AUTOMATIC by default, kept in the preferences. */
     CHECK(m.link[0] != NULL && find_text(m.link[0], "AUTOMATIQUE") != NULL && lv_obj_has_state(m.link[0], LV_STATE_CHECKED));
-    CHECK(strstr(m.link_status, "un compagnon MeshCore avec son firmware USB sur le port USB-A, ou un Unit C6L") != NULL);
+    CHECK(strstr(m.link_status, "un compagnon MeshCore sur le port USB-A (firmware USB) ou en Bluetooth") != NULL);
     click(m.link[2]);
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_USB);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && lv_obj_has_state(m.link[2], LV_STATE_CHECKED) &&
@@ -871,7 +873,8 @@ static void test_mesh(void)
         meshcore_settings_update(settings);
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
               strcmp(m.link_status, "Pas encore de radio MeshCore : branche un compagnon MeshCore avec son firmware USB "
-                                    "sur le port USB-A (ou un Unit C6L sur le port Grove).") == 0);
+                                    "sur le port USB-A, associe-en un en Bluetooth, ou branche un Unit C6L sur le port "
+                                    "Grove.") == 0);
         st.mode = MESHCORE_RADIO_LINK_GROVE; /* Grove only: the Unit C6L */
         meshcore_radio_link_publish(&st);
         meshcore_settings_update(settings);
@@ -892,6 +895,73 @@ static void test_mesh(void)
     }
     click(m.link[0]);
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);
+    /* 0.9.36: Bluetooth companions. The panel shows in BLUETOOTH (and in
+     * automatic once one is paired); SEARCH, a companion found, its PIN,
+     * then CONNECT goes to the firmware; FORGET. */
+    {
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && m.link[3] != NULL && find_text(m.link[3], "BLUETOOTH") != NULL);
+        CHECK(!shown(m.ble));
+        click(m.link[3]);
+        CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && shown(m.ble));
+        meshcore_ble_panel_snapshot_t b;
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
+              strstr(b.line, "firmware compagnon pour Bluetooth") != NULL); /* the simulator: no Bluetooth */
+        meshcore_ble_status_t bs = {.available = true, .state = MESHCORE_BLE_IDLE};
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
+              !shown(b.forget) && b.found[0] == NULL);
+        click(b.search);
+        meshcore_ble_request_t rq;
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN);
+        bs.state = MESHCORE_BLE_SCANNING;
+        bs.found_count = 2;
+        snprintf(bs.found[0].name, sizeof(bs.found[0].name), "MeshCore-a1b2");
+        snprintf(bs.found[0].address, sizeof(bs.found[0].address), "11:22:33:44:55:66");
+        bs.found[0].type = 1;
+        bs.found[0].rssi = -61;
+        snprintf(bs.found[1].name, sizeof(bs.found[1].name), "MeshCore-T1000");
+        snprintf(bs.found[1].address, sizeof(bs.found[1].address), "AA:BB:CC:DD:EE:FF");
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.found[0] != NULL && b.found[1] != NULL && b.found[2] == NULL &&
+              find_text(b.found[0], "MeshCore-a1b2  -61 dBm") != NULL && lv_obj_has_state(b.found[0], LV_STATE_DISABLED));
+        bs.state = MESHCORE_BLE_IDLE; /* search over: the list stays */
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.found[0] != NULL && !lv_obj_has_state(b.found[0], LV_STATE_DISABLED));
+        click(b.found[0]);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown && shown(b.pad) && strstr(b.line, "MeshCore-a1b2") != NULL &&
+              strstr(b.line, "123456") != NULL);
+        for (const char *d = "123456"; *d != '\0'; ++d)
+            click(meshcore_pinpad_key(b.pad, *d));
+        click(meshcore_pinpad_key(b.pad, '>'));
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_CONNECT && rq.pin == 123456 &&
+              strcmp(rq.device.address, "11:22:33:44:55:66") == 0 && rq.device.type == 1);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.pin_shown && !shown(b.pad));
+        /* Paired by the firmware: kept in the settings, shown, then forgotten. */
+        meshcore_prefs_t pp = *meshcore_device_prefs();
+        snprintf(pp.ble_address, sizeof(pp.ble_address), "11:22:33:44:55:66");
+        snprintf(pp.ble_name, sizeof(pp.ble_name), "MeshCore-a1b2");
+        pp.ble_type = 1;
+        meshcore_device_set_prefs(&pp);
+        bs.state = MESHCORE_BLE_READY;
+        snprintf(bs.peer_name, sizeof(bs.peer_name), "MeshCore-a1b2");
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "MeshCore-a1b2") == b.line &&
+              strstr(b.line, "connecté") != NULL && shown(b.forget));
+        click(m.link[0]); /* automatic with a companion paired: the panel stays */
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && shown(m.ble));
+        click(b.forget);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_FORGET &&
+              meshcore_device_prefs()->ble_address[0] == '\0');
+        meshcore_ble_publish(NULL);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && !shown(m.ble));
+        CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);
+    }
     const meshcore_radio_config_t *r = meshcore_model_radio(&model);
     CHECK(r != NULL);
     meshcore_radio_config_t was = *r;
@@ -2049,8 +2119,13 @@ static void test_setup(void)
           !lv_obj_has_state(w.links[MESHCORE_RADIO_LINK_AUTO], LV_STATE_CHECKED));
     CHECK(meshcore_setup_snapshot(&w) && w.note[0] != '\0'); /* the simulator: "On the Tab5: a MeshCore companion…" */
     CHECK(strstr(w.note, "compagnon MeshCore") != NULL);
+    /* 0.9.36: BLUETOOTH COMPANION shows the Bluetooth panel. */
+    CHECK(w.links[MESHCORE_RADIO_LINK_BLUETOOTH] != NULL && w.ble != NULL && !shown(w.ble));
+    CHECK(find_text(w.links[MESHCORE_RADIO_LINK_BLUETOOTH], "COMPAGNON BLUETOOTH") != NULL);
+    click(w.links[MESHCORE_RADIO_LINK_BLUETOOTH]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH && shown(w.ble));
     click(w.links[MESHCORE_RADIO_LINK_AUTO]);
-    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO && !shown(w.ble));
     (void)link_before;
     click(w.next);
     /* Name: the radio's, changed and sent. */

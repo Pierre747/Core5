@@ -1,6 +1,7 @@
 #include "meshcore_prefs.h"
 #include "meshcore_i18n.h"
 #include "meshcore_radio_link.h"
+#include "meshcore_ble_link.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -155,6 +156,21 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
     else
         memcpy(code, "en", 2);
     memcpy(p->language, code, sizeof(code));
+    /* 0.9.36: the Bluetooth companion, the same way (a bad address: none). */
+    char address[sizeof(p->ble_address)], name[sizeof(p->ble_name)];
+    uint8_t raw[6];
+    memset(address, 0, sizeof(address));
+    memset(name, 0, sizeof(name));
+    if (memchr(p->ble_address, '\0', sizeof(p->ble_address)) != NULL && meshcore_ble_address_parse(p->ble_address, raw)) {
+        memcpy(address, p->ble_address, strlen(p->ble_address));
+        if (memchr(p->ble_name, '\0', sizeof(p->ble_name)) != NULL)
+            for (size_t i = 0; p->ble_name[i] != '\0'; ++i) /* one line in prefs.txt */
+                name[i] = (unsigned char)p->ble_name[i] < 0x20 ? '?' : p->ble_name[i];
+    }
+    memcpy(p->ble_address, address, sizeof(address));
+    memcpy(p->ble_name, name, sizeof(name));
+    if (p->ble_type > 1 || p->ble_address[0] == '\0')
+        p->ble_type = 0;
     if (p->volume > 100)
         p->volume = 100;
     p->volume = (p->volume + 5) / 10 * 10;
@@ -219,13 +235,13 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
                      "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n"
-                     "radio_link=%s\ntext_large=%d\n",
+                     "radio_link=%s\ntext_large=%d\nble_address=%s\nble_type=%u\nble_name=%s\n",
                      theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
                      c.timezone_auto, c.setup_done, meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)c.radio_link),
-                     c.text_large);
+                     c.text_large, c.ble_address, c.ble_type, c.ble_name);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
@@ -321,6 +337,12 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->text_large = b;
                 else if (strcmp(k, "radio_link") == 0 && meshcore_radio_link_mode_parse(v, &link))
                     p->radio_link = (unsigned int)link;
+                else if (strcmp(k, "ble_address") == 0 && strlen(v) < sizeof(p->ble_address))
+                    snprintf(p->ble_address, sizeof(p->ble_address), "%s", v);
+                else if (strcmp(k, "ble_name") == 0)
+                    snprintf(p->ble_name, sizeof(p->ble_name), "%.31s", v);
+                else if (strcmp(k, "ble_type") == 0 && number(v, 1, &u))
+                    p->ble_type = u;
                 else if (strcmp(k, "setup_done") == 0 && flag(v, &b)) {
                     p->setup_done = b;
                     saw_setup = true;

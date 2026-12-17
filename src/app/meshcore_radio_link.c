@@ -4,7 +4,7 @@
 #include "meshcore_usb_serial.h"
 #include <string.h>
 
-static const char *const names[MESHCORE_RADIO_LINK_MODES] = {"auto", "grove", "usb"};
+static const char *const names[MESHCORE_RADIO_LINK_MODES] = {"auto", "grove", "usb", "bluetooth"};
 static meshcore_radio_link_status_t current;
 
 const char *meshcore_radio_link_mode_name(meshcore_radio_link_mode_t mode)
@@ -25,15 +25,19 @@ bool meshcore_radio_link_mode_parse(const char *text, meshcore_radio_link_mode_t
     return false;
 }
 
-meshcore_radio_port_t meshcore_radio_link_choose(meshcore_radio_link_mode_t mode, bool usb_present)
+meshcore_radio_port_t meshcore_radio_link_choose(meshcore_radio_link_mode_t mode, bool usb_present, bool ble_present)
 {
     switch (mode) {
     case MESHCORE_RADIO_LINK_GROVE:
         return MESHCORE_RADIO_PORT_GROVE;
     case MESHCORE_RADIO_LINK_USB:
         return usb_present ? MESHCORE_RADIO_PORT_USB : MESHCORE_RADIO_PORT_NONE;
+    case MESHCORE_RADIO_LINK_BLUETOOTH:
+        return ble_present ? MESHCORE_RADIO_PORT_BLE : MESHCORE_RADIO_PORT_NONE;
     default:
-        return usb_present ? MESHCORE_RADIO_PORT_USB : MESHCORE_RADIO_PORT_GROVE;
+        return usb_present ? MESHCORE_RADIO_PORT_USB
+               : ble_present ? MESHCORE_RADIO_PORT_BLE
+                             : MESHCORE_RADIO_PORT_GROVE;
     }
 }
 

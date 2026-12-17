@@ -334,17 +334,23 @@ bool meshcore_notify_show_update(lv_obj_t *notify, const char *version, bool bet
     return true;
 }
 
-void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb)
+void meshcore_notify_show_radio(lv_obj_t *notify, const char *usb, bool bluetooth)
 {
     notify_t *n = state(notify);
     if (n == NULL)
         return;
     lv_label_set_text(n->title, _("Two radios plugged in"));
     char text[320];
-    snprintf(text, sizeof(text),
-             _("The %s on the USB-A port is used; the radio on the Grove port stays on but is no longer followed. "
-               "Unplug it."),
-             usb != NULL && usb[0] != '\0' ? usb : _("USB radio"));
+    if (bluetooth) /* 0.9.36 */
+        snprintf(text, sizeof(text),
+                 _("The %s, by Bluetooth, is used; the radio on the Grove port stays on but is no longer followed. "
+                   "Unplug it."),
+                 usb != NULL && usb[0] != '\0' ? usb : _("Bluetooth radio"));
+    else
+        snprintf(text, sizeof(text),
+                 _("The %s on the USB-A port is used; the radio on the Grove port stays on but is no longer followed. "
+                   "Unplug it."),
+                 usb != NULL && usb[0] != '\0' ? usb : _("USB radio"));
     lv_label_set_text(n->text, text);
     n->contact = false;
     n->update = false;
