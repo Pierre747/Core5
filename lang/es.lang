@@ -506,6 +506,9 @@ msgstr "PEDIR ESTADO"
 msgid "AUGUST"
 msgstr "AGOSTO"
 
+msgid "AUTO"
+msgstr "AUTO"
+
 msgid "AUTOMATIC"
 msgstr "AUTOMÁTICO"
 
@@ -2215,6 +2218,12 @@ msgstr "CUOTA"
 
 msgid "Quota reached"
 msgstr "Cuota alcanzada"
+
+msgid "RADIO"
+msgstr "RADIO"
+
+msgid "RADIO · %s"
+msgstr "RADIO · %s"
 
 msgid "RAM"
 msgstr "RAM"

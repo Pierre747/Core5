@@ -35,6 +35,7 @@
 #include "ui/meshcore_wipe_sheet.h"
 #include "ui/meshcore_setup.h"
 #include "ui/meshcore_ble_panel.h"
+#include "ui/meshcore_radio_sheet.h"
 #include "app/meshcore_ble_link.h"
 #include "app/meshcore_radio_presets.h"
 #include <time.h>
@@ -1036,6 +1037,43 @@ static void test_mesh(void)
         CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_FORGET &&
               meshcore_device_prefs()->ble_address[0] == '\0');
         meshcore_ble_publish(NULL);
+        /* 0.9.40: the radio in one touch (the RADIO chip of the home page). */
+        {
+            char chip[48];
+            bool ready = true;
+            meshcore_radio_sheet_chip_text(NULL, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO") == 0 && !ready);
+            meshcore_radio_link_status_t ls = {.available = true, .mode = MESHCORE_RADIO_LINK_BLUETOOTH,
+                                               .port = MESHCORE_RADIO_PORT_BLE, .ready = true};
+            meshcore_radio_sheet_chip_text(&ls, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO · BLUETOOTH") == 0 && ready);
+            ls.mode = MESHCORE_RADIO_LINK_AUTO;
+            ls.port = MESHCORE_RADIO_PORT_USB;
+            meshcore_radio_sheet_chip_text(&ls, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO · AUTO · USB") == 0);
+            ls.ready = false;
+            meshcore_radio_sheet_chip_text(&ls, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO · AUTO") == 0 && !ready);
+            CHECK(meshcore_radio_sheet_current() == NULL && meshcore_radio_sheet_open(false) != NULL);
+            CHECK(meshcore_radio_sheet_open(false) == NULL); /* one at a time */
+            meshcore_radio_sheet_snapshot_t rs;
+            meshcore_ble_request_t sr;
+            while (meshcore_ble_take_request(&sr)) {
+            }
+            CHECK(meshcore_radio_sheet_snapshot(&rs) && !shown(rs.ble) && rs.line[0] != '\0' &&
+                  lv_obj_has_state(rs.modes[meshcore_device_prefs()->radio_link], LV_STATE_CHECKED));
+            click(rs.modes[MESHCORE_RADIO_LINK_BLUETOOTH]);
+            CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH &&
+                  meshcore_radio_sheet_snapshot(&rs) && shown(rs.ble) &&
+                  lv_obj_has_state(rs.modes[MESHCORE_RADIO_LINK_BLUETOOTH], LV_STATE_CHECKED));
+            CHECK(meshcore_ble_take_request(&sr) && sr.ask == MESHCORE_BLE_ASK_SCAN); /* nothing paired: the search */
+            click(rs.modes[MESHCORE_RADIO_LINK_AUTO]);
+            CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO && meshcore_radio_sheet_snapshot(&rs) &&
+                  !shown(rs.ble));
+            click(rs.close);
+            run_quiet(100);
+            CHECK(meshcore_radio_sheet_current() == NULL);
+        }
         meshcore_settings_update(settings);
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && !shown(m.ble));
         CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);

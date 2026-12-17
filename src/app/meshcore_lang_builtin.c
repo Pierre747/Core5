@@ -516,6 +516,9 @@ static const char *const fr_lines[] = {
     "msgid \"AUGUST\"",
     "msgstr \"AOÛT\"",
     "",
+    "msgid \"AUTO\"",
+    "msgstr \"AUTO\"",
+    "",
     "msgid \"AUTOMATIC\"",
     "msgstr \"AUTOMATIQUE\"",
     "",
@@ -2225,6 +2228,12 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"Quota reached\"",
     "msgstr \"Quota atteint\"",
+    "",
+    "msgid \"RADIO\"",
+    "msgstr \"RADIO\"",
+    "",
+    "msgid \"RADIO · %s\"",
+    "msgstr \"RADIO · %s\"",
     "",
     "msgid \"RAM\"",
     "msgstr \"mémoire vive\"",
@@ -4060,6 +4069,9 @@ static const char *const es_lines[] = {
     "msgid \"AUGUST\"",
     "msgstr \"AGOSTO\"",
     "",
+    "msgid \"AUTO\"",
+    "msgstr \"AUTO\"",
+    "",
     "msgid \"AUTOMATIC\"",
     "msgstr \"AUTOMÁTICO\"",
     "",
@@ -5770,6 +5782,12 @@ static const char *const es_lines[] = {
     "msgid \"Quota reached\"",
     "msgstr \"Cuota alcanzada\"",
     "",
+    "msgid \"RADIO\"",
+    "msgstr \"RADIO\"",
+    "",
+    "msgid \"RADIO · %s\"",
+    "msgstr \"RADIO · %s\"",
+    "",
     "msgid \"RAM\"",
     "msgstr \"RAM\"",
     "",
@@ -7100,8 +7118,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107842U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 106660U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107942U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 106760U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

@@ -506,6 +506,9 @@ msgstr "DEMANDER LE STATUT"
 msgid "AUGUST"
 msgstr "AOÛT"
 
+msgid "AUTO"
+msgstr "AUTO"
+
 msgid "AUTOMATIC"
 msgstr "AUTOMATIQUE"
 
@@ -2215,6 +2218,12 @@ msgstr "QUOTA"
 
 msgid "Quota reached"
 msgstr "Quota atteint"
+
+msgid "RADIO"
+msgstr "RADIO"
+
+msgid "RADIO · %s"
+msgstr "RADIO · %s"
 
 msgid "RAM"
 msgstr "mémoire vive"
