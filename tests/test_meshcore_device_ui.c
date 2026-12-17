@@ -891,6 +891,11 @@ static void test_mesh(void)
         meshcore_radio_link_publish(&st);
         meshcore_settings_update(settings);
         CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strcmp(m.link_status, "Connecté sur le port Grove : M5Stack Unit C6L.") == 0);
+        st.battery_mv = 3920; /* 0.9.40: the radio's battery after the line */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "Connecté sur le port Grove : M5Stack Unit C6L. Batterie de la radio : 3,92 V (environ 63 %).") == 0);
         meshcore_radio_link_publish(NULL);
     }
     click(m.link[0]);

@@ -81,6 +81,9 @@ static const char *const fr_lines[] = {
     "msgid \" A newer beta exists (%s): turn on “Offer beta versions too”.\"",
     "msgstr \" Une bêta plus récente existe (%s) : active « Proposer aussi les versions bêta ».\"",
     "",
+    "msgid \" Radio battery: %s.\"",
+    "msgstr \" Batterie de la radio : %s.\"",
+    "",
     "msgid \" Restart CORE5 to switch.\"",
     "msgstr \" Redémarre CORE5 pour changer.\"",
     "",
@@ -158,6 +161,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"%s %s: %s / %s tiles • %llu downloaded • %llu already there\"",
     "msgstr \"%s %s : %s / %s tuiles • %llu téléchargées • %llu déjà là\"",
+    "",
+    "msgid \"%s (about %d %%)\"",
+    "msgstr \"%s (environ %d %%)\"",
     "",
     "msgid \"%s (simulated test)\"",
     "msgstr \"%s (test simulé)\"",
@@ -3619,6 +3625,9 @@ static const char *const es_lines[] = {
     "msgid \" A newer beta exists (%s): turn on “Offer beta versions too”.\"",
     "msgstr \" Hay una beta más reciente (%s): activa «Ofrecer también las versiones beta».\"",
     "",
+    "msgid \" Radio battery: %s.\"",
+    "msgstr \" Batería de la radio: %s.\"",
+    "",
     "msgid \" Restart CORE5 to switch.\"",
     "msgstr \" Reinicia CORE5 para cambiar.\"",
     "",
@@ -3696,6 +3705,9 @@ static const char *const es_lines[] = {
     "",
     "msgid \"%s %s: %s / %s tiles • %llu downloaded • %llu already there\"",
     "msgstr \"%s %s: %s / %s teselas • %llu descargadas • %llu ya presentes\"",
+    "",
+    "msgid \"%s (about %d %%)\"",
+    "msgstr \"%s (aprox. %d %%)\"",
     "",
     "msgid \"%s (simulated test)\"",
     "msgstr \"%s (prueba simulada)\"",
@@ -7088,8 +7100,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107722U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 106542U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107842U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 106660U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

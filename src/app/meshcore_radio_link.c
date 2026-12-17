@@ -203,3 +203,34 @@ meshcore_ble_watch_event_t meshcore_ble_watch(meshcore_ble_watch_t *w, uint32_t 
     }
     return MESHCORE_BLE_WATCH_NONE;
 }
+
+int meshcore_radio_link_battery_percent(uint16_t mv)
+{
+    static const uint16_t volts[] = {3300, 3500, 3600, 3700, 3800, 3900, 4000, 4100, 4200};
+    static const uint8_t levels[] = {0, 5, 10, 25, 45, 60, 75, 90, 100};
+    if (mv < 3000 || mv > 4350)
+        return -1;
+    if (mv <= volts[0])
+        return 0;
+    for (size_t i = 1; i < sizeof(volts) / sizeof(volts[0]); ++i)
+        if (mv <= volts[i])
+            return levels[i - 1] + (int)((mv - volts[i - 1]) * (unsigned)(levels[i] - levels[i - 1]) /
+                                         (unsigned)(volts[i] - volts[i - 1]));
+    return 100;
+}
+
+void meshcore_radio_link_battery_text(uint16_t mv, char *out, size_t size)
+{
+    if (out == NULL || size == 0)
+        return;
+    out[0] = '\0';
+    if (mv == 0)
+        return;
+    int pct = meshcore_radio_link_battery_percent(mv);
+    char volts[16];
+    snprintf(volts, sizeof(volts), "%u%c%02u V", mv / 1000U, meshcore_i18n_decimal(), mv % 1000U / 10U);
+    if (pct >= 0)
+        snprintf(out, size, _("%s (about %d %%)"), volts, pct);
+    else
+        snprintf(out, size, "%s", volts);
+}

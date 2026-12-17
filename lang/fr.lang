@@ -71,6 +71,9 @@ msgstr " (pas encore dans les contacts de la radio)"
 msgid " A newer beta exists (%s): turn on “Offer beta versions too”."
 msgstr " Une bêta plus récente existe (%s) : active « Proposer aussi les versions bêta »."
 
+msgid " Radio battery: %s."
+msgstr " Batterie de la radio : %s."
+
 msgid " Restart CORE5 to switch."
 msgstr " Redémarre CORE5 pour changer."
 
@@ -148,6 +151,9 @@ msgstr "%s\nClé :\n%s"
 
 msgid "%s %s: %s / %s tiles • %llu downloaded • %llu already there"
 msgstr "%s %s : %s / %s tuiles • %llu téléchargées • %llu déjà là"
+
+msgid "%s (about %d %%)"
+msgstr "%s (environ %d %%)"
 
 msgid "%s (simulated test)"
 msgstr "%s (test simulé)"

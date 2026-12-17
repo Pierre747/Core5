@@ -170,6 +170,7 @@ static void choose_port(uint32_t now)
     if (ready) {
         const meshcore_companion_info_t *info = meshcore_companion_info(&companion);
         snprintf(st.device, sizeof(st.device), "%s", info->manufacturer[0] ? info->manufacturer : "MeshCore");
+        st.battery_mv = info->has_battery ? info->battery_mv : 0; /* 0.9.40 */
         if (!port_ready_logged)
             ESP_LOGI(TAG, "radio ready on the %s: %s%s%s", port_name(port), st.device,
                      port == MESHCORE_RADIO_PORT_USB ? ", USB " : port == MESHCORE_RADIO_PORT_BLE ? ", " : "",

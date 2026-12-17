@@ -538,6 +538,20 @@ static void test_radio_link(void)
         l.available = false; /* the simulator */
         CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_NONE);
     }
+    /* 0.9.40: the radio's battery. */
+    CHECK(meshcore_radio_link_battery_percent(0) == -1 && meshcore_radio_link_battery_percent(4800) == -1);
+    CHECK(meshcore_radio_link_battery_percent(3200) == 0 && meshcore_radio_link_battery_percent(4200) == 100);
+    CHECK(meshcore_radio_link_battery_percent(3900) == 60 && meshcore_radio_link_battery_percent(3950) == 67);
+    CHECK(meshcore_radio_link_battery_percent(4300) == 100);
+    {
+        char b[48];
+        meshcore_radio_link_battery_text(0, b, sizeof(b));
+        CHECK(b[0] == '\0');
+        meshcore_radio_link_battery_text(3920, b, sizeof(b));
+        CHECK(strstr(b, "3") == b && strstr(b, "92 V") != NULL && strstr(b, "63 %") != NULL);
+        meshcore_radio_link_battery_text(4710, b, sizeof(b));
+        CHECK(strstr(b, "71 V") != NULL && strchr(b, '%') == NULL);
+    }
     /* 0.9.40: the banners "lost" and "back". */
     {
         meshcore_ble_watch_t w = {0};

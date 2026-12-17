@@ -176,8 +176,10 @@ static void direct_message(const uint8_t *key, const char *text)
 
 static void handle(const uint8_t *f, size_t n)
 {
-    memcpy(radio.last_cmd, f, n);
-    radio.last_len = n;
+    if (f[0] != 20 && f[0] != 5) { /* 0.9.40: the battery question and the keepalive are no "last command" */
+        memcpy(radio.last_cmd, f, n);
+        radio.last_len = n;
+    }
     if (f[0] < 80)
         ++radio.commands[f[0]];
     if (radio.silent || (radio.deaf_after_ready && radio.ready_seen))
@@ -323,6 +325,19 @@ static void handle(const uint8_t *f, size_t n)
         err(2);
         return;
     }
+    case 20: /* GET_BATT_AND_STORAGE (0.9.40) */
+        if (radio.old_firmware) {
+            err(1);
+            return;
+        }
+        o[i++] = 12;
+        o[i++] = 3920 & 0xFF, o[i++] = 3920 >> 8; /* 3.92 V */
+        put32(o + i, 120);
+        i += 4;
+        put32(o + i, 1024);
+        i += 4;
+        reply(o, i);
+        return;
     case 56: /* GET_STATS */
         if (radio.old_firmware || n < 2 || f[1] != 1) {
             err(1);
@@ -809,6 +824,27 @@ static void test_no_radio(void)
     CHECK(meshcore_model_link(&model) == MESHCORE_LINK_CONNECTED);
 }
 
+/* 0.9.40: the companion's battery, 2 s after the start-up, then each minute. */
+static void test_battery(void)
+{
+    setup_radio();
+    start(0);
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+    CHECK(!meshcore_companion_info(&comp)->has_battery);
+    run(MESHCORE_COMPANION_BATTERY_FIRST_MS + 500, 0);
+    CHECK(meshcore_companion_info(&comp)->has_battery && meshcore_companion_info(&comp)->battery_mv == 3920);
+    CHECK(logged("radio battery 3920 mV") && radio.commands[20] == 1);
+    run(MESHCORE_COMPANION_BATTERY_MS, 0);
+    CHECK(radio.commands[20] == 2 && meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+    /* An old firmware: refused, not asked again for an hour; the link stays. */
+    setup_radio();
+    radio.old_firmware = true;
+    start(0);
+    run(MESHCORE_COMPANION_BATTERY_FIRST_MS + MESHCORE_COMPANION_BATTERY_MS + 500, 0);
+    CHECK(radio.commands[20] == 1 && !meshcore_companion_info(&comp)->has_battery);
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+}
+
 static void test_lost_after_ready(void)
 {
     setup_radio();
@@ -816,7 +852,8 @@ static void test_lost_after_ready(void)
     start(0);
     CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
     CHECK(meshcore_model_radio(&model) != NULL);
-    run(MESHCORE_COMPANION_KEEPALIVE_MS + MESHCORE_COMPANION_REPLY_MS + 100, 0);
+    /* 0.9.40: the first question after the start-up is the battery's (2 s). */
+    run(MESHCORE_COMPANION_BATTERY_FIRST_MS + MESHCORE_COMPANION_REPLY_MS + 100, 0);
     CHECK(meshcore_model_link(&model) == MESHCORE_LINK_DISCONNECTED);
     CHECK(logged("radio module lost"));
     CHECK(meshcore_model_radio(&model) == NULL);       /* no stale settings */
@@ -1164,6 +1201,7 @@ int main(void)
     test_trace();
     test_stage2();
     test_no_radio();
+    test_battery();
     test_lost_after_ready();
     test_garbage();
     puts("meshcore_companion: ok");

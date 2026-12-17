@@ -31,6 +31,8 @@
 #define MESHCORE_COMPANION_REPLY_MS 2000U   /* a command without answer is lost */
 #define MESHCORE_COMPANION_RETRY_MS 3000U   /* between two start-up attempts */
 #define MESHCORE_COMPANION_KEEPALIVE_MS 5000U  /* unplugged C6L noticed within 7 s */
+#define MESHCORE_COMPANION_BATTERY_FIRST_MS 2000U /* 0.9.40: after the start-up */
+#define MESHCORE_COMPANION_BATTERY_MS 60000U      /* then once a minute */
 #define MESHCORE_COMPANION_DISCOVERY_MS 8000U /* repeaters answer after a random delay */
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
 #define MESHCORE_COMPANION_MAX_KEYS 512U    /* full keys kept for removals (0.9.14: a contact each) */
@@ -64,6 +66,8 @@ typedef struct {
     unsigned int channels;          /* configured (named) channels */
     unsigned int messages;          /* waiting messages read at start-up */
     bool clock_set;                 /* SET_DEVICE_TIME accepted */
+    bool has_battery;               /* 0.9.40: CMD_GET_BATT_AND_STORAGE answered with a voltage */
+    uint16_t battery_mv;
 } meshcore_companion_info_t;
 
 typedef struct {
@@ -85,6 +89,7 @@ typedef struct {
     uint32_t pending_ms;
     uint32_t retry_ms;
     uint32_t keepalive_ms;
+    uint32_t battery_ms;            /* 0.9.40: next battery question */
     unsigned int answered;          /* frames received since the last start */
     unsigned int silent_starts;     /* start-ups that got no answer at all */
     /* Clocks: the radio's (epoch seconds at a host time) and the host's. */

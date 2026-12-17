@@ -73,6 +73,7 @@ typedef struct {
     meshcore_radio_link_mode_t mode;    /* 0.9.35: the user's choice (auto, Grove, USB) */
     char usb_ids[16]; /* "10c4:ea60" of the device the problem is about */
     char device[MESHCORE_RADIO_LINK_DEVICE_SIZE]; /* what answered, e.g. "Heltec T096" */
+    uint16_t battery_mv; /* 0.9.40: the radio's battery as it tells, 0 unknown */
 } meshcore_radio_link_status_t;
 
 /* "auto", "grove", "usb", "bluetooth" (prefs.txt). */
@@ -115,6 +116,12 @@ bool meshcore_grove_watch_present(const meshcore_grove_watch_t *w, uint32_t now)
 
 /* Set by the firmware, read by the Options. */
 void meshcore_radio_link_publish(const meshcore_radio_link_status_t *status);
+
+/* 0.9.40: a Li-ion battery level from its voltage (rest curve, rough):
+ * 0..100, or -1 when the voltage is no battery's (USB power, none). */
+int meshcore_radio_link_battery_percent(uint16_t mv);
+/* "3.92 V (about 75 %)", or "4.71 V" without a level; "" when unknown. */
+void meshcore_radio_link_battery_text(uint16_t mv, char *out, size_t size);
 
 /* 0.9.40: the Bluetooth icon of the top bar: none when Bluetooth is not
  * used (another mode, or automatic with no companion paired), READY when

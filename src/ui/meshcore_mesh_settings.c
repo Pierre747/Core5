@@ -446,6 +446,8 @@ static void link_clicked(lv_event_t *e)
     }
 }
 
+static void battery_line(char *line, size_t size);
+
 static void link_line(char *line, size_t size)
 {
     const meshcore_radio_link_status_t *st = meshcore_radio_link_status();
@@ -493,8 +495,21 @@ static void link_line(char *line, size_t size)
 
 void meshcore_mesh_settings_link_text(char *line, size_t size)
 {
-    if (line != NULL && size > 0)
+    if (line != NULL && size > 0) {
         link_line(line, size);
+        battery_line(line, size);
+    }
+}
+
+/* 0.9.40: the radio's battery, after the connection line. */
+static void battery_line(char *line, size_t size)
+{
+    const meshcore_radio_link_status_t *st = meshcore_radio_link_status();
+    char level[48];
+    meshcore_radio_link_battery_text(st->available && st->ready ? st->battery_mv : 0, level, sizeof(level));
+    size_t used = strlen(line);
+    if (level[0] != '\0' && used + 2 < size)
+        snprintf(line + used, size - used, _(" Radio battery: %s."), level);
 }
 
 static void holder_deleted(lv_event_t *e)
@@ -608,6 +623,7 @@ void meshcore_mesh_settings_update(lv_obj_t *mesh)
     for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
         lv_obj_set_state(s->link[i], LV_STATE_CHECKED, i == link);
     link_line(line, sizeof(line));
+    battery_line(line, sizeof(line));
     meshcore_form_set(s->link_status, line);
     /* 0.9.36: the Bluetooth panel in BLUETOOTH, and in automatic once a
      * companion is paired (to see it, forget it). */
