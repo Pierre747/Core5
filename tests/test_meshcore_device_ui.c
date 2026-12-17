@@ -2202,6 +2202,23 @@ static void test_setup(void)
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH && shown(w.ble));
     /* 0.9.37: and the search is asked at once. */
     CHECK(meshcore_ble_take_request(&setup_rq) && setup_rq.ask == MESHCORE_BLE_ASK_SCAN);
+    /* 0.9.38: the PIN keypad stays open in the assistant (top layer) while
+     * time passes, and CANCEL closes it. */
+    {
+        meshcore_ble_status_t sb = {.available = true, .state = MESHCORE_BLE_IDLE, .found_count = 1};
+        snprintf(sb.found[0].name, sizeof(sb.found[0].name), "MeshCore-C6L");
+        snprintf(sb.found[0].address, sizeof(sb.found[0].address), "E8:F6:0A:F3:66:76");
+        meshcore_ble_publish(&sb);
+        meshcore_ble_panel_update(w.ble);
+        meshcore_ble_panel_snapshot_t sp;
+        CHECK(meshcore_ble_panel_snapshot(w.ble, &sp) && sp.found[0] != NULL);
+        click(sp.found[0]);
+        run_quiet(1200);
+        CHECK(meshcore_ble_panel_snapshot(w.ble, &sp) && sp.pin_shown && shown(sp.pad) && shown(sp.cancel));
+        click(sp.cancel);
+        CHECK(meshcore_ble_panel_snapshot(w.ble, &sp) && !sp.pin_shown && !meshcore_ble_take_request(&setup_rq));
+        meshcore_ble_publish(NULL);
+    }
     click(w.links[MESHCORE_RADIO_LINK_AUTO]);
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO && !shown(w.ble));
     (void)link_before;

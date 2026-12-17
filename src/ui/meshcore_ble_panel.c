@@ -118,10 +118,12 @@ static void cancel_clicked(lv_event_t *e)
     meshcore_ble_panel_update(p->root);
 }
 
-/* Shown on the active screen (no hidden parent): else the panel was left. */
+/* Shown on the active screen or above it (the assistant sits on the top
+ * layer), with no hidden parent: else the panel was left. */
 static bool on_screen(lv_obj_t *obj)
 {
-    if (lv_obj_get_screen(obj) != lv_screen_active())
+    lv_obj_t *screen = lv_obj_get_screen(obj);
+    if (screen != lv_screen_active() && screen != lv_layer_top() && screen != lv_layer_sys())
         return false;
     for (lv_obj_t *o = obj; o != NULL; o = lv_obj_get_parent(o))
         if (lv_obj_is_hidden(o))
@@ -256,9 +258,10 @@ lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact)
               (p->others_title = meshcore_form_text(p->root, _("Other devices nearby (touch one to try it):"), false,
                                                     0x9C8CB8, true, c)) != NULL &&
               (p->others_list = meshcore_form_row(p->root, c)) != NULL &&
-              (p->pad = meshcore_pinpad_create(p->root, c, pin_entered, p)) != NULL &&
+              /* 0.9.38: CANCEL above the keypad, in view without scrolling */
               (p->cancel_row = meshcore_form_row(p->root, c)) != NULL &&
               (p->cancel = meshcore_form_button(p->cancel_row, _("CANCEL"), false, c, cancel_clicked, p)) != NULL &&
+              (p->pad = meshcore_pinpad_create(p->root, c, pin_entered, p)) != NULL &&
               (p->timer = lv_timer_create(tick, REFRESH_MS, p->root)) != NULL;
     if (!ok) {
         lv_obj_delete(p->root); /* frees p */
