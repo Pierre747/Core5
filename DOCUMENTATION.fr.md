@@ -102,8 +102,11 @@ seule association marche pour tous.
    un téléphone en même temps : un compagnon ne parle qu'à une application.
 2. Options › **Radio LoRa** › **Module radio** › Connexion : **BLUETOOTH**
    (ou, au premier démarrage, l'étape **Ta radio MeshCore** de l'assistant).
-3. **RECHERCHER** (8 s) : les compagnons trouvés s'affichent avec leur
-   signal. Touche le tien.
+3. La recherche (8 s) démarre toute seule dès que BLUETOOTH est choisi
+   (depuis la 0.9.37) ; **RECHERCHER** la relance. Les compagnons trouvés
+   s'affichent avec leur signal : touche le tien. Si le tien n'y est pas
+   mais figure dans **Autres appareils à proximité**, touche-le aussi :
+   CORE5 vérifie à la connexion que c'est bien un compagnon MeshCore.
 4. Tape son **PIN** : **123456** par défaut sur les cartes sans écran, ou
    celui affiché sur son écran. La Tab5 s'associe, puis s'y reconnecte
    seule à chaque démarrage, sans redemander le PIN.
@@ -112,8 +115,11 @@ seule association marche pour tous.
 associé passe après l'USB et avant le port Grove.
 
 Le Bluetooth de la Tab5 est celui de son ESP32-C6 (le module Wi-Fi) : il
-démarre quelques secondes après l'allumage, et seulement si on s'en sert.
-Le journal série dit ce qui se passe : `ble-radio: …`.
+démarre en une seconde environ une fois le Wi-Fi prêt, et seulement si on
+s'en sert. Une recherche demandée pendant qu'il démarre part dès qu'il est
+prêt. **Aucun compagnon trouvé ?** Le plus souvent, un téléphone y est
+encore connecté : un compagnon connecté ne se montre plus. Le journal série
+dit ce qui se passe et liste chaque appareil vu : `ble-radio: …`.
 
 ### Ou : préparer le Unit C6L
 

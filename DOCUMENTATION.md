@@ -97,8 +97,11 @@ pairing works for all.
    connected to a phone at the same time: a companion talks to one app only.
 2. Options › **LoRa radio** › **Radio module** › Connection: **BLUETOOTH**
    (or, at the first start, the assistant's step **Your MeshCore radio**).
-3. **SEARCH** (8 s): the companions found show with their signal. Touch
-   yours.
+3. The search (8 s) starts by itself as soon as BLUETOOTH is chosen
+   (since 0.9.37); **SEARCH** runs it again. The companions found show with
+   their signal: touch yours. If yours is missing but listed under **Other
+   devices nearby**, touch it too: CORE5 checks on connecting that it is a
+   MeshCore companion.
 4. Type its **PIN**: **123456** by default on boards without a screen, or
    the one shown on its screen. The Tab5 pairs, then reconnects by itself at
    every start, without asking the PIN again.
@@ -106,9 +109,11 @@ pairing works for all.
 **FORGET** removes the pairing. In **AUTOMATIC**, a paired companion comes
 after USB and before the Grove port.
 
-The Tab5's Bluetooth is its ESP32-C6's (the Wi-Fi module): it starts a few
-seconds after power-on, and only when used. The serial log says what
-happens: `ble-radio: …`.
+The Tab5's Bluetooth is its ESP32-C6's (the Wi-Fi module): it starts in
+about a second once Wi-Fi is up, and only when used. A search asked while
+it starts runs as soon as it is ready. **No companion found?** Most often a
+phone is still connected to it: a connected companion stops showing. The
+serial log says what happens and lists every device seen: `ble-radio: …`.
 
 ### Or: prepare the Unit C6L
 

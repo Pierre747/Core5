@@ -11,6 +11,36 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.37 — 17/12/2026
+
+### Majeur
+- **Le Bluetooth prêt en une seconde au lieu d'environ 100.** Le
+  firmware ESP-Hosted 1.4.1 de l'ESP32-C6 de la Tab5 allume son Bluetooth
+  tout seul et ne connaît pas la demande « BT init » : la 0.9.36 la posait
+  quand même, attendait 5 s par essai et réessayait 20 fois. Elle n'est plus
+  posée qu'à un firmware C6 2.x ou plus récent, une seule fois. Dans les
+  essais de la 0.9.36, le Bluetooth n'avait donc jamais fini de démarrer :
+  aucune recherche n'avait pu partir.
+- **La recherche démarre dès qu'on choisit BLUETOOTH**, dans les Options
+  comme dans l'assistant, si aucun compagnon n'est associé. **RECHERCHER**
+  reste touchable pendant le démarrage : « Le Bluetooth de la Tab5
+  démarre… la recherche commence dès qu'il est prêt ».
+- **Autres appareils à proximité** : les appareils nommés qui ne
+  s'annoncent pas comme compagnon MeshCore sont listés et touchables ; la
+  connexion vérifie le service.
+- Rien trouvé : la phrase dit de vérifier le firmware Bluetooth et qu'aucun
+  téléphone n'est connecté au compagnon (il se cache alors).
+
+### Mineur
+- Plus d'alerte « port USB-A » en mode BLUETOOTH ou GROVE : un Unit C6L
+  alimenté par l'USB-A n'est pas un problème.
+- Journal : chaque appareil vu pendant une recherche (nom, adresse, signal,
+  service annoncé ou non), le bilan (compagnons, autres appareils, appareils
+  sans nom), le temps de démarrage du Bluetooth, et un avertissement si
+  l'ESP32-C6 ne répond pas en Bluetooth après 10 s (dit aussi dans le
+  panneau).
+- 1168 textes (FR, ES).
+
 ## 0.9.36 — 17/12/2026
 
 ### Majeur

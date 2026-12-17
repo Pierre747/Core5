@@ -11,6 +11,34 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.37 — 2026-12-17
+
+### Major
+- **Bluetooth ready in a second instead of about 100.** The ESP-Hosted
+  1.4.1 firmware of the Tab5's ESP32-C6 turns its Bluetooth on by itself
+  and knows no "BT init" request: 0.9.36 asked anyway, waited 5 s per try
+  and tried 20 times. It is now asked only of a C6 firmware 2.x or newer,
+  once. In the 0.9.36 trials Bluetooth never finished starting, so no
+  search could run.
+- **The search starts as soon as BLUETOOTH is chosen**, in the Options and
+  in the assistant, when no companion is paired. **SEARCH** stays touchable
+  while Bluetooth starts: "Bluetooth starts on the Tab5… the search begins
+  as soon as it is ready".
+- **Other devices nearby**: named devices that do not advertise as a
+  MeshCore companion are listed and touchable; connecting checks the
+  service.
+- Nothing found: the line says to check the Bluetooth firmware and that no
+  phone is connected to the companion (it hides then).
+
+### Minor
+- No more "USB-A port" warning in the BLUETOOTH or GROVE mode: a Unit C6L
+  powered by the USB-A port is no problem.
+- Log: every device seen during a search (name, address, signal, service
+  advertised or not), the summary (companions, other devices, unnamed
+  devices), the Bluetooth start time, and a warning when the ESP32-C6 does
+  not answer over Bluetooth after 10 s (shown in the panel too).
+- 1168 texts (FR, ES).
+
 ## 0.9.36 — 2026-12-17
 
 ### Major
