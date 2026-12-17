@@ -109,7 +109,8 @@ seule association marche pour tous.
    CORE5 vérifie à la connexion que c'est bien un compagnon MeshCore.
 4. Tape son **PIN** : **123456** par défaut sur les cartes sans écran, ou
    celui affiché sur son écran. La Tab5 s'associe, puis s'y reconnecte
-   seule à chaque démarrage, sans redemander le PIN.
+   seule à chaque démarrage, sans redemander le PIN. **ANNULER** (sous le
+   pavé, et pendant l'appairage) arrête tout ; quitter la page aussi.
 
 **OUBLIER** retire l'association. En **AUTOMATIQUE**, un compagnon
 associé passe après l'USB et avant le port Grove.

@@ -22,6 +22,9 @@ typedef struct {
     meshcore_ble_found_t others[MESHCORE_BLE_OTHERS_MAX];
     size_t others_count;
     bool waiting; /* a search asked while Bluetooth starts: it begins once ready */
+    /* 0.9.38: CANCEL, and a pairing started here (stopped if the panel is left) */
+    lv_obj_t *cancel_row, *cancel;
+    bool connecting, seen_busy, cancelled;
     meshcore_ble_found_t chosen; /* waiting for its PIN */
     bool choosing;
     lv_timer_t *timer;
@@ -64,6 +67,8 @@ static void compose(panel_t *p, char *out, size_t size)
                      ? _("Bluetooth starts with the ESP32-C6 of the Tab5 (a few seconds after the start).")
                      : _("Bluetooth: on the Tab5, through its ESP32-C6. Flash your companion with the companion firmware "
                          "for Bluetooth, then SEARCH."));
+    } else if (p->cancelled && st->state == MESHCORE_BLE_IDLE) {
+        snprintf(out, size, "%s", _("Pairing cancelled. SEARCH, then touch your companion."));
     } else if (p->choosing) {
         snprintf(out, size, _("PIN of %s: 123456 by default, or the one shown on its screen."), p->chosen.name);
     } else if (st->state == MESHCORE_BLE_SCANNING) {
@@ -91,9 +96,43 @@ static void compose(panel_t *p, char *out, size_t size)
     }
 }
 
+/* 0.9.38: the PIN keypad closes, and what was started here stops. */
+static void cancel_now(panel_t *p, bool tell)
+{
+    bool was = p->choosing || p->connecting;
+    if (p->choosing) {
+        p->choosing = false;
+        meshcore_pinpad_clear(p->pad);
+    }
+    if (p->connecting || meshcore_ble_status()->state == MESHCORE_BLE_CONNECTING ||
+        meshcore_ble_status()->state == MESHCORE_BLE_PAIRING)
+        meshcore_ble_request_cancel();
+    p->connecting = p->seen_busy = false;
+    p->cancelled = tell && was;
+}
+
+static void cancel_clicked(lv_event_t *e)
+{
+    panel_t *p = lv_event_get_user_data(e);
+    cancel_now(p, true);
+    meshcore_ble_panel_update(p->root);
+}
+
+/* Shown on the active screen (no hidden parent): else the panel was left. */
+static bool on_screen(lv_obj_t *obj)
+{
+    if (lv_obj_get_screen(obj) != lv_screen_active())
+        return false;
+    for (lv_obj_t *o = obj; o != NULL; o = lv_obj_get_parent(o))
+        if (lv_obj_is_hidden(o))
+            return false;
+    return true;
+}
+
 static void search(panel_t *p)
 {
     p->choosing = false;
+    p->cancelled = false;
     p->waiting = !meshcore_ble_status()->available;
     meshcore_ble_request_scan();
     meshcore_ble_panel_update(p->root);
@@ -136,6 +175,7 @@ static void found_clicked(lv_event_t *e)
         if (i < p->shown_count ? t == p->found[i] : t == p->other[i - p->shown_count]) {
             p->chosen = i < p->shown_count ? p->shown[i] : p->others[i - p->shown_count];
             p->choosing = true;
+            p->cancelled = false;
             meshcore_pinpad_clear(p->pad);
             meshcore_pinpad_set_title(p->pad, _("PIN OF THE COMPANION"));
             meshcore_pinpad_set_message(p->pad, "", false);
@@ -155,10 +195,21 @@ static void pin_entered(lv_obj_t *pad, const char *pin, void *user_data)
         return;
     meshcore_ble_request_connect(&p->chosen, (uint32_t)strtoul(pin, NULL, 10));
     p->choosing = false;
+    p->connecting = true; /* until ready or failed; CANCEL or leaving stops it */
+    p->seen_busy = false;
     meshcore_ble_panel_update(p->root);
 }
 
-static void tick(lv_timer_t *t) { meshcore_ble_panel_update(lv_timer_get_user_data(t)); }
+static void tick(lv_timer_t *t)
+{
+    lv_obj_t *root = lv_timer_get_user_data(t);
+    panel_t *p = state(root);
+    /* 0.9.38: Options or the assistant left, another page, another mode:
+     * the PIN and a pairing started here are cancelled by themselves. */
+    if (p != NULL && (p->choosing || p->connecting) && !on_screen(root))
+        cancel_now(p, false);
+    meshcore_ble_panel_update(root);
+}
 
 static void deleted(lv_event_t *e)
 {
@@ -170,6 +221,8 @@ static void deleted(lv_event_t *e)
         return;
     if (p->timer != NULL)
         lv_timer_delete(p->timer);
+    if (p->connecting) /* 0.9.38: the page closed during a pairing */
+        meshcore_ble_request_cancel();
     lv_obj_set_user_data(obj, NULL);
     memset(&p->chosen, 0, sizeof(p->chosen));
     lv_free(p);
@@ -204,6 +257,8 @@ lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact)
                                                     0x9C8CB8, true, c)) != NULL &&
               (p->others_list = meshcore_form_row(p->root, c)) != NULL &&
               (p->pad = meshcore_pinpad_create(p->root, c, pin_entered, p)) != NULL &&
+              (p->cancel_row = meshcore_form_row(p->root, c)) != NULL &&
+              (p->cancel = meshcore_form_button(p->cancel_row, _("CANCEL"), false, c, cancel_clicked, p)) != NULL &&
               (p->timer = lv_timer_create(tick, REFRESH_MS, p->root)) != NULL;
     if (!ok) {
         lv_obj_delete(p->root); /* frees p */
@@ -274,6 +329,16 @@ void meshcore_ble_panel_update(lv_obj_t *panel)
     lv_obj_set_hidden(p->others_title, p->others_count == 0 || p->choosing);
     lv_obj_set_hidden(p->others_list, p->others_count == 0 || p->choosing);
     lv_obj_set_hidden(p->pad, !p->choosing);
+    /* 0.9.38: a pairing started here is over (ready, refused, out of reach). */
+    if (p->connecting) {
+        if (busy)
+            p->seen_busy = true;
+        else if (st->state == MESHCORE_BLE_READY || (p->seen_busy && st->state == MESHCORE_BLE_IDLE) ||
+                 st->fail != MESHCORE_BLE_FAIL_NONE)
+            p->connecting = p->seen_busy = false;
+    }
+    lv_obj_set_hidden(p->cancel_row, !(p->choosing || st->state == MESHCORE_BLE_CONNECTING ||
+                                       st->state == MESHCORE_BLE_PAIRING || (p->connecting && !p->seen_busy)));
     lv_obj_set_hidden(p->buttons, p->choosing);
     char text[sizeof(p->text)];
     compose(p, text, sizeof(text));
@@ -295,6 +360,8 @@ bool meshcore_ble_panel_snapshot(lv_obj_t *panel, meshcore_ble_panel_snapshot_t 
     for (size_t i = 0; i < p->others_count; ++i)
         out->others[i] = p->other[i];
     out->waiting = p->waiting;
+    out->cancel = p->cancel;
+    out->connecting = p->connecting;
     snprintf(out->line, sizeof(out->line), "%s", p->text);
     out->pin_shown = p->choosing;
     return true;

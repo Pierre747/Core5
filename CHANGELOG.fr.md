@@ -26,6 +26,10 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
 - **PIN Bluetooth : six pastilles** au lieu de quatre sur le pavé, et OK
   demande les six chiffres (« 6 chiffres »). Le code de verrouillage de la
   Tab5 garde ses 4 à 6 chiffres.
+- **ANNULER l'appairage.** Un bouton ANNULER sous le pavé du PIN et pendant
+  la connexion ou l'appairage : le pavé se ferme et l'opération Bluetooth
+  s'arrête (« Appairage annulé »). Quitter la page, changer de page ou de
+  mode annule tout seul.
 
 ## 0.9.37 — 17/12/2026
 

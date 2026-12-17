@@ -25,6 +25,10 @@ detailed technical notes (in French) are in
 - **Bluetooth PIN: six dots** instead of four on the keypad, and OK asks
   for all six digits ("6 digits"). The Tab5 lock code keeps its 4 to 6
   digits.
+- **CANCEL the pairing.** A CANCEL button under the PIN keypad and during
+  the connection or the pairing: the keypad closes and the Bluetooth
+  operation stops ("Pairing cancelled"). Leaving the page, or choosing
+  another page or mode, cancels by itself.
 
 ## 0.9.37 — 2026-12-17
 

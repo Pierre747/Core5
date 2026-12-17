@@ -950,6 +950,19 @@ static void test_mesh(void)
         click(meshcore_pinpad_key(b.pad, '>'));
         CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_CONNECT &&
               strcmp(rq.device.address, "01:02:03:04:05:06") == 0);
+        /* 0.9.38: CANCEL during the connection or the pairing stops it. */
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.connecting && shown(b.cancel));
+        bs.state = MESHCORE_BLE_PAIRING;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.connecting && shown(b.cancel));
+        click(b.cancel);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_CANCEL);
+        bs.state = MESHCORE_BLE_IDLE;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.connecting && !shown(b.cancel) &&
+              strstr(b.line, "Appairage annulé") != NULL);
         bs.others_count = 0;
         bs.state = MESHCORE_BLE_SCANNING;
         bs.found_count = 2;
@@ -977,7 +990,23 @@ static void test_mesh(void)
         click(meshcore_pinpad_key(b.pad, '>'));
         CHECK(!meshcore_ble_take_request(&rq) && strcmp(meshcore_pinpad_message(b.pad), "6 chiffres") == 0 &&
               meshcore_pinpad_length(b.pad) == 4 && meshcore_pinpad_rings(b.pad) == 6);
-        meshcore_pinpad_clear(b.pad);
+        /* 0.9.38: CANCEL closes the keypad (nothing sent: no connection yet). */
+        CHECK(shown(b.cancel));
+        click(b.cancel);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.pin_shown && !shown(b.pad) && !shown(b.cancel) &&
+              !meshcore_ble_take_request(&rq) && strstr(b.line, "Appairage annulé") != NULL);
+        /* Another mode chosen while the PIN is asked: cancelled by itself. */
+        click(b.found[0]);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown);
+        click(m.link[0]);
+        run_quiet(600);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.pin_shown && !shown(m.ble));
+        click(m.link[3]);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN); /* the search with the mode */
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.found[0] != NULL);
+        click(b.found[0]);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown && meshcore_pinpad_length(b.pad) == 0);
         for (const char *d = "123456"; *d != '\0'; ++d)
             click(meshcore_pinpad_key(b.pad, *d));
         click(meshcore_pinpad_key(b.pad, '>'));

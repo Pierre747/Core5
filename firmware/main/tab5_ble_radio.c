@@ -54,6 +54,7 @@ static bool rx_no_rsp;
 static uint32_t pin = MESHCORE_BLE_DEFAULT_PIN;
 static bool secured, security_asked, subscribing;
 static bool notify_on; /* 0.9.37: the notifications are on (subscription done) */
+static bool by_us;     /* 0.9.38: the link was dropped or stopped here: no failure to tell */
 static uint8_t last_frame[MESHCORE_BLE_FRAME_MAX]; /* the frame being written, for a retry once paired */
 static uint16_t last_len;
 static meshcore_ble_found_t target;
@@ -205,10 +206,33 @@ static void drop_locked(meshcore_ble_fail_t fail)
 {
     if (conn != BLE_HS_CONN_HANDLE_NONE)
         ble_gap_terminate(conn, BLE_ERR_REM_USER_CONN_TERM);
+    if (conn != BLE_HS_CONN_HANDLE_NONE)
+        by_us = true;
     conn = BLE_HS_CONN_HANDLE_NONE;
     st.state = MESHCORE_BLE_IDLE;
     st.fail = fail;
     atomic_store(&present, false);
+}
+
+/* 0.9.38: CANCEL in the panel, or the panel left: the search, the
+ * connection or the pairing under way stops; a companion ready stays. */
+static void cancel_locked(void)
+{
+    if (st.state == MESHCORE_BLE_SCANNING) {
+        ble_gap_disc_cancel();
+        st.state = MESHCORE_BLE_IDLE;
+    } else if (st.state == MESHCORE_BLE_CONNECTING && conn == BLE_HS_CONN_HANDLE_NONE) {
+        ble_gap_conn_cancel();
+        by_us = true; /* a connection made meanwhile is closed when it comes */
+        st.state = MESHCORE_BLE_IDLE;
+    } else if (conn != BLE_HS_CONN_HANDLE_NONE && st.state != MESHCORE_BLE_READY) {
+        drop_locked(MESHCORE_BLE_FAIL_NONE);
+    } else {
+        return;
+    }
+    st.fail = MESHCORE_BLE_FAIL_NONE;
+    target_new = false;
+    ESP_LOGI(TAG, "cancelled from the Options");
 }
 
 static void ready_locked(void)
@@ -414,7 +438,7 @@ static void connect_locked(const meshcore_ble_found_t *d, uint32_t with_pin, boo
     target = *d;
     target_new = from_options;
     pin = with_pin;
-    secured = security_asked = notify_on = false;
+    secured = security_asked = notify_on = by_us = false;
     last_len = 0;
     snprintf(st.peer_name, sizeof(st.peer_name), "%s", d->name);
     snprintf(st.peer_address, sizeof(st.peer_address), "%s", d->address);
@@ -448,6 +472,10 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         break;
     case BLE_GAP_EVENT_CONNECT:
         if (event->connect.status == 0) {
+            if (by_us) { /* cancelled while it was being made */
+                ble_gap_terminate(event->connect.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+                break;
+            }
             conn = event->connect.conn_handle;
             ESP_LOGI(TAG, "connected to %s", st.peer_address);
             if (ble_gattc_exchange_mtu(conn, mtu_done, NULL) != 0) {
@@ -456,10 +484,14 @@ static int gap_event(struct ble_gap_event *event, void *arg)
                 return 0;
             }
         } else {
-            ESP_LOGW(TAG, "%s does not answer (%d)", st.peer_address, event->connect.status);
             conn = BLE_HS_CONN_HANDLE_NONE;
             st.state = MESHCORE_BLE_IDLE;
-            st.fail = MESHCORE_BLE_FAIL_NO_ANSWER;
+            if (by_us) {
+                by_us = false; /* cancelled */
+            } else {
+                ESP_LOGW(TAG, "%s does not answer (%d)", st.peer_address, event->connect.status);
+                st.fail = MESHCORE_BLE_FAIL_NO_ANSWER;
+            }
         }
         break;
     case BLE_GAP_EVENT_DISCONNECT: {
@@ -469,8 +501,9 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         conn = BLE_HS_CONN_HANDLE_NONE;
         atomic_store(&present, false);
         st.state = MESHCORE_BLE_IDLE;
-        if (st.fail == MESHCORE_BLE_FAIL_NONE)
+        if (st.fail == MESHCORE_BLE_FAIL_NONE && !by_us)
             st.fail = was_ready ? MESHCORE_BLE_FAIL_LOST : pairing ? MESHCORE_BLE_FAIL_PIN : MESHCORE_BLE_FAIL_NO_ANSWER;
+        by_us = false;
         writing = false;
         break;
     }
@@ -652,6 +685,12 @@ bool tab5_ble_radio_poll(uint32_t now_ms, bool c6_ready, bool wanted, const char
     bool newly = false;
     take();
     st.available = stack == STACK_UP && synced;
+    if (asked && ask.ask == MESHCORE_BLE_ASK_CANCEL) {
+        has_deferred = false; /* a search waiting for Bluetooth goes too */
+        if (st.available)
+            cancel_locked();
+        asked = false;
+    }
     st.starting = !st.available && stack == STACK_STARTING;
     /* 0.9.37: started, but the ESP32-C6 never answers over HCI. */
     static bool silent_told;

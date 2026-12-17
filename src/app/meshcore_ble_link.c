@@ -45,6 +45,12 @@ void meshcore_ble_request_forget(void)
     pending.ask = MESHCORE_BLE_ASK_FORGET;
 }
 
+void meshcore_ble_request_cancel(void)
+{
+    memset(&pending, 0, sizeof(pending)); /* a connection not yet taken goes too */
+    pending.ask = MESHCORE_BLE_ASK_CANCEL;
+}
+
 bool meshcore_ble_take_request(meshcore_ble_request_t *out)
 {
     if (out == NULL || pending.ask == MESHCORE_BLE_ASK_NONE)

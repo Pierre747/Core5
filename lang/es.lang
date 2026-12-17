@@ -2117,6 +2117,9 @@ msgstr "Emparejando %s…"
 msgid "Pairing (PIN)…"
 msgstr "Emparejamiento (PIN)…"
 
+msgid "Pairing cancelled. SEARCH, then touch your companion."
+msgstr "Emparejamiento cancelado. BUSCA y toca tu compañero."
+
 msgid "Pairing refused: check the PIN (123456 by default, or the one shown on the companion's screen)."
 msgstr "Emparejamiento rechazado: comprueba el PIN (123456 por defecto, o el que aparece en la pantalla del compañero)."
 

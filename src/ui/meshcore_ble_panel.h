@@ -25,6 +25,8 @@ typedef struct {
     lv_obj_t *found[MESHCORE_BLE_FOUND_MAX]; /* NULL past the end */
     lv_obj_t *others[MESHCORE_BLE_OTHERS_MAX]; /* 0.9.37 */
     bool waiting;                              /* a search waits for Bluetooth */
+    lv_obj_t *cancel;                          /* 0.9.38: CANCEL (PIN, connection, pairing) */
+    bool connecting;                           /* a pairing started here is under way */
     char line[300];
     bool pin_shown;
 } meshcore_ble_panel_snapshot_t;

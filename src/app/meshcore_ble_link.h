@@ -81,7 +81,13 @@ void meshcore_ble_publish(const meshcore_ble_status_t *status);
 const meshcore_ble_status_t *meshcore_ble_status(void);
 
 /* Requests from the Options, taken by the firmware. */
-typedef enum { MESHCORE_BLE_ASK_NONE, MESHCORE_BLE_ASK_SCAN, MESHCORE_BLE_ASK_CONNECT, MESHCORE_BLE_ASK_FORGET } meshcore_ble_ask_t;
+typedef enum {
+    MESHCORE_BLE_ASK_NONE,
+    MESHCORE_BLE_ASK_SCAN,
+    MESHCORE_BLE_ASK_CONNECT,
+    MESHCORE_BLE_ASK_FORGET,
+    MESHCORE_BLE_ASK_CANCEL, /* 0.9.38: stop a search, connection or pairing under way */
+} meshcore_ble_ask_t;
 typedef struct {
     meshcore_ble_ask_t ask;
     meshcore_ble_found_t device; /* CONNECT */
@@ -90,6 +96,7 @@ typedef struct {
 void meshcore_ble_request_scan(void);
 void meshcore_ble_request_connect(const meshcore_ble_found_t *device, uint32_t pin);
 void meshcore_ble_request_forget(void);
+void meshcore_ble_request_cancel(void);
 /* The latest request, once (a newer one replaces an older not yet taken). */
 bool meshcore_ble_take_request(meshcore_ble_request_t *out);
 

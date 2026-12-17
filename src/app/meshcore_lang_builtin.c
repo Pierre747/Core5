@@ -2127,6 +2127,9 @@ static const char *const fr_lines[] = {
     "msgid \"Pairing (PIN)…\"",
     "msgstr \"Appairage (PIN)…\"",
     "",
+    "msgid \"Pairing cancelled. SEARCH, then touch your companion.\"",
+    "msgstr \"Appairage annulé. RECHERCHER, puis touche ton compagnon.\"",
+    "",
     "msgid \"Pairing refused: check the PIN (123456 by default, or the one shown on the companion's screen).\"",
     "msgstr \"Appairage refusé : vérifie le PIN (123456 par défaut, ou celui affiché sur l’écran du compagnon).\"",
     "",
@@ -5647,6 +5650,9 @@ static const char *const es_lines[] = {
     "msgid \"Pairing (PIN)…\"",
     "msgstr \"Emparejamiento (PIN)…\"",
     "",
+    "msgid \"Pairing cancelled. SEARCH, then touch your companion.\"",
+    "msgstr \"Emparejamiento cancelado. BUSCA y toca tu compañero.\"",
+    "",
     "msgid \"Pairing refused: check the PIN (123456 by default, or the one shown on the companion's screen).\"",
     "msgstr \"Emparejamiento rechazado: comprueba el PIN (123456 por defecto, o el que aparece en la pantalla del compañero).\"",
     "",
@@ -7052,8 +7058,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107049U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 105868U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107179U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 105994U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

@@ -104,7 +104,8 @@ pairing works for all.
    MeshCore companion.
 4. Type its **PIN**: **123456** by default on boards without a screen, or
    the one shown on its screen. The Tab5 pairs, then reconnects by itself at
-   every start, without asking the PIN again.
+   every start, without asking the PIN again. **CANCEL** (under the keypad,
+   and during the pairing) stops it all; leaving the page does too.
 
 **FORGET** removes the pairing. In **AUTOMATIC**, a paired companion comes
 after USB and before the Grove port.
