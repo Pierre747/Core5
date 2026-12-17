@@ -212,6 +212,7 @@ lv_obj_t *meshcore_ble_panel_create(lv_obj_t *parent, bool compact)
     lv_obj_set_flex_flow(p->list, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_flow(p->others_list, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_hidden(p->pad, true);
+    meshcore_pinpad_set_digits(p->pad, MESHCORE_PIN_MAX); /* 0.9.38: a Bluetooth PIN has six digits */
     meshcore_ble_panel_update(p->root);
     return p->root;
 }

@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.37
+@version 0.9.38
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -373,6 +373,9 @@ msgstr "De 4 a 6 cifras, pedido al arrancar y para desbloquear. Tras 5 errores, 
 
 msgid "4 to 6 digits, asked at startup and to unlock. You can also set it later in Options > Screen and lock."
 msgstr "De 4 a 6 cifras, se piden al arrancar y para desbloquear. También puedes elegirlo más tarde en Opciones > Pantalla y bloqueo."
+
+msgid "6 digits"
+msgstr "6 dígitos"
 
 msgid "7 DAYS"
 msgstr "7 DÍAS"

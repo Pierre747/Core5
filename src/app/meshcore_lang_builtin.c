@@ -16,7 +16,7 @@ static const char *const fr_lines[] = {
     "@name Français",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.37",
+    "@version 0.9.38",
     "",
     "msgid \"\\n%u. %s heard it at %s\"",
     "msgstr \"\\n%u. %s l’a entendu à %s\"",
@@ -383,6 +383,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"4 to 6 digits, asked at startup and to unlock. You can also set it later in Options > Screen and lock.\"",
     "msgstr \"4 à 6 chiffres, demandés au démarrage et pour déverrouiller. Tu pourras aussi le choisir plus tard dans Options > Écran et verrouillage.\"",
+    "",
+    "msgid \"6 digits\"",
+    "msgstr \"6 chiffres\"",
     "",
     "msgid \"7 DAYS\"",
     "msgstr \"7 JOURS\"",
@@ -3533,7 +3536,7 @@ static const char *const es_lines[] = {
     "@name Español",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.37",
+    "@version 0.9.38",
     "",
     "msgid \"\\n%u. %s heard it at %s\"",
     "msgstr \"\\n%u. %s lo oyó a %s\"",
@@ -3900,6 +3903,9 @@ static const char *const es_lines[] = {
     "",
     "msgid \"4 to 6 digits, asked at startup and to unlock. You can also set it later in Options > Screen and lock.\"",
     "msgstr \"De 4 a 6 cifras, se piden al arrancar y para desbloquear. También puedes elegirlo más tarde en Opciones > Pantalla y bloqueo.\"",
+    "",
+    "msgid \"6 digits\"",
+    "msgstr \"6 dígitos\"",
     "",
     "msgid \"7 DAYS\"",
     "msgstr \"7 DÍAS\"",
@@ -7046,8 +7052,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107011U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 105830U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 107049U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 105868U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

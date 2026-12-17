@@ -23,6 +23,9 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   se fait toujours avant que le compagnon soit déclaré prêt et gardé ; un
   envoi refusé faute d'appairage le lance et repart une fois le lien
   chiffré.
+- **PIN Bluetooth : six pastilles** au lieu de quatre sur le pavé, et OK
+  demande les six chiffres (« 6 chiffres »). Le code de verrouillage de la
+  Tab5 garde ses 4 à 6 chiffres.
 
 ## 0.9.37 — 17/12/2026
 

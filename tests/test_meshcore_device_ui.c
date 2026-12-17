@@ -970,6 +970,14 @@ static void test_mesh(void)
         click(b.found[0]);
         CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown && shown(b.pad) && strstr(b.line, "MeshCore-a1b2") != NULL &&
               strstr(b.line, "123456") != NULL);
+        /* 0.9.38: six rings for a Bluetooth PIN; four digits are refused. */
+        CHECK(meshcore_pinpad_rings(b.pad) == 6);
+        for (const char *d = "1234"; *d != '\0'; ++d)
+            click(meshcore_pinpad_key(b.pad, *d));
+        click(meshcore_pinpad_key(b.pad, '>'));
+        CHECK(!meshcore_ble_take_request(&rq) && strcmp(meshcore_pinpad_message(b.pad), "6 chiffres") == 0 &&
+              meshcore_pinpad_length(b.pad) == 4 && meshcore_pinpad_rings(b.pad) == 6);
+        meshcore_pinpad_clear(b.pad);
         for (const char *d = "123456"; *d != '\0'; ++d)
             click(meshcore_pinpad_key(b.pad, *d));
         click(meshcore_pinpad_key(b.pad, '>'));

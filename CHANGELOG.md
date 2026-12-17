@@ -22,6 +22,9 @@ detailed technical notes (in French) are in
   last time) always happens before the companion is called ready and kept;
   a write refused for want of pairing starts it and is sent again once the
   link is encrypted.
+- **Bluetooth PIN: six dots** instead of four on the keypad, and OK asks
+  for all six digits ("6 digits"). The Tab5 lock code keeps its 4 to 6
+  digits.
 
 ## 0.9.37 — 2026-12-17
 

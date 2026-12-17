@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.37
+@version 0.9.38
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -373,6 +373,9 @@ msgstr "4 à 6 chiffres, demandés au démarrage et au déverrouillage. Après 5
 
 msgid "4 to 6 digits, asked at startup and to unlock. You can also set it later in Options > Screen and lock."
 msgstr "4 à 6 chiffres, demandés au démarrage et pour déverrouiller. Tu pourras aussi le choisir plus tard dans Options > Écran et verrouillage."
+
+msgid "6 digits"
+msgstr "6 chiffres"
 
 msgid "7 DAYS"
 msgstr "7 JOURS"

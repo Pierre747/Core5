@@ -19,6 +19,9 @@ lv_obj_t *meshcore_pinpad_create(lv_obj_t *parent, bool compact, meshcore_pinpad
 void meshcore_pinpad_set_title(lv_obj_t *pad, const char *title);
 /* A line under the dots ("Code incorrect"), "" for none; error: in red. */
 void meshcore_pinpad_set_message(lv_obj_t *pad, const char *message, bool error);
+/* 0.9.38: the digits OK asks for, one ring each (4 by default; 6 for a
+ * Bluetooth PIN, always six digits). */
+void meshcore_pinpad_set_digits(lv_obj_t *pad, unsigned int need);
 /* Forgets the digits typed. */
 void meshcore_pinpad_clear(lv_obj_t *pad);
 /* Keys answer or not (a wait after wrong codes). */
@@ -27,6 +30,8 @@ void meshcore_pinpad_set_enabled(lv_obj_t *pad, bool enabled);
 lv_obj_t *meshcore_pinpad_key(lv_obj_t *pad, char key);
 /* Tests: digits typed so far, title and message. */
 unsigned int meshcore_pinpad_length(lv_obj_t *pad);
+/* Tests: the dots shown (typed or still needed). */
+unsigned int meshcore_pinpad_rings(lv_obj_t *pad);
 const char *meshcore_pinpad_title(lv_obj_t *pad);
 const char *meshcore_pinpad_message(lv_obj_t *pad);
 
