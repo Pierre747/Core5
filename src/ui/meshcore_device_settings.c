@@ -60,6 +60,7 @@ typedef struct {
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
+    lv_obj_t *animations; /* 0.9.42 */
     int hour, minute; /* time being set by hand */
     /* 0.9.9: languages, English then the packs (card, then repository). */
     meshcore_lang_entry_t langs[MESHCORE_LANG_MAX];
@@ -392,6 +393,7 @@ static void refresh_display(holder_t *h)
     lv_obj_set_state(h->lock_less, LV_STATE_DISABLED, p->lock_s == 0);
     lv_obj_set_state(h->lock_more, LV_STATE_DISABLED, meshcore_prefs_lock_step(p->lock_s, 1) == p->lock_s);
     lv_obj_set_state(h->saver, LV_STATE_CHECKED, p->screensaver);
+    lv_obj_set_state(h->animations, LV_STATE_CHECKED, p->animations);
     lv_obj_set_hidden(h->off_row, !p->screensaver);
     meshcore_prefs_duration_text(p->screen_off_s, t, sizeof(t));
     meshcore_form_set(h->off, t);
@@ -582,6 +584,8 @@ static void display_changed(lv_event_t *e)
         p.timezone_auto = on;
     else if (t == h->saver)
         p.screensaver = on;
+    else if (t == h->animations)
+        p.animations = on;
     else if (t == h->volume)
         p.volume = (unsigned int)lv_slider_get_value(t);
     else if (t == h->backlight)
@@ -661,7 +665,10 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->text_size[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||
         (h->text_size[1] = meshcore_form_button(row, _("LARGE"), false, c, display_clicked, h)) == NULL ||
         (h->text_restart = meshcore_form_button(row, _("RESTART"), true, c, display_clicked, h)) == NULL ||
-        (h->text_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
+        (h->text_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL ||
+        (h->animations = meshcore_form_switch(sec, _("Animations"), c, display_changed, h)) == NULL ||
+        meshcore_form_text(sec, _("Start-up and closing fades, banners sliding in. Light: no full repaint."), true, 0x81758E,
+                           true, c) == NULL)
         return fail(h, "Display");
     /* Veille et verrouillage */
     if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
@@ -1745,6 +1752,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->lock_less = h->lock_less;
         out->lock_more = h->lock_more;
         out->saver = h->saver;
+        out->animations = h->animations;
         out->off_less = h->off_less;
         out->off_more = h->off_more;
         snprintf(out->off, sizeof(out->off), "%s", lv_label_get_text(h->off));

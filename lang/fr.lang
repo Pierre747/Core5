@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.41
+@version 0.9.42
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -605,6 +605,9 @@ msgstr "Un ajout est déjà en cours, réessaie dans un instant."
 msgid "An installation is already running."
 msgstr "Une installation est déjà en cours."
 
+msgid "Animations"
+msgstr "Animations"
+
 msgid "Answer too large"
 msgstr "Réponse trop grande"
 
@@ -871,6 +874,9 @@ msgstr "CORE5 redémarre en %s…"
 
 msgid "CORE5 restarts."
 msgstr "CORE5 redémarre."
+
+msgid "CORE5 restarts…"
+msgstr "CORE5 redémarre…"
 
 msgid "CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, LilyGO, Seeed…) on the USB-A port or over Bluetooth, or a Unit C6L on the Grove port. AUTOMATIC finds it by USB or Grove; Bluetooth is paired here."
 msgstr "CORE5 parle à une radio MeshCore : un compagnon (RAK, Heltec, LilyGO, Seeed…) sur le port USB-A ou en Bluetooth, ou un Unit C6L sur le port Grove. AUTOMATIQUE la trouve par l’USB ou le Grove ; le Bluetooth s’associe ici."
@@ -2710,6 +2716,9 @@ msgstr "Sons"
 
 msgid "Speaker"
 msgstr "Haut-parleur"
+
+msgid "Start-up and closing fades, banners sliding in. Light: no full repaint."
+msgstr "Fondus au démarrage et à la fermeture, bandeaux qui glissent. Légères : aucun écran entier redessiné."
 
 msgid "Starting the Wi-Fi (ESP32-C6)…"
 msgstr "Démarrage du Wi-Fi (ESP32-C6)…"

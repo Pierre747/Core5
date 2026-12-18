@@ -276,6 +276,13 @@ static void history_tick(lv_timer_t *t)
         ESP_LOGI(TAG, "history: %u conversation(s) written to %s", history.written - written, store_name());
 }
 
+/* 0.9.42: light animations (prefs animations): fades of the backlight by
+ * the LEDC, the screen drawn once (docs/CONTRAINTES_TAB5.md). */
+#define LIGHT_UP_MS 500U     /* first light, on the start-up screen */
+#define REVEAL_OUT_MS 140U   /* start-up screen to Home: down... */
+#define REVEAL_IN_MS 260U    /* ...Home drawn in the dark, then up */
+#define CLOSE_FADE_MS 400U   /* restart: the closing screen fades to black */
+
 /* Options > Language > RESTART (0.9.9): settings are already on the card. */
 static void restart_now(void)
 {
@@ -295,7 +302,17 @@ static void restart_now(void)
                      history.written - written, (unsigned)history.known_count);
     }
     /* Light off first: without it, the panel shows a cyan screen while the
-     * chip resets, which looks like a crash (0.9.9 log). */
+     * chip resets, which looks like a crash (0.9.9 log). 0.9.42: with the
+     * light animations, the closing screen drawn once, then a fade to black
+     * by the LEDC (no redraw). */
+    if (meshcore_motion_light()) {
+        lv_obj_t *bye = meshcore_boot_screen_farewell(lv_layer_sys(), false, _("CORE5 restarts…"));
+        if (bye != NULL)
+            lv_refr_now(NULL);
+        ESP_LOGI(TAG, "closing: fade to black (%u ms)", (unsigned)CLOSE_FADE_MS);
+        tab5_board_backlight_fade(0, CLOSE_FADE_MS);
+        vTaskDelay(pdMS_TO_TICKS(CLOSE_FADE_MS + 60U));
+    }
     tab5_board_backlight(0);
     vTaskDelay(pdMS_TO_TICKS(200)); /* the serial log gets out, the light fades */
     esp_restart();
@@ -396,9 +413,36 @@ static void tell_restored(lv_timer_t *timer)
                                     _("CORE5 did not finish starting twice in a row: the settings of the last good "
                                       "start are back (the others are kept in core5/config/prefs.bad.txt)."));
 }
+/* 0.9.42: the first light fades in from black once (the start-up screen);
+ * without the light animations, or later, it just comes on. */
+static bool lit;
+static void light_up(void)
+{
+    unsigned int level = meshcore_device_prefs()->backlight;
+    if (!lit && meshcore_motion_light())
+        tab5_board_backlight_fade(level, LIGHT_UP_MS);
+    else if (!lit)
+        tab5_board_backlight(level);
+    lit = true;
+}
+
+/* 0.9.42: Home is drawn while the light is down (its first full frame,
+ * ~0.3 s, is not seen), then the light comes back. */
+static void boot_reveal(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    boot_done_now();
+    lv_refr_now(NULL);
+    tab5_board_backlight_fade(meshcore_device_prefs()->backlight, REVEAL_IN_MS);
+}
+
 static void boot_done(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
+    if (meshcore_motion_light() && lv_timer_create(boot_reveal, REVEAL_OUT_MS + 20U, NULL) != NULL) {
+        tab5_board_backlight_fade(0, REVEAL_OUT_MS);
+        return;
+    }
     boot_done_now();
 }
 
@@ -627,7 +671,7 @@ void app_main(void)
                              speaker ? "ES8388" : _("not found: silent banners"));
     if (boot != NULL) {
         lv_refr_now(display);
-        tab5_board_backlight(meshcore_device_prefs()->backlight);
+        light_up();
     }
 
     /* Map API keys: on the microSD, sealed with this chip's key
@@ -723,7 +767,7 @@ void app_main(void)
         boot_done_now();
 
     lv_refr_now(display); /* a first frame before the light comes on */
-    tab5_board_backlight(meshcore_device_prefs()->backlight);
+    light_up();
     ESP_LOGI(TAG, "ready: %s, microSD %s%s", tab5_board_screen_name(), card ? "mounted" : "absent",
              store_internal ? ", settings in the internal storage" : "");
     draw_guard_watch(NULL); /* the start-up screen's */

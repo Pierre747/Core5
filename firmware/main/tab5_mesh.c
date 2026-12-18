@@ -126,7 +126,15 @@ static void choose_port(uint32_t now)
     bool ble = tab5_ble_radio_present();
     meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb_usable, ble);
     if (want != port) {
-        ESP_LOGI(TAG, "radio link: %s (was the %s)", port_name(want), port_name(port));
+        /* 0.9.42: clearer at start: "waiting (Bluetooth mode)" rather than
+         * "no port (was the Grove port)", and no "was the no port". */
+        if (want == MESHCORE_RADIO_PORT_NONE)
+            ESP_LOGI(TAG, "radio link: waiting for the radio (%s mode)",
+                     meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)mode));
+        else if (port == MESHCORE_RADIO_PORT_NONE)
+            ESP_LOGI(TAG, "radio link: %s", port_name(want));
+        else
+            ESP_LOGI(TAG, "radio link: %s (was the %s)", port_name(want), port_name(port));
         /* A short USB cut (a hub reset) must not forget a radio heard on the
          * Grove port just before (0.9.29). */
         bool grove_was_ready = (port == MESHCORE_RADIO_PORT_GROVE &&

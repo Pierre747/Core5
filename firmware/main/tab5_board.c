@@ -293,6 +293,8 @@ esp_err_t tab5_board_power_read(uint32_t *pack_mv, int32_t *shunt_uv, bool *usb_
     return ESP_OK;
 }
 
+static bool backlight_fades; /* 0.9.42: ledc_fade_func_install done */
+
 static esp_err_t backlight_init(void)
 {
     const ledc_timer_config_t timer = {
@@ -312,15 +314,35 @@ static esp_err_t backlight_init(void)
         .hpoint = 0,
     };
     ESP_RETURN_ON_ERROR(ledc_timer_config(&timer), TAG, "backlight timer");
-    return ledc_channel_config(&channel);
+    ESP_RETURN_ON_ERROR(ledc_channel_config(&channel), TAG, "backlight channel");
+    /* 0.9.42: fades done by the LEDC itself (no CPU, no redraw). */
+    esp_err_t fade = ledc_fade_func_install(0);
+    backlight_fades = fade == ESP_OK || fade == ESP_ERR_INVALID_STATE; /* already installed */
+    if (!backlight_fades)
+        ESP_LOGW(TAG, "backlight fades unavailable (%s): plain switches", esp_err_to_name(fade));
+    return ESP_OK;
 }
 
 esp_err_t tab5_board_backlight(unsigned int percent)
 {
     if (percent > 100)
         percent = 100;
+    if (backlight_fades)
+        (void)ledc_fade_stop(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH); /* a fade under way gives way */
     ESP_RETURN_ON_ERROR(ledc_set_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH, 1023U * percent / 100U), TAG, "backlight");
     return ledc_update_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH);
+}
+
+esp_err_t tab5_board_backlight_fade(unsigned int percent, unsigned int ms)
+{
+    if (percent > 100)
+        percent = 100;
+    if (!backlight_fades || ms == 0)
+        return tab5_board_backlight(percent);
+    (void)ledc_fade_stop(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH);
+    esp_err_t err = ledc_set_fade_time_and_start(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH, 1023U * percent / 100U, (int)ms,
+                                                 LEDC_FADE_NO_WAIT);
+    return err == ESP_OK ? ESP_OK : tab5_board_backlight(percent);
 }
 
 esp_err_t tab5_board_display(esp_lcd_panel_handle_t *panel)

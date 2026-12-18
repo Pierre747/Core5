@@ -77,7 +77,7 @@ static void test_prefs(void)
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 31); /* 0.9.36: + ble_address, ble_type, ble_name */
+    CHECK(meshcore_prefs_read(&q, text) == 32); /* 0.9.36: + ble_address, ble_type, ble_name */
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL);
     /* 0.9.26: automatic link and normal text by default; a bad value is

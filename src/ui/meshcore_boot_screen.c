@@ -25,6 +25,7 @@ typedef struct {
     meshcore_boot_state_t state[MESHCORE_BOOT_MAX_STEPS];
     unsigned int steps;
     bool compact;
+    bool farewell; /* 0.9.42: the closing screen (ring full, no steps) */
 } boot_t;
 
 static boot_t *state(lv_obj_t *boot) { return boot != NULL ? lv_obj_get_user_data(boot) : NULL; }
@@ -60,16 +61,55 @@ static const lv_font_t *small_font(bool compact)
     return compact ? meshcore_typography_micro() : meshcore_typography_terminal();
 }
 
-/* The CORE5 diamond with its glowing centre, as in the status bar, bigger. */
+/* 0.9.42: the share of steps finished (done or gone on without), 0..1000. */
+static unsigned int progress(const boot_t *b)
+{
+    if (b == NULL)
+        return 0;
+    if (b->farewell)
+        return 1000;
+    if (b->steps == 0)
+        return 0;
+    unsigned int done = 0;
+    for (unsigned int i = 0; i < b->steps; ++i)
+        if (b->state[i] == MESHCORE_BOOT_DONE || b->state[i] == MESHCORE_BOOT_WARNING)
+            ++done;
+    return done * 1000U / b->steps;
+}
+
+/* The CORE5 diamond with its glowing centre, as in the status bar, bigger,
+ * inside a ring that fills as the steps finish (0.9.42): the start runs in
+ * the drawing task, so a timed effect could not run; this one moves with
+ * each step, at no cost (drawn with the step's line). */
 static void draw_mark(lv_event_t *e)
 {
     lv_obj_t *obj = lv_event_get_current_target(e);
     lv_layer_t *layer = lv_event_get_layer(e);
+    boot_t *b = lv_event_get_user_data(e);
     if (layer == NULL)
         return;
     lv_area_t a;
     lv_obj_get_coords(obj, &a);
-    int32_t cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2, r = lv_area_get_width(&a) / 2 - 4;
+    int32_t cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2, outer = lv_area_get_width(&a) / 2 - 3;
+    int32_t r = outer - (b != NULL && b->compact ? 9 : 20);
+    lv_draw_arc_dsc_t ring;
+    lv_draw_arc_dsc_init(&ring);
+    ring.center.x = cx;
+    ring.center.y = cy;
+    ring.radius = (uint16_t)outer;
+    ring.width = b != NULL && b->compact ? 2 : 4;
+    ring.rounded = 1;
+    ring.color = lv_color_hex(0x3A2A55);
+    ring.start_angle = 0;
+    ring.end_angle = 360;
+    lv_draw_arc(layer, &ring);
+    unsigned int p = progress(b);
+    if (p > 0) {
+        ring.color = lv_color_hex(MARK);
+        ring.start_angle = 270;
+        ring.end_angle = 270 + 360 * p / 1000;
+        lv_draw_arc(layer, &ring);
+    }
     lv_draw_line_dsc_t l;
     lv_draw_line_dsc_init(&l);
     l.color = lv_color_hex(MARK);
@@ -134,8 +174,8 @@ lv_obj_t *meshcore_boot_screen_create(lv_obj_t *parent, bool compact, const char
     ok = ok && (b->mark = lv_obj_create(brand)) != NULL;
     if (ok) {
         plain(b->mark);
-        lv_obj_set_size(b->mark, compact ? 64 : 150, compact ? 64 : 150);
-        lv_obj_add_event_cb(b->mark, draw_mark, LV_EVENT_DRAW_MAIN, NULL);
+        lv_obj_set_size(b->mark, compact ? 76 : 176, compact ? 76 : 176);
+        lv_obj_add_event_cb(b->mark, draw_mark, LV_EVENT_DRAW_MAIN, b);
     }
     ok = ok && (word = text(brand, "CORE5", meshcore_typography_hero(compact), TEXT)) != NULL;
     if (ok)
@@ -224,6 +264,7 @@ bool meshcore_boot_screen_set(lv_obj_t *boot, int step, meshcore_boot_state_t s,
     if (b->state[i] != s) {
         b->state[i] = s;
         paint(b, i);
+        lv_obj_invalidate(b->mark); /* 0.9.42: its ring follows the steps */
     }
     return true;
 }
@@ -246,3 +287,19 @@ bool meshcore_boot_screen_snapshot(lv_obj_t *boot, meshcore_boot_screen_snapshot
     }
     return true;
 }
+
+/* 0.9.42: the closing screen: the mark, its ring full, and a line. */
+lv_obj_t *meshcore_boot_screen_farewell(lv_obj_t *parent, bool compact, const char *line)
+{
+    lv_obj_t *root = meshcore_boot_screen_create(parent, compact, "");
+    boot_t *b = state(root);
+    if (b == NULL)
+        return root;
+    b->farewell = true;
+    lv_obj_set_hidden(b->list, true);
+    lv_label_set_text(b->version, line != NULL ? line : "");
+    lv_obj_set_style_text_color(b->version, lv_color_hex(SECONDARY), 0);
+    return root;
+}
+
+unsigned int meshcore_boot_screen_progress(lv_obj_t *boot) { return progress(state(boot)); }

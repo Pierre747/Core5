@@ -48,6 +48,7 @@ void meshcore_prefs_defaults(meshcore_prefs_t *p)
     p->advert_position = MESHCORE_ADVERT_POSITION_NONE; /* nothing given away unless asked */
     p->new_contact_alert = true;
     p->screensaver = true;
+    p->animations = true;
     p->screen_off_s = 600;
     p->dnd_schedule = false;
     p->dnd_from = 22 * 60;
@@ -341,13 +342,13 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
                      "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n"
-                     "radio_link=%s\ntext_large=%d\nble_address=%s\nble_type=%u\nble_name=%s\n",
+                     "radio_link=%s\ntext_large=%d\nble_address=%s\nble_type=%u\nble_name=%s\nanimations=%d\n",
                      theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
                      c.timezone_auto, c.setup_done, meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)c.radio_link),
-                     c.text_large, c.ble_address, c.ble_type, c.ble_name);
+                     c.text_large, c.ble_address, c.ble_type, c.ble_name, c.animations);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
@@ -450,6 +451,8 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->timezone_auto = b;
                 else if (strcmp(k, "text_large") == 0 && flag(v, &b))
                     p->text_large = b;
+                else if (strcmp(k, "animations") == 0 && flag(v, &b))
+                    p->animations = b;
                 else if (strcmp(k, "radio_link") == 0 && meshcore_radio_link_mode_parse(v, &link))
                     p->radio_link = (unsigned int)link;
                 else if (strcmp(k, "ble_address") == 0 && strlen(v) < sizeof(p->ble_address))

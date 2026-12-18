@@ -575,7 +575,7 @@ disturb and Offline (no Internet request at all). Below, one tile per page:
 | Wi-Fi | networks, passwords, Internet check |
 | Date and time | automatic or manual time, time zone (automatic from the position) |
 | Storage and backups | content of the card, clean-ups, backups, microSD data, reset |
-| Screen and lock | theme, backlight, **text size**, screensaver, sleep, lock, PIN code, emergency wipe |
+| Screen and lock | theme, backlight, **text size**, **animations**, screensaver, sleep, lock, PIN code, emergency wipe |
 | Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs |
 | Diagnostics | battery curve, memory gauges, device, logs |
 | Update and about | version, SEARCH for a new one, automatic check |
@@ -591,6 +591,19 @@ the settings are never erased from there.
 letters are drawn sharp at their size, not enlarged; the change applies
 after a restart (**RESTART**). Before 0.9.34, **LARGE** could freeze the
 start (the safe start then put **NORMAL** back): fixed.
+
+**Animations** (Screen and lock › Display, since 0.9.42, on by default):
+light effects that never redraw the whole screen, as the Tab5 draws
+everything with its processor (a full screen takes about 0.3 s).
+- **Start-up**: the screen fades in; the ring around the CORE5 diamond
+  fills as the steps finish; Home appears after a short fade to black that
+  hides its first drawing.
+- **Closing** (update, language, RESTART): a "CORE5 restarts…" screen, then
+  a fade to black.
+- **Banners** (new message, radio…): they slide down from the top.
+
+The fades are done by the backlight itself: they cost nothing in drawing.
+Without animations, everything appears at once, as before.
 
 **PIN code** (Screen and lock): 4 to 6 digits, asked at start-up and when
 unlocking. After 5 wrong tries, a wait that doubles each time (5 minutes at

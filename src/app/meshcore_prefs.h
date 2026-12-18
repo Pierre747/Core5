@@ -75,6 +75,9 @@ typedef struct {
     /* 0.9.26: bigger text everywhere (fonts drawn at that size, not
      * scaled up). */
     bool text_large;
+    /* 0.9.42: light animations (start-up and closing fades, banners sliding
+     * in), cheap enough for the Tab5; Options › Screen and lock › Animations. */
+    bool animations;
     /* 0.9.36: the Bluetooth companion paired ("" none): its address
      * ("AA:BB:CC:DD:EE:FF"), address type (0 public, 1 random) and name.
      * The pairing keys stay in the Bluetooth stack (NVS), never here. */

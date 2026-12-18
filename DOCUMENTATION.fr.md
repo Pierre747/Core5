@@ -605,7 +605,7 @@ Dessous, une tuile par page :
 | Wi-Fi | réseaux, mots de passe, vérification d'Internet |
 | Date et heure | heure automatique ou manuelle, fuseau (automatique d'après la position) |
 | Stockage et sauvegardes | contenu de la carte, nettoyages, sauvegardes, données de la microSD, réinitialisation |
-| Écran et verrouillage | thème, rétroéclairage, **taille du texte**, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
+| Écran et verrouillage | thème, rétroéclairage, **taille du texte**, **animations**, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
 | Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue |
 | Diagnostic | courbe de batterie, jauges de mémoire, appareil, journaux |
 | Mise à jour et à propos | version, RECHERCHER une nouvelle version, vérification automatique |
@@ -623,6 +623,20 @@ jamais d'ici.
 agrandies ; le changement s'applique après un redémarrage (**REDÉMARRER**). Avant la
 0.9.34, **GRAND** pouvait bloquer le démarrage (le démarrage sécurisé
 remettait alors **NORMAL**) : c'est corrigé.
+
+**Animations** (Écran et verrouillage › Affichage, depuis la 0.9.42,
+activées par défaut) : des effets légers qui ne redessinent jamais l'écran
+entier, car le Tab5 dessine tout au processeur (un écran complet prend
+environ 0,3 s).
+- **Démarrage** : l'écran s'allume en fondu ; l'anneau autour du losange
+  CORE5 se remplit au fil des étapes ; l'Accueil apparaît après un court
+  fondu au noir, qui cache son premier dessin.
+- **Fermeture** (mise à jour, langue, REDÉMARRER) : un écran « CORE5
+  redémarre… » puis un fondu au noir.
+- **Bandeaux** (nouveau message, radio…) : ils glissent depuis le haut.
+
+Les fondus sont faits par le rétroéclairage lui-même : ils ne coûtent rien
+au dessin. Sans animations, tout apparaît d'un coup, comme avant.
 
 **Code PIN** (Écran et verrouillage) : 4 à 6 chiffres, demandé au démarrage
 et au déverrouillage. Après 5 erreurs, une attente qui double à chaque fois

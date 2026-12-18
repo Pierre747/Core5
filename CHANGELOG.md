@@ -11,6 +11,30 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.42 — 2026-12-18
+
+### Major
+- **Light animations**, on by default (Options › Screen and lock ›
+  Animations), none of them redrawing the whole screen:
+  - start-up: the screen fades in, the ring around the CORE5 diamond fills
+    as the steps finish, and Home appears after a short fade to black that
+    hides its first drawing;
+  - closing (update, language, RESTART): a "CORE5 restarts…" screen, then
+    a fade to black;
+  - banners slide down from the top (180 ms, only their band redrawn).
+- The fades are done by the backlight hardware (LEDC): no drawing, no CPU.
+
+### Minor
+- Serial log: "radio link: waiting for the radio (bluetooth mode)" at
+  start instead of "no port (was the Grove port)", no more "was the no
+  port"; a USB device in the Bluetooth or Grove mode is "not used for the
+  radio" instead of "MeshCore companion expected"; "closing: fade to
+  black" before a restart.
+- The home radar stays still: measured at 636 × 407 px (258 kpx per image),
+  a sweep at 6 images/s would keep the drawing busy about 45 % of the time.
+- prefs.txt: `animations`.
+- 1231 texts (FR, ES).
+
 ## 0.9.41 — 2026-12-18
 
 ### Major

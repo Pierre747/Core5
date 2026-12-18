@@ -34,6 +34,7 @@
 #include "ui/meshcore_statusbar.h"
 #include "ui/meshcore_wipe_sheet.h"
 #include "ui/meshcore_setup.h"
+#include "ui/meshcore_motion.h"
 #include "ui/meshcore_connectivity.h"
 #include "app/meshcore_wifi.h"
 #include "ui/meshcore_ble_panel.h"
@@ -801,6 +802,13 @@ static void test_display(bool compact)
     CHECK(!p->screensaver && !shown(d.off_more));
     flip(d.saver);
     CHECK(p->screensaver && shown(d.off_more));
+    /* 0.9.42: the light animations, on by default; switched off, then on. */
+    CHECK(d.animations != NULL && shown(d.animations) && lv_obj_has_state(d.animations, LV_STATE_CHECKED));
+    CHECK(p->animations && meshcore_motion_light());
+    flip(d.animations);
+    CHECK(!p->animations && !meshcore_motion_light());
+    flip(d.animations);
+    CHECK(p->animations && meshcore_motion_light());
 
     /* Saved on the card, read back. */
     char path[256];

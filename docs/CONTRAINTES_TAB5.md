@@ -24,6 +24,12 @@ M5Stack (docs.m5stack.com/en/core/Tab5) et journaux série réels de la bêta
    coûte de l'ordre de 0,3 s. Sur la Tab5, `meshcore_motion_set_animated(false)` :
    aucun fond animé, aucune transition, radar à 2 images/s. Un nouvel effet
    doit rester local, mesuré (`tools/render_profile`) et désactivable.
+   Depuis la 0.9.42, les **animations légères** (`meshcore_motion_light()`,
+   prefs `animations`) : fondus du rétroéclairage par le LEDC (aucun
+   dessin), bandeaux qui glissent (leur bande seulement), anneau de
+   démarrage qui suit les étapes. Le radar de l'accueil (636 × 407 px,
+   258 kpx par image) reste fixe : un balayage à 6 images/s occuperait le
+   dessin environ 45 % du temps.
 2. **Une page au repos ne redessine rien.** Un changement de page = un seul
    dessin d'écran. Vérifier avec `render_profile … still app`.
 3. **La PSRAM a un débit limité.** L'écran y lit ~105 Mo/s en continu. Un

@@ -53,7 +53,7 @@ typedef struct {
     /* display */
     lv_obj_t *theme[2], *sound, *volume, *touch_sound, *sound_test, *layout[3], *clock_24h, *zone_less, *zone_more,
         *time_auto, *hour_less, *hour_more, *minute_less, *minute_more, *set_time, *backlight, *sleep_less, *sleep_more,
-        *lock_less, *lock_more, *saver, *off_less, *off_more;
+        *lock_less, *lock_more, *saver, *off_less, *off_more, *animations; /* animations: 0.9.42 */
     char zone[64], time[16], backlight_text[16], sleep[24], lock[24], off[24];
     /* 0.9.9: languages (English, then the packs), their GET buttons, RESTART */
     lv_obj_t *language[8], *language_get[8], *restart;

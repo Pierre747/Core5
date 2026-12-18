@@ -44,6 +44,9 @@ esp_err_t tab5_board_touch(esp_lcd_touch_handle_t *touch);
 int tab5_board_touch_int_level(void);
 /* Backlight 0..100 %. */
 esp_err_t tab5_board_backlight(unsigned int percent);
+/* 0.9.42: towards percent in ms, by the LEDC hardware (returns at once;
+ * the screen is not redrawn). A later tab5_board_backlight() stops it. */
+esp_err_t tab5_board_backlight_fade(unsigned int percent, unsigned int ms);
 /* 5 V on the M5-Bus (EXT 5V): the GPS module and others take power there. */
 esp_err_t tab5_board_ext_5v(bool on);
 /* Power of the ESP32-C6 that carries the Wi-Fi (expander 0x44, P0). */

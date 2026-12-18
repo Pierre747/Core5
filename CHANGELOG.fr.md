@@ -11,6 +11,33 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.42 — 18/12/2026
+
+### Majeur
+- **Animations légères**, activées par défaut (Options › Écran et
+  verrouillage › Animations), sans jamais redessiner l'écran entier :
+  - démarrage : l'écran s'allume en fondu, l'anneau autour du losange CORE5
+    se remplit au fil des étapes, et l'Accueil apparaît après un court
+    fondu au noir qui cache son premier dessin ;
+  - fermeture (mise à jour, langue, REDÉMARRER) : un écran « CORE5
+    redémarre… » puis un fondu au noir ;
+  - les bandeaux glissent depuis le haut (180 ms, seule leur bande est
+    redessinée).
+- Les fondus sont faits par le rétroéclairage (LEDC) : aucun dessin, aucun
+  calcul.
+
+### Mineur
+- Journal série : « radio link: waiting for the radio (bluetooth mode) » au
+  démarrage au lieu de « no port (was the Grove port) », plus de « was the
+  no port » ; un appareil USB en mode Bluetooth ou Grove est « not used for
+  the radio » au lieu de « MeshCore companion expected » ; « closing: fade
+  to black » avant un redémarrage.
+- Le radar de l'accueil reste fixe : mesuré à 636 × 407 px (258 kpx par
+  image), un balayage à 6 images/s occuperait le dessin environ 45 % du
+  temps.
+- prefs.txt : `animations`.
+- 1231 textes (FR, ES).
+
 ## 0.9.41 — 18/12/2026
 
 ### Majeur

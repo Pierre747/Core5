@@ -142,6 +142,16 @@ static void settings(void)
     meshcore_prefs_read(&q, text);
     meshcore_prefs_sanitize(&q);
     CHECK(strcmp(q.ble_address, p.ble_address) == 0 && strcmp(q.ble_name, p.ble_name) == 0 && q.ble_type == 1);
+    /* 0.9.42: the light animations, on by default, kept off when switched off. */
+    CHECK(p.animations && strstr(text, "animations=1\n") != NULL);
+    p.animations = false;
+    CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0 && strstr(text, "animations=0\n") != NULL);
+    meshcore_prefs_defaults(&q);
+    meshcore_prefs_read(&q, text);
+    CHECK(!q.animations);
+    meshcore_prefs_defaults(&q);
+    meshcore_prefs_read(&q, "theme=violet\n"); /* a prefs.txt from before 0.9.42 */
+    CHECK(q.animations);
     /* A bad address: no companion (and no name, no type). */
     meshcore_prefs_read(&q, "ble_address=not-an-address\nble_type=1\n");
     meshcore_prefs_sanitize(&q);
@@ -216,7 +226,7 @@ static void several(void)
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0 && strstr(text, "ble_other1=55:55:55:55:55:55,0,Wio\n") != NULL);
     meshcore_prefs_t q;
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 34);
+    CHECK(meshcore_prefs_read(&q, text) == 35);
     CHECK(strcmp(q.ble_others[2].name, "Heltec") == 0 && strcmp(q.ble_name, "T-Deck") == 0);
     /* Bad lines: ignored. */
     meshcore_prefs_defaults(&q);

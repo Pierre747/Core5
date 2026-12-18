@@ -1,5 +1,6 @@
 #include "app/meshcore_radio_link.h"
 #include "meshcore_notify.h"
+#include "meshcore_motion.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_seen.h"
 #include "meshcore_device.h"
@@ -26,6 +27,8 @@ typedef struct {
 
 static notify_t *state(lv_obj_t *notify) { return notify ? lv_obj_get_user_data(notify) : NULL; }
 
+static void slide_y(void *obj, int32_t v) { lv_obj_set_style_translate_y(obj, v, 0); }
+
 static void hide(notify_t *n)
 {
     if (n->hide_timer != NULL)
@@ -37,6 +40,8 @@ static void hide(notify_t *n)
     n->update = false;
     n->radio = false;
     n->system = false;
+    lv_anim_delete(n->banner, slide_y);
+    lv_obj_set_style_translate_y(n->banner, 0, 0);
     lv_obj_set_hidden(n->banner, true);
 }
 
@@ -175,10 +180,43 @@ void meshcore_notify_hide(lv_obj_t *notify)
         hide(n);
 }
 
+#define SLIDE_MS 180U /* 0.9.42 */
+
+/* 0.9.42: a banner that was hidden slides down from above the screen in
+ * 180 ms: only its band is redrawn (about 6 frames on the Tab5). Without
+ * light animations, it appears at once. */
+static void slide_in(notify_t *n)
+{
+    lv_anim_delete(n->banner, slide_y);
+    lv_obj_set_style_translate_y(n->banner, 0, 0);
+    if (!meshcore_motion_light())
+        return;
+    /* From just above the screen: its place when laid out, else a quarter of
+     * the screen (no layout forced here). */
+    int32_t from = -(lv_obj_get_y(n->banner) + lv_obj_get_height(n->banner) + 4);
+    if (lv_obj_get_height(n->banner) <= 0) {
+        lv_display_t *d = lv_obj_get_display(n->banner);
+        from = -(d != NULL ? lv_display_get_vertical_resolution(d) / 4 : 180);
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, n->banner);
+    lv_anim_set_exec_cb(&a, slide_y);
+    lv_anim_set_values(&a, from, 0);
+    lv_anim_set_duration(&a, SLIDE_MS);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    slide_y(n->banner, from);
+    if (lv_anim_start(&a) == NULL)
+        slide_y(n->banner, 0);
+}
+
 static void show(notify_t *n)
 {
+    bool was_hidden = lv_obj_is_hidden(n->banner);
     lv_obj_set_hidden(n->banner, false);
     lv_obj_move_foreground(n->banner);
+    if (was_hidden)
+        slide_in(n);
     uint32_t period = n->radio ? MESHCORE_NOTIFY_WARN_MS : MESHCORE_NOTIFY_SHOW_MS;
     if (n->hide_timer != NULL) {
         lv_timer_set_period(n->hide_timer, period);

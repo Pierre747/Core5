@@ -1,6 +1,8 @@
 #include "tab5_usb_radio.h"
 #include "app/meshcore_attr.h"
 #include "app/meshcore_usb_serial.h"
+#include "app/meshcore_radio_link.h"
+#include "ui/meshcore_device.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -179,11 +181,16 @@ static void connect_loop(void *arg)
                 dev = h;
                 atomic_store(&gone, false);
                 atomic_store(&present, true);
+                /* 0.9.42: in the Bluetooth or Grove mode, the device is not
+                 * used for the radio (a C6L powered by the USB-A port, say). */
+                unsigned int link = meshcore_device_prefs()->radio_link;
+                const char *use = link == MESHCORE_RADIO_LINK_AUTO || link == MESHCORE_RADIO_LINK_USB
+                                      ? "MeshCore companion expected"
+                                      : "not used for the radio (another radio link chosen)";
                 if (chip == MESHCORE_USB_CHIP_NATIVE)
-                    ESP_LOGI(TAG, "USB serial device open (%s): MeshCore companion expected", ids);
+                    ESP_LOGI(TAG, "USB serial device open (%s): %s", ids, use);
                 else
-                    ESP_LOGI(TAG, "USB serial device open (%s, %s chip): MeshCore companion expected", ids,
-                             meshcore_usb_chip_name(chip));
+                    ESP_LOGI(TAG, "USB serial device open (%s, %s chip): %s", ids, meshcore_usb_chip_name(chip), use);
             }
         }
         /* 0.9.31: still nothing open, but something is plugged in (a

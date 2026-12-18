@@ -61,6 +61,11 @@ int main(void)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
     CHECK(meshcore_model_receive_message(&model, pub, "Bob", "Salut la compagnie", 2, 20));
     CHECK(meshcore_notify_snapshot(notify, &n) && n.visible && n.count == 1 && n.conversation == pub);
+    /* 0.9.42: it slides down from above the screen, then rests in place. */
+    lv_obj_t *banner = notify;
+    CHECK(lv_obj_get_style_translate_y(banner, 0) < 0);
+    run(250);
+    CHECK(lv_obj_get_style_translate_y(banner, 0) == 0);
     /* 0.9.0: its chime, at the volume of the prefs (60 by default). */
     CHECK(meshcore_device_sounds() == sounds + 1 && last_sound == MESHCORE_SOUND_MESSAGE && last_volume == 60);
     CHECK(strcmp(n.title, "Nouveau message • Public") == 0 && strcmp(n.text, "Bob : Salut la compagnie") == 0);
