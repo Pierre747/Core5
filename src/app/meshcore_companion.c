@@ -27,6 +27,7 @@
 #define CMD_RESET_PATH 13
 #define CMD_REMOVE_CONTACT 15
 #define CMD_DEVICE_QUERY 22
+#define CMD_GET_BATT_AND_STORAGE 20 /* 0.9.40 */
 #define CMD_GET_CONTACT_BY_KEY 30
 #define CMD_GET_CHANNEL 31
 #define CMD_SEND_LOGIN 26
@@ -54,6 +55,7 @@
 #define RESP_CHANNEL_MSG 8
 #define RESP_CURR_TIME 9
 #define RESP_NO_MORE_MESSAGES 10
+#define RESP_BATT_AND_STORAGE 12 /* 0.9.40: millivolts, then storage used/total (KB) */
 #define RESP_DEVICE_INFO 13
 #define RESP_CONTACT_MSG_V3 16
 #define RESP_CHANNEL_MSG_V3 17
@@ -98,6 +100,7 @@ enum {
 enum {
     KIND_START,
     KIND_KEEPALIVE,
+    KIND_BATTERY,    /* 0.9.40: CMD_GET_BATT_AND_STORAGE */
     KIND_SYNC,
     KIND_ADVERT,
     KIND_DISCOVERY,
@@ -236,7 +239,8 @@ static bool send(meshcore_companion_t *c, const uint8_t *frame, size_t length, u
     uint8_t out[MESHCORE_COMPANION_FRAME_MAX + 3U];
     size_t n = meshcore_companion_encode(frame, length, out, sizeof(out));
     if (n == 0 || c->write == NULL || c->write(out, n, c->write_user) != n) {
-        logf_(c, "MeshCore: command %u not sent (link write failed)", (unsigned)frame[0]);
+        if (frame[0] != CMD_DEVICE_QUERY) /* 0.9.41: the first word of a start with no port yet: nothing to tell */
+            logf_(c, "MeshCore: command %u not sent (link write failed)", (unsigned)frame[0]);
         return false;
     }
     c->pending = frame[0];
@@ -442,6 +446,7 @@ static void next_step(meshcore_companion_t *c)
             c->state = MESHCORE_COMPANION_READY;
             c->step = STEP_DONE;
             c->keepalive_ms = c->now_ms + MESHCORE_COMPANION_KEEPALIVE_MS;
+            c->battery_ms = c->now_ms + MESHCORE_COMPANION_BATTERY_FIRST_MS;
             meshcore_model_set_link(c->model, MESHCORE_LINK_CONNECTED, c->now_ms);
             logf_(c, "MeshCore: ready, %u contacts on the radio (%u shown), %u channels, %u waiting messages read",
                   c->info.contacts, c->info.contacts_kept, c->info.channels, c->info.messages);
@@ -1064,6 +1069,21 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
     unsigned int kind = c->pending_kind;
     c->pending = 0;
     switch (kind) {
+    case KIND_BATTERY:
+        if (code == RESP_BATT_AND_STORAGE && n >= 3) {
+            uint16_t mv = (uint16_t)le16(f + 1);
+            if (mv == 0 && !c->battery_none_told) /* 0.9.41: said once, not each minute */
+                logf_(c, "MeshCore: the radio reports no battery (0 mV)");
+            else if (mv != 0 && (!c->info.has_battery || mv / 50U != c->info.battery_mv / 50U))
+                logf_(c, "MeshCore: radio battery %u mV", (unsigned)mv); /* again only when it moves 50 mV */
+            c->battery_none_told = mv == 0;
+            c->info.battery_mv = mv;
+            c->info.has_battery = mv > 0;
+            c->keepalive_ms = c->now_ms + MESHCORE_COMPANION_KEEPALIVE_MS; /* it answered */
+        } else {
+            c->battery_ms = c->now_ms + 3600000U; /* an old firmware: asked again in an hour */
+        }
+        break;
     case KIND_KEEPALIVE:
         if (code == RESP_CURR_TIME && n >= 5 && le32(f + 1) > 1600000000U) {
             c->radio_epoch = le32(f + 1);
@@ -1746,6 +1766,11 @@ static void take_action(meshcore_companion_t *c)
             meshcore_keys_wipe(password, sizeof(password));
             return;
         }
+    }
+    if (due(c->now_ms, c->battery_ms)) { /* 0.9.40: the companion's battery */
+        c->battery_ms = c->now_ms + MESHCORE_COMPANION_BATTERY_MS;
+        if (send_simple(c, CMD_GET_BATT_AND_STORAGE, KIND_BATTERY))
+            return;
     }
     if (due(c->now_ms, c->keepalive_ms)) {
         c->keepalive_ms = c->now_ms + MESHCORE_COMPANION_KEEPALIVE_MS;

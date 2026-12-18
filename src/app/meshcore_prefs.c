@@ -1,5 +1,7 @@
 #include "meshcore_prefs.h"
 #include "meshcore_i18n.h"
+#include "meshcore_radio_link.h"
+#include "meshcore_ble_link.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +48,7 @@ void meshcore_prefs_defaults(meshcore_prefs_t *p)
     p->advert_position = MESHCORE_ADVERT_POSITION_NONE; /* nothing given away unless asked */
     p->new_contact_alert = true;
     p->screensaver = true;
+    p->animations = true;
     p->screen_off_s = 600;
     p->dnd_schedule = false;
     p->dnd_from = 22 * 60;
@@ -142,6 +145,8 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
         return;
     if ((unsigned int)p->theme >= MESHCORE_THEME_COUNT)
         p->theme = MESHCORE_THEME_VIOLET;
+    if (p->radio_link >= MESHCORE_RADIO_LINK_MODES)
+        p->radio_link = MESHCORE_RADIO_LINK_AUTO;
     if ((unsigned int)p->layout >= MESHCORE_LAYOUT_COUNT)
         p->layout = MESHCORE_LAYOUT_QWERTY;
     /* A code, then zeros: two equal settings compare equal byte for byte. */
@@ -152,6 +157,48 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
     else
         memcpy(code, "en", 2);
     memcpy(p->language, code, sizeof(code));
+    /* 0.9.36: the Bluetooth companion, the same way (a bad address: none). */
+    char address[sizeof(p->ble_address)], name[sizeof(p->ble_name)];
+    uint8_t raw[6];
+    memset(address, 0, sizeof(address));
+    memset(name, 0, sizeof(name));
+    if (memchr(p->ble_address, '\0', sizeof(p->ble_address)) != NULL && meshcore_ble_address_parse(p->ble_address, raw)) {
+        memcpy(address, p->ble_address, strlen(p->ble_address));
+        if (memchr(p->ble_name, '\0', sizeof(p->ble_name)) != NULL)
+            for (size_t i = 0; p->ble_name[i] != '\0'; ++i) /* one line in prefs.txt */
+                name[i] = (unsigned char)p->ble_name[i] < 0x20 ? '?' : p->ble_name[i];
+    }
+    memcpy(p->ble_address, address, sizeof(address));
+    memcpy(p->ble_name, name, sizeof(name));
+    if (p->ble_type > 1 || p->ble_address[0] == '\0')
+        p->ble_type = 0;
+    /* 0.9.40: the others, the same way; empty or repeated ones packed out. */
+    size_t kept = 0;
+    for (size_t k = 0; k < MESHCORE_PREFS_BLE_OTHERS; ++k) {
+        char a[sizeof(p->ble_others[k].address)], nm[sizeof(p->ble_others[k].name)];
+        memset(a, 0, sizeof(a));
+        memset(nm, 0, sizeof(nm));
+        if (memchr(p->ble_others[k].address, '\0', sizeof(a)) == NULL ||
+            !meshcore_ble_address_parse(p->ble_others[k].address, raw) || strcmp(p->ble_others[k].address, p->ble_address) == 0)
+            continue;
+        bool twice = false;
+        for (size_t j = 0; j < kept; ++j)
+            twice |= strcmp(p->ble_others[j].address, p->ble_others[k].address) == 0;
+        if (twice)
+            continue;
+        memcpy(a, p->ble_others[k].address, strlen(p->ble_others[k].address));
+        if (memchr(p->ble_others[k].name, '\0', sizeof(nm)) != NULL)
+            for (size_t i = 0; p->ble_others[k].name[i] != '\0'; ++i)
+                nm[i] = (unsigned char)p->ble_others[k].name[i] < 0x20 || p->ble_others[k].name[i] == ',' ? '?'
+                                                                                                         : p->ble_others[k].name[i];
+        unsigned int t = p->ble_others[k].type > 1 ? 0 : p->ble_others[k].type;
+        memcpy(p->ble_others[kept].address, a, sizeof(a));
+        memcpy(p->ble_others[kept].name, nm, sizeof(nm));
+        p->ble_others[kept].type = t;
+        ++kept;
+    }
+    for (size_t k = kept; k < MESHCORE_PREFS_BLE_OTHERS; ++k)
+        memset(&p->ble_others[k], 0, sizeof(p->ble_others[k]));
     if (p->volume > 100)
         p->volume = 100;
     p->volume = (p->volume + 5) / 10 * 10;
@@ -204,6 +251,85 @@ static const char *const position_ids[] = {"none", "approx", "exact"};
 const char *meshcore_prefs_layout_name(meshcore_layout_t l) { return (unsigned int)l < 3 ? layouts[l] : "?"; }
 const char *meshcore_prefs_theme_name(meshcore_theme_t t) { return (unsigned int)t < 2 ? _(themes[t]) : "?"; }
 
+/* 0.9.40: "AA:BB:CC:DD:EE:FF,type,name". */
+static bool other(const char *v, meshcore_prefs_t *p, size_t k)
+{
+    const char *c1 = strchr(v, ','), *c2 = c1 != NULL ? strchr(c1 + 1, ',') : NULL;
+    if (c2 == NULL || c1 - v != 17 || c2 - c1 != 2 || (c1[1] != '0' && c1[1] != '1'))
+        return false;
+    memset(&p->ble_others[k], 0, sizeof(p->ble_others[k]));
+    memcpy(p->ble_others[k].address, v, 17);
+    p->ble_others[k].type = (unsigned int)(c1[1] - '0');
+    snprintf(p->ble_others[k].name, sizeof(p->ble_others[k].name), "%.31s", c2 + 1);
+    return true;
+}
+
+void meshcore_prefs_ble_paired(meshcore_prefs_t *p, const char *address, unsigned int type, const char *name)
+{
+    if (p == NULL || address == NULL || address[0] == '\0')
+        return;
+    /* paired again: out of the others first, so that no other is pushed out */
+    for (size_t k = 0; k < MESHCORE_PREFS_BLE_OTHERS; ++k)
+        if (strcmp(p->ble_others[k].address, address) == 0) {
+            for (size_t j = k; j + 1 < MESHCORE_PREFS_BLE_OTHERS; ++j)
+                p->ble_others[j] = p->ble_others[j + 1];
+            memset(&p->ble_others[MESHCORE_PREFS_BLE_OTHERS - 1], 0, sizeof(p->ble_others[0]));
+            break;
+        }
+    if (strcmp(p->ble_address, address) != 0 && p->ble_address[0] != '\0') {
+        /* the one used before goes first among the others */
+        for (size_t k = MESHCORE_PREFS_BLE_OTHERS - 1; k > 0; --k)
+            p->ble_others[k] = p->ble_others[k - 1];
+        memset(&p->ble_others[0], 0, sizeof(p->ble_others[0]));
+        snprintf(p->ble_others[0].address, sizeof(p->ble_others[0].address), "%s", p->ble_address);
+        snprintf(p->ble_others[0].name, sizeof(p->ble_others[0].name), "%s", p->ble_name);
+        p->ble_others[0].type = p->ble_type;
+    }
+    snprintf(p->ble_address, sizeof(p->ble_address), "%s", address);
+    snprintf(p->ble_name, sizeof(p->ble_name), "%s", name != NULL ? name : "");
+    p->ble_type = type;
+    meshcore_prefs_sanitize(p); /* the new one out of the others, repeats packed */
+}
+
+void meshcore_prefs_ble_forget(meshcore_prefs_t *p)
+{
+    if (p == NULL)
+        return;
+    memset(p->ble_address, 0, sizeof(p->ble_address));
+    memset(p->ble_name, 0, sizeof(p->ble_name));
+    p->ble_type = 0;
+    if (p->ble_others[0].address[0] != '\0') {
+        snprintf(p->ble_address, sizeof(p->ble_address), "%s", p->ble_others[0].address);
+        snprintf(p->ble_name, sizeof(p->ble_name), "%s", p->ble_others[0].name);
+        p->ble_type = p->ble_others[0].type;
+        for (size_t k = 0; k + 1 < MESHCORE_PREFS_BLE_OTHERS; ++k)
+            p->ble_others[k] = p->ble_others[k + 1];
+        memset(&p->ble_others[MESHCORE_PREFS_BLE_OTHERS - 1], 0, sizeof(p->ble_others[0]));
+    }
+    meshcore_prefs_sanitize(p);
+}
+
+bool meshcore_prefs_ble_choose(meshcore_prefs_t *p, size_t index)
+{
+    if (p == NULL || index >= MESHCORE_PREFS_BLE_OTHERS || p->ble_others[index].address[0] == '\0')
+        return false;
+    char address[sizeof(p->ble_address)], name[sizeof(p->ble_name)];
+    unsigned int type = p->ble_type;
+    memcpy(address, p->ble_address, sizeof(address));
+    memcpy(name, p->ble_name, sizeof(name));
+    snprintf(p->ble_address, sizeof(p->ble_address), "%s", p->ble_others[index].address);
+    snprintf(p->ble_name, sizeof(p->ble_name), "%s", p->ble_others[index].name);
+    p->ble_type = p->ble_others[index].type;
+    memset(&p->ble_others[index], 0, sizeof(p->ble_others[index]));
+    if (address[0] != '\0') {
+        memcpy(p->ble_others[index].address, address, sizeof(address));
+        memcpy(p->ble_others[index].name, name, sizeof(name));
+        p->ble_others[index].type = type;
+    }
+    meshcore_prefs_sanitize(p);
+    return true;
+}
+
 size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
 {
     if (p == NULL || out == NULL || size == 0)
@@ -215,15 +341,26 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "theme=%s\nsound=%d\nvolume=%u\ntouch_sound=%d\nkeyboard=%s\nlanguage=%s\nclock_24h=%d\n"
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
-                     "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n",
+                     "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n"
+                     "radio_link=%s\ntext_large=%d\nble_address=%s\nble_type=%u\nble_name=%s\nanimations=%d\n",
                      theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
-                     c.timezone_auto, c.setup_done);
+                     c.timezone_auto, c.setup_done, meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)c.radio_link),
+                     c.text_large, c.ble_address, c.ble_type, c.ble_name, c.animations);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
+    }
+    for (size_t k = 0; k < MESHCORE_PREFS_BLE_OTHERS && c.ble_others[k].address[0] != '\0'; ++k) { /* 0.9.40 */
+        int m = snprintf(out + n, size - (size_t)n, "ble_other%u=%s,%u,%s\n", (unsigned)(k + 1), c.ble_others[k].address,
+                         c.ble_others[k].type, c.ble_others[k].name);
+        if (m < 0 || (size_t)m >= size - (size_t)n) {
+            out[0] = '\0';
+            return 0;
+        }
+        n += m;
     }
     return (size_t)n;
 }
@@ -278,6 +415,7 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                 const char *k = line, *v = eq + 1;
                 int i;
                 unsigned int u;
+                meshcore_radio_link_mode_t link;
                 bool b, ok = true;
                 if (strcmp(k, "theme") == 0 && (i = pick(v, theme_ids, 2)) >= 0)
                     p->theme = (meshcore_theme_t)i;
@@ -311,6 +449,21 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->dnd_schedule = b;
                 else if (strcmp(k, "timezone_auto") == 0 && flag(v, &b))
                     p->timezone_auto = b;
+                else if (strcmp(k, "text_large") == 0 && flag(v, &b))
+                    p->text_large = b;
+                else if (strcmp(k, "animations") == 0 && flag(v, &b))
+                    p->animations = b;
+                else if (strcmp(k, "radio_link") == 0 && meshcore_radio_link_mode_parse(v, &link))
+                    p->radio_link = (unsigned int)link;
+                else if (strcmp(k, "ble_address") == 0 && strlen(v) < sizeof(p->ble_address))
+                    snprintf(p->ble_address, sizeof(p->ble_address), "%s", v);
+                else if (strcmp(k, "ble_name") == 0)
+                    snprintf(p->ble_name, sizeof(p->ble_name), "%.31s", v);
+                else if (strcmp(k, "ble_type") == 0 && number(v, 1, &u))
+                    p->ble_type = u;
+                else if (strncmp(k, "ble_other", 9) == 0 && k[9] >= '1' && k[9] < '1' + (int)MESHCORE_PREFS_BLE_OTHERS &&
+                         k[10] == '\0' && other(v, p, (size_t)(k[9] - '1')))
+                    ; /* 0.9.40 */
                 else if (strcmp(k, "setup_done") == 0 && flag(v, &b)) {
                     p->setup_done = b;
                     saw_setup = true;

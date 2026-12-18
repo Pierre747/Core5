@@ -1,4 +1,5 @@
 #include "meshcore_messages.h"
+#include "meshcore_map.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_channel_sheet.h"
@@ -29,6 +30,7 @@ typedef struct {
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
     lv_obj_t *menu_resend, *menu_delete, *menu_hint; /* the message menu's items */
+    lv_obj_t *menu_path; /* 0.9.41: the path on the map */
     bool delete_armed;     /* Supprimer touched once ... */
     uint32_t delete_at;    /* ... at this time */
     /* Conversation menu over the list (long press on a row), in the body. */
@@ -695,6 +697,7 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     bool failed = msg->status == MESHCORE_MESSAGE_FAILED;
     bool unrelayed = msg->unrelayed && msg->status == MESHCORE_MESSAGE_SENT;
     lv_obj_set_hidden(s->menu_resend, !(failed || unrelayed));
+    lv_obj_set_hidden(s->menu_path, msg->relay_paths == 0); /* 0.9.41: a relay heard: its path */
     lv_obj_set_hidden(s->menu_hint, !(failed || unrelayed));
     lv_label_set_text(s->menu_hint, unrelayed ? _("No repeater relayed this message.")
                                               : _("No delivery receipt from the recipient."));
@@ -994,6 +997,27 @@ static void send_clicked(lv_event_t *e) { send_now(lv_event_get_user_data(e)); }
 static void history_pressed(lv_event_t *e) { show_keyboard(lv_event_get_user_data(e), false); }
 static void history_scrolled(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); }
 static void scrim_pressed(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); }
+
+/* 0.9.41: the first relay heard, on the map. */
+static void path_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    uint32_t id = s->menu_id;
+    close_menu(s);
+    size_t index = 0;
+    const meshcore_message_t *msg = s->model != NULL ? meshcore_model_find_message(s->model, id, &index) : NULL;
+    if (msg == NULL || msg->relay_paths == 0)
+        return;
+    const meshcore_relay_path_t *rp = &msg->paths[0];
+    meshcore_path_t path;
+    meshcore_path_resolve(s->model, rp->hashes, rp->hash_size, rp->hash_count, &path);
+    path.has_snr = true;
+    path.snr_quarter_db = rp->snr_quarter_db;
+    char title[64];
+    snprintf(title, sizeof(title), _("Path: %u repeater(s), %u on the map"), (unsigned)path.count,
+             (unsigned)path.placed);
+    meshcore_map_show_path(&path, title);
+}
 
 static void resend_clicked(lv_event_t *e)
 {
@@ -1326,15 +1350,22 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_t *erase = button(s->menu, _(""
                                         LV_SYMBOL_TRASH
                                         "  Delete"), 0xECE4FB, 0x120C1E, 0);
-    if (resend == NULL || hint == NULL || erase == NULL ||
+    lv_obj_t *path = button(s->menu, _(""
+                                       LV_SYMBOL_GPS
+                                       "  Path on the map"), 0xF2D2A0, 0x120C1E, 0); /* 0.9.41 */
+    if (resend == NULL || hint == NULL || erase == NULL || path == NULL ||
+        lv_obj_add_event_cb(path, path_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(resend, resend_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(erase, delete_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
     s->menu_resend = resend;
     s->menu_hint = hint;
     s->menu_delete = erase;
-    lv_obj_t *items[] = {resend, erase};
-    for (unsigned int i = 0; i < 2; ++i) {
+    s->menu_path = path;
+    lv_obj_move_to_index(path, 0); /* first: above Resend */
+    lv_obj_set_hidden(path, true);
+    lv_obj_t *items[] = {resend, erase, path};
+    for (unsigned int i = 0; i < 3; ++i) {
         lv_obj_set_size(items[i], c ? 180 : 260, c ? 40 : 52);
         lv_obj_set_style_bg_color(items[i], lv_color_hex(0x3A2554), LV_STATE_PRESSED);
         lv_obj_set_style_radius(items[i], 8, 0);
@@ -1673,6 +1704,7 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->menu_message = s->menu_id;
     out->menu_resend = s->menu_resend != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_resend) ? s->menu_resend : NULL;
     out->menu_delete = s->menu_id != 0 ? s->menu_delete : NULL;
+    out->menu_path = s->menu_path != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_path) ? s->menu_path : NULL;
     out->text_limit = s->limit;
     out->list_menu = s->row_menu != SIZE_MAX;
     out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;

@@ -167,12 +167,13 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_seen.c src/app/meshcore_sound.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
     src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
-    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
+    src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_radio_link.c src/app/meshcore_usb_serial.c src/app/meshcore_ble_link.c src/app/meshcore_path.c src/app/meshcore_boot_guard.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
     src/app/meshcore_battery_log.c
     src/app/meshcore_i18n.c
     src/app/meshcore_lang.c
+    src/app/meshcore_lang_builtin.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
     src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c
     src/app/meshcore_qr_reader.c)
@@ -203,15 +204,17 @@ add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
     src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_map_nodes.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_screensaver.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c src/ui/meshcore_mesh_options.c
     src/ui/meshcore_pinpad.c src/ui/meshcore_battery_view.c src/ui/meshcore_memory_view.c src/ui/meshcore_boot_screen.c src/ui/meshcore_storage_view.c src/ui/meshcore_wipe_sheet.c src/ui/meshcore_setup.c src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_contacts.c
-    src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c
+    src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c src/ui/meshcore_draw_guard.c src/ui/meshcore_ble_panel.c src/ui/meshcore_radio_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
     src/ui/fonts/meshcore_text_24.c src/ui/fonts/meshcore_menu_22.c src/ui/fonts/meshcore_menu_14.c
     src/ui/fonts/meshcore_hero_52.c src/ui/fonts/meshcore_brand_20.c
     src/ui/fonts/meshcore_mono_11.c src/ui/fonts/meshcore_mono_15.c
     src/ui/fonts/meshcore_mono_9.c src/ui/fonts/meshcore_value_35.c
     src/ui/fonts/meshcore_clock_220.c src/ui/fonts/meshcore_clock_96.c
-    src/ui/fonts/meshcore_supplement.c)
+    src/ui/fonts/meshcore_supplement.c src/ui/fonts/meshcore_large.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl meshcore_app)
+# 0.9.34: labels drawn from a copy of their text (src/ui/meshcore_draw_guard.h).
+target_link_options(meshcore_ui INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters" "-Wl,-u,__wrap_lv_draw_label_iterate_characters")
 target_include_directories(meshcore_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(meshcore_ui PRIVATE -Wall -Wextra -Wpedantic)
@@ -240,6 +243,9 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     add_executable(capture_vector_v3 tests/capture_vector_v3.c src/simulator.c src/simulator_input.c src/hal/hal.c src/mouse_cursor_icon.c)
     target_link_libraries(capture_vector_v3 PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(capture_vector_v3 PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_executable(capture_docs tests/capture_docs.c src/simulator.c src/simulator_input.c src/hal/hal.c src/mouse_cursor_icon.c)
+    target_link_libraries(capture_docs PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(capture_docs PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_executable(test_meshcore_model tests/test_meshcore_model.c)
     target_link_libraries(test_meshcore_model PRIVATE meshcore_app)
     set_target_properties(test_meshcore_model PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -356,6 +362,21 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_sound PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_sound PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_sound COMMAND test_meshcore_sound)
+    add_executable(test_meshcore_ble_link tests/test_meshcore_ble_link.c)
+    target_link_libraries(test_meshcore_ble_link PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_ble_link PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_ble_link PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_ble_link COMMAND test_meshcore_ble_link)
+    add_executable(test_meshcore_path tests/test_meshcore_path.c)
+    target_link_libraries(test_meshcore_path PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_path PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_path PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_path COMMAND test_meshcore_path)
+    add_executable(test_meshcore_usb_serial tests/test_meshcore_usb_serial.c)
+    target_link_libraries(test_meshcore_usb_serial PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_usb_serial PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_usb_serial PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_usb_serial COMMAND test_meshcore_usb_serial)
     add_executable(test_meshcore_mesh_auto tests/test_meshcore_mesh_auto.c)
     target_link_libraries(test_meshcore_mesh_auto PRIVATE meshcore_app)
     set_target_properties(test_meshcore_mesh_auto PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -442,6 +463,10 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     target_link_libraries(test_meshcore_notify PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_notify PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_notify COMMAND test_meshcore_notify)
+    add_executable(test_meshcore_draw_guard tests/test_meshcore_draw_guard.c)
+    target_link_libraries(test_meshcore_draw_guard PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    set_target_properties(test_meshcore_draw_guard PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_draw_guard COMMAND test_meshcore_draw_guard)
     add_executable(test_meshcore_emoji tests/test_meshcore_emoji.c)
     target_link_libraries(test_meshcore_emoji PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_emoji PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -493,10 +518,14 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_typography PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_typography COMMAND test_meshcore_typography)
     set_tests_properties(meshcore_typography PROPERTIES TIMEOUT 30)
+    add_test(NAME meshcore_typography_large COMMAND test_meshcore_typography large) # 0.9.26
+    set_tests_properties(meshcore_typography_large PROPERTIES TIMEOUT 30)
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
         add_test(NAME utf8_nfc COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/check_utf8_nfc.py)
         add_test(NAME core5_log_tool COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/core5_log.py --selftest)
+        # 0.9.26: the packs built into the firmware match lang/*.lang.
+        add_test(NAME lang_builtin COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/i18n/embed.py --check)
         # Map tile files written by tools/maps (needs Pillow, optional).
         execute_process(COMMAND ${Python3_EXECUTABLE} -c "import PIL" RESULT_VARIABLE MESHCORE_NO_PIL
                         OUTPUT_QUIET ERROR_QUIET)
@@ -518,12 +547,20 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     # Real SDL mouse, wheel and key events on every page; each resolution and
     # window zoom in its own process.
     foreach(config "1280;720;1" "1280;720;0.75" "1280;720;0.5" "320;480;1" "320;480;0.75" "320;480;0.5"
-                   "1024;576;1") # interface scale 125 % (0.9.0)
+                   "1024;576;1" # interface scale 125 % (0.9.0)
+                   "1280;720;1;large" "320;480;1;large") # large text (0.9.26)
         list(GET config 0 w)
         list(GET config 1 h)
         list(GET config 2 z)
-        add_test(NAME interactions_${w}x${h}_z${z} COMMAND test_interactions ${w} ${h} ${z})
-        set_tests_properties(interactions_${w}x${h}_z${z} PROPERTIES TIMEOUT 180
+        list(LENGTH config n)
+        if(n EQUAL 4)
+            set(name interactions_${w}x${h}_z${z}_large)
+            add_test(NAME ${name} COMMAND test_interactions ${w} ${h} ${z} large)
+        else()
+            set(name interactions_${w}x${h}_z${z})
+            add_test(NAME ${name} COMMAND test_interactions ${w} ${h} ${z})
+        endif()
+        set_tests_properties(${name} PROPERTIES TIMEOUT 180
             ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
     endforeach()
 
@@ -543,7 +580,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
             test_meshcore_fetch test_http_openssl test_meshcore_statusbar test_meshcore_workspace test_meshcore_motion
             test_meshcore_home test_meshcore_contacts test_meshcore_settings test_meshcore_notify test_meshcore_emoji
             test_meshcore_device_ui test_meshcore_map test_map_pipeline test_meshcore_messages test_meshcore_navigation
-            test_meshcore_radar test_meshcore_typography test_interactions test_simulator capture_vector_v3)
+            test_meshcore_radar test_meshcore_typography test_interactions test_simulator capture_vector_v3 capture_docs)
         if(TARGET ${french_test})
             target_sources(${french_test} PRIVATE tests/support/meshcore_test_french.c)
             target_compile_definitions(${french_test} PRIVATE MESHCORE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -551,6 +588,7 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     endforeach()
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(capture_vector_v3 PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(capture_docs PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_model PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_geo PRIVATE -Wall -Wextra -Wpedantic)
         target_compile_options(test_meshcore_statusbar PRIVATE -Wall -Wextra -Wpedantic)

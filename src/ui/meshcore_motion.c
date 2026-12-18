@@ -1,4 +1,5 @@
 #include "meshcore_motion.h"
+#include "meshcore_device.h"
 /* LVGL 10-dev currently exposes cache eviction in this internal header. */
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
 #include <math.h>
@@ -227,3 +228,5 @@ void meshcore_motion_enter(lv_obj_t *page)
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_start(&a);
 }
+
+bool meshcore_motion_light(void) { return meshcore_device_prefs()->animations; }

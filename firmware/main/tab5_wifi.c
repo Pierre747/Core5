@@ -100,6 +100,11 @@ int __wrap_eh_host_port_reset_slave(void)
 
 static bool hosted_started; /* esp_hosted_init done once; never deinit (it hung in 0.5.1) */
 
+bool tab5_wifi_c6_ready(void) { return state == 1; }
+
+static volatile int c6_major; /* 0.9.37: ESP-Hosted major version on the C6, 0 unknown */
+int tab5_wifi_c6_major(void) { return c6_major; }
+
 static void bring_up(void *arg)
 {
     bool cycle = arg != NULL; /* a retry: power the C6 off and on first */
@@ -125,6 +130,8 @@ static void bring_up(void *arg)
         } else {
             esp_hosted_coprocessor_fwver_t v = {0};
             if (esp_hosted_get_coprocessor_fwversion(&v) == 0)
+                c6_major = (int)v.major1;
+            if (c6_major > 0)
                 ESP_LOGI(TAG, "ESP32-C6 answers: ESP-Hosted %lu.%lu.%lu on the C6, %d.%d.%d on the Tab5",
                          (unsigned long)v.major1, (unsigned long)v.minor1, (unsigned long)v.patch1,
                          ESP_HOSTED_VERSION_MAJOR_1, ESP_HOSTED_VERSION_MINOR_1, ESP_HOSTED_VERSION_PATCH_1);

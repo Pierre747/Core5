@@ -27,7 +27,7 @@ static void check_navigation(int32_t width, int32_t height)
         CHECK(lv_tabview_get_tab_count(navigation) == 5);
         CHECK(lv_tabview_get_tab_bar_position(navigation) == LV_DIR_LEFT);
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
-        CHECK(timer_count() == timers + 23); /* + Options: storage content (0.9.19); + Options: memory gauges (0.9.15); + Options: languages (0.9.9); + Options: battery curve (0.9.8); + Accueil: radar plot (0.9.0); */ /* + Navigation: automatic MeshCore actions; + Carte: tiles picked up from the worker; + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner; + Options: tiles, Bluetooth, tools, update */
+        CHECK(timer_count() == timers + 24); /* + Options: Bluetooth companions (0.9.36); + Options: storage content (0.9.19); + Options: memory gauges (0.9.15); + Options: languages (0.9.9); + Options: battery curve (0.9.8); + Accueil: radar plot (0.9.0); */ /* + Navigation: automatic MeshCore actions; + Carte: tiles picked up from the worker; + Messages: deferred "mark as read", channel added, QR scanner; + Contacts: animations, QR scanner; + Options: tiles, Bluetooth, tools, update */
         CHECK(!meshcore_navigation_select(navigation, MESHCORE_TAB_COUNT));
         CHECK(lv_tabview_get_tab_active(navigation) == MESHCORE_TAB_HOME);
         lv_obj_t * content = lv_tabview_get_content(navigation);
@@ -147,7 +147,15 @@ static void check_navigation(int32_t width, int32_t height)
     CHECK(meshcore_navigation_get_home(navigation)==home);
     lv_obj_delete(radar);
     CHECK(meshcore_home_get_radar(home) == NULL);
+    /* 0.9.41: a tab touched before keeps no halo (a hover left by the touch
+     * screen): only the active tab is lit. */
+    lv_obj_t *messages_tab = lv_tabview_get_tab_button(navigation, MESHCORE_TAB_MESSAGES);
+    lv_obj_t *map_tab = lv_tabview_get_tab_button(navigation, MESHCORE_TAB_MAP);
+    CHECK(meshcore_navigation_select(navigation, MESHCORE_TAB_MESSAGES));
+    lv_obj_add_state(messages_tab, LV_STATE_HOVERED | LV_STATE_FOCUSED);
     CHECK(meshcore_navigation_select(navigation, MESHCORE_TAB_MAP));
+    CHECK(!lv_obj_has_state(messages_tab, LV_STATE_HOVERED) && !lv_obj_has_state(messages_tab, LV_STATE_FOCUSED));
+    CHECK(!lv_obj_has_state(messages_tab, LV_STATE_CHECKED) && lv_obj_has_state(map_tab, LV_STATE_CHECKED));
     CHECK(meshcore_navigation_select(navigation, MESHCORE_TAB_HOME));
     lv_obj_delete(home);
     CHECK(meshcore_navigation_get_home(navigation) == NULL);

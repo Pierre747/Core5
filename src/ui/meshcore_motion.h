@@ -15,6 +15,11 @@ bool meshcore_motion_attach(lv_obj_t * object);
  * created later. */
 void meshcore_motion_set_animated(bool animated);
 bool meshcore_motion_animated(void);
+/* 0.9.42: the light animations, apart from the ones above: the start-up and
+ * closing fades of the backlight and the banners sliding in. Cheap (no full
+ * repaint), on the Tab5 too; off with Options › Screen and lock ›
+ * Animations (prefs animations). */
+bool meshcore_motion_light(void);
 /* Restartable native entrance effects. Deletion cancels LVGL animations. */
 void meshcore_motion_enter(lv_obj_t * page);
 #endif

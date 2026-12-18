@@ -14,6 +14,7 @@
  *   nvs_flash (and esp_wifi_remote on the Tab5). */
 #ifdef ESP_PLATFORM
 #include "meshcore_net_esp.h"
+#include "app/meshcore_attr.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_wifi.h"
 #include "esp_event.h"
@@ -43,7 +44,7 @@ static esp_state_t st;
 static struct {
     char ssid[MESHCORE_WIFI_SSID_SIZE];
     uint8_t channel;
-} seen[SEEN_MAX];
+} seen[SEEN_MAX] MESHCORE_PSRAM_BSS;
 static size_t seen_count;
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)

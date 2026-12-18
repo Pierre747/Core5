@@ -1,7 +1,7 @@
 /* HTTPS transport of the Tab5 (meshcore_http.h) over esp_http_client.
  *
  * NOT BUILT NOR TESTED in this repository (no ESP-IDF target): to validate
- * on the Tab5 (docs/VERIFICATION_TAB5.md).
+ * on the Tab5 (docs/archive/VERIFICATION_TAB5.md).
  *
  * - Certificates checked against ESP-IDF's bundle of root CAs
  *   (esp_crt_bundle_attach, CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y), host name

@@ -732,7 +732,9 @@ static bool build_landing(settings_t *s)
     lv_obj_set_size(s->landing, lv_pct(100), lv_pct(100));
     lv_obj_set_flex_flow(s->landing, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s->landing, c ? 6 : 12, 0);
-    lv_obj_set_size(s->quick_row, lv_pct(100), c ? 44 : 66);
+    /* 0.9.26, large text: taller shortcuts, a name on up to two lines. */
+    bool large = meshcore_typography_large();
+    lv_obj_set_size(s->quick_row, lv_pct(100), c ? 44 : large ? 90 : 66);
     lv_obj_set_flex_flow(s->quick_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(s->quick_row, c ? 4 : 10, 0);
     for (unsigned int q = 0; q < QUICKS; ++q) {
@@ -755,7 +757,9 @@ static bool build_landing(settings_t *s)
         if (s->quick_state[q] == NULL)
             return false;
         /* One line each, cut with "…" rather than wrapped. */
-        lv_obj_set_height(s->quick_name[q], lv_font_get_line_height(meshcore_typography_controls()));
+        int32_t name_line = lv_font_get_line_height(meshcore_typography_controls());
+        lv_obj_set_height(s->quick_name[q], large && !c ? LV_SIZE_CONTENT : name_line);
+        lv_obj_set_style_max_height(s->quick_name[q], 2 * name_line, 0);
         lv_obj_set_height(s->quick_state[q], lv_font_get_line_height(meshcore_typography_micro()));
         lv_label_set_text_static(s->quick_name[q], _(quicks[q].name));
         lv_obj_set_hidden(s->quick_name[q], c); /* compact: the icon alone */
@@ -896,7 +900,7 @@ static bool build_parts(settings_t *s)
         return false;
     /* Radio LoRa, Contacts: one holder, its Contacts section moved. */
     s->mesh = meshcore_mesh_settings_create(col[MESHCORE_OPTIONS_RADIO], s->workspace, c);
-    if (s->mesh == NULL || !move(child(s->mesh, 1), col[MESHCORE_OPTIONS_CONTACTS]))
+    if (s->mesh == NULL || !move(child(s->mesh, 2), col[MESHCORE_OPTIONS_CONTACTS])) /* 0: radio module, 1: LoRa */
         return false;
     /* Notifications */
     lv_obj_t *sec = meshcore_form_section(col[MESHCORE_OPTIONS_NOTIFICATIONS], _("Received messages"), c);

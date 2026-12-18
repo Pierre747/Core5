@@ -1,4 +1,5 @@
 #include "meshcore_field.h"
+#include "app/meshcore_attr.h"
 #include "meshcore_clipboard.h"
 #include "meshcore_ui_common.h"
 #include <string.h>
@@ -15,7 +16,7 @@ typedef struct {
 #define GAP 2
 #define MARGIN 4
 
-static field_t fields[MESHCORE_FIELD_MAX];
+static field_t fields[MESHCORE_FIELD_MAX] MESHCORE_PSRAM_BSS;
 static bool replacing; /* our own deletions pass through the INSERT event */
 
 /* ---- UTF-8, by character index ----------------------------------------- */

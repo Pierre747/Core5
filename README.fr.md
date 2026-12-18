@@ -6,42 +6,72 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.9.25%20b%C3%AAta-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-0.9.43%20stable-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
+  <img alt="Radio" src="https://img.shields.io/badge/radio-USB%20%C2%B7%20Bluetooth%20%C2%B7%20C6L-7e22ce?style=for-the-badge">
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-e0457b?style=for-the-badge"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
-**CORE5 fait d'une M5Stack Tab5 une messagerie hors réseau.** Branche-lui une
-radio LoRa M5Stack Unit C6L, et tu parles à tout le maillage MeshCore depuis
-un écran tactile de 5 pouces : sans téléphone, sans Internet, sans
-application.
-
-- 💬 **Parler** : canaux, messages directs avec accusés de réception, rooms.
-- 🗺️ **Voir** : les nœuds autour de toi sur une carte et un radar, un trace-route saut par saut.
-- 🔋 **Vivre avec** : historique gardé, Wi-Fi, GPS, code PIN, en français, anglais ou espagnol.
-
-> [!IMPORTANT]
-> **Unit C6L uniquement, pour l'instant.** CORE5 parle à la radio par le port
-> Grove de la Tab5 : les autres radios MeshCore (compagnons en Bluetooth ou en
-> USB) ne sont pas encore prises en charge.
+**CORE5 fait d'une M5Stack Tab5 une messagerie hors réseau.** Associe-lui
+**n'importe quel compagnon MeshCore**, et tu parles à tout le maillage depuis un
+écran tactile de 5 pouces : sans téléphone, sans Internet, sans application.
 
 <p align="center">
-  <img src="docs/readme/tour-fr.gif" alt="CORE5 qui démarre, puis l'Accueil, les Messages, les Contacts et les Options" width="800">
+  <img src="docs/images/fr/tour.webp" alt="CORE5 qui démarre, puis l'accueil, la radio, les messages, les contacts, la carte et les options" width="860">
 </p>
+
+> [!IMPORTANT]
+> **CORE5 est ouvert à tous les compagnons MeshCore.** Il n'est plus réservé au
+> Unit C6L : un compagnon RAK, Heltec, LilyGO, Seeed… marche tel quel, branché en
+> USB ou associé en Bluetooth.
+
+## 📡 Ta radio, comme tu veux
+
+| 🔌 **USB** | 📶 **Bluetooth** | 🧩 **Unit C6L** |
+|:---|:---|:---|
+| Un compagnon en **firmware USB**, sur le port **USB-A** de la Tab5 (qui l'alimente). | Un compagnon en **firmware Bluetooth** : RECHERCHER, puis son **PIN**. La Tab5 s'y reconnecte seule ensuite. | Le module LoRa de M5Stack, sur le port **Grove**, en mode Grove. |
+| Vérifié avec la Heltec Mesh Node T096. | Jusqu'à quatre compagnons associés, un appui pour passer de l'un à l'autre. | [Son flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) en un clic. |
+
+En **AUTOMATIQUE** (le réglage par défaut), CORE5 prend l'USB, puis le compagnon
+Bluetooth associé, puis le port Grove. Il ne parle à ta radio que par les
+commandes officielles du protocole compagnon MeshCore : il reste compatible
+avec tous les appareils et toutes les applications MeshCore.
+
+## ✨ Ce que fait CORE5
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/fr/bluetooth.webp" alt="Association d'un compagnon Bluetooth avec son PIN"><br><b>Bluetooth en un geste</b> : la pastille RADIO de l'accueil ouvre la fenêtre radio. On cherche, on touche son compagnon, on tape son PIN.</td>
+    <td width="50%"><img src="docs/images/fr/route.webp" alt="La route d'un contact dessinée sur la carte"><br><b>Le chemin sur la carte</b> : la route d'un contact, ou celle d'un message relayé, de répéteur en répéteur.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/fr/setup.webp" alt="L'assistant d'accueil, écran par écran"><br><b>Assistant d'accueil</b> : langue et horloge, radio, Wi-Fi, ton nœud, code PIN, puis un récapitulatif.</td>
+    <td><img src="docs/images/fr/trace.webp" alt="Un trace-route saut par saut"><br><b>Trace-route</b> : la route aller-retour vers un nœud, avec le signal à chaque saut.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/fr/discover.webp" alt="DISCOVER : les nœuds à portée répondent"><br><b>DISCOVER et ADVERTISE</b> : les nœuds à portée directe répondent, toi tu t'annonces.</td>
+    <td><img src="docs/images/fr/banner.webp" alt="Un bandeau de nouveau message qui glisse depuis le haut"><br><b>Bandeaux</b> : nouveau message, radio perdue ou revenue, nouvelle version ; un appui y emmène.</td>
+  </tr>
+</table>
+
+- 💬 **Parler** : canaux (Public, #hashtag, privés par QR code), messages directs avec accusés de réception, rooms.
+- 🗺️ **Voir** : la carte (OpenStreetMap sans clé, CARTO et Geoapify avec [ta clé gratuite](DOCUMENTATION.fr.md#obtenir-une-clé-de-carte-facultatif), tes tuiles sur la microSD), les nœuds autour de toi, le GPS.
+- 🔐 **Garder** : historique chiffré, code PIN, effacement d'urgence, aucune clé ni mot de passe dans les journaux.
+- 🌍 **Vivre avec** : anglais, français, espagnol ; Wi-Fi ; animations légères ; mises à jour signées par le Wi-Fi.
 
 ## ⚡ Démarrer en 3 étapes
 
 | | |
 |:---:|---|
-| **1** | **Prépare le Unit C6L** avec son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mets-le en mode **Grove**, branche-le sur le port Grove de la Tab5. |
-| **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux) : branche la Tab5 en USB, ouvre CORE5, touche **Burn**. |
-| **3** | **C'est fini !** Chaque mise à jour arrive ensuite **par le Wi-Fi**, depuis la Tab5 : Options › Mise à jour › **INSTALLER**. Tes réglages restent. M5Burner ne sert qu'à la première installation : il efface toute la mémoire. |
+| **1** | **Prépare ta radio.** Un compagnon MeshCore : flashe-le avec le [flasheur MeshCore](https://flasher.meshcore.io) en firmware **USB** (et branche-le sur le port USB-A de la Tab5) ou **Bluetooth**. Ou un Unit C6L : son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mode **Grove**, port Grove de la Tab5. |
+| **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux) : branche la Tab5 en USB-C, ouvre CORE5, touche **Burn**. L'assistant d'accueil s'ouvre. |
+| **3** | **C'est fini !** Chaque mise à jour arrive ensuite **par le Wi-Fi**, depuis la Tab5 : Options › Mise à jour et à propos › **INSTALLER**. Tes réglages restent. M5Burner ne sert qu'à la première installation : il efface toute la mémoire. |
 
 <p align="center">
   <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
-  <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-fr.svg" alt="Télécharger CORE5" width="440"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img src="docs/readme/button-download-fr.svg" alt="Télécharger CORE5" width="440"></a>
 </p>
 
 > [!TIP]
@@ -49,6 +79,18 @@ application.
 > donne les commandes pour Windows, macOS et Linux, avec d'abord une copie du
 > firmware d'usine. Rien ne touche aux eFuses de la Tab5 : tu peux toujours
 > revenir en arrière.
+
+## 🧰 Le matériel essayé avec CORE5
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/hardware/unit-c6l.webp" alt="M5Stack Unit C6L" width="200"><br><b>M5Stack Unit C6L</b><br><sub>Radio LoRa (SX1262 + ESP32-C6), 868 / 922 MHz, port Grove</sub></td>
+    <td align="center" width="33%"><img src="docs/images/hardware/gps-v2.webp" alt="Module GPS M5Stack V2" width="200"><br><b>M5Stack GPS V2</b><br><sub>ATGM336H-6N sur le M5-Bus, interrupteurs <b>2 et 7</b> sur ON</sub></td>
+    <td align="center" width="33%"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="200"><br><b>Antenne GNSS BT-104D</b><br><sub>Spirale active GPS, GLONASS, BeiDou, Galileo (SMA), à la place de l'antenne d'origine</sub></td>
+  </tr>
+</table>
+
+Le détail (branchements, interrupteurs, réglages) est dans la [documentation](DOCUMENTATION.fr.md#le-matériel-essayé-avec-core5).
 
 ## 📚 Envie de tous les détails ?
 
@@ -90,4 +132,4 @@ le lit dans ton navigateur et ne garde que ce qui aide à corriger.
 - 🎨 [LVGL](https://lvgl.io) pour l'interface, [ESP-IDF](https://github.com/espressif/esp-idf) pour la Tab5.
 - 📄 CORE5 : [licence MIT](LICENSE) ; les polices et les autres composants gardent la leur ([détails](THIRD_PARTY_NOTICES.md)).
 
-<sub>Projet communautaire indépendant, non affilié à MeshCore, M5Stack ni Espressif.</sub>
+<sub>Les images de l'interface sont dessinées par le code même de CORE5, avec un maillage inventé. Projet communautaire indépendant, non affilié à MeshCore, M5Stack ni Espressif.</sub>

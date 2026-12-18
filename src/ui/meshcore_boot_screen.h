@@ -9,7 +9,8 @@
  * Meant for lv_layer_top() so the screens can be built underneath; it takes
  * the touches until it goes. The firmware calls lv_refr_now() after each
  * change (the start runs in the LVGL task, nothing else draws meanwhile).
- * No animation (docs/CONTRAINTES_TAB5.md). LVGL thread. */
+ * No timed animation (docs/CONTRAINTES_TAB5.md); since 0.9.42 a ring around
+ * the mark fills as the steps finish. LVGL thread. */
 #include "lvgl/lvgl.h"
 #include <stdbool.h>
 
@@ -43,5 +44,13 @@ typedef struct {
     lv_obj_t *row[MESHCORE_BOOT_MAX_STEPS];
 } meshcore_boot_screen_snapshot_t;
 bool meshcore_boot_screen_snapshot(lv_obj_t *boot, meshcore_boot_screen_snapshot_t *out);
+
+/* 0.9.42: the ring around the mark fills as the steps finish (done or gone
+ * on without): 0..1000. */
+unsigned int meshcore_boot_screen_progress(lv_obj_t *boot);
+/* 0.9.42: the closing screen (restart: update, language, RESTART): the mark
+ * with its ring full, CORE5 and the line given; no steps. Drawn once, then
+ * the backlight fades out (firmware). NULL on failure. */
+lv_obj_t *meshcore_boot_screen_farewell(lv_obj_t *parent, bool compact, const char *line);
 
 #endif

@@ -13,7 +13,7 @@ if("$ENV{IDF_COMPONENT_MANAGER}" STREQUAL "0")
 endif()
 
 idf_component_register(
-    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_mesh.c tab5_power.c tab5_wifi.c tab5_secrets.c tab5_lv_mem.c tab5_romlog.c tab5_ota.c tab5_camera.c tab5_audio.c
+    SRCS tab5_main.c tab5_board.c tab5_display.c tab5_gps.c tab5_mesh.c tab5_power.c tab5_wifi.c tab5_secrets.c tab5_lv_mem.c tab5_romlog.c tab5_ota.c tab5_camera.c tab5_audio.c tab5_usb_radio.c tab5_boot_guard.c tab5_ble_radio.c
          ${core5_app} ${core5_ui}
          # Network of the Tab5 (Wi-Fi backend, HTTPS transport); the encrypted
          # key store (meshcore_keys_nvs.c) waits for the eFuse decision.
@@ -24,7 +24,7 @@ idf_component_register(
     INCLUDE_DIRS . ${repo} ${repo}/src ${repo}/third_party/quirc
     PRIV_REQUIRES lvgl esp_lcd esp_driver_i2c esp_driver_ledc esp_driver_gpio esp_driver_uart esp_driver_sdmmc
                   sdmmc fatfs wear_levelling vfs esp_timer esp_psram esp_mm esp_driver_ppa esp_driver_i2s efuse pthread
-                  esp_wifi esp_netif esp_event nvs_flash lwip hal esp_video esp_cam_sensor esp_http_client esp_https_ota app_update bootloader_support spi_flash esp-tls mbedtls ${board_drivers})
+                  esp_wifi esp_netif esp_event nvs_flash lwip hal esp_video esp_cam_sensor esp_http_client esp_https_ota app_update bootloader_support spi_flash esp-tls mbedtls usb usb_host_cdc_acm bt ${board_drivers})
 
 # One tile download at a time on the Tab5 (src/app/meshcore_tile_fetch.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE MESHCORE_FETCH_WORKERS=1)
@@ -39,6 +39,10 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "-u lv_mem_init")
 # ESP-Hosted 3.0.9+ parks the C6 reset line HIGH, which holds the Tab5's C6 in
 # reset (its GPIO15 is inverted). tab5_wifi.c replaces that reset at link time.
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=eh_host_port_reset_slave")
+
+# 0.9.34: LVGL draws each label from a copy of its text, taken by CORE5
+# (src/ui/meshcore_draw_guard.h): the large-text start-up freeze of 14/12.
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters" "-u __wrap_lv_draw_label_iterate_characters")
 
 # quirc, as Espressif builds it (floats, tgmath); its own warnings are not ours.
 set_source_files_properties(${repo}/third_party/quirc/decode.c ${repo}/third_party/quirc/identify.c

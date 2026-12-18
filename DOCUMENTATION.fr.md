@@ -3,46 +3,169 @@
 *[English version](DOCUMENTATION.md)*
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
-te faut, l'installation, chaque écran, tes données, le dépannage et la
-compilation depuis les sources. Cette page décrit **CORE5 0.9.25** ; ce qui a
-changé à chaque version est dans le [journal des versions](CHANGELOG.fr.md).
-Les noms des boutons sont ceux de l'interface en français (pack français
-installé).
+te faut, ta radio, l'installation, chaque écran, tes données, le dépannage et
+la compilation depuis les sources. Cette page décrit **CORE5 0.9.43**, la
+version stable ; ce qui a changé à chaque version est dans le
+[journal des versions](CHANGELOG.fr.md). Les noms des boutons sont ceux de
+l'interface en français.
 
-> [!NOTE]
-> CORE5 est en **bêta**. Il tourne tous les jours sur une vraie Tab5 avec un
-> Unit C6L ; la 0.9.20 a été la première Release publique.
+> [!IMPORTANT]
+> **CORE5 est ouvert à tous les compagnons MeshCore.** Il n'est plus réservé au
+> Unit C6L : un compagnon RAK, Heltec, LilyGO, Seeed… marche tel quel, branché
+> en **USB** ou associé en **Bluetooth**. Le Unit C6L reste un très bon choix,
+> sur le port Grove.
 
 > [!TIP]
 > Un souci ? [Signale-le](#signaler-un-problème) en deux minutes depuis ton
 > navigateur : seules les erreurs sont gardées, et c'est toi qui envoies le
 > rapport.
 
+<p align="center">
+  <img src="docs/images/fr/tour.webp" alt="CORE5 qui démarre, puis l'accueil, la radio, les messages, les contacts, la carte et les options" width="860">
+</p>
+
 ## Ce qu'il te faut
 
 | Besoin | Quoi |
 | --- | --- |
 | **Indispensable** | Une **M5Stack Tab5** (ESP32-P4). Ses trois écrans sont reconnus : ILI9881C + GT911, ST7123 et ST7121 |
-| **Indispensable** | Un **M5Stack Unit C6L** sur le **port Grove** de la Tab5, avec un firmware MeshCore **compagnon** en mode Grove (115 200 bauds ; essayé avec MeshCore 1.19) |
-| **Indispensable** | Un ordinateur avec Python 3 et un câble USB-C **de données**, pour flasher |
+| **Indispensable** | **Une radio MeshCore**, au choix : un **compagnon MeshCore** (RAK, Heltec, LilyGO, Seeed…) en **USB** ou en **Bluetooth**, ou un **M5Stack Unit C6L** sur le port Grove. Essayé avec MeshCore 1.19 |
+| **Indispensable** | Un ordinateur et un câble USB-C **de données**, pour la première installation |
 | Facultatif | Une carte **microSD** (FAT32) : tuiles de carte, journaux, et copie de référence des réglages et de l'historique. Sans carte, tout sauf les tuiles est gardé dans la mémoire de la Tab5 |
-| Facultatif | Un **M5Stack GPS v2.1** sur le M5-Bus : interrupteurs **2 et 7 sur ON**, tous les autres sur OFF ; à monter Tab5 éteinte |
-| Facultatif | Un réseau **Wi-Fi** : tuiles de carte, heure réseau, packs de langue, vérification des mises à jour |
+| Facultatif | Un **module GPS M5Stack V2** sur le M5-Bus ([réglages](#le-module-gps-m5stack-v2)) |
+| Facultatif | Un réseau **Wi-Fi** : tuiles de carte, heure réseau, packs de langue, mises à jour |
+
+CORE5 est le client : il remplace l'application du téléphone, et ta radio fait
+le travail LoRa. Il ne lui parle que par les commandes officielles du protocole
+compagnon MeshCore : il reste compatible avec tous les appareils et toutes les
+applications MeshCore.
+
+## Le matériel essayé avec CORE5
+
+CORE5 tourne tous les jours sur une Tab5 avec ce matériel : c'est celui que tu
+peux acheter sans hésiter.
+
+### Le Unit C6L
+
+<p align="center"><img src="docs/images/hardware/unit-c6l.webp" alt="M5Stack Unit C6L avec ses antennes LoRa et Wi-Fi" width="260"></p>
+
+Le **M5Stack Unit C6L** est une radio LoRa (SX1262) pilotée par un ESP32-C6, en
+**868 MHz** (Europe) ou **922 MHz** selon le modèle. Il se branche sur le **port
+Grove** de la Tab5 avec le câble fourni, et la Tab5 l'alimente. Il peut aussi
+servir de compagnon **Bluetooth**. Voir [Ou : le Unit C6L](#ou--le-unit-c6l)
+pour le préparer.
+
+### Le module GPS M5Stack V2
+
+<p align="center"><img src="docs/images/hardware/gps-v2.webp" alt="Module GPS M5Stack V2, puce ATGM336H-6N, vu de dessous avec ses interrupteurs" width="300"></p>
+
+Le **module GPS M5Stack V2** (puce **ATGM336H-6N**) se monte à l'arrière de la
+Tab5, sur le **M5-Bus**. Pour qu'il parle à la Tab5 :
+
+| Réglage | Valeur |
+| --- | --- |
+| Interrupteurs **2 et 7** | **ON** |
+| Tous les autres interrupteurs | OFF |
+| Liaison série | la Tab5 reçoit sur **G7** et émet sur **G6**, à **115 200 bauds** |
+| Alimentation | **5 V** du M5-Bus, allumé par CORE5 au démarrage |
+| Restent libres | les GPIO 37 et 38, le port Grove A |
+
+> [!WARNING]
+> Monte ou démonte le module **Tab5 éteinte**. Un interrupteur mal placé ne
+> casse rien, mais le GPS ne répond pas : l'écran de démarrage affiche alors
+> le GPS en ambre.
+
+Au démarrage, le journal série dit `tab5-gps: listening: RX G7, TX G6, 115200
+bauds` puis `first bytes from the GPS module`. Options › **Position et carte**
+donne le nombre de satellites.
+
+### L'antenne GNSS BT-104D
+
+<p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="220"></p>
+
+À la place de l'antenne d'origine du module GPS, l'antenne **BT-104D** se visse
+directement sur sa prise SMA. C'est une antenne **spirale active** (gain 28 dB
+± 2) pour la bande L1 de tous les systèmes : **GPS L1, GLONASS G1, BeiDou B1 et
+Galileo E1**. Elle mesure 18,5 × 50 mm. C'est l'antenne avec laquelle CORE5
+est essayé tous les jours.
+
+## Ta radio MeshCore
+
+Trois façons de relier ta radio à la Tab5. En **AUTOMATIQUE** (le réglage par
+défaut), CORE5 prend l'USB, puis le compagnon Bluetooth associé, puis le port
+Grove. Le choix se fait dans l'assistant d'accueil, d'un geste depuis la
+pastille **RADIO** de l'accueil, ou dans Options › **Radio LoRa** › **Module
+radio**.
+
+![La fenêtre RADIO, ouverte depuis l'accueil](docs/images/fr/radio-sheet.webp)
+
+### Un compagnon USB
 
 > [!IMPORTANT]
-> **Pour l'instant, CORE5 ne fonctionne qu'avec le M5Stack Unit C6L.** Il
-> parle à la radio uniquement par le port Grove de la Tab5. Les autres radios
-> MeshCore ne sont pas encore prises en charge, même avec un firmware
-> compagnon : ni en Bluetooth (BLE), ni en USB (cartes Heltec, LilyGo, RAK…),
-> ni câblées à la main. La prise en charge des compagnons USB est envisagée
-> pour une version suivante.
+> **Un compagnon USB se branche obligatoirement sur le port USB-A de la Tab5.**
+> Le port USB-C ne fournit pas de courant et reste réservé à la charge, à
+> M5Burner et au journal série : un compagnon branché là n'est pas vu.
 
-CORE5 est le client : il remplace l'application du téléphone, et le Unit C6L
-fait le travail LoRa. CORE5 ne lui parle que par des commandes officielles du
-protocole compagnon MeshCore : il reste compatible avec tous les appareils et
-toutes les applications MeshCore.
+1. Ouvre le [flasheur MeshCore](https://flasher.meshcore.io) dans Chrome, Edge
+   ou Opera sur un ordinateur, choisis ta carte et le firmware **USB Serial
+   Companion**, puis flashe.
+2. Branche la carte sur le port **USB-A** de la Tab5 avec un câble de données.
+   La Tab5 l'alimente.
+3. C'est tout : en AUTOMATIQUE ou en **COMPAGNON USB**, CORE5 la trouve et lit
+   son nom, ses réglages LoRa, ses contacts et ses canaux.
 
-### Préparer le Unit C6L
+**Quelles cartes ?**
+- **USB natif** : nRF52840 (Heltec Mesh Node T096 vérifiée, RAK4631, T-Echo,
+  T114, Xiao nRF52…), ESP32-S3/C3/C6 qui utilisent leur propre USB, RP2040.
+- **Puce USB-série** : CP210x (Heltec V2/V3, anciens T-Beam…), CH340/CH341,
+  CH9102/CH343 (T-Beam récents…) et FTDI. CORE5 règle la puce à 115 200 bauds
+  et laisse ses lignes DTR et RTS au repos, pour que l'ESP32 derrière ne
+  redémarre pas. Pas encore vérifié sur une vraie carte : dis-nous si ça marche.
+
+**Matériel non compatible.** La Tab5 le dit elle-même, en bandeau et sous
+Connexion, avec l'identifiant USB de l'appareil : un appareil qui n'est pas un
+port série (clavier, clé USB, hub), une puce Prolific PL2303, ou une carte qui
+ne répond pas en compagnon MeshCore (firmware Bluetooth, répéteur…). Le message
+rappelle alors le flasheur MeshCore.
+
+### Ou : un compagnon Bluetooth
+
+Tous les compagnons MeshCore en **firmware Bluetooth** parlent la même langue,
+quelle que soit la carte : une seule association marche pour tous.
+
+<p align="center"><img src="docs/images/fr/bluetooth.webp" alt="Associer un compagnon Bluetooth : COMPAGNON BLUETOOTH, la recherche, le compagnon touché, son PIN, puis connecté" width="720"></p>
+
+1. Flashe ton compagnon en firmware **Bluetooth Companion**
+   ([flasheur MeshCore](https://flasher.meshcore.io)). Il ne doit pas être
+   connecté à un téléphone en même temps : un compagnon ne parle qu'à une
+   application, et se cache quand il est déjà connecté.
+2. Touche la pastille **RADIO** de l'accueil (ou Options › Radio LoRa ›
+   Module radio), puis **COMPAGNON BLUETOOTH**. La recherche (8 s) démarre
+   toute seule ; **RECHERCHER** la relance.
+3. Touche ton compagnon dans la liste. S'il n'y est pas mais figure dans
+   **Autres appareils à proximité**, touche-le aussi : CORE5 vérifie à la
+   connexion que c'est bien un compagnon MeshCore.
+4. Tape son **PIN** à six chiffres : **123456** par défaut sur les cartes sans
+   écran, ou celui affiché sur son écran, puis **OK**. **ANNULER** arrête tout.
+
+La Tab5 se reconnecte ensuite toute seule à chaque démarrage, sans redemander
+le PIN. Jusqu'à **quatre compagnons** restent associés : ceux d'avant sont
+listés en dessous, un appui passe de l'un à l'autre sans PIN. **OUBLIER**
+retire celui utilisé.
+
+Quand le Bluetooth est utilisé :
+- l'**icône Bluetooth** à droite de l'heure est lavande quand le compagnon
+  répond, ambre pendant la connexion ou après une perte ; un appui ouvre la
+  fenêtre RADIO ;
+- un **bandeau** prévient si le compagnon est perdu, puis revenu ;
+- Options › Radio LoRa donne son **signal** (« signal -61 dBm », avec un
+  conseil sous -90 dBm) et la **batterie de la radio**.
+
+Le Bluetooth de la Tab5 est celui de son ESP32-C6 (le module Wi-Fi) : il
+démarre en une seconde environ, et seulement si on s'en sert. CORE5 ne modifie
+jamais le firmware de l'ESP32-C6.
+
+### Ou : le Unit C6L
 
 Le plus simple est le
 **[flasheur web pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)**,
@@ -64,6 +187,14 @@ téléphone).
 Sa propre documentation :
 [MeshCore pour le Unit C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/documentation/fr/).
 
+### Deux radios à la fois
+
+En AUTOMATIQUE, une radio USB passe devant le port Grove. Rien ne s'abîme, mais
+la radio restée sur le Grove garde sa propre identité MeshCore : ses messages
+ne s'affichent plus. La Tab5 lui demande toutes les 10 s si elle est encore là
+(rien ne part sur les ondes) et affiche **Deux radios branchées … Débranche-la**
+en bandeau et dans Options › Radio LoRa, jusqu'à ce qu'elle soit débranchée.
+
 ## Installer et mettre à jour
 
 ### Installer CORE5
@@ -82,26 +213,23 @@ Sa propre documentation :
   <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
 </p>
 
-1. Prépare le **Unit C6L** avec son
-   [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
-   mets-le en mode **Grove** et branche-le sur le port Grove de la Tab5.
+1. Prépare ta radio ([Ta radio MeshCore](#ta-radio-meshcore)).
 2. Installe [M5Burner](https://docs.m5stack.com/en/download) (Windows,
    macOS, Linux) et branche la Tab5 à l'ordinateur avec un câble USB-C de
    données.
-3. Ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/KJ5AVE) (ou cherche CORE5 parmi les firmwares
-   de la Tab5 dans l'application), choisis le port de la Tab5 et touche
-   **Burn**.
-4. La Tab5 redémarre sur CORE5 et son assistant de mise en route s'ouvre.
-   C'est fini : les versions suivantes arrivent par le Wi-Fi.
+3. Ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/KJ5AVE) (ou cherche
+   CORE5 parmi les firmwares de la Tab5 dans l'application), choisis le port
+   de la Tab5 et touche **Burn**.
+4. La Tab5 redémarre sur CORE5 et son assistant d'accueil s'ouvre. C'est
+   fini : les versions suivantes arrivent par le Wi-Fi.
 
 #### Option 2 — Terminal (avancé)
 
 Pour garder d'abord une copie du firmware d'usine, ou travailler hors ligne.
-Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
-à jour restent plus simples par le Wi-Fi.
+Ces commandes écrivent CORE5 sans effacer le reste de la mémoire.
 
 1. Télécharge le dernier paquet depuis les
-   [Releases](https://github.com/Pierre747/Core5/releases) et
+   [Releases](https://github.com/Pierre747/Core5/releases/latest) et
    décompresse-le. Il contient le firmware, `flash_args`, une image complète
    (`…-complet.bin`), les packs de langue (`lang/`), `core5_log.py` et
    `SHA256SUMS`.
@@ -174,7 +302,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.25   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-0.9.43   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -189,7 +317,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.25        # le dossier décompressé
+   cd ~/Downloads/core5-tab5-0.9.43        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -198,7 +326,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-0.9.25        # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-0.9.43  # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -213,37 +341,38 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire ; les mises
 ### Mettre à jour
 
 **Toujours par le Wi-Fi, depuis la Tab5 : tous tes réglages sont gardés.**
-CORE5 consulte les Releases GitHub une fois par jour et prévient quand une
-nouvelle version sort. Dans Options ›
-Mise à jour et à propos, touche **INSTALLER**, puis **CONFIRMER** :
 
-1. la Tab5 télécharge la nouvelle version par le Wi-Fi (une barre avance à
-   chaque pourcent, le texte tous les 5 % ; jusqu'au redémarrage, l'écran
-   reste allumé, sans écran de veille, mise en veille ni verrouillage) ;
+![Options › Mise à jour et à propos](docs/images/fr/options-update.webp)
+
+CORE5 consulte les Releases GitHub 3 secondes après l'arrivée d'Internet, puis
+une fois par jour, selon tes choix dans Options › **Mise à jour et à propos** :
+**Rechercher les mises à jour automatiquement**, et **Proposer aussi les
+versions bêta** (coupé : seules les versions stables sont proposées). Quand une
+nouvelle version sort : un bandeau, et jusqu'à son installation, une **icône de
+mise à jour avec une pastille rose** à côté de l'heure et une **pastille rose
+sur Options**. Un appui ouvre la page.
+
+Touche **INSTALLER**, puis **CONFIRMER** :
+
+1. la Tab5 télécharge la nouvelle version par le Wi-Fi (l'écran reste allumé
+   jusqu'au redémarrage) ;
 2. elle vérifie sa **signature** : seule une version signée par la même clé
    que celle qui tourne est acceptée. Un fichier abîmé, modifié ou venu
    d'ailleurs est refusé et rien ne change ;
-3. elle redémarre dessus. La nouvelle version démarre « à l'essai » : si elle
-   n'atteint pas les écrans, la Tab5 revient toute seule à la précédente au
-   redémarrage suivant. Après 30 s sans souci, elle est gardée.
+3. elle redémarre dessus, avec un court fondu au noir. La nouvelle version
+   démarre « à l'essai » : si elle n'atteint pas les écrans, la Tab5 revient
+   toute seule à la précédente. Après 30 s sans souci, elle est gardée.
 
 La mise à jour s'écrit dans une deuxième place réservée de la mémoire : la
-version en cours n'est jamais effacée pendant le téléchargement. Tes réglages,
-tes clés et ton historique restent. INSTALLER est grisé en mode *Hors ligne*
-ou sans Internet.
+version en cours n'est jamais effacée pendant le téléchargement. Sur batterie,
+il faut au moins **20 %** pour installer (INSTALLER le dit) ; avec le câble
+USB-C, toujours.
 
 > [!WARNING]
 > **Ne mets pas à jour avec M5Burner.** Il efface d'abord toute la mémoire :
 > mots de passe Wi-Fi, code PIN et réglages gardés dans la Tab5 seraient
 > perdus (ce qui est sur la microSD reste). Garde-le pour une première
 > installation, ou pour repartir de zéro.
-
-> [!IMPORTANT]
-> **Passage à la 0.9.20 : une fois par USB, avec l'image complète.** La
-> mémoire de la Tab5 est réorganisée (deux places pour le programme) :
-> flashe `@flash_args` ou le `…-complet.bin`, pas `core5_tab5.bin` seul. Tes
-> réglages, tes clés et ton historique restent. Ensuite, les versions
-> suivantes s'installent depuis les Options.
 
 ### Revenir au firmware d'usine
 
@@ -273,164 +402,216 @@ esptool --chip esp32p4 -p /dev/ttyACM0 write-flash 0 tab5-usine.bin
 </details>
 <!-- /os -->
 
+### Démarrage sécurisé
+
+Un démarrage qui ne finit pas se répare seul, sans sortir la microSD :
+
+- un démarrage qui n'avance plus pendant 20 s redémarre tout seul ;
+- après **deux** démarrages ratés de suite, les réglages du dernier démarrage
+  réussi reviennent (ceux qui ont échoué restent dans
+  `core5/config/prefs.bad.txt`), et le bandeau **Démarrage sécurisé** le dit ;
+- après **quatre**, la Tab5 revient au programme précédent, une seule fois.
+
+Un démarrage est réussi 30 s après l'écran « prêt », ou dès qu'on touche
+REDÉMARRER dans les Options.
+
 ## Premier démarrage
 
-![Écran de démarrage](docs/images/fr/boot-screen.png)
+<p align="center"><img src="docs/images/fr/start.webp" alt="Le démarrage : l'écran s'allume, l'anneau se remplit, l'accueil apparaît ; puis la fermeture et son fondu au noir" width="760"></p>
 
 L'**écran de démarrage** liste chaque étape : écran, stockage, haut-parleur,
 clés, module Wi-Fi, écrans, historique des messages, GPS et radio LoRa. Un
 point **vert** : c'est fait ; **ambre** : la Tab5 continue sans (pas de
-microSD, pas de GPS…) ; **violet** : en cours. Le Wi-Fi et la radio finissent
-de démarrer en arrière-plan une fois l'Accueil affiché.
+microSD, pas de GPS…) ; **violet** : en cours. L'anneau autour du losange
+CORE5 se remplit au fil des étapes. Le Wi-Fi et la radio finissent de démarrer
+en arrière-plan une fois l'accueil affiché.
 
-**Au tout premier démarrage**, un **assistant de mise en route** s'affiche
-en quatre étapes, chacune facultative (**PASSER**) : la langue (anglais ou
-un pack déjà sur la microSD), le nom de ton nœud, le préréglage radio de ta
-région et un code PIN facultatif. Le nom et le préréglage attendent le Unit
-C6L ; sans lui, SUIVANT continue et les Options le feront plus tard. Il ne
-revient plus, sauf si les réglages sont réinitialisés (Options › Stockage ›
-RÉINITIALISER LES RÉGLAGES).
+### L'assistant d'accueil
 
-![Assistant de mise en route](docs/images/fr/setup.png)
+Au tout premier démarrage, un **assistant** s'affiche. Chaque écran a
+**PASSER** (rien n'est envoyé) et **TOUT PASSER** (l'assistant se ferme) ;
+**RETOUR** revient en arrière.
 
-Ensuite, dans cet ordre (ce que l'assistant a fait est déjà fait) :
+<p align="center"><img src="docs/images/fr/setup.webp" alt="L'assistant d'accueil, écran par écran" width="760"></p>
 
-1. **La radio.** La pastille en haut à droite de chaque page dit *MODULE
-   CONNECTÉ* dès que le Unit C6L répond. CORE5 lit son nom, ses réglages
-   LoRa, ses contacts et ses canaux.
-2. **Ton nom.** Options › Profil et annonces : le nom que les autres voient.
-3. **Les réglages LoRa.** Options › Radio LoRa › MODIFIER : choisis le
-   préréglage MeshCore utilisé autour de toi, par exemple *EU/UK (Narrow)*.
-   Tous les nœuds qui te parlent doivent avoir la même fréquence, la même
-   bande passante, le même facteur d'étalement et le même taux de codage.
-4. **Le Wi-Fi** (facultatif). Options › Wi-Fi : choisis ton réseau, tape le
-   mot de passe. L'heure est alors prise sur le réseau pour la Tab5 et la
-   radio.
-5. **La langue** (facultatif). L'interface est en anglais américain.
-   Options › Keyboard and language › Language : **GET Français** ou
-   **GET Español**, puis **RESTART**. Hors ligne, copie `lang/fr.lang` du
-   paquet dans `core5/lang/` sur la microSD.
-6. **Annonce-toi.** Contacts › **ADVERTISE** signale ta présence aux nœuds à
-   portée (appui long : en flood, par les répéteurs).
+1. **Langue et horloge** : anglais, français ou espagnol (intégrés, sans
+   microSD ni Wi-Fi) et l'heure sur **24 H** ou **12 H**.
+2. **Ta radio MeshCore** : AUTOMATIQUE, COMPAGNON USB, COMPAGNON BLUETOOTH
+   (recherche et PIN sur place) ou UNIT C6L (GROVE), avec ce qui répond, en
+   direct.
+3. **Wi-Fi** (facultatif) : les réseaux trouvés, du plus fort au plus faible ;
+   le mot de passe reste au-dessus du clavier.
+4. **Fuseau horaire**, seulement **sans Wi-Fi** : avec le Wi-Fi, il suit la
+   position approximative.
+5. **Ton nœud** : son nom et les réglages radio de ta région (par exemple
+   *EU/UK (Narrow)*), envoyés ensemble à la radio.
+6. **Code PIN** (facultatif).
+7. **Prêt** : un récapitulatif, une ligne par écran ; **touche une ligne**
+   pour y revenir. **COMMENCER** ferme l'assistant ; CORE5 ne redémarre que si
+   la langue a changé.
+
+![Prêt : le récapitulatif](docs/images/fr/setup-6.webp)
+
+L'assistant ne revient plus, sauf si les réglages sont réinitialisés (Options ›
+Stockage et sauvegardes › RÉINITIALISER LES RÉGLAGES). Tout ce qu'il règle se
+retrouve dans les Options.
+
+Ensuite, **annonce-toi** : Contacts › **ADVERTISE** signale ta présence aux
+nœuds à portée (appui long : en flood, par les répéteurs).
 
 ## Se déplacer
 
-![Accueil](docs/images/fr/home.png)
+![L'accueil](docs/images/fr/home.webp)
 
 - Le **rail à gauche** passe de l'Accueil aux Messages, aux Contacts, à la
-  Carte et aux Options.
-- La **barre d'état** montre l'heure, le Wi-Fi et la batterie, une cloche
-  barrée quand Ne pas déranger est actif et un nuage barré quand Hors ligne
-  l'est.
-- Les listes défilent au doigt. Un **appui long** ouvre d'autres actions
-  (sur un message, une conversation ou un contact).
-- Un **bandeau** annonce un nouveau message, un nouveau contact ou une
-  nouvelle version ; le toucher y emmène.
-- Le clavier a les lettres, les chiffres, les symboles (`?123`, puis `#+=`)
-  et les émojis. Maj deux fois verrouille les majuscules.
+  Carte et aux Options ; seul l'onglet actif est éclairé.
+- La **barre d'état** montre l'heure, l'icône Bluetooth (quand il sert), le
+  Wi-Fi et la batterie, une cloche barrée en Ne pas déranger et un nuage barré
+  en Hors ligne.
+- Les listes défilent au doigt. Un **appui long** ouvre d'autres actions (sur
+  un message, une conversation ou un contact).
+- Le clavier a les lettres (QWERTY, AZERTY ou QWERTZ), les chiffres, les
+  symboles et les émojis. Maj deux fois verrouille les majuscules.
 
-L'**Accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW),
-un **radar** avec les 12 nœuds entendus le plus récemment à leur vrai cap
+L'**accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW), le
+**nuage de points** des nœuds entendus le plus récemment, à leur vrai cap
 (nord en haut) et leur vraie distance depuis ta position, et le panneau
-**réseau** : nœuds entendus depuis une heure, dernier signal, messages non
-lus, ta dernière annonce et un bouton **ANNONCE**.
+**réseau** : nœuds entendus depuis une heure, dernier signal, messages non lus,
+ta dernière annonce et un bouton **ANNONCER**. La pastille **RADIO ·
+BLUETOOTH** (ou USB, GROVE) en haut du panneau ouvre la fenêtre RADIO.
+
+**Les bandeaux** annoncent un nouveau message, un nouveau contact, une radio
+perdue ou revenue, ou une nouvelle version. Ils glissent depuis le haut ; un
+appui y emmène.
+
+<p align="center"><img src="docs/images/fr/banner.webp" alt="Un bandeau de nouveau message qui glisse depuis le haut" width="760"></p>
 
 ## Messages
 
-![Messages](docs/images/fr/messages.png)
+![Messages](docs/images/fr/messages.webp)
 
 Trois cartes rangent les conversations : **CHANNELS** (canaux), **DM**
 (messages directs) et **ROOMS**. Chacune dit combien de conversations elle
 contient ; une **pastille rose** compte les messages non lus. **TOUT LU** les
 efface.
 
-### Canaux
-
-Des diffusions, sans accusé de réception. **+ CANAL** propose le canal
-**Public** (ouvert à tous), un **canal #hashtag** (par son nom, lisible par
-qui le connaît), **créer un canal privé** (une clé générée ici, à partager
-par QR code) et **rejoindre un canal privé** (son nom et sa clé de
-32 caractères, ou son QR code scanné avec la caméra de la Tab5).
-
-Sous un message que tu as envoyé, CORE5 affiche combien de fois un répéteur
-l'a relayé. Si aucun relais n'est entendu en 30 s, la bulle passe au rouge :
-**appui long › RENVOYER**.
-
-### Messages directs et rooms
-
-Les messages directs ont un accusé de réception (deux coches). Sans accusé,
-CORE5 renvoie tout seul jusqu'à 3 fois, la dernière en flood par les
-répéteurs, puis attend que le contact soit entendu et réessaie. **Appui long
-› RENVOYER** marche toujours.
-
-Les **rooms** sont des serveurs de salon qui gardent l'historique ; CORE5
-demande le mot de passe la première fois.
-
-![Une conversation](docs/images/fr/conversation.png)
+![Une conversation](docs/images/fr/conversation.webp)
 
 - Chaque conversation garde ses **200 derniers messages** : 50 affichés,
   **MESSAGES PLUS ANCIENS** en haut en ajoute 50. Ils reviennent après un
-  redémarrage, déjà lus.
-- **Appui long sur un message** : le renvoyer, ou le supprimer de cette Tab5
-  (pas chez les autres).
+  redémarrage.
+- **Appui long sur un message** : le renvoyer, le supprimer de cette Tab5,
+  ou voir son **chemin sur la carte**.
 - **Appui long sur une conversation** : supprimer son historique, ou retirer
   le canal.
 - **10 conversations** au plus en tout. Le compteur à côté du champ dit
   combien de caractères il reste.
 
+![Le clavier, avec les émojis](docs/images/fr/keyboard.webp)
+
+### Canaux
+
+Des diffusions, sans accusé de réception. **+ CANAL** propose le canal
+**Public**, un **canal #hashtag** (par son nom), **créer un canal privé** (une
+clé générée ici, à partager par QR code) et **rejoindre un canal privé** (son
+nom et sa clé, ou son QR code scanné avec la caméra de la Tab5).
+
+Sous un message que tu as envoyé, CORE5 affiche combien de fois un répéteur
+l'a relayé. Si aucun relais n'est entendu en 30 s, la bulle passe au rouge :
+**appui long › Renvoyer**.
+
+**Chemin sur la carte.** Un appui long sur un message relayé propose **Chemin
+sur la carte** : le trajet en ambre, de ta position à chaque répéteur qui a
+une position connue (numérotés, avec leur nom), la vue cadrée dessus. Un
+répéteur inconnu garde son identifiant (ex. « B7 ») ; la croix **✕** efface le
+trajet.
+
+### Messages directs et rooms
+
+Les messages directs ont un accusé de réception (deux coches). Sans accusé,
+CORE5 renvoie tout seul jusqu'à 3 fois, la dernière en flood par les
+répéteurs. **Appui long › Renvoyer** marche toujours.
+
+Les **rooms** sont des serveurs de salon qui gardent l'historique ; CORE5
+demande le mot de passe la première fois.
+
 ## Contacts
 
-![Contacts](docs/images/fr/contacts.png)
+![Contacts](docs/images/fr/contacts.webp)
 
 - **DISCOVER** cherche les nœuds à portée directe ; **ADVERTISE** t'annonce
   (appui long : flood).
 - Trois cartes : **CLIENTS** (compagnons et applications), **RÉPÉTEURS**,
-  **ROOMS** ; les capteurs apparaissent dans la liste avec leur propre
-  marque.
+  **ROOMS** ; les capteurs ont leur propre marque.
 - **Recherche** par nom ou par début de clé (par exemple `C005`).
-- **MON QR** montre ton contact en QR code ; **SCANNER** lit celui d'un
-  autre.
+- **MON QR** montre ton contact en QR code ; **SCANNER** lit celui d'un autre
+  avec la caméra.
 - Jusqu'à 500 nœuds sont gardés ; la liste en montre 40 à la fois.
+
+<p align="center"><img src="docs/images/fr/discover.webp" alt="DISCOVER : les nœuds à portée répondent un à un" width="760"></p>
 
 ### La fiche d'un nœud
 
-Touche un nœud pour ouvrir sa fiche.
+Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
+(un simple appui sur un contact ouvre sa conversation).
 
-![La fiche d'un nœud avec un trace-route](docs/images/fr/trace-route.png)
+![La fiche d'un répéteur, avec son statut et un trace-route](docs/images/fr/node-sheet.webp)
 
-- Signal (RSSI, SNR), sauts, dernière annonce, position annoncée et
-  distance.
+- Signal (RSSI, SNR), sauts, dernière annonce, position annoncée et distance.
 - **AJOUTER AUX FAVORIS** : un favori n'est jamais retiré par le nettoyage
   des contacts inactifs.
 - **TRACE-ROUTE** : suit la route que la radio connaît vers ce nœud, aller et
-  retour, avec le SNR à chaque saut. Seuls les répéteurs relaient une trace.
+  retour, avec le SNR à chaque saut.
+- **SUR LA CARTE** (quand la route passe par des répéteurs) : la route sur la
+  carte, jusqu'au nœud lui-même s'il annonce sa position.
 - **DEMANDER LE STATUT** (répéteur : batterie, bruit, paquets, temps
-  d'antenne, durée de fonctionnement) ou **DEMANDER LES MESURES** (capteur).
-- **AJOUTER AUX CONTACTS** pour un nœud entendu mais que la radio ne garde
-  pas.
+  d'antenne) ou **DEMANDER LES MESURES** (capteur).
+
+<p align="center"><img src="docs/images/fr/trace.webp" alt="Un trace-route : envoyé, puis la réponse saut par saut" width="760"></p>
+
+<p align="center"><img src="docs/images/fr/route.webp" alt="SUR LA CARTE : la route d'un contact dessinée sur la carte" width="760"></p>
 
 ## Carte
+
+![La carte, avec le chemin d'un message](docs/images/fr/map-path.webp)
 
 - Sans aucune clé, le fond est **OpenStreetMap sombre** (ou clair). Avec ta
   propre clé, **CARTO Dark Matter** ou **Geoapify** ; tes propres tuiles
   peuvent aller sur la microSD dans `core5/maps` ([notes sur les
   cartes](docs/MAPS.md)).
 - Glisse pour déplacer, **pince** pour zoomer, **+** et **−**, la flèche pour
-  revenir sur ta position.
-- Les nœuds MeshCore apparaissent à la position qu'ils annoncent : disque =
-  client, losange = répéteur, carré = room, triangle = capteur. Creux :
-  entendu mais pas dans tes contacts ; estompé : pas de nouvelles depuis un
-  jour. Touche-en un pour sa fiche.
+  revenir sur ta position. Un appui long donne les coordonnées du point.
+- Les nœuds apparaissent à la position qu'ils annoncent : disque = client,
+  losange = répéteur, carré = room, triangle = capteur. Creux : entendu mais
+  pas dans tes contacts ; estompé : pas de nouvelles depuis un jour.
 - Ta position vient du **GPS**, d'une **position fixe** (Options › Position
-  et carte), ou d'une **zone approximative** tirée de ton adresse Internet
-  quand il n'y a ni l'un ni l'autre. Cette zone n'est jamais envoyée sur le
-  maillage.
+  et carte), ou d'une **zone approximative** tirée de ton adresse Internet.
+  Cette zone n'est jamais envoyée sur le maillage.
 - Les tuiles sont gardées dans un cache sur la microSD ; Options › Stockage
-  et sauvegardes › Contenu montre sa taille et le vide.
+  et sauvegardes montre sa taille et le vide.
+
+*Sur les images de cette page, le simulateur est hors ligne : la carte n'a pas
+de fond, seulement sa grille.*
+
+### Obtenir une clé de carte (facultatif)
+
+OpenStreetMap marche sans rien faire. Pour le fond **CARTO Dark Matter** ou
+pour **Geoapify**, il te faut ta propre clé, gratuite :
+
+| Fournisseur | Où créer ta clé | Ce qu'il faut savoir |
+| --- | --- | --- |
+| **CARTO** (Dark Matter) | [carto.com/basemaps/apikey](https://www.carto.com/basemaps/apikey/) | Sans compte : la clé arrive par e-mail en une minute. Gratuite pour un usage non commercial (jusqu'à 5 millions de tuiles par mois). En ligne seulement |
+| **Geoapify** | [myprojects.geoapify.com/register](https://myprojects.geoapify.com/register) | Un compte gratuit, sans carte bancaire. Crée un projet : sa première clé est faite toute seule, copie-la. Sert aussi aux cartes hors ligne et à la position approximative |
+
+Puis, sur la Tab5 : Options › **Position et carte** › Carte › **RÉGLER** ›
+**CLÉS API** › **SAISIR**, et colle ou tape la clé. CORE5 la vérifie auprès du
+fournisseur : elle n'est dite valide que s'il l'accepte. Elle est gardée
+chiffrée pour cette Tab5, n'apparaît que par ses quatre derniers caractères et
+jamais dans un journal ([détails sur les clés](docs/MAPS.md#clés-api)).
 
 ## Options
 
-![Options](docs/images/fr/options.png)
+![Options](docs/images/fr/options.webp)
 
 En haut, les **réglages rapides** d'un seul appui : Wi-Fi, GPS, Vision
 nocturne, Ne pas déranger et Hors ligne (plus aucune requête Internet).
@@ -439,35 +620,66 @@ Dessous, une tuile par page :
 | Page | Ce qu'on y règle |
 | --- | --- |
 | Profil et annonces | nom, clé publique, annonce automatique, position dans les annonces |
-| Radio LoRa | préréglage MeshCore, puissance, identifiants de chemin, relevé radio |
+| Radio LoRa | module radio (AUTOMATIQUE, USB, Bluetooth, Grove), préréglage MeshCore, puissance, identifiants de chemin, relevé radio |
 | Contacts | ajout automatique, nettoyage des contacts inactifs |
 | Notifications | sons, volume, clic au toucher, Ne pas déranger (aussi programmé), alerte nouveau contact |
 | Position et carte | GPS, position fixe, fond de carte, clés API, cache, position approximative |
 | Wi-Fi | réseaux, mots de passe, vérification d'Internet |
 | Date et heure | heure automatique ou manuelle, fuseau (automatique d'après la position) |
 | Stockage et sauvegardes | contenu de la carte, nettoyages, sauvegardes, données de la microSD, réinitialisation |
-| Écran et verrouillage | thème, rétroéclairage, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
+| Écran et verrouillage | thème, rétroéclairage, taille du texte, animations, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
 | Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue |
-| Diagnostic | courbe de batterie, jauges de mémoire, appareil, journaux |
-| Mise à jour et à propos | version, RECHERCHER une nouvelle version, vérification automatique |
+| Diagnostic | courbe de batterie, mémoire, appareil, journaux, signaler un problème |
+| Mise à jour et à propos | version, RECHERCHER, vérification automatique, versions bêta |
 
-![Stockage](docs/images/fr/storage.png)
+### Radio LoRa
 
-**Stockage et sauvegardes › Contenu** montre ce que CORE5 garde, par type, et
-la place libre. **VIDER** (cache de carte), **EFFACER** (journaux) et
-**GARDER LA DERNIÈRE** (sauvegardes) demandent chacun **CONFIRMER**. Les
-cartes permanentes, l'historique des messages et les réglages ne s'effacent
-jamais d'ici.
+![Options › Radio LoRa](docs/images/fr/options-radio.webp)
 
-**Code PIN** (Écran et verrouillage) : 4 à 6 chiffres, demandé au démarrage
-et au déverrouillage. Après 5 erreurs, une attente qui double à chaque fois
-(5 minutes au plus).
+**Module radio** choisit la liaison et montre ce qui répond, la batterie de la
+radio et, en Bluetooth, la recherche et le PIN. **MODIFIER** change le
+préréglage MeshCore : tous les nœuds qui te parlent doivent avoir la même
+fréquence, la même bande passante, le même facteur d'étalement et le même taux
+de codage.
 
-**Effacement d'urgence** (Écran et verrouillage, sous le code PIN) : maintiens
-**MAINTENIR POUR TOUT EFFACER**, puis **EFFACER** sur l'écran « Tout effacer ? ».
-Voir [Tes données et ta vie privée](#tes-données-et-ta-vie-privée).
+### Écran et verrouillage
 
-![Diagnostic](docs/images/fr/diagnostics.png)
+![Options › Écran et verrouillage](docs/images/fr/options-screen.webp)
+
+- **Thème** : VIOLET ou VISION NOCTURNE (tout en rouge, pour garder ta vision
+  de nuit).
+- **Taille du texte** : NORMAL ou GRAND, dessinés nets à leur taille ;
+  s'applique après **REDÉMARRER**.
+- **Animations** (activées par défaut) : l'écran s'allume en fondu au
+  démarrage, un fondu au noir à la fermeture, les bandeaux glissent. Les
+  fondus sont faits par le rétroéclairage : ils ne coûtent rien au dessin.
+- **Veille et verrouillage** : écran de veille (heure et résumé), extinction,
+  verrouillage, et le **code PIN** (4 à 6 chiffres ; après 5 erreurs, une
+  attente qui double à chaque fois, 5 minutes au plus).
+- **Effacement d'urgence**, sous le code PIN (voir plus bas).
+
+### Position et carte, Wi-Fi
+
+![Options › Position et carte](docs/images/fr/options-position.webp)
+
+![Le Wi-Fi : les réseaux trouvés](docs/images/fr/options-wifi.webp)
+
+### Stockage et sauvegardes
+
+![Options › Stockage et sauvegardes](docs/images/fr/options-storage.webp)
+
+**Contenu** montre ce que CORE5 garde, par type, et la place libre. **VIDER**
+(cache de carte), **EFFACER** (journaux) et **GARDER LA DERNIÈRE**
+(sauvegardes) demandent chacun **CONFIRMER**. Les cartes permanentes,
+l'historique des messages et les réglages ne s'effacent jamais d'ici.
+
+### Diagnostic
+
+![Options › Diagnostic](docs/images/fr/options-diagnostic.webp)
+
+La courbe de batterie, la mémoire de la Tab5 et de la microSD, l'appareil, les
+journaux, et **Signaler un problème** avec le QR code de la page de
+signalement.
 
 ## Tes données et ta vie privée
 
@@ -481,7 +693,7 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 | `core5/keys.bin`, `core5/wifi.bin` | clés API et mots de passe Wi-Fi, chiffrés |
 | `core5/lang/` | packs de langue |
 | `core5/backup/` | réglages exportés (jamais une clé, un mot de passe ou une clé de canal) |
-| `core5/logs/` | journaux écrits à la demande pour un rapport de bug |
+| `core5/logs/` | journaux écrits à la demande pour un signalement |
 | `core5/cache/` | tuiles de carte gardées pendant la navigation |
 | `core5/maps/` | cartes permanentes que tu ajoutes |
 | `core5/battery.txt` | la courbe de batterie |
@@ -490,7 +702,8 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
   (AES-256-GCM) avec une clé tirée de la puce de cette Tab5 : la carte lue
   ailleurs ne montre rien.
 - Le code PIN est gardé sous forme d'empreinte salée et étirée, jamais en
-  clair.
+  clair. Les clés du compagnon Bluetooth restent dans la Tab5, jamais dans
+  les réglages.
 - Aucune clé, aucun mot de passe ni aucune position n'apparaît dans les
   journaux, même en partie.
 - CORE5 ne formate jamais la carte.
@@ -500,23 +713,23 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 Options › Écran et verrouillage › **MAINTENIR POUR TOUT EFFACER** (un appui
 long), puis **EFFACER**. D'un coup, CORE5 :
 
-1. retire tous les contacts et répéteurs gardés par le **Unit C6L** ;
+1. retire tous les contacts et répéteurs gardés par **ta radio** ;
 2. efface l'historique des messages, les positions entendues, les mots de
    passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache
    de carte, sur la microSD **et** dans la mémoire de la Tab5 ;
 3. redémarre.
 
 Les réglages, le code PIN, les packs de langue et les cartes permanentes
-restent. Les canaux gardés par le Unit C6L aussi : retire un canal privé
-depuis Messages si besoin.
+restent. Les canaux gardés par la radio aussi : retire un canal privé depuis
+Messages si besoin.
 
-![Effacement d'urgence](docs/images/fr/wipe.png)
+![Effacement d'urgence](docs/images/fr/wipe.webp)
 
 > [!NOTE]
-> Les fichiers sont supprimés, pas écrasés. Ce qui était chiffré
-> (historique, clés, mots de passe Wi-Fi) reste illisible sans cette Tab5 de
-> toute façon ; pour le reste, un outil de récupération pourrait encore
-> retrouver des traces sur la microSD.
+> Les fichiers sont supprimés, pas écrasés. Ce qui était chiffré (historique,
+> clés, mots de passe Wi-Fi) reste illisible sans cette Tab5 de toute façon ;
+> pour le reste, un outil de récupération pourrait encore retrouver des traces
+> sur la microSD.
 
 > [!WARNING]
 > Le code PIN protège l'écran, pas la carte : qui a la Tab5 et sa microSD
@@ -538,9 +751,9 @@ aide, et te laisse l'envoyer.
 
 1. Branche la Tab5 à un ordinateur avec un câble USB-C **de données** et
    ouvre [pierre747.github.io/Core5/report](https://pierre747.github.io/Core5/report/)
-   dans **Chrome, Edge ou Opera** (ils savent parler à un port série USB ;
-   Firefox et Safari non). Ferme d'abord tout autre programme qui utilise le
-   port.
+   (ou scanne le QR code d'Options › Diagnostic) dans **Chrome, Edge ou
+   Opera** (Firefox et Safari ne savent pas parler à un port série USB).
+   Ferme d'abord tout autre programme qui utilise le port.
 2. Touche **CONNECTER** et choisis la Tab5 (*USB JTAG/serial debug unit*).
    Laisse *Redémarrer la Tab5 d'abord* coché : son démarrage fait partie du
    rapport.
@@ -549,8 +762,7 @@ aide, et te laisse l'envoyer.
    l'enregistrement, sur la Tab5 : Options › Diagnostic › **GÉNÉRER LES
    JOURNAUX**, puis **ENVOYER PAR USB**.
 5. Écris en quelques mots ce qui s'est passé, relis le rapport, puis
-   **TÉLÉCHARGER LE RAPPORT**, **COPIER**, ou **OUVRIR UN TICKET GITHUB**
-   (prérempli ; joins le fichier téléchargé si le rapport a été coupé).
+   **TÉLÉCHARGER LE RAPPORT**, **COPIER**, ou **OUVRIR UN TICKET GITHUB**.
 
 ### Ce que le rapport garde, et ce qu'il ne fait jamais
 
@@ -562,15 +774,16 @@ aide, et te laisse l'envoyer.
 | Les lignes de problème des journaux de la microSD | Les images (celle du lecteur QR) |
 
 Tout se passe dans ton navigateur : la page n'envoie rien toute seule, et tu
-vois le rapport avant de l'envoyer. De toute façon, CORE5 n'écrit jamais de
-clé ni de mot de passe dans ses journaux.
+vois le rapport avant de l'envoyer.
 
 ### Sans la page : core5_log.py
 
 Le paquet contient le même outil pour le terminal. Il trouve la Tab5 tout
 seul, la redémarre, enregistre 2 minutes (`-s 300` pour 5) et range le
-journal dans `core5-logs` dans ton dossier personnel, avec un résumé. Pour
-enregistrer une mise à jour, lance-le **avant** de toucher INSTALLER.
+journal dans `core5-logs` dans ton dossier personnel, avec un résumé : les
+démarrages, les problèmes, la mémoire et, pour un long enregistrement, sa
+tendance (« steady » quand rien ne fuit). Pour enregistrer une mise à jour,
+lance-le **avant** de toucher INSTALLER.
 
 <!-- os -->
 <details><summary>🪟 Windows · PowerShell</summary>
@@ -602,20 +815,26 @@ python3 core5_log.py --sd           # puis ENVOYER PAR USB sur la Tab5
 </details>
 <!-- /os -->
 
-`core5_log.py --sd`, puis **ENVOYER PAR USB** sur la Tab5, copie les
-journaux de la microSD (et l'image du lecteur QR) dans
-`~/core5-logs/sd_<date>/` sans retirer la carte ; un fichier déjà reçu n'est
-pas enregistré une seconde fois. Une fois l'ordinateur servi, **EFFACER LES
-JOURNAUX ENVOYÉS** sur la Tab5, puis **CONFIRMER**, retire exactement les
-fichiers envoyés : le prochain signalement repart propre. Joins les fichiers
-à un [signalement sur GitHub](https://github.com/Pierre747/Core5/issues).
+`core5_log.py --sd`, puis **ENVOYER PAR USB** sur la Tab5, copie les journaux
+de la microSD dans `~/core5-logs/sd_<date>/` sans retirer la carte. Ensuite,
+**EFFACER LES JOURNAUX ENVOYÉS** sur la Tab5, puis **CONFIRMER**, retire
+exactement les fichiers envoyés. Joins les fichiers à un
+[signalement sur GitHub](https://github.com/Pierre747/Core5/issues).
 
 ## Dépannage
 
-**La pastille dit AUCUN MODULE.** Vérifie que le Unit C6L est dans le port
-Grove, en mode Grove, avec un firmware MeshCore compagnon
-([flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)).
-CORE5 essaie les deux câblages tout seul et garde celui qui répond.
+**La pastille dit AUCUN MODULE.**
+- Compagnon USB : il doit avoir le firmware **USB**
+  ([flasheur MeshCore](https://flasher.meshcore.io)) et être sur le port
+  **USB-A** ; Options › Radio LoRa › Module radio dit ce que le port USB a vu.
+- Compagnon Bluetooth : il ne doit être connecté à aucun téléphone ; touche
+  **RECHERCHER** près de lui.
+- Unit C6L : dans le port Grove, en mode Grove, avec un firmware MeshCore
+  compagnon ([flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/)).
+
+**Aucun compagnon Bluetooth trouvé.** Le plus souvent, un téléphone y est
+encore connecté : un compagnon connecté ne se montre plus. Vérifie aussi son
+firmware (**Bluetooth Companion**), puis rapproche-le.
 
 **Personne ne reçoit mes messages.** Tous les nœuds doivent avoir les mêmes
 réglages LoRa (Options › Radio LoRa). Annonce-toi (appui long pour le flood)
@@ -625,9 +844,12 @@ et regarde le bruit dans le relevé radio.
 carte s'affichent. Le réglage rapide *Hors ligne* bloque toute requête
 Internet.
 
-**Toujours en anglais après GET Français.** La langue s'applique après
-**RESTART**. Si la page dit que le pack est plus ancien que le firmware, fais
-**METTRE À JOUR**.
+**Pas de position GPS.** Vérifie les interrupteurs **2 et 7** sur ON (les
+autres sur OFF), monte le module Tab5 éteinte, et laisse le premier point
+arriver dehors ou près d'une fenêtre.
+
+**La langue n'a pas changé.** Elle s'applique après **REDÉMARRER**. Si la page
+dit que le pack est plus ancien que le firmware, fais **METTRE À JOUR**.
 
 **INSTALLER refuse la mise à jour (signature).** Le fichier téléchargé n'est
 pas signé par la même clé que la version en cours, ou il est abîmé : rien n'a
@@ -636,30 +858,29 @@ n'accepte aucune mise à jour par le Wi-Fi : reflashe la version de la Release
 par USB.
 
 **La Tab5 est revenue à l'ancienne version.** La nouvelle n'a pas atteint les
-écrans : la Tab5 est revenue à la précédente, comme prévu. Le journal série
-le dit (`was refused at start-up`) ; joins-le à un signalement.
+écrans : la Tab5 est revenue à la précédente, comme prévu. Le journal série le
+dit ; joins-le à un signalement.
 
-**Autre chose.** [Signale-le](#signaler-un-problème) : ça prend deux
-minutes, et le rapport dit ce qui s'est mal passé.
+**Autre chose.** [Signale-le](#signaler-un-problème) : ça prend deux minutes,
+et le rapport dit ce qui s'est mal passé.
 
 ## Limites connues
 
-- Fonctionne uniquement avec le M5Stack Unit C6L sur le port Grove, pour
-  l'instant (pas de compagnon MeshCore en Bluetooth ni en USB).
-- L'effacement d'urgence supprime les fichiers sans les écraser, et garde
-  les canaux du Unit C6L.
-- La 0.9.20 s'installe par USB (la mémoire de la Tab5 est réorganisée) ;
-  les versions suivantes s'installent depuis les Options.
-- Le module Wi-Fi ESP32-C6 de la Tab5 n'est jamais mis à jour par CORE5.
+- Un seul compagnon Bluetooth à la fois (jusqu'à quatre restent associés).
+- Les cartes à puce USB-série (CP210x, CH34x, FTDI) ne sont pas encore
+  vérifiées sur une vraie carte ; la puce Prolific PL2303 n'est pas prise en
+  charge.
 - 10 conversations au plus (canaux, messages directs et rooms ensemble) ;
   500 nœuds ; 200 messages par conversation.
-- Les claviers et souris Bluetooth ne sont pas encore disponibles (pas de
-  pilote sur la Tab5).
-- L'interface ne peut pas être agrandie ; le texte est dimensionné pour
-  l'écran de 5 pouces.
-- Le journal série affiche au démarrage un avertissement de version de la
-  puce Wi-Fi ESP32-C6 (`major version mismatch`) : attendu, le Wi-Fi marche
-  avec le firmware d'usine du C6, que CORE5 ne met jamais à jour.
+- L'effacement d'urgence supprime les fichiers sans les écraser, et garde les
+  canaux de la radio.
+- Le module Wi-Fi ESP32-C6 de la Tab5 n'est jamais mis à jour par CORE5 : le
+  journal série affiche au démarrage un avertissement de version
+  (`major version mismatch`), attendu.
+- Les claviers et souris Bluetooth ne sont pas disponibles (pas de pilote sur
+  la Tab5).
+- Une Tab5 en version antérieure à la 0.9.20 s'installe une fois par USB
+  (image complète) : la mémoire a été réorganisée.
 - Construit pour les ESP32-P4 de révision 1.x (`esptool` l'affiche) ; une
   puce de révision 3.x demande une recompilation (voir plus bas).
 
@@ -670,7 +891,8 @@ CORE5 est écrit en C99 avec [LVGL](https://lvgl.io). Les écrans
 sur ordinateur et sur la Tab5 ; seul ce qui touche la carte électronique vit
 dans `firmware/main/tab5_*.c`. Règles : [AGENTS.md](AGENTS.md) ; limites
 matérielles auxquelles confronter chaque proposition :
-[CONTRAINTES_TAB5.md](docs/CONTRAINTES_TAB5.md).
+[CONTRAINTES_TAB5.md](docs/CONTRAINTES_TAB5.md) ; notes techniques :
+[FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
 ### Récupérer les sources
 
@@ -775,10 +997,10 @@ Le simulateur utilise des données de maillage inventées ; la Tab5 jamais.
 
 ### Tests
 
-Une soixantaine de tests : modèle et protocole compagnon, historique,
-stockage, cartes, chaque écran en 1280 × 720 et 320 × 480. AddressSanitizer
-et UndefinedBehaviorSanitizer tournent dans un dossier de construction à
-part :
+70 tests : modèle et protocole compagnon, historique, stockage, cartes,
+chemins, Bluetooth, chaque écran en 1280 × 720 et 320 × 480.
+AddressSanitizer et UndefinedBehaviorSanitizer tournent dans un dossier de
+construction à part :
 
 <!-- os -->
 <details><summary>🪟 Windows · PowerShell</summary>
@@ -816,9 +1038,46 @@ ctest --test-dir build/sanitizers --output-on-failure
 </details>
 <!-- /os -->
 
-`build/tests/capture_vector_v3 <dossier>` enregistre chaque écran (en
-français ; `CORE5_TEST_LANG=en` pour l'anglais) : les images de cette page en
-viennent.
+### Les images de cette documentation
+
+Elles sont dessinées par le code même de CORE5, réglé comme sur la Tab5 (sans
+balayage ni animation continue), avec le maillage inventé du simulateur.
+`build/tests/capture_docs` enregistre chaque écran et chaque animation, puis
+`scripts/docs_images.py` en fait les images **WebP** et les **WebP animés**
+de `docs/images/` :
+
+<!-- os -->
+<details><summary>🪟 Windows · PowerShell</summary>
+
+```powershell
+wsl    # puis, dans Ubuntu, les commandes de l'onglet Linux
+```
+
+</details>
+<details><summary>🍎 macOS · Terminal</summary>
+
+```sh
+cmake --build build --target capture_docs
+build/tests/capture_docs /tmp/core5-docs/fr
+CORE5_TEST_LANG=en build/tests/capture_docs /tmp/core5-docs/en
+python3 scripts/docs_images.py /tmp/core5-docs
+```
+
+</details>
+<details><summary>🐧 Linux · bash / fish</summary>
+
+```sh
+cmake --build build --target capture_docs
+SDL_VIDEODRIVER=dummy build/tests/capture_docs /tmp/core5-docs/fr
+CORE5_TEST_LANG=en SDL_VIDEODRIVER=dummy build/tests/capture_docs /tmp/core5-docs/en
+python3 scripts/docs_images.py /tmp/core5-docs
+```
+
+</details>
+<!-- /os -->
+
+Le bandeau et les boutons animés du README viennent de
+`scripts/build_readme_hero.py`.
 
 ### Le firmware
 
@@ -906,22 +1165,20 @@ mets `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=n` dans
 
 Un paquet de version contient `bootloader/bootloader.bin`,
 `partition_table/partition-table.bin`, `ota_data_initial.bin`,
-`core5_tab5.bin`, `flash_args`, l'image complète (`esptool --chip esp32p4
-merge-bin -o core5-complet.bin @flash_args`), `lang/*.lang`,
-`tools/core5_log.py` et leurs `SHA256SUMS`. La version affichée au démarrage
-est le commit Git : compiler après le commit.
+`core5_tab5.bin`, `flash_args`, l'image complète (`…-complet.bin`),
+`lang/*.lang`, `core5_log.py` et leurs `SHA256SUMS`. La version affichée au
+démarrage est celle du commit Git : compiler après le commit.
 
-**Signature (0.9.20).** La compilation produit un programme **non signé**
-(`CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=n`) : la clé privée RSA-3072
-reste sur l'ordinateur de la personne qui publie, jamais dans le dépôt ni sur
-la machine de compilation. `scripts/signer.fish` signe le programme avec
-`espsecure sign-data --version 2`, vérifie la signature et refait l'image
-complète. Aucun eFuse n'est touché (pas de secure boot matériel) : la Tab5
-accepte une mise à jour signée par la même clé que le programme en cours.
-Un programme non signé fonctionne, mais refuse toute mise à jour par le
-Wi-Fi. Table des partitions : `firmware/partitions.csv` (deux places de
-6 Mo, `ota_0` et `ota_1`, retour automatique à la précédente si la nouvelle
-n'atteint pas les écrans).
+**Signature.** La compilation produit un programme **non signé** : la clé
+privée RSA-3072 reste sur l'ordinateur de la personne qui publie, jamais dans
+le dépôt ni sur la machine de compilation. `scripts/signer.fish` signe le
+programme avec `espsecure sign-data --version 2`, vérifie la signature et
+refait l'image complète. Aucun eFuse n'est touché (pas de secure boot
+matériel) : la Tab5 accepte une mise à jour signée par la même clé que le
+programme en cours. Un programme non signé fonctionne, mais refuse toute mise
+à jour par le Wi-Fi. Table des partitions : `firmware/partitions.csv` (deux
+places de 6 Mo, `ota_0` et `ota_1`, retour automatique à la précédente si la
+nouvelle n'atteint pas les écrans).
 
 ### Langues et polices
 
@@ -942,8 +1199,9 @@ la main ([sources et licences](assets/fonts/README.md)).
 `DOCUMENTATION.md` et `DOCUMENTATION.fr.md` en sont la source : garder les
 deux langues avec les mêmes sections, dans le même ordre.
 `python3 scripts/build_docs_page.py` en fait le site (`site/documentation/`),
-avec ses thèmes clair et sombre ; le workflow Pages le fait à chaque envoi
-sur `main`.
+avec ses thèmes clair et sombre et le sélecteur Windows / macOS / Linux au
+lieu des blocs repliés ; le workflow Pages le fait à chaque envoi sur `main`.
+Les images sont en WebP, les animations en WebP animé.
 
 ## Contribuer
 
@@ -973,6 +1231,8 @@ sur `main`.
 - [MeshCore](https://github.com/meshcore-dev/MeshCore), le maillage LoRa
   ouvert avec lequel CORE5 dialogue. Données cartographiques © contributeurs
   OpenStreetMap ; tuiles CARTO et Geoapify selon leurs propres conditions.
+- Les photos du Unit C6L et du module GPS sont celles de M5Stack ; celle de
+  l'antenne, celle de son vendeur.
 - Le style du site de documentation vient du
   [flasheur web MeshCore C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icônes [Lucide](https://lucide.dev) (ISC).

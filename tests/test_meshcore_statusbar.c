@@ -312,7 +312,7 @@ static void test_modes(void)
     lv_canvas_set_buffer(canvas, pixels, 1280, 80, LV_COLOR_FORMAT_RGB565);
     meshcore_device_status_t d = device(23, 59);
     for (int compact = 0; compact < 2; ++compact) {
-        lv_area_t a = {0, 0, compact ? 319 : 1279, compact ? 51 : 72}, icons[2];
+        lv_area_t a = {0, 0, compact ? 319 : 1279, compact ? 51 : 72}, icons[MESHCORE_STATUSBAR_MODES];
         int32_t centre = (a.x1 + a.x2) / 2, wifi_left = compact ? 255 : 1050;
         CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, 0, icons) == 0);
         CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, MESHCORE_STATUSBAR_OFFLINE, icons) == 1);
@@ -325,7 +325,24 @@ static void test_modes(void)
         /* Twelve-hour clock, the widest text: still clear. */
         meshcore_statusbar_set_24h(false);
         CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, 3U, icons) == 2 && icons[1].x2 < wifi_left);
+        /* 0.9.29: the update icon, last; all three still clear of the Wi-Fi. */
+        CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, 7U, icons) == 3 && icons[1].x2 < icons[2].x1 &&
+              icons[2].x2 + (compact ? 3 : 5) < wifi_left);
+        /* 0.9.40: and the Bluetooth icon, fourth; the amber flag is no slot. */
+        CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, 15U | MESHCORE_STATUSBAR_BLUETOOTH_WAIT, icons) == 4 &&
+              icons[2].x2 < icons[3].x1 && icons[3].x2 + (compact ? 3 : 5) < wifi_left);
+        lv_point_t rune = {(icons[3].x1 + icons[3].x2) / 2, (icons[3].y1 + icons[3].y2) / 2};
+        CHECK(meshcore_statusbar_mode_at(&a, &d, compact != 0, 15U, rune) == MESHCORE_STATUSBAR_BLUETOOTH);
         meshcore_statusbar_set_24h(true);
+        CHECK(meshcore_statusbar_mode_areas(&a, &d, compact != 0, MESHCORE_STATUSBAR_UPDATE, icons) == 1);
+        lv_point_t on = {(icons[0].x1 + icons[0].x2) / 2, (icons[0].y1 + icons[0].y2) / 2};
+        CHECK(meshcore_statusbar_mode_at(&a, &d, compact != 0, MESHCORE_STATUSBAR_UPDATE, on) == MESHCORE_STATUSBAR_UPDATE);
+        CHECK(meshcore_statusbar_mode_at(&a, &d, compact != 0, 0, on) == 0);
+        CHECK(meshcore_statusbar_mode_at(&a, &d, compact != 0, MESHCORE_STATUSBAR_DND | MESHCORE_STATUSBAR_UPDATE, on) ==
+              MESHCORE_STATUSBAR_DND); /* now the bell is there */
+        lv_point_t clock = {(a.x1 + a.x2) / 2, on.y}, below = {on.x, a.y2 + 5};
+        CHECK(meshcore_statusbar_mode_at(&a, &d, compact != 0, 7U, clock) == 0 &&
+              meshcore_statusbar_mode_at(&a, &d, compact != 0, 7U, below) == 0);
         lv_layer_t plain, marked;
         lv_canvas_init_layer(canvas, &plain);
         meshcore_statusbar_draw(&plain, &a, &d, compact != 0, 0);
@@ -333,7 +350,12 @@ static void test_modes(void)
         lv_canvas_finish_layer(canvas, &plain);
         lv_canvas_init_layer(canvas, &marked);
         meshcore_statusbar_draw(&marked, &a, &d, compact != 0, MESHCORE_STATUSBAR_DND | MESHCORE_STATUSBAR_OFFLINE);
-        CHECK(tasks(&marked) > without + 4);
+        unsigned int two = tasks(&marked);
+        CHECK(two > without + 4);
+        lv_canvas_finish_layer(canvas, &marked);
+        lv_canvas_init_layer(canvas, &marked);
+        meshcore_statusbar_draw(&marked, &a, &d, compact != 0, 7U);
+        CHECK(tasks(&marked) > two + 2); /* the arrows and the pastille */
         lv_canvas_finish_layer(canvas, &marked);
     }
     CHECK(meshcore_statusbar_mode_areas(NULL, &d, false, 3U, NULL) == 0);

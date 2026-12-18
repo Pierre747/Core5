@@ -1,11 +1,13 @@
 #include "meshcore_home.h"
 #include "app/meshcore_i18n.h"
 #include "meshcore_radar.h"
+#include "meshcore_radio_sheet.h"
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include "app/meshcore_geo.h"
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -28,6 +30,11 @@ typedef struct {
     uint32_t anim_start, flash_start;
     bool animating, flashing, shortcut_busy;
     lv_timer_t *plot_timer; /* the radar follows the Tab5's own position too */
+    /* 0.9.40: the RADIO chip, top right of the network card: a touch
+     * chooses the port (USB, Bluetooth, Grove). */
+    lv_obj_t *radio_chip, *radio_label;
+    char radio_text[48];
+    int radio_ready; /* -1 not drawn yet */
 } panel_t;
 
 #define HOME_ADVERT_SHOW_MS 1800U /* the radio sends an advert in a few ms: shown this long */
@@ -297,8 +304,18 @@ void meshcore_home_plot(const meshcore_model_t *m, const meshcore_map_position_t
             frac = 1.0;
         /* North up, x east, y down; steps of 5/1000 so GPS jitter does not redraw. */
         double rad = angle * 3.14159265358979323846 / 180.0;
-        pl->x = (int16_t)(lrint(sin(rad) * frac * 200.0) * 5L);
-        pl->y = (int16_t)(lrint(-cos(rad) * frac * 200.0) * 5L);
+        long x = lrint(sin(rad) * frac * 200.0), y = lrint(-cos(rad) * frac * 200.0);
+        /* 0.9.28: both rounded up near 45° put an edge node just outside the
+         * disc, and the radar refused the whole plot (14/12 log, 5 nodes of
+         * unknown position on the T096): pulled back inside. */
+        while (x * x + y * y > 200L * 200L) {
+            if (labs(x) >= labs(y))
+                x += x > 0 ? -1 : 1;
+            else
+                y += y > 0 ? -1 : 1;
+        }
+        pl->x = (int16_t)(x * 5L);
+        pl->y = (int16_t)(y * 5L);
     }
     *count = n;
     if (n == 0)
@@ -327,11 +344,39 @@ static void plot_refresh(panel_t *p)
         LV_LOG_WARN("radar plot refused");
 }
 
+/* 0.9.40: the RADIO chip follows the link (lit when the radio answers,
+ * amber while it is looked for). */
+static void radio_chip_refresh(panel_t *p)
+{
+    if (p->radio_label == NULL)
+        return;
+    char text[sizeof(p->radio_text)];
+    bool ready = false;
+    meshcore_radio_sheet_chip_text(meshcore_radio_link_status(), text, sizeof(text), &ready);
+    if (strcmp(text, p->radio_text) != 0) {
+        snprintf(p->radio_text, sizeof(p->radio_text), "%s", text);
+        lv_label_set_text(p->radio_label, p->radio_text);
+    }
+    bool shown_ready = ready || !meshcore_radio_link_status()->available;
+    if (p->radio_ready != (int)shown_ready) {
+        p->radio_ready = shown_ready;
+        lv_obj_set_style_text_color(p->radio_label, lv_color_hex(shown_ready ? 0xE2CCFF : 0xF2B04C), 0);
+        lv_obj_set_style_border_color(p->radio_chip, lv_color_hex(shown_ready ? 0x9A6BE8 : 0xB9822E), 0);
+    }
+}
+
+static void radio_chip_clicked(lv_event_t *e)
+{
+    panel_t *p = lv_event_get_user_data(e);
+    meshcore_radio_sheet_open(p->compact);
+}
+
 static void plot_tick(lv_timer_t *t)
 {
     panel_t *p = lv_timer_get_user_data(t);
     if (p->radar != NULL && lv_obj_is_visible(p->radar))
         plot_refresh(p);
+    radio_chip_refresh(p);
 }
 
 /* The ANNONCER shortcut lit while an advert is on air or shown as such. */
@@ -614,7 +659,30 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
     if (!title || !demo)
         goto fail;
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 14, compact ? 7 : 13);
-    lv_obj_align(demo, LV_ALIGN_TOP_RIGHT, -14, compact ? 7 : 13);
+    lv_obj_align(demo, LV_ALIGN_TOP_MID, 0, compact ? 7 : 13); /* 0.9.40: the RADIO chip at the right */
+    /* 0.9.40: the RADIO chip. */
+    lv_obj_t *chip = lv_obj_create(info);
+    lv_obj_t *chip_label = chip != NULL ? lv_label_create(chip) : NULL;
+    if (chip_label == NULL || lv_obj_add_event_cb(chip, radio_chip_clicked, LV_EVENT_CLICKED, panel) == NULL)
+        goto fail;
+    meshcore_ui_surface(chip);
+    lv_obj_set_clickable(chip, true);
+    lv_obj_set_size(chip, LV_SIZE_CONTENT, compact ? 16 : 26);
+    lv_obj_set_ext_click_area(chip, compact ? 8 : 12); /* finger-sized target */
+    lv_obj_set_style_pad_hor(chip, compact ? 5 : 10, 0);
+    lv_obj_set_style_radius(chip, 6, 0);
+    lv_obj_set_style_border_width(chip, 1, 0);
+    lv_obj_set_style_bg_color(chip, lv_color_hex(0x1B1230), 0);
+    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(chip, lv_color_hex(0x5B31A8), LV_STATE_PRESSED);
+    lv_obj_set_style_text_font(chip_label, meshcore_typography_status(), 0);
+    lv_obj_center(chip_label);
+    lv_obj_align(chip, LV_ALIGN_TOP_RIGHT, compact ? -8 : -14, compact ? 4 : 9);
+    panel->radio_chip = chip;
+    panel->radio_label = chip_label;
+    panel->radio_ready = -1;
+    panel->compact = compact;
+    radio_chip_refresh(panel);
     lv_obj_t *stack = meshcore_ui_panel(info);
     if (!stack)
         goto fail;
@@ -629,7 +697,9 @@ lv_obj_t *meshcore_home_create(lv_obj_t *parent)
     /* Under 1200 px (smaller screens, 0.9.0): short names, room for the values. */
     static const char *const short_names[ROWS] = {N_("NODES · 1 H"), N_("SIGNAL"), N_("UNREAD"), N_("ADVERT")};
     lv_display_t *shown_on = lv_obj_get_display(home);
-    bool short_rows = !compact && shown_on != NULL && lv_display_get_horizontal_resolution(shown_on) < 1200;
+    /* 0.9.26: the large text takes the short names too. */
+    bool short_rows = !compact && ((shown_on != NULL && lv_display_get_horizontal_resolution(shown_on) < 1200) ||
+                                   meshcore_typography_large());
     for (unsigned int i = 0; i < ROWS; ++i) {
         lv_obj_t *row = meshcore_ui_panel(stack);
         if (!row)

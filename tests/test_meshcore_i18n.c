@@ -3,6 +3,7 @@
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
 #include "app/meshcore_storage.h"
+#include "app/meshcore_version.h"
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,30 +71,39 @@ static void test_lang(void)
     char path[512];
     CHECK(!meshcore_lang_path(root, "../../etc", path, sizeof(path)) && !meshcore_lang_path("", "fr", path, sizeof(path)));
     CHECK(meshcore_lang_apply(root, "en", &st) && strcmp(meshcore_i18n_code(), "en") == 0);
-    /* No pack: English. */
-    CHECK(!meshcore_lang_apply(root, "fr", &st) && strcmp(meshcore_i18n_code(), "en") == 0);
-    CHECK(!meshcore_lang_apply(NULL, "fr", &st) && !meshcore_lang_apply(root, NULL, &st));
-    /* Listed: English, then the repository's packs to download. */
+    /* No pack on the card: the built-in pack (0.9.26), even with no card;
+     * a language with neither stays English. */
+    CHECK(meshcore_lang_apply(root, "fr", &st) && meshcore_lang_from_builtin() && strcmp(meshcore_i18n_code(), "fr") == 0);
+    CHECK(st.refused == 0 && st.taken > 900 && strcmp(_("Language"), "Langue") == 0);
+    CHECK(strcmp(meshcore_i18n_version(), MESHCORE_CORE5_TEXTS_VERSION) == 0);
+    CHECK(meshcore_lang_apply(NULL, "es", &st) && meshcore_lang_from_builtin() && strcmp(_("off"), "desactivado") == 0);
+    CHECK(!meshcore_lang_apply(root, "pt-br", &st) && !meshcore_lang_from_builtin() && strcmp(meshcore_i18n_code(), "en") == 0);
+    CHECK(!meshcore_lang_apply(root, NULL, &st));
+    /* Listed: English, then the repository's packs, built in. */
     meshcore_lang_entry_t list[MESHCORE_LANG_MAX];
     size_t n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
     CHECK(n == 3 && strcmp(list[0].code, "en") == 0 && list[0].on_card && !list[0].downloadable);
-    CHECK(strcmp(list[1].code, "fr") == 0 && !list[1].on_card && list[1].downloadable);
-    CHECK(strcmp(list[2].code, "es") == 0 && strcmp(list[2].name, "Español") == 0 && !list[2].on_card);
+    CHECK(strcmp(list[1].code, "fr") == 0 && !list[1].on_card && list[1].downloadable && list[1].built_in);
+    CHECK(strcmp(list[2].code, "es") == 0 && strcmp(list[2].name, "Español") == 0 && !list[2].on_card && list[2].built_in);
     char dir[512];
     snprintf(dir, sizeof(dir), "%s/core5/lang", root);
     CHECK(meshcore_storage_make_dirs(dir));
     /* A file named fr that says it is another language: refused. */
     const char liar[] = "@code de\n@name Deutsch\nmsgid \"Off\"\nmsgstr \"Aus\"\n";
     CHECK(meshcore_lang_path(root, "fr", path, sizeof(path)) && meshcore_storage_write_atomic(path, liar, strlen(liar)));
-    CHECK(!meshcore_lang_apply(root, "fr", &st) && strcmp(_("Off"), "Off") == 0);
+    CHECK(meshcore_lang_apply(root, "fr", &st) && meshcore_lang_from_builtin() && strcmp(_("Language"), "Langue") == 0);
     n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
     CHECK(n == 3 && !list[1].on_card && !list[2].on_card); /* not listed as French */
-    /* A good pack, and one not from the repository. */
-    const char fr[] = "# test\n@code fr\n@name Français\n@decimal ,\nmsgid \"Off\"\nmsgstr \"Arrêt\"\n";
+    /* A pack older than the firmware's texts: the built-in one wins. */
+    const char old[] = "@code fr\n@name Français\n@version 0.9.9\nmsgid \"Off\"\nmsgstr \"Arrêt\"\n";
+    CHECK(meshcore_storage_write_atomic(path, old, strlen(old)));
+    CHECK(meshcore_lang_apply(root, "fr", &st) && meshcore_lang_from_builtin() && strcmp(_("Off"), "Off") == 0);
+    /* A newer one (from UPDATE), and one not from the repository. */
+    const char fr[] = "# test\n@code fr\n@name Français\n@decimal ,\n@version 99.0.0\nmsgid \"Off\"\nmsgstr \"Arrêt\"\n";
     CHECK(meshcore_storage_write_atomic(path, fr, strlen(fr)));
     const char br[] = "@code pt-br\n@name Português\nmsgid \"Off\"\nmsgstr \"Desligado\"\n";
     CHECK(meshcore_lang_path(root, "pt-br", path, sizeof(path)) && meshcore_storage_write_atomic(path, br, strlen(br)));
-    CHECK(meshcore_lang_apply(root, "fr", &st) && st.taken == 1 && strcmp(_("Off"), "Arrêt") == 0);
+    CHECK(meshcore_lang_apply(root, "fr", &st) && !meshcore_lang_from_builtin() && st.taken == 1 && strcmp(_("Off"), "Arrêt") == 0);
     n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
     CHECK(n == 4 && strcmp(list[0].code, "en") == 0 && strcmp(list[3].code, "es") == 0 && !list[3].on_card);
     bool fr_seen = false, br_seen = false;
@@ -105,7 +115,18 @@ static void test_lang(void)
     CHECK(fr_seen && br_seen);
     CHECK(meshcore_lang_list(root, list, 1) == 1 && meshcore_lang_list(root, NULL, 4) == 0);
     /* Back to English. */
-    CHECK(meshcore_lang_apply(root, "en", &st) && strcmp(_("Off"), "Off") == 0);
+    CHECK(meshcore_lang_apply(root, "en", &st) && !meshcore_lang_from_builtin() && strcmp(_("Off"), "Off") == 0);
+    /* The built-in packs are the repository's, byte for byte. */
+    for (unsigned int i = 0; i < 2; ++i) {
+        const char *code = i == 0 ? "fr" : "es";
+        snprintf(path, sizeof(path), "%s/lang/%s.lang", MESHCORE_SOURCE_DIR, code);
+        size_t file_size = 0, built_size = 0;
+        const char *file = read_all(path, &file_size); /* its static buffer */
+        char *built = meshcore_lang_builtin(code, &built_size);
+        CHECK(file != NULL && built != NULL && file_size == built_size && memcmp(file, built, file_size) == 0);
+        free(built);
+    }
+    CHECK(!meshcore_lang_builtin_has("de") && !meshcore_lang_builtin_has(NULL) && meshcore_lang_builtin("de", &(size_t){0}) == NULL);
     CHECK(meshcore_storage_remove_tree(root));
 }
 

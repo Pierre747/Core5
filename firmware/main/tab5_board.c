@@ -46,6 +46,7 @@ static const char *TAG = "tab5";
  * before 0.4.1: charging stayed disabled (the IP2326 only charges once the
  * Tab5 enables it). */
 #define PIN_WLAN_PWR    IO_EXPANDER_PIN_NUM_0 /* power of the ESP32-C6 (Wi-Fi) */
+#define PIN_USB_A_5V    IO_EXPANDER_PIN_NUM_3 /* 5 V of the USB-A port (BSP: USB5V_EN), 0.9.26 */
 #define PIN_QC_EN_N     IO_EXPANDER_PIN_NUM_5 /* quick charge, active low */
 #define PIN_USB_C_DET   IO_EXPANDER_PIN_NUM_6 /* input: USB-C power present */
 #define PIN_CHG_EN      IO_EXPANDER_PIN_NUM_7 /* battery charging enabled */
@@ -217,6 +218,17 @@ esp_err_t tab5_board_wifi_power(bool on)
     return err;
 }
 
+esp_err_t tab5_board_usb_a_power(bool on)
+{
+    ESP_RETURN_ON_ERROR(expander2_ready(), TAG, "I/O expander 0x44");
+    esp_err_t err = esp_io_expander_set_dir(expander2, PIN_USB_A_5V, IO_EXPANDER_OUTPUT);
+    err |= esp_io_expander_set_output_mode(expander2, PIN_USB_A_5V, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
+    err |= esp_io_expander_set_level(expander2, PIN_USB_A_5V, on ? 1 : 0);
+    if (err == ESP_OK)
+        ESP_LOGI(TAG, "USB-A port 5 V %s", on ? "on" : "off");
+    return err;
+}
+
 int tab5_board_wifi_power_level(void)
 {
     uint32_t levels = 0;
@@ -281,6 +293,8 @@ esp_err_t tab5_board_power_read(uint32_t *pack_mv, int32_t *shunt_uv, bool *usb_
     return ESP_OK;
 }
 
+static bool backlight_fades; /* 0.9.42: ledc_fade_func_install done */
+
 static esp_err_t backlight_init(void)
 {
     const ledc_timer_config_t timer = {
@@ -300,15 +314,35 @@ static esp_err_t backlight_init(void)
         .hpoint = 0,
     };
     ESP_RETURN_ON_ERROR(ledc_timer_config(&timer), TAG, "backlight timer");
-    return ledc_channel_config(&channel);
+    ESP_RETURN_ON_ERROR(ledc_channel_config(&channel), TAG, "backlight channel");
+    /* 0.9.42: fades done by the LEDC itself (no CPU, no redraw). */
+    esp_err_t fade = ledc_fade_func_install(0);
+    backlight_fades = fade == ESP_OK || fade == ESP_ERR_INVALID_STATE; /* already installed */
+    if (!backlight_fades)
+        ESP_LOGW(TAG, "backlight fades unavailable (%s): plain switches", esp_err_to_name(fade));
+    return ESP_OK;
 }
 
 esp_err_t tab5_board_backlight(unsigned int percent)
 {
     if (percent > 100)
         percent = 100;
+    if (backlight_fades)
+        (void)ledc_fade_stop(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH); /* a fade under way gives way */
     ESP_RETURN_ON_ERROR(ledc_set_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH, 1023U * percent / 100U), TAG, "backlight");
     return ledc_update_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH);
+}
+
+esp_err_t tab5_board_backlight_fade(unsigned int percent, unsigned int ms)
+{
+    if (percent > 100)
+        percent = 100;
+    if (!backlight_fades || ms == 0)
+        return tab5_board_backlight(percent);
+    (void)ledc_fade_stop(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH);
+    esp_err_t err = ledc_set_fade_time_and_start(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH, 1023U * percent / 100U, (int)ms,
+                                                 LEDC_FADE_NO_WAIT);
+    return err == ESP_OK ? ESP_OK : tab5_board_backlight(percent);
 }
 
 esp_err_t tab5_board_display(esp_lcd_panel_handle_t *panel)
@@ -522,7 +556,18 @@ static esp_err_t mount_sdcard(const char *mount_point, bool quiet)
 
 esp_err_t tab5_board_sdcard(const char *mount_point)
 {
-    esp_err_t err = mount_sdcard(mount_point, false);
+    esp_err_t err = mount_sdcard(mount_point, true);
+    /* 0.9.27: 14/12 log, after a software restart: the card answered, then
+     * timed out reading its SCR (0x106), and the Tab5 started on its internal
+     * storage (set-up assistant, English only). A card that answers gets a
+     * second try; no answer at all (timeout) means no card. */
+    if (err != ESP_OK && err != ESP_ERR_TIMEOUT) {
+        ESP_LOGW(TAG, "microSD answered but did not start (%s): trying again", esp_err_to_name(err));
+        vTaskDelay(pdMS_TO_TICKS(300));
+        err = mount_sdcard(mount_point, true);
+    }
+    if (err != ESP_OK)
+        ESP_LOGW(TAG, "no microSD card (%s)", esp_err_to_name(err));
     if (err == ESP_OK)
         card_point = mount_point;
     return err;

@@ -148,6 +148,27 @@ int main(void)
     meshcore_update_decide("[]", 2, installed, true, &res);
     CHECK(res.state == MESHCORE_UPDATE_NOTHING && !res.betas_hidden);
 
+    /* 0.9.43: the way to 1.0. The tag has three numbers: "v1.0.0" is a
+     * version, "v1.0" is not (never offered). A stable 1.0.0 is offered to a
+     * 0.9.43 with or without the betas; a 1.0.0 is up to date with it, and
+     * a later 0.9.x pre-release is never offered to it. */
+    int one_v[3];
+    CHECK(meshcore_update_parse_version("v1.0.0", one_v) && one_v[0] == 1 && one_v[1] == 0 && one_v[2] == 0);
+    CHECK(!meshcore_update_parse_version("v1.0", one_v));
+    static const char *const TO_ONE =
+        "[{\"tag_name\":\"v1.0.0\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-12-22T10:00:00Z\"},"
+        "{\"tag_name\":\"v0.9.44\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-12-21T10:00:00Z\"},"
+        "{\"tag_name\":\"v0.9.43\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-12-19T10:00:00Z\"}]";
+    int rc[3] = {0, 9, 43}, one[3] = {1, 0, 0};
+    for (int betas = 0; betas < 2; ++betas) {
+        memset(&res, 0, sizeof(res));
+        meshcore_update_decide(TO_ONE, strlen(TO_ONE), rc, betas != 0, &res);
+        CHECK(res.state == MESHCORE_UPDATE_NEWER && strcmp(res.newest.tag, "v1.0.0") == 0 && !res.newest.prerelease);
+        memset(&res, 0, sizeof(res));
+        meshcore_update_decide(TO_ONE, strlen(TO_ONE), one, betas != 0, &res);
+        CHECK(res.state == MESHCORE_UPDATE_UP_TO_DATE && strcmp(res.newest.tag, "v1.0.0") == 0);
+    }
+
     /* The check thread: api.github.com, the repository's releases. */
     meshcore_http_transport_t t = {"test", false, fake_get, NULL, fake_release};
     static meshcore_update_check_t c;

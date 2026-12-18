@@ -1,4 +1,5 @@
 #include "meshcore_navigation.h"
+#include <stdio.h>
 #include "app/meshcore_trace.h"
 #include "app/meshcore_i18n.h"
 #include "meshcore_chrome.h"
@@ -6,11 +7,13 @@
 #include "meshcore_map.h"
 #include "meshcore_messages.h"
 #include "meshcore_notify.h"
+#include "meshcore_radio_sheet.h"
 #include "meshcore_contacts.h"
 #include "meshcore_device_settings.h"
 #include "meshcore_device.h"
 #include "meshcore_motion.h"
 #include "app/meshcore_mesh_auto.h"
+#include "app/meshcore_radio_link.h"
 #include "meshcore_settings.h"
 #include "meshcore_statusbar.h"
 #include "meshcore_typography.h"
@@ -20,6 +23,7 @@
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
+    lv_obj_t *nav;             /* the navigation itself */
     meshcore_chrome_t *chrome; /* owned by the navigation object */
     meshcore_model_t *model;   /* borrowed, single subscription */
     lv_obj_t *messages;        /* Messages screen handle, inside its workspace */
@@ -32,6 +36,11 @@ typedef struct {
     lv_timer_t *refresh;       /* pending deferred refresh */
     lv_obj_t *notify;          /* new message banner, on the display's top layer */
     lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
+    bool two_radios;           /* 0.9.28: the two-radios warning was shown for this time */
+    char update_wait[24];      /* 0.9.29: a version whose banner could not show yet */
+    int usb_problem;           /* 0.9.31: the hardware warning shown for this device */
+    meshcore_ble_watch_t ble_watch; /* 0.9.40: companion lost / back banners */
+    bool update_wait_beta;
     meshcore_mesh_auto_t mesh_auto;
 } navigation_t;
 static const char *const names[] = {N_("Home"), N_("Messages"), N_("Contacts"), N_("Map"), N_("Options")};
@@ -77,12 +86,27 @@ static void leave_anyway(void *user)
     meshcore_overlay_close_outside(s->pages[s->wanted]);
     meshcore_navigation_select(navigation, s->wanted);
 }
+/* 0.9.41: only the active tab of the rail is lit. On the Tab5 touch screen,
+ * LVGL can leave a tab touched before "hovered" (a tap without movement
+ * does not update the hover at the release), which lit it like the active
+ * one (photo of 18/12): the transient states go from every other tab. */
+static void rail_clear(lv_obj_t *navigation, unsigned int active)
+{
+    const lv_state_t stale = LV_STATE_HOVERED | LV_STATE_PRESSED | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY;
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
+        lv_obj_t *button = lv_tabview_get_tab_button(navigation, (int32_t)i);
+        if (button != NULL && i != active && (lv_obj_get_state(button) & stale) != 0)
+            lv_obj_remove_state(button, stale);
+    }
+}
+
 static void sync_pages(lv_obj_t *navigation)
 {
     navigation_t *s = lv_obj_get_user_data(navigation);
     if (!s)
         return;
     unsigned int active = lv_tabview_get_tab_active(navigation);
+    rail_clear(navigation, active);
     /* Leaving a page where typed text would be lost (a key, a password, a
      * name): back to it, and ask first. */
     if (active != s->shown && s->shown < MESHCORE_TAB_COUNT && s->pages[active] != NULL) {
@@ -212,12 +236,35 @@ static void notify_node(void *user, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]
     meshcore_contacts_show_node(s->contacts, key);
 }
 /* A new version (automatic check, 0.9.0): the banner; a tap opens
- * Options > À propos. */
+ * Options > À propos. Not shown now (a message banner, Ne pas déranger):
+ * tried again every second until it is (0.9.29). */
 static void update_notice(void *context, const char *version, bool beta)
 {
     navigation_t *s = context != NULL ? lv_obj_get_user_data(context) : NULL;
-    if (s != NULL && s->notify != NULL)
-        meshcore_notify_show_update(s->notify, version, beta);
+    if (s == NULL || version == NULL)
+        return;
+    snprintf(s->update_wait, sizeof(s->update_wait), "%s", version);
+    s->update_wait_beta = beta;
+    if (s->notify != NULL && meshcore_notify_show_update(s->notify, version, beta))
+        s->update_wait[0] = '\0';
+}
+
+static void notify_radio(void *user) /* 0.9.28 */
+{
+    lv_obj_t *nav = user;
+    navigation_t *s = lv_obj_get_user_data(nav);
+    if (s == NULL || s->settings == NULL)
+        return;
+    meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS);
+    meshcore_settings_open(s->settings, MESHCORE_OPTIONS_RADIO);
+}
+
+/* 0.9.41: a message's path asked: the map on screen. */
+static void path_shown(void *user)
+{
+    lv_obj_t *nav = user;
+    if (nav != NULL && lv_obj_get_user_data(nav) != NULL)
+        meshcore_navigation_select(nav, MESHCORE_TAB_MAP);
 }
 
 static void notify_update(void *user)
@@ -228,6 +275,17 @@ static void notify_update(void *user)
         return;
     meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS);
     meshcore_settings_open(s->settings, MESHCORE_OPTIONS_ABOUT);
+}
+
+/* A touch on the update icon of the top bar (0.9.29): Options > À propos. */
+static void mode_tap(void *user, unsigned int mode)
+{
+    if (mode == MESHCORE_STATUSBAR_UPDATE)
+        notify_update(user);
+    else if (mode == MESHCORE_STATUSBAR_BLUETOOTH) { /* 0.9.41: the RADIO sheet, quicker than the Options */
+        lv_display_t *d = lv_display_get_default();
+        meshcore_radio_sheet_open(d != NULL && lv_display_get_horizontal_resolution(d) < 600);
+    }
 }
 
 /* The banner can go first (its layer is deleted with the display). */
@@ -269,11 +327,24 @@ static void page_deleted(lv_event_t *e)
 /* Automatic MeshCore actions: the position in adverts (Options > Profil),
  * from the GPS fix or the fixed position (a point touched on the map is
  * not "where I am"), and the automatic advert. */
-/* Ne pas déranger and Hors ligne, as icons beside the clock (0.9.1). */
+/* Ne pas déranger and Hors ligne, as icons beside the clock (0.9.1); a new
+ * version found (0.9.29) as a lit icon there and a pastille on Options,
+ * on every page, until it is installed. */
 static void sync_modes(navigation_t *s)
 {
+    bool update = meshcore_update_settings_available(NULL, 0);
+    /* 0.9.40: the Bluetooth companion, lit when it answers, amber while it
+     * connects or is lost. */
+    meshcore_ble_icon_t ble =
+        meshcore_radio_link_ble_icon(meshcore_radio_link_status(), meshcore_device_prefs()->ble_address[0] != '\0');
     meshcore_chrome_set_modes(s->chrome, (meshcore_device_dnd() ? MESHCORE_STATUSBAR_DND : 0U) |
-                                             (meshcore_map_config()->offline_only ? MESHCORE_STATUSBAR_OFFLINE : 0U));
+                                             (meshcore_map_config()->offline_only ? MESHCORE_STATUSBAR_OFFLINE : 0U) |
+                                             (update ? MESHCORE_STATUSBAR_UPDATE : 0U) |
+                                             (ble != MESHCORE_BLE_ICON_NONE ? MESHCORE_STATUSBAR_BLUETOOTH : 0U) |
+                                             (ble == MESHCORE_BLE_ICON_WAIT ? MESHCORE_STATUSBAR_BLUETOOTH_WAIT : 0U));
+    lv_obj_t *button = s->nav != NULL ? lv_tabview_get_tab_button(s->nav, MESHCORE_TAB_SETTINGS) : NULL;
+    if (button != NULL && lv_obj_has_state(button, MESHCORE_CHROME_BADGE) != update)
+        lv_obj_set_state(button, MESHCORE_CHROME_BADGE, update);
 }
 
 static void mesh_tick(lv_timer_t *t)
@@ -281,6 +352,35 @@ static void mesh_tick(lv_timer_t *t)
     navigation_t *s = lv_obj_get_user_data(lv_timer_get_user_data(t));
     if (s != NULL)
         sync_modes(s);
+    if (s != NULL && s->update_wait[0] != '\0' && s->notify != NULL) { /* 0.9.29 */
+        if (!meshcore_update_settings_available(NULL, 0))
+            s->update_wait[0] = '\0'; /* installed or withdrawn meanwhile */
+        else if (meshcore_notify_show_update(s->notify, s->update_wait, s->update_wait_beta))
+            s->update_wait[0] = '\0';
+    }
+    /* 0.9.28: two radios plugged in: the warning, once each time it starts. */
+    const meshcore_radio_link_status_t *link = meshcore_radio_link_status();
+    if (s != NULL && link->grove_also != s->two_radios) {
+        s->two_radios = link->grove_also;
+        if (link->grove_also && s->notify != NULL)
+            meshcore_notify_show_radio(s->notify, link->device, link->port == MESHCORE_RADIO_PORT_BLE);
+    }
+    /* 0.9.40: the Bluetooth companion lost, then back. */
+    if (s != NULL) {
+        const meshcore_prefs_t *bp = meshcore_device_prefs();
+        bool wanted = link->mode == MESHCORE_RADIO_LINK_BLUETOOTH ||
+                      (link->mode == MESHCORE_RADIO_LINK_AUTO && bp->ble_address[0] != '\0');
+        meshcore_ble_watch_event_t ev = meshcore_ble_watch(
+            &s->ble_watch, lv_tick_get(), link->available && link->port == MESHCORE_RADIO_PORT_BLE && link->ready, wanted);
+        if (ev != MESHCORE_BLE_WATCH_NONE && s->notify != NULL)
+            meshcore_notify_show_ble(s->notify, ev == MESHCORE_BLE_WATCH_BACK, bp->ble_name);
+    }
+    /* 0.9.31: a device on the USB-A port that cannot work: once, as it is found. */
+    if (s != NULL && (int)link->usb_problem != s->usb_problem) {
+        s->usb_problem = (int)link->usb_problem;
+        if (link->usb_problem != MESHCORE_USB_FINE && s->notify != NULL)
+            meshcore_notify_show_hardware(s->notify, (int)link->usb_problem, link->usb_ids);
+    }
     if (s == NULL || s->model == NULL)
         return;
     const meshcore_prefs_t *p = meshcore_device_prefs();
@@ -393,6 +493,14 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     return true;
 }
 
+unsigned int meshcore_navigation_modes(lv_obj_t *navigation)
+{
+    navigation_t *s = navigation != NULL ? lv_obj_get_user_data(navigation) : NULL;
+    return s != NULL ? meshcore_chrome_modes(s->chrome) : 0U;
+}
+
+void meshcore_navigation_tap_mode(lv_obj_t *navigation, unsigned int mode) { mode_tap(navigation, mode); }
+
 lv_obj_t *meshcore_navigation_get_notify(lv_obj_t *navigation)
 {
     navigation_t *s = navigation ? lv_obj_get_user_data(navigation) : NULL;
@@ -447,13 +555,17 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     lv_obj_set_scrollable(nav, false);
     lv_obj_set_style_pad_top(nav, compact ? 52 : 73, 0);
     lv_tabview_set_tab_bar_position(nav, LV_DIR_LEFT);
-    lv_tabview_set_tab_bar_size(nav, compact ? 48 : 109);
+    /* 0.9.26: the large text widens the rail by 20 px, names in full. */
+    bool large = meshcore_typography_large();
+    lv_tabview_set_tab_bar_size(nav, compact ? 48 : large ? 129 : 109);
     if (!meshcore_motion_attach(nav))
         goto fail;
+    s->nav = nav;
     s->chrome = meshcore_chrome_attach(nav);
-    sync_modes(s);
     if (!s->chrome)
         goto fail;
+    meshcore_chrome_on_tap(s->chrome, mode_tap, nav);
+    sync_modes(s);
     lv_obj_t *bar = lv_tabview_get_tab_bar(nav), *content = lv_tabview_get_content(nav);
     if (!bar || !content)
         goto fail;
@@ -522,7 +634,7 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         lv_obj_set_flex_grow(button, 0);
         /* Labelled tiles on the landscape layout: icon above a readable name,
          * one larger touch target. The compact layout keeps icons only. */
-        lv_obj_set_size(button, compact ? 34 : 98, compact ? 40 : short_bar ? 58 : 78);
+        lv_obj_set_size(button, compact ? 34 : large ? 118 : 98, compact ? 40 : short_bar ? 58 : large ? 84 : 78);
         lv_obj_set_style_radius(button, 9, 0);
         lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_side(button, LV_BORDER_SIDE_FULL, LV_STATE_CHECKED);
@@ -560,9 +672,10 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
     {
         const meshcore_notify_ops_t ops = {
             .open = notify_open, .reading = notify_reading, .user = nav, .open_node = notify_node,
-            .open_update = notify_update};
+            .open_update = notify_update, .open_radio = notify_radio};
         lv_display_t *display = lv_obj_get_display(nav);
         s->notify = display ? meshcore_notify_create(lv_display_get_layer_top(display), &ops) : NULL;
+        meshcore_map_set_path_hook(path_shown, nav); /* 0.9.41 */
         if (!s->notify || lv_obj_add_event_cb(s->notify, notify_deleted, LV_EVENT_DELETE, nav) == NULL)
             goto fail;
     }

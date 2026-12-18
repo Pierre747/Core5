@@ -8,6 +8,7 @@
 #include "app/meshcore_seen.h"
 #include "app/meshcore_sha256.h"
 #include "app/meshcore_storage.h"
+#include "app/meshcore_trace.h"
 #include "app/meshcore_tzauto.h"
 #include "meshcore_keyboard.h"
 #include "meshcore_pinpad.h"
@@ -63,7 +64,7 @@ static struct {
     uint32_t pin_wait_until, pin_wait_ms; /* lv_tick; 0: no wait */
     bool pin_wait_shown;                  /* the keypad says to wait */
     lv_obj_t *pinpad, *lock_word, *lock_hint;
-} dev;
+} dev MESHCORE_PSRAM_BSS;
 
 static void ensure(void)
 {
@@ -156,7 +157,7 @@ void meshcore_device_set_storage(const char *root)
     dev.battery_loaded = false;
     dev.pin_loaded = false;
     char path[MESHCORE_STORAGE_PATH_SIZE + 32];
-    static uint8_t text[2048];
+    static uint8_t text[2048] MESHCORE_PSRAM_BSS;
     size_t size = 0;
     if (prefs_path(path, sizeof(path)) && meshcore_storage_read(path, text, sizeof(text) - 1, &size)) {
         text[size] = '\0';
@@ -219,6 +220,12 @@ meshcore_install_progress_t meshcore_device_install_progress(void)
     return p;
 }
 
+void meshcore_device_install_stop(void)
+{
+    if (install_hooks.stop != NULL)
+        install_hooks.stop();
+}
+
 void meshcore_device_set_restart_hook(void (*hook)(void)) { restart_hook = hook; }
 
 static const char *(*wipe_hook)(void);
@@ -226,11 +233,14 @@ void meshcore_device_set_wipe_hook(const char *(*prepare)(void)) { wipe_hook = p
 const char *meshcore_device_wipe_prepare(void) { return wipe_hook != NULL ? wipe_hook() : NULL; }
 bool meshcore_device_can_restart(void) { return restart_hook != NULL; }
 
-bool meshcore_device_restart(void)
+bool meshcore_device_restart(const char *why)
 {
     if (restart_hook == NULL)
         return false;
-    meshcore_logbook_add("options", "restart asked from Options");
+    char line[96];
+    snprintf(line, sizeof(line), "restart asked: %s", why != NULL ? why : "?");
+    meshcore_logbook_add("options", line);
+    meshcore_notice("ui", "%s", line);
     restart_hook();
     return true;
 }
@@ -244,10 +254,20 @@ bool meshcore_device_apply_language(void)
     if (strcmp(dev.prefs.language, "en") == 0)
         snprintf(line, sizeof(line), "language: English (built in)");
     else if (ok)
-        snprintf(line, sizeof(line), "language: %s pack, %u texts, %u set aside", dev.prefs.language, st.taken, st.refused);
+        snprintf(line, sizeof(line), "language: %s pack%s, %u texts, %u set aside", dev.prefs.language,
+                 meshcore_lang_from_builtin() ? " (built in)" : " (microSD)", st.taken, st.refused);
     else
         snprintf(line, sizeof(line), "language: %s pack missing or unreadable, English used", dev.prefs.language);
     meshcore_logbook_add("options", line);
+    return ok;
+}
+
+bool meshcore_device_apply_text_size(void)
+{
+    ensure();
+    bool ok = meshcore_typography_set_large(dev.prefs.text_large);
+    meshcore_logbook_add("options", !ok ? "text size: fonts already in use, the new size waits for a restart"
+                                    : dev.prefs.text_large ? "text size: large" : "text size: normal");
     return ok;
 }
 
@@ -430,9 +450,27 @@ static bool battery_path(char *out, size_t size)
     return dev.root[0] != '\0' && n > 0 && (size_t)n < size;
 }
 
+static struct {
+    bool known, cable;
+    uint8_t level;
+} power_now;
+
+void meshcore_device_power(bool *known, uint8_t *level, bool *cable)
+{
+    if (known != NULL)
+        *known = power_now.known;
+    if (level != NULL)
+        *level = power_now.level;
+    if (cable != NULL)
+        *cable = power_now.cable;
+}
+
 void meshcore_device_battery(bool has_battery, uint8_t level, bool charging, bool external)
 {
     ensure();
+    power_now.known = has_battery && level <= 100;
+    power_now.level = power_now.known ? level : 0;
+    power_now.cable = external || (has_battery && charging);
     int64_t t = meshcore_device_now();
     if (!has_battery || t == 0)
         return;

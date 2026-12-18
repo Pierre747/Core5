@@ -11,6 +11,418 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.43 — 2026-12-18 (stable)
+
+The first **stable** version: 3 hours of endurance on the Tab5 without a
+crash or a memory leak (18/12); it becomes the recommended version,
+on M5Burner too.
+
+### Major
+- **CORE5 is open to every MeshCore companion**, no longer only the Unit
+  C6L: a RAK, Heltec, LilyGO, Seeed… companion with the **USB** firmware on
+  the USB-A port, or with the **Bluetooth** firmware (searched and paired
+  with its PIN on the Tab5), or the Unit C6L on the Grove port. (Built from
+  0.9.35 to 0.9.41: USB-to-serial chips, Bluetooth, the RADIO window, the
+  welcome assistant.)
+- **1.0 candidate**: nothing new on screen; the last details before 1.0.
+- The way to 1.0 checked: a stable **v1.0.0** is offered to a 0.9.43 with
+  or without the betas, and a 1.0.0 is up to date with it. The tag must
+  have three numbers ("v1.0.0"; "v1.0" is not a version and would never be
+  offered).
+
+### Minor
+- Serial log: the start line no longer says "bêta" and names the three
+  ways to the radio: "CORE5 0.9.43 (MeshCore par un compagnon USB,
+  Bluetooth ou le Unit C6L, Wi-Fi par l'ESP32-C6)".
+- core5_log.py: an **endurance** part in the summary (how long the last
+  start ran; internal RAM free at first, at the end and lowest; PSRAM;
+  the trend over the run, "steady" or "down by about … KB"); a warning
+  when several Espressif devices are plugged into the PC (a C6L and the
+  Tab5 share the same ids).
+- **Documentation and README redone** (FR/EN): every screen captured again
+  from CORE5's own code, in WebP, with animated WebP (start-up, welcome
+  assistant, Bluetooth pairing, banner, DISCOVER, trace-route, route on the
+  map); the hardware tried (Unit C6L, M5Stack GPS V2 and its switches 2 and 7,
+  BT-104D GNSS antenna); the three ways to the radio. Pictures made by
+  `tests/capture_docs.c` and `scripts/docs_images.py`.
+
+## 0.9.42 — 2026-12-18
+
+### Major
+- **Light animations**, on by default (Options › Screen and lock ›
+  Animations), none of them redrawing the whole screen:
+  - start-up: the screen fades in, the ring around the CORE5 diamond fills
+    as the steps finish, and Home appears after a short fade to black that
+    hides its first drawing;
+  - closing (update, language, RESTART): a "CORE5 restarts…" screen, then
+    a fade to black;
+  - banners slide down from the top (180 ms, only their band redrawn).
+- The fades are done by the backlight hardware (LEDC): no drawing, no CPU.
+
+### Minor
+- Serial log: "radio link: waiting for the radio (bluetooth mode)" at
+  start instead of "no port (was the Grove port)", no more "was the no
+  port"; a USB device in the Bluetooth or Grove mode is "not used for the
+  radio" instead of "MeshCore companion expected"; "closing: fade to
+  black" before a restart.
+- The home radar stays still: measured at 636 × 407 px (258 kpx per image),
+  a sweep at 6 images/s would keep the drawing busy about 45 % of the time.
+- prefs.txt: `animations`.
+- 1231 texts (FR, ES).
+
+## 0.9.41 — 2026-12-18
+
+### Major
+- **New welcome assistant**: up to six screens and a summary. Language and
+  clock (24 h / 12 h), the MeshCore radio, **Wi-Fi** (networks found,
+  password), **time zone** (only without Wi-Fi), your node (name and radio
+  settings together), PIN. Each screen has **SKIP**, plus **SKIP ALL**.
+  **Ready** sums it up, one touchable line per screen to go back to it;
+  CORE5 restarts only when the language changed.
+- **Path on the map**: a long press on a channel message relayed by a
+  repeater offers "Path on the map": the route in amber from your position
+  through each placed repeater (numbered, named), view fitted, a cross to
+  clear it. A contact reached through repeaters has **ON THE MAP** on its
+  sheet (up to the contact when it advertises its position).
+- **Bluetooth companion signal** in the RADIO panel ("signal -61 dBm"),
+  with advice under -90 dBm.
+- The **Bluetooth icon** of the top bar opens the RADIO sheet directly.
+
+### Minor
+- Serial log: the radio lines under one tag (`radio:`), read by
+  core5_log.py with `c6l:`, `usb-radio:` and `ble-radio:`; no more failed
+  `CMD_DEVICE_QUERY` write lines from the companion; a radio without battery
+  said once ("no battery (0 mV)"), the voltage again only after a 50 mV
+  change.
+- Side menu: only the active tab stays lit; a tab touched before no
+  longer keeps a violet halo (a hover left by the touch screen).
+- When two repeaters share a one-byte identifier, the path prefers a
+  repeater, then one with a position, then the most recently heard.
+- 1228 texts (FR, ES).
+
+## 0.9.40 — 2026-12-18
+
+### Major
+- **Bluetooth icon in the top bar**, right of the clock: lavender when the
+  companion answers, amber while it connects, reconnects or after a loss. A
+  touch opens Options › LoRa radio.
+- **Banners "Bluetooth companion lost"** (4 s without an answer after being
+  ready) **and "back"**. Changing the mode shows none.
+- **The radio in one touch**: a "RADIO · BLUETOOTH" chip top right of the
+  NETWORK card of the home page (lavender when the radio answers, amber
+  otherwise). A touch opens a sheet with the four modes (AUTOMATIC, USB
+  COMPANION, BLUETOOTH COMPANION, UNIT C6L (GROVE)), the radio's state and,
+  in Bluetooth, the search and the PIN.
+- **The radio's battery** in Options › LoRa radio: "Radio battery: 3.92 V
+  (about 63 %)". Asked 2 s after the connection, then once a minute
+  (CMD_GET_BATT_AND_STORAGE); an old firmware that refuses is asked again an
+  hour later only.
+- **Several Bluetooth companions**: up to four stay paired. The panel lists
+  the ones paired before ("Other companions paired before"); one touch
+  switches without pairing again. FORGET removes the one used (its keys) and
+  brings back the most recent other.
+
+### Minor
+- Wi-Fi: the first retry of a remembered network after 0.3 s instead of
+  1.5 s (refusal 2 or 202 right after the ESP32-C6 starts).
+- Bluetooth log: "securing the link (keys of the last pairing, or the PIN)"
+  instead of "pairing … (PIN)" when only the keys are used; "another
+  companion chosen" when switching; "MeshCore: radio battery … mV".
+- prefs.txt: lines `ble_other1` to `ble_other3`.
+- 1181 texts (FR, ES).
+
+## 0.9.39 — 2026-12-17
+
+### Major
+- **Bluetooth reconnects by itself at start.** The paired companion was
+  only reached again after a search: the Bluetooth state stayed
+  "unavailable" once the stack was ready, and reconnecting was only tried
+  when "idle". It turns idle as soon as Bluetooth is ready: the Tab5
+  reconnects by itself, with the pairing keys, without the PIN. Log:
+  `reconnecting to the paired companion`.
+
+## 0.9.38 — 2026-12-17
+
+### Major
+- **The Bluetooth companion really pairs (PIN).** Trial of 17/12 with the
+  Unit C6L: 0.9.37 found it and connected, but the C6L refused every write
+  ("write refused (261)", insufficient authentication). It accepts the
+  notification subscription without encryption, and CORE5 only paired when
+  that subscription was refused. Now pairing (the PIN, or the keys of the
+  last time) always happens before the companion is called ready and kept;
+  a write refused for want of pairing starts it and is sent again once the
+  link is encrypted.
+- **Bluetooth PIN: six dots** instead of four on the keypad, and OK asks
+  for all six digits ("6 digits"). The Tab5 lock code keeps its 4 to 6
+  digits.
+- **CANCEL the pairing.** A CANCEL button under the PIN keypad and during
+  the connection or the pairing: the keypad closes and the Bluetooth
+  operation stops ("Pairing cancelled"). Leaving the page, or choosing
+  another page or mode, cancels by itself.
+
+## 0.9.37 — 2026-12-17
+
+### Major
+- **Bluetooth ready in a second instead of about 100.** The ESP-Hosted
+  1.4.1 firmware of the Tab5's ESP32-C6 turns its Bluetooth on by itself
+  and knows no "BT init" request: 0.9.36 asked anyway, waited 5 s per try
+  and tried 20 times. It is now asked only of a C6 firmware 2.x or newer,
+  once. In the 0.9.36 trials Bluetooth never finished starting, so no
+  search could run.
+- **The search starts as soon as BLUETOOTH is chosen**, in the Options and
+  in the assistant, when no companion is paired. **SEARCH** stays touchable
+  while Bluetooth starts: "Bluetooth starts on the Tab5… the search begins
+  as soon as it is ready".
+- **Other devices nearby**: named devices that do not advertise as a
+  MeshCore companion are listed and touchable; connecting checks the
+  service.
+- Nothing found: the line says to check the Bluetooth firmware and that no
+  phone is connected to the companion (it hides then).
+
+### Minor
+- No more "USB-A port" warning in the BLUETOOTH or GROVE mode: a Unit C6L
+  powered by the USB-A port is no problem.
+- Log: every device seen during a search (name, address, signal, service
+  advertised or not), the summary (companions, other devices, unnamed
+  devices), the Bluetooth start time, and a warning when the ESP32-C6 does
+  not answer over Bluetooth after 10 s (shown in the panel too).
+- 1168 texts (FR, ES).
+
+## 0.9.36 — 2026-12-17
+
+### Major
+- **Bluetooth companions (on trial).** Every MeshCore companion running the
+  Bluetooth firmware offers the same service (Nordic UART) and the same
+  protocol: one pairing in CORE5 works for all.
+  - Options › LoRa radio › Radio module: a new **BLUETOOTH** choice, with
+    **SEARCH** (8 s), the companions found and their signal, the **PIN** on
+    a keypad (123456 by default, or the one shown on the companion), then
+    **FORGET**. The Tab5 reconnects by itself to the paired companion,
+    without asking the PIN again.
+  - **AUTOMATIC**: USB first, then the paired Bluetooth companion, then the
+    Grove port.
+  - **Welcome assistant**: the step "Your MeshCore radio" offers AUTOMATIC,
+    USB COMPANION, **BLUETOOTH COMPANION** and UNIT C6L (GROVE), with the
+    search and the PIN on the spot; the page scrolls when taller than the
+    screen.
+  - Technical: the Bluetooth is the Tab5's ESP32-C6 (HCI over ESP-Hosted),
+    the NimBLE stack runs on the ESP32-P4 (central, one link, memory in
+    PSRAM, pairing keys in NVS). It starts only when used. The ESP32-C6
+    firmware is not touched.
+
+### Minor
+- The "Two radios" warning names Bluetooth when it is the one used; the
+  Grove port radio is watched during Bluetooth too.
+- The settings keep the paired companion (address, type, name), never its
+  keys.
+- Documentation (EN/FR): "Pair a Bluetooth companion".
+- Texts: 1161 (French, Spanish).
+
+## 0.9.35 — 2026-12-17
+
+### Major
+- **CORE5 without a Unit C6L.** Made first for those who have a MeshCore
+  companion (RAK, Heltec, LilyGO, Seeed…) and no Unit C6L:
+  - **boards with a USB-to-serial chip** on the USB-A port: **CP210x**
+    (Heltec V2/V3, older T-Beams…), **CH340/CH341**, **CH9102/CH343** and
+    **FTDI**. CORE5 sets the chip to 115 200 baud, 8N1, and leaves DTR and
+    RTS idle so the ESP32 behind it does not restart. On trial: not yet
+    checked on a real board;
+  - **set-up assistant**: a new step **Your MeshCore radio** (AUTOMATIC, USB
+    COMPANION, UNIT C6L (GROVE)), with what answers, live; five steps instead
+    of four;
+  - **without a radio**, Options › LoRa radio says what to plug in, USB
+    first: "No MeshCore radio yet: plug a MeshCore companion with its USB
+    firmware into the USB-A port (or a Unit C6L into the Grove port).";
+  - the "board that does not answer as a companion" message names the
+    MeshCore flasher (flasher.meshcore.io); "Meanwhile, the Grove port is
+    used" is no longer said when no radio answers there.
+
+### Minor
+- Only the Prolific PL2303 chip is left "not supported".
+- README, documentation (EN/FR): the USB companion comes first, the Unit C6L
+  becomes the other choice.
+- `core5_log.py`: the summary describes the **last** start of the file (it
+  took the first) and counts them; the file is named after the last start's
+  version; a **Radio** section gathers the Grove port and USB.
+- Log: "radio link" instead of "C6L link", Grove port messages without
+  "Unit C6L".
+- Texts: 1131 (French, Spanish).
+
+## 0.9.34 — 2026-12-14
+
+### Major
+- **Large text: the start-up freeze is gone.** The 14/12 log (0.9.32) showed
+  the cause: while a drawing thread was drawing a text, that text got
+  shorter; LVGL then stopped on the new end of the text without ever moving
+  on (15 million look-ups of U+0000 in 20 s), and the safe start restarted
+  the Tab5. Every text is now drawn from its own copy, taken when its
+  drawing starts, which nothing else writes: the loop can no longer get
+  stuck, whatever the text. The large text stays available.
+
+### Minor
+- The serial log reports any text changed while it was drawn
+  (`text changed while it was being drawn`, with the before and after), to
+  find and fix the text that changes at its source; the safe start adds it
+  to its message when it restarts.
+- Regression test: the freeze is reproduced (a text shortened while drawn,
+  LVGL alone stays stuck) and the copy removes it.
+- No change to LVGL: the copy goes through the linker (`--wrap`).
+
+## 0.9.33 — 2026-12-14
+
+### Major
+- **INSTALL and the battery.** On battery, an update installs from 20 %
+  only: under it, INSTALL is greyed and says why ("Battery at 12 %: plug the
+  USB-C cable to install"). With the USB-C cable, always. Level not known yet:
+  only with the cable. During the download, cable gone and battery under
+  10 %: the download stops cleanly, nothing changes. The new version is still
+  announced (pastille, banner). A cut during an installation never broke the
+  Tab5 anyway (the running version stays until the new one is checked): this
+  avoids a failed installation.
+
+### Minor
+- Contains the 0.9.32 diagnosis of the stuck start with the large text.
+- Tests: the battery steps keep the simulated mesh on its timeline.
+- Language packs: 1122 texts.
+
+## 0.9.32 — 2026-12-14
+
+### Minor
+- Safe start, checked on the Tab5 (14/12): with the large text, the start
+  stuck twice, restarted by itself each time, and the third start put the
+  settings of the last good start back.
+- Diagnosis of that stuck start: a drawing thread keeps looking up
+  characters that the large small-text font does not have. When a start is
+  stuck, the log now lists the last ones (`characters sent on to the emoji`),
+  to find the text at fault.
+
+## 0.9.31 — 2026-12-14
+
+### Major
+- **Hardware not compatible with CORE5: the Tab5 says so.** A device on the
+  USB-A port that cannot work gets a banner (also in Ne pas déranger; a
+  touch opens Options › LoRa radio) and a line under Connection, with its
+  USB ID: no serial port (keyboard, memory stick, hub), a USB-to-serial chip
+  (CP210x, CH34x, FTDI, PL2303) not supported yet, or a board that does not
+  answer as a MeshCore companion (Bluetooth or repeater firmware…).
+- **AUTOMATIC goes back to the Grove port** when the USB board cannot work,
+  instead of staying without a radio.
+- **Safe start.** A start that does not finish no longer needs the microSD
+  pulled out (14/12: the large text stopped 0.9.29 at the start-up screen,
+  at every start). A start that draws nothing for 20 s restarts by itself;
+  after two starts in a row that did not finish, the settings of the last
+  good start come back (the others are kept in core5/config/prefs.bad.txt)
+  and a banner says so; after four, the Tab5 goes back to the previous
+  program, once. A start is good 30 s after "ready", or when RESTART is
+  touched in the Options.
+
+### Minor
+- README: "Unit C6L only" becomes "Unit C6L on the Grove port; USB
+  companions on trial", with the boards that should work.
+- Language packs: 1119 texts (French and Spanish, built in as well).
+
+## 0.9.30 — 2026-12-14
+
+### Major
+- **Updates follow your choice.** Check for updates automatically off: no
+  check by itself, no banner, no pastille (SEARCH still works). Offer beta
+  versions too off: only official versions are announced, and a beta found
+  earlier is no longer shown. Turning one of them on asks GitHub again
+  within seconds instead of the next day.
+- **Sooner:** the automatic check runs 3 s after Internet comes (10 s in
+  0.9.29, a minute before).
+
+### Minor
+- Tests: a channel message of the simulated radio no longer counts as an
+  unexpected update banner (the flake seen once under load).
+
+## 0.9.29 — 2026-12-14
+
+### Major
+- **New version: a pastille on every page.** The automatic check now runs
+  10 s after Internet comes (Wi-Fi connected), instead of a minute after
+  the start, then once a day. A new version lights an update icon with a
+  pink dot beside the clock and puts a pink dot on Options, on every page
+  and in Ne pas déranger (silently), until it is installed; a touch on the
+  icon opens Options › Update and about. The banner, held back by a
+  message banner or Ne pas déranger, now comes as soon as it can (it used
+  to be lost) and says INSTALL brings it over Wi-Fi.
+- **Two radios: no more false warnings.** With nothing on the Grove port,
+  the open line picks up noise, and the 0.9.28 check now and then took it
+  for a radio. Only the exact answer to its question, within 2 s, counts
+  now. A short USB cut no longer forgets a radio heard on the Grove port.
+
+### Minor
+- Log: `two radios: the USB one is gone, the Grove port is used again`
+  instead of a misleading `no radio answers any more` when the USB radio
+  goes away.
+- Language packs: 1111 texts (French and Spanish, built in as well).
+
+## 0.9.28 — 2026-12-14
+
+### Major
+- **Two radios plugged in: a warning.** With a radio on the USB-A port in
+  use, the Tab5 asks the Grove port every 10 s whether a radio is still
+  there (nothing goes on the air). If one answers: a banner, also in Ne pas
+  déranger, and a line in Options › LoRa radio › Radio module, until it is
+  unplugged. Nothing is damaged by two radios, but the one left on the Grove
+  port keeps its own identity and its messages no longer show.
+
+### Minor
+- Home radar: with five nodes of unknown position (and other counts), one
+  was rounded just outside the disc and the radar refused to draw (seen
+  with the Heltec T096).
+- `core5_log.py`: SEND OVER USB touched while a recording runs: the microSD
+  files are saved too (they used to stay inside the recording only).
+- Language packs: 5 new texts (French and Spanish, built in as well).
+
+## 0.9.27 — 2026-12-14
+
+### Major
+- **French and Spanish built in**: the set-up assistant offers English,
+  Français and Español at the very first start, with no microSD pack and no
+  Wi-Fi. A pack on the microSD wins when it is as recent as the firmware's
+  texts or newer (UPDATE still fetches one).
+- **Fix: a restart from the Options no longer undoes an update.** RESTART in
+  the first 30 s of a new version (a language pack, for example) counted as
+  a failure, and the Tab5 went back to the previous version. The new
+  version is now kept first.
+
+### Minor
+- microSD: a card that answers but does not start (seen after a software
+  restart) gets a second try before the Tab5 falls back to its internal
+  storage.
+- Serial log: `language: fr pack (built in)` or `(microSD)`, and what asked
+  a restart (`restart asked: RESTART, Keyboard and language`…).
+
+## 0.9.26 — 2026-12-14
+
+### Major
+- **MeshCore radio over USB (to be tested)**: a MeshCore companion with the
+  *USB* companion firmware, plugged into the Tab5's USB-A port, works like
+  the Unit C6L on the Grove port. Options › LoRa radio › Radio module ›
+  Connection: AUTOMATIC (USB when a companion is plugged in there, else the
+  Grove port), GROVE or USB. First board to try: Heltec Mesh Node T096.
+- **Large text**: Options › Screen and lock › Display › Text size, NORMAL or
+  LARGE. The large letters are drawn sharp at their size (body 30 px, menus
+  27 px, small lines 13 to 18 px), not enlarged; the left bar gets wider and
+  the Options shortcuts use two lines. Applies after a restart (RESTART
+  button).
+- **Report a problem** in Options › Diagnostic: the QR code of the report
+  page, its address and the way to go.
+- **Fix: no more lost screen transfers.** The cause of the "transfer lost
+  (PPA …)" lines: the PPA hardware bug DIG-734, which ESP-IDF 5.5.6 worked
+  around for unturned areas only. CORE5 now carries ESP-IDF's later fix.
+
+### Minor
+- About 33 KB of internal RAM given back (large buffers and the stacks of the
+  USB and GPS tasks now in the PSRAM).
+- Texts say "radio module" instead of "Unit C6L" where both radios fit.
+- Serial log: the radio link chosen (`radio link: …`), the text size, and
+  for a lost screen transfer whether its area has the DIG-734 shape.
+- Language packs: new texts in French and Spanish.
+
 ## 0.9.25 — 2026-12-14
 
 A test version: the first update downloaded by 0.9.24, whose program runs

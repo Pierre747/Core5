@@ -24,14 +24,20 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact);
  * screens; later calls are ignored. */
 void meshcore_update_settings_set_transport(const meshcore_http_transport_t *transport);
 /* Automatic check (0.9.0, "Rechercher les mises à jour automatiquement"):
- * a minute after the start, then once a day; again after an hour when
- * GitHub could not answer. A newer version is announced once, through
+ * MESHCORE_UPDATE_AUTO_AFTER_NET_MS after Internet arrives (0.9.29; a
+ * minute after the start before), then once a day; again after an hour
+ * when GitHub could not answer. A newer version is announced once, through
  * notice (the navigation's banner). */
-#define MESHCORE_UPDATE_AUTO_FIRST_MS 60000U
+#define MESHCORE_UPDATE_AUTO_AFTER_NET_MS 3000U
 #define MESHCORE_UPDATE_AUTO_EVERY_MS (24U * 3600U * 1000U)
 #define MESHCORE_UPDATE_AUTO_RETRY_MS (3600U * 1000U)
 void meshcore_update_settings_set_notice(void (*notice)(void *context, const char *version, bool beta), void *context);
 void meshcore_update_settings_clear_notice(void *context);
+/* 0.9.29: a newer version found by the last check that answered (automatic
+ * or RECHERCHER), for the pastille in the top bar and on Options; tag gets
+ * its name ("v0.9.29") when not NULL. Cleared by an answer "up to date".
+ * Always false with the automatic check off, and for a beta with betas off. */
+bool meshcore_update_settings_available(char *tag, size_t size);
 /* Tests: as at the start (never checked, nothing announced). */
 void meshcore_update_settings_auto_reset(void);
 /* Tests: forgets an installation shown in the Update section (0.9.20). */
@@ -47,7 +53,7 @@ typedef struct {
     /* display */
     lv_obj_t *theme[2], *sound, *volume, *touch_sound, *sound_test, *layout[3], *clock_24h, *zone_less, *zone_more,
         *time_auto, *hour_less, *hour_more, *minute_less, *minute_more, *set_time, *backlight, *sleep_less, *sleep_more,
-        *lock_less, *lock_more, *saver, *off_less, *off_more;
+        *lock_less, *lock_more, *saver, *off_less, *off_more, *animations; /* animations: 0.9.42 */
     char zone[64], time[16], backlight_text[16], sleep[24], lock[24], off[24];
     /* 0.9.9: languages (English, then the packs), their GET buttons, RESTART */
     lv_obj_t *language[8], *language_get[8], *restart;
@@ -60,8 +66,11 @@ typedef struct {
     lv_obj_t *wipe; /* 0.9.21: HOLD TO ERASE EVERYTHING */
     lv_obj_t *install_bar; /* 0.9.22: the bar under the installation text */
     lv_obj_t *logs_usb;    /* 0.9.22: SEND OVER USB */
+    lv_obj_t *report_qr;   /* 0.9.26: QR code of the report page */
     lv_obj_t *logs_erase;  /* 0.9.24: ERASE THE SENT LOGS (its row hidden until a send) */
     char wipe_note[320];
+    lv_obj_t *text_size[2], *text_restart; /* 0.9.26: NORMAL / LARGE, RESTART when it waits */
+    char text_note[160];
     /* Bluetooth */
     lv_obj_t *bt, *bt_scan, *bt_found[8], *bt_pair[8], *bt_paired[4], *bt_forget[4];
     unsigned int bt_found_rows, bt_paired_rows;

@@ -9,6 +9,9 @@
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_model.h"
 #include "app/meshcore_prefs.h"
+#include "app/meshcore_radio_link.h"
+#include "app/meshcore_boot_guard.h"
+#include "app/meshcore_update.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include <stdio.h>
@@ -69,11 +72,23 @@ static void test_prefs(void)
     p.dnd_from = 23 * 60 + 30;
     p.dnd_to = 6 * 60;
     p.timezone_auto = false;
+    p.radio_link = MESHCORE_RADIO_LINK_USB;
+    p.text_large = true;
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 26);
+    CHECK(meshcore_prefs_read(&q, text) == 32); /* 0.9.36: + ble_address, ble_type, ble_name */
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
+    CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL);
+    /* 0.9.26: automatic link and normal text by default; a bad value is
+     * ignored, an impossible one brought back to automatic. */
+    meshcore_prefs_defaults(&q);
+    CHECK(q.radio_link == MESHCORE_RADIO_LINK_AUTO && !q.text_large);
+    CHECK(meshcore_prefs_read(&q, "radio_link=infrared\n") == 0 && q.radio_link == MESHCORE_RADIO_LINK_AUTO); /* bluetooth exists since 0.9.36 */
+    CHECK(meshcore_prefs_read(&q, "radio_link=grove\n") == 1 && q.radio_link == MESHCORE_RADIO_LINK_GROVE);
+    q.radio_link = 7;
+    meshcore_prefs_sanitize(&q);
+    CHECK(q.radio_link == MESHCORE_RADIO_LINK_AUTO);
     /* Set-up assistant (0.9.21): not done by default, done once written;
      * a prefs.txt from before 0.9.21 (no setup_done line) counts as done. */
     meshcore_prefs_defaults(&q);
@@ -380,11 +395,207 @@ static void test_model_radio_and_purge(void)
     }
 }
 
+/* 0.9.26: which port the companion runs on. */
+static void test_radio_link(void)
+{
+    meshcore_radio_link_mode_t m = MESHCORE_RADIO_LINK_USB;
+    CHECK(strcmp(meshcore_radio_link_mode_name(MESHCORE_RADIO_LINK_AUTO), "auto") == 0);
+    CHECK(strcmp(meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)9), "auto") == 0);
+    CHECK(meshcore_radio_link_mode_parse("grove", &m) && m == MESHCORE_RADIO_LINK_GROVE);
+    CHECK(!meshcore_radio_link_mode_parse("GROVE", &m) && !meshcore_radio_link_mode_parse(NULL, &m) && m == MESHCORE_RADIO_LINK_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, false, false) == MESHCORE_RADIO_PORT_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, true, false) == MESHCORE_RADIO_PORT_USB);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_GROVE, true, true) == MESHCORE_RADIO_PORT_GROVE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, false, true) == MESHCORE_RADIO_PORT_NONE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_USB, true, false) == MESHCORE_RADIO_PORT_USB);
+    /* 0.9.36: Bluetooth; automatic takes USB first, then Bluetooth, then Grove. */
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, false, true) == MESHCORE_RADIO_PORT_BLE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_AUTO, true, true) == MESHCORE_RADIO_PORT_USB);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_BLUETOOTH, false, true) == MESHCORE_RADIO_PORT_BLE);
+    CHECK(meshcore_radio_link_choose(MESHCORE_RADIO_LINK_BLUETOOTH, true, false) == MESHCORE_RADIO_PORT_NONE);
+    meshcore_radio_link_mode_t bt_mode;
+    CHECK(meshcore_radio_link_mode_parse("bluetooth", &bt_mode) && bt_mode == MESHCORE_RADIO_LINK_BLUETOOTH &&
+          strcmp(meshcore_radio_link_mode_name(MESHCORE_RADIO_LINK_BLUETOOTH), "bluetooth") == 0);
+    meshcore_radio_link_status_t st = {.available = true, .port = MESHCORE_RADIO_PORT_USB, .ready = true};
+    memset(st.device, 'x', sizeof(st.device)); /* no NUL: cut */
+    meshcore_radio_link_publish(&st);
+    CHECK(meshcore_radio_link_status()->ready && strlen(meshcore_radio_link_status()->device) == sizeof(st.device) - 1);
+    meshcore_radio_link_publish(NULL);
+    CHECK(!meshcore_radio_link_status()->available && meshcore_radio_link_status()->port == MESHCORE_RADIO_PORT_NONE);
+
+    /* 0.9.28: the Grove watch while the USB radio is used; 0.9.29: only the
+     * exact answer to the question, right after it, counts. */
+    meshcore_grove_watch_t w;
+    uint8_t ask[8];
+    meshcore_grove_watch_start(&w, 1000, true); /* the C6L was in use */
+    CHECK(meshcore_grove_watch_present(&w, 1000) && meshcore_grove_watch_poll(&w, 5000, ask, sizeof(ask)) == 0);
+    CHECK(meshcore_grove_watch_poll(&w, 11000, ask, 3) == 0); /* too small */
+    CHECK(meshcore_grove_watch_poll(&w, 11000, ask, sizeof(ask)) == 4 && ask[0] == '<' && ask[1] == 1 && ask[2] == 0 &&
+          ask[3] == 5 && meshcore_grove_watch_poll(&w, 12000, ask, sizeof(ask)) == 0);
+    const uint8_t time_answer[] = {'>', 5, 0, 9, 0x10, 0x20, 0x30, 0x6B};
+    meshcore_grove_watch_feed(&w, time_answer, 3, 11300); /* cut in two reads */
+    meshcore_grove_watch_feed(&w, time_answer + 3, sizeof(time_answer) - 3, 11300);
+    CHECK(meshcore_grove_watch_present(&w, 36299) && !meshcore_grove_watch_present(&w, 36300));
+    /* Noise on an open line: '>' + sensible lengths, other frames, a late
+     * answer, an answer nobody asked for: none of them counts. */
+    const uint8_t noise[] = {0x00, 0xFF, '>', 0x2C, 0x01, 'x', '>', 0x05, 0x00, 0x0C, 1, 2, 3, 4, '>', '>', 5, 0};
+    CHECK(meshcore_grove_watch_poll(&w, 21000, ask, sizeof(ask)) == 4);
+    meshcore_grove_watch_feed(&w, noise, sizeof(noise), 21500);
+    meshcore_grove_watch_feed(&w, (const uint8_t[]){9, 1, 2, 3, 4}, 5, 23500); /* the rest, too late */
+    CHECK(!meshcore_grove_watch_present(&w, 36300));
+    meshcore_grove_watch_feed(&w, time_answer, sizeof(time_answer), 24000); /* not asked */
+    CHECK(!meshcore_grove_watch_present(&w, 36300));
+    CHECK(meshcore_grove_watch_poll(&w, 31000, ask, sizeof(ask)) == 4);
+    meshcore_grove_watch_feed(&w, noise + 14, 4, 31200); /* '>' '>' 5 0: the second '>' starts it */
+    meshcore_grove_watch_feed(&w, time_answer + 3, 5, 31200);
+    CHECK(meshcore_grove_watch_present(&w, 56199) && !meshcore_grove_watch_present(&w, 56200));
+    meshcore_grove_watch_start(&w, 0, false); /* nothing heard yet */
+    uint32_t t = 0;
+    srand(7);
+    for (int k = 0; k < 20000; ++k) { /* a day and a half of random bytes, asked every 10 s */
+        t += 10000;
+        if (meshcore_grove_watch_poll(&w, t, ask, sizeof(ask)) != 4)
+            break;
+        uint8_t junk[64];
+        for (size_t m = 0; m < sizeof(junk); ++m)
+            junk[m] = (uint8_t)(rand() & 0xFF);
+        meshcore_grove_watch_feed(&w, junk, sizeof(junk), t + 100);
+    }
+    CHECK(t == 200000000U && !meshcore_grove_watch_present(&w, t + 100));
+    /* 0.9.33: the battery and INSTALL. */
+    CHECK(meshcore_update_power(true, 20, false) == MESHCORE_UPDATE_POWER_OK);
+    CHECK(meshcore_update_power(true, 19, false) == MESHCORE_UPDATE_POWER_LOW);
+    CHECK(meshcore_update_power(true, 0, true) == MESHCORE_UPDATE_POWER_OK); /* the cable */
+    CHECK(meshcore_update_power(false, 0, false) == MESHCORE_UPDATE_POWER_UNKNOWN);
+    CHECK(meshcore_update_power(false, 0, true) == MESHCORE_UPDATE_POWER_OK);
+    CHECK(!meshcore_update_power_stop(true, 10, false) && meshcore_update_power_stop(true, 9, false));
+    CHECK(!meshcore_update_power_stop(true, 2, true) && !meshcore_update_power_stop(false, 0, false));
+    /* 0.9.31: starts that do not finish. */
+    CHECK(meshcore_boot_guard_decide(0, true, false) == MESHCORE_BOOT_GUARD_NOTHING);
+    CHECK(meshcore_boot_guard_decide(1, true, false) == MESHCORE_BOOT_GUARD_NOTHING);
+    CHECK(meshcore_boot_guard_decide(2, true, false) == MESHCORE_BOOT_GUARD_RESTORE_SETTINGS);
+    CHECK(meshcore_boot_guard_decide(2, false, true) == MESHCORE_BOOT_GUARD_RESTORE_SETTINGS);
+    CHECK(meshcore_boot_guard_decide(3, true, false) == MESHCORE_BOOT_GUARD_NOTHING); /* the settings get a try */
+    CHECK(meshcore_boot_guard_decide(4, true, false) == MESHCORE_BOOT_GUARD_PREVIOUS_VERSION);
+    CHECK(meshcore_boot_guard_decide(7, true, false) == MESHCORE_BOOT_GUARD_PREVIOUS_VERSION);
+    CHECK(meshcore_boot_guard_decide(4, false, false) == MESHCORE_BOOT_GUARD_NOTHING); /* no program there */
+    CHECK(meshcore_boot_guard_decide(4, true, true) == MESHCORE_BOOT_GUARD_NOTHING);   /* once only */
+    CHECK(meshcore_boot_guard_decide(9, true, true) == MESHCORE_BOOT_GUARD_NOTHING);
+    /* 0.9.31: what is wrong with the device on the USB-A port. */
+    CHECK(meshcore_radio_link_usb_problem(NULL) == MESHCORE_USB_FINE);
+    meshcore_usb_seen_t u = {0};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* nothing plugged in */
+    u.unopened = true;
+    u.unopened_ms = MESHCORE_USB_NOT_SERIAL_MS - 1; /* still enumerating */
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    u.unopened_ms = MESHCORE_USB_NOT_SERIAL_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_NOT_SERIAL);
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x239A, .open_ms = MESHCORE_USB_ANSWER_MS - 1};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* the T096, still trying */
+    u.open_ms = MESHCORE_USB_ANSWER_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_NO_COMPANION);
+    u.answered = true; /* answered once: fine, however long */
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    /* 0.9.35: a CP2102 has its driver: silent like any companion, then
+     * "does not answer as a companion" after the five tries. */
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x10C4, .open_ms = MESHCORE_USB_BRIDGE_MS};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    u.open_ms = MESHCORE_USB_ANSWER_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_NO_COMPANION);
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x067B, .open_ms = MESHCORE_USB_BRIDGE_MS - 1};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE); /* a PL2303: two tries first */
+    u.open_ms = MESHCORE_USB_BRIDGE_MS;
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_BRIDGE);
+    u.answered = true; /* it answered after all: fine */
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    /* 0.9.37: the Unit C6L in Bluetooth mode, powered by the USB-A port:
+     * its USB console never answers, and that is no problem. */
+    u = (meshcore_usb_seen_t){.open = true, .vid = 0x303A, .open_ms = MESHCORE_USB_ANSWER_MS, .not_used = true};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    u = (meshcore_usb_seen_t){.unopened = true, .unopened_ms = MESHCORE_USB_NOT_SERIAL_MS, .not_used = true};
+    CHECK(meshcore_radio_link_usb_problem(&u) == MESHCORE_USB_FINE);
+    /* 0.9.40: the Bluetooth icon of the top bar. */
+    {
+        meshcore_radio_link_status_t l = {.available = true, .mode = MESHCORE_RADIO_LINK_GROVE,
+                                          .port = MESHCORE_RADIO_PORT_GROVE, .ready = true};
+        CHECK(meshcore_radio_link_ble_icon(NULL, true) == MESHCORE_BLE_ICON_NONE);
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_NONE); /* Grove chosen */
+        l.mode = MESHCORE_RADIO_LINK_BLUETOOTH;
+        l.port = MESHCORE_RADIO_PORT_NONE;
+        l.ready = false;
+        CHECK(meshcore_radio_link_ble_icon(&l, false) == MESHCORE_BLE_ICON_WAIT); /* searching, connecting */
+        l.port = MESHCORE_RADIO_PORT_BLE;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_WAIT); /* connected, radio not ready yet */
+        l.ready = true;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_READY);
+        l.mode = MESHCORE_RADIO_LINK_AUTO;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_READY);
+        l.port = MESHCORE_RADIO_PORT_USB; /* automatic, the USB radio first */
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_NONE);
+        l.port = MESHCORE_RADIO_PORT_GROVE;
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_WAIT &&
+              meshcore_radio_link_ble_icon(&l, false) == MESHCORE_BLE_ICON_NONE);
+        l.available = false; /* the simulator */
+        CHECK(meshcore_radio_link_ble_icon(&l, true) == MESHCORE_BLE_ICON_NONE);
+    }
+    /* 0.9.40: the radio's battery. */
+    CHECK(meshcore_radio_link_battery_percent(0) == -1 && meshcore_radio_link_battery_percent(4800) == -1);
+    CHECK(meshcore_radio_link_battery_percent(3200) == 0 && meshcore_radio_link_battery_percent(4200) == 100);
+    CHECK(meshcore_radio_link_battery_percent(3900) == 60 && meshcore_radio_link_battery_percent(3950) == 67);
+    CHECK(meshcore_radio_link_battery_percent(4300) == 100);
+    {
+        char b[48];
+        meshcore_radio_link_battery_text(0, b, sizeof(b));
+        CHECK(b[0] == '\0');
+        meshcore_radio_link_battery_text(3920, b, sizeof(b));
+        CHECK(strstr(b, "3") == b && strstr(b, "92 V") != NULL && strstr(b, "63 %") != NULL);
+        meshcore_radio_link_battery_text(4710, b, sizeof(b));
+        CHECK(strstr(b, "71 V") != NULL && strchr(b, '%') == NULL);
+    }
+    /* 0.9.40: the banners "lost" and "back". */
+    {
+        meshcore_ble_watch_t w = {0};
+        CHECK(meshcore_ble_watch(NULL, 0, true, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 0, false, true) == MESHCORE_BLE_WATCH_NONE);      /* never ready: quiet */
+        CHECK(meshcore_ble_watch(&w, 9000, false, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 10000, true, true) == MESHCORE_BLE_WATCH_NONE);   /* ready: nothing to say */
+        CHECK(meshcore_ble_watch(&w, 11000, false, true) == MESHCORE_BLE_WATCH_NONE);  /* down... */
+        CHECK(meshcore_ble_watch(&w, 12000, true, true) == MESHCORE_BLE_WATCH_NONE);   /* a short drop: quiet */
+        CHECK(meshcore_ble_watch(&w, 13000, false, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 13000 + MESHCORE_BLE_LOST_MS - 1, false, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 13000 + MESHCORE_BLE_LOST_MS, false, true) == MESHCORE_BLE_WATCH_LOST);
+        CHECK(meshcore_ble_watch(&w, 30000, false, true) == MESHCORE_BLE_WATCH_NONE);  /* told once */
+        CHECK(meshcore_ble_watch(&w, 31000, true, true) == MESHCORE_BLE_WATCH_BACK);
+        CHECK(meshcore_ble_watch(&w, 32000, true, true) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 33000, false, false) == MESHCORE_BLE_WATCH_NONE); /* another mode */
+        CHECK(meshcore_ble_watch(&w, 60000, false, false) == MESHCORE_BLE_WATCH_NONE);
+        CHECK(meshcore_ble_watch(&w, 61000, false, true) == MESHCORE_BLE_WATCH_NONE);  /* back to Bluetooth: quiet */
+        CHECK(meshcore_ble_watch(&w, 90000, false, true) == MESHCORE_BLE_WATCH_NONE);
+    }
+    CHECK(meshcore_radio_link_bridge_vid(0x067B) && !meshcore_radio_link_bridge_vid(0x10C4) &&
+          !meshcore_radio_link_bridge_vid(0x1A86) && !meshcore_radio_link_bridge_vid(0x0403) &&
+          !meshcore_radio_link_bridge_vid(0x239A) && !meshcore_radio_link_bridge_vid(0x303A));
+    char why[320];
+    meshcore_radio_link_problem_text(MESHCORE_USB_BRIDGE, "067b:2303", why, sizeof(why));
+    CHECK(strstr(why, "(067b:2303)") != NULL && strstr(why, "PL2303") != NULL);
+    meshcore_radio_link_problem_text(MESHCORE_USB_NO_COMPANION, "", why, sizeof(why));
+    CHECK(strstr(why, "(?)") != NULL && strstr(why, "USB") != NULL);
+    meshcore_radio_link_problem_text(MESHCORE_USB_NOT_SERIAL, "046d:c52b", why, sizeof(why));
+    CHECK(strstr(why, "046d:c52b") != NULL);
+    meshcore_radio_link_problem_text(MESHCORE_USB_FINE, "x", why, sizeof(why));
+    CHECK(why[0] == '\0');
+    meshcore_grove_watch_stop(&w);
+    meshcore_grove_watch_feed(&w, time_answer, sizeof(time_answer), 200);
+    CHECK(!meshcore_grove_watch_present(&w, 200) && meshcore_grove_watch_poll(&w, 99999, ask, sizeof(ask)) == 0);
+    CHECK(!meshcore_grove_watch_present(NULL, 0));
+}
+
 int main(void)
 {
     char dir[] = "/tmp/meshcore-options-XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     test_prefs();
+    test_radio_link();
     test_backup(dir);
     test_seen(dir);
     test_logbook(dir);
@@ -393,6 +604,6 @@ int main(void)
     char cmd[128];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", dir);
     CHECK(system(cmd) == 0);
-    puts("Options (app): preferences, backups, logbook, Bluetooth, radio settings and contact purge passed");
+    puts("Options (app): preferences, radio link, backups, logbook, Bluetooth, radio settings and contact purge passed");
     return EXIT_SUCCESS;
 }

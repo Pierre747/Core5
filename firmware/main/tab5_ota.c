@@ -175,6 +175,8 @@ static void fail(esp_https_ota_handle_t h, meshcore_install_reason_t reason, con
     set_state(MESHCORE_INSTALL_FAILED, reason);
 }
 
+static volatile bool stop_wanted; /* 0.9.33: set by the screens, read by the download */
+
 static void ota_task(void *arg)
 {
     (void)arg;
@@ -232,6 +234,10 @@ static void ota_task(void *arg)
         }
         if (err != ESP_ERR_HTTPS_OTA_IN_PROGRESS)
             break;
+        if (stop_wanted) { /* 0.9.33: the battery, without the cable */
+            fail(h, MESHCORE_INSTALL_STOPPED, "stopped: battery too low without the cable", ESP_ERR_INVALID_STATE);
+            goto out;
+        }
     }
     if (err != ESP_OK) {
         fail(h, reason_of(err), "download", err);
@@ -284,6 +290,7 @@ static bool ota_start(const char *address, uint32_t size)
     tab5_ota_confirm();
     strcpy(url, address);
     expected = size;
+    stop_wanted = false;
     installing = true;
     if (xTaskCreate(ota_task, "core5_update", OTA_STACK, NULL, 4, NULL) != pdPASS) {
         ESP_LOGE(TAG, "no memory for the installation task");
@@ -296,6 +303,8 @@ static bool ota_start(const char *address, uint32_t size)
     }
     return true;
 }
+
+static void ota_stop(void) { stop_wanted = true; }
 
 static void ota_progress(meshcore_install_progress_t *out)
 {
@@ -314,6 +323,6 @@ void tab5_ota_attach(lv_display_t *display)
         ESP_LOGE(TAG, "no lock between installation and drawing: INSTALL not offered");
         return;
     }
-    static const meshcore_install_hooks_t hooks = {ota_start, ota_progress};
+    static const meshcore_install_hooks_t hooks = {ota_start, ota_progress, ota_stop};
     meshcore_device_set_install_hooks(&hooks);
 }

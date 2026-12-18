@@ -42,6 +42,10 @@ bool meshcore_navigation_bind_model(lv_obj_t * navigation, meshcore_model_t * mo
 void meshcore_navigation_set_deferred(lv_obj_t * navigation, uint32_t period_ms);
 /* The new message banner (meshcore_notify.h), for tests. */
 lv_obj_t * meshcore_navigation_get_notify(lv_obj_t * navigation);
+/* 0.9.29: the icons beside the clock (MESHCORE_STATUSBAR_DND | _OFFLINE |
+ * _UPDATE), and what a touch on one of them does (tests, the top bar). */
+unsigned int meshcore_navigation_modes(lv_obj_t * navigation);
+void meshcore_navigation_tap_mode(lv_obj_t * navigation, unsigned int mode);
 /* Mode icons shown beside the clock (MESHCORE_STATUSBAR_DND | _OFFLINE,
  * 0.9.1): Ne pas déranger and Hors ligne, checked every second. */
 unsigned int meshcore_navigation_status_modes(lv_obj_t * navigation);

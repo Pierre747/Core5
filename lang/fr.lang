@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.25
+@version 0.9.43
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s l’a entendu à %s"
@@ -68,8 +68,14 @@ msgstr " (vérifié à %s)"
 msgid " (not in the radio contacts yet)"
 msgstr " (pas encore dans les contacts de la radio)"
 
+msgid " (weak: bring it closer)"
+msgstr " (faible : rapproche-le)"
+
 msgid " A newer beta exists (%s): turn on “Offer beta versions too”."
 msgstr " Une bêta plus récente existe (%s) : active « Proposer aussi les versions bêta »."
+
+msgid " Radio battery: %s."
+msgstr " Batterie de la radio : %s."
 
 msgid " Restart CORE5 to switch."
 msgstr " Redémarre CORE5 pour changer."
@@ -79,6 +85,9 @@ msgstr " Redémarre pour changer."
 
 msgid " • %u tries"
 msgstr " • %u essais"
+
+msgid " • answers"
+msgstr " • répond"
 
 msgid " • connected"
 msgstr " • connecté"
@@ -94,6 +103,9 @@ msgstr " • données fictives"
 
 msgid " • name with the next advert"
 msgstr " • nom à la prochaine annonce"
+
+msgid " • not answering yet"
+msgstr " • ne répond pas encore"
 
 msgid "#HASHTAG CHANNEL"
 msgstr "CANAL #HASHTAG"
@@ -149,6 +161,9 @@ msgstr "%s\nClé :\n%s"
 msgid "%s %s: %s / %s tiles • %llu downloaded • %llu already there"
 msgstr "%s %s : %s / %s tuiles • %llu téléchargées • %llu déjà là"
 
+msgid "%s (about %d %%)"
+msgstr "%s (environ %d %%)"
+
 msgid "%s (simulated test)"
 msgstr "%s (test simulé)"
 
@@ -161,11 +176,17 @@ msgstr "%s MHz • SF%u • %s kHz"
 msgid "%s MHz • SF%u • %s kHz • %d dBm"
 msgstr "%s MHz • SF%u • %s kHz • %d dBm"
 
+msgid "%s answers again: messages go through it."
+msgstr "%s répond de nouveau : les messages passent par lui."
+
 msgid "%s connected."
 msgstr "%s connecté."
 
 msgid "%s does not allow prefetching."
 msgstr "%s n’autorise pas le préchargement."
+
+msgid "%s does not answer any more (off, out of reach or connected to a phone). CORE5 tries again by itself."
+msgstr "%s ne répond plus (éteint, hors de portée ou connecté à un téléphone). CORE5 réessaie tout seul."
 
 msgid "%s forgotten."
 msgstr "%s oublié."
@@ -263,6 +284,12 @@ msgstr "%s : %s"
 msgid "%s: %s (Options > Map)"
 msgstr "%s : %s (Options > Carte)"
 
+msgid "%s: %s, signal %d dBm%s."
+msgstr "%s : %s, signal %d dBm%s."
+
+msgid "%s: %s."
+msgstr "%s : %s."
+
 msgid "%s: CORE5 uses %s%s."
 msgstr "%s : CORE5 occupe %s%s."
 
@@ -347,8 +374,20 @@ msgstr "0 saut"
 msgid "1 BYTE"
 msgstr "1 OCTET"
 
+msgid "12 H (2:30 PM)"
+msgstr "12 H (2:30 PM)"
+
+msgid "12 h"
+msgstr "12 h"
+
 msgid "2 BYTES"
 msgstr "2 OCTETS"
+
+msgid "24 H (14:30)"
+msgstr "24 H (14:30)"
+
+msgid "24 h"
+msgstr "24 h"
 
 msgid "24 h ago"
 msgstr "il y a 24 h"
@@ -371,6 +410,9 @@ msgstr "4 à 6 chiffres, demandés au démarrage et au déverrouillage. Après 5
 msgid "4 to 6 digits, asked at startup and to unlock. You can also set it later in Options > Screen and lock."
 msgstr "4 à 6 chiffres, demandés au démarrage et pour déverrouiller. Tu pourras aussi le choisir plus tard dans Options > Écran et verrouillage."
 
+msgid "6 digits"
+msgstr "6 chiffres"
+
 msgid "7 DAYS"
 msgstr "7 JOURS"
 
@@ -382,6 +424,9 @@ msgstr "90 JOURS"
 
 msgid ": "
 msgstr " : "
+
+msgid "A Wi-Fi password has 8 to 63 characters."
+msgstr "Un mot de passe Wi-Fi compte 8 à 63 caractères."
 
 msgid "A banner when the radio hears a node for the first time (repeater, companion, room, sensor). Touching it opens the node. Nothing in Do not disturb."
 msgstr "Un bandeau quand la radio entend un nœud pour la première fois (répéteur, compagnon, room, capteur). Le toucher ouvre le nœud. Rien en mode Ne pas déranger."
@@ -488,6 +533,15 @@ msgstr "DEMANDER LE STATUT"
 msgid "AUGUST"
 msgstr "AOÛT"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "AUTOMATIC"
+msgstr "AUTOMATIQUE"
+
+msgid "AUTOMATIC (POSITION)"
+msgstr "AUTOMATIQUE (POSITION)"
+
 msgid "About"
 msgstr "À propos"
 
@@ -551,6 +605,9 @@ msgstr "Un ajout est déjà en cours, réessaie dans un instant."
 msgid "An installation is already running."
 msgstr "Une installation est déjà en cours."
 
+msgid "Animations"
+msgstr "Animations"
+
 msgid "Answer too large"
 msgstr "Réponse trop grande"
 
@@ -593,6 +650,12 @@ msgstr "Annonce automatique"
 msgid "Automatic time (Internet or mesh)"
 msgstr "Heure automatique (Internet ou réseau maillé)"
 
+msgid "Automatic: USB when a companion is plugged in there, else the Bluetooth companion paired, else the Grove port."
+msgstr "Automatique : l’USB quand un compagnon y est branché, sinon le compagnon Bluetooth associé, sinon le port Grove."
+
+msgid "Automatic: USB when a companion is plugged in there, else the Grove port."
+msgstr "Automatique : l'USB quand un compagnon y est branché, sinon le port Grove."
+
 msgid "B"
 msgstr "o"
 
@@ -604,6 +667,12 @@ msgstr "BANDWIDTH"
 
 msgid "BASEMAP"
 msgstr "FOND DE CARTE"
+
+msgid "BLUETOOTH"
+msgstr "BLUETOOTH"
+
+msgid "BLUETOOTH COMPANION"
+msgstr "COMPAGNON BLUETOOTH"
 
 msgid "Backlight"
 msgstr "Rétroéclairage"
@@ -626,6 +695,12 @@ msgstr "Batterie"
 msgid "Battery %u%c%02u V • running for %s\n"
 msgstr "Batterie %u%c%02u V • en service depuis %s\n"
 
+msgid "Battery at %u %%: plug the USB-C cable to install (%u %% at least on battery)."
+msgstr "Batterie à %u %% : branche le câble USB-C pour installer (%u %% au moins sur batterie)."
+
+msgid "Battery level not known yet: plug the USB-C cable to install, or wait a moment."
+msgstr "Niveau de batterie pas encore connu : branche le câble USB-C pour installer, ou attends un instant."
+
 msgid "Battery life: 30 min of discharge are needed to estimate it"
 msgstr "Autonomie : il faut 30 min de décharge pour l’estimer"
 
@@ -637,6 +712,18 @@ msgstr "Bluetooth"
 
 msgid "Bluetooth Low Energy keyboards and mice (HID), through the ESP32-C6 module. The keyboard follows the layout chosen in Display. Simulator: made-up devices."
 msgstr "Claviers et souris Bluetooth basse consommation (HID), par le module ESP32-C6. Le clavier suit la disposition choisie dans Affichage. Simulateur : appareils fictifs."
+
+msgid "Bluetooth companion back"
+msgstr "Compagnon Bluetooth revenu"
+
+msgid "Bluetooth companion connected: waiting for its answer."
+msgstr "Compagnon Bluetooth connecté : en attente de sa réponse."
+
+msgid "Bluetooth companion lost"
+msgstr "Compagnon Bluetooth perdu"
+
+msgid "Bluetooth link lost: CORE5 tries again by itself."
+msgstr "Liaison Bluetooth perdue : CORE5 réessaie tout seul."
 
 msgid "Bluetooth off."
 msgstr "Bluetooth désactivé."
@@ -650,8 +737,26 @@ msgstr "Bluetooth activé."
 msgid "Bluetooth on: start a search."
 msgstr "Bluetooth activé : lance une recherche."
 
+msgid "Bluetooth only: pair a MeshCore companion (Bluetooth firmware) below."
+msgstr "Bluetooth seulement : associe un compagnon MeshCore (firmware Bluetooth) ci-dessous."
+
+msgid "Bluetooth radio"
+msgstr "radio Bluetooth"
+
+msgid "Bluetooth starts on the Tab5 (a few seconds): the search begins as soon as it is ready."
+msgstr "Le Bluetooth de la Tab5 démarre (quelques secondes) : la recherche commence dès qu’il est prêt."
+
+msgid "Bluetooth starts on the Tab5 (a few seconds)…"
+msgstr "Le Bluetooth de la Tab5 démarre (quelques secondes)…"
+
+msgid "Bluetooth starts with the ESP32-C6 of the Tab5 (a few seconds after the start)."
+msgstr "Le Bluetooth démarre avec l’ESP32-C6 de la Tab5 (quelques secondes après le démarrage)."
+
 msgid "Bluetooth: keyboard and mouse"
 msgstr "Bluetooth : clavier et souris"
+
+msgid "Bluetooth: on the Tab5, through its ESP32-C6. Flash your companion with the companion firmware for Bluetooth, then SEARCH."
+msgstr "Bluetooth : sur la Tab5, par son ESP32-C6. Flashe ton compagnon avec le firmware compagnon pour Bluetooth, puis RECHERCHER."
 
 msgid "Both times are equal: the window is empty."
 msgstr "Les deux heures sont égales : la plage est vide."
@@ -758,6 +863,9 @@ msgstr "CORE5 %s est à jour : c’est la dernière version publiée%s.%s"
 msgid "CORE5 %s • LVGL %d.%d • free memory %lu KiB • up for %lu h %02lu min"
 msgstr "CORE5 %s • LVGL %d.%d • mémoire libre %lu Kio • en marche depuis %lu h %02lu min"
 
+msgid "CORE5 did not finish starting twice in a row: the settings of the last good start are back (the others are kept in core5/config/prefs.bad.txt)."
+msgstr "CORE5 n’a pas fini de démarrer deux fois de suite : les réglages du dernier démarrage réussi sont remis (les autres sont gardés dans core5/config/prefs.bad.txt)."
+
 msgid "CORE5 map (BIN)"
 msgstr "Carte CORE5 (BIN)"
 
@@ -766,6 +874,15 @@ msgstr "CORE5 redémarre en %s…"
 
 msgid "CORE5 restarts."
 msgstr "CORE5 redémarre."
+
+msgid "CORE5 restarts…"
+msgstr "CORE5 redémarre…"
+
+msgid "CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, LilyGO, Seeed…) on the USB-A port or over Bluetooth, or a Unit C6L on the Grove port. AUTOMATIC finds it by USB or Grove; Bluetooth is paired here."
+msgstr "CORE5 parle à une radio MeshCore : un compagnon (RAK, Heltec, LilyGO, Seeed…) sur le port USB-A ou en Bluetooth, ou un Unit C6L sur le port Grove. AUTOMATIQUE la trouve par l’USB ou le Grove ; le Bluetooth s’associe ici."
+
+msgid "CORE5 talks to a MeshCore radio: a companion (RAK, Heltec, LilyGO, Seeed…) with its USB firmware on the USB-A port, or a Unit C6L on the Grove port. AUTOMATIC finds it."
+msgstr "CORE5 parle à une radio MeshCore : un compagnon (RAK, Heltec, LilyGO, Seeed…) avec son firmware USB sur le port USB-A, ou un Unit C6L sur le port Grove. AUTOMATIQUE la trouve."
 
 msgid "CORE5 • LOCKED"
 msgstr "CORE5 • VERROUILLÉ"
@@ -842,6 +959,9 @@ msgstr "Client"
 msgid "Clients: companions and apps • "
 msgstr "Clients : compagnons et applications • "
 
+msgid "Clock"
+msgstr "Horloge"
+
 msgid "Clock and time"
 msgstr "Horloge et heure"
 
@@ -857,11 +977,29 @@ msgstr "Code enregistré : demandé au démarrage et pour déverrouiller."
 msgid "Companion"
 msgstr "Compagnon"
 
+msgid "Connected by Bluetooth: %s."
+msgstr "Connecté en Bluetooth : %s."
+
+msgid "Connected by USB: %s."
+msgstr "Connecté par USB : %s."
+
+msgid "Connected on the Grove port: %s."
+msgstr "Connecté sur le port Grove : %s."
+
 msgid "Connected to %s • %s • %d dBm"
 msgstr "Connecté à %s • %s • %d dBm"
 
+msgid "Connected: the time, the updates and the map come from the Internet. NEXT to go on."
+msgstr "Connecté : l’heure, les mises à jour et la carte viennent d’Internet. SUIVANT pour continuer."
+
 msgid "Connecting to %s…"
 msgstr "Connexion à %s…"
+
+msgid "Connecting…"
+msgstr "Connexion…"
+
+msgid "Connection"
+msgstr "Liaison"
 
 msgid "Connection failed"
 msgstr "Échec de la connexion"
@@ -1163,6 +1301,9 @@ msgstr "GPS, position fixe, fond de carte"
 msgid "GPS: use the GPS module when there is one"
 msgstr "GPS : utiliser le module GPS quand il y en a un"
 
+msgid "GROVE"
+msgstr "GROVE"
+
 msgid "Geoapify Dark Matter grey"
 msgstr "Geoapify Dark Matter gris"
 
@@ -1193,6 +1334,12 @@ msgstr "Donne un nom au canal (31 octets au plus)."
 msgid "Give the node a name (31 bytes at most)."
 msgstr "Donne un nom au nœud (31 octets au plus)."
 
+msgid "Grove port: no answer yet. Plug a Unit C6L into it, or a MeshCore companion (USB firmware) into the USB-A port."
+msgstr "Port Grove : pas encore de réponse. Branche-y un Unit C6L, ou un compagnon MeshCore (firmware USB) sur le port USB-A."
+
+msgid "Grove port: no answer yet. Plug a Unit C6L into it, with its MeshCore firmware."
+msgstr "Port Grove : pas encore de réponse. Branche-y un Unit C6L, avec son firmware MeshCore."
+
 msgid "HIDDEN"
 msgstr "AUCUNE"
 
@@ -1207,6 +1354,9 @@ msgstr "ACCUEIL"
 
 msgid "HTTPS • ONLINE"
 msgstr "HTTPS • EN LIGNE"
+
+msgid "Hardware not compatible with CORE5"
+msgstr "Matériel non compatible avec CORE5"
 
 msgid "Heard %s"
 msgstr "Entendu %s"
@@ -1367,6 +1517,9 @@ msgstr "Clés conservées sur la %s (fichier illisible sur un autre appareil), j
 msgid "KiB"
 msgstr "Kio"
 
+msgid "LARGE"
+msgstr "GRAND"
+
 msgid "LAST ADVERT"
 msgstr "DERNIÈRE ANNONCE"
 
@@ -1391,8 +1544,17 @@ msgstr "RADIO LORA • PRÉRÉGLAGES MESHCORE"
 msgid "Language"
 msgstr "Langue"
 
+msgid "Language and clock"
+msgstr "Langue et horloge"
+
+msgid "Language: %s • clock %s"
+msgstr "Langue : %s • horloge %s"
+
 msgid "Languages"
 msgstr "Langues"
+
+msgid "Large: bigger letters everywhere, drawn sharp at their size. Applies after a restart."
+msgstr "Grand : des lettres plus grandes partout, dessinées nettes à leur taille. S’applique après un redémarrage."
 
 msgid "Last advert %s"
 msgstr "Dernière annonce %s"
@@ -1456,6 +1618,9 @@ msgstr "Journaux"
 
 msgid "London, Dublin (GMT/BST)"
 msgstr "Londres, Dublin (GMT/BST)"
+
+msgid "Looking for Wi-Fi networks…"
+msgstr "Recherche des réseaux Wi-Fi…"
 
 msgid "Looking for a new version on GitHub…"
 msgstr "Recherche d’une nouvelle version sur GitHub…"
@@ -1523,6 +1688,12 @@ msgstr "Martinique, Guadeloupe (AST)"
 msgid "Maximum size"
 msgstr "Taille maximale"
 
+msgid "Meanwhile, the Grove port is used."
+msgstr "En attendant, le port Grove est utilisé."
+
+msgid "Meanwhile, the radio of the Grove port is used."
+msgstr "En attendant, la radio du port Grove est utilisée."
+
 msgid "Memory"
 msgstr "Mémoire"
 
@@ -1541,8 +1712,14 @@ msgstr "Messages"
 msgid "Messages and history, the contacts and repeaters of the Unit C6L, the positions heard, the Wi-Fi passwords, the map keys, the backups, the logs and the map cache. The settings, the PIN code, the language packs and the permanent maps stay. It cannot be undone."
 msgstr "Les messages et l’historique, les contacts et répéteurs du Unit C6L, les positions entendues, les mots de passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache de carte. Les réglages, le code PIN, les packs de langue et les cartes permanentes restent. Impossible de revenir en arrière."
 
+msgid "Messages and history, the contacts and repeaters of the radio module, the positions heard, the Wi-Fi passwords, the map keys, the backups, the logs and the map cache. The settings, the PIN code, the language packs and the permanent maps stay. It cannot be undone."
+msgstr "Les messages et l’historique, les contacts et répéteurs du module radio, les positions entendues, les mots de passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache de carte. Les réglages, le code PIN, les packs de langue et les cartes permanentes restent. Impossible de revenir en arrière."
+
 msgid "Messages, contacts of the Unit C6L, positions heard, Wi-Fi passwords, map keys, backups, logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."
 msgstr "Messages, contacts du Unit C6L, positions entendues, mots de passe Wi-Fi, clés de carte, sauvegardes, journaux et cache de carte, d’un coup, puis CORE5 redémarre. Les réglages et le code PIN restent."
+
+msgid "Messages, contacts of the radio module, positions heard, Wi-Fi passwords, map keys, backups, logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."
+msgstr "Messages, contacts du module radio, positions entendues, mots de passe Wi-Fi, clés de carte, sauvegardes, journaux et cache de carte, d’un coup, puis CORE5 redémarre. Les réglages et le code PIN restent."
 
 msgid "Messages: —"
 msgstr "Messages : —"
@@ -1613,6 +1790,9 @@ msgstr "NŒUDS · 1 H"
 msgid "NONE"
 msgstr "AUCUN"
 
+msgid "NORMAL"
+msgstr "NORMAL"
+
 msgid "NOT ADDED • "
 msgstr "NON AJOUTÉ • "
 
@@ -1673,6 +1853,12 @@ msgstr "Pas d’accès Internet : connecte le Wi-Fi pour installer."
 msgid "No Internet access: connect the Wi-Fi."
 msgstr "Pas d’accès Internet : connecte le Wi-Fi."
 
+msgid "No MeshCore radio yet: plug a MeshCore companion with its USB firmware into the USB-A port (or a Unit C6L into the Grove port)."
+msgstr "Pas encore de radio MeshCore : branche un compagnon MeshCore avec son firmware USB sur le port USB-A (ou un Unit C6L sur le port Grove)."
+
+msgid "No MeshCore radio yet: plug a MeshCore companion with its USB firmware into the USB-A port, pair one over Bluetooth, or plug a Unit C6L into the Grove port."
+msgstr "Pas encore de radio MeshCore : branche un compagnon MeshCore avec son firmware USB sur le port USB-A, associe-en un en Bluetooth, ou branche un Unit C6L sur le port Grove."
+
 msgid "No answer from the node in time: out of range, or message lost. Try again."
 msgstr "Pas de réponse du nœud dans le délai : hors de portée, ou message perdu. Réessaie."
 
@@ -1681,6 +1867,12 @@ msgstr "Pas de réponse du nœud."
 
 msgid "No basemap"
 msgstr "Aucun fond de carte"
+
+msgid "No companion found. Check that it is on, flashed with the companion firmware for Bluetooth, and not connected to a phone (a connected phone hides it), then SEARCH again."
+msgstr "Aucun compagnon trouvé. Vérifie qu’il est allumé, flashé avec le firmware compagnon pour Bluetooth et pas connecté à un téléphone (un téléphone connecté le cache), puis RECHERCHER à nouveau."
+
+msgid "No companion paired. SEARCH, then touch yours."
+msgstr "Aucun compagnon associé. RECHERCHER, puis touche le tien."
 
 msgid "No connection • %s"
 msgstr "Connexion indisponible • %s"
@@ -1696,6 +1888,9 @@ msgstr "Aucun accusé de réception du destinataire."
 
 msgid "No device found yet."
 msgstr "Aucun appareil trouvé pour l’instant."
+
+msgid "No device says it is a MeshCore companion. If yours is among the other devices, touch it: CORE5 checks it."
+msgstr "Aucun appareil ne se présente comme compagnon MeshCore. Si le tien est parmi les autres appareils, touche-le : CORE5 le vérifie."
 
 msgid "No download running."
 msgstr "Aucun téléchargement en cours."
@@ -1732,6 +1927,9 @@ msgstr "Plus de bannière ni de son à l’arrivée d’un message : ils t’att
 
 msgid "No network connection on this device."
 msgstr "Pas de connexion réseau sur cet appareil."
+
+msgid "No network found. SEARCH AGAIN, or SKIP: Wi-Fi can wait (Options > Wi-Fi)."
+msgstr "Aucun réseau trouvé. RECHERCHER À NOUVEAU, ou PASSER : le Wi-Fi peut attendre (Options > Wi-Fi)."
 
 msgid "No network: SEARCH."
 msgstr "Aucun réseau : RECHERCHER."
@@ -1802,6 +2000,12 @@ msgstr "Aucune version publiée sur GitHub (Pierre747/Core5) pour l’instant.%s
 msgid "Node"
 msgstr "Nœud"
 
+msgid "Node: %s • %s"
+msgstr "Nœud : %s • %s"
+
+msgid "Node: waiting for the radio (Options > Profile and adverts)"
+msgstr "Nœud : en attente de la radio (Options > Profil et annonces)"
+
 msgid "Nodes: —"
 msgstr "Nœuds : —"
 
@@ -1850,6 +2054,9 @@ msgstr "OPTIONS"
 msgid "OSMF tile policy • ODbL"
 msgstr "Règles des tuiles OSMF • ODbL"
 
+msgid "OTHER NETWORKS"
+msgstr "AUTRES RÉSEAUX"
+
 msgid "Off: without GPS or a fixed position, the map has no position."
 msgstr "Coupée : sans GPS ni position fixe, la carte n’a pas de position."
 
@@ -1864,6 +2071,15 @@ msgstr "Mode Hors ligne actif (réglages rapides des Options) : aucune requête 
 
 msgid "Offline mode on (Options quick settings): turn it off to install."
 msgstr "Mode Hors ligne actif (réglages rapides des Options) : coupe-le pour installer."
+
+msgid "On the Tab5: a MeshCore companion on the USB-A port (USB firmware) or over Bluetooth (Bluetooth firmware), or a Unit C6L on the Grove port."
+msgstr "Sur la Tab5 : un compagnon MeshCore sur le port USB-A (firmware USB) ou en Bluetooth (firmware Bluetooth), ou un Unit C6L sur le port Grove."
+
+msgid "On the Tab5: a MeshCore companion with its USB firmware on the USB-A port, or a Unit C6L on the Grove port."
+msgstr "Sur la Tab5 : un compagnon MeshCore avec son firmware USB sur le port USB-A, ou un Unit C6L sur le port Grove."
+
+msgid "On the Tab5: a Unit C6L on the Grove port, or a MeshCore companion with its USB firmware on the USB-A port."
+msgstr "Sur la Tab5 : un Unit C6L sur le port Grove, ou un compagnon MeshCore avec son firmware USB sur le port USB-A."
 
 msgid "On the map: a touch recenters; without a GPS position, it also points out your position and the reticle locks on it. A long press gives the coordinates of the place, to copy then paste here. Your position stays on the device: nothing is sent on the mesh."
 msgstr "Sur la carte : une touche recentre ; sans position GPS, elle pointe aussi ta position et le viseur s’y verrouille. Un appui long donne les coordonnées du lieu, à copier puis coller ici. Ta position reste sur l’appareil : rien n’est envoyé sur le réseau maillé."
@@ -1895,11 +2111,20 @@ msgstr "OpenStreetMap interdit le téléchargement de zones (règles de ses tuil
 msgid "OpenStreetMap light"
 msgstr "OpenStreetMap clair"
 
+msgid "Optional: the time, the updates and the map tiles. Touch your network."
+msgstr "Facultatif : l’heure, les mises à jour et les fonds de carte. Touche ton réseau."
+
 msgid "Options"
 msgstr "Options"
 
+msgid "Other companions paired before (touch one to use it):"
+msgstr "Autres compagnons déjà associés (touche-en un pour l’utiliser) :"
+
 msgid "Other device"
 msgstr "Autre appareil"
+
+msgid "Other devices nearby (touch one to try it):"
+msgstr "Autres appareils à proximité (touche-en un pour l’essayer) :"
 
 msgid "Other languages: Options > Keyboard and language, once on Wi-Fi."
 msgstr "Autres langues : Options > Clavier et langue, une fois en Wi-Fi."
@@ -1922,11 +2147,23 @@ msgstr "CARTES PERMANENTES"
 msgid "PIN CODE"
 msgstr "CODE PIN"
 
+msgid "PIN OF THE COMPANION"
+msgstr "PIN DU COMPAGNON"
+
 msgid "PIN code"
 msgstr "Code PIN"
 
 msgid "PIN code (optional)"
 msgstr "Code PIN (facultatif)"
+
+msgid "PIN code: none"
+msgstr "Code PIN : aucun"
+
+msgid "PIN code: set, asked at startup"
+msgstr "Code PIN : défini, demandé au démarrage"
+
+msgid "PIN of %s: 123456 by default, or the one shown on its screen."
+msgstr "PIN de %s : 123456 par défaut, ou celui affiché sur son écran."
 
 msgid "POINT COORDINATES • WGS84"
 msgstr "COORDONNÉES DU POINT • WGS84"
@@ -1967,8 +2204,20 @@ msgstr "Pack %s mis à jour : %u textes. Redémarre pour les utiliser."
 msgid "Packets received %s • sent %s\n"
 msgstr "Paquets reçus %s • émis %s\n"
 
+msgid "Paired: %s (%s), %s.%s%s"
+msgstr "Associé : %s (%s), %s.%s%s"
+
 msgid "Pairing %s…"
 msgstr "Appairage de %s…"
+
+msgid "Pairing (PIN)…"
+msgstr "Appairage (PIN)…"
+
+msgid "Pairing cancelled. SEARCH, then touch your companion."
+msgstr "Appairage annulé. RECHERCHER, puis touche ton compagnon."
+
+msgid "Pairing refused: check the PIN (123456 by default, or the one shown on the companion's screen)."
+msgstr "Appairage refusé : vérifie le PIN (123456 par défaut, ou celui affiché sur l’écran du compagnon)."
 
 msgid "Pairing with %s failed."
 msgstr "Échec de l’appairage avec %s."
@@ -1996,6 +2245,9 @@ msgstr "Colle les coordonnées copiées d’un appui long sur la carte, ou tape-
 
 msgid "Path identifiers"
 msgstr "Identifiants de chemin"
+
+msgid "Path: %u repeater(s), %u on the map"
+msgstr "Chemin : %u répéteur(s), %u sur la carte"
 
 msgid "Permanent maps"
 msgstr "Cartes permanentes"
@@ -2045,6 +2297,12 @@ msgstr "QUOTA"
 msgid "Quota reached"
 msgstr "Quota atteint"
 
+msgid "RADIO"
+msgstr "RADIO"
+
+msgid "RADIO · %s"
+msgstr "RADIO · %s"
+
 msgid "RAM"
 msgstr "mémoire vive"
 
@@ -2093,6 +2351,9 @@ msgstr "Radio"
 msgid "Radio error"
 msgstr "Radio en erreur"
 
+msgid "Radio module"
+msgstr "Module radio"
+
 msgid "Radio ready"
 msgstr "Radio prête"
 
@@ -2105,8 +2366,14 @@ msgstr "Réglages radio appliqués par le module."
 msgid "Radio settings for your region"
 msgstr "Réglages radio de ta région"
 
+msgid "Radio settings of your region"
+msgstr "Réglages radio de ta région"
+
 msgid "Radio survey"
 msgstr "Relevé radio"
+
+msgid "Radio: %s%s"
+msgstr "Radio : %s%s"
 
 msgid "Radio: connecting…"
 msgstr "Radio : connexion…"
@@ -2122,6 +2389,9 @@ msgstr "Relu à l’instant."
 
 msgid "Read every 5 seconds while this page is open (CMD_GET_STATS). A noise floor above −100 dBm hurts reception."
 msgstr "Relu toutes les 5 secondes tant que cette page est ouverte (CMD_GET_STATS). Un bruit de fond au-dessus de −100 dBm gêne la réception."
+
+msgid "Ready"
+msgstr "Prêt"
 
 msgid "Received messages"
 msgstr "Messages reçus"
@@ -2147,11 +2417,17 @@ msgstr "Retrait des favoris…"
 msgid "Removing the contacts and repeaters from the Unit C6L…"
 msgstr "Suppression des contacts et répéteurs du Unit C6L…"
 
+msgid "Removing the contacts and repeaters from the radio module…"
+msgstr "Suppression des contacts et répéteurs du module radio…"
+
 msgid "Repeater"
 msgstr "Répéteur"
 
 msgid "Repeaters: relay the packets of the mesh • "
 msgstr "Répéteurs : relaient les paquets du réseau • "
+
+msgid "Report a problem"
+msgstr "Signaler un problème"
 
 msgid "Repository Pierre747/Core5 not found on GitHub: it may be private."
 msgstr "Dépôt Pierre747/Core5 introuvable sur GitHub : il est peut-être privé."
@@ -2189,6 +2465,9 @@ msgstr "Rooms : serveurs de salons • "
 msgid "Rooms: the server keeps the history"
 msgstr "Salons : le serveur garde l’historique"
 
+msgid "Route to %s: %u repeater(s), %u on the map"
+msgstr "Route vers %s : %u répéteur(s), %u sur la carte"
+
 msgid "Réunion (UTC+4)"
 msgstr "La Réunion (UTC+4)"
 
@@ -2209,6 +2488,9 @@ msgstr "ÉCRAN"
 
 msgid "SEARCH"
 msgstr "RECHERCHER"
+
+msgid "SEARCH AGAIN"
+msgstr "RECHERCHER À NOUVEAU"
 
 msgid "SEARCH compares this version with the “Releases” published on GitHub (Pierre747/Core5). Automatic: one minute after startup, then once a day, a banner when a new version comes out. INSTALL downloads the new version over Wi-Fi and checks that it is signed with the CORE5 key; if it does not start, the Tab5 goes back to this version by itself."
 msgstr "RECHERCHER compare cette version aux « Releases » publiées sur GitHub (Pierre747/Core5). En automatique : une minute après le démarrage, puis une fois par jour, un bandeau quand une nouvelle version paraît. INSTALLER télécharge la nouvelle version par le Wi-Fi et vérifie qu’elle est signée avec la clé de CORE5 ; si elle ne démarre pas, la Tab5 revient d’elle-même à cette version."
@@ -2267,11 +2549,20 @@ msgstr "SIMULATION"
 msgid "SKIP"
 msgstr "PASSER"
 
+msgid "SKIP ALL"
+msgstr "TOUT PASSER"
+
 msgid "SNR %s%d%c%d dB"
 msgstr "SNR %s%d%c%d dB"
 
 msgid "SPREADING FACTOR"
 msgstr "SPREADING FACTOR"
+
+msgid "START"
+msgstr "COMMENCER"
+
+msgid "START restarts CORE5 in %s. Touch a line to change it."
+msgstr "COMMENCER redémarre CORE5 en %s. Touche une ligne pour la modifier."
 
 msgid "STATUS"
 msgstr "STATUT"
@@ -2284,6 +2575,9 @@ msgstr "DIMANCHE"
 
 msgid "SYSTEM"
 msgstr "SYSTÈME"
+
+msgid "Safe start"
+msgstr "Démarrage sécurisé"
 
 msgid "Satellites connected: %u"
 msgstr "Satellites connectés : %u"
@@ -2299,6 +2593,9 @@ msgstr "Échec de l’enregistrement de la clé."
 
 msgid "Scan a QR code"
 msgstr "Scanner un QR code"
+
+msgid "Scan the code, or open the address in Chrome, Edge or Opera on a computer. Plug the Tab5 into it with a USB-C cable and touch CONNECT on the page: it records the log, keeps what helps and prepares the report."
+msgstr "Scanne le code, ou ouvre l’adresse dans Chrome, Edge ou Opera sur un ordinateur. Branche la Tab5 dessus avec un câble USB-C et touche CONNECTER sur la page : elle enregistre le journal, garde ce qui aide et prépare le signalement."
 
 msgid "Scan this code with the MeshCore app (or another CORE5) to add me as a contact."
 msgstr "Scanne ce code avec l’appli MeshCore (ou un autre CORE5) pour m’ajouter en contact."
@@ -2326,6 +2623,12 @@ msgstr "Recherche terminée : %u appareil%s."
 
 msgid "Search done: nothing found."
 msgstr "Recherche terminée : rien trouvé."
+
+msgid "Searching for companions (8 s)…"
+msgstr "Recherche des compagnons (8 s)…"
+
+msgid "Searching for companions…"
+msgstr "Recherche des compagnons…"
 
 msgid "Searching for nearby keyboards and mice…"
 msgstr "Recherche des claviers et souris à proximité…"
@@ -2414,6 +2717,9 @@ msgstr "Sons"
 msgid "Speaker"
 msgstr "Haut-parleur"
 
+msgid "Start-up and closing fades, banners sliding in. Light: no full repaint."
+msgstr "Fondus au démarrage et à la fermeture, bandeaux qui glissent. Légères : aucun écran entier redessiné."
+
 msgid "Starting the Wi-Fi (ESP32-C6)…"
 msgstr "Démarrage du Wi-Fi (ESP32-C6)…"
 
@@ -2422,6 +2728,9 @@ msgstr "Démarrage de la caméra…"
 
 msgid "Step %u of %u"
 msgstr "Étape %u sur %u"
+
+msgid "Stopped: the battery got too low without the cable. Nothing changed: plug the USB-C cable and install again."
+msgstr "Arrêté : la batterie est trop basse sans le câble. Rien n’a changé : branche le câble USB-C et relance l’installation."
 
 msgid "Storage"
 msgstr "Stockage"
@@ -2443,6 +2752,9 @@ msgstr "Hors ligne strict : aucun téléchargement."
 
 msgid "Strict offline: no prefetch."
 msgstr "Hors ligne strict : aucun préchargement."
+
+msgid "Summary"
+msgstr "Récapitulatif"
 
 msgid "TAB5 POSITION UNKNOWN (GPS OR FIXED)"
 msgstr "POSITION DE LA TAB5 INCONNUE (GPS OU FIXE)"
@@ -2498,14 +2810,32 @@ msgstr "Réponse de test"
 msgid "Test mode: VERIFY returns the test answer chosen above, marked “simulated test”. A key is never declared valid without an answer from the provider."
 msgstr "Mode test : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test simulé ». Une clé n’est jamais déclarée valide sans réponse du fournisseur."
 
+msgid "Text size"
+msgstr "Taille du texte"
+
 msgid "That is already the name of this node."
 msgstr "C’est déjà le nom de ce nœud."
+
+msgid "The %s on the USB-A port is used; the radio on the Grove port stays on but is no longer followed. Unplug it."
+msgstr "La %s du port USB-A est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie. Débranche-la."
 
 msgid "The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."
 msgstr "Le pack %s est plus ancien que CORE5 %s : les textes les plus récents restent en anglais. METTRE À JOUR récupère le pack actuel."
 
 msgid "The %s pack was made for CORE5 %s and this is %s: the newest texts stay in English. UPDATE fetches the current pack."
 msgstr "Le pack %s a été fait pour CORE5 %s et c’est la %s : les textes les plus récents restent en anglais. METTRE À JOUR récupère le pack actuel."
+
+msgid "The %s, by Bluetooth, is used; the radio on the Grove port stays on but is no longer followed. Unplug it."
+msgstr "La %s, en Bluetooth, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie. Débranche-la."
+
+msgid "The Bluetooth companion"
+msgstr "Le compagnon Bluetooth"
+
+msgid "The Bluetooth of the Tab5 (its ESP32-C6) did not start: see the serial log."
+msgstr "Le Bluetooth de la Tab5 (son ESP32-C6) n’a pas démarré : voir le journal série."
+
+msgid "The Bluetooth of the Tab5 (its ESP32-C6) does not answer: restart the Tab5; if it stays so, send the serial log."
+msgstr "Le Bluetooth de la Tab5 (son ESP32-C6) ne répond pas : redémarre la Tab5 ; si ça continue, envoie le journal série."
 
 msgid "The ESP32-C6 Wi-Fi module does not answer (details in the serial log). Turn on the Wi-Fi to try again."
 msgstr "Le module Wi-Fi ESP32-C6 ne répond pas (détails dans le journal série). Active le Wi-Fi pour réessayer."
@@ -2515,6 +2845,18 @@ msgstr "Le module Wi-Fi ESP32-C6 ne répond pas. Redémarre la Tab5 pour réessa
 
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "La Tab5 télécharge la nouvelle version, vérifie sa signature, puis redémarre dessus. Touche CONFIRMER."
+
+msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater), for example on flasher.meshcore.io."
+msgstr "La carte du port USB-A (%s) ne répond pas en compagnon MeshCore : flashe-la avec le firmware compagnon USB (ni Bluetooth, ni répéteur), par exemple sur flasher.meshcore.io."
+
+msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater)."
+msgstr "La carte du port USB-A (%s) ne répond pas en compagnon MeshCore : flashe-la avec le firmware compagnon USB (ni Bluetooth, ni répéteur)."
+
+msgid "The board on the USB-A port (%s) talks through a Prolific USB-to-serial chip (PL2303), which CORE5 does not support. CP210x, CH340, CH9102 and FTDI chips work."
+msgstr "La carte du port USB-A (%s) passe par une puce USB-série Prolific (PL2303), que CORE5 ne prend pas en charge. Les puces CP210x, CH340, CH9102 et FTDI fonctionnent."
+
+msgid "The board on the USB-A port (%s) talks through a USB-to-serial chip (CP210x, CH340, FTDI) that CORE5 does not support yet."
+msgstr "La carte du port USB-A (%s) passe par une puce USB-série (CP210x, CH340, FTDI) que CORE5 ne gère pas encore."
 
 msgid "The channel open to all"
 msgstr "Le canal ouvert à tous"
@@ -2528,8 +2870,14 @@ msgstr "Le code n’a pas pu être retiré de la microSD."
 msgid "The code could not be saved to the microSD."
 msgstr "Le code n’a pas pu être enregistré sur la microSD."
 
+msgid "The companion does not answer: is it on, in reach, and not connected to a phone?"
+msgstr "Le compagnon ne répond pas : est-il allumé, à portée, et pas connecté à un téléphone ?"
+
 msgid "The curve starts at the first dated reading, then one every 5 minutes."
 msgstr "La courbe commence au premier relevé daté, puis un toutes les 5 minutes."
+
+msgid "The device on the USB-A port (%s) is not a serial port: this port is for MeshCore radios with the companion firmware for USB."
+msgstr "L’appareil du port USB-A (%s) n’est pas un port série : ce port sert aux radios MeshCore en firmware compagnon USB."
 
 msgid "The key comes from the name: anyone who knows this name can read the channel. Letters, digits and dashes, no spaces."
 msgstr "La clé vient du nom : toute personne qui connaît ce nom peut lire le canal. Lettres, chiffres et tirets, sans espace."
@@ -2543,8 +2891,17 @@ msgstr "La langue s’applique au redémarrage de CORE5, à la fin."
 msgid "The latest events (map, network, settings) in core5/logs on the microSD, for a bug report. Keys and passwords are wiped from every line."
 msgstr "Les derniers événements (carte, réseau, réglages) dans core5/logs sur la microSD, pour un signalement de bug. Clés et mots de passe effacés de chaque ligne."
 
+msgid "The name is seen by the other nodes (31 bytes at most). Every node of your mesh uses the same radio settings: in France, EU/UK (Narrow)."
+msgstr "Le nom est vu par les autres nœuds (31 octets au plus). Tous les nœuds de ton réseau utilisent les mêmes réglages radio : en France, EU/UK (Narrow)."
+
 msgid "The name the other nodes see in your adverts (CMD_SET_ADVERT_NAME)."
 msgstr "Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME)."
+
+msgid "The new text size applies after a restart."
+msgstr "La nouvelle taille du texte s’applique après un redémarrage."
+
+msgid "The new text size applies when CORE5 starts again."
+msgstr "La nouvelle taille du texte s’applique au prochain démarrage de CORE5."
 
 msgid "The node refuses guest login: it asks for a password."
 msgstr "Le nœud refuse la connexion invité : il demande un mot de passe."
@@ -2594,6 +2951,9 @@ msgstr "Cette Tab5 ne peut pas encore installer seule : flashe une fois par USB 
 msgid "This channel is already in your list."
 msgstr "Ce canal est déjà dans ta liste."
 
+msgid "This device is no MeshCore companion: flash it with the companion firmware for Bluetooth."
+msgstr "Cet appareil n’est pas un compagnon MeshCore : flashe-le avec le firmware compagnon pour Bluetooth."
+
 msgid "This is your own QR code."
 msgstr "C’est ton propre QR code."
 
@@ -2621,6 +2981,9 @@ msgstr "Fuseau choisi à la main avec − et +."
 msgid "Time zone from the position"
 msgstr "Fuseau d’après la position"
 
+msgid "Time zone: %s"
+msgstr "Fuseau : %s"
+
 msgid "Timed out"
 msgstr "Délai dépassé"
 
@@ -2639,8 +3002,17 @@ msgstr "Outils"
 msgid "Touch CONFIRM to send these settings to the radio module."
 msgstr "Touche CONFIRMER pour envoyer ces réglages au module radio."
 
+msgid "Touch a line to change it. Everything stays in Options."
+msgstr "Touche une ligne pour la modifier. Tout reste réglable dans Options."
+
 msgid "Touch for details; it is installed over USB with the flash package."
 msgstr "Touche pour les détails ; elle s’installe par USB avec le paquet de flash."
+
+msgid "Touch to open Update and about: INSTALL brings it over Wi-Fi."
+msgstr "Touche pour ouvrir Mise à jour et à propos : INSTALLER l’apporte par le Wi-Fi."
+
+msgid "Touch your companion to pair it."
+msgstr "Touche ton compagnon pour l’associer."
 
 msgid "Trace-route sent, waiting for it to come back…"
 msgstr "Trace-route envoyé, en attente de son retour…"
@@ -2657,8 +3029,23 @@ msgstr "Nouvel essai du Wi-Fi (ESP32-C6)…"
 msgid "Turn on the Wi-Fi to see the networks."
 msgstr "Active le Wi-Fi pour voir les réseaux."
 
+msgid "Two radios plugged in"
+msgstr "Deux radios branchées"
+
+msgid "Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
+msgstr "Deux radios branchées : %s, par USB, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie (ses messages ne s’affichent pas ici). Débranche-la."
+
+msgid "Two radios: %s by Bluetooth is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
+msgstr "Deux radios : %s, par Bluetooth, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie (ses messages ne s’affichent pas ici). Débranche-la."
+
+msgid "Type the password of the network, then CONNECT. It stays on this Tab5 only."
+msgstr "Tape le mot de passe du réseau, puis CONNECTER. Il reste sur cette Tab5 uniquement."
+
 msgid "UNAVAILABLE"
 msgstr "INDISPONIBLE"
+
+msgid "UNIT C6L (GROVE)"
+msgstr "UNIT C6L (GROVE)"
 
 msgid "UNREAD"
 msgstr "NON LUS"
@@ -2674,6 +3061,21 @@ msgstr "METTRE À JOUR %s"
 
 msgid "UPDATES"
 msgstr "MISE À JOUR"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "USB COMPANION"
+msgstr "COMPAGNON USB"
+
+msgid "USB device found: waiting for its answer. It needs the MeshCore companion firmware for USB."
+msgstr "Appareil USB trouvé : en attente de sa réponse. Il lui faut le firmware MeshCore compagnon pour USB."
+
+msgid "USB only: plug a MeshCore companion (USB firmware) into the USB-A port."
+msgstr "USB seulement : branche un compagnon MeshCore (firmware USB) sur le port USB-A."
+
+msgid "USB radio"
+msgstr "radio USB"
 
 msgid "UTC (universal time)"
 msgstr "UTC (temps universel)"
@@ -2738,6 +3140,15 @@ msgstr "En attente du Unit C6L… Tu pourras aussi nommer le nœud plus tard dan
 msgid "Waiting for the date (Internet or GPS)"
 msgstr "En attente de la date (Internet ou GPS)"
 
+msgid "Waiting for the radio module… You can also choose later in Options > LoRa radio."
+msgstr "En attente du module radio… Tu pourras aussi choisir plus tard dans Options > Radio LoRa."
+
+msgid "Waiting for the radio module… You can also do it later in Options > Profile and adverts and Options > LoRa radio."
+msgstr "En attente du module radio… Tu peux aussi le faire plus tard dans Options > Profil et annonces et Options > Radio LoRa."
+
+msgid "Waiting for the radio module… You can also name the node later in Options > Profile and adverts."
+msgstr "En attente du module radio… Tu pourras aussi nommer le nœud plus tard dans Options > Profil et annonces."
+
 msgid "What CORE5 keeps, by kind. Permanent maps, the message history and the settings are never erased from here."
 msgstr "Ce que CORE5 garde, par type. Les cartes permanentes, l’historique des messages et les réglages ne sont jamais effacés d’ici."
 
@@ -2749,6 +3160,9 @@ msgstr "Wi-Fi"
 
 msgid "Wi-Fi connected, but the Internet does not answer (last test): try again in a moment."
 msgstr "Wi-Fi connecté, mais Internet ne répond pas (dernier test) : réessaie dans un instant."
+
+msgid "Wi-Fi is not available right now. You can join a network later in Options > Wi-Fi."
+msgstr "Le Wi-Fi n’est pas disponible pour l’instant. Tu pourras rejoindre un réseau plus tard dans Options > Wi-Fi."
 
 msgid "Wi-Fi module"
 msgstr "Module Wi-Fi"
@@ -2777,6 +3191,12 @@ msgstr "Wi-Fi indisponible sur cet appareil."
 msgid "Wi-Fi unavailable • turn it on to try again"
 msgstr "Wi-Fi indisponible • active-le pour réessayer"
 
+msgid "Wi-Fi: connected to %s"
+msgstr "Wi-Fi : connecté à %s"
+
+msgid "Wi-Fi: not connected (Options > Wi-Fi)"
+msgstr "Wi-Fi : non connecté (Options > Wi-Fi)"
+
 msgid "With its name and its 32-character key"
 msgstr "Avec son nom et sa clé de 32 caractères"
 
@@ -2785,6 +3205,9 @@ msgstr "Avec l’appareil photo de la Tab5"
 
 msgid "Without GPS or a fixed position, the town of your Internet address (%s) is used as an approximate area on the map. Never sent on the mesh."
 msgstr "Sans GPS ni position fixe, la ville de ton adresse Internet (%s) sert de zone approximative sur la carte. Jamais envoyée sur le réseau maillé."
+
+msgid "Without Wi-Fi, the time comes from the mesh or the GPS: the zone gives the local time. AUTOMATIC follows the position of the Tab5."
+msgstr "Sans Wi-Fi, l’heure vient du réseau maillé ou du GPS : le fuseau donne l’heure locale. AUTOMATIQUE suit la position de la Tab5."
 
 msgid "Write a message…"
 msgstr "Écrire un message…"
@@ -2798,8 +3221,14 @@ msgstr "Code incorrect"
 msgid "You: %s"
 msgstr "Vous : %s"
 
+msgid "Your MeshCore radio"
+msgstr "Ta radio MeshCore"
+
 msgid "Your current key: the eye shows it, fix the wrong character then SAVE."
 msgstr "Ta clé actuelle : l’œil l’affiche, corrige le caractère fautif puis ENREGISTRER."
+
+msgid "Your node"
+msgstr "Ton nœud"
 
 msgid "Your personal key, as the provider gave it to you."
 msgstr "Ta clé personnelle, telle que le fournisseur te l’a donnée."
@@ -2824,6 +3253,9 @@ msgstr "attribution manquante"
 
 msgid "auto-add, favorites, cleanup"
 msgstr "ajout automatique, favoris, nettoyage"
+
+msgid "automatic (follows the position)"
+msgstr "automatique (suit la position)"
 
 msgid "backups, microSD data, reset"
 msgstr "sauvegardes, données de la microSD, réinitialisation"
@@ -2851,6 +3283,9 @@ msgstr "choisis"
 
 msgid "connected"
 msgstr "connecté"
+
+msgid "custom radio settings"
+msgstr "réglages radio personnalisés"
 
 msgid "disabled"
 msgstr "désactivée"
@@ -2926,6 +3361,9 @@ msgstr "à l’écoute"
 
 msgid "looking for the Unit C6L, it goes on by itself"
 msgstr "recherche du Unit C6L, la suite se fait toute seule"
+
+msgid "looking for the radio module, it goes on by itself"
+msgstr "recherche du module radio, la suite se fait toute seule"
 
 msgid "memory, uptime, logs"
 msgstr "mémoire, fonctionnement, journaux"
@@ -3005,6 +3443,9 @@ msgstr "aucun : rien n’est gardé"
 msgid "not allowed"
 msgstr "non autorisé"
 
+msgid "not connected"
+msgstr "pas connecté"
+
 msgid "not found: silent banners"
 msgstr "introuvable : bandeaux sans son"
 
@@ -3058,6 +3499,9 @@ msgstr "appairage…"
 
 msgid "password"
 msgstr "mot de passe"
+
+msgid "password of %s"
+msgstr "mot de passe de %s"
 
 msgid "path too long"
 msgstr "chemin trop long"
@@ -3127,6 +3571,12 @@ msgstr "arrêté : clé refusée"
 
 msgid "stopped: microSD full"
 msgstr "arrêté : microSD pleine"
+
+msgid "the Bluetooth radio"
+msgstr "la radio Bluetooth"
+
+msgid "the USB radio"
+msgstr "la radio USB"
 
 msgid "the microSD and the cache are enough offline."
 msgstr "la microSD et le cache suffisent hors ligne."
@@ -3223,6 +3673,12 @@ msgstr "  Partager le canal (QR)"
 
 msgid "  Whole mesh • flood"
 msgstr "  Tout le réseau • flood"
+
+msgid "  ON THE MAP"
+msgstr "  SUR LA CARTE"
+
+msgid "  Path on the map"
+msgstr "  Chemin sur la carte"
 
 msgid "  Nearby • 0 hop"
 msgstr "  À proximité • 0 saut"

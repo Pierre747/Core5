@@ -10,6 +10,7 @@ typedef struct {
     lv_obj_t *title, *dots, *dot[MESHCORE_PIN_MAX], *message, *keys[KEYS];
     char digits[MESHCORE_PIN_MAX + 1];
     unsigned int length;
+    unsigned int need; /* 0.9.38: digits OK asks for (4, or 6 for a Bluetooth PIN) */
     meshcore_pinpad_cb_t cb;
     void *user_data;
 } pinpad_t;
@@ -26,14 +27,14 @@ static void wipe(pinpad_t *p)
     p->length = 0;
 }
 
-/* One round per digit: filled when typed, a ring for the first four still
- * to type, the fifth and sixth only once typed. */
+/* One round per digit: filled when typed, a ring for each digit still
+ * needed (four, or six for a Bluetooth PIN), the others only once typed. */
 static void show_dots(pinpad_t *p)
 {
     for (unsigned int i = 0; i < MESHCORE_PIN_MAX; ++i) {
         lv_obj_t *d = p->dot[i];
         bool typed = i < p->length;
-        lv_obj_set_hidden(d, !typed && i >= MESHCORE_PIN_MIN);
+        lv_obj_set_hidden(d, !typed && i >= p->need);
         lv_obj_set_style_bg_opa(d, typed ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
 }
@@ -53,8 +54,8 @@ static void key_clicked(lv_event_t *e)
         if (p->length > 0)
             p->digits[--p->length] = '\0';
     } else if (c == '>') {
-        if (p->length < MESHCORE_PIN_MIN) {
-            meshcore_pinpad_set_message(pad, _("4 to 6 digits"), true);
+        if (p->length < p->need) {
+            meshcore_pinpad_set_message(pad, p->need == MESHCORE_PIN_MAX ? _("6 digits") : _("4 to 6 digits"), true);
             return;
         }
         char pin[MESHCORE_PIN_MAX + 1];
@@ -116,6 +117,7 @@ lv_obj_t *meshcore_pinpad_create(lv_obj_t *parent, bool compact, meshcore_pinpad
     }
     p->cb = cb;
     p->user_data = user_data;
+    p->need = MESHCORE_PIN_MIN;
     meshcore_ui_surface(pad);
     lv_obj_set_clickable(pad, false);
     int32_t key = compact ? 52 : 76, gap = compact ? 8 : 14;
@@ -211,6 +213,15 @@ void meshcore_pinpad_set_message(lv_obj_t *pad, const char *message, bool error)
     lv_obj_set_style_text_color(p->message, lv_color_hex(error ? 0xFF6B7A : 0x8A7FA3), 0);
 }
 
+void meshcore_pinpad_set_digits(lv_obj_t *pad, unsigned int need)
+{
+    pinpad_t *p = state(pad);
+    if (p == NULL)
+        return;
+    p->need = need < MESHCORE_PIN_MIN ? MESHCORE_PIN_MIN : need > MESHCORE_PIN_MAX ? MESHCORE_PIN_MAX : need;
+    show_dots(p);
+}
+
 void meshcore_pinpad_clear(lv_obj_t *pad)
 {
     pinpad_t *p = state(pad);
@@ -236,6 +247,15 @@ lv_obj_t *meshcore_pinpad_key(lv_obj_t *pad, char key)
         if (key_chars[i] == key)
             return p->keys[i];
     return NULL;
+}
+
+unsigned int meshcore_pinpad_rings(lv_obj_t *pad)
+{
+    pinpad_t *p = state(pad);
+    unsigned int n = 0;
+    for (unsigned int i = 0; p != NULL && i < MESHCORE_PIN_MAX; ++i)
+        n += !lv_obj_is_hidden(p->dot[i]);
+    return n;
 }
 
 unsigned int meshcore_pinpad_length(lv_obj_t *pad)

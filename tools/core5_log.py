@@ -52,6 +52,12 @@ def find_port():
             from serial.tools import list_ports
             found = sorted(list_ports.comports(), key=lambda p: p.device)
             esp = [p.device for p in found if p.vid == 0x303A]
+            if len(esp) > 1:
+                # 0.9.43: a C6L (or another ESP32) on the PC too: the same
+                # Espressif ids, so the first one may not be the Tab5.
+                print("Several Espressif devices: " + ", ".join(esp) + ". Taken: " + esp[0] +
+                      ". If it is not the Tab5 (lines without \"core5:\"), give its port with -p, "
+                      "or unplug the other one from the PC.", flush=True)
             if esp:
                 return esp[0]
         except Exception:  # an old pyserial: the names below
@@ -121,7 +127,10 @@ def record(port, seconds, do_reset, out):
                 text = ANSI.sub("", raw.decode("utf-8", "replace")).rstrip("\r")
                 lines.append(text)
                 out.write(text + "\n")
-                print(text, flush=True)
+                if not text.startswith("CORE5-FILE"):
+                    print(text, flush=True)
+                elif text.startswith("CORE5-FILE-BEGIN "):
+                    print("  (microSD file arriving: " + text.split(" ", 2)[1] + ")", flush=True)
     except KeyboardInterrupt:
         print("\nStopped.", flush=True)
     finally:
@@ -131,13 +140,42 @@ def record(port, seconds, do_reset, out):
     return lines
 
 
+def endurance(lines):
+    """0.9.43: for a long recording, how long the last start ran and how its
+    memory went (first, last and lowest internal RAM, PSRAM): a leak shows as
+    a free memory that keeps going down."""
+    stamps = [int(m.group(2)) for l in lines for m in [LINE.match(l)] if m and m.group(2).isdigit()]
+    mem = [(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+           for l in lines if "core5: memory:" in l
+           for m in [re.search(r"internal (\d+) KB free \(lowest (\d+) KB.*PSRAM (\d+) KB", l)] if m]
+    if not stamps or len(mem) < 2:
+        return []
+    up = max(stamps) // 1000
+    out = [f"Duration  {up // 3600} h {up % 3600 // 60:02d} min since the last start ({len(mem)} memory readings)"]
+    first, last = mem[0], mem[-1]
+    lowest = min(m[1] for m in mem)
+    out.append(f"  internal RAM free: {first[0]} KB at first, {last[0]} KB at the end; lowest ever {lowest} KB")
+    out.append(f"  PSRAM free: {first[2]} KB at first, {last[2]} KB at the end")
+    if up >= 1800 and len(mem) >= 6:
+        third = len(mem) // 3
+        early = sum(m[0] for m in mem[third:2 * third]) / max(1, third)
+        late = sum(m[0] for m in mem[2 * third:]) / max(1, len(mem) - 2 * third)
+        trend = "steady" if late >= early - 4 else f"down by about {early - late:.0f} KB (watch it)"
+        out.append(f"  trend over the run: {trend}")
+    return out
+
+
 def summary(lines):
     out = []
     first = {}
+    begins = [i for i, l in enumerate(lines) if re.search(r"core5: CORE5 ", l)]
+    last_start = lines[begins[-1]:] if begins else lines
     for key, pattern in (("Firmware", r"core5: CORE5 "), ("Start", r"core5: start: "), ("Screen", r"tab5: screen"),
                          ("Rotation", r"rotation: "), ("Display", r"LVGL \d+x\d+"), ("Memory", r"memory left"),
                          ("GPS", r"tab5-gps: ")):
-        for l in lines:
+        # 0.9.35: the last start of the file (an update or RESTART during the
+        # recording starts a new one, often on another version).
+        for l in last_start:
             if re.search(pattern, l):
                 m = LINE.match(l)
                 text = m.group(4) if m else l
@@ -145,6 +183,9 @@ def summary(lines):
                 break
     for key in ("Firmware", "Start", "Screen", "Display", "Rotation", "Memory", "GPS"):
         out.append(f"{key:9} {first.get(key, '(not in the log: it starts at a restart)')}")
+    starts = sum(1 for l in lines if re.search(r"core5: CORE5 ", l))
+    if starts > 1:
+        out.append(f"Starts    {starts} in this log; the lines above are those of the last one")
     perf = [l for l in lines if "core5: perf:" in l]
     if perf:
         out.append(f"Perf      {len(perf)} measurements, the last ones:")
@@ -158,10 +199,18 @@ def summary(lines):
     battery = [l for l in lines if "core5: battery:" in l]
     if battery:
         out.append("Battery   " + battery[-1].split("battery: ", 1)[1])
-    c6l = [l.split("c6l: ", 1)[1] for l in lines if "c6l: " in l]
-    if c6l:
-        out.append(f"C6L       {len(c6l)} lines, the first ones:")
-        out += ["  " + l for l in c6l[:6]]
+    # The radio: the Grove port (c6l:, radio: since 0.9.41), the USB-A port
+    # (0.9.26) and Bluetooth (ble-radio:, 0.9.36).
+    tags = ("c6l: ", "radio: ", "usb-radio: ", "ble-radio: ")
+    radio = []
+    for l in lines:
+        for t in tags:
+            if t in l and not (t == "radio: " and ("usb-radio: " in l or "ble-radio: " in l)):
+                radio.append(l.split(t, 1)[-1])
+                break
+    if radio:
+        out.append(f"Radio     {len(radio)} lines, the first ones:")
+        out += ["  " + l for l in radio[:6]]
     problems = {}
     for l in lines:
         m = LINE.match(l)
@@ -177,6 +226,7 @@ def summary(lines):
             out.append(f"  {count:4} x {example}")
     else:
         out.append("Problems  none")
+    out += endurance(last_start)
     crash = [i for i, l in enumerate(lines) if any(c in l for c in CRASH) and "core5: start:" not in l]
     start = first.get("Start", "")
     if "CRASH" in start or "BROWN-OUT" in start:
@@ -348,7 +398,8 @@ def main():
         lines = record(port, max(1, a.seconds), not a.no_reset, f)
         report = summary(lines)
         f.write("\n==== Summary ====\n" + "\n".join(report) + "\n")
-    version = next((m.group(1) for l in lines for m in [re.search(r"CORE5 (\d+\.\d+\.\d+)", l)] if m), None)
+    version = next((m.group(1) for l in reversed(lines) for m in [re.search(r"CORE5 (\d+\.\d+\.\d+)", l)] if m),
+                   None)  # 0.9.35: the version of the last start
     if version:
         named = os.path.join(a.out, f"core5-{version}_{stamp}.log")
         os.replace(path, named)
@@ -356,6 +407,21 @@ def main():
     print("\n==== Summary ====")
     print("\n".join(report))
     print(f"\nSaved: {path}\nSend me this file.")
+    # 0.9.27 (14/12): SEND OVER USB touched while this recording ran: the
+    # files came here instead of to --sd. They are kept the same way.
+    sd = SdFiles()
+    for line in lines:
+        sd.feed(line)
+    if sd.files:
+        stamp_sd = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        folder = os.path.join(a.out, f"sd_{stamp_sd}")
+        new, again, broken = save_sd(sd.files, a.out, folder)
+        if new:
+            print(f"\nSEND OVER USB during the recording: {len(new)} new microSD file(s) saved in {folder}")
+        if again:
+            print(f"{len(again)} microSD file(s) already received before, not saved again: " + ", ".join(again))
+        if broken:
+            print(f"{len(broken)} microSD file(s) damaged on the way, send again: " + ", ".join(broken))
 
 
 if __name__ == "__main__":

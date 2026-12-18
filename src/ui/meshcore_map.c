@@ -58,6 +58,8 @@ void lv_image_cache_drop(const void *src);
 
 typedef struct {
     lv_obj_t *workspace, *map, *zoom_in, *zoom_out, *recentre, *status, *note;
+    lv_obj_t *path_clear, *path_label; /* 0.9.41 */
+    unsigned int path_seen;            /* the path serial fitted last */
     lv_timer_t *timer;
     meshcore_tiles_t *tiles;           /* NULL: no memory, graticule only */
     lv_image_dsc_t images[TILE_SLOTS]; /* one descriptor per tile drawn in a frame */
@@ -146,6 +148,13 @@ typedef struct {
 /* Shared by the map and Options > Carte: the card, the settings, the
  * basemaps found and the one shown. */
 static struct {
+    /* 0.9.41: a message's path shown (one for the map). */
+    meshcore_path_t path;
+    bool has_path;
+    unsigned int path_serial;
+    char path_title[64];
+    void (*path_hook)(void *user);
+    void *path_user;
     char root[MESHCORE_STORAGE_PATH_SIZE]; /* card root, "" for none */
     char internal[MESHCORE_STORAGE_PATH_SIZE]; /* store of a Tab5 without a card (0.9.11), "" for none */
     meshcore_storage_t card;
@@ -234,7 +243,7 @@ void meshcore_map_set_internal_storage(const char *root)
 static void load_config(void)
 {
     char path[MESHCORE_STORAGE_PATH_SIZE + 32];
-    static uint8_t text[MESHCORE_MAP_CONFIG_FILE_MAX + 1];
+    static uint8_t text[MESHCORE_MAP_CONFIG_FILE_MAX + 1] MESHCORE_PSRAM_BSS;
     size_t size = 0;
     if (!config_path(path, sizeof(path), false) || !meshcore_storage_read(path, text, sizeof(text) - 1, &size))
         return; /* no file yet: the settings stay as they are */
@@ -917,6 +926,91 @@ static void node_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
             meshcore_map_node_label_draw(layer, &s->names[k].box, s->names[k].text, s->compact, s->names[k].stale);
 }
 
+static void position_of_tab5(meshcore_geo_point_t *p, bool *ok);
+
+/* 0.9.41: the path: from the Tab5 through each repeater placed, numbered. */
+static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
+{
+    if (!shared.has_path)
+        return;
+    double left = s->cx - lv_area_get_width(a) / 2.0, top = s->cy - lv_area_get_height(a) / 2.0;
+    int32_t px = 0, py = 0;
+    bool have_prev = false;
+    meshcore_geo_point_t me;
+    bool me_ok = false;
+    position_of_tab5(&me, &me_ok);
+    double x, y;
+    if (me_ok && meshcore_geo_to_pixel(me, s->zoom, &x, &y)) {
+        px = a->x1 + (int32_t)lround(x - left);
+        py = a->y1 + (int32_t)lround(y - top);
+        have_prev = true;
+    }
+    int32_t r = s->compact ? 7 : 11;
+    for (size_t i = 0; i < shared.path.count; ++i) {
+        const meshcore_path_hop_t *h = &shared.path.hops[i];
+        if (!h->placed || !meshcore_geo_to_pixel(h->point, s->zoom, &x, &y))
+            continue;
+        int32_t hx = a->x1 + (int32_t)lround(x - left), hy = a->y1 + (int32_t)lround(y - top);
+        if (have_prev)
+            line(layer, px, py, hx, hy, s->compact ? 2 : 4, 0xF2B04C, 230);
+        lv_draw_rect_dsc_t dot;
+        lv_draw_rect_dsc_init(&dot);
+        dot.radius = LV_RADIUS_CIRCLE;
+        dot.bg_color = lv_color_hex(0x2A1A08);
+        dot.border_color = lv_color_hex(0xF2B04C);
+        dot.border_width = 2;
+        lv_area_t c = {hx - r, hy - r, hx + r, hy + r};
+        lv_draw_rect(layer, &dot, &c);
+        char n[8];
+        snprintf(n, sizeof(n), "%u", (unsigned)(i + 1));
+        lv_draw_label_dsc_t l;
+        lv_draw_label_dsc_init(&l);
+        l.font = s->compact ? meshcore_typography_micro() : meshcore_typography_mono();
+        l.color = lv_color_hex(0xFFE2B0);
+        l.align = LV_TEXT_ALIGN_CENTER;
+        l.text = n;
+        l.text_local = 1;
+        int32_t lh = lv_font_get_line_height(l.font);
+        int32_t tw = 0; /* digits only: their widths summed */
+        for (const char *c = n; *c != '\0'; ++c)
+            tw += lv_font_get_glyph_width(l.font, (uint32_t)(unsigned char)*c, 0);
+        l.align = LV_TEXT_ALIGN_LEFT;
+        lv_area_t t = {hx - tw / 2, hy - lh / 2, hx - tw / 2 + tw + 2, hy + lh};
+        lv_draw_label(layer, &l, &t);
+        lv_draw_label_dsc_t nm = l; /* the repeater's name, right of its disc */
+        nm.align = LV_TEXT_ALIGN_LEFT;
+        nm.color = lv_color_hex(0xF2D2A0);
+        nm.text = h->name;
+        lv_area_t na = {hx + r + 6, hy - lh / 2, hx + r + 6 + 180, hy + lh};
+        lv_draw_label(layer, &nm, &na);
+        px = hx;
+        py = hy;
+        have_prev = true;
+    }
+    if (shared.path.has_end && meshcore_geo_to_pixel(shared.path.end, s->zoom, &x, &y)) { /* the contact */
+        int32_t ex = a->x1 + (int32_t)lround(x - left), ey = a->y1 + (int32_t)lround(y - top);
+        if (have_prev)
+            line(layer, px, py, ex, ey, s->compact ? 2 : 4, 0xF2B04C, 230);
+        lv_draw_rect_dsc_t dot;
+        lv_draw_rect_dsc_init(&dot);
+        dot.radius = 3;
+        dot.bg_color = lv_color_hex(0xC99AFF);
+        dot.border_color = lv_color_hex(0xF2B04C);
+        dot.border_width = 2;
+        lv_area_t c = {ex - r + 2, ey - r + 2, ex + r - 2, ey + r - 2};
+        lv_draw_rect(layer, &dot, &c);
+        lv_draw_label_dsc_t nm;
+        lv_draw_label_dsc_init(&nm);
+        nm.font = s->compact ? meshcore_typography_micro() : meshcore_typography_mono();
+        nm.color = lv_color_hex(0xE2CCFF);
+        nm.text = shared.path.end_name;
+        nm.text_local = 1;
+        int32_t lh = lv_font_get_line_height(nm.font);
+        lv_area_t na = {ex + r + 6, ey - lh / 2, ex + r + 6 + 180, ey + lh};
+        lv_draw_label(layer, &nm, &na);
+    }
+}
+
 static void draw_map(lv_event_t *e)
 {
     map_t *s = lv_event_get_user_data(e);
@@ -1046,6 +1140,7 @@ static void draw_map(lv_event_t *e)
     if (meshcore_motion_animated()) /* four gradient bands on every redraw: not on the Tab5 */
         fade(s, layer, &a);
     node_marks(s, layer, &a);
+    path_marks(s, layer, &a);
     position_marks(s, layer, &a);
     scale_bar(s, layer, a.x1 + (s->compact ? 14 : 52), a.y2 - (s->compact ? 42 : 50));
     /* Tiles still arriving: the acquisition sequence over everything. */
@@ -1339,10 +1434,65 @@ void meshcore_map_forget_approx(void)
     position_touch();
 }
 
+/* 0.9.41: the view around the path (and the Tab5), once per path shown. */
+static void path_fit(map_t *s)
+{
+    if (s->path_clear != NULL)
+        lv_obj_set_hidden(s->path_clear, !shared.has_path);
+    if (s->path_label != NULL) {
+        lv_obj_set_hidden(s->path_label, !shared.has_path);
+        if (shared.has_path && strcmp(lv_label_get_text(s->path_label), shared.path_title) != 0)
+            lv_label_set_text(s->path_label, shared.path_title);
+    }
+    if (!shared.has_path || s->path_seen == shared.path_serial)
+        return;
+    s->path_seen = shared.path_serial;
+    meshcore_geo_point_t pts[MESHCORE_PATH_MAX + 1];
+    size_t n = 0;
+    bool ok = false;
+    position_of_tab5(&pts[0], &ok);
+    if (ok)
+        ++n;
+    for (size_t i = 0; i < shared.path.count; ++i)
+        if (shared.path.hops[i].placed)
+            pts[n++] = shared.path.hops[i].point;
+    meshcore_geo_point_t all[MESHCORE_PATH_MAX + 2];
+    memcpy(all, pts, n * sizeof(pts[0]));
+    if (shared.path.has_end)
+        all[n++] = shared.path.end;
+    if (n == 0)
+        return;
+    /* The free area: left of the controls, under the title. */
+    double w = lv_obj_get_width(s->map) - (s->compact ? 120 : 320), h = lv_obj_get_height(s->map) * 0.45;
+    for (unsigned int z = 16; z >= 3; --z) {
+        double x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18, x, y;
+        for (size_t i = 0; i < n; ++i)
+            if (meshcore_geo_to_pixel(all[i], z, &x, &y)) {
+                x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1;
+                y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+            }
+        if ((x1 - x0 <= w && y1 - y0 <= h) || z == 3) {
+            glide_stop(s);
+            s->zoom = z;
+            s->cx = (x0 + x1) / 2.0;
+            s->cy = (y0 + y1) / 2.0;
+            refresh(s);
+            break;
+        }
+    }
+}
+
+static void path_clear_clicked(lv_event_t *e)
+{
+    (void)e;
+    meshcore_map_clear_path();
+}
+
 static void poll_timer(lv_timer_t *timer)
 {
     map_t *s = lv_timer_get_user_data(timer);
     uint32_t now = lv_tick_get();
+    path_fit(s);
     if (s->tap_pending && lv_tick_diff(now, s->tap_time) > DOUBLE_TAP_MS) {
         s->tap_pending = false;
         apply_tap(s, s->tap_point);
@@ -2101,6 +2251,19 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
     s->zoom_in = control(s, LV_SYMBOL_PLUS, zoom_in_clicked);
     s->zoom_out = s->zoom_in ? control(s, LV_SYMBOL_MINUS, zoom_out_clicked) : NULL;
     s->recentre = s->zoom_out ? control(s, LV_SYMBOL_GPS, recentre_clicked) : NULL;
+    s->path_clear = s->recentre ? control(s, LV_SYMBOL_CLOSE, path_clear_clicked) : NULL; /* 0.9.41 */
+    s->path_label = s->path_clear ? lv_label_create(s->map) : NULL;
+    if (s->path_label == NULL)
+        goto fail;
+    lv_obj_set_hidden(s->path_clear, true);
+    lv_obj_set_hidden(s->path_label, true);
+    lv_obj_set_style_text_font(s->path_label, s->compact ? meshcore_typography_micro() : meshcore_typography_mono(), 0);
+    lv_obj_set_style_text_color(s->path_label, lv_color_hex(0xF2B04C), 0);
+    lv_obj_set_style_bg_color(s->path_label, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(s->path_label, 225, 0);
+    lv_obj_set_style_pad_all(s->path_label, s->compact ? 3 : 6, 0);
+    lv_obj_set_style_radius(s->path_label, 6, 0);
+
     const lv_font_t *small = s->compact ? meshcore_typography_micro() : meshcore_typography_mono();
     s->status = s->recentre ? lv_label_create(s->map) : NULL;
     s->note = s->status ? lv_label_create(s->map) : NULL;
@@ -2113,6 +2276,9 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
      * line; status and attribution on the bottom edge. */
     int32_t gap = s->compact ? 6 : 10, side = s->compact ? 34 : 48;
     lv_obj_align(s->zoom_in, LV_ALIGN_RIGHT_MID, s->compact ? -12 : -52, -(side + gap));
+    /* 0.9.41: the path's cross under the recentre; its title above the scale. */
+    lv_obj_align(s->path_clear, LV_ALIGN_RIGHT_MID, s->compact ? -12 : -52, 2 * (side + gap) + 2 * gap);
+    lv_obj_align(s->path_label, LV_ALIGN_BOTTOM_LEFT, s->compact ? 12 : 48, s->compact ? -66 : -140);
     lv_obj_align(s->zoom_out, LV_ALIGN_RIGHT_MID, s->compact ? -12 : -52, 0);
     lv_obj_align(s->recentre, LV_ALIGN_RIGHT_MID, s->compact ? -12 : -52, side + gap);
     lv_obj_set_style_text_font(s->status, small, 0);
@@ -2129,7 +2295,8 @@ lv_obj_t *meshcore_map_create(lv_obj_t *workspace)
         /* Under 1200 px (smaller screens, 0.9.0) the status line is as wide
          * as the map: the note goes over it, on the right. */
         lv_display_t *d = lv_obj_get_display(s->map);
-        bool narrow = d != NULL && lv_display_get_horizontal_resolution(d) < 1200;
+        bool narrow = (d != NULL && lv_display_get_horizontal_resolution(d) < 1200) ||
+                      meshcore_typography_large(); /* 0.9.26: the large text, as wide */
         lv_obj_set_width(s->note, lv_pct(narrow ? 60 : 46));
         lv_obj_set_style_text_align(s->note, LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_align(s->note, LV_ALIGN_BOTTOM_RIGHT, -52, narrow ? -36 : -14);
@@ -2584,4 +2751,47 @@ void meshcore_map_set_position(meshcore_geo_point_t position, bool from_gps)
         last = position;
         has_last = true;
     }
+}
+
+/* ---- 0.9.41: a message's path ------------------------------------------- */
+
+static void position_of_tab5(meshcore_geo_point_t *p, bool *ok)
+{
+    meshcore_map_position_t pos;
+    current_position(&pos);
+    *ok = pos.source != MESHCORE_MAP_POSITION_NONE && pos.source != MESHCORE_MAP_POSITION_APPROX;
+    *p = pos.point;
+}
+
+void meshcore_map_show_path(const meshcore_path_t *path, const char *title)
+{
+    if (path == NULL)
+        return;
+    shared.path = *path;
+    shared.has_path = true;
+    ++shared.path_serial;
+    snprintf(shared.path_title, sizeof(shared.path_title), "%s", title != NULL ? title : "");
+    if (shared.live != NULL) {
+        path_fit(shared.live);
+        lv_obj_invalidate(shared.live->map);
+    }
+    if (shared.path_hook != NULL)
+        shared.path_hook(shared.path_user);
+}
+
+void meshcore_map_clear_path(void)
+{
+    shared.has_path = false;
+    if (shared.live != NULL) {
+        path_fit(shared.live);
+        lv_obj_invalidate(shared.live->map);
+    }
+}
+
+const meshcore_path_t *meshcore_map_path(void) { return shared.has_path ? &shared.path : NULL; }
+
+void meshcore_map_set_path_hook(void (*shown)(void *user), void *user)
+{
+    shared.path_hook = shown;
+    shared.path_user = user;
 }

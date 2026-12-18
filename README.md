@@ -6,53 +6,96 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.9.25%20beta-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-0.9.43%20stable-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
+  <img alt="Radio" src="https://img.shields.io/badge/radio-USB%20%C2%B7%20Bluetooth%20%C2%B7%20C6L-7e22ce?style=for-the-badge">
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-e0457b?style=for-the-badge"></a>
 </p>
 
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
-**CORE5 turns an M5Stack Tab5 into an off-grid messenger.** Plug an M5Stack
-Unit C6L LoRa radio into it, and you can talk to the whole MeshCore mesh from
-a 5-inch touch screen: no phone, no Internet, no app.
-
-- 💬 **Talk**: channels, direct messages with delivery ticks, rooms.
-- 🗺️ **See**: the nodes around you on a map and a radar, a trace-route hop by hop.
-- 🔋 **Live with it**: history kept, Wi-Fi, GPS, PIN code, in English, French or Spanish.
-
-> [!IMPORTANT]
-> **Unit C6L only, for now.** CORE5 talks to the radio over the Tab5's Grove
-> port: other MeshCore radios (Bluetooth or USB companions) are not supported
-> yet.
+**CORE5 turns an M5Stack Tab5 into an off-grid messenger.** Pair it with
+**any MeshCore companion**, and you talk to the whole mesh from a 5-inch touch
+screen: no phone, no Internet, no app.
 
 <p align="center">
-  <img src="docs/readme/tour-en.gif" alt="CORE5 starting, then Home, Messages, Contacts and Options" width="800">
+  <img src="docs/images/en/tour.webp" alt="CORE5 starting, then Home, the radio, messages, contacts, the map and the Options" width="860">
 </p>
+
+> [!IMPORTANT]
+> **CORE5 is open to every MeshCore companion.** It is no longer tied to the
+> Unit C6L: a RAK, Heltec, LilyGO, Seeed… companion works as it is, plugged in
+> by USB or paired over Bluetooth.
+
+## 📡 Your radio, your way
+
+| 🔌 **USB** | 📶 **Bluetooth** | 🧩 **Unit C6L** |
+|:---|:---|:---|
+| A companion with the **USB firmware**, on the Tab5's **USB-A** port (which powers it). | A companion with the **Bluetooth firmware**: SEARCH, then its **PIN**. The Tab5 reconnects to it by itself afterwards. | M5Stack's LoRa module, on the **Grove** port, in Grove mode. |
+| Checked with the Heltec Mesh Node T096. | Up to four companions paired, one touch to switch between them. | [Its web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) in one click. |
+
+In **AUTOMATIC** (the default), CORE5 takes USB, then the paired Bluetooth
+companion, then the Grove port. It only talks to your radio with the official
+commands of the MeshCore companion protocol: it stays compatible with every
+MeshCore device and app.
+
+## ✨ What CORE5 does
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/en/bluetooth.webp" alt="Pairing a Bluetooth companion with its PIN"><br><b>Bluetooth in one gesture</b>: Home's RADIO chip opens the radio window. Search, touch your companion, type its PIN.</td>
+    <td width="50%"><img src="docs/images/en/route.webp" alt="A contact's route drawn on the map"><br><b>Paths on the map</b>: a contact's route, or the path of a relayed message, repeater by repeater.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/en/setup.webp" alt="The welcome assistant, screen by screen"><br><b>Welcome assistant</b>: language and clock, radio, Wi-Fi, your node, PIN code, then a summary.</td>
+    <td><img src="docs/images/en/trace.webp" alt="A trace-route hop by hop"><br><b>Trace-route</b>: the route there and back to a node, with the signal at each hop.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/en/discover.webp" alt="DISCOVER: the nodes in range answer"><br><b>DISCOVER and ADVERTISE</b>: the nodes in direct range answer, and you announce yourself.</td>
+    <td><img src="docs/images/en/banner.webp" alt="A new message banner sliding down from the top"><br><b>Banners</b>: new message, radio lost or back, new version; one touch takes you there.</td>
+  </tr>
+</table>
+
+- 💬 **Talk**: channels (Public, #hashtag, private ones shared by QR code), direct messages with delivery receipts, rooms.
+- 🗺️ **See**: the map (OpenStreetMap without a key, CARTO and Geoapify with [your free key](DOCUMENTATION.md#get-a-map-key-optional), your own tiles on the microSD), the nodes around you, the GPS.
+- 🔐 **Keep**: encrypted history, PIN code, emergency wipe, no key or password ever in the logs.
+- 🌍 **Live with it**: English, French, Spanish; Wi-Fi; light animations; signed updates over Wi-Fi.
 
 ## ⚡ Get started in 3 steps
 
 | | |
 |:---:|---|
-| **1** | **Prepare the Unit C6L** with its [web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), set it to **Grove** mode, plug it into the Tab5's Grove port. |
-| **2** | **Install CORE5 in one click** with [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux): plug the Tab5 in by USB, open CORE5, touch **Burn**. |
-| **3** | **That's it!** Every update then comes **over Wi-Fi**, from the Tab5 itself: Options › Update › **INSTALL**. Your settings stay. M5Burner is for the first install only: it erases the whole memory. |
+| **1** | **Get your radio ready.** A MeshCore companion: flash it with the [MeshCore flasher](https://flasher.meshcore.io) with the **USB** firmware (and plug it into the Tab5's USB-A port) or the **Bluetooth** one. Or a Unit C6L: its [web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), **Grove** mode, the Tab5's Grove port. |
+| **2** | **Install CORE5 in one click** with [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux): plug the Tab5 in by USB-C, open CORE5, press **Burn**. The welcome assistant opens. |
+| **3** | **Done!** Every update then comes **over Wi-Fi**, from the Tab5: Options › Update and about › **INSTALL**. Your settings stay. M5Burner is only for the first install: it erases the whole memory. |
 
 <p align="center">
   <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-en.svg" alt="Install CORE5 with M5Burner" width="440"></a>
-  <a href="https://github.com/Pierre747/Core5/releases"><img src="docs/readme/button-download-en.svg" alt="Download CORE5" width="440"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img src="docs/readme/button-download-en.svg" alt="Download CORE5" width="440"></a>
 </p>
 
 > [!TIP]
-> Prefer a terminal? The [documentation](DOCUMENTATION.md#install-and-update)
+> Rather use a terminal? The [documentation](DOCUMENTATION.md#install-and-update)
 > gives the commands for Windows, macOS and Linux, with a copy of the factory
 > firmware first. Nothing touches the Tab5's eFuses: you can always go back.
 
-## 📚 Want all the details?
+## 🧰 Hardware tried with CORE5
 
-Every screen, the Options, your data, troubleshooting and building from
-source: it is all in the documentation, in English and French, with a light
-and a dark theme.
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/hardware/unit-c6l.webp" alt="M5Stack Unit C6L" width="200"><br><b>M5Stack Unit C6L</b><br><sub>LoRa radio (SX1262 + ESP32-C6), 868 / 922 MHz, Grove port</sub></td>
+    <td align="center" width="33%"><img src="docs/images/hardware/gps-v2.webp" alt="M5Stack GPS module V2" width="200"><br><b>M5Stack GPS V2</b><br><sub>ATGM336H-6N on the M5-Bus, switches <b>2 and 7</b> ON</sub></td>
+    <td align="center" width="33%"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="200"><br><b>BT-104D GNSS antenna</b><br><sub>Active spiral, GPS, GLONASS, BeiDou, Galileo (SMA), instead of the stock antenna</sub></td>
+  </tr>
+</table>
+
+The details (wiring, switches, settings) are in the [documentation](DOCUMENTATION.md#hardware-tried-with-core5).
+
+## 📚 Want every detail?
+
+Each screen, the Options, your data, troubleshooting and building from source:
+it is all in the documentation, in English and French, with a light and a dark
+theme.
 
 <p align="center">
   <a href="https://pierre747.github.io/Core5/documentation/"><img src="docs/readme/button-docs-en.svg" alt="Read the documentation" width="440"></a>
@@ -68,23 +111,23 @@ browser and keeps only what helps fix the problem.
 | | |
 |:---:|---|
 | **1** | Plug the Tab5 into a computer with a USB-C cable and open the [report page](https://pierre747.github.io/Core5/report/) in **Chrome, Edge or Opera**. |
-| **2** | Touch **CONNECT**, do again what goes wrong on the Tab5, then **STOP**. To add the logs of the microSD: Options › Diagnostics › **WRITE THE LOGS**, then **SEND OVER USB** while it records. |
-| **3** | Read the report, then **DOWNLOAD** it or **OPEN A GITHUB ISSUE** with it. |
+| **2** | Press **CONNECT**, do again on the Tab5 what goes wrong, then **STOP**. To add the microSD logs: Options › Diagnostic › **WRITE THE LOGS**, then **SEND OVER USB** while it records. |
+| **3** | Read the report, then **DOWNLOAD IT** or **OPEN A GITHUB ISSUE** with it. |
 
 <p align="center">
   <a href="https://pierre747.github.io/Core5/report/"><img src="docs/readme/button-report-en.svg" alt="Report a problem" width="440"></a>
 </p>
 
 > [!NOTE]
-> **Private by design.** The report keeps the version, the warnings, the
-> errors and a crash report, nothing else. Network and node names, IP and MAC
-> addresses, keys and passwords are masked, and nothing leaves your browser
-> until you send it yourself. [How it works](DOCUMENTATION.md#report-a-problem).
+> **Private by design.** The report keeps the version, the warnings, the errors
+> and a crash report if there is one, nothing else. Network and node names, IP
+> and MAC addresses, keys and passwords are masked, and nothing leaves your
+> browser until you send it yourself. [How it works](DOCUMENTATION.md#report-a-problem).
 
 ## ❤️ Credits
 
-- 📡 [MeshCore](https://github.com/meshcore-dev/MeshCore), the open LoRa mesh CORE5 speaks to.
+- 📡 [MeshCore](https://github.com/meshcore-dev/MeshCore), the open LoRa mesh CORE5 talks to.
 - 🎨 [LVGL](https://lvgl.io) for the interface, [ESP-IDF](https://github.com/espressif/esp-idf) for the Tab5.
-- 📄 CORE5: [MIT licence](LICENSE); fonts and other components keep their own ([details](THIRD_PARTY_NOTICES.md)).
+- 📄 CORE5: [MIT license](LICENSE); the fonts and other components keep theirs ([details](THIRD_PARTY_NOTICES.md)).
 
-<sub>Independent community project, not affiliated with MeshCore, M5Stack or Espressif.</sub>
+<sub>The interface pictures are drawn by CORE5's own code, with an invented mesh. Independent community project, not affiliated with MeshCore, M5Stack or Espressif.</sub>

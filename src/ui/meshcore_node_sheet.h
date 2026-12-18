@@ -40,6 +40,7 @@ typedef struct {
     bool adding;      /* that request awaits the radio */
     char status[160]; /* the line under the facts, error or not */
     lv_obj_t *trace;  /* TRACE-ROUTE, for tests */
+    lv_obj_t *on_map; /* 0.9.41: the route on the map, NULL when hidden */
     bool tracing;     /* trace-route sent, answer awaited */
     char route[512];  /* last trace of this node, "" before one */
 } meshcore_node_sheet_snapshot_t;

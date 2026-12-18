@@ -509,7 +509,10 @@ static void test_mesh_options(lv_obj_t *nav, lv_obj_t *settings)
     run(200);
     uint8_t mode = 9;
     CHECK(meshcore_model_path_hash_mode(&model, &mode) && mode == 1 && lv_obj_has_state(o->path[1], LV_STATE_CHECKED));
-    /* Radio survey: read while the page is shown. */
+    /* Radio survey: read while the page is shown (0.9.26: below the radio
+     * module section, so scrolled to). */
+    lv_obj_update_layout(nav);
+    lv_obj_scroll_to_view_recursive(o->survey, LV_ANIM_OFF);
     lv_obj_update_layout(nav);
     run(1200);
     CHECK(meshcore_model_radio_stats(&model) != NULL);

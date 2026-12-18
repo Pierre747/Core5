@@ -1,4 +1,5 @@
 #define _GNU_SOURCE /* memmem */
+#include "ui/meshcore_typography.h"
 /* Options, the screens of phase 1a: Affichage et verrouillage (theme, night
  * filter, backlight veil and hook, keyboard letters, 12/24 h, time zone,
  * manual time, sleep and lock), Système (MeshCore radio editor, auto-add,
@@ -6,6 +7,7 @@
  * and Mise à jour (simulated check). At 1280×720 and 320×480. */
 #include "ui_test_helpers.h"
 #include "app/meshcore_radio_presets.h"
+#include "app/meshcore_radio_link.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
@@ -25,12 +27,19 @@
 #include "ui/meshcore_keyboard.h"
 #include "ui/meshcore_mesh_settings.h"
 #include "ui/meshcore_navigation.h"
+#include "ui/meshcore_chrome.h"
 #include "ui/meshcore_notify.h"
 #include "ui/meshcore_overlay.h"
 #include "ui/meshcore_settings.h"
 #include "ui/meshcore_statusbar.h"
 #include "ui/meshcore_wipe_sheet.h"
 #include "ui/meshcore_setup.h"
+#include "ui/meshcore_motion.h"
+#include "ui/meshcore_connectivity.h"
+#include "app/meshcore_wifi.h"
+#include "ui/meshcore_ble_panel.h"
+#include "ui/meshcore_radio_sheet.h"
+#include "app/meshcore_ble_link.h"
 #include "app/meshcore_radio_presets.h"
 #include <time.h>
 #include <math.h>
@@ -54,6 +63,30 @@ static void run(uint32_t elapsed)
         done += step;
         lv_timer_handler();
     }
+}
+/* The screens' clock only: the simulated mesh keeps its timeline, so the
+ * tests after see the same adverts at the same moments (0.9.33). */
+static void run_quiet(uint32_t elapsed)
+{
+    for (uint32_t done = 0; done < elapsed;) {
+        uint32_t step = elapsed - done < 50U ? elapsed - done : 50U;
+        now += step;
+        done += step;
+        lv_timer_handler();
+    }
+}
+
+/* 0.9.33: the battery as the Tab5 reports it, through the model (the
+ * navigation passes it on every second) and at once. */
+static void set_power(bool known, uint8_t level, bool charging, bool cable)
+{
+    meshcore_device_status_t d = *meshcore_model_device(&model);
+    d.has_battery = known;
+    d.battery_percent = level;
+    d.charging = charging;
+    d.external_power = cable;
+    CHECK(meshcore_model_set_device(&model, &d));
+    meshcore_device_battery(known, level, charging, cable);
 }
 
 static void click(lv_obj_t *obj)
@@ -539,7 +572,8 @@ static void test_language(lv_obj_t *holder)
     char path[400];
     snprintf(path, sizeof(path), "%s/core5/lang/fr.lang", card);
     if (!meshcore_storage_is_file(path)) { /* first screen size: the pack is not there yet */
-        CHECK(lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]));
+        /* 0.9.26: built in, so chosen even before; UPDATE puts it on the card. */
+        CHECK(!lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]));
         /* A file that is not the language asked for never reaches the card. */
         click(d.language_get[es]);
         wait_language(holder, &d, "refus");
@@ -551,11 +585,12 @@ static void test_language(lv_obj_t *holder)
         CHECK(meshcore_storage_is_file(path));
     }
     CHECK(meshcore_device_settings_snapshot(holder, &d));
-    /* 0.9.16: a pack on the card offers UPDATE, one to fetch GET. */
+    /* 0.9.16: a pack on the card offers UPDATE; 0.9.26: a built-in one too,
+     * and it can be chosen without the card's pack. */
     CHECK(!lv_obj_is_hidden(d.language[fr]) && !lv_obj_is_hidden(d.language_get[fr]) &&
           find_text(d.language_get[fr], "METTRE À JOUR Français"));
-    CHECK(!lv_obj_is_hidden(d.language_get[es]) && lv_obj_is_hidden(d.language[es]) &&
-          find_text(d.language_get[es], "OBTENIR Español"));
+    CHECK(!lv_obj_is_hidden(d.language_get[es]) && !lv_obj_is_hidden(d.language[es]) &&
+          find_text(d.language_get[es], "METTRE À JOUR Español"));
     click(d.language[fr]);
     CHECK(strcmp(p->language, "fr") == 0 && lv_obj_has_state(d.language[fr], LV_STATE_CHECKED));
     /* The French of the tests is already in use: nothing to restart. */
@@ -590,6 +625,18 @@ static void test_display(bool compact)
     CHECK(lv_obj_has_state(d.theme[1], LV_STATE_CHECKED) && !lv_obj_has_state(d.theme[0], LV_STATE_CHECKED));
     click(d.theme[0]);
     CHECK(p->theme == MESHCORE_THEME_VIOLET && meshcore_device_snapshot(&dev) && !dev.night);
+
+    /* 0.9.26, text size: NORMAL by default; LARGE waits for a restart (the
+     * simulator cannot restart: no RESTART button, the note says when). */
+    CHECK(lv_obj_has_state(d.text_size[0], LV_STATE_CHECKED) && !lv_obj_has_state(d.text_size[1], LV_STATE_CHECKED));
+    CHECK(!p->text_large && lv_obj_is_hidden(d.text_restart) && strstr(d.text_note, "Grand") != NULL);
+    click(d.text_size[1]);
+    CHECK(p->text_large && meshcore_device_settings_snapshot(holder, &d));
+    CHECK(lv_obj_has_state(d.text_size[1], LV_STATE_CHECKED) && !lv_obj_has_state(d.text_size[0], LV_STATE_CHECKED));
+    CHECK(strstr(d.text_note, "prochain démarrage") != NULL && lv_obj_is_hidden(d.text_restart));
+    CHECK(!meshcore_typography_large()); /* the fonts in use stay */
+    click(d.text_size[0]);
+    CHECK(!p->text_large && meshcore_device_settings_snapshot(holder, &d) && strstr(d.text_note, "Grand") != NULL);
 
     /* Backlight: without hardware, a black veil (none at 100 %). */
     slide(d.backlight, 10);
@@ -755,6 +802,13 @@ static void test_display(bool compact)
     CHECK(!p->screensaver && !shown(d.off_more));
     flip(d.saver);
     CHECK(p->screensaver && shown(d.off_more));
+    /* 0.9.42: the light animations, on by default; switched off, then on. */
+    CHECK(d.animations != NULL && shown(d.animations) && lv_obj_has_state(d.animations, LV_STATE_CHECKED));
+    CHECK(p->animations && meshcore_motion_light());
+    flip(d.animations);
+    CHECK(!p->animations && !meshcore_motion_light());
+    flip(d.animations);
+    CHECK(p->animations && meshcore_motion_light());
 
     /* Saved on the card, read back. */
     char path[256];
@@ -776,6 +830,296 @@ static void test_mesh(void)
     meshcore_mesh_settings_snapshot_t m;
     meshcore_settings_update(settings);
     CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.radio, " MHz • ") != NULL && !m.editor_open);
+    /* 0.9.26: the radio module's port. The simulator has none: it says what
+     * the Tab5 takes. AUTOMATIC by default, kept in the preferences. */
+    CHECK(m.link[0] != NULL && find_text(m.link[0], "AUTOMATIQUE") != NULL && lv_obj_has_state(m.link[0], LV_STATE_CHECKED));
+    CHECK(strstr(m.link_status, "un compagnon MeshCore sur le port USB-A (firmware USB) ou en Bluetooth") != NULL);
+    click(m.link[2]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_USB);
+    CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && lv_obj_has_state(m.link[2], LV_STATE_CHECKED) &&
+          !lv_obj_has_state(m.link[0], LV_STATE_CHECKED));
+    {
+        meshcore_radio_link_status_t st = {.available = true, .port = MESHCORE_RADIO_PORT_NONE};
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.link_status, "USB seulement : branche") != NULL);
+        st.port = MESHCORE_RADIO_PORT_USB;
+        st.usb_present = true;
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.link_status, "Appareil USB trouvé") != NULL);
+        st.ready = true;
+        snprintf(st.device, sizeof(st.device), "Heltec T096");
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strcmp(m.link_status, "Connecté par USB : Heltec T096.") == 0);
+        st.grove_also = true; /* 0.9.28: the C6L left on the Grove port */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strstr(m.link_status, "Deux radios branchées : Heltec T096, par USB, est utilisée") == m.link_status);
+        st.grove_also = false;
+        /* 0.9.31: a board that cannot work, said in the Options. */
+        st.usb_problem = MESHCORE_USB_NO_COMPANION;
+        snprintf(st.usb_ids, sizeof(st.usb_ids), "303a:1001");
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "La carte du port USB-A (303a:1001) ne répond pas en compagnon MeshCore : flashe-la "
+                                    "avec le firmware compagnon USB (ni Bluetooth, ni répéteur), par exemple sur "
+                                    "flasher.meshcore.io.") == 0);
+        st.port = MESHCORE_RADIO_PORT_GROVE; /* AUTOMATIC: the Grove port meanwhile */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strstr(m.link_status, "par exemple sur flasher.meshcore.io. En attendant, la radio du port Grove est "
+                                    "utilisée.") != NULL);
+        st.ready = false; /* 0.9.35: no radio on the Grove port (no Unit C6L): nothing said about it */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strstr(m.link_status, "Grove") == NULL);
+        st.usb_problem = MESHCORE_USB_FINE; /* AUTOMATIC, nothing anywhere: what to plug in, USB first */
+        st.usb_present = false;
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "Pas encore de radio MeshCore : branche un compagnon MeshCore avec son firmware USB "
+                                    "sur le port USB-A, associe-en un en Bluetooth, ou branche un Unit C6L sur le port "
+                                    "Grove.") == 0);
+        st.mode = MESHCORE_RADIO_LINK_GROVE; /* Grove only: the Unit C6L */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "Port Grove : pas encore de réponse. Branche-y un Unit C6L, avec son firmware "
+                                    "MeshCore.") == 0);
+        st.mode = MESHCORE_RADIO_LINK_AUTO;
+        st.ready = true;
+        st.port = MESHCORE_RADIO_PORT_USB;
+        st.usb_problem = MESHCORE_USB_FINE;
+        st.usb_ids[0] = '\0';
+        st.port = MESHCORE_RADIO_PORT_GROVE;
+        snprintf(st.device, sizeof(st.device), "M5Stack Unit C6L");
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && strcmp(m.link_status, "Connecté sur le port Grove : M5Stack Unit C6L.") == 0);
+        st.battery_mv = 3920; /* 0.9.40: the radio's battery after the line */
+        meshcore_radio_link_publish(&st);
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) &&
+              strcmp(m.link_status, "Connecté sur le port Grove : M5Stack Unit C6L. Batterie de la radio : 3,92 V (environ 63 %).") == 0);
+        meshcore_radio_link_publish(NULL);
+    }
+    click(m.link[0]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);
+    /* 0.9.36: Bluetooth companions. The panel shows in BLUETOOTH (and in
+     * automatic once one is paired); SEARCH, a companion found, its PIN,
+     * then CONNECT goes to the firmware; FORGET. */
+    {
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && m.link[3] != NULL && find_text(m.link[3], "BLUETOOTH") != NULL);
+        CHECK(!shown(m.ble));
+        click(m.link[3]);
+        CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && shown(m.ble));
+        meshcore_ble_panel_snapshot_t b;
+        /* 0.9.37: nothing paired: the search is asked with the mode, and
+         * waits for Bluetooth while it starts (the simulator has none). */
+        meshcore_ble_request_t rq;
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.waiting && lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
+              strstr(b.line, "la recherche commence dès") != NULL);
+        meshcore_ble_status_t bs = {.starting = true};
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.waiting); /* still starting */
+        bs = (meshcore_ble_status_t){.fail = MESHCORE_BLE_FAIL_NO_STACK}; /* the ESP32-C6 never answers */
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.waiting && !lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
+              strstr(b.line, "ne répond pas") != NULL);
+        bs = (meshcore_ble_status_t){.available = true, .state = MESHCORE_BLE_IDLE};
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !lv_obj_has_state(b.search, LV_STATE_DISABLED) &&
+              !shown(b.forget) && b.found[0] == NULL && b.others[0] == NULL);
+        click(b.search);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN && meshcore_ble_panel_snapshot(m.ble, &b) &&
+              !b.waiting); /* ready: no waiting */
+        /* A search that found nothing, then one with only other devices. */
+        bs.searches = 1;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "Aucun compagnon trouvé") != NULL &&
+              strstr(b.line, "téléphone") != NULL);
+        bs.others_count = 1;
+        snprintf(bs.others[0].name, sizeof(bs.others[0].name), "Pierrot C6L");
+        snprintf(bs.others[0].address, sizeof(bs.others[0].address), "01:02:03:04:05:06");
+        bs.others[0].rssi = -50;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.others[0] != NULL && b.others[1] == NULL && shown(b.others[0]) &&
+              find_text(b.others[0], "Pierrot C6L  -50 dBm") != NULL && strstr(b.line, "autres appareils") != NULL);
+        click(b.others[0]); /* an other device: its PIN too, the firmware checks the service */
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown && strstr(b.line, "Pierrot C6L") != NULL &&
+              !shown(b.others[0]));
+        for (const char *d = "123456"; *d != '\0'; ++d)
+            click(meshcore_pinpad_key(b.pad, *d));
+        click(meshcore_pinpad_key(b.pad, '>'));
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_CONNECT &&
+              strcmp(rq.device.address, "01:02:03:04:05:06") == 0);
+        /* 0.9.38: CANCEL during the connection or the pairing stops it. */
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.connecting && shown(b.cancel));
+        bs.state = MESHCORE_BLE_PAIRING;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.connecting && shown(b.cancel));
+        click(b.cancel);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_CANCEL);
+        bs.state = MESHCORE_BLE_IDLE;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.connecting && !shown(b.cancel) &&
+              strstr(b.line, "Appairage annulé") != NULL);
+        bs.others_count = 0;
+        bs.state = MESHCORE_BLE_SCANNING;
+        bs.found_count = 2;
+        snprintf(bs.found[0].name, sizeof(bs.found[0].name), "MeshCore-a1b2");
+        snprintf(bs.found[0].address, sizeof(bs.found[0].address), "11:22:33:44:55:66");
+        bs.found[0].type = 1;
+        bs.found[0].rssi = -61;
+        snprintf(bs.found[1].name, sizeof(bs.found[1].name), "MeshCore-T1000");
+        snprintf(bs.found[1].address, sizeof(bs.found[1].address), "AA:BB:CC:DD:EE:FF");
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.found[0] != NULL && b.found[1] != NULL && b.found[2] == NULL &&
+              find_text(b.found[0], "MeshCore-a1b2  -61 dBm") != NULL && lv_obj_has_state(b.found[0], LV_STATE_DISABLED));
+        bs.state = MESHCORE_BLE_IDLE; /* search over: the list stays */
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.found[0] != NULL && !lv_obj_has_state(b.found[0], LV_STATE_DISABLED));
+        click(b.found[0]);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown && shown(b.pad) && strstr(b.line, "MeshCore-a1b2") != NULL &&
+              strstr(b.line, "123456") != NULL);
+        /* 0.9.38: six rings for a Bluetooth PIN; four digits are refused. */
+        CHECK(meshcore_pinpad_rings(b.pad) == 6);
+        for (const char *d = "1234"; *d != '\0'; ++d)
+            click(meshcore_pinpad_key(b.pad, *d));
+        click(meshcore_pinpad_key(b.pad, '>'));
+        CHECK(!meshcore_ble_take_request(&rq) && strcmp(meshcore_pinpad_message(b.pad), "6 chiffres") == 0 &&
+              meshcore_pinpad_length(b.pad) == 4 && meshcore_pinpad_rings(b.pad) == 6);
+        /* 0.9.38: CANCEL closes the keypad (nothing sent: no connection yet). */
+        CHECK(shown(b.cancel));
+        click(b.cancel);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.pin_shown && !shown(b.pad) && !shown(b.cancel) &&
+              !meshcore_ble_take_request(&rq) && strstr(b.line, "Appairage annulé") != NULL);
+        /* Another mode chosen while the PIN is asked: cancelled by itself. */
+        click(b.found[0]);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown);
+        click(m.link[0]);
+        run_quiet(600);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.pin_shown && !shown(m.ble));
+        click(m.link[3]);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_SCAN); /* the search with the mode */
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.found[0] != NULL);
+        click(b.found[0]);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.pin_shown && meshcore_pinpad_length(b.pad) == 0);
+        for (const char *d = "123456"; *d != '\0'; ++d)
+            click(meshcore_pinpad_key(b.pad, *d));
+        click(meshcore_pinpad_key(b.pad, '>'));
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_CONNECT && rq.pin == 123456 &&
+              strcmp(rq.device.address, "11:22:33:44:55:66") == 0 && rq.device.type == 1);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && !b.pin_shown && !shown(b.pad));
+        /* Paired by the firmware: kept in the settings, shown, then forgotten. */
+        meshcore_prefs_t pp = *meshcore_device_prefs();
+        snprintf(pp.ble_address, sizeof(pp.ble_address), "11:22:33:44:55:66");
+        snprintf(pp.ble_name, sizeof(pp.ble_name), "MeshCore-a1b2");
+        pp.ble_type = 1;
+        meshcore_device_set_prefs(&pp);
+        bs.state = MESHCORE_BLE_READY;
+        snprintf(bs.peer_name, sizeof(bs.peer_name), "MeshCore-a1b2");
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "MeshCore-a1b2") == b.line &&
+              strstr(b.line, "connecté") != NULL && shown(b.forget));
+        bs.has_peer_rssi = true; /* 0.9.41: the signal */
+        bs.peer_rssi = -95;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "-95 dBm") != NULL && strstr(b.line, "rapproche") != NULL);
+        bs.peer_rssi = -52;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && strstr(b.line, "-52 dBm") != NULL && strstr(b.line, "rapproche") == NULL);
+        bs.has_peer_rssi = false;
+        click(m.link[0]); /* automatic with a companion paired: the panel stays */
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && shown(m.ble));
+        /* 0.9.40: another companion paired before: one touch uses it. */
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.known[0] == NULL);
+        pp = *meshcore_device_prefs();
+        snprintf(pp.ble_others[0].address, sizeof(pp.ble_others[0].address), "AA:BB:CC:DD:EE:01");
+        snprintf(pp.ble_others[0].name, sizeof(pp.ble_others[0].name), "MeshCore-TDeck");
+        meshcore_device_set_prefs(&pp);
+        bs.state = MESHCORE_BLE_IDLE;
+        meshcore_ble_publish(&bs);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.known[0] != NULL && b.known[1] == NULL && shown(b.known[0]) &&
+              find_text(b.known[0], "MeshCore-TDeck") != NULL);
+        click(b.known[0]);
+        CHECK(strcmp(meshcore_device_prefs()->ble_address, "AA:BB:CC:DD:EE:01") == 0 &&
+              strcmp(meshcore_device_prefs()->ble_others[0].address, "11:22:33:44:55:66") == 0);
+        meshcore_ble_panel_update(m.ble);
+        CHECK(meshcore_ble_panel_snapshot(m.ble, &b) && b.known[0] != NULL && find_text(b.known[0], "MeshCore-a1b2") != NULL);
+        /* FORGET: that one's keys go (named in the request), the other comes back. */
+        click(b.forget);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_FORGET &&
+              strcmp(rq.device.address, "AA:BB:CC:DD:EE:01") == 0 &&
+              strcmp(meshcore_device_prefs()->ble_address, "11:22:33:44:55:66") == 0);
+        click(b.forget);
+        CHECK(meshcore_ble_take_request(&rq) && rq.ask == MESHCORE_BLE_ASK_FORGET &&
+              meshcore_device_prefs()->ble_address[0] == '\0');
+        meshcore_ble_publish(NULL);
+        /* 0.9.40: the radio in one touch (the RADIO chip of the home page). */
+        {
+            char chip[48];
+            bool ready = true;
+            meshcore_radio_sheet_chip_text(NULL, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO") == 0 && !ready);
+            meshcore_radio_link_status_t ls = {.available = true, .mode = MESHCORE_RADIO_LINK_BLUETOOTH,
+                                               .port = MESHCORE_RADIO_PORT_BLE, .ready = true};
+            meshcore_radio_sheet_chip_text(&ls, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO · BLUETOOTH") == 0 && ready);
+            ls.mode = MESHCORE_RADIO_LINK_AUTO;
+            ls.port = MESHCORE_RADIO_PORT_USB;
+            meshcore_radio_sheet_chip_text(&ls, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO · AUTO · USB") == 0);
+            ls.ready = false;
+            meshcore_radio_sheet_chip_text(&ls, chip, sizeof(chip), &ready);
+            CHECK(strcmp(chip, "RADIO · AUTO") == 0 && !ready);
+            CHECK(meshcore_radio_sheet_current() == NULL && meshcore_radio_sheet_open(false) != NULL);
+            CHECK(meshcore_radio_sheet_open(false) == NULL); /* one at a time */
+            meshcore_radio_sheet_snapshot_t rs;
+            meshcore_ble_request_t sr;
+            while (meshcore_ble_take_request(&sr)) {
+            }
+            CHECK(meshcore_radio_sheet_snapshot(&rs) && !shown(rs.ble) && rs.line[0] != '\0' &&
+                  lv_obj_has_state(rs.modes[meshcore_device_prefs()->radio_link], LV_STATE_CHECKED));
+            click(rs.modes[MESHCORE_RADIO_LINK_BLUETOOTH]);
+            CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH &&
+                  meshcore_radio_sheet_snapshot(&rs) && shown(rs.ble) &&
+                  lv_obj_has_state(rs.modes[MESHCORE_RADIO_LINK_BLUETOOTH], LV_STATE_CHECKED));
+            CHECK(meshcore_ble_take_request(&sr) && sr.ask == MESHCORE_BLE_ASK_SCAN); /* nothing paired: the search */
+            click(rs.modes[MESHCORE_RADIO_LINK_AUTO]);
+            CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO && meshcore_radio_sheet_snapshot(&rs) &&
+                  !shown(rs.ble));
+            click(rs.close);
+            run_quiet(100);
+            CHECK(meshcore_radio_sheet_current() == NULL);
+        }
+        meshcore_settings_update(settings);
+        CHECK(meshcore_mesh_settings_snapshot(mesh, &m) && !shown(m.ble));
+        CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO);
+    }
     const meshcore_radio_config_t *r = meshcore_model_radio(&model);
     CHECK(r != NULL);
     meshcore_radio_config_t was = *r;
@@ -1031,6 +1375,14 @@ static void test_tools(void)
     CHECK(file_has(path, "# CORE5 log " MESHCORE_CORE5_VERSION) && file_has(path, "key=") && !file_has(path, SECRET));
     /* 0.9.22: ENVOYER PAR USB sends them on the serial link, in a thread. */
     CHECK(t.logs_usb != NULL && find_text(t.logs_usb, "ENVOYER PAR USB") != NULL);
+    /* 0.9.26: the report page as a QR code, its address and the way to go. */
+    CHECK(t.report_qr != NULL && lv_obj_check_type(t.report_qr, &lv_qrcode_class) && !lv_obj_is_hidden(t.report_qr));
+    CHECK(lv_obj_get_width(t.report_qr) >= 96);
+    lv_obj_t *report = lv_obj_get_parent(t.report_qr);
+    CHECK(find_text(report, "Signaler un problème") != NULL && find_text(report, MESHCORE_CORE5_REPORT_URL) != NULL);
+    lv_obj_t *how = lv_obj_get_child(lv_obj_get_child(report, 1), 1);
+    CHECK(how != NULL && lv_obj_check_type(how, &lv_label_class) && strstr(lv_label_get_text(how), "Chrome, Edge ou Opera") != NULL);
+    CHECK(strstr(lv_label_get_text(how), "CONNECTER") != NULL);
     CHECK(t.logs_erase != NULL && lv_obj_is_hidden(lv_obj_get_parent(t.logs_erase))); /* nothing sent yet */
     click(t.logs_usb);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && strstr(t.logs_status, "core5_log.py --sd") != NULL &&
@@ -1224,6 +1576,8 @@ static bool fake_install_start(const char *url, uint32_t size)
     install_size = size;
     return true;
 }
+static int fake_stops; /* 0.9.33 */
+static void fake_install_stop(void) { ++fake_stops; }
 static void fake_install_progress(meshcore_install_progress_t *out) { *out = fake_progress; }
 static void fake_restart(void) { ++restarts; }
 
@@ -1333,8 +1687,10 @@ static void test_update(void)
     memset(&fake_progress, 0, sizeof(fake_progress)); /* this part runs at each screen size */
     restarts = 0;
     install_url[0] = '\0';
-    meshcore_install_hooks_t hooks = {fake_install_start, fake_install_progress};
+    meshcore_install_hooks_t hooks = {fake_install_start, fake_install_progress, fake_install_stop};
     meshcore_device_set_install_hooks(&hooks);
+    fake_stops = 0;
+    set_power(true, 80, false, false); /* 0.9.33: enough on battery */
     meshcore_device_set_restart_hook(fake_restart);
     release_answer = "[{\"tag_name\":\"v99.0.0\",\"draft\":false,\"prerelease\":false,"
                      "\"published_at\":\"2027-01-05T10:00:00Z\",\"assets\":[{\"name\":\"core5_tab5.bin\",\"size\":4300000,"
@@ -1342,6 +1698,24 @@ static void test_update(void)
     click(u.check);
     wait_check(holder, &u);
     CHECK(strstr(u.update_status, "INSTALLER la télécharge par le Wi-Fi") != NULL);
+    /* 0.9.33: the battery. Not known, then 12 % on battery: INSTALL greyed,
+     * the reason said; the cable or enough battery: back. */
+    set_power(false, 0, false, false);
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && shown(u.install) && lv_obj_has_state(u.install, LV_STATE_DISABLED) &&
+          strstr(u.install_status, "Niveau de batterie pas encore connu") == u.install_status);
+    set_power(true, 19, false, false);
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && lv_obj_has_state(u.install, LV_STATE_DISABLED) &&
+          strcmp(u.install_status, "Batterie à 19 % : branche le câble USB-C pour installer (20 % au moins sur batterie).") == 0);
+    set_power(true, 19, false, true); /* the cable */
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && !lv_obj_has_state(u.install, LV_STATE_DISABLED) &&
+          u.install_status[0] == '\0');
+    set_power(true, 20, false, false); /* 20 % on battery: enough */
+    run_quiet(300);
+    CHECK(meshcore_device_settings_snapshot(holder, &u) && !lv_obj_has_state(u.install, LV_STATE_DISABLED));
+    set_power(true, 80, false, false);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && shown(u.install) && find_text(u.install, "INSTALLER v99.0.0"));
     click(u.install);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && find_text(u.install, "CONFIRMER") && install_url[0] == '\0');
@@ -1361,6 +1735,14 @@ static void test_update(void)
     run(300);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && lv_bar_get_value(u.install_bar) == 53 &&
           strstr(u.install_status, ": 50 %") != NULL);
+    /* 0.9.33: during the download, 10 % on battery: going on; 9 %: stopped once. */
+    set_power(true, 10, false, false);
+    run_quiet(300);
+    CHECK(fake_stops == 0);
+    set_power(true, 9, false, false);
+    run_quiet(600);
+    CHECK(fake_stops == 1);
+    set_power(true, 80, false, false);
     fake_progress.done = 2400000; /* 55 % */
     run(300);
     CHECK(meshcore_device_settings_snapshot(holder, &u) && strstr(u.install_status, ": 55 %") != NULL);
@@ -1449,13 +1831,32 @@ static void test_update(void)
     meshcore_update_settings_auto_reset();
     flip(u.auto_check);
     CHECK(meshcore_device_prefs()->update_check);
-    meshcore_map_set_network(true);
     meshcore_notify_snapshot_t ns;
-    for (int i = 0; i < 200 && !(meshcore_notify_snapshot(notify, &ns) && ns.visible); ++i) {
+    /* 0.9.29: no check without Internet, however long; then 10 s after it comes. */
+    meshcore_map_set_network(false);
+    run(70000);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update) &&
+          !meshcore_update_settings_available(NULL, 0));
+    meshcore_map_set_network(true);
+    run(MESHCORE_UPDATE_AUTO_AFTER_NET_MS - 1500);
+    for (int i = 0; i < 20; ++i)
+        usleep(5000);
+    run(200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update)); /* not yet */
+    lv_obj_t *options_button = lv_tabview_get_tab_button(nav, MESHCORE_TAB_SETTINGS);
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) == 0 &&
+          !lv_obj_has_state(options_button, MESHCORE_CHROME_BADGE));
+    /* (the simulated radio's channel messages may show meanwhile) */
+    for (int i = 0; i < 200 && !(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update); ++i) {
         usleep(5000);
         run(150);
     }
     CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update && !ns.contact);
+    char found[24];
+    CHECK(meshcore_update_settings_available(found, sizeof(found)) && strcmp(found, "v99.0.0") == 0);
+    run(1200); /* the pastille, on every page: the top bar and Options */
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) != 0 &&
+          lv_obj_has_state(options_button, MESHCORE_CHROME_BADGE));
     CHECK(strcmp(ns.title, "Nouvelle version disponible • CORE5 v99.0.0") == 0);
     wait_check(holder, &u);
     CHECK(strstr(u.update_status, "Nouvelle version disponible : v99.0.0") == u.update_status);
@@ -1464,19 +1865,117 @@ static void test_update(void)
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS &&
           meshcore_settings_opened(settings) == MESHCORE_OPTIONS_ABOUT);
     CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    CHECK(meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE); /* the pastille stays */
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    meshcore_navigation_tap_mode(nav, MESHCORE_STATUSBAR_DND); /* nothing */
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_HOME);
+    meshcore_navigation_tap_mode(nav, MESHCORE_STATUSBAR_UPDATE); /* the top bar icon: À propos */
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS &&
+          meshcore_settings_opened(settings) == MESHCORE_OPTIONS_ABOUT);
     /* Not again before a day; nothing in Ne pas déranger. */
     run(5000);
-    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    /* (a channel message of the simulated radio may show meanwhile: that
+     * was the banner seen once under load before 0.9.29) */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update));
     p = *meshcore_device_prefs();
     p.dnd = true;
     meshcore_device_set_prefs(&p);
-    meshcore_notify_show_update(notify, "v99.0.1", false);
-    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    CHECK(!meshcore_notify_show_update(notify, "v99.0.1", false));
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.update));
     p.dnd = false;
     meshcore_device_set_prefs(&p);
+    /* 0.9.29: the user's choice rules. Automatic check off: no pastille at
+     * once; on again: GitHub asked again within seconds, not tomorrow. */
+    flip(u.auto_check);
+    CHECK(!meshcore_device_prefs()->update_check && !meshcore_update_settings_available(NULL, 0));
+    run(1200);
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) == 0);
+    meshcore_notify_hide(notify);
+    flip(u.auto_check);
+    CHECK(meshcore_device_prefs()->update_check);
+    for (int i = 0; i < 200 && !(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update); ++i) {
+        usleep(5000);
+        run(150);
+    }
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.update && meshcore_update_settings_available(NULL, 0));
+    meshcore_notify_hide(notify);
     flip(u.auto_check);
     CHECK(!meshcore_device_prefs()->update_check);
     meshcore_map_set_network(false);
+    meshcore_update_settings_auto_reset(); /* the pastille goes with the version found */
+    run(1200);
+    CHECK((meshcore_navigation_modes(nav) & MESHCORE_STATUSBAR_UPDATE) == 0 &&
+          !lv_obj_has_state(lv_tabview_get_tab_button(nav, MESHCORE_TAB_SETTINGS), MESHCORE_CHROME_BADGE));
+
+    /* 0.9.28: two radios plugged in (USB in use, the Grove one answers):
+     * the warning, even in Ne pas déranger, over a message; a tap opens
+     * Options > Radio LoRa; once per time. */
+    p = *meshcore_device_prefs();
+    p.dnd = true;
+    meshcore_device_set_prefs(&p);
+    meshcore_radio_link_status_t two = {.available = true, .port = MESHCORE_RADIO_PORT_USB, .usb_present = true,
+                                        .ready = true, .grove_also = true};
+    snprintf(two.device, sizeof(two.device), "Heltec T096");
+    meshcore_radio_link_publish(&two);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio && !ns.update && !ns.contact);
+    CHECK(strcmp(ns.title, "Deux radios branchées") == 0 && strstr(ns.text, "La Heltec T096 du port USB-A") != NULL &&
+          strstr(ns.text, "Débranche-la.") != NULL);
+    meshcore_notify_show_update(notify, "v99.0.2", false); /* does not replace it */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.radio);
+    run(MESHCORE_NOTIFY_SHOW_MS + 500); /* still there after a message banner's time */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS && meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
+    run(1200); /* the same occurrence: not again */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    two.grove_also = false; /* unplugged, then plugged again: again */
+    meshcore_radio_link_publish(&two);
+    run(1200);
+    two.grove_also = true;
+    meshcore_radio_link_publish(&two);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio);
+    run(MESHCORE_NOTIFY_WARN_MS + 500);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible);
+    /* 0.9.31: hardware that cannot work on the USB-A port: once per device,
+     * also in Ne pas déranger; a tap opens Options > Radio LoRa. */
+    meshcore_radio_link_status_t hw = {.available = true, .port = MESHCORE_RADIO_PORT_GROVE, .usb_present = true,
+                                       .usb_problem = MESHCORE_USB_BRIDGE};
+    snprintf(hw.usb_ids, sizeof(hw.usb_ids), "067b:2303"); /* 0.9.35: only the PL2303 is left without a driver */
+    meshcore_radio_link_publish(&hw);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio &&
+          strcmp(ns.title, "Matériel non compatible avec CORE5") == 0 &&
+          strstr(ns.text, "(067b:2303) passe par une puce USB-série Prolific (PL2303)") != NULL);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_SETTINGS && meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
+    run(1200); /* the same device: not again */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !(ns.visible && ns.radio));
+    hw.usb_problem = MESHCORE_USB_FINE; /* unplugged; another board that is no companion */
+    meshcore_radio_link_publish(&hw);
+    run(1200);
+    hw.usb_problem = MESHCORE_USB_NO_COMPANION;
+    snprintf(hw.usb_ids, sizeof(hw.usb_ids), "303a:1001");
+    meshcore_radio_link_publish(&hw);
+    run(1200);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && ns.radio && strstr(ns.text, "303a:1001") != NULL);
+    meshcore_notify_hide(notify);
+    /* 0.9.31: a note from the system (safe start): shown, a tap only closes it. */
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_HOME));
+    meshcore_notify_show_system(notify, "Démarrage sécurisé", "réglages remis");
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && strcmp(ns.title, "Démarrage sécurisé") == 0);
+    meshcore_notify_show_update(notify, "v99.0.3", false); /* does not replace it */
+    CHECK(meshcore_notify_snapshot(notify, &ns) && strcmp(ns.title, "Démarrage sécurisé") == 0);
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible && lv_tabview_get_tab_active(nav) == MESHCORE_TAB_HOME);
+    meshcore_radio_link_publish(NULL);
+    run(1200);
+    p.dnd = false;
+    meshcore_device_set_prefs(&p);
 }
 
 /* 0.9.8: Ne pas déranger on a schedule, the battery curve, the PIN code. */
@@ -1709,7 +2208,7 @@ static void test_wipe(void)
     lv_obj_send_event(d.wipe, LV_EVENT_LONG_PRESSED, NULL);
     CHECK(meshcore_wipe_sheet_snapshot(&w));
     click(w.erase);
-    CHECK(meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_RADIO && strstr(w.status, "Unit C6L") != NULL);
+    CHECK(meshcore_wipe_sheet_snapshot(&w) && w.step == MESHCORE_WIPE_SHEET_RADIO && strstr(w.status, "module radio") != NULL);
     for (int i = 0; i < 200 && meshcore_wipe_sheet_snapshot(&w) && w.step != MESHCORE_WIPE_SHEET_DONE; ++i) {
         run(50);
         struct timespec t = {0, 2 * 1000 * 1000};
@@ -1746,60 +2245,150 @@ static void test_wipe(void)
     CHECK(meshcore_wipe_sheet_current() == NULL);
 }
 
-/* Set-up assistant (0.9.21): language, node name, radio preset, PIN; BACK;
- * FINISH with another language restarts; SKIP closes it; never again. */
+/* Set-up assistant (0.9.21, redone in 0.9.41): language and clock, radio,
+ * Wi-Fi, time zone (without Wi-Fi), the node (name and radio settings),
+ * PIN, Ready (lines that go back to their screen); SKIP one screen, SKIP
+ * ALL; START with another language restarts; never again. */
 static void test_setup(void)
 {
     meshcore_prefs_t saved = *meshcore_device_prefs();
     meshcore_prefs_t p = saved;
     p.setup_done = false;
+    p.clock_24h = true;
+    p.timezone_auto = true;
     meshcore_device_set_prefs(&p);
     CHECK(meshcore_setup_needed() && meshcore_setup_current() == NULL);
     lv_obj_t *sheet = meshcore_setup_open(&model, false);
     CHECK(sheet != NULL && meshcore_setup_open(&model, false) == NULL && lv_obj_get_parent(sheet) == lv_layer_top());
     meshcore_setup_snapshot_t w;
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_LANGUAGE && !shown(w.back) && w.languages[0] != NULL);
-    CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 4") != NULL);
+    /* No Wi-Fi manager here: six screens (the time zone is one of them). */
+    CHECK(!w.wifi_available && w.counter_at == 1 && w.counter_of == 6);
+    CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 6") != NULL);
+    CHECK(find_text(sheet, "Langue et horloge") != NULL && shown(w.skip) && shown(w.skip_all));
+    /* 0.9.26: French and Spanish are built in, offered with or without a pack. */
+    CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] == NULL);
+    CHECK(find_text(w.languages[1], "Français") != NULL && find_text(w.languages[2], "Español") != NULL);
+    /* 0.9.41: the clock, kept at once. */
+    CHECK(lv_obj_has_state(w.clock[0], LV_STATE_CHECKED) && !lv_obj_has_state(w.clock[1], LV_STATE_CHECKED));
+    click(w.clock[1]);
+    CHECK(!meshcore_device_prefs()->clock_24h && lv_obj_has_state(w.clock[1], LV_STATE_CHECKED));
+    click(w.clock[0]);
+    CHECK(meshcore_device_prefs()->clock_24h);
     click(w.languages[0]); /* English */
     click(w.next);
-    /* Name: the radio's, changed and sent. */
+    /* 0.9.35: the radio, for the many without a Unit C6L: AUTOMATIC by
+     * default, USB and GROVE kept at once, and the live line under them. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_LINK && shown(w.back));
+    CHECK(w.links[MESHCORE_RADIO_LINK_AUTO] != NULL && w.links[MESHCORE_RADIO_LINK_USB] != NULL &&
+          w.links[MESHCORE_RADIO_LINK_GROVE] != NULL);
+    CHECK(find_text(sheet, "Ta radio MeshCore") != NULL);
+    unsigned int link_before = meshcore_device_prefs()->radio_link;
+    click(w.links[MESHCORE_RADIO_LINK_USB]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_USB &&
+          lv_obj_has_state(w.links[MESHCORE_RADIO_LINK_USB], LV_STATE_CHECKED) &&
+          !lv_obj_has_state(w.links[MESHCORE_RADIO_LINK_AUTO], LV_STATE_CHECKED));
+    CHECK(meshcore_setup_snapshot(&w) && w.note[0] != '\0'); /* the simulator: "On the Tab5: a MeshCore companion…" */
+    CHECK(strstr(w.note, "compagnon MeshCore") != NULL);
+    /* 0.9.36: BLUETOOTH COMPANION shows the Bluetooth panel. */
+    CHECK(w.links[MESHCORE_RADIO_LINK_BLUETOOTH] != NULL && w.ble != NULL && !shown(w.ble));
+    CHECK(find_text(w.links[MESHCORE_RADIO_LINK_BLUETOOTH], "COMPAGNON BLUETOOTH") != NULL);
+    meshcore_ble_request_t setup_rq;
+    while (meshcore_ble_take_request(&setup_rq)) {
+    }
+    click(w.links[MESHCORE_RADIO_LINK_BLUETOOTH]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_BLUETOOTH && shown(w.ble));
+    /* 0.9.37: and the search is asked at once. */
+    CHECK(meshcore_ble_take_request(&setup_rq) && setup_rq.ask == MESHCORE_BLE_ASK_SCAN);
+    /* 0.9.38: the PIN keypad stays open in the assistant (top layer) while
+     * time passes, and CANCEL closes it. */
+    {
+        meshcore_ble_status_t sb = {.available = true, .state = MESHCORE_BLE_IDLE, .found_count = 1};
+        snprintf(sb.found[0].name, sizeof(sb.found[0].name), "MeshCore-C6L");
+        snprintf(sb.found[0].address, sizeof(sb.found[0].address), "E8:F6:0A:F3:66:76");
+        meshcore_ble_publish(&sb);
+        meshcore_ble_panel_update(w.ble);
+        meshcore_ble_panel_snapshot_t sp;
+        CHECK(meshcore_ble_panel_snapshot(w.ble, &sp) && sp.found[0] != NULL);
+        click(sp.found[0]);
+        run_quiet(1200);
+        CHECK(meshcore_ble_panel_snapshot(w.ble, &sp) && sp.pin_shown && shown(sp.pad) && shown(sp.cancel));
+        click(sp.cancel);
+        CHECK(meshcore_ble_panel_snapshot(w.ble, &sp) && !sp.pin_shown && !meshcore_ble_take_request(&setup_rq));
+        meshcore_ble_publish(NULL);
+    }
+    click(w.links[MESHCORE_RADIO_LINK_AUTO]);
+    CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO && !shown(w.ble));
+    (void)link_before;
+    click(w.next);
+    /* 0.9.41: Wi-Fi, unavailable here: said, and SKIP goes on. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_WIFI && w.counter_at == 3);
+    CHECK(strstr(w.note, "pas disponible") != NULL && !shown(w.wifi_scan) && w.wifi_rows[0] == NULL);
+    click(w.skip);
+    /* Time zone: AUTOMATIC chosen; a zone of the list, kept at once. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_ZONE && w.counter_at == 4);
+    CHECK(lv_obj_has_state(w.zone_auto, LV_STATE_CHECKED) && w.zones[0] != NULL);
+    CHECK(find_text(w.zones[1], "Londres, Dublin (GMT/BST)") != NULL);
+    click(w.zones[1]);
+    CHECK(!meshcore_device_prefs()->timezone_auto && meshcore_device_prefs()->timezone == 1);
+    CHECK(lv_obj_has_state(w.zones[1], LV_STATE_CHECKED) && !lv_obj_has_state(w.zone_auto, LV_STATE_CHECKED));
+    click(w.zone_auto);
+    CHECK(meshcore_device_prefs()->timezone_auto);
+    click(w.next);
+    /* The node: the radio's name and its preset, changed and sent together. */
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && w.radio_ready && shown(w.back));
+    CHECK(find_text(sheet, "Ton nœud") != NULL && w.presets != NULL && shown(w.presets));
     CHECK(strcmp(lv_textarea_get_text(w.name_field), meshcore_model_self_name(&model)) == 0);
+    int in_use = meshcore_radio_preset_find(meshcore_model_radio(&model));
+    size_t other = in_use == 1 ? 0 : 1;
+    if (in_use >= 0)
+        CHECK(lv_obj_has_state(meshcore_setup_preset((size_t)in_use), LV_STATE_CHECKED));
     lv_obj_send_event(w.name_field, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_keyboard_shown(w.keyboard));
     lv_textarea_set_text(w.name_field, "   ");
     click(w.next); /* empty: stays */
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && strstr(w.note, "31 octets") != NULL);
     lv_textarea_set_text(w.name_field, "T5 Assistant");
+    click(meshcore_setup_preset(other));
+    CHECK(lv_obj_has_state(meshcore_setup_preset(other), LV_STATE_CHECKED));
     click(w.next);
     run(1500);
     CHECK(strcmp(meshcore_model_self_name(&model), "T5 Assistant") == 0);
-    /* Radio: the preset in use is chosen; another one is sent. */
-    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_RADIO && w.presets != NULL);
-    int in_use = meshcore_radio_preset_find(meshcore_model_radio(&model));
-    size_t other = in_use == 1 ? 0 : 1;
-    if (in_use >= 0)
-        CHECK(lv_obj_has_state(meshcore_setup_preset((size_t)in_use), LV_STATE_CHECKED));
-    click(meshcore_setup_preset(other));
-    CHECK(lv_obj_has_state(meshcore_setup_preset(other), LV_STATE_CHECKED));
-    click(w.back); /* back to the name, then on again: nothing sent twice */
-    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME);
-    click(w.next);
-    click(w.next);
-    run(1500);
     CHECK(meshcore_radio_preset_find(meshcore_model_radio(&model)) == (int)other);
     /* PIN: optional; set here. */
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_PIN && shown(w.pin_set) && !shown(w.pin_pad));
-    CHECK(find_text(sheet, "TERMINER") != NULL);
+    CHECK(w.counter_at == 6 && find_text(sheet, "Étape 6 sur 6") != NULL);
     click(w.pin_set);
     CHECK(meshcore_setup_snapshot(&w) && shown(w.pin_pad));
     type_pin(w.pin_pad, "1357");
     type_pin(w.pin_pad, "1357");
     CHECK(meshcore_device_pin_set() && meshcore_device_pin_check("1357"));
     CHECK(meshcore_setup_snapshot(&w) && !shown(w.pin_pad) && strstr(w.note, "Code enregistré") != NULL);
-    /* FINISH in English while French is in use: CORE5 restarts. */
+    click(w.next);
+    /* Ready: one line per screen; a line goes back to its screen. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY && w.counter_at == 0);
+    CHECK(find_text(sheet, "Récapitulatif") != NULL && find_text(sheet, "COMMENCER") != NULL);
+    CHECK(!shown(w.skip) && !shown(w.skip_all) && shown(w.back));
+    CHECK(strncmp(w.summary_text[0], "Langue : English • horloge 24 h", 33) == 0);
+    CHECK(strncmp(w.summary_text[2], "Wi-Fi : non connecté", 20) == 0);
+    CHECK(strstr(w.summary_text[3], "automatique") != NULL);
+    CHECK(strstr(w.summary_text[4], "T5 Assistant") != NULL && strstr(w.summary_text[5], "défini") != NULL);
+    CHECK(strstr(w.note, "redémarre CORE5 en English") != NULL);
+    for (int i = 0; i < MESHCORE_SETUP_SUMMARY; ++i)
+        CHECK(w.summary[i] != NULL && shown(w.summary[i]));
+    click(w.summary[3]);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_ZONE);
+    click(w.next);
+    click(w.skip); /* the node, then the PIN: skipped, nothing sent */
+    click(w.skip);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY);
+    click(w.back);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_PIN);
+    click(w.next);
+    /* START in English while French is in use: CORE5 restarts. */
     restarts = 0;
     meshcore_device_set_restart_hook(fake_restart);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY);
     click(w.next);
     CHECK(meshcore_setup_snapshot(&w) && w.restarting && strstr(w.note, "English") != NULL);
     CHECK(!meshcore_setup_needed() && strcmp(meshcore_device_prefs()->language, "en") == 0);
@@ -1809,16 +2398,98 @@ static void test_setup(void)
     CHECK(restarts == 1);
     lv_obj_delete(sheet);
     CHECK(meshcore_setup_current() == NULL);
-    /* SKIP, without a restart: it just closes. */
+    /* SKIP ALL, without a restart: it just closes. */
     meshcore_device_set_restart_hook(NULL);
     CHECK(meshcore_device_pin_change(NULL));
     p = *meshcore_device_prefs();
     p.setup_done = false;
     meshcore_device_set_prefs(&p);
     CHECK(meshcore_setup_open(&model, true) != NULL && meshcore_setup_snapshot(&w));
-    click(w.skip);
+    click(w.next);
+    click(w.skip_all);
     run(50);
     CHECK(meshcore_setup_current() == NULL && !meshcore_setup_needed());
+    meshcore_device_set_prefs(&saved);
+}
+
+/* 0.9.41: the assistant's Wi-Fi: the networks found, a password for a
+ * secured one, joined; then the time zone screen is left out. */
+static void test_setup_wifi(void)
+{
+    static meshcore_wifi_sim_t wsim;
+    static meshcore_wifi_memory_t wmem;
+    static meshcore_wifi_t wifi;
+    memset(&wsim, 0, sizeof(wsim));
+    memset(&wmem, 0, sizeof(wmem));
+    meshcore_wifi_backend_t wb = meshcore_wifi_sim_backend(&wsim);
+    meshcore_wifi_store_t ws = meshcore_wifi_memory_store(&wmem);
+    meshcore_wifi_init(&wifi, &wb, &ws, NULL);
+    CHECK(meshcore_connectivity_start(&wifi, &model));
+    meshcore_prefs_t saved = *meshcore_device_prefs();
+    meshcore_prefs_t p = saved;
+    p.setup_done = false;
+    p.update_check = false; /* online here: no automatic check of new versions */
+    meshcore_device_set_prefs(&p);
+    lv_obj_t *sheet = meshcore_setup_open(&model, true);
+    meshcore_setup_snapshot_t w;
+    CHECK(sheet != NULL && meshcore_setup_snapshot(&w) && w.wifi_available && !w.wifi_online && w.counter_of == 6);
+    click(w.next);
+    click(w.next);
+    /* Entering the screen turns the Wi-Fi on and searches. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_WIFI && shown(w.wifi_scan));
+    CHECK(meshcore_wifi_status(&wifi)->enabled);
+    run(2500);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_rows[0] != NULL && w.wifi_rows[3] != NULL && w.wifi_rows[4] == NULL);
+    CHECK(strncmp(w.wifi_row_text[0], "Core5-Atelier", 13) == 0 && strstr(w.wifi_row_text[0], "sécurisé") != NULL);
+    CHECK(strstr(w.note, "Touche ton réseau") != NULL && w.wifi_password == NULL);
+    /* Secured, not remembered: the password field and the keyboard. */
+    click(w.wifi_rows[0]);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password != NULL && w.wifi_connect != NULL);
+    CHECK(meshcore_keyboard_shown(w.keyboard) && strstr(w.note, "mot de passe") != NULL);
+    CHECK(!shown(lv_obj_get_parent(w.wifi_rows[0])) && find_text(w.wifi_scan, "AUTRES RÉSEAUX") != NULL);
+    {   /* the field stays above the keyboard */
+        lv_area_t fa, ka;
+        lv_obj_update_layout(sheet);
+        lv_obj_get_coords(w.wifi_password, &fa);
+        lv_obj_get_coords(w.keyboard, &ka);
+        CHECK(fa.y2 <= ka.y1);
+    }
+    click(w.wifi_scan); /* AUTRES RÉSEAUX: back to the list */
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password == NULL && shown(lv_obj_get_parent(w.wifi_rows[0])));
+    CHECK(!meshcore_keyboard_shown(w.keyboard));
+    click(w.wifi_rows[0]);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password != NULL);
+    lv_textarea_set_text(w.wifi_password, "court");
+    click(w.wifi_connect);
+    CHECK(meshcore_setup_snapshot(&w) && strstr(w.note, "8 à 63") != NULL && w.wifi_password != NULL);
+    lv_textarea_set_text(w.wifi_password, MESHCORE_WIFI_SIM_PASSWORD);
+    click(w.wifi_connect);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password == NULL && !meshcore_keyboard_shown(w.keyboard));
+    run(3000);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_online && strstr(w.note, "Connecté") != NULL);
+    CHECK(strstr(w.wifi_row_text[0], "connecté") != NULL);
+    /* Five screens now: the zone follows the position. */
+    CHECK(w.counter_at == 3 && w.counter_of == 5);
+    click(w.next);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && w.counter_at == 4);
+    click(w.back);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_WIFI);
+    click(w.next);
+    click(w.skip);
+    click(w.skip);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY);
+    CHECK(strstr(w.summary_text[2], "connecté à Core5-Atelier") != NULL);
+    CHECK(w.summary_step[3] == MESHCORE_SETUP_WIFI); /* the zone line: no zone screen */
+    click(w.skip_all); /* hidden on Ready: nothing happens */
+    CHECK(meshcore_setup_current() != NULL);
+    lv_obj_delete(sheet);
+    CHECK(meshcore_setup_current() == NULL);
+    meshcore_wifi_disconnect(&wifi);
+    meshcore_connectivity_step();
+    meshcore_connectivity_stop();
+    meshcore_wifi_deinit(&wifi);
+    meshcore_map_set_network(false);
+    meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
     meshcore_device_set_prefs(&saved);
 }
 
@@ -1950,6 +2621,7 @@ static void test_screen(int32_t width, int32_t height)
     test_v098();
     test_wipe();
     test_setup();
+    test_setup_wifi();
     lv_obj_update_layout(nav);
     for (int f = -1; f < MESHCORE_OPTIONS_CATEGORIES; ++f) { /* every page fits, whatever was changed */
         CHECK(meshcore_settings_open(settings, f));

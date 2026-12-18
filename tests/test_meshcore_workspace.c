@@ -138,7 +138,7 @@ static void check_settled(lv_display_t *display, lv_obj_t *parent)
     watch(lv_obj_get_parent(find_text(w, "SF")));
     watch(lv_obj_get_parent(find_text(w, "CR")));
     watch(lv_obj_get_parent(find_text(w, "BW")));
-    lv_obj_t *line = find_text(w, "LIVE NETWORK TELEMETRY // MESHCORE RADIO // UNIT C6L");
+    lv_obj_t *line = find_text(w, "LIVE NETWORK TELEMETRY // MESHCORE RADIO // COMPANION");
     CHECK(line != NULL);
     lv_obj_get_coords(line, &subtitle);
     /* LVGL invalidates a label with a small margin for glyph overhang. */

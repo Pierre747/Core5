@@ -88,4 +88,19 @@ bool meshcore_update_check_start(meshcore_update_check_t *check, bool betas);
 meshcore_update_result_t meshcore_update_check_result(meshcore_update_check_t *check);
 /* Waits for a running check. */
 void meshcore_update_check_deinit(meshcore_update_check_t *check);
+/* 0.9.33: the battery and INSTALL. On battery, at least
+ * MESHCORE_UPDATE_MIN_BATTERY %: the level is read from the voltage, rough at
+ * the bottom, and the download (Wi-Fi, flash, screen) draws the most. With
+ * the USB-C cable, always. Level not known yet: only with the cable. During
+ * the download, the cable gone and the level under
+ * MESHCORE_UPDATE_STOP_BATTERY %: stopped cleanly (nothing changes). */
+#define MESHCORE_UPDATE_MIN_BATTERY 20U
+#define MESHCORE_UPDATE_STOP_BATTERY 10U
+typedef enum {
+    MESHCORE_UPDATE_POWER_OK,
+    MESHCORE_UPDATE_POWER_LOW,     /* on battery, under the minimum */
+    MESHCORE_UPDATE_POWER_UNKNOWN, /* level not known, no cable */
+} meshcore_update_power_t;
+meshcore_update_power_t meshcore_update_power(bool known, unsigned int level, bool cable);
+bool meshcore_update_power_stop(bool known, unsigned int level, bool cable);
 #endif

@@ -181,6 +181,15 @@ void meshcore_map_set_position(meshcore_geo_point_t position, bool from_gps);
 void meshcore_map_forget_approx(void);
 /* Stops the downloads (end of program, tests), after the screens. */
 void meshcore_map_shutdown(void);
+
+/* 0.9.41: a message's path drawn on the map (from the position of the
+ * Tab5, when known, through each repeater placed), the view fitted to it;
+ * a cross button clears it. The hook (navigation) brings the map on screen. */
+#include "app/meshcore_path.h"
+void meshcore_map_show_path(const meshcore_path_t *path, const char *title);
+void meshcore_map_clear_path(void);
+const meshcore_path_t *meshcore_map_path(void); /* NULL: none shown */
+void meshcore_map_set_path_hook(void (*shown)(void *user), void *user);
 /* API keys (borrowed, outlives the screens): the platform store, e.g. the
  * encrypted NVS of the Tab5. NULL: a RAM store whose checks are answered by
  * test doubles (simulator, tests). */

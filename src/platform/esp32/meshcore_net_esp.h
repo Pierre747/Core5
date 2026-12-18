@@ -1,7 +1,7 @@
 #ifndef MESHCORE_NET_ESP_H
 #define MESHCORE_NET_ESP_H
 /* Network pieces of the Tab5 (ESP-IDF). NOT BUILT NOR TESTED here: to
- * validate on the hardware (docs/VERIFICATION_TAB5.md).
+ * validate on the hardware (docs/archive/VERIFICATION_TAB5.md).
  *
  * Start-up order on the Tab5:
  *   meshcore_keys_nvs_backend(&keys)        encrypted partition core5_keys

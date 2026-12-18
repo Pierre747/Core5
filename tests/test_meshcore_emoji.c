@@ -61,6 +61,24 @@ int main(void)
         CHECK(img != NULL && img->header.w == 24 && img->header.h == 24 && img->data_size == 24U * 24U * 4U);
     }
     CHECK(meshcore_emoji_text(meshcore_emoji_count()) == NULL);
+    /* 0.9.32: characters a text font sends on to the emoji are counted, the
+     * last ones kept, oldest first. */
+    uint32_t before = 0, after = 0, codes[40];
+    int32_t line = 0;
+    (void)meshcore_emoji_trace(NULL, 0, &before, NULL);
+    lv_font_glyph_dsc_t gd;
+    const lv_font_t *body = meshcore_typography_body();
+    CHECK(lv_font_get_glyph_dsc(body, &gd, 0x1F4BB, 0)); /* 💻: from the emoji */
+    CHECK(lv_font_get_glyph_dsc(body, &gd, 'A', 0));     /* in the font: not counted */
+    (void)lv_font_get_glyph_dsc(body, &gd, 0x4E2D, 0);   /* 中: in neither */
+    CHECK(meshcore_emoji_trace(codes, 40, &after, &line) >= 2 && after == before + 2 && line == body->line_height);
+    size_t n = meshcore_emoji_trace(codes, 40, NULL, NULL);
+    CHECK(n <= 32 && codes[n - 2] == 0x1F4BB && codes[n - 1] == 0x4E2D);
+    for (int i = 0; i < 40; ++i)
+        (void)lv_font_get_glyph_dsc(body, &gd, 0x1F600 + (uint32_t)i, 0);
+    CHECK(meshcore_emoji_trace(codes, 40, &after, NULL) == 32 && after == before + 42 && codes[31] == 0x1F600 + 39 &&
+          codes[0] == 0x1F600 + 8);
+    CHECK(meshcore_emoji_trace(codes, 3, NULL, NULL) == 3 && codes[2] == 0x1F600 + 39);
     CHECK(meshcore_emoji_image(0x1F600) != NULL && meshcore_emoji_image('A') == NULL);
     CHECK(meshcore_emoji_invisible(0xFE0F) && meshcore_emoji_invisible(0x200D) && meshcore_emoji_invisible(0x1F3FD));
     CHECK(!meshcore_emoji_invisible(0x1F600));

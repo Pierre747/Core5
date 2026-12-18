@@ -1,6 +1,9 @@
 #include "meshcore_mesh_settings.h"
 #include "app/meshcore_i18n.h"
+#include "app/meshcore_radio_link.h"
+#include "meshcore_ble_panel.h"
 #include "app/meshcore_radio_presets.h"
+#include "meshcore_device.h"
 #include "meshcore_form.h"
 #include "meshcore_overlay.h"
 #include "meshcore_typography.h"
@@ -22,6 +25,8 @@ typedef struct {
     lv_obj_t *holder, *workspace;
     meshcore_model_t *model;
     bool compact;
+    /* link (0.9.26): automatic, Grove, USB; 0.9.36: Bluetooth and its panel */
+    lv_obj_t *link[MESHCORE_RADIO_LINK_MODES], *link_status, *ble;
     /* radio */
     lv_obj_t *radio, *radio_status, *edit;
     lv_obj_t *scrim, *panel, *list, *presets[MESHCORE_MESH_PRESETS_MAX], *current, *power, *power_less, *power_more,
@@ -420,6 +425,93 @@ static void overwrite_changed(lv_event_t *e)
 
 static void edit_clicked(lv_event_t *e) { open_editor(lv_event_get_user_data(e)); }
 
+/* 0.9.26: the port of the radio module, kept in prefs.txt. */
+static void link_clicked(lv_event_t *e)
+{
+    mesh_t *s = lv_event_get_user_data(e);
+    lv_obj_t *t = lv_event_get_current_target(e);
+    for (unsigned int i = 0; s != NULL && i < MESHCORE_RADIO_LINK_MODES; ++i) {
+        if (t != s->link[i])
+            continue;
+        meshcore_prefs_t p = *meshcore_device_prefs();
+        bool changed = p.radio_link != i;
+        if (changed) {
+            p.radio_link = i;
+            meshcore_device_set_prefs(&p);
+        }
+        meshcore_mesh_settings_update(s->holder);
+        if (changed && i == MESHCORE_RADIO_LINK_BLUETOOTH)
+            meshcore_ble_panel_activate(s->ble); /* 0.9.37: the search starts with the mode */
+        return;
+    }
+}
+
+static void battery_line(char *line, size_t size);
+
+static void link_line(char *line, size_t size)
+{
+    const meshcore_radio_link_status_t *st = meshcore_radio_link_status();
+    if (st->available && st->usb_problem != MESHCORE_USB_FINE) { /* 0.9.31 */
+        meshcore_radio_link_problem_text(st->usb_problem, st->usb_ids, line, size);
+        size_t used = strlen(line);
+        /* 0.9.35: said only when a radio answers there (most users have
+         * no Unit C6L). */
+        if (st->port == MESHCORE_RADIO_PORT_GROVE && st->ready && used + 2 < size)
+            snprintf(line + used, size - used, " %s", _("Meanwhile, the radio of the Grove port is used."));
+    } else if (st->available && st->port == MESHCORE_RADIO_PORT_BLE && st->grove_also) /* 0.9.36 */
+        snprintf(line, size,
+                 _("Two radios: %s by Bluetooth is used; the radio on the Grove port stays on but is no longer "
+                   "followed (its messages do not show here). Unplug it."),
+                 st->device[0] ? st->device : _("the Bluetooth radio"));
+    else if (st->available && st->port == MESHCORE_RADIO_PORT_USB && st->grove_also) /* 0.9.28 */
+        snprintf(line, size,
+                 _("Two radios plugged in: %s by USB is used; the radio on the Grove port stays on but is no longer "
+                   "followed (its messages do not show here). Unplug it."),
+                 st->device[0] ? st->device : _("the USB radio"));
+    else if (!st->available)
+        snprintf(line, size, "%s", _("On the Tab5: a MeshCore companion on the USB-A port (USB firmware) or over "
+                                     "Bluetooth (Bluetooth firmware), or a Unit C6L on the Grove port."));
+    else if (st->port == MESHCORE_RADIO_PORT_NONE && st->mode == MESHCORE_RADIO_LINK_BLUETOOTH) /* 0.9.36 */
+        snprintf(line, size, "%s", _("Bluetooth only: pair a MeshCore companion (Bluetooth firmware) below."));
+    else if (st->port == MESHCORE_RADIO_PORT_NONE)
+        snprintf(line, size, "%s", _("USB only: plug a MeshCore companion (USB firmware) into the USB-A port."));
+    else if (st->port == MESHCORE_RADIO_PORT_BLE && st->ready)
+        snprintf(line, size, _("Connected by Bluetooth: %s."), st->device[0] ? st->device : "MeshCore");
+    else if (st->port == MESHCORE_RADIO_PORT_BLE)
+        snprintf(line, size, "%s", _("Bluetooth companion connected: waiting for its answer."));
+    else if (st->port == MESHCORE_RADIO_PORT_USB && st->ready)
+        snprintf(line, size, _("Connected by USB: %s."), st->device[0] ? st->device : "MeshCore");
+    else if (st->port == MESHCORE_RADIO_PORT_USB)
+        snprintf(line, size, "%s", _("USB device found: waiting for its answer. It needs the MeshCore companion firmware "
+                                     "for USB."));
+    else if (st->ready)
+        snprintf(line, size, _("Connected on the Grove port: %s."), st->device[0] ? st->device : "MeshCore");
+    else if (st->mode == MESHCORE_RADIO_LINK_GROVE)
+        snprintf(line, size, "%s", _("Grove port: no answer yet. Plug a Unit C6L into it, with its MeshCore firmware."));
+    else /* 0.9.35: automatic and nothing answers: most users have no Unit C6L */
+        snprintf(line, size, "%s", _("No MeshCore radio yet: plug a MeshCore companion with its USB firmware into the "
+                                     "USB-A port, pair one over Bluetooth, or plug a Unit C6L into the Grove port."));
+}
+
+void meshcore_mesh_settings_link_text(char *line, size_t size)
+{
+    if (line != NULL && size > 0) {
+        link_line(line, size);
+        battery_line(line, size);
+    }
+}
+
+/* 0.9.40: the radio's battery, after the connection line. */
+static void battery_line(char *line, size_t size)
+{
+    const meshcore_radio_link_status_t *st = meshcore_radio_link_status();
+    char level[48];
+    meshcore_radio_link_battery_text(st->available && st->ready ? st->battery_mv : 0, level, sizeof(level));
+    size_t used = strlen(line);
+    if (level[0] != '\0' && used + 2 < size)
+        snprintf(line + used, size - used, _(" Radio battery: %s."), level);
+}
+
 static void holder_deleted(lv_event_t *e)
 {
     lv_obj_t *obj = lv_event_get_current_target(e);
@@ -456,7 +548,19 @@ lv_obj_t *meshcore_mesh_settings_create(lv_obj_t *column, lv_obj_t *workspace, b
     lv_obj_set_flex_flow(s->holder, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s->holder, c ? 3 : 10, 0);
     lv_obj_t *sec, *row;
-    bool ok = (sec = meshcore_form_section(s->holder, _("LoRa radio (MeshCore)"), c)) != NULL &&
+    static const char *const link_names[MESHCORE_RADIO_LINK_MODES] = {N_("AUTOMATIC"), N_("GROVE"), N_("USB"),
+                                                                      N_("BLUETOOTH")};
+    bool ok = (sec = meshcore_form_section(s->holder, _("Radio module"), c)) != NULL &&
+              meshcore_form_text(sec, _("Connection"), true, 0xE6DCF7, false, c) != NULL &&
+              (row = meshcore_form_row(sec, c)) != NULL;
+    for (unsigned int i = 0; ok && i < MESHCORE_RADIO_LINK_MODES; ++i)
+        ok = (s->link[i] = meshcore_form_button(row, _(link_names[i]), false, c, link_clicked, s)) != NULL;
+    ok = ok && (s->link_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) != NULL &&
+         meshcore_form_text(sec, _("Automatic: USB when a companion is plugged in there, else the Bluetooth companion "
+                                   "paired, else the Grove port."),
+                            true, 0x81758E, true, c) != NULL &&
+         (s->ble = meshcore_ble_panel_create(sec, c)) != NULL;
+    ok = ok && (sec = meshcore_form_section(s->holder, _("LoRa radio (MeshCore)"), c)) != NULL &&
               (row = meshcore_form_row(sec, c)) != NULL &&
               (s->radio = meshcore_form_text(row, "", false, 0xF0E8FF, true, c)) != NULL &&
               (s->edit = meshcore_form_button(row, c ? LV_SYMBOL_EDIT : _("EDIT"), true, c, edit_clicked, s)) != NULL &&
@@ -514,7 +618,17 @@ void meshcore_mesh_settings_update(lv_obj_t *mesh)
     if (s == NULL)
         return;
     const meshcore_radio_config_t *r = s->model ? meshcore_model_radio(s->model) : NULL;
-    char line[200];
+    char line[400];
+    unsigned int link = meshcore_device_prefs()->radio_link;
+    for (unsigned int i = 0; i < MESHCORE_RADIO_LINK_MODES; ++i)
+        lv_obj_set_state(s->link[i], LV_STATE_CHECKED, i == link);
+    link_line(line, sizeof(line));
+    battery_line(line, sizeof(line));
+    meshcore_form_set(s->link_status, line);
+    /* 0.9.36: the Bluetooth panel in BLUETOOTH, and in automatic once a
+     * companion is paired (to see it, forget it). */
+    lv_obj_set_hidden(s->ble, !(link == MESHCORE_RADIO_LINK_BLUETOOTH ||
+                                (link == MESHCORE_RADIO_LINK_AUTO && meshcore_device_prefs()->ble_address[0] != '\0')));
     if (r != NULL)
         radio_line(r, line, sizeof(line));
     else
@@ -598,6 +712,9 @@ bool meshcore_mesh_settings_snapshot(lv_obj_t *mesh, meshcore_mesh_settings_snap
         return false;
     memset(out, 0, sizeof(*out));
     snprintf(out->radio, sizeof(out->radio), "%s", lv_label_get_text(s->radio));
+    snprintf(out->link_status, sizeof(out->link_status), "%s", lv_label_get_text(s->link_status));
+    memcpy(out->link, s->link, sizeof(out->link));
+    out->ble = s->ble;
     snprintf(out->radio_status, sizeof(out->radio_status), "%s", lv_label_get_text(s->radio_status));
     snprintf(out->purge_count, sizeof(out->purge_count), "%s", lv_label_get_text(s->purge_count));
     snprintf(out->purge_status, sizeof(out->purge_status), "%s", lv_label_get_text(s->purge_status));

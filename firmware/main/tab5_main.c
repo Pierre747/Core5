@@ -1,4 +1,4 @@
-/* CORE5 on the M5Stack Tab5 (beta).
+/* CORE5 on the M5Stack Tab5.
  *
  * The same screens as the simulator (src/ui, src/app) on the real panel and
  * touch, with real data only: the mesh comes from the Unit C6L on the Grove
@@ -32,6 +32,10 @@
 #include "app/meshcore_storage.h"
 #include "app/meshcore_version.h"
 #include "ui/meshcore_boot_screen.h"
+#include "ui/meshcore_draw_guard.h"
+#include "ui/meshcore_notify.h"
+#include "app/meshcore_boot_guard.h"
+#include "tab5_boot_guard.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_gps_link.h"
@@ -272,10 +276,23 @@ static void history_tick(lv_timer_t *t)
         ESP_LOGI(TAG, "history: %u conversation(s) written to %s", history.written - written, store_name());
 }
 
+/* 0.9.42: light animations (prefs animations): fades of the backlight by
+ * the LEDC, the screen drawn once (docs/CONTRAINTES_TAB5.md). */
+#define LIGHT_UP_MS 500U     /* first light, on the start-up screen */
+#define REVEAL_OUT_MS 140U   /* start-up screen to Home: down... */
+#define REVEAL_IN_MS 260U    /* ...Home drawn in the dark, then up */
+#define CLOSE_FADE_MS 400U   /* restart: the closing screen fades to black */
+
 /* Options > Language > RESTART (0.9.9): settings are already on the card. */
 static void restart_now(void)
 {
     ESP_LOGI(TAG, "restart asked by the Options (language, update or emergency wipe)");
+    /* 0.9.27: a program on trial that the user drives as far as RESTART is
+     * good. Before, a restart in its first 30 s (14/12: a new language
+     * pack, 24 s after the start of 0.9.26) counted as a failure, and the
+     * bootloader went back to the previous version. */
+    tab5_ota_confirm();
+    tab5_boot_guard_good(); /* driven as far as RESTART: the start went well */
     if (history_model != NULL) {
         unsigned int written = history.written;
         if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
@@ -285,7 +302,17 @@ static void restart_now(void)
                      history.written - written, (unsigned)history.known_count);
     }
     /* Light off first: without it, the panel shows a cyan screen while the
-     * chip resets, which looks like a crash (0.9.9 log). */
+     * chip resets, which looks like a crash (0.9.9 log). 0.9.42: with the
+     * light animations, the closing screen drawn once, then a fade to black
+     * by the LEDC (no redraw). */
+    if (meshcore_motion_light()) {
+        lv_obj_t *bye = meshcore_boot_screen_farewell(lv_layer_sys(), false, _("CORE5 restarts…"));
+        if (bye != NULL)
+            lv_refr_now(NULL);
+        ESP_LOGI(TAG, "closing: fade to black (%u ms)", (unsigned)CLOSE_FADE_MS);
+        tab5_board_backlight_fade(0, CLOSE_FADE_MS);
+        vTaskDelay(pdMS_TO_TICKS(CLOSE_FADE_MS + 60U));
+    }
     tab5_board_backlight(0);
     vTaskDelay(pdMS_TO_TICKS(200)); /* the serial log gets out, the light fades */
     esp_restart();
@@ -338,6 +365,7 @@ static lv_obj_t *boot;
 
 static void boot_step(int step, meshcore_boot_state_t state, const char *detail)
 {
+    tab5_boot_guard_beat();
     if (boot != NULL && meshcore_boot_screen_set(boot, step, state, detail))
         lv_refr_now(NULL);
 }
@@ -353,9 +381,68 @@ static void keep_new_program(lv_timer_t *timer)
     lv_timer_delete(timer);
     tab5_ota_confirm();
 }
+/* 0.9.31: 30 s after "ready", this start went well. */
+/* 0.9.34: a label's text changed while a draw thread was drawing it (the
+ * large-text start-up freeze of 14/12): drawn from a copy now, and said in
+ * the log to find who changes it. */
+static void draw_guard_watch(lv_timer_t *timer)
+{
+    (void)timer;
+    static uint32_t told;
+    uint32_t changed = meshcore_draw_guard_changed();
+    if (changed == told)
+        return;
+    char last[160];
+    meshcore_draw_guard_last(last, sizeof(last));
+    ESP_LOGW(TAG, "text changed while it was being drawn (%u in all, drawn from its copy): the last %s",
+             (unsigned)changed, last);
+    told = changed;
+}
+
+static void start_went_well(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    tab5_boot_guard_good();
+}
+static lv_obj_t *guard_notify; /* the navigation's banner */
+static void tell_restored(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    if (guard_notify != NULL)
+        meshcore_notify_show_system(guard_notify, _("Safe start"),
+                                    _("CORE5 did not finish starting twice in a row: the settings of the last good "
+                                      "start are back (the others are kept in core5/config/prefs.bad.txt)."));
+}
+/* 0.9.42: the first light fades in from black once (the start-up screen);
+ * without the light animations, or later, it just comes on. */
+static bool lit;
+static void light_up(void)
+{
+    unsigned int level = meshcore_device_prefs()->backlight;
+    if (!lit && meshcore_motion_light())
+        tab5_board_backlight_fade(level, LIGHT_UP_MS);
+    else if (!lit)
+        tab5_board_backlight(level);
+    lit = true;
+}
+
+/* 0.9.42: Home is drawn while the light is down (its first full frame,
+ * ~0.3 s, is not seen), then the light comes back. */
+static void boot_reveal(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    boot_done_now();
+    lv_refr_now(NULL);
+    tab5_board_backlight_fade(meshcore_device_prefs()->backlight, REVEAL_IN_MS);
+}
+
 static void boot_done(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
+    if (meshcore_motion_light() && lv_timer_create(boot_reveal, REVEAL_OUT_MS + 20U, NULL) != NULL) {
+        tab5_board_backlight_fade(0, REVEAL_OUT_MS);
+        return;
+    }
     boot_done_now();
 }
 
@@ -407,7 +494,7 @@ static void log_tasks(void)
 {
 #if CONFIG_FREERTOS_USE_TRACE_FACILITY && CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
     enum { MAX_TASKS = 32 };
-    static TaskStatus_t now[MAX_TASKS];
+    static TaskStatus_t now[MAX_TASKS] MESHCORE_PSRAM_BSS;
     static struct { TaskHandle_t handle; configRUN_TIME_COUNTER_TYPE runtime; } last[MAX_TASKS];
     static unsigned int last_count;
     static configRUN_TIME_COUNTER_TYPE last_total;
@@ -500,7 +587,8 @@ void app_main(void)
     threads.inherit_cfg = false;
     if (esp_pthread_set_cfg(&threads) != ESP_OK)
         ESP_LOGW(TAG, "background threads: default settings kept");
-    ESP_LOGI(TAG, "CORE5 %s, bêta (MeshCore par le Unit C6L, Wi-Fi par l'ESP32-C6)", MESHCORE_CORE5_VERSION);
+    ESP_LOGI(TAG, "CORE5 %s (MeshCore par un compagnon USB, Bluetooth ou le Unit C6L, Wi-Fi par l'ESP32-C6)",
+             MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
@@ -520,6 +608,10 @@ void app_main(void)
     /* No card (0.9.11): the settings go to the flash's own store. */
     store_internal = !card && tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK;
     store_root = card ? SD_MOUNT : store_internal ? FLASH_MOUNT : NULL;
+    /* 0.9.31: two starts in a row that did not finish put back the settings
+     * of the last good start; four, the previous program. Before anything
+     * reads the settings. */
+    tab5_boot_guard_begin(store_root);
 
     lv_init();
     lv_tick_set_cb(uptime_ms);
@@ -541,6 +633,7 @@ void app_main(void)
     /* Language (0.9.9): before anything shows text, the Wi-Fi notes
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
+    meshcore_device_apply_text_size(); /* 0.9.26: normal or large, before any text */
     meshcore_device_set_restart_hook(restart_now);
     tab5_ota_attach(display); /* 0.9.20: Options > Device > Update > INSTALL */
     meshcore_device_set_wipe_hook(wipe_prepare);
@@ -578,7 +671,7 @@ void app_main(void)
                              speaker ? "ES8388" : _("not found: silent banners"));
     if (boot != NULL) {
         lv_refr_now(display);
-        tab5_board_backlight(meshcore_device_prefs()->backlight);
+        light_up();
     }
 
     /* Map API keys: on the microSD, sealed with this chip's key
@@ -669,14 +762,23 @@ void app_main(void)
     if (!mesh)
         ESP_LOGW(TAG, "C6L: Grove serial port not started");
     boot_step(step_radio, mesh ? MESHCORE_BOOT_RUNNING : MESHCORE_BOOT_WARNING,
-              mesh ? _("looking for the Unit C6L, it goes on by itself") : _("not started"));
+              mesh ? _("looking for the radio module, it goes on by itself") : _("not started"));
     if (boot != NULL && lv_timer_create(boot_done, 700, NULL) == NULL)
         boot_done_now();
 
     lv_refr_now(display); /* a first frame before the light comes on */
-    tab5_board_backlight(meshcore_device_prefs()->backlight);
+    light_up();
     ESP_LOGI(TAG, "ready: %s, microSD %s%s", tab5_board_screen_name(), card ? "mounted" : "absent",
              store_internal ? ", settings in the internal storage" : "");
+    draw_guard_watch(NULL); /* the start-up screen's */
+    if (lv_timer_create(draw_guard_watch, 2000, NULL) == NULL)
+        ESP_LOGW(TAG, "texts changed while drawn: not watched (no memory)");
+    if (lv_timer_create(start_went_well, MESHCORE_BOOT_GUARD_GOOD_MS, NULL) == NULL)
+        tab5_boot_guard_good();
+    if (tab5_boot_guard_restored()) {
+        guard_notify = meshcore_navigation_get_notify(navigation);
+        (void)lv_timer_create(tell_restored, 2500, NULL); /* once the start-up screen is gone */
+    }
     if (tab5_ota_on_trial()) {
         ESP_LOGI(TAG, "first start of this program after an update: kept in 30 s if all goes well");
         if (lv_timer_create(keep_new_program, 30000, NULL) == NULL)
@@ -696,6 +798,7 @@ void app_main(void)
     bool card_gone = false;
     for (;;) {
         uint32_t t0 = uptime_ms();
+        tab5_boot_guard_beat();
         /* microSD pulled out or put back (0.9.12): checked once a second with
          * a card in, every 5 s while the slot is empty. */
         if (t0 - card_check_at >= (card_gone ? 5000U : 1000U)) {
@@ -741,7 +844,7 @@ void app_main(void)
             tab5_power_describe(power, sizeof(power));
             static uint32_t mesh_before;
             uint32_t mesh_us = tab5_mesh_busy_us();
-            ESP_LOGI(TAG, "battery: %s; time in the loop: C6L link %u ms/s, touch reads %u ms/s", power,
+            ESP_LOGI(TAG, "battery: %s; time in the loop: radio link %u ms/s, touch reads %u ms/s", power,
                      (unsigned)((mesh_us - mesh_before) / span), (unsigned)((st.touch_us - before.touch_us) / span));
             mesh_before = mesh_us;
             /* Internal RAM: the microSD, the C6 link and TLS draw on it

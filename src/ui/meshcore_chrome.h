@@ -16,5 +16,9 @@ void meshcore_chrome_refresh(meshcore_chrome_t *chrome);
  * the top bar is redrawn only when they change. */
 void meshcore_chrome_set_modes(meshcore_chrome_t *chrome, unsigned int modes);
 unsigned int meshcore_chrome_modes(const meshcore_chrome_t *chrome);
+/* 0.9.29: a touch on one of those icons calls tap with its mode. */
+void meshcore_chrome_on_tap(meshcore_chrome_t *chrome, void (*tap)(void *user, unsigned int mode), void *user);
+/* A rail button in this state shows a pink pastille (Options: new version). */
+#define MESHCORE_CHROME_BADGE LV_STATE_USER_1
 bool meshcore_chrome_style_button(lv_obj_t *button, unsigned int index);
 #endif

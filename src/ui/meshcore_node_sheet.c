@@ -1,4 +1,5 @@
 #include "meshcore_node_sheet.h"
+#include "meshcore_map.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_geo.h"
 #include "meshcore_home.h"
@@ -13,6 +14,7 @@ typedef struct {
     lv_obj_t *scrim, *card, *title, *facts, *answer, *status, *request, *request_label, *close;
     lv_obj_t *favourite, *favourite_label; /* MeshCore favourite mark (0.8.0) */
     lv_obj_t *trace, *trace_label, *route; /* TRACE-ROUTE and its answer (0.9.14) */
+    lv_obj_t *on_map; /* 0.9.41: its route on the map */
     bool tracing;
     meshcore_model_t *model; /* borrowed */
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
@@ -237,6 +239,7 @@ static void fill(sheet_t *s)
     lv_label_set_text(s->route, route);
     lv_obj_set_hidden(s->route, route[0] == '\0');
     lv_obj_set_hidden(s->trace, n->pending); /* the radio traces its contacts */
+    lv_obj_set_hidden(s->on_map, !(n->has_path && n->path_hops > 0)); /* 0.9.41: a route through repeaters */
     lv_obj_set_state(s->trace, LV_STATE_DISABLED, s->tracing || meshcore_model_link(s->model) != MESHCORE_LINK_CONNECTED);
     /* A node the radio does not keep (pending): AJOUTER AUX CONTACTS (0.8.2).
      * A contact: the favourite mark, which only a contact carries. */
@@ -317,6 +320,27 @@ static void favourite_clicked(lv_event_t *e)
     fill(s);
 }
 
+/* 0.9.41: the route the radio keeps to this contact, on the map. */
+static void on_map_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    const meshcore_node_t *n = s->model != NULL ? meshcore_model_find_node(s->model, s->key) : NULL;
+    if (n == NULL || !n->has_path || n->path_hops == 0)
+        return;
+    meshcore_path_t path;
+    meshcore_path_resolve(s->model, n->path, n->path_hash_size, n->path_hops, &path);
+    if (n->has_location) {
+        path.has_end = true;
+        path.end = (meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6};
+        snprintf(path.end_name, sizeof(path.end_name), "%s", n->name);
+    }
+    char title[96];
+    snprintf(title, sizeof(title), _("Route to %s: %u repeater(s), %u on the map"), n->name, (unsigned)path.count,
+             (unsigned)path.placed);
+    meshcore_node_sheet_close(s->scrim);
+    meshcore_map_show_path(&path, title);
+}
+
 static void close_clicked(lv_event_t *e) { meshcore_node_sheet_close(((sheet_t *)lv_event_get_user_data(e))->scrim); }
 
 static void scrim_clicked(lv_event_t *e)
@@ -389,7 +413,8 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     if (s->card == NULL || lv_obj_add_event_cb(scrim, scrim_clicked, LV_EVENT_CLICKED, NULL) == NULL)
         goto fail;
     meshcore_ui_surface(s->card);
-    lv_obj_set_size(s->card, compact ? lv_pct(94) : 560, LV_SIZE_CONTENT);
+    /* 0.9.26: wider with the large text, its buttons on one line. */
+    lv_obj_set_size(s->card, compact ? lv_pct(94) : meshcore_typography_large() ? 680 : 560, LV_SIZE_CONTENT);
     lv_obj_center(s->card);
     lv_obj_set_flex_flow(s->card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(s->card, compact ? 12 : 24, 0);
@@ -438,7 +463,10 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     s->trace = s->favourite ? button(s, fav_row, compact ? _("TRACE") : _("TRACE-ROUTE"), false, &s->trace_label,
                                      trace_clicked)
                             : NULL;
-    if (s->trace == NULL)
+    s->on_map = s->trace ? button(s, fav_row, compact ? LV_SYMBOL_GPS : _(LV_SYMBOL_GPS "  ON THE MAP"), false, NULL,
+                                  on_map_clicked)
+                         : NULL; /* 0.9.41 */
+    if (s->on_map == NULL)
         goto fail;
     meshcore_ui_surface(fav_row);
     lv_obj_set_size(fav_row, lv_pct(100), LV_SIZE_CONTENT);
@@ -570,6 +598,7 @@ bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_
     out->adding = s->adopting;
     snprintf(out->status, sizeof(out->status), "%s", lv_label_get_text(s->status));
     out->trace = s->trace;
+    out->on_map = s->on_map != NULL && !lv_obj_is_hidden(s->on_map) ? s->on_map : NULL;
     out->tracing = s->tracing;
     snprintf(out->route, sizeof(out->route), "%s", lv_label_get_text(s->route));
     return true;

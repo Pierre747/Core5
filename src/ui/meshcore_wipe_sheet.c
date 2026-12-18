@@ -119,7 +119,7 @@ static void tick(lv_timer_t *timer)
     case MESHCORE_WIPE_SHEET_DONE:
         if (!s->restarting && meshcore_device_can_restart() && lv_tick_elaps(s->step_at) >= RESTART_AFTER_MS) {
             s->restarting = true;
-            meshcore_device_restart();
+            meshcore_device_restart("emergency wipe done");
         }
         break;
     default:
@@ -138,7 +138,7 @@ static void erase_clicked(lv_event_t *e)
     s->step_at = lv_tick_get();
     if (bound_model != NULL && meshcore_model_request_wipe(bound_model)) {
         s->step = MESHCORE_WIPE_SHEET_RADIO;
-        set_status(s, _("Removing the contacts and repeaters from the Unit C6L…"));
+        set_status(s, _("Removing the contacts and repeaters from the radio module…"));
     } else {
         start_files(s);
         if (s->step == MESHCORE_WIPE_SHEET_DONE)
@@ -175,7 +175,7 @@ lv_obj_t *meshcore_wipe_sheet_open(bool compact)
     lv_obj_set_style_pad_row(sheet, c ? 8 : 18, 0);
     s->title = meshcore_form_text(sheet, _("ERASE EVERYTHING?"), false, DANGER, false, c);
     s->text = meshcore_form_text(sheet,
-                                 _("Messages and history, the contacts and repeaters of the Unit C6L, the positions heard, the Wi-Fi "
+                                 _("Messages and history, the contacts and repeaters of the radio module, the positions heard, the Wi-Fi "
                                    "passwords, the map keys, the backups, the logs and the map cache. The settings, the PIN code, "
                                    "the language packs and the permanent maps stay. It cannot be undone."),
                                  false, 0xE6DCF7, true, c);

@@ -1,4 +1,5 @@
 #include "meshcore_device_settings.h"
+#include "app/meshcore_attr.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
 #include "app/meshcore_backup.h"
@@ -24,21 +25,25 @@
 #define CONFIRM_MS 4000U
 /* The update check (0.8.1): one for the program, its thread outlives the
  * screens; a result is shown by the section that asked. */
-static meshcore_update_check_t updates;
+static meshcore_update_check_t updates MESHCORE_PSRAM_BSS;
 static bool updates_ready;
 /* Automatic check (0.9.0): when it last ran (lv tick), whether it ever did,
  * the version already announced, and who shows the banner. */
 static uint32_t auto_last_ms;
 static bool auto_ran;
 static char auto_told[24]; /* as meshcore_update_release_t.tag */
+static char available_tag[24]; /* 0.9.29: a newer version found, "" when none */
+static bool available_beta;     /* it is a pre-release */
+static bool net_was;            /* Internet seen at the last tick */
+static uint32_t net_since;      /* when it came */
 static void (*auto_notice)(void *, const char *, bool);
 static void *auto_notice_context;
 /* Language packs (0.9.9): one download at a time for the program, its
  * thread outlives the screens like the update check's. */
-static meshcore_lang_download_t lang_download;
+static meshcore_lang_download_t lang_download MESHCORE_PSRAM_BSS;
 static bool lang_download_ready;
 /* 0.9.22: the logs sent over USB, one export at a time for the program. */
-static meshcore_log_export_t log_export;
+static meshcore_log_export_t log_export MESHCORE_PSRAM_BSS;
 static bool log_export_ready;
 #define TICK_MS 300U
 
@@ -55,6 +60,7 @@ typedef struct {
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
+    lv_obj_t *animations; /* 0.9.42 */
     int hour, minute; /* time being set by hand */
     /* 0.9.9: languages, English then the packs (card, then repository). */
     meshcore_lang_entry_t langs[MESHCORE_LANG_MAX];
@@ -66,6 +72,7 @@ typedef struct {
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
     lv_obj_t *wipe, *wipe_note; /* 0.9.21: emergency wipe, a long press */
+    lv_obj_t *text_size[2], *text_note, *text_restart; /* 0.9.26: large text, at the next start */
     int pin_step, pin_goal;
     char pin_first[MESHCORE_PIN_MAX + 1];
     /* Bluetooth */
@@ -77,6 +84,7 @@ typedef struct {
     /* tools */
     lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status, *card_recover, *card_status;
     lv_obj_t *logs_usb, *logs_erase; /* 0.9.24: ERASE THE SENT LOGS, after a send */
+    lv_obj_t *report_qr;             /* 0.9.26: the report page, to open on a phone or a computer */
     bool logs_sending;
     uint32_t logs_erase_at;
     char card_note[96]; /* the last RÉCUPÉRER, shown under the summary */
@@ -95,6 +103,7 @@ typedef struct {
     int install_pct, install_text_pct;                /* shown now; -1 none */
     meshcore_release_t offer;
     bool offered, installing, install_done, restart_pending;
+    bool power_told, stop_asked; /* 0.9.33: the battery said why; a stop asked */
     uint32_t install_at, restart_at;
     bool checking;
     bool auto_run; /* the check under way is the automatic one */
@@ -197,12 +206,12 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
         const meshcore_lang_entry_t *l = &h->langs[i];
         if (strcmp(l->code, p->language) == 0)
             chosen = i;
-        lv_obj_set_hidden(h->lang_pick[i], !l->on_card);
+        lv_obj_set_hidden(h->lang_pick[i], !(l->on_card || l->built_in)); /* 0.9.26: built in */
         /* 0.9.16: a pack on the card can be fetched again, with the texts
          * of the newer versions. */
         lv_obj_set_hidden(h->lang_get[i], !l->downloadable);
         char label[MESHCORE_I18N_NAME_SIZE + 24];
-        snprintf(label, sizeof(label), l->on_card ? _("UPDATE %s") : _("GET %s"), l->name);
+        snprintf(label, sizeof(label), l->on_card || l->built_in ? _("UPDATE %s") : _("GET %s"), l->name);
         meshcore_form_set_button(h->lang_get[i], label);
         lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, h->lang_waiting || !lang_download_ready ||
                                                                 meshcore_device_storage()[0] == '\0');
@@ -266,7 +275,7 @@ static void language_clicked(lv_event_t *e)
     holder_t *h = lv_event_get_user_data(e);
     lv_obj_t *t = lv_event_get_current_target(e);
     if (t == h->restart) {
-        meshcore_device_restart();
+        meshcore_device_restart("RESTART, Keyboard and language");
         return;
     }
     for (unsigned int i = 0; i < h->lang_count; ++i) {
@@ -330,6 +339,15 @@ static void refresh_display(holder_t *h)
     const meshcore_prefs_t *p = meshcore_device_prefs();
     char t[96];
     meshcore_form_choose(h->theme, 2, p->theme);
+    meshcore_form_choose(h->text_size, 2, p->text_large ? 1 : 0);
+    {
+        /* The fonts are chosen at start: a new size waits for a restart. */
+        bool pending = p->text_large != meshcore_typography_large();
+        meshcore_form_set(h->text_note, pending ? (meshcore_device_can_restart() ? _("The new text size applies after a restart.")
+                                                                                 : _("The new text size applies when CORE5 starts again."))
+                                                : _("Large: bigger letters everywhere, drawn sharp at their size. Applies after a restart."));
+        lv_obj_set_hidden(h->text_restart, !pending || !meshcore_device_can_restart());
+    }
     lv_obj_set_state(h->sound, LV_STATE_CHECKED, p->sound);
     lv_slider_set_value(h->volume, (int32_t)p->volume, LV_ANIM_OFF);
     lv_obj_set_state(h->volume, LV_STATE_DISABLED, !p->sound);
@@ -375,6 +393,7 @@ static void refresh_display(holder_t *h)
     lv_obj_set_state(h->lock_less, LV_STATE_DISABLED, p->lock_s == 0);
     lv_obj_set_state(h->lock_more, LV_STATE_DISABLED, meshcore_prefs_lock_step(p->lock_s, 1) == p->lock_s);
     lv_obj_set_state(h->saver, LV_STATE_CHECKED, p->screensaver);
+    lv_obj_set_state(h->animations, LV_STATE_CHECKED, p->animations);
     lv_obj_set_hidden(h->off_row, !p->screensaver);
     meshcore_prefs_duration_text(p->screen_off_s, t, sizeof(t));
     meshcore_form_set(h->off, t);
@@ -513,6 +532,13 @@ static void display_clicked(lv_event_t *e)
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
             p.layout = (meshcore_layout_t)i;
+    for (unsigned int i = 0; i < 2; ++i)
+        if (t == h->text_size[i])
+            p.text_large = i == 1;
+    if (t == h->text_restart) {
+        meshcore_device_restart("RESTART, text size");
+        return;
+    }
     if (t == h->zone_less && p.timezone > 0)
         --p.timezone;
     else if (t == h->zone_more)
@@ -558,6 +584,8 @@ static void display_changed(lv_event_t *e)
         p.timezone_auto = on;
     else if (t == h->saver)
         p.screensaver = on;
+    else if (t == h->animations)
+        p.animations = on;
     else if (t == h->volume)
         p.volume = (unsigned int)lv_slider_get_value(t);
     else if (t == h->backlight)
@@ -632,7 +660,15 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     if ((sec = meshcore_form_section(h->holder, _("Display"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
         meshcore_form_text(row, _("Backlight"), true, 0xE6DCF7, false, c) == NULL ||
         (h->backlight = meshcore_form_slider(row, 10, 100, c, display_changed, h)) == NULL ||
-        (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL)
+        (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL || meshcore_form_text(row, _("Text size"), true, 0xE6DCF7, false, c) == NULL ||
+        (h->text_size[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||
+        (h->text_size[1] = meshcore_form_button(row, _("LARGE"), false, c, display_clicked, h)) == NULL ||
+        (h->text_restart = meshcore_form_button(row, _("RESTART"), true, c, display_clicked, h)) == NULL ||
+        (h->text_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL ||
+        (h->animations = meshcore_form_switch(sec, _("Animations"), c, display_changed, h)) == NULL ||
+        meshcore_form_text(sec, _("Start-up and closing fades, banners sliding in. Light: no full repaint."), true, 0x81758E,
+                           true, c) == NULL)
         return fail(h, "Display");
     /* Veille et verrouillage */
     if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
@@ -659,7 +695,7 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->wipe = meshcore_form_button(sec, _("HOLD TO ERASE EVERYTHING"), false, c, wipe_pressed, h)) == NULL ||
         lv_obj_add_event_cb(h->wipe, wipe_pressed, LV_EVENT_LONG_PRESSED, h) == NULL ||
         (h->wipe_note = meshcore_form_text(sec,
-                                           _("Messages, contacts of the Unit C6L, positions heard, Wi-Fi passwords, map keys, backups, "
+                                           _("Messages, contacts of the radio module, positions heard, Wi-Fi passwords, map keys, backups, "
                                              "logs and map cache, in one go, then CORE5 restarts. Settings and PIN code stay."),
                                            true, 0x81758E, true, c)) == NULL)
         return fail(h, "Emergency wipe");
@@ -779,6 +815,7 @@ static void update_holder(holder_t *h);
 static void auto_update(holder_t *h);
 static void refresh_update(holder_t *h);
 static void refresh_install(holder_t *h);
+static bool power_text(char *out, size_t size);
 
 static void tick(lv_timer_t *timer)
 {
@@ -787,8 +824,8 @@ static void tick(lv_timer_t *timer)
         auto_update(h);
         if (h->checking)
             refresh_update(h);
-        else if (h->installing || h->restart_pending || h->install_at != 0)
-            refresh_install(h); /* the progress, the restart, the confirmation running out */
+        else if (h->installing || h->restart_pending || h->install_at != 0 || h->offered)
+            refresh_install(h); /* the progress, the restart, the confirmation running out, the battery */
     }
     bool visible = false;
     for (unsigned int i = 0; i < sizeof(h->sections) / sizeof(h->sections[0]) && h->sections[i] != NULL; ++i)
@@ -961,7 +998,7 @@ static void backup_now(holder_t *h)
 static void restore_now(holder_t *h)
 {
     char dir[MESHCORE_STORAGE_PATH_SIZE + 32], path[MESHCORE_STORAGE_PATH_SIZE + 64], line[200];
-    static uint8_t text[MESHCORE_BACKUP_MAX + 1];
+    static uint8_t text[MESHCORE_BACKUP_MAX + 1] MESHCORE_PSRAM_BSS;
     size_t size = 0;
     meshcore_backup_t b;
     memset(&b, 0, sizeof(b));
@@ -1075,6 +1112,37 @@ static void tools_clicked(lv_event_t *e)
     refresh_tools(h);
 }
 
+/* 0.9.26: Report a problem, the QR code of the report page beside the way
+ * to go: the Tab5 on a computer by USB-C, the page in Chrome, Edge or Opera. */
+static bool report_row(holder_t *h, lv_obj_t *sec)
+{
+    bool c = h->compact;
+    lv_obj_t *row = meshcore_form_row(sec, c), *words;
+    if (row == NULL)
+        return false;
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_top(row, c ? 4 : 10, 0);
+    if ((h->report_qr = lv_qrcode_create(row)) == NULL || (words = meshcore_ui_panel(row)) == NULL)
+        return false;
+    lv_qrcode_set_size(h->report_qr, c ? 96 : 148);
+    lv_qrcode_set_dark_color(h->report_qr, lv_color_hex(0x120C1E));
+    lv_qrcode_set_light_color(h->report_qr, lv_color_hex(0xF4F0FF));
+    lv_qrcode_set_quiet_zone(h->report_qr, true);
+    if (lv_qrcode_update(h->report_qr, MESHCORE_CORE5_REPORT_URL, (uint32_t)strlen(MESHCORE_CORE5_REPORT_URL)) != LV_RESULT_OK)
+        return false;
+    lv_obj_set_height(words, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(words, 1);
+    lv_obj_set_width(words, 1);
+    lv_obj_set_flex_flow(words, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(words, c ? 2 : 6, 0);
+    return meshcore_form_text(words, _("Report a problem"), false, 0xE6DCF7, true, c) != NULL &&
+           meshcore_form_text(words, _("Scan the code, or open the address in Chrome, Edge or Opera on a computer. Plug the "
+                                       "Tab5 into it with a USB-C cable and touch CONNECT on the page: it records the log, "
+                                       "keeps what helps and prepares the report."),
+                              true, 0x81758E, true, c) != NULL &&
+           meshcore_form_text(words, MESHCORE_CORE5_REPORT_URL, true, 0xCBB8EA, true, c) != NULL;
+}
+
 lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
 {
     holder_t *h = new_holder(column, TOOLS, compact);
@@ -1114,7 +1182,7 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->logs_erase = meshcore_form_button(row, _("ERASE THE SENT LOGS"), false, c, tools_clicked, h)) == NULL ||
         (h->logs_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
-        (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
+        !report_row(h, sec) || (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
         return fail(h, "Logs");
     remember_sections(h);
     refresh_tools(h);
@@ -1237,20 +1305,37 @@ void meshcore_update_settings_auto_reset(void)
     auto_ran = false;
     auto_last_ms = 0;
     auto_told[0] = '\0';
+    available_tag[0] = '\0';
+    net_was = false;
+    net_since = 0;
 }
 
-/* Automatic check: MESHCORE_UPDATE_AUTO_FIRST_MS after the start, then every
- * MESHCORE_UPDATE_AUTO_EVERY_MS; when it could not answer, again after
- * MESHCORE_UPDATE_AUTO_RETRY_MS. Only with Internet and Hors ligne off. */
+bool meshcore_update_settings_available(char *tag, size_t size)
+{
+    /* The user's choice first (0.9.29): no automatic check, no pastille; a
+     * beta found earlier goes when betas are turned off. */
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    bool shown = available_tag[0] != '\0' && p->update_check && (!available_beta || p->update_beta);
+    if (tag != NULL && size > 0)
+        snprintf(tag, size, "%s", shown ? available_tag : "");
+    return shown;
+}
+
+/* Automatic check: MESHCORE_UPDATE_AUTO_AFTER_NET_MS after Internet arrives,
+ * then every MESHCORE_UPDATE_AUTO_EVERY_MS; when it could not answer, again
+ * after MESHCORE_UPDATE_AUTO_RETRY_MS. Only with Internet and Hors ligne off. */
 static void auto_update(holder_t *h)
 {
     const meshcore_prefs_t *p = meshcore_device_prefs();
-    if (h->checking || !p->update_check || !updates_ready || !meshcore_map_network() ||
-        meshcore_map_config()->offline_only)
-        return;
     uint32_t now = lv_tick_get();
+    bool net = meshcore_map_network() && !meshcore_map_config()->offline_only;
+    if (net && !net_was)
+        net_since = now;
+    net_was = net;
+    if (h->checking || !p->update_check || !updates_ready || !net)
+        return;
     bool due = auto_ran ? lv_tick_diff(now, auto_last_ms) >= MESHCORE_UPDATE_AUTO_EVERY_MS
-                        : now >= MESHCORE_UPDATE_AUTO_FIRST_MS;
+                        : lv_tick_diff(now, net_since) >= MESHCORE_UPDATE_AUTO_AFTER_NET_MS;
     if (!due || !meshcore_update_check_start(&updates, p->update_beta))
         return;
     auto_ran = true;
@@ -1277,6 +1362,9 @@ static const char *install_reason(meshcore_install_reason_t reason)
         return _("Writing to the memory failed. Nothing changed: try again.");
     case MESHCORE_INSTALL_NO_SLOT:
         return _("This Tab5 cannot install by itself yet: flash version 0.9.20 or later once over USB.");
+    case MESHCORE_INSTALL_STOPPED:
+        return _("Stopped: the battery got too low without the cable. Nothing changed: plug the USB-C cable and "
+                 "install again.");
     default:
         return _("Download failed (Wi-Fi or GitHub). Nothing changed: try again.");
     }
@@ -1332,7 +1420,7 @@ buttons:
     show(h->install_bar, h->installing);
     if (h->restart_pending && lv_tick_elaps(h->restart_at) >= 3000U) {
         h->restart_pending = false;
-        meshcore_device_restart(); /* the Tab5 keeps the history first */
+        meshcore_device_restart("update installed"); /* the Tab5 keeps the history first */
     }
     bool armed = meshcore_form_armed(h->install_at, CONFIRM_MS);
     if (!armed)
@@ -1348,8 +1436,47 @@ buttons:
     else
         snprintf(label, sizeof(label), _("INSTALL %s"), h->offer.tag);
     meshcore_form_set_button(h->install, label);
-    lv_obj_set_state(h->install, LV_STATE_DISABLED, h->installing || h->install_done || h->checking);
+    /* 0.9.33: the battery. Before: INSTALL greyed with the reason; during the
+     * download: stopped cleanly if the level falls without the cable. */
+    char power[160];
+    bool blocked = h->offered && !h->installing && !h->install_done && power_text(power, sizeof(power));
+    if (blocked && strcmp(lv_label_get_text(h->install_status), power) != 0) {
+        meshcore_form_set(h->install_status, power);
+        show(h->install_status, true);
+    } else if (!blocked && h->power_told && !h->installing && !h->install_done) {
+        meshcore_form_set(h->install_status, "");
+        show(h->install_status, false);
+    }
+    h->power_told = blocked;
+    if (h->installing && !h->stop_asked) {
+        bool known = false, cable = false;
+        uint8_t level = 0;
+        meshcore_device_power(&known, &level, &cable);
+        if (meshcore_update_power_stop(known, level, cable)) {
+            h->stop_asked = true;
+            meshcore_notice("update", "battery at %u %% without the cable: download stopped", (unsigned int)level);
+            meshcore_device_install_stop();
+        }
+    }
+    if (!h->installing)
+        h->stop_asked = false;
+    lv_obj_set_state(h->install, LV_STATE_DISABLED, h->installing || h->install_done || h->checking || blocked);
     lv_obj_set_state(h->check, LV_STATE_DISABLED, h->checking || h->installing || h->install_done);
+}
+
+/* 0.9.33: why the battery does not allow INSTALL now (false: it does). */
+static bool power_text(char *out, size_t size)
+{
+    bool known = false, cable = false;
+    uint8_t level = 0;
+    meshcore_device_power(&known, &level, &cable);
+    meshcore_update_power_t p = meshcore_update_power(known, level, cable);
+    if (p == MESHCORE_UPDATE_POWER_LOW)
+        snprintf(out, size, _("Battery at %u %%: plug the USB-C cable to install (%u %% at least on battery)."),
+                 (unsigned int)level, MESHCORE_UPDATE_MIN_BATTERY);
+    else if (p == MESHCORE_UPDATE_POWER_UNKNOWN)
+        snprintf(out, size, "%s", _("Battery level not known yet: plug the USB-C cable to install, or wait a moment."));
+    return p != MESHCORE_UPDATE_POWER_OK;
 }
 
 static void install_clicked(lv_event_t *e)
@@ -1366,7 +1493,10 @@ static void install_clicked(lv_event_t *e)
     }
     h->install_at = 0;
     const char *why = NULL;
-    if (meshcore_map_config()->offline_only)
+    char power[160];
+    if (power_text(power, sizeof(power)))
+        why = power;
+    else if (meshcore_map_config()->offline_only)
         why = _("Offline mode on (Options quick settings): turn it off to install.");
     else if (!meshcore_map_network())
         why = _("No Internet access: connect the Wi-Fi to install.");
@@ -1394,6 +1524,14 @@ static void refresh_update(holder_t *h)
         meshcore_update_result_t r = meshcore_update_check_result(&updates);
         if (r.state != MESHCORE_UPDATE_CHECKING) {
             h->checking = false;
+            if (r.state == MESHCORE_UPDATE_NEWER) /* the pastille (0.9.29) */
+            {
+                snprintf(available_tag, sizeof(available_tag), "%s", r.newest.tag);
+                available_beta = r.newest.prerelease;
+            }
+            else if (r.state == MESHCORE_UPDATE_UP_TO_DATE || r.state == MESHCORE_UPDATE_AHEAD ||
+                     r.state == MESHCORE_UPDATE_NOTHING)
+                available_tag[0] = '\0';
             if (h->auto_run) {
                 h->auto_run = false;
                 if (r.state == MESHCORE_UPDATE_FAILED || r.state == MESHCORE_UPDATE_LIMITED) /* again sooner */
@@ -1473,9 +1611,20 @@ static void update_switched(lv_event_t *e)
 {
     holder_t *h = lv_event_get_user_data(e);
     meshcore_prefs_t p = prefs_copy();
+    bool was_check = p.update_check, was_beta = p.update_beta;
     p.update_check = lv_obj_has_state(h->auto_check, LV_STATE_CHECKED);
     p.update_beta = lv_obj_has_state(h->beta, LV_STATE_CHECKED);
     meshcore_device_set_prefs(&p);
+    /* 0.9.29: a choice that widens what is wanted (the automatic check on,
+     * betas on) asks GitHub again in a few seconds, not tomorrow; one that
+     * narrows it hides what no longer fits (meshcore_update_settings_available). */
+    if ((p.update_check && !was_check) || (p.update_check && p.update_beta && !was_beta)) {
+        auto_ran = false;
+        net_was = false; /* counts from now, as if Internet had just come */
+        auto_told[0] = '\0';
+    }
+    if (p.update_beta != was_beta)
+        available_tag[0] = '\0'; /* the next answer says again, for the new choice */
     refresh_update(h);
 }
 
@@ -1588,6 +1737,9 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->pin_pad = h->pin_pad;
         snprintf(out->pin_note, sizeof(out->pin_note), "%s", h->pin_note ? lv_label_get_text(h->pin_note) : "");
         out->wipe = h->wipe;
+        memcpy(out->text_size, h->text_size, sizeof(out->text_size));
+        out->text_restart = h->text_restart;
+        snprintf(out->text_note, sizeof(out->text_note), "%s", h->text_note ? lv_label_get_text(h->text_note) : "");
         snprintf(out->wipe_note, sizeof(out->wipe_note), "%s", h->wipe_note ? lv_label_get_text(h->wipe_note) : "");
         out->hour_less = h->hour_less;
         out->hour_more = h->hour_more;
@@ -1600,6 +1752,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->lock_less = h->lock_less;
         out->lock_more = h->lock_more;
         out->saver = h->saver;
+        out->animations = h->animations;
         out->off_less = h->off_less;
         out->off_more = h->off_more;
         snprintf(out->off, sizeof(out->off), "%s", lv_label_get_text(h->off));
@@ -1626,6 +1779,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->restore = h->restore;
         out->logs = h->logs;
         out->logs_usb = h->logs_usb;
+        out->report_qr = h->report_qr;
         out->logs_erase = h->logs_erase;
         out->card_recover = h->card_recover;
         snprintf(out->card_status, sizeof(out->card_status), "%s", lv_label_get_text(h->card_status));

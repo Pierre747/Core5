@@ -28,7 +28,7 @@ typedef struct {
  * Options screen will set; "—" until it is known. */
 static const page_t pages[] = {
     {"01 / SYSTEM BOARD", "NETWORK / OVERVIEW", N_("HOME"),
-     "LIVE NETWORK TELEMETRY // MESHCORE RADIO // UNIT C6L", 4,
+     "LIVE NETWORK TELEMETRY // MESHCORE RADIO // COMPANION", 4,
      {N_("OPERATING FREQUENCY"), N_("SPREADING FACTOR"), N_("CODING RATE"), N_("BANDWIDTH")},
      {"—", "—", "—", "—"},
      {"MHz", NULL, NULL, "kHz"}, false, {N_("FREQ."), "SF", "CR", "BW"}},

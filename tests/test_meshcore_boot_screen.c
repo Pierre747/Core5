@@ -76,7 +76,27 @@ static void run(int32_t w, int32_t h, bool compact)
     CHECK(flushes > 0);
     /* Setting the same thing again changes nothing. */
     CHECK(meshcore_boot_screen_set(boot, steps[0], MESHCORE_BOOT_DONE, "ST7121"));
+    /* 0.9.42: the ring around the mark: 2 of 10 steps finished (done or gone
+     * on without); a running one does not count; all finished: full. */
+    CHECK(meshcore_boot_screen_progress(boot) == 200);
+    for (int i = 0; i < 10; ++i)
+        CHECK(meshcore_boot_screen_set(boot, i, i == 4 ? MESHCORE_BOOT_WARNING : MESHCORE_BOOT_DONE, NULL));
+    CHECK(meshcore_boot_screen_progress(boot) == 1000 && meshcore_boot_screen_progress(NULL) == 0);
+    flushes = 0;
+    lv_refr_now(display);
+    CHECK(flushes > 0);
     lv_obj_delete(boot);
+    /* 0.9.42: the closing screen: the mark, its ring full, the line; no steps. */
+    lv_obj_t *bye = meshcore_boot_screen_farewell(top, compact, "CORE5 restarts…");
+    CHECK(bye != NULL && meshcore_boot_screen_progress(bye) == 1000);
+    CHECK(meshcore_boot_screen_snapshot(bye, &s) && s.steps == 0 && strcmp(s.version, "CORE5 restarts…") == 0);
+    CHECK(lv_obj_is_hidden(s.list) && !lv_obj_is_hidden(s.mark));
+    lv_obj_update_layout(bye);
+    CHECK(inside(s.mark, w, h));
+    flushes = 0;
+    lv_refr_now(display);
+    CHECK(flushes > 0);
+    lv_obj_delete(bye);
     lv_display_delete(display);
 }
 

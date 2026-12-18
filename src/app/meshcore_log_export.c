@@ -1,4 +1,5 @@
 #include "meshcore_log_export.h"
+#include "meshcore_attr.h"
 #include "meshcore_logbook.h"
 #include "meshcore_storage.h"
 #include <dirent.h>
@@ -101,7 +102,7 @@ static int export_logs(const char *root, FILE *out, meshcore_log_export_sent_t *
     DIR *d = opendir(dir);
     if (d == NULL)
         return -1;
-    static char names[MESHCORE_LOG_EXPORT_MAX_FILES][64]; /* one export at a time (the job) */
+    static char names[MESHCORE_LOG_EXPORT_MAX_FILES][64] MESHCORE_PSRAM_BSS; /* one export at a time (the job) */
     size_t count = 0;
     struct dirent *e;
     while ((e = readdir(d)) != NULL && count < MESHCORE_LOG_EXPORT_MAX_FILES) {

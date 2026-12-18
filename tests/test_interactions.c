@@ -13,6 +13,7 @@
 #include "simulator_input.h"
 #include "app/meshcore_keys.h"
 #include "app/meshcore_sim.h"
+#include "ui/meshcore_typography.h"
 #include "ui/meshcore_clipboard.h"
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_device.h"
@@ -1293,12 +1294,16 @@ int main(int argc, char **argv)
 {
     int32_t width = 1280, height = 720;
     zoom = 1.0f;
-    if (argc == 4) {
+    bool large = false; /* 0.9.26: "large" after the zoom, the large text */
+    if (argc == 4 || argc == 5) {
         width = atoi(argv[1]);
         height = atoi(argv[2]);
         CHECK(meshcore_simulator_parse_zoom(argv[3], &zoom));
+        large = argc == 5 && strcmp(argv[4], "large") == 0;
+        CHECK(argc == 4 || large);
     }
-    snprintf(config, sizeof(config), "%dx%d zoom %.2f", (int)width, (int)height, (double)zoom);
+    snprintf(config, sizeof(config), "%dx%d zoom %.2f%s", (int)width, (int)height, (double)zoom, large ? " large text" : "");
+    CHECK(meshcore_typography_set_large(large) && meshcore_typography_large() == large);
 
     lv_init();
     lv_log_register_print_cb(capture_log);
@@ -1314,6 +1319,8 @@ int main(int argc, char **argv)
     meshcore_map_set_keys(&keys);
     nav = meshcore_navigation_create(lv_screen_active());
     CHECK(nav != NULL);
+    /* The fonts are in use: the other size waits for a restart. */
+    CHECK(!meshcore_typography_set_large(!large) && meshcore_typography_large() == large && meshcore_typography_set_large(large));
     CHECK(meshcore_sim_start(&sim, &model, MESHCORE_SIM_NORMAL, 3));
     CHECK(meshcore_navigation_bind_model(nav, &model));
     pump(150);

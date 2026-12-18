@@ -24,6 +24,7 @@ typedef enum {
     MESHCORE_OPTIONS_ICON_MOON,      /* Vision nocturne */
     MESHCORE_OPTIONS_ICON_BELL_OFF,  /* Ne pas déranger */
     MESHCORE_OPTIONS_ICON_CLOUD_OFF, /* Hors ligne */
+    MESHCORE_OPTIONS_ICON_BLUETOOTH, /* 0.9.40: the companion over Bluetooth (top bar) */
     MESHCORE_OPTIONS_ICON_COUNT
 } meshcore_options_icon_t;
 

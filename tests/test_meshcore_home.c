@@ -253,6 +253,19 @@ static void check_plot(void)
     CHECK(!meshcore_radar_set_plot(radar, true, plots, MESHCORE_RADAR_MAX_PLOTS + 1, "", ""));
     CHECK(meshcore_radar_set_plot(radar, false, NULL, 0, NULL, NULL) && meshcore_radar_plot_snapshot(radar, &ps, NULL) &&
           !ps.on && ps.count == 0);
+    /* 0.9.28: 14/12 log (T096): five nodes of unknown position, the second
+     * one at 282° rounded just outside the disc, and the radar refused the
+     * whole plot. Every count of unknown nodes is taken now. */
+    for (int k = 0; k < 8; ++k) {
+        meshcore_node_t more = {.key = {(uint8_t)(10 + k)}, .name = "Blind", .type = MESHCORE_NODE_CHAT,
+                                .last_heard_ms = (uint32_t)(10 + k)};
+        CHECK(meshcore_model_heard_node(&m, &more));
+        meshcore_home_plot(&m, &own, plots, &count, range, note);
+        for (size_t i = 0; i < count; ++i)
+            CHECK((int32_t)plots[i].x * plots[i].x + (int32_t)plots[i].y * plots[i].y <= 1000 * 1000 &&
+                  plots[i].x % 5 == 0 && plots[i].y % 5 == 0);
+        CHECK(meshcore_radar_set_plot(radar, true, plots, count, range, note));
+    }
     lv_obj_delete(radar);
     lv_display_delete(d);
 }
