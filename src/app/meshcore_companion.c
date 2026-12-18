@@ -125,7 +125,8 @@ enum {
     KIND_REQUEST, /* CMD_SEND_STATUS_REQ / TELEMETRY_REQ: RESP_SENT, then the answer push */
     KIND_RESET_PATH, /* CMD_RESET_PATH before a DM's last send (0.9.14), then KIND_MESSAGE */
     KIND_TRACE_READ, /* CMD_GET_CONTACT_BY_KEY: the route as the radio has it now, then KIND_TRACE */
-    KIND_TRACE       /* CMD_SEND_TRACE_PATH: RESP_SENT, then PUSH_CODE_TRACE_DATA */
+    KIND_TRACE,      /* CMD_SEND_TRACE_PATH: RESP_SENT, then PUSH_CODE_TRACE_DATA */
+    KIND_NAME_READ   /* CMD_GET_CONTACT_BY_KEY: the name of a node shown without one (0.9.44) */
 };
 
 /* Stages of a request to a node (c->req.stage). */
@@ -297,6 +298,25 @@ static const uint8_t *full_key(const meshcore_companion_t *c, const uint8_t pref
     return NULL;
 }
 
+/* 0.9.44: a node the radio keeps, whose full key is known: its record is
+ * read again (take_action) for the name the radio took from its last advert
+ * (an advert of a known contact comes as PUSH_CODE_ADVERT, the key alone).
+ * So a node found by DISCOVER gets its name, and a node renamed by its
+ * owner is renamed here too. Once per key in the queue; a full queue drops
+ * the request (the next advert asks again). */
+static void want_name(meshcore_companion_t *c, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
+{
+    const meshcore_node_t *n = meshcore_model_find_node(c->model, key);
+    if (n == NULL || n->pending || full_key(c, key) == NULL)
+        return;
+    for (size_t i = 0; i < c->name_read_count; ++i)
+        if (memcmp(c->name_reads[i], key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return;
+    if (c->name_read_count >= MESHCORE_COMPANION_MAX_NAME_READS)
+        return;
+    memcpy(c->name_reads[c->name_read_count++], key, MESHCORE_MODEL_KEY_PREFIX);
+}
+
 /* The next key of a purge (or wipe) the radio keeps, from purge_next on.
  * Nodes only heard (not among the radio's contacts) have nothing to remove
  * there: skipped (0.9.21). False when none is left, or on a send failure
@@ -382,6 +402,7 @@ void meshcore_companion_start(meshcore_companion_t *c, uint32_t now_ms)
     c->sync_wanted = false;
     c->clock_wanted = false; /* the start-up sends the time anyway */
     c->discovery_running = false;
+    c->name_read_count = 0;
     memset(&c->info, 0, sizeof(c->info));
     memset(c->acks, 0, sizeof(c->acks));
     /* CORE5's default auto-add must not overwrite the radio's own setting:
@@ -736,7 +757,11 @@ static void control_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     if ((p[0] & 0xF0U) != DISCOVER_RESP || le32(p + 2) != c->discovery_tag)
         return;
     int snr_tenth = (int)(int8_t)f[1] * 10 / 4;
-    meshcore_model_discovery_reply(c->model, p + 6, NULL, node_type(p[0] & 0x0FU), snr_tenth, c->now_ms);
+    const meshcore_node_t *known = meshcore_model_find_node(c->model, p + 6);
+    bool nameless = known == NULL || known->name[0] == '\0';
+    if (meshcore_model_discovery_reply(c->model, p + 6, NULL, node_type(p[0] & 0x0FU), snr_tenth, c->now_ms) &&
+        nameless)
+        want_name(c, p + 6); /* a contact of the radio shown without its name */
 }
 
 static void advert_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
@@ -751,6 +776,7 @@ static void advert_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     if (n >= 1U + PUB_KEY)
         remember_key(c, f + 1);
     meshcore_model_heard_node(c->model, &node);
+    want_name(c, node.key); /* 0.9.44: the name the radio took from this advert */
     meshcore_model_contact_heard(c->model, node.key, c->now_ms); /* DMs waiting for it go again */
 }
 
@@ -1226,6 +1252,15 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
         if (!send_message(c, c->message_id))
             meshcore_model_message_result(m, c->message_id, MESHCORE_MESSAGE_FAILED, c->now_ms);
         break;
+    case KIND_NAME_READ:
+        if (code == RESP_CONTACT && n >= CONTACT_FRAME) {
+            char name[MESHCORE_MODEL_NAME_SIZE];
+            meshcore_companion_clean_text(f + 1 + PUB_KEY + 3 + PATH_MAX_BYTES, 32, name,
+                                          MESHCORE_MODEL_NAME_SIZE - 1U);
+            if (name[0] != '\0' && meshcore_model_set_node_name(m, f + 1, name))
+                logf_(c, "MeshCore: node %02X%02X%02X now named \"%s\" (radio's contacts)", f[1], f[2], f[3], name);
+        }
+        break; /* unchanged, not kept by the radio, or nameless there: the next advert asks again */
     case KIND_TRACE_READ:
         if (code == RESP_CONTACT && n >= CONTACT_FRAME) { /* the fresh route into the model */
             meshcore_node_t route;
@@ -1883,6 +1918,22 @@ static void take_action(meshcore_companion_t *c)
             meshcore_keys_wipe(password, sizeof(password));
             return;
         }
+    }
+    while (c->name_read_count > 0) { /* 0.9.44: after the user's actions */
+        uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+        memcpy(key, c->name_reads[0], sizeof(key));
+        memmove(c->name_reads[0], c->name_reads[1], (c->name_read_count - 1U) * MESHCORE_MODEL_KEY_PREFIX);
+        --c->name_read_count;
+        const meshcore_node_t *node = meshcore_model_find_node(m, key);
+        const uint8_t *full = full_key(c, key);
+        if (node == NULL || full == NULL)
+            continue; /* gone meanwhile */
+        uint8_t f[1U + PUB_KEY];
+        f[0] = CMD_GET_CONTACT_BY_KEY;
+        memcpy(f + 1, full, PUB_KEY);
+        if (send(c, f, sizeof(f), KIND_NAME_READ))
+            return;
+        break;
     }
     if (due(c->now_ms, c->battery_ms)) { /* 0.9.40: the companion's battery */
         c->battery_ms = c->now_ms + MESHCORE_COMPANION_BATTERY_MS;

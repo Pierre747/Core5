@@ -36,6 +36,7 @@
 #define MESHCORE_COMPANION_DISCOVERY_MS 8000U /* repeaters answer after a random delay */
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
 #define MESHCORE_COMPANION_MAX_KEYS 512U    /* full keys kept for removals (0.9.14: a contact each) */
+#define MESHCORE_COMPANION_MAX_NAME_READS 8U /* nameless nodes whose record is read again (0.9.44) */
 #define MESHCORE_COMPANION_MAX_ACKS 8U
 #define MESHCORE_COMPANION_MAX_LOGINS 8U         /* nodes logged in this session */
 #define MESHCORE_COMPANION_REQ_MIN_MS 4000U      /* wait at least, whatever the radio estimates */
@@ -123,6 +124,11 @@ typedef struct {
     bool purge_failed;
     bool discovery_running;
     uint32_t discovery_tag, discovery_end_ms;
+    /* 0.9.44: nodes shown without a name (found by DISCOVER, or kept by the
+     * radio before their name came): the radio's record is read again when
+     * they are heard, since an advert of a known contact only brings its key. */
+    uint8_t name_reads[MESHCORE_COMPANION_MAX_NAME_READS][MESHCORE_MODEL_KEY_PREFIX];
+    size_t name_read_count;
     struct {
         uint32_t ack, message_id, deadline_ms;
         bool used;
