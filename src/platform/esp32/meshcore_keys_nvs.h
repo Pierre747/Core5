@@ -3,7 +3,7 @@
 /* API keys of the Tab5 in ESP-IDF's encrypted NVS (meshcore_keys.h).
  *
  * NOT BUILT NOR TESTED in this repository yet (no ESP-IDF target): to be
- * validated on the Tab5 (docs/VERIFICATION_TAB5.md).
+ * validated on the Tab5 (docs/archive/VERIFICATION_TAB5.md).
  *
  * What it relies on (sdkconfig and partitions, docs/MAPS.md):
  * - a dedicated NVS partition "core5_keys" (partitions.csv), apart from

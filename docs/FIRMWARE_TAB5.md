@@ -114,7 +114,7 @@ Le module se monte tablette éteinte.
 
 ## 6. Quoi tester, quoi me renvoyer
 
-La liste détaillée est dans [VERIFICATION_TAB5.md](VERIFICATION_TAB5.md). En
+La liste détaillée est dans [archive/VERIFICATION_TAB5.md](archive/VERIFICATION_TAB5.md). En
 priorité :
 
 1. L’image : nette, dans le bon sens (si elle est à l’envers dans ta prise en

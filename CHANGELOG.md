@@ -11,9 +11,19 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## 0.9.43 — 2026-12-18 (1.0 candidate)
+## 0.9.43 — 2026-12-18 (stable)
+
+The first **stable** version: 3 hours of endurance on the Tab5 without a
+crash or a memory leak (18/12); it becomes the recommended version,
+on M5Burner too.
 
 ### Major
+- **CORE5 is open to every MeshCore companion**, no longer only the Unit
+  C6L: a RAK, Heltec, LilyGO, Seeed… companion with the **USB** firmware on
+  the USB-A port, or with the **Bluetooth** firmware (searched and paired
+  with its PIN on the Tab5), or the Unit C6L on the Grove port. (Built from
+  0.9.35 to 0.9.41: USB-to-serial chips, Bluetooth, the RADIO window, the
+  welcome assistant.)
 - **1.0 candidate**: nothing new on screen; the last details before 1.0.
 - The way to 1.0 checked: a stable **v1.0.0** is offered to a 0.9.43 with
   or without the betas, and a 1.0.0 is up to date with it. The tag must
@@ -29,6 +39,12 @@ detailed technical notes (in French) are in
   the trend over the run, "steady" or "down by about … KB"); a warning
   when several Espressif devices are plugged into the PC (a C6L and the
   Tab5 share the same ids).
+- **Documentation and README redone** (FR/EN): every screen captured again
+  from CORE5's own code, in WebP, with animated WebP (start-up, welcome
+  assistant, Bluetooth pairing, banner, DISCOVER, trace-route, route on the
+  map); the hardware tried (Unit C6L, M5Stack GPS V2 and its switches 2 and 7,
+  BT-104D GNSS antenna); the three ways to the radio. Pictures made by
+  `tests/capture_docs.c` and `scripts/docs_images.py`.
 
 ## 0.9.42 — 2026-12-18
 
