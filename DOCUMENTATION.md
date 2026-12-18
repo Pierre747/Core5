@@ -573,6 +573,22 @@ a contact opens its conversation).
 *On this page's pictures, the simulator is offline: the map has no basemap,
 only its grid.*
 
+### Get a map key (optional)
+
+OpenStreetMap works with nothing to do. For the **CARTO Dark Matter** basemap
+or for **Geoapify**, you need your own key, free:
+
+| Provider | Where to make your key | Good to know |
+| --- | --- | --- |
+| **CARTO** (Dark Matter) | [carto.com/basemaps/apikey](https://www.carto.com/basemaps/apikey/) | No account: the key comes by email within a minute. Free for non-commercial use (up to 5 million tiles a month). Online only |
+| **Geoapify** | [myprojects.geoapify.com/register](https://myprojects.geoapify.com/register) | A free account, no credit card. Create a project: its first key is made by itself, copy it. Also used for offline maps and the approximate position |
+
+Then, on the Tab5: Options › **Position and map** › Map › **SET** › **API
+KEYS** › **ENTER**, and paste or type the key. CORE5 checks it with the
+provider: it is only shown valid once the provider accepts it. It is kept
+encrypted for this Tab5, shown only by its last four characters and never in a
+log ([more on the keys](docs/MAPS.md#api-keys)).
+
 ## Options
 
 ![Options](docs/images/en/options.webp)

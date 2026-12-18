@@ -57,7 +57,7 @@ avec tous les appareils et toutes les applications MeshCore.
 </table>
 
 - 💬 **Parler** : canaux (Public, #hashtag, privés par QR code), messages directs avec accusés de réception, rooms.
-- 🗺️ **Voir** : la carte (OpenStreetMap sans clé, CARTO, Geoapify, tes tuiles sur la microSD), les nœuds autour de toi, le GPS.
+- 🗺️ **Voir** : la carte (OpenStreetMap sans clé, CARTO et Geoapify avec [ta clé gratuite](DOCUMENTATION.fr.md#obtenir-une-clé-de-carte-facultatif), tes tuiles sur la microSD), les nœuds autour de toi, le GPS.
 - 🔐 **Garder** : historique chiffré, code PIN, effacement d'urgence, aucune clé ni mot de passe dans les journaux.
 - 🌍 **Vivre avec** : anglais, français, espagnol ; Wi-Fi ; animations légères ; mises à jour signées par le Wi-Fi.
 
