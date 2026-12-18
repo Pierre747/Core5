@@ -1511,6 +1511,7 @@ static void test_inquiry(void)
     CHECK(sn && strcmp(sn->name, "Relais Gaujac") == 0 && !sn->has_location);
     CHECK(strcmp(meshcore_model_find_discovered(&model, stranger)->name, "Relais Gaujac") == 0);
     CHECK(logged("inquiry C0C1C2 done (2/2): not in the radio's contacts, no position advertised yet"));
+    CHECK(logged("inquiry 101112: clock +") && logged(" s from ours, forwarding off"));
     /* Asked again at once: not on air again (2 min). */
     unsigned int anon = radio.commands[57];
     CHECK(meshcore_model_request_discovery(&model));
@@ -1547,6 +1548,24 @@ static void test_inquiry(void)
     CHECK(meshcore_model_heard_node(&model, &again));
     sn = meshcore_model_find_node(&model, stranger);
     CHECK(sn && strcmp(sn->name, "Relais Gaujac") == 0 && sn->has_location && sn->latitude_e6 == 44489500);
+
+    /* A session already open (the user asked its status just before): no
+     * login sent, and the guest login counts as accepted. */
+    setup_radio();
+    start(0);
+    uint8_t prefix6[6];
+    memcpy(prefix6, radio.contacts[0].key, 6);
+    CHECK(meshcore_model_request_status(&model, prefix6));
+    run(3000, 0);
+    unsigned int logins = radio.commands[26];
+    CHECK(logins == 1 && meshcore_model_request_discovery(&model));
+    run(50, 0);
+    tag = get32(radio.last_cmd + 3);
+    discovery_reply32(tag, radio.contacts[0].key, 2);
+    run(MESHCORE_COMPANION_DISCOVERY_MS + 20000, 0);
+    d = meshcore_model_details(&model, radio.contacts[0].key);
+    CHECK(radio.commands[26] == logins && d && d->guest == MESHCORE_GUEST_ACCEPTED && d->has_stats);
+    CHECK(logged("done (1/1): in the radio's contacts, position known, guest accepted"));
 
     /* A node that refuses the guest login: nothing more asked of it. */
     setup_radio();

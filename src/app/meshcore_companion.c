@@ -1170,8 +1170,14 @@ static void inq_advance(meshcore_companion_t *c, uint8_t to, bool on_air)
     c->inq.phase = PH_DUE;
     if (on_air)
         c->inq.next_ms = c->now_ms + MESHCORE_COMPANION_INQUIRY_GAP_MS;
-    if (c->inq.step == INQ_LOGIN && inq_logged(c))
-        c->inq.step = INQ_STATUS; /* a session already open */
+    if (c->inq.step == INQ_LOGIN && inq_logged(c)) {
+        c->inq.step = INQ_STATUS; /* a session already open (Tab5, 18/12: "guest not tried" though it was in) */
+        meshcore_node_details_t *e = inq_details(c);
+        if (e != NULL && e->guest != MESHCORE_GUEST_ACCEPTED) {
+            e->guest = MESHCORE_GUEST_ACCEPTED;
+            inq_learned(c);
+        }
+    }
     if (c->inq.step == INQ_STATUS && !inq_repeater(c))
         c->inq.step = INQ_INFO;
     if (c->inq.step == INQ_NEIGHBOURS && !inq_repeater(c))
@@ -1367,8 +1373,12 @@ static bool inq_push(meshcore_companion_t *c, uint8_t code, const uint8_t *f, si
                 e->has_clock = true;
                 e->clock_offset_s = (int32_t)(clock - now);
             }
-            if (step == INQ_CLOCK && len >= 5)
+            if (step == INQ_CLOCK && len >= 5) {
                 e->features = d[4];
+                logf_(c, "MeshCore: inquiry %02X%02X%02X: clock %s%ld s from ours%s", c->inq.key[0], c->inq.key[1],
+                      c->inq.key[2], e->clock_offset_s >= 0 ? "+" : "", (long)e->clock_offset_s,
+                      (e->features & 0x80U) != 0 ? ", forwarding off" : "");
+            }
             if (step == INQ_OWNER) { /* "name\nowner" (the owner's text may hold more lines) */
                 answer_line(d + 4, len - 4, 0, false, text, sizeof(text));
                 if (text[0] != '\0' && meshcore_model_name_valid(text))
