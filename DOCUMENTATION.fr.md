@@ -500,14 +500,52 @@ efface.
 - Chaque conversation garde ses **200 derniers messages** : 50 affichés,
   **MESSAGES PLUS ANCIENS** en haut en ajoute 50. Ils reviennent après un
   redémarrage.
-- **Appui long sur un message** : le renvoyer, le supprimer de cette Tab5,
-  ou voir son **chemin sur la carte**.
+- **Appui long sur un message** : ses **Infos**, le renvoyer, le supprimer
+  de cette Tab5, ou voir son **chemin sur la carte**.
 - **Appui long sur une conversation** : supprimer son historique, ou retirer
   le canal.
 - **10 conversations** au plus en tout. Le compteur à côté du champ dit
   combien de caractères il reste.
 
 ![Le clavier, avec les émojis](docs/images/fr/keyboard.webp)
+
+### Infos d'un message
+
+Un appui long sur n'importe quel message, puis **Infos** : qui l'a envoyé,
+quand il a été envoyé (selon l'horloge de l'expéditeur) et reçu, son état, la
+route (directe, ou en flood et par combien de répéteurs), le signal (SNR et
+RSSI) et combien de fois ta radio l'a entendu. Pour un message reçu,
+**Répéteurs traversés** donne chaque chemin entendu, de l'expéditeur jusqu'à
+toi, avec le nom des répéteurs connus.
+
+![Les infos d'un message reçu par deux chemins](docs/images/fr/message-info.webp)
+
+<p align="center"><img src="docs/images/fr/info.webp" alt="Appui long sur un message, puis Infos" width="760"></p>
+
+- **CHEMIN SUR LA CARTE** : ce chemin sur la carte, jusqu'à l'expéditeur
+  s'il annonce sa position.
+- **TRACE-ROUTE** : un trace-route vers l'expéditeur, pour voir la route
+  actuelle.
+- Ces détails viennent de la radio et restent en mémoire vive : un message
+  relu depuis l'historique après un redémarrage ne les a plus. Un message
+  arrivé par une **route directe** ne porte pas la liste des répéteurs :
+  TRACE-ROUTE montre alors la route vers l'expéditeur.
+
+### Réponses rapides
+
+Le bouton **⚡** à côté du champ propose jusqu'à **10 phrases toutes
+prêtes**. Un appui met la phrase dans le champ, après ce qui est déjà tapé :
+tu peux la compléter, puis **ENVOYER**. Une phrase trop longue pour la
+conversation n'est pas coupée : elle est refusée.
+
+![Les réponses rapides, à côté du champ](docs/images/fr/quick-replies.webp)
+
+Elles se règlent dans **Options › Clavier et langue › Réponses rapides** :
+touche une phrase pour la modifier, **↑** la monte, la corbeille la retire,
+**AJOUTER** en crée une, **EXEMPLES** remet les exemples. Elles sont gardées
+avec ou sans microSD, et comprises dans les sauvegardes.
+
+![Options › Clavier et langue › Réponses rapides](docs/images/fr/options-quick-replies.webp)
 
 ### Canaux
 
@@ -560,6 +598,7 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
 - Signal (RSSI, SNR), sauts, dernière annonce, position annoncée et distance.
 - **AJOUTER AUX FAVORIS** : un favori n'est jamais retiré par le nettoyage
   des contacts inactifs.
+- **RENOMMER** : donne-lui le nom que tu veux (voir ci-dessous).
 - **TRACE-ROUTE** : suit la route que la radio connaît vers ce nœud, aller et
   retour, avec le SNR à chaque saut.
 - **SUR LA CARTE** (quand la route passe par des répéteurs) : la route sur la
@@ -570,6 +609,30 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
 <p align="center"><img src="docs/images/fr/trace.webp" alt="Un trace-route : envoyé, puis la réponse saut par saut" width="760"></p>
 
 <p align="center"><img src="docs/images/fr/route.webp" alt="SUR LA CARTE : la route d'un contact dessinée sur la carte" width="760"></p>
+
+### Renommer un contact ou un répéteur
+
+**RENOMMER** dans la fiche d'un nœud. Le nom choisi passe avant celui que
+donne son administrateur, partout : Contacts, Messages, carte, Accueil,
+bandeaux et trace-route. Il reste en place même si l'administrateur change
+le sien. Le **nom annoncé** reste visible en petit (« annonce : … ») et la
+recherche trouve les deux. **NOM ANNONCÉ** revient au nom d'origine ; un champ
+vidé aussi.
+
+![RENOMMER, dans la fiche d'un répéteur](docs/images/fr/rename.webp)
+
+![Le nom choisi, et le nom annoncé en petit](docs/images/fr/contacts-renamed.webp)
+
+> [!NOTE]
+> Ce nom reste **sur cette Tab5** : rien n'est envoyé sur les ondes, et ta
+> radio garde le nom que le nœud annonce. MeshCore réécrit le nom d'un
+> contact à chacune de ses annonces, donc CORE5 le garde lui-même, rattaché à
+> la clé publique du nœud (`core5/config/names.txt`). Il survit aux
+> redémarrages et aux mises à jour, et il est compris dans les sauvegardes.
+
+Le nom **annoncé**, lui, se met à jour tout seul : un nœud que DISCOVER a
+trouvé sans nom (« Répéteur 86FE2E ») prend son nom à sa prochaine annonce,
+et un nœud renommé par son administrateur est renommé dans CORE5 aussi.
 
 ## Carte
 
@@ -628,7 +691,7 @@ Dessous, une tuile par page :
 | Date et heure | heure automatique ou manuelle, fuseau (automatique d'après la position) |
 | Stockage et sauvegardes | contenu de la carte, nettoyages, sauvegardes, données de la microSD, réinitialisation |
 | Écran et verrouillage | thème, rétroéclairage, taille du texte, animations, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
-| Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue |
+| Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue, réponses rapides |
 | Diagnostic | courbe de batterie, mémoire, appareil, journaux, signaler un problème |
 | Mise à jour et à propos | version, RECHERCHER, vérification automatique, versions bêta |
 
@@ -688,7 +751,7 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 
 | Dossier ou fichier | Contenu |
 | --- | --- |
-| `core5/config/` | réglages (`prefs.txt`, `map.txt`), empreinte du code PIN, nœuds déjà annoncés |
+| `core5/config/` | réglages (`prefs.txt`, `map.txt`), empreinte du code PIN, nœuds déjà annoncés, noms donnés aux nœuds (`names.txt`), réponses rapides (`quick_replies.txt`) |
 | `core5/history/` | historique des messages, un fichier chiffré par conversation |
 | `core5/keys.bin`, `core5/wifi.bin` | clés API et mots de passe Wi-Fi, chiffrés |
 | `core5/lang/` | packs de langue |
@@ -708,6 +771,29 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
   journaux, même en partie.
 - CORE5 ne formate jamais la carte.
 
+### Avec ou sans microSD
+
+La Tab5 a sa propre mémoire de stockage (environ 3,9 Mo, dans la flash),
+utilisée automatiquement quand elle démarre sans carte. Les mises à jour par
+le Wi-Fi ne l'effacent jamais.
+
+| | Sans microSD | Avec microSD |
+| --- | --- | --- |
+| Réglages, code PIN, langue, packs de langue | ✅ mémoire de la Tab5 | ✅ |
+| Historique des messages (chiffré), nœuds déjà vus | ✅ mémoire de la Tab5 (3,9 Mo partagés) | ✅ |
+| Mots de passe Wi-Fi, clés API des cartes | ✅ mémoire de la Tab5 | ✅ |
+| Noms donnés aux nœuds, réponses rapides | ✅ mémoire de la Tab5 | ✅ |
+| Courbe de batterie | ✅ mémoire de la Tab5 | ✅ |
+| Sauvegardes et restauration | ⚠️ dans la même Tab5 : protège d'une erreur, pas d'une Tab5 perdue | ✅ copiable sur un ordinateur |
+| Mises à jour par le Wi-Fi | ✅ | ✅ |
+| Carte **en ligne** | ⚠️ tuiles gardées en mémoire vive, retéléchargées à chaque démarrage | ✅ gardées en cache |
+| Infos d'un message | ✅ (mémoire vive, jamais gardées) | ✅ (pareil) |
+| **Carte hors ligne** (zones téléchargées, cache, `core5/maps`) | ❌ | ✅ |
+| **Journaux sur la carte** (ÉCRIRE LES JOURNAUX, `core5_log.py --sd`) | ❌ (le journal série par USB marche) | ✅ |
+
+En bref : **seules la carte hors ligne et les journaux écrits sur la carte
+demandent une microSD.**
+
 ### Effacement d'urgence
 
 Options › Écran et verrouillage › **MAINTENIR POUR TOUT EFFACER** (un appui
@@ -715,8 +801,9 @@ long), puis **EFFACER**. D'un coup, CORE5 :
 
 1. retire tous les contacts et répéteurs gardés par **ta radio** ;
 2. efface l'historique des messages, les positions entendues, les mots de
-   passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache
-   de carte, sur la microSD **et** dans la mémoire de la Tab5 ;
+   passe Wi-Fi, les clés de carte, les noms donnés aux nœuds, les réponses
+   rapides, les sauvegardes, les journaux et le cache de carte, sur la
+   microSD **et** dans la mémoire de la Tab5 ;
 3. redémarre.
 
 Les réglages, le code PIN, les packs de langue et les cartes permanentes

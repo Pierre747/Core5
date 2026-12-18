@@ -11,6 +11,58 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.44 — 18/12/2026
+
+### Majeur
+- **Infos d'un message** : un appui long sur n'importe quel message (DM,
+  room, canal) propose **Infos**. On y voit qui l'a envoyé, quand il a été
+  envoyé et reçu, son état, la route (directe ou en flood, et combien de
+  répéteurs), le signal (SNR et RSSI), combien de fois la radio l'a
+  entendu, et **les répéteurs par lesquels il est passé**, nommés quand ils
+  sont connus. **CHEMIN SUR LA CARTE** le trace sur la carte et
+  **TRACE-ROUTE** lance un trace-route vers l'expéditeur. Ces détails
+  radio restent en mémoire vive : ils ne sont pas gardés après un
+  redémarrage.
+- **Renommer un contact ou un répéteur** : RENOMMER dans sa fiche. Le nom
+  choisi passe avant celui de l'administrateur partout (Contacts,
+  Messages, carte, Accueil, bandeaux, trace-route, chemins), même quand
+  celui-ci change le sien ; le nom annoncé reste visible en petit et la
+  recherche trouve les deux. **NOM ANNONCÉ** revient au nom d'origine.
+  Rien n'est envoyé sur les ondes : MeshCore réécrit le nom d'un contact
+  à chacune de ses annonces, donc CORE5 le garde lui-même, rattaché à la
+  clé publique (`core5/config/names.txt`, sur la microSD ou dans la
+  mémoire de la Tab5), et dans les sauvegardes.
+- **Les nœuds prennent leur nom** : un nœud connu qui s'affichait
+  « Répéteur 86FE2E » après un DISCOVER prend son nom à sa prochaine
+  annonce (CORE5 relit la fiche que la radio tient à jour). Un nœud
+  renommé par son administrateur est renommé dans CORE5 aussi, titres de
+  conversation compris.
+- **Réponses rapides** : jusqu'à 10 phrases, proposées par le bouton ⚡ à
+  côté du champ de message. Un appui met la phrase dans le champ, à
+  compléter ou à envoyer telle quelle. Réglées dans Options › Clavier et
+  langue › Réponses rapides (modifier, monter, supprimer, AJOUTER,
+  EXEMPLES). Gardées avec ou sans microSD, et dans les sauvegardes.
+- **Vision nocturne corrigée** : chaque couleur devient un rouge de sa
+  luminosité. Le cyan des tuiles d'Options, les icônes et les barres ne
+  virent plus au gris.
+
+### Mineur
+- Journal série : « MeshCore: node XXXXXX now named "…" (radio's
+  contacts) » quand un nœud prend ou change de nom ; « night vision: N
+  ms/s » dans la ligne de performances.
+- La fiche d'un nœud défile quand elle est plus haute que l'écran
+  (trace-route, nom annoncé, boutons sur deux lignes).
+- La note du code PIN ne dit plus qu'il est perdu sans carte (il est
+  gardé dans la mémoire de la Tab5 depuis la 0.9.11).
+- L'effacement d'urgence oublie aussi les noms donnés et les réponses
+  rapides.
+- Test de la courbe de batterie : il comparait aussi les octets de
+  remplissage d'une structure, qui varient d'une compilation à l'autre
+  (échec sur certaines machines). Ces octets sont maintenant mis à zéro
+  et le test compare champ par champ.
+- `MESHCORE_CORE5_VERSION_PATCH` était resté à 41 ; un test vérifie
+  désormais qu'il suit la version.
+
 ## 0.9.43 — 18/12/2026 (stable)
 
 La première version **stable** : 3 heures d'endurance sur la Tab5 sans

@@ -33,6 +33,8 @@ STILLS = [
     "messages", "conversation", "keyboard", "contacts", "node-sheet", "my-qr", "map-path",
     "options", "options-radio", "options-screen", "options-position", "options-wifi",
     "options-update", "options-storage", "options-diagnostic", "wipe",
+    # 0.9.44
+    "message-info", "quick-replies", "options-quick-replies", "rename", "contacts-renamed",
 ]
 # (picture, how long it stays in ms); a short cross-fade joins two pictures.
 TOUR = [(f"boot-{i}", 260) for i in range(10)] + [
@@ -51,6 +53,7 @@ SEQUENCES = {
     "anim-route": ("route", None, (960, 540)),
     "anim-trace": ("trace", None, (960, 540)),
     "anim-discover": ("discover", None, (960, 540)),
+    "anim-info": ("info", None, (960, 540)),  # 0.9.44: long press, Info
 }
 
 

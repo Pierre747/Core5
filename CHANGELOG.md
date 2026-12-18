@@ -11,6 +11,51 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.44 — 2026-12-18
+
+### Major
+- **Message info**: a long press on any message (DM, room, channel)
+  offers **Info**: who sent it, when it was sent and received, its state,
+  its route (direct or flood, and how many repeaters), its signal (SNR and
+  RSSI), how many times the radio heard it, and **the repeaters it came
+  through**, named when known. **PATH ON THE MAP** draws them on the map,
+  **TRACE-ROUTE** traces the route to the sender. These radio details stay
+  in RAM: they are not kept after a restart.
+- **Rename a contact or a repeater**: RENAME in its sheet. The chosen name
+  comes before the owner's everywhere (Contacts, Messages, map, Home,
+  banners, trace-route, paths), even when the owner changes theirs; the
+  advertised name stays shown in small and the search finds both.
+  **ADVERTISED NAME** goes back to it. Nothing is sent on the air:
+  MeshCore rewrites a contact's name at each of its adverts, so CORE5
+  keeps it itself, by public key (`core5/config/names.txt`, on the microSD
+  or in the Tab5 memory), and in backups.
+- **Nodes get their names**: a known node shown as "Repeater 86FE2E" after
+  a DISCOVER takes its name at its next advert (CORE5 reads again the
+  record the radio keeps up to date). A node renamed by its owner is
+  renamed in CORE5 too, conversation titles included.
+- **Quick replies**: up to 10 sentences, offered by the ⚡ button beside the
+  message field. One touch puts it into the field, to complete or to send
+  as it is. Set in Options › Keyboard and language › Quick replies
+  (change, move up, remove, ADD, EXAMPLES). Kept with or without a
+  microSD, and in backups.
+- **Night vision fixed**: every colour becomes a red of its brightness. The
+  cyan of the Options tiles, the icons and the bars no longer turn grey.
+
+### Minor
+- Serial log: "MeshCore: node XXXXXX now named "…" (radio's contacts)" when
+  a node gets or changes its name; "night vision: N ms/s" in the
+  performance line.
+- A node's sheet scrolls when taller than the screen (trace-route,
+  advertised name, buttons on two lines).
+- The PIN note no longer says it is lost without a card (kept in the Tab5
+  memory since 0.9.11).
+- The emergency wipe also forgets the names given and the quick replies.
+- Battery curve test: it compared a structure's padding bytes too, which
+  differ from one build to another (failed on some machines). They are now
+  zeroed and the test compares field by field.
+- `MESHCORE_CORE5_VERSION_PATCH` had stayed at 41; a test now checks it
+  follows the version.
+
 ## 0.9.43 — 2026-12-18 (stable)
 
 The first **stable** version: 3 hours of endurance on the Tab5 without a

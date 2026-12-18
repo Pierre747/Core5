@@ -483,14 +483,51 @@ counts the unread messages. **ALL READ** clears them.
 
 - Each conversation keeps its last **200 messages**: 50 shown, **EARLIER
   MESSAGES** at the top adds 50. They come back after a restart.
-- **Long press on a message**: resend it, delete it from this Tab5, or see
-  its **path on the map**.
+- **Long press on a message**: its **Info**, resend it, delete it from this
+  Tab5, or see its **path on the map**.
 - **Long press on a conversation**: delete its history, or remove the
   channel.
 - **10 conversations** at most in all. The counter next to the field says how
   many characters are left.
 
 ![The keyboard, with emoji](docs/images/en/keyboard.webp)
+
+### Message info
+
+A long press on any message, then **Info**: who sent it, when it was sent
+(by the sender's clock) and received, its state, its route (direct, or flood
+and through how many repeaters), its signal (SNR and RSSI) and how many times
+your radio heard it. For a received message, **Repeaters it came through**
+lists every path heard, from the sender to you, with the names of the
+repeaters known.
+
+![The info of a message received by two paths](docs/images/en/message-info.webp)
+
+<p align="center"><img src="docs/images/en/info.webp" alt="A long press on a message, then Info" width="760"></p>
+
+- **PATH ON THE MAP**: that path on the map, up to the sender if it
+  advertises its position.
+- **TRACE-ROUTE**: a trace-route to the sender, to see the route now.
+- These details come from the radio and stay in RAM: a message read back
+  from the history after a restart no longer has them. A message that came
+  along a **direct route** carries no list of repeaters: TRACE-ROUTE then
+  shows the route to the sender.
+
+### Quick replies
+
+The **⚡** button beside the field offers up to **10 ready-made sentences**.
+One touch puts the sentence into the field, after what is already typed: you
+can complete it, then **SEND**. A sentence too long for the conversation is
+not cut: it is refused.
+
+![Quick replies, beside the field](docs/images/en/quick-replies.webp)
+
+Set them in **Options › Keyboard and language › Quick replies**: touch a
+sentence to change it, **↑** moves it up, the bin removes it, **ADD** makes a
+new one, **EXAMPLES** puts the examples back. They are kept with or without a
+microSD, and in backups.
+
+![Options › Keyboard and language › Quick replies](docs/images/en/options-quick-replies.webp)
 
 ### Channels
 
@@ -541,6 +578,7 @@ a contact opens its conversation).
 - Signal (RSSI, SNR), hops, last advert, advertised position and distance.
 - **ADD TO FAVORITES**: a favourite is never removed by the clean-up of
   inactive contacts.
+- **RENAME**: give it the name you want (see below).
 - **TRACE-ROUTE**: follows the route the radio knows to this node, there and
   back, with the SNR at each hop.
 - **ON THE MAP** (when the route goes through repeaters): the route on the
@@ -551,6 +589,29 @@ a contact opens its conversation).
 <p align="center"><img src="docs/images/en/trace.webp" alt="A trace-route: sent, then the answer hop by hop" width="760"></p>
 
 <p align="center"><img src="docs/images/en/route.webp" alt="ON THE MAP: a contact's route drawn on the map" width="760"></p>
+
+### Rename a contact or a repeater
+
+**RENAME** in a node's sheet. The chosen name comes before the one its owner
+gives, everywhere: Contacts, Messages, map, Home, banners and trace-route. It
+stays even when the owner changes theirs. The **advertised name** stays shown
+in small ("advert: …") and the search finds both. **ADVERTISED NAME** goes back
+to it; so does an emptied field.
+
+![RENAME, in a repeater's sheet](docs/images/en/rename.webp)
+
+![The chosen name, and the advertised one in small](docs/images/en/contacts-renamed.webp)
+
+> [!NOTE]
+> This name stays **on this Tab5**: nothing is sent on the air, and your
+> radio keeps the name the node advertises. MeshCore rewrites a contact's name
+> at each of its adverts, so CORE5 keeps it itself, by the node's public key
+> (`core5/config/names.txt`). It survives restarts and updates, and backups
+> include it.
+
+The **advertised** name updates by itself: a node DISCOVER found without a
+name ("Repeater 86FE2E") takes its name at its next advert, and a node renamed
+by its owner is renamed in CORE5 too.
 
 ## Map
 
@@ -607,7 +668,7 @@ disturb and Offline (no Internet request at all). Below, one tile per page:
 | Date and time | automatic or manual time, time zone (automatic from the position) |
 | Storage and backups | card content, clean-ups, backups, microSD data, reset |
 | Screen and lock | theme, backlight, text size, animations, screensaver, sleep, lock, PIN code, emergency wipe |
-| Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs |
+| Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs, quick replies |
 | Diagnostics | battery curve, memory, device, logs, report a problem |
 | Update and about | version, SEARCH, automatic check, beta versions |
 
@@ -665,7 +726,7 @@ Tab5's memory when it started without a card:
 
 | Folder or file | Content |
 | --- | --- |
-| `core5/config/` | settings (`prefs.txt`, `map.txt`), PIN hash, nodes already announced |
+| `core5/config/` | settings (`prefs.txt`, `map.txt`), PIN hash, nodes already announced, names given to nodes (`names.txt`), quick replies (`quick_replies.txt`) |
 | `core5/history/` | message history, one encrypted file per conversation |
 | `core5/keys.bin`, `core5/wifi.bin` | API keys and Wi-Fi passwords, encrypted |
 | `core5/lang/` | language packs |
@@ -682,6 +743,28 @@ Tab5's memory when it started without a card:
 - No key, password or position ever appears in the logs, even partly.
 - CORE5 never formats the card.
 
+### With or without a microSD
+
+The Tab5 has its own storage (about 3.9 MB, in its flash), used by itself
+when it starts without a card. Updates over Wi-Fi never erase it.
+
+| | Without a microSD | With a microSD |
+| --- | --- | --- |
+| Settings, PIN, language, language packs | ✅ Tab5 memory | ✅ |
+| Message history (encrypted), nodes already seen | ✅ Tab5 memory (3.9 MB shared) | ✅ |
+| Wi-Fi passwords, map API keys | ✅ Tab5 memory | ✅ |
+| Names given to nodes, quick replies | ✅ Tab5 memory | ✅ |
+| Battery curve | ✅ Tab5 memory | ✅ |
+| Backups and restore | ⚠️ in the same Tab5: guards against a mistake, not a lost Tab5 | ✅ can be copied to a computer |
+| Updates over Wi-Fi | ✅ | ✅ |
+| **Online** map | ⚠️ tiles kept in RAM, downloaded again at each start | ✅ kept in a cache |
+| Message info | ✅ (RAM, never kept) | ✅ (the same) |
+| **Offline map** (downloaded areas, cache, `core5/maps`) | ❌ | ✅ |
+| **Logs on the card** (WRITE THE LOGS, `core5_log.py --sd`) | ❌ (the USB serial log works) | ✅ |
+
+In short: **only the offline map and the logs written to the card need a
+microSD.**
+
 ### Emergency wipe
 
 Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), then
@@ -689,8 +772,8 @@ Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), the
 
 1. removes every contact and repeater kept by **your radio**;
 2. erases the message history, the positions heard, the Wi-Fi passwords, the
-   map keys, the backups, the logs and the map cache, on the microSD **and**
-   in the Tab5's memory;
+   map keys, the names given to nodes, the quick replies, the backups, the
+   logs and the map cache, on the microSD **and** in the Tab5's memory;
 3. restarts.
 
 The settings, the PIN code, the language packs and the permanent maps stay.

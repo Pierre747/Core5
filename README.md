@@ -54,9 +54,14 @@ MeshCore device and app.
     <td><img src="docs/images/en/discover.webp" alt="DISCOVER: the nodes in range answer"><br><b>DISCOVER and ADVERTISE</b>: the nodes in direct range answer, and you announce yourself.</td>
     <td><img src="docs/images/en/banner.webp" alt="A new message banner sliding down from the top"><br><b>Banners</b>: new message, radio lost or back, new version; one touch takes you there.</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/en/info.webp" alt="A message's info: repeaters it came through, signal"><br><b>Message info</b>: a long press shows which repeaters it came through, with the signal.</td>
+    <td><img src="docs/images/en/quick-replies.webp" alt="Quick replies beside the field"><br><b>Quick replies</b>: 10 ready-made sentences, one touch from the message field.</td>
+  </tr>
 </table>
 
-- 💬 **Talk**: channels (Public, #hashtag, private ones shared by QR code), direct messages with delivery receipts, rooms.
+- 💬 **Talk**: channels (Public, #hashtag, private ones shared by QR code), direct messages with delivery receipts, rooms, quick replies.
+- 🏷️ **Name**: rename a contact or a repeater your way, on your Tab5 only; its advertised name stays shown in small.
 - 🗺️ **See**: the map (OpenStreetMap without a key, CARTO and Geoapify with [your free key](DOCUMENTATION.md#get-a-map-key-optional), your own tiles on the microSD), the nodes around you, the GPS.
 - 🔐 **Keep**: encrypted history, PIN code, emergency wipe, no key or password ever in the logs.
 - 🌍 **Live with it**: English, French, Spanish; Wi-Fi; light animations; signed updates over Wi-Fi.
