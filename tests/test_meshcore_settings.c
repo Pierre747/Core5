@@ -12,6 +12,8 @@
 #include "app/meshcore_storage.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
+#include "ui/meshcore_quick_replies_view.h"
+#include "ui/meshcore_text_prompt.h"
 #include "app/meshcore_sim.h"
 #include <dirent.h>
 #include <stdint.h>
@@ -535,6 +537,37 @@ static void test_mesh_options(lv_obj_t *nav, lv_obj_t *settings)
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_PROFILE));
 }
 
+/* 0.9.44: Keyboard and language > Quick replies, in the real Options page,
+ * touched as a finger would (nothing drawn over its buttons). */
+static void test_quick_replies_page(lv_obj_t *nav, lv_obj_t *settings)
+{
+    meshcore_quick_replies_set_storage(NULL);
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_KEYBOARD));
+    run(300);
+    meshcore_settings_snapshot_t st;
+    CHECK(meshcore_settings_snapshot(settings, &st) && st.quick_replies != NULL);
+    meshcore_quick_replies_view_snapshot_t vs;
+    CHECK(meshcore_quick_replies_view_snapshot(st.quick_replies, &vs) && vs.rows == 6);
+    lv_obj_t *targets[] = {vs.text[0], vs.up[1], vs.remove[0], vs.text[5], vs.add, vs.examples};
+    for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); ++i) {
+        lv_obj_scroll_to_view_recursive(targets[i], LV_ANIM_OFF);
+        lv_obj_update_layout(nav);
+        CHECK(reaches(targets[i]));
+    }
+    lv_obj_update_layout(nav);
+    check_tree(st.quick_replies);
+    lv_obj_scroll_to_view_recursive(vs.text[0], LV_ANIM_OFF);
+    lv_obj_send_event(vs.text[0], LV_EVENT_CLICKED, NULL);
+    meshcore_text_prompt_snapshot_t tp;
+    CHECK(meshcore_text_prompt_snapshot(&tp));
+    lv_obj_update_layout(nav);
+    CHECK(reaches(tp.field) && reaches(tp.save) && reaches(tp.cancel));
+    lv_obj_send_event(tp.cancel, LV_EVENT_CLICKED, NULL);
+    run(50);
+    CHECK(meshcore_text_prompt_current() == NULL && !meshcore_quick_replies_custom());
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_PROFILE));
+}
+
 static void test_screen(int32_t width, int32_t height)
 {
     lv_display_t *display = lv_display_create(width, height);
@@ -570,6 +603,7 @@ static void test_screen(int32_t width, int32_t height)
     test_wifi(nav, settings, workspace);
     test_map_section(nav, settings, workspace);
     test_mesh_options(nav, settings);
+    test_quick_replies_page(nav, settings); /* 0.9.44 */
 
     /* MODIFIER: the sheet with the current name and the keyboard. */
     lv_obj_send_event(snap.edit, LV_EVENT_CLICKED, NULL);

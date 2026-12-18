@@ -69,4 +69,27 @@ static inline void check_tree(lv_obj_t * root)
         check_tree(child);
     }
 }
+/* 0.9.44: what a finger on the middle of object would touch, as LVGL
+ * finds it on the Tab5 (system layer, top layer, then the screen). True
+ * when it is object or one of its children: nothing drawn over it takes
+ * the touch. lv_obj_send_event() in the tests skips this search. */
+static inline bool reaches(lv_obj_t * object)
+{
+    if(object == NULL)
+        return false;
+    lv_obj_update_layout(lv_obj_get_screen(object));
+    lv_area_t a;
+    lv_obj_get_coords(object, &a);
+    lv_point_t p = {(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
+    lv_obj_t * roots[] = {lv_layer_sys(), lv_layer_top(), lv_obj_get_screen(object)};
+    lv_obj_t * hit = NULL;
+    for(size_t i = 0; i < sizeof(roots) / sizeof(roots[0]) && hit == NULL; ++i)
+        hit = roots[i] != NULL ? lv_indev_search_obj(roots[i], &p) : NULL;
+    for(lv_obj_t * o = hit; o != NULL; o = lv_obj_get_parent(o))
+        if(o == object)
+            return true;
+    fprintf(stderr, "reaches: the touch at %d,%d lands on another object (%p), not on %p\n", (int)p.x, (int)p.y,
+            (void *)hit, (void *)object);
+    return false;
+}
 #endif

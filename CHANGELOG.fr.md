@@ -11,6 +11,23 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.45 — 18/12/2026
+
+### Majeur
+- **Menu des messages réparé** : en 0.9.44, après avoir ouvert la liste
+  des réponses rapides, le menu d'un message (Infos, Supprimer, Renvoyer,
+  Chemin sur la carte) s'affichait mais ne réagissait plus au doigt. Le
+  fond qui ferme la liste restait devant lui (essai sur la Tab5, 18/12).
+
+### Mineur
+- **Batterie** : au démarrage avec le câble, le chargeur met quelques
+  secondes à démarrer ; CORE5 prenait ces secondes (8,15 V sans courant)
+  pour une batterie pleine et affichait 100 % au lieu de 87 %. « Pleine »
+  ne compte maintenant qu'après 2 minutes dans cet état.
+- Tests : chaque bouton ajouté en 0.9.44 (menu des messages, Infos,
+  RENOMMER, réponses rapides et leur section d'Options) est vérifié comme
+  le toucherait un doigt, pas seulement par un clic simulé.
+
 ## 0.9.44 — 18/12/2026
 
 ### Majeur

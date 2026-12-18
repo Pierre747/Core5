@@ -902,6 +902,7 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(theirs != NULL);
     lv_obj_send_event(theirs, LV_EVENT_LONG_PRESSED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_info != NULL && snap.menu_path != NULL);
+    CHECK(reaches(snap.menu_info) && reaches(snap.menu_path) && reaches(snap.menu_delete)); /* by a finger */
     lv_obj_send_event(snap.menu_info, LV_EVENT_CLICKED, NULL);
     meshcore_message_info_snapshot_t is;
     CHECK(meshcore_message_info_snapshot(meshcore_message_info_current(), &is) && is.shown && is.id == got);
@@ -909,6 +910,7 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     run(450); /* refreshed by itself */
     lv_obj_update_layout(nav);
     check_tree(meshcore_message_info_current()); /* the sheet inside the screen, nothing empty shown */
+    CHECK(reaches(is.map) && reaches(is.trace) && reaches(is.close));
     lv_obj_send_event(is.map, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_message_info_current() == NULL);
     shown = meshcore_map_path();
@@ -943,11 +945,13 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     meshcore_messages_snapshot_t qs;
     CHECK(meshcore_messages_snapshot(messages, &qs) && qs.open && qs.quick != NULL && !qs.replies_open);
     check_inside(qs.quick, stage);
+    CHECK(reaches(qs.quick));
     lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open && qs.reply_items[5] != NULL && qs.reply_items[6] == NULL);
     lv_obj_update_layout(nav);
     check_inside(lv_obj_get_parent(qs.reply_items[0]), stage); /* the list, inside the screen */
     check_tree(lv_obj_get_parent(qs.reply_items[0]));
+    CHECK(reaches(qs.reply_items[0]) && reaches(qs.reply_items[5]));
     lv_obj_send_event(qs.reply_items[0], LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &qs) && !qs.replies_open);
     lv_obj_t *field = NULL;
@@ -978,6 +982,24 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
     CHECK(meshcore_overlay_escape());
     CHECK(meshcore_messages_snapshot(messages, &qs) && !qs.replies_open);
+    /* 18/12 on the Tab5: after the quick replies' list, a message's menu
+     * showed but took no touch (the scrim stayed over it). By a finger's
+     * hit-test, not by sending the event. */
+    {
+        const meshcore_conversation_t *pc = meshcore_model_conversation(&model, pub);
+        CHECK(pc != NULL && pc->count > 0);
+        const meshcore_message_t *last = pc != NULL ? meshcore_model_message(&model, pub, pc->count - 1) : NULL;
+        lv_obj_t *bubble = last != NULL ? find_any_bubble(stage, last->id) : NULL;
+        CHECK(bubble != NULL);
+        lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
+        run(50);
+        CHECK(meshcore_messages_snapshot(messages, &qs) && qs.menu_info != NULL && qs.menu_delete != NULL);
+        CHECK(reaches(qs.menu_info) && reaches(qs.menu_delete));
+        CHECK(meshcore_overlay_escape());
+        lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open && reaches(qs.reply_items[0]));
+        CHECK(meshcore_overlay_escape());
+    }
     meshcore_messages_close(messages);
 
     /* 0.9.44: Options > Keyboard and language > Quick replies. */

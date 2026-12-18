@@ -819,6 +819,11 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     lv_obj_set_style_border_width(bubble, 2, 0);
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_set_hidden(s->menu, false);
+    /* The scrim is shared with the quick replies' list, which brings it to
+     * the front: the menu goes over it again, or it takes no touch (Tab5,
+     * 18/12: Info, Delete, Resend did nothing). */
+    lv_obj_move_foreground(s->scrim);
+    lv_obj_move_foreground(s->menu);
     meshcore_overlay_shown(s->scrim, &menu_ops, s);
     lv_obj_update_layout(s->chat);
     /* Under the whole message (bubble and status line), above it if no room. */

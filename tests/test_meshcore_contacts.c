@@ -389,12 +389,14 @@ static void test_screen(int32_t width, int32_t height)
      * everywhere, the advertised one in small, both found by the search. */
     CHECK(ns.rename != NULL && !lv_obj_is_hidden(ns.rename));
     check_inside(ns.rename, workspace);
+    CHECK(reaches(ns.rename) && reaches(ns.close) && reaches(ns.trace)); /* by a finger */
     lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
     meshcore_text_prompt_snapshot_t tp;
     CHECK(meshcore_text_prompt_snapshot(&tp) && tp.keyboard && tp.extra == NULL);
     CHECK(strcmp(lv_textarea_get_text(tp.field), "Relais Crête") == 0);
     lv_obj_update_layout(nav);
     check_tree(meshcore_text_prompt_current());
+    CHECK(reaches(tp.field) && reaches(tp.save) && reaches(tp.cancel));
     lv_textarea_set_text(tp.field, "");
     lv_textarea_add_text(tp.field, "123456789012345678901234567890123"); /* 32 bytes at most */
     CHECK(strlen(lv_textarea_get_text(tp.field)) == 0);
@@ -436,7 +438,7 @@ static void test_screen(int32_t width, int32_t height)
     run(20);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown);
     lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
-    CHECK(meshcore_text_prompt_snapshot(&tp) && tp.extra != NULL);
+    CHECK(meshcore_text_prompt_snapshot(&tp) && tp.extra != NULL && reaches(tp.extra));
     lv_obj_update_layout(nav);
     check_tree(meshcore_text_prompt_current());
     lv_obj_send_event(tp.extra, LV_EVENT_CLICKED, NULL);

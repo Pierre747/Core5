@@ -11,6 +11,23 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.45 — 2026-12-18
+
+### Major
+- **Message menu fixed**: in 0.9.44, once the quick replies' list had been
+  opened, a message's menu (Info, Delete, Resend, Path on the map) showed
+  but no longer answered a finger. The backdrop that closes the list stayed
+  in front of it (tried on the Tab5, 18/12).
+
+### Minor
+- **Battery**: at start with the cable in, the charger takes a few seconds
+  to begin; CORE5 took those seconds (8.15 V, no current) for a full pack
+  and showed 100 % instead of 87 %. "Full" now counts only after 2 minutes
+  in that state.
+- Tests: every button added in 0.9.44 (message menu, Info, RENAME, quick
+  replies and their Options section) is checked as a finger would touch
+  it, not only by a simulated click.
+
 ## 0.9.44 — 2026-12-18
 
 ### Major

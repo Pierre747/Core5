@@ -130,8 +130,11 @@ static void test_charge(void)
         feed(&b, 8300, 600, true);
     d = status_of(&b);
     CHECK(d.charging && d.battery_percent == 99);
-    /* The charger stops: full. */
+    /* The charger stops: full, once it has stayed so for 2 minutes. */
     for (int i = 0; i < 3; ++i)
+        feed(&b, 8350, 5, true);
+    CHECK(status_of(&b).battery_percent == 99);
+    for (unsigned int i = 0; i < MESHCORE_BATTERY_FULL_HOLD_MS / 2000U; ++i)
         feed(&b, 8350, 5, true);
     d = status_of(&b);
     CHECK(!d.charging && d.external_power && d.battery_percent == 100);
@@ -160,8 +163,28 @@ static void test_load_correction(void)
     CHECK(status_of(&b).battery_percent == 50);
 }
 
+/* 0.9.45 (Tab5 log, 18/12): at start the cable is seen before the charger
+ * begins: 8.15 V and -1 mA for a few seconds. A pack at 87 % stays 87 %,
+ * then counts up from there once the current flows. */
+static void test_charger_starting(void)
+{
+    meshcore_battery_t b;
+    meshcore_battery_init(&b);
+    feed(&b, 8140, 0, false);
+    unsigned int before = status_of(&b).battery_percent;
+    CHECK(before >= 80 && before < 95);
+    for (int i = 0; i < 2; ++i)
+        feed(&b, 8150, -1, true);
+    CHECK(status_of(&b).battery_percent == before);
+    for (int i = 0; i < 30; ++i)
+        feed(&b, 8240, 548, true);
+    meshcore_device_status_t d = status_of(&b);
+    CHECK(d.charging && d.battery_percent >= before && d.battery_percent <= before + 1);
+}
+
 int main(void)
 {
+    test_charger_starting();
     test_curve();
     test_no_pack();
     test_discharge_hysteresis();
