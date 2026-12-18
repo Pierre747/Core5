@@ -57,7 +57,7 @@ MeshCore device and app.
 </table>
 
 - 💬 **Talk**: channels (Public, #hashtag, private ones shared by QR code), direct messages with delivery receipts, rooms.
-- 🗺️ **See**: the map (OpenStreetMap without a key, CARTO, Geoapify, your own tiles on the microSD), the nodes around you, the GPS.
+- 🗺️ **See**: the map (OpenStreetMap without a key, CARTO and Geoapify with [your free key](DOCUMENTATION.md#get-a-map-key-optional), your own tiles on the microSD), the nodes around you, the GPS.
 - 🔐 **Keep**: encrypted history, PIN code, emergency wipe, no key or password ever in the logs.
 - 🌍 **Live with it**: English, French, Spanish; Wi-Fi; light animations; signed updates over Wi-Fi.
 

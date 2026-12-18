@@ -593,6 +593,22 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
 *Sur les images de cette page, le simulateur est hors ligne : la carte n'a pas
 de fond, seulement sa grille.*
 
+### Obtenir une clé de carte (facultatif)
+
+OpenStreetMap marche sans rien faire. Pour le fond **CARTO Dark Matter** ou
+pour **Geoapify**, il te faut ta propre clé, gratuite :
+
+| Fournisseur | Où créer ta clé | Ce qu'il faut savoir |
+| --- | --- | --- |
+| **CARTO** (Dark Matter) | [carto.com/basemaps/apikey](https://www.carto.com/basemaps/apikey/) | Sans compte : la clé arrive par e-mail en une minute. Gratuite pour un usage non commercial (jusqu'à 5 millions de tuiles par mois). En ligne seulement |
+| **Geoapify** | [myprojects.geoapify.com/register](https://myprojects.geoapify.com/register) | Un compte gratuit, sans carte bancaire. Crée un projet : sa première clé est faite toute seule, copie-la. Sert aussi aux cartes hors ligne et à la position approximative |
+
+Puis, sur la Tab5 : Options › **Position et carte** › Carte › **RÉGLER** ›
+**CLÉS API** › **SAISIR**, et colle ou tape la clé. CORE5 la vérifie auprès du
+fournisseur : elle n'est dite valide que s'il l'accepte. Elle est gardée
+chiffrée pour cette Tab5, n'apparaît que par ses quatre derniers caractères et
+jamais dans un journal ([détails sur les clés](docs/MAPS.md#clés-api)).
+
 ## Options
 
 ![Options](docs/images/fr/options.webp)
