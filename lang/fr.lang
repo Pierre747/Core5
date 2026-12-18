@@ -86,6 +86,9 @@ msgstr " Redémarre pour changer."
 msgid " • %u tries"
 msgstr " • %u essais"
 
+msgid " • answers"
+msgstr " • répond"
+
 msgid " • connected"
 msgstr " • connecté"
 
@@ -100,6 +103,9 @@ msgstr " • données fictives"
 
 msgid " • name with the next advert"
 msgstr " • nom à la prochaine annonce"
+
+msgid " • not answering yet"
+msgstr " • ne répond pas encore"
 
 msgid "#HASHTAG CHANNEL"
 msgstr "CANAL #HASHTAG"
@@ -368,8 +374,20 @@ msgstr "0 saut"
 msgid "1 BYTE"
 msgstr "1 OCTET"
 
+msgid "12 H (2:30 PM)"
+msgstr "12 H (2:30 PM)"
+
+msgid "12 h"
+msgstr "12 h"
+
 msgid "2 BYTES"
 msgstr "2 OCTETS"
+
+msgid "24 H (14:30)"
+msgstr "24 H (14:30)"
+
+msgid "24 h"
+msgstr "24 h"
 
 msgid "24 h ago"
 msgstr "il y a 24 h"
@@ -406,6 +424,9 @@ msgstr "90 JOURS"
 
 msgid ": "
 msgstr " : "
+
+msgid "A Wi-Fi password has 8 to 63 characters."
+msgstr "Un mot de passe Wi-Fi compte 8 à 63 caractères."
 
 msgid "A banner when the radio hears a node for the first time (repeater, companion, room, sensor). Touching it opens the node. Nothing in Do not disturb."
 msgstr "Un bandeau quand la radio entend un nœud pour la première fois (répéteur, compagnon, room, capteur). Le toucher ouvre le nœud. Rien en mode Ne pas déranger."
@@ -517,6 +538,9 @@ msgstr "AUTO"
 
 msgid "AUTOMATIC"
 msgstr "AUTOMATIQUE"
+
+msgid "AUTOMATIC (POSITION)"
+msgstr "AUTOMATIQUE (POSITION)"
 
 msgid "About"
 msgstr "À propos"
@@ -929,6 +953,9 @@ msgstr "Client"
 msgid "Clients: companions and apps • "
 msgstr "Clients : compagnons et applications • "
 
+msgid "Clock"
+msgstr "Horloge"
+
 msgid "Clock and time"
 msgstr "Horloge et heure"
 
@@ -955,6 +982,9 @@ msgstr "Connecté sur le port Grove : %s."
 
 msgid "Connected to %s • %s • %d dBm"
 msgstr "Connecté à %s • %s • %d dBm"
+
+msgid "Connected: the time, the updates and the map come from the Internet. NEXT to go on."
+msgstr "Connecté : l’heure, les mises à jour et la carte viennent d’Internet. SUIVANT pour continuer."
 
 msgid "Connecting to %s…"
 msgstr "Connexion à %s…"
@@ -1508,6 +1538,12 @@ msgstr "RADIO LORA • PRÉRÉGLAGES MESHCORE"
 msgid "Language"
 msgstr "Langue"
 
+msgid "Language and clock"
+msgstr "Langue et horloge"
+
+msgid "Language: %s • clock %s"
+msgstr "Langue : %s • horloge %s"
+
 msgid "Languages"
 msgstr "Langues"
 
@@ -1576,6 +1612,9 @@ msgstr "Journaux"
 
 msgid "London, Dublin (GMT/BST)"
 msgstr "Londres, Dublin (GMT/BST)"
+
+msgid "Looking for Wi-Fi networks…"
+msgstr "Recherche des réseaux Wi-Fi…"
 
 msgid "Looking for a new version on GitHub…"
 msgstr "Recherche d’une nouvelle version sur GitHub…"
@@ -1883,6 +1922,9 @@ msgstr "Plus de bannière ni de son à l’arrivée d’un message : ils t’att
 msgid "No network connection on this device."
 msgstr "Pas de connexion réseau sur cet appareil."
 
+msgid "No network found. SEARCH AGAIN, or SKIP: Wi-Fi can wait (Options > Wi-Fi)."
+msgstr "Aucun réseau trouvé. RECHERCHER À NOUVEAU, ou PASSER : le Wi-Fi peut attendre (Options > Wi-Fi)."
+
 msgid "No network: SEARCH."
 msgstr "Aucun réseau : RECHERCHER."
 
@@ -1952,6 +1994,12 @@ msgstr "Aucune version publiée sur GitHub (Pierre747/Core5) pour l’instant.%s
 msgid "Node"
 msgstr "Nœud"
 
+msgid "Node: %s • %s"
+msgstr "Nœud : %s • %s"
+
+msgid "Node: waiting for the radio (Options > Profile and adverts)"
+msgstr "Nœud : en attente de la radio (Options > Profil et annonces)"
+
 msgid "Nodes: —"
 msgstr "Nœuds : —"
 
@@ -1999,6 +2047,9 @@ msgstr "OPTIONS"
 
 msgid "OSMF tile policy • ODbL"
 msgstr "Règles des tuiles OSMF • ODbL"
+
+msgid "OTHER NETWORKS"
+msgstr "AUTRES RÉSEAUX"
 
 msgid "Off: without GPS or a fixed position, the map has no position."
 msgstr "Coupée : sans GPS ni position fixe, la carte n’a pas de position."
@@ -2054,6 +2105,9 @@ msgstr "OpenStreetMap interdit le téléchargement de zones (règles de ses tuil
 msgid "OpenStreetMap light"
 msgstr "OpenStreetMap clair"
 
+msgid "Optional: the time, the updates and the map tiles. Touch your network."
+msgstr "Facultatif : l’heure, les mises à jour et les fonds de carte. Touche ton réseau."
+
 msgid "Options"
 msgstr "Options"
 
@@ -2095,6 +2149,12 @@ msgstr "Code PIN"
 
 msgid "PIN code (optional)"
 msgstr "Code PIN (facultatif)"
+
+msgid "PIN code: none"
+msgstr "Code PIN : aucun"
+
+msgid "PIN code: set, asked at startup"
+msgstr "Code PIN : défini, demandé au démarrage"
 
 msgid "PIN of %s: 123456 by default, or the one shown on its screen."
 msgstr "PIN de %s : 123456 par défaut, ou celui affiché sur son écran."
@@ -2300,8 +2360,14 @@ msgstr "Réglages radio appliqués par le module."
 msgid "Radio settings for your region"
 msgstr "Réglages radio de ta région"
 
+msgid "Radio settings of your region"
+msgstr "Réglages radio de ta région"
+
 msgid "Radio survey"
 msgstr "Relevé radio"
+
+msgid "Radio: %s%s"
+msgstr "Radio : %s%s"
 
 msgid "Radio: connecting…"
 msgstr "Radio : connexion…"
@@ -2317,6 +2383,9 @@ msgstr "Relu à l’instant."
 
 msgid "Read every 5 seconds while this page is open (CMD_GET_STATS). A noise floor above −100 dBm hurts reception."
 msgstr "Relu toutes les 5 secondes tant que cette page est ouverte (CMD_GET_STATS). Un bruit de fond au-dessus de −100 dBm gêne la réception."
+
+msgid "Ready"
+msgstr "Prêt"
 
 msgid "Received messages"
 msgstr "Messages reçus"
@@ -2414,6 +2483,9 @@ msgstr "ÉCRAN"
 msgid "SEARCH"
 msgstr "RECHERCHER"
 
+msgid "SEARCH AGAIN"
+msgstr "RECHERCHER À NOUVEAU"
+
 msgid "SEARCH compares this version with the “Releases” published on GitHub (Pierre747/Core5). Automatic: one minute after startup, then once a day, a banner when a new version comes out. INSTALL downloads the new version over Wi-Fi and checks that it is signed with the CORE5 key; if it does not start, the Tab5 goes back to this version by itself."
 msgstr "RECHERCHER compare cette version aux « Releases » publiées sur GitHub (Pierre747/Core5). En automatique : une minute après le démarrage, puis une fois par jour, un bandeau quand une nouvelle version paraît. INSTALLER télécharge la nouvelle version par le Wi-Fi et vérifie qu’elle est signée avec la clé de CORE5 ; si elle ne démarre pas, la Tab5 revient d’elle-même à cette version."
 
@@ -2471,11 +2543,20 @@ msgstr "SIMULATION"
 msgid "SKIP"
 msgstr "PASSER"
 
+msgid "SKIP ALL"
+msgstr "TOUT PASSER"
+
 msgid "SNR %s%d%c%d dB"
 msgstr "SNR %s%d%c%d dB"
 
 msgid "SPREADING FACTOR"
 msgstr "SPREADING FACTOR"
+
+msgid "START"
+msgstr "COMMENCER"
+
+msgid "START restarts CORE5 in %s. Touch a line to change it."
+msgstr "COMMENCER redémarre CORE5 en %s. Touche une ligne pour la modifier."
 
 msgid "STATUS"
 msgstr "STATUT"
@@ -2663,6 +2744,9 @@ msgstr "Hors ligne strict : aucun téléchargement."
 msgid "Strict offline: no prefetch."
 msgstr "Hors ligne strict : aucun préchargement."
 
+msgid "Summary"
+msgstr "Récapitulatif"
+
 msgid "TAB5 POSITION UNKNOWN (GPS OR FIXED)"
 msgstr "POSITION DE LA TAB5 INCONNUE (GPS OU FIXE)"
 
@@ -2798,6 +2882,9 @@ msgstr "La langue s’applique au redémarrage de CORE5, à la fin."
 msgid "The latest events (map, network, settings) in core5/logs on the microSD, for a bug report. Keys and passwords are wiped from every line."
 msgstr "Les derniers événements (carte, réseau, réglages) dans core5/logs sur la microSD, pour un signalement de bug. Clés et mots de passe effacés de chaque ligne."
 
+msgid "The name is seen by the other nodes (31 bytes at most). Every node of your mesh uses the same radio settings: in France, EU/UK (Narrow)."
+msgstr "Le nom est vu par les autres nœuds (31 octets au plus). Tous les nœuds de ton réseau utilisent les mêmes réglages radio : en France, EU/UK (Narrow)."
+
 msgid "The name the other nodes see in your adverts (CMD_SET_ADVERT_NAME)."
 msgstr "Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME)."
 
@@ -2885,6 +2972,9 @@ msgstr "Fuseau choisi à la main avec − et +."
 msgid "Time zone from the position"
 msgstr "Fuseau d’après la position"
 
+msgid "Time zone: %s"
+msgstr "Fuseau : %s"
+
 msgid "Timed out"
 msgstr "Délai dépassé"
 
@@ -2902,6 +2992,9 @@ msgstr "Outils"
 
 msgid "Touch CONFIRM to send these settings to the radio module."
 msgstr "Touche CONFIRMER pour envoyer ces réglages au module radio."
+
+msgid "Touch a line to change it. Everything stays in Options."
+msgstr "Touche une ligne pour la modifier. Tout reste réglable dans Options."
 
 msgid "Touch for details; it is installed over USB with the flash package."
 msgstr "Touche pour les détails ; elle s’installe par USB avec le paquet de flash."
@@ -2935,6 +3028,9 @@ msgstr "Deux radios branchées : %s, par USB, est utilisée ; la radio du port G
 
 msgid "Two radios: %s by Bluetooth is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
 msgstr "Deux radios : %s, par Bluetooth, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie (ses messages ne s’affichent pas ici). Débranche-la."
+
+msgid "Type the password of the network, then CONNECT. It stays on this Tab5 only."
+msgstr "Tape le mot de passe du réseau, puis CONNECTER. Il reste sur cette Tab5 uniquement."
 
 msgid "UNAVAILABLE"
 msgstr "INDISPONIBLE"
@@ -3038,6 +3134,9 @@ msgstr "En attente de la date (Internet ou GPS)"
 msgid "Waiting for the radio module… You can also choose later in Options > LoRa radio."
 msgstr "En attente du module radio… Tu pourras aussi choisir plus tard dans Options > Radio LoRa."
 
+msgid "Waiting for the radio module… You can also do it later in Options > Profile and adverts and Options > LoRa radio."
+msgstr "En attente du module radio… Tu peux aussi le faire plus tard dans Options > Profil et annonces et Options > Radio LoRa."
+
 msgid "Waiting for the radio module… You can also name the node later in Options > Profile and adverts."
 msgstr "En attente du module radio… Tu pourras aussi nommer le nœud plus tard dans Options > Profil et annonces."
 
@@ -3052,6 +3151,9 @@ msgstr "Wi-Fi"
 
 msgid "Wi-Fi connected, but the Internet does not answer (last test): try again in a moment."
 msgstr "Wi-Fi connecté, mais Internet ne répond pas (dernier test) : réessaie dans un instant."
+
+msgid "Wi-Fi is not available right now. You can join a network later in Options > Wi-Fi."
+msgstr "Le Wi-Fi n’est pas disponible pour l’instant. Tu pourras rejoindre un réseau plus tard dans Options > Wi-Fi."
 
 msgid "Wi-Fi module"
 msgstr "Module Wi-Fi"
@@ -3080,6 +3182,12 @@ msgstr "Wi-Fi indisponible sur cet appareil."
 msgid "Wi-Fi unavailable • turn it on to try again"
 msgstr "Wi-Fi indisponible • active-le pour réessayer"
 
+msgid "Wi-Fi: connected to %s"
+msgstr "Wi-Fi : connecté à %s"
+
+msgid "Wi-Fi: not connected (Options > Wi-Fi)"
+msgstr "Wi-Fi : non connecté (Options > Wi-Fi)"
+
 msgid "With its name and its 32-character key"
 msgstr "Avec son nom et sa clé de 32 caractères"
 
@@ -3088,6 +3196,9 @@ msgstr "Avec l’appareil photo de la Tab5"
 
 msgid "Without GPS or a fixed position, the town of your Internet address (%s) is used as an approximate area on the map. Never sent on the mesh."
 msgstr "Sans GPS ni position fixe, la ville de ton adresse Internet (%s) sert de zone approximative sur la carte. Jamais envoyée sur le réseau maillé."
+
+msgid "Without Wi-Fi, the time comes from the mesh or the GPS: the zone gives the local time. AUTOMATIC follows the position of the Tab5."
+msgstr "Sans Wi-Fi, l’heure vient du réseau maillé ou du GPS : le fuseau donne l’heure locale. AUTOMATIQUE suit la position de la Tab5."
 
 msgid "Write a message…"
 msgstr "Écrire un message…"
@@ -3106,6 +3217,9 @@ msgstr "Ta radio MeshCore"
 
 msgid "Your current key: the eye shows it, fix the wrong character then SAVE."
 msgstr "Ta clé actuelle : l’œil l’affiche, corrige le caractère fautif puis ENREGISTRER."
+
+msgid "Your node"
+msgstr "Ton nœud"
 
 msgid "Your personal key, as the provider gave it to you."
 msgstr "Ta clé personnelle, telle que le fournisseur te l’a donnée."
@@ -3130,6 +3244,9 @@ msgstr "attribution manquante"
 
 msgid "auto-add, favorites, cleanup"
 msgstr "ajout automatique, favoris, nettoyage"
+
+msgid "automatic (follows the position)"
+msgstr "automatique (suit la position)"
 
 msgid "backups, microSD data, reset"
 msgstr "sauvegardes, données de la microSD, réinitialisation"
@@ -3157,6 +3274,9 @@ msgstr "choisis"
 
 msgid "connected"
 msgstr "connecté"
+
+msgid "custom radio settings"
+msgstr "réglages radio personnalisés"
 
 msgid "disabled"
 msgstr "désactivée"
@@ -3370,6 +3490,9 @@ msgstr "appairage…"
 
 msgid "password"
 msgstr "mot de passe"
+
+msgid "password of %s"
+msgstr "mot de passe de %s"
 
 msgid "path too long"
 msgstr "chemin trop long"

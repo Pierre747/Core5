@@ -488,17 +488,18 @@ int main(int argc, char **argv)
     advance(now + 600);
     save(d, argv[1], "boot-screen");
     lv_obj_delete(boot);
-    /* 0.9.21: the set-up assistant's four steps, then the emergency wipe. */
+    /* 0.9.41: the set-up assistant's screens (Wi-Fi on: no time zone),
+     * up to Ready, then the emergency wipe. */
     lv_obj_t *setup = meshcore_setup_open(&model, false);
     CHECK(setup);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 6; ++i) {
         advance(now + 300);
         char name[32];
         snprintf(name, sizeof(name), "setup-%d", i + 1);
         save(d, argv[1], name);
         meshcore_setup_snapshot_t w;
         CHECK(meshcore_setup_snapshot(&w));
-        if (i < 3)
+        if (i < 5)
             lv_obj_send_event(w.next, LV_EVENT_CLICKED, NULL);
     }
     lv_obj_delete(setup);

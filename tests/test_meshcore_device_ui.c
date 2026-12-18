@@ -34,6 +34,8 @@
 #include "ui/meshcore_statusbar.h"
 #include "ui/meshcore_wipe_sheet.h"
 #include "ui/meshcore_setup.h"
+#include "ui/meshcore_connectivity.h"
+#include "app/meshcore_wifi.h"
 #include "ui/meshcore_ble_panel.h"
 #include "ui/meshcore_radio_sheet.h"
 #include "app/meshcore_ble_link.h"
@@ -2235,23 +2237,36 @@ static void test_wipe(void)
     CHECK(meshcore_wipe_sheet_current() == NULL);
 }
 
-/* Set-up assistant (0.9.21): language, node name, radio preset, PIN; BACK;
- * FINISH with another language restarts; SKIP closes it; never again. */
+/* Set-up assistant (0.9.21, redone in 0.9.41): language and clock, radio,
+ * Wi-Fi, time zone (without Wi-Fi), the node (name and radio settings),
+ * PIN, Ready (lines that go back to their screen); SKIP one screen, SKIP
+ * ALL; START with another language restarts; never again. */
 static void test_setup(void)
 {
     meshcore_prefs_t saved = *meshcore_device_prefs();
     meshcore_prefs_t p = saved;
     p.setup_done = false;
+    p.clock_24h = true;
+    p.timezone_auto = true;
     meshcore_device_set_prefs(&p);
     CHECK(meshcore_setup_needed() && meshcore_setup_current() == NULL);
     lv_obj_t *sheet = meshcore_setup_open(&model, false);
     CHECK(sheet != NULL && meshcore_setup_open(&model, false) == NULL && lv_obj_get_parent(sheet) == lv_layer_top());
     meshcore_setup_snapshot_t w;
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_LANGUAGE && !shown(w.back) && w.languages[0] != NULL);
-    CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 5") != NULL);
+    /* No Wi-Fi manager here: six screens (the time zone is one of them). */
+    CHECK(!w.wifi_available && w.counter_at == 1 && w.counter_of == 6);
+    CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 6") != NULL);
+    CHECK(find_text(sheet, "Langue et horloge") != NULL && shown(w.skip) && shown(w.skip_all));
     /* 0.9.26: French and Spanish are built in, offered with or without a pack. */
     CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] == NULL);
     CHECK(find_text(w.languages[1], "Français") != NULL && find_text(w.languages[2], "Español") != NULL);
+    /* 0.9.41: the clock, kept at once. */
+    CHECK(lv_obj_has_state(w.clock[0], LV_STATE_CHECKED) && !lv_obj_has_state(w.clock[1], LV_STATE_CHECKED));
+    click(w.clock[1]);
+    CHECK(!meshcore_device_prefs()->clock_24h && lv_obj_has_state(w.clock[1], LV_STATE_CHECKED));
+    click(w.clock[0]);
+    CHECK(meshcore_device_prefs()->clock_24h);
     click(w.languages[0]); /* English */
     click(w.next);
     /* 0.9.35: the radio, for the many without a Unit C6L: AUTOMATIC by
@@ -2298,44 +2313,74 @@ static void test_setup(void)
     CHECK(meshcore_device_prefs()->radio_link == MESHCORE_RADIO_LINK_AUTO && !shown(w.ble));
     (void)link_before;
     click(w.next);
-    /* Name: the radio's, changed and sent. */
+    /* 0.9.41: Wi-Fi, unavailable here: said, and SKIP goes on. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_WIFI && w.counter_at == 3);
+    CHECK(strstr(w.note, "pas disponible") != NULL && !shown(w.wifi_scan) && w.wifi_rows[0] == NULL);
+    click(w.skip);
+    /* Time zone: AUTOMATIC chosen; a zone of the list, kept at once. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_ZONE && w.counter_at == 4);
+    CHECK(lv_obj_has_state(w.zone_auto, LV_STATE_CHECKED) && w.zones[0] != NULL);
+    CHECK(find_text(w.zones[1], "Londres, Dublin (GMT/BST)") != NULL);
+    click(w.zones[1]);
+    CHECK(!meshcore_device_prefs()->timezone_auto && meshcore_device_prefs()->timezone == 1);
+    CHECK(lv_obj_has_state(w.zones[1], LV_STATE_CHECKED) && !lv_obj_has_state(w.zone_auto, LV_STATE_CHECKED));
+    click(w.zone_auto);
+    CHECK(meshcore_device_prefs()->timezone_auto);
+    click(w.next);
+    /* The node: the radio's name and its preset, changed and sent together. */
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && w.radio_ready && shown(w.back));
+    CHECK(find_text(sheet, "Ton nœud") != NULL && w.presets != NULL && shown(w.presets));
     CHECK(strcmp(lv_textarea_get_text(w.name_field), meshcore_model_self_name(&model)) == 0);
+    int in_use = meshcore_radio_preset_find(meshcore_model_radio(&model));
+    size_t other = in_use == 1 ? 0 : 1;
+    if (in_use >= 0)
+        CHECK(lv_obj_has_state(meshcore_setup_preset((size_t)in_use), LV_STATE_CHECKED));
     lv_obj_send_event(w.name_field, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_keyboard_shown(w.keyboard));
     lv_textarea_set_text(w.name_field, "   ");
     click(w.next); /* empty: stays */
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && strstr(w.note, "31 octets") != NULL);
     lv_textarea_set_text(w.name_field, "T5 Assistant");
+    click(meshcore_setup_preset(other));
+    CHECK(lv_obj_has_state(meshcore_setup_preset(other), LV_STATE_CHECKED));
     click(w.next);
     run(1500);
     CHECK(strcmp(meshcore_model_self_name(&model), "T5 Assistant") == 0);
-    /* Radio: the preset in use is chosen; another one is sent. */
-    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_RADIO && w.presets != NULL);
-    int in_use = meshcore_radio_preset_find(meshcore_model_radio(&model));
-    size_t other = in_use == 1 ? 0 : 1;
-    if (in_use >= 0)
-        CHECK(lv_obj_has_state(meshcore_setup_preset((size_t)in_use), LV_STATE_CHECKED));
-    click(meshcore_setup_preset(other));
-    CHECK(lv_obj_has_state(meshcore_setup_preset(other), LV_STATE_CHECKED));
-    click(w.back); /* back to the name, then on again: nothing sent twice */
-    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME);
-    click(w.next);
-    click(w.next);
-    run(1500);
     CHECK(meshcore_radio_preset_find(meshcore_model_radio(&model)) == (int)other);
     /* PIN: optional; set here. */
     CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_PIN && shown(w.pin_set) && !shown(w.pin_pad));
-    CHECK(find_text(sheet, "TERMINER") != NULL);
+    CHECK(w.counter_at == 6 && find_text(sheet, "Étape 6 sur 6") != NULL);
     click(w.pin_set);
     CHECK(meshcore_setup_snapshot(&w) && shown(w.pin_pad));
     type_pin(w.pin_pad, "1357");
     type_pin(w.pin_pad, "1357");
     CHECK(meshcore_device_pin_set() && meshcore_device_pin_check("1357"));
     CHECK(meshcore_setup_snapshot(&w) && !shown(w.pin_pad) && strstr(w.note, "Code enregistré") != NULL);
-    /* FINISH in English while French is in use: CORE5 restarts. */
+    click(w.next);
+    /* Ready: one line per screen; a line goes back to its screen. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY && w.counter_at == 0);
+    CHECK(find_text(sheet, "Récapitulatif") != NULL && find_text(sheet, "COMMENCER") != NULL);
+    CHECK(!shown(w.skip) && !shown(w.skip_all) && shown(w.back));
+    CHECK(strncmp(w.summary_text[0], "Langue : English • horloge 24 h", 33) == 0);
+    CHECK(strncmp(w.summary_text[2], "Wi-Fi : non connecté", 20) == 0);
+    CHECK(strstr(w.summary_text[3], "automatique") != NULL);
+    CHECK(strstr(w.summary_text[4], "T5 Assistant") != NULL && strstr(w.summary_text[5], "défini") != NULL);
+    CHECK(strstr(w.note, "redémarre CORE5 en English") != NULL);
+    for (int i = 0; i < MESHCORE_SETUP_SUMMARY; ++i)
+        CHECK(w.summary[i] != NULL && shown(w.summary[i]));
+    click(w.summary[3]);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_ZONE);
+    click(w.next);
+    click(w.skip); /* the node, then the PIN: skipped, nothing sent */
+    click(w.skip);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY);
+    click(w.back);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_PIN);
+    click(w.next);
+    /* START in English while French is in use: CORE5 restarts. */
     restarts = 0;
     meshcore_device_set_restart_hook(fake_restart);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY);
     click(w.next);
     CHECK(meshcore_setup_snapshot(&w) && w.restarting && strstr(w.note, "English") != NULL);
     CHECK(!meshcore_setup_needed() && strcmp(meshcore_device_prefs()->language, "en") == 0);
@@ -2345,16 +2390,98 @@ static void test_setup(void)
     CHECK(restarts == 1);
     lv_obj_delete(sheet);
     CHECK(meshcore_setup_current() == NULL);
-    /* SKIP, without a restart: it just closes. */
+    /* SKIP ALL, without a restart: it just closes. */
     meshcore_device_set_restart_hook(NULL);
     CHECK(meshcore_device_pin_change(NULL));
     p = *meshcore_device_prefs();
     p.setup_done = false;
     meshcore_device_set_prefs(&p);
     CHECK(meshcore_setup_open(&model, true) != NULL && meshcore_setup_snapshot(&w));
-    click(w.skip);
+    click(w.next);
+    click(w.skip_all);
     run(50);
     CHECK(meshcore_setup_current() == NULL && !meshcore_setup_needed());
+    meshcore_device_set_prefs(&saved);
+}
+
+/* 0.9.41: the assistant's Wi-Fi: the networks found, a password for a
+ * secured one, joined; then the time zone screen is left out. */
+static void test_setup_wifi(void)
+{
+    static meshcore_wifi_sim_t wsim;
+    static meshcore_wifi_memory_t wmem;
+    static meshcore_wifi_t wifi;
+    memset(&wsim, 0, sizeof(wsim));
+    memset(&wmem, 0, sizeof(wmem));
+    meshcore_wifi_backend_t wb = meshcore_wifi_sim_backend(&wsim);
+    meshcore_wifi_store_t ws = meshcore_wifi_memory_store(&wmem);
+    meshcore_wifi_init(&wifi, &wb, &ws, NULL);
+    CHECK(meshcore_connectivity_start(&wifi, &model));
+    meshcore_prefs_t saved = *meshcore_device_prefs();
+    meshcore_prefs_t p = saved;
+    p.setup_done = false;
+    p.update_check = false; /* online here: no automatic check of new versions */
+    meshcore_device_set_prefs(&p);
+    lv_obj_t *sheet = meshcore_setup_open(&model, true);
+    meshcore_setup_snapshot_t w;
+    CHECK(sheet != NULL && meshcore_setup_snapshot(&w) && w.wifi_available && !w.wifi_online && w.counter_of == 6);
+    click(w.next);
+    click(w.next);
+    /* Entering the screen turns the Wi-Fi on and searches. */
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_WIFI && shown(w.wifi_scan));
+    CHECK(meshcore_wifi_status(&wifi)->enabled);
+    run(2500);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_rows[0] != NULL && w.wifi_rows[3] != NULL && w.wifi_rows[4] == NULL);
+    CHECK(strncmp(w.wifi_row_text[0], "Core5-Atelier", 13) == 0 && strstr(w.wifi_row_text[0], "sécurisé") != NULL);
+    CHECK(strstr(w.note, "Touche ton réseau") != NULL && w.wifi_password == NULL);
+    /* Secured, not remembered: the password field and the keyboard. */
+    click(w.wifi_rows[0]);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password != NULL && w.wifi_connect != NULL);
+    CHECK(meshcore_keyboard_shown(w.keyboard) && strstr(w.note, "mot de passe") != NULL);
+    CHECK(!shown(lv_obj_get_parent(w.wifi_rows[0])) && find_text(w.wifi_scan, "AUTRES RÉSEAUX") != NULL);
+    {   /* the field stays above the keyboard */
+        lv_area_t fa, ka;
+        lv_obj_update_layout(sheet);
+        lv_obj_get_coords(w.wifi_password, &fa);
+        lv_obj_get_coords(w.keyboard, &ka);
+        CHECK(fa.y2 <= ka.y1);
+    }
+    click(w.wifi_scan); /* AUTRES RÉSEAUX: back to the list */
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password == NULL && shown(lv_obj_get_parent(w.wifi_rows[0])));
+    CHECK(!meshcore_keyboard_shown(w.keyboard));
+    click(w.wifi_rows[0]);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password != NULL);
+    lv_textarea_set_text(w.wifi_password, "court");
+    click(w.wifi_connect);
+    CHECK(meshcore_setup_snapshot(&w) && strstr(w.note, "8 à 63") != NULL && w.wifi_password != NULL);
+    lv_textarea_set_text(w.wifi_password, MESHCORE_WIFI_SIM_PASSWORD);
+    click(w.wifi_connect);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_password == NULL && !meshcore_keyboard_shown(w.keyboard));
+    run(3000);
+    CHECK(meshcore_setup_snapshot(&w) && w.wifi_online && strstr(w.note, "Connecté") != NULL);
+    CHECK(strstr(w.wifi_row_text[0], "connecté") != NULL);
+    /* Five screens now: the zone follows the position. */
+    CHECK(w.counter_at == 3 && w.counter_of == 5);
+    click(w.next);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_NAME && w.counter_at == 4);
+    click(w.back);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_WIFI);
+    click(w.next);
+    click(w.skip);
+    click(w.skip);
+    CHECK(meshcore_setup_snapshot(&w) && w.step == MESHCORE_SETUP_READY);
+    CHECK(strstr(w.summary_text[2], "connecté à Core5-Atelier") != NULL);
+    CHECK(w.summary_step[3] == MESHCORE_SETUP_WIFI); /* the zone line: no zone screen */
+    click(w.skip_all); /* hidden on Ready: nothing happens */
+    CHECK(meshcore_setup_current() != NULL);
+    lv_obj_delete(sheet);
+    CHECK(meshcore_setup_current() == NULL);
+    meshcore_wifi_disconnect(&wifi);
+    meshcore_connectivity_step();
+    meshcore_connectivity_stop();
+    meshcore_wifi_deinit(&wifi);
+    meshcore_map_set_network(false);
+    meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
     meshcore_device_set_prefs(&saved);
 }
 
@@ -2486,6 +2613,7 @@ static void test_screen(int32_t width, int32_t height)
     test_v098();
     test_wipe();
     test_setup();
+    test_setup_wifi();
     lv_obj_update_layout(nav);
     for (int f = -1; f < MESHCORE_OPTIONS_CATEGORIES; ++f) { /* every page fits, whatever was changed */
         CHECK(meshcore_settings_open(settings, f));
