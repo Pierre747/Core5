@@ -11,6 +11,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 typedef struct {
     lv_obj_t *scrim, *card, *title, *facts, *details, *answer, *status, *request, *request_label, *close;
@@ -108,9 +109,19 @@ void meshcore_node_details_text(const meshcore_model_t *m, const meshcore_node_d
     if (e->has_clock) {
         int32_t off = e->clock_offset_s;
         uint32_t abs_off = off < 0 ? (uint32_t)-off : (uint32_t)off;
-        if (abs_off <= 5U)
+        if (abs_off <= 5U) {
             append(out, size, &used, "%s", _("Its clock is right\n"));
-        else {
+        } else if (abs_off > 86400U && now != 0) {
+            /* 0.9.51 (Tab5, 18/12: "behind by 947 d"): a repeater just
+             * restarted has no time yet; say so, with the date it believes. */
+            time_t their = (time_t)now + off;
+            struct tm t;
+            if (gmtime_r(&their, &t) != NULL)
+                snprintf(a, sizeof(a), "%04d-%02d-%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
+            else
+                snprintf(a, sizeof(a), "?");
+            append(out, size, &used, _("Its clock is not set: it believes it is %s (its admin can sync it)\n"), a);
+        } else {
             duration(abs_off, a, sizeof(a));
             append(out, size, &used, off > 0 ? _("Its clock is %s ahead\n") : _("Its clock is %s behind\n"),
                    abs_off < 60U ? "< 1 min" : a);

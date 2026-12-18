@@ -1565,6 +1565,9 @@ msgstr "Son horloge avance de %s\n"
 msgid "Its clock is %s behind\n"
 msgstr "Son horloge retarde de %s\n"
 
+msgid "Its clock is not set: it believes it is %s (its admin can sync it)\n"
+msgstr "Son horloge n'est pas réglée : elle se croit le %s (son administrateur peut la remettre à l'heure)\n"
+
 msgid "Its clock is right\n"
 msgstr "Son horloge est à l'heure\n"
 

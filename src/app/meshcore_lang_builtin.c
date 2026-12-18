@@ -1575,6 +1575,9 @@ static const char *const fr_lines[] = {
     "msgid \"Its clock is %s behind\\n\"",
     "msgstr \"Son horloge retarde de %s\\n\"",
     "",
+    "msgid \"Its clock is not set: it believes it is %s (its admin can sync it)\\n\"",
+    "msgstr \"Son horloge n'est pas réglée : elle se croit le %s (son administrateur peut la remettre à l'heure)\\n\"",
+    "",
     "msgid \"Its clock is right\\n\"",
     "msgstr \"Son horloge est à l'heure\\n\"",
     "",
@@ -5551,6 +5554,9 @@ static const char *const es_lines[] = {
     "msgid \"Its clock is %s behind\\n\"",
     "msgstr \"Su reloj va %s atrasado\\n\"",
     "",
+    "msgid \"Its clock is not set: it believes it is %s (its admin can sync it)\\n\"",
+    "msgstr \"Su reloj no está en hora: cree que es el %s (su administrador puede ajustarlo)\\n\"",
+    "",
     "msgid \"Its clock is right\\n\"",
     "msgstr \"Su reloj está en hora\\n\"",
     "",
@@ -7964,8 +7970,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 121462U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 120027U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 121653U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 120196U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

@@ -373,6 +373,22 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns));
     CHECK(strstr(ns.details, "Propriétaire : Pierre F4XYZ / Marmande\nFirmware v1.11.0\n") == ns.details);
     CHECK(strstr(ns.details, "Son horloge avance de 2 min") && strstr(ns.details, "Connexion invité : acceptée"));
+    { /* 0.9.51: a repeater just restarted, its clock not set yet */
+        meshcore_node_details_t *e = meshcore_model_details_edit(&model, ns.key, false);
+        CHECK(e != NULL);
+        uint32_t ms = 0;
+        CHECK(meshcore_model_now(&model, &ms));
+        meshcore_model_set_wall_clock(&model, 1797627000U, ms);
+        e->clock_offset_s = -(int32_t)(947U * 86400U + 36000U);
+        meshcore_model_details_changed(&model, ns.key);
+        run(50);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns));
+        CHECK(strstr(ns.details, "Son horloge n'est pas réglée : elle se croit le 2024-05-") != NULL);
+        e->clock_offset_s = 125;
+        meshcore_model_details_changed(&model, ns.key);
+        run(50);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns));
+    }
     CHECK(strstr(ns.details, "Batterie 4,12 V • en service depuis 1 j 1 h") && strstr(ns.details, "SNR −2,5 dB"));
     CHECK(strstr(ns.details, "Entend 4 nœud(s), les plus forts :\n• Relais Crête : SNR 10,0 dB, il y a 2 min"));
     lv_obj_update_layout(nav);

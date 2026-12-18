@@ -1565,6 +1565,9 @@ msgstr "Su reloj va %s adelantado\n"
 msgid "Its clock is %s behind\n"
 msgstr "Su reloj va %s atrasado\n"
 
+msgid "Its clock is not set: it believes it is %s (its admin can sync it)\n"
+msgstr "Su reloj no está en hora: cree que es el %s (su administrador puede ajustarlo)\n"
+
 msgid "Its clock is right\n"
 msgstr "Su reloj está en hora\n"
 
