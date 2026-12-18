@@ -16,7 +16,7 @@ static const char *const fr_lines[] = {
     "@name Français",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.44",
+    "@version 0.9.46",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -56,6 +56,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"\\nThen here, at %s\"",
     "msgstr \"\\nPuis ici, à %s\"",
+    "",
+    "msgid \"\\nYour position is unknown (no GPS fix): no line from you.\"",
+    "msgstr \"\\nTa position est inconnue (pas de position GPS) : aucun trait depuis toi.\"",
     "",
     "msgid \"  •  GPS %d SAT.\"",
     "msgstr \"  •  GPS %d SAT.\"",
@@ -3920,7 +3923,7 @@ static const char *const es_lines[] = {
     "@name Español",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.44",
+    "@version 0.9.46",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -3960,6 +3963,9 @@ static const char *const es_lines[] = {
     "",
     "msgid \"\\nThen here, at %s\"",
     "msgstr \"\\nLuego aquí, a %s\"",
+    "",
+    "msgid \"\\nYour position is unknown (no GPS fix): no line from you.\"",
+    "msgstr \"\\nTu posición es desconocida (sin posición GPS): ninguna línea desde ti.\"",
     "",
     "msgid \"  •  GPS %d SAT.\"",
     "msgstr \"  •  GPS %d SAT.\"",
@@ -7820,8 +7826,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 119010U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 117593U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 119162U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 117746U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

@@ -928,6 +928,24 @@ static void node_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
 
 static void position_of_tab5(meshcore_geo_point_t *p, bool *ok);
 
+/* 0.9.46: where a path starts: the Tab5 (GPS, fixed or pointed position),
+ * else the position its radio last advertised (sent from the GPS earlier).
+ * The approximate Internet position never: it can be a town away (a
+ * Starlink address placed in Paris, 18/12). */
+static bool path_start(const map_t *s, meshcore_geo_point_t *p)
+{
+    bool ok = false;
+    position_of_tab5(p, &ok);
+    if (ok)
+        return true;
+    const meshcore_advert_location_t *radio = s != NULL && s->model != NULL ? meshcore_model_advert_location(s->model) : NULL;
+    if (radio == NULL || (radio->latitude_e6 == 0 && radio->longitude_e6 == 0))
+        return false;
+    p->latitude = radio->latitude_e6 / 1e6;
+    p->longitude = radio->longitude_e6 / 1e6;
+    return true;
+}
+
 /* 0.9.41: the path: from the Tab5 through each repeater placed, numbered. */
 static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
 {
@@ -937,8 +955,7 @@ static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
     int32_t px = 0, py = 0;
     bool have_prev = false;
     meshcore_geo_point_t me;
-    bool me_ok = false;
-    position_of_tab5(&me, &me_ok);
+    bool me_ok = path_start(s, &me);
     double x, y;
     if (me_ok && meshcore_geo_to_pixel(me, s->zoom, &x, &y)) {
         px = a->x1 + (int32_t)lround(x - left);
@@ -1441,17 +1458,20 @@ static void path_fit(map_t *s)
         lv_obj_set_hidden(s->path_clear, !shared.has_path);
     if (s->path_label != NULL) {
         lv_obj_set_hidden(s->path_label, !shared.has_path);
-        if (shared.has_path && strcmp(lv_label_get_text(s->path_label), shared.path_title) != 0)
-            lv_label_set_text(s->path_label, shared.path_title);
+        /* 0.9.46: no start known: say why the line from here is missing. */
+        meshcore_geo_point_t start;
+        char text[sizeof(shared.path_title) + 120];
+        snprintf(text, sizeof(text), "%s%s", shared.path_title,
+                 path_start(s, &start) ? "" : _("\nYour position is unknown (no GPS fix): no line from you."));
+        if (shared.has_path && strcmp(lv_label_get_text(s->path_label), text) != 0)
+            lv_label_set_text(s->path_label, text);
     }
     if (!shared.has_path || s->path_seen == shared.path_serial)
         return;
     s->path_seen = shared.path_serial;
     meshcore_geo_point_t pts[MESHCORE_PATH_MAX + 1];
     size_t n = 0;
-    bool ok = false;
-    position_of_tab5(&pts[0], &ok);
-    if (ok)
+    if (path_start(s, &pts[0])) /* 0.9.46: or the radio's last advertised position */
         ++n;
     for (size_t i = 0; i < shared.path.count; ++i)
         if (shared.path.hops[i].placed)
@@ -2327,6 +2347,8 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     if (s == NULL || out == NULL)
         return false;
     memset(out, 0, sizeof(*out));
+    if (s->path_label != NULL && shared.has_path)
+        snprintf(out->path_text, sizeof(out->path_text), "%s", lv_label_get_text(s->path_label));
     out->centre = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
     out->zoom = s->zoom;
     out->storage = shared.root[0] != '\0' && shared.card.present;

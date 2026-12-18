@@ -1126,11 +1126,12 @@ static void path_clicked(lv_event_t *e)
     const meshcore_message_t *msg = s->model != NULL ? meshcore_model_find_message(s->model, id, &index) : NULL;
     if (msg == NULL || msg->relay_paths == 0)
         return;
-    const meshcore_relay_path_t *rp = &msg->paths[0];
+    /* 0.9.46: the same path as the message's Info: a received message's
+     * repeaters from here back to its sender, and the sender at the end when
+     * it advertises a position (before: in the packet's order, no sender). */
     meshcore_path_t path;
-    meshcore_path_resolve(s->model, rp->hashes, rp->hash_size, rp->hash_count, &path);
-    path.has_snr = true;
-    path.snr_quarter_db = rp->snr_quarter_db;
+    if (!meshcore_message_info_path(s->model, id, 0, &path))
+        return;
     char title[64];
     snprintf(title, sizeof(title), _("Path: %u repeater(s), %u on the map"), (unsigned)path.count,
              (unsigned)path.placed);

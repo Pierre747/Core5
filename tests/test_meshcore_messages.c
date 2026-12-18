@@ -864,8 +864,17 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(strcmp(shown->hops[0].name, "Relais-Meilhan") == 0 && strcmp(shown->hops[1].name, "55") == 0);
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
     run(400);
-    lv_obj_t *map_tab = lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MAP);
-    CHECK(find_text(map_tab, "Chemin : 2 répéteur(s), 1 sur la carte") != NULL);
+    /* 0.9.46: no position for the Tab5 here (no GPS, no fixed one): the
+     * line says why nothing starts from here; the radio's last advertised
+     * position then starts the path. */
+    meshcore_map_snapshot_t ms;
+    lv_obj_t *map_page = meshcore_navigation_get_map(nav);
+    CHECK(meshcore_map_snapshot(map_page, &ms));
+    CHECK(strncmp(ms.path_text, "Chemin : 2 répéteur(s), 1 sur la carte\nTa position est inconnue", 63) == 0);
+    meshcore_advert_location_t radio_at = {.share = true, .latitude_e6 = 44498000, .longitude_e6 = 166000};
+    CHECK(meshcore_model_set_advert_location(&model, &radio_at));
+    run(400);
+    CHECK(meshcore_map_snapshot(map_page, &ms) && strcmp(ms.path_text, "Chemin : 2 répéteur(s), 1 sur la carte") == 0);
     meshcore_map_clear_path();
     CHECK(meshcore_map_path() == NULL);
     meshcore_messages_close(messages);
@@ -917,6 +926,23 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(shown != NULL && shown->count == 1 && strcmp(shown->hops[0].name, "Relais-Meilhan") == 0);
     CHECK(shown->has_end && strcmp(shown->end_name, "Bob-Tab") == 0);
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
+    meshcore_map_clear_path();
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    run(300);
+    /* 0.9.46: the menu's « Chemin sur la carte » of a received message is
+     * the Info's path: from here back to its sender, the sender at the end
+     * (before: the packet's order, no sender). */
+    CHECK(meshcore_messages_open(messages, pub));
+    run(300);
+    theirs = find_any_bubble(lv_display_get_screen_active(display), got);
+    CHECK(theirs != NULL);
+    lv_obj_send_event(theirs, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu_path != NULL && reaches(snap.menu_path));
+    lv_obj_send_event(snap.menu_path, LV_EVENT_CLICKED, NULL);
+    run(50);
+    shown = meshcore_map_path();
+    CHECK(shown != NULL && shown->count == 1 && strcmp(shown->hops[0].name, "Relais-Meilhan") == 0);
+    CHECK(shown->has_end && strcmp(shown->end_name, "Bob-Tab") == 0);
     meshcore_map_clear_path();
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
     run(300);

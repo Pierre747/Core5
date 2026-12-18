@@ -84,6 +84,7 @@ typedef struct {
     char card_coordinates[MESHCORE_GEO_TEXT_SIZE]; /* "44.49850 N, 0.16600 E", what COPIER copies */
     lv_obj_t *card, *card_copy, *card_use, *card_close;
     char card_title[64], card_line[192];
+    char path_text[256]; /* 0.9.46: the path's line over the map ("" without a path) */
     /* MeshCore nodes drawn last frame (for tests: where they are). */
     unsigned int node_markers, node_labels;
     int node_selected; /* node index of the open card, -1 none */

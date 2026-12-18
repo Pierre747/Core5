@@ -912,6 +912,29 @@ static void test_nodes(void)
     finger_down = false;
     run(1000);
     CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open && snap.node_selected >= 0);
+    /* 0.9.46: a path with no position for the Tab5 (no GPS fix, the
+     * Internet position never used): it says so; the radio's last advertised
+     * position then starts it (Tab5, 18/12: a lone repeater, no line). */
+    {
+        meshcore_map_position_t where;
+        meshcore_map_position(&where);
+        meshcore_path_t path;
+        const uint8_t hash[1] = {a.key[0]};
+        meshcore_path_resolve(&model, hash, 1, 1, &path);
+        CHECK(path.count == 1 && path.placed == 1);
+        meshcore_map_show_path(&path, "Chemin : 1 répéteur(s), 1 sur la carte");
+        run(300);
+        bool none = where.source == MESHCORE_MAP_POSITION_NONE || where.source == MESHCORE_MAP_POSITION_APPROX;
+        CHECK(meshcore_map_snapshot(map, &snap) && strncmp(snap.path_text, "Chemin : 1 répéteur", 20) == 0);
+        CHECK((strstr(snap.path_text, "Ta position est inconnue") != NULL) == none);
+        meshcore_advert_location_t radio = {.share = true, .latitude_e6 = 44498000, .longitude_e6 = 166000};
+        CHECK(meshcore_model_set_advert_location(&model, &radio));
+        run(300);
+        CHECK(meshcore_map_snapshot(map, &snap) && strstr(snap.path_text, "Ta position est inconnue") == NULL);
+        meshcore_map_clear_path();
+        run(100);
+        CHECK(meshcore_map_snapshot(map, &snap) && snap.path_text[0] == '\0');
+    }
     meshcore_model_clear(&model);
     run(300);
     lv_refr_now(display);

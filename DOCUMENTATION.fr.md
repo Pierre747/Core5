@@ -562,7 +562,15 @@ l'a relayé. Si aucun relais n'est entendu en 30 s, la bulle passe au rouge :
 sur la carte** : le trajet en ambre, de ta position à chaque répéteur qui a
 une position connue (numérotés, avec leur nom), la vue cadrée dessus. Un
 répéteur inconnu garde son identifiant (ex. « B7 ») ; la croix **✕** efface le
-trajet.
+trajet. Pour un message reçu, le trajet va jusqu'à l'expéditeur s'il annonce sa
+position.
+
+Le trajet part de ta position : GPS, position fixe ou point choisi sur la carte
+(appui long, POSITIONNER ICI). Sans elle, CORE5 prend la dernière position
+annoncée par ta radio. La position approximative tirée d'Internet n'est jamais
+utilisée : elle peut tomber à des kilomètres (une connexion Starlink peut
+placer la Tab5 à Paris). Si aucune n'est connue, le trajet commence au premier
+répéteur et la carte l'indique.
 
 ### Messages directs et rooms
 

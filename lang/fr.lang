@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.44
+@version 0.9.46
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -46,6 +46,9 @@ msgstr "\nSignal %d dBm • SNR %s%d%c%d dB"
 
 msgid "\nThen here, at %s"
 msgstr "\nPuis ici, à %s"
+
+msgid "\nYour position is unknown (no GPS fix): no line from you."
+msgstr "\nTa position est inconnue (pas de position GPS) : aucun trait depuis toi."
 
 msgid "  •  GPS %d SAT."
 msgstr "  •  GPS %d SAT."

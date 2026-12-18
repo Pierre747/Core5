@@ -11,6 +11,20 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.46 — 18/12/2026
+
+### Majeur
+- **Chemin sur la carte** :
+  - pour un message reçu, le menu donne maintenant le même trajet que
+    ses Infos : des répéteurs jusqu'à l'expéditeur, l'expéditeur au bout
+    s'il annonce sa position. Avant, les répéteurs étaient dans l'ordre du
+    paquet et sans l'expéditeur ;
+  - sans GPS ni position fixe, le trajet part de la dernière position
+    annoncée par ta radio. La position approximative d'Internet n'est
+    jamais utilisée : une connexion Starlink la place à Paris. Si aucune
+    n'est connue, la carte le dit (« Ta position est inconnue… ») au lieu
+    d'un répéteur seul, sans trait (essai sur la Tab5, 18/12).
+
 ## 0.9.45 — 18/12/2026
 
 ### Majeur

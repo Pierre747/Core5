@@ -11,6 +11,20 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.46 — 2026-12-18
+
+### Major
+- **Path on the map**:
+  - for a received message, the menu now gives the same route as its Info:
+    from the repeaters to the sender, the sender at the end when it
+    advertises its position. Before, the repeaters came in the packet's
+    order and without the sender;
+  - without GPS or a fixed position, the route starts from the last
+    position your radio advertised. The approximate Internet position is
+    never used: a Starlink connection places it in Paris. When none is
+    known, the map says so ("Your position is unknown…") instead of a lone
+    repeater with no line (tried on the Tab5, 18/12).
+
 ## 0.9.45 — 2026-12-18
 
 ### Major

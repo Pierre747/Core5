@@ -542,7 +542,15 @@ no relay is heard within 30 s, the bubble turns red: **long press › Resend**.
 **Path on the map.** A long press on a relayed message offers **Path on the
 map**: the route in amber, from your position to each repeater with a known
 position (numbered, named), the view framed on it. An unknown repeater keeps
-its ID (e.g. "B7"); the **✕** clears the route.
+its ID (e.g. "B7"); the **✕** clears the route. For a received message, the
+route goes on to the sender when it advertises its position.
+
+The route starts from your position: GPS, fixed position or a point chosen on
+the map (long press, SET POSITION HERE). Without one, CORE5 takes the last
+position your radio advertised. The approximate position from the Internet is
+never used: it can be kilometres away (a Starlink connection can place the
+Tab5 in Paris). When none is known, the route starts at the first repeater and
+the map says so.
 
 ### Direct messages and rooms
 
