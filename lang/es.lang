@@ -1019,6 +1019,9 @@ msgstr "Código pedido al arrancar. Ajusta «Bloquear tras» para que también s
 msgid "Code saved: asked at startup and to unlock."
 msgstr "Código guardado: se pide al arrancar y para desbloquear."
 
+msgid "Coming"
+msgstr "Ya voy"
+
 msgid "Companion"
 msgstr "Compañero"
 
@@ -1220,6 +1223,9 @@ msgstr "el ESP32-C6 se despierta, sigue solo"
 msgid "EXACT"
 msgstr "EXACTA"
 
+msgid "EXAMPLES"
+msgstr "EJEMPLOS"
+
 msgid "EXPORT"
 msgstr "EXPORTAR"
 
@@ -1420,6 +1426,9 @@ msgstr "Oído %s"
 
 msgid "Heard straight from the sender, no repeater"
 msgstr "Oído directamente del remitente, sin repetidor"
+
+msgid "Hello everyone"
+msgstr "Hola a todos"
 
 msgid "Hold the button for a moment to erase everything."
 msgstr "Mantén pulsado el botón un momento para borrarlo todo."
@@ -1820,6 +1829,9 @@ msgstr "REDES"
 msgid "NEW CODE"
 msgstr "CÓDIGO NUEVO"
 
+msgid "NEW QUICK REPLY"
+msgstr "NUEVA RESPUESTA RÁPIDA"
+
 msgid "NEXT"
 msgstr "SIGUIENTE"
 
@@ -1876,6 +1888,9 @@ msgstr "Nombre de tu nodo"
 
 msgid "Name saved: the others will see it with your next advert."
 msgstr "Nombre guardado: los demás lo verán con tu próximo anuncio."
+
+msgid "Need help"
+msgstr "Necesito ayuda"
 
 msgid "Neither memory nor microSD for the tile"
 msgstr "Ni memoria ni microSD para la tesela"
@@ -2087,6 +2102,9 @@ msgstr "Ruido de fondo: sin radio."
 msgid "Noise floor: reading…"
 msgstr "Ruido de fondo: leyendo…"
 
+msgid "None yet: add some in Options > Keyboard and language."
+msgstr "Ninguna todavía: añade algunas en Opciones > Teclado e idioma."
+
 msgid "None: your adverts carry no position, the radio forgets the one it had."
 msgstr "Ninguna: tus anuncios no llevan posición, la radio olvida la que tenía."
 
@@ -2138,6 +2156,9 @@ msgstr "Desactivado: sin GPS ni posición fija, el mapa no tiene posición."
 msgid "Offer beta versions too"
 msgstr "Ofrecer también las versiones beta"
 
+msgid "Offered by the button beside the message field. You can still change it before sending."
+msgstr "Propuesta por el botón junto al campo de mensaje. Aún puedes cambiarla antes de enviar."
+
 msgid "Offline"
 msgstr "Sin conexión"
 
@@ -2146,6 +2167,9 @@ msgstr "Modo sin conexión activado (ajustes rápidos de Opciones): ninguna soli
 
 msgid "Offline mode on (Options quick settings): turn it off to install."
 msgstr "Modo Sin conexión activo (ajustes rápidos de Opciones): desactívalo para instalar."
+
+msgid "On my way"
+msgstr "Estoy en camino"
 
 msgid "On the Tab5: a MeshCore companion on the USB-A port (USB firmware) or over Bluetooth (Bluetooth firmware), or a Unit C6L on the Grove port."
 msgstr "En la Tab5: un compañero MeshCore en el puerto USB-A (firmware USB) o por Bluetooth (firmware Bluetooth), o un Unit C6L en el puerto Grove."
@@ -2372,8 +2396,14 @@ msgstr "Clave pública: desconocida (sin módulo de radio)."
 msgid "QR CODE READ"
 msgstr "CÓDIGO QR LEÍDO"
 
+msgid "QUICK REPLY"
+msgstr "RESPUESTA RÁPIDA"
+
 msgid "QUOTA"
 msgstr "CUOTA"
+
+msgid "Quick replies"
+msgstr "Respuestas rápidas"
 
 msgid "Quota reached"
 msgstr "Cuota alcanzada"
@@ -2785,6 +2815,9 @@ msgstr "Ajustes de CORE5, del mapa y de la adición automática, y los nombres d
 
 msgid "Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
 msgstr "Ajustes de CORE5, del mapa y del añadido automático, en core5/backup en la microSD (sin tarjeta: en la memoria de la Tab5). Nunca una clave API, una contraseña Wi-Fi ni una clave de canal."
+
+msgid "Settings of CORE5, of the map and of auto-add, the names given to nodes and the quick replies, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
+msgstr "Ajustes de CORE5, del mapa y de la adición automática, los nombres dados a los nodos y las respuestas rápidas, en core5/backup en la microSD (sin tarjeta: en la memoria de la Tab5). Nunca una clave API, una contraseña Wi-Fi ni una clave de canal."
 
 msgid "Settings refused: frequency 150 to 960 MHz, SF 5 to 12, CR 4/5 to 4/8, power −9 to 22 dBm."
 msgstr "Ajustes rechazados: frecuencia de 150 a 960 MHz, SF de 5 a 12, CR de 4/5 a 4/8, potencia de −9 a 22 dBm."
@@ -3209,6 +3242,9 @@ msgstr "Coordenadas ilegibles. Ejemplo: 44.49850 N, 0.16600 E (latitud y luego l
 msgid "Unreadable tile"
 msgstr "Tesela ilegible"
 
+msgid "Up to 10 sentences, offered by the button beside the message field. Touch one to change it. Kept with or without a microSD."
+msgstr "Hasta 10 frases, propuestas por el botón junto al campo de mensaje. Toca una para cambiarla. Se guardan con o sin microSD."
+
 msgid "Update"
 msgstr "Actualización"
 
@@ -3271,6 +3307,9 @@ msgstr "Esperando al módulo de radio… También puedes nombrar el nodo más ta
 
 msgid "What CORE5 keeps, by kind. Permanent maps, the message history and the settings are never erased from here."
 msgstr "Lo que CORE5 guarda, por tipo. Los mapas permanentes, el historial de mensajes y los ajustes nunca se borran desde aquí."
+
+msgid "Where are you?"
+msgstr "¿Dónde estás?"
 
 msgid "Whoever scans this code reads the channel: show it to members only."
 msgstr "Quien escanee este código lee el canal: muéstralo solo a los miembros."
@@ -3472,6 +3511,9 @@ msgstr "clave restringida a sitios web"
 
 msgid "keyboard layout, language"
 msgstr "distribución del teclado, idioma"
+
+msgid "keyboard layout, language, quick replies"
+msgstr "distribución del teclado, idioma, respuestas rápidas"
 
 msgid "layer.json missing"
 msgstr "falta layer.json"

@@ -7,6 +7,7 @@
 #include "meshcore_battery_view.h"
 #include "meshcore_memory_view.h"
 #include "meshcore_storage_view.h"
+#include "meshcore_quick_replies_view.h"
 #include "app/meshcore_prefs.h"
 #include "app/meshcore_wifi.h"
 #include "meshcore_connectivity.h"
@@ -45,6 +46,7 @@ typedef struct {
     /* 0.9.8: its daily schedule; the battery curve (Diagnostic). */
     lv_obj_t *dnd_schedule, *dnd_times, *dnd_from_less, *dnd_from, *dnd_from_more, *dnd_to_less, *dnd_to, *dnd_to_more,
         *dnd_note, *battery, *memory, *storage;
+    lv_obj_t *quick_view; /* 0.9.44: quick replies, in Clavier et langue */
     lv_timer_t *timer;
     int open; /* category shown, -1 tiles */
     lv_obj_t *scrim, *panel, *field, *status, *save, *cancel, *keyboard;
@@ -410,7 +412,7 @@ static const struct {
     {N_("Storage and backups"), N_("backups, microSD data, reset"), N_("Storage"), MESHCORE_OPTIONS_ICON_CARD,
      GREY},
     {N_("Screen and lock"), N_("theme, backlight, sleep"), N_("Screen"), MESHCORE_OPTIONS_ICON_SUN, GREY},
-    {N_("Keyboard and language"), N_("keyboard layout, language"), N_("Keyboard"), MESHCORE_OPTIONS_ICON_KEYBOARD, GREY},
+    {N_("Keyboard and language"), N_("keyboard layout, language, quick replies"), N_("Keyboard"), MESHCORE_OPTIONS_ICON_KEYBOARD, GREY},
     {N_("Diagnostics"), N_("memory, uptime, logs"), N_("Diagnostics"), MESHCORE_OPTIONS_ICON_PULSE, GREY},
     {N_("Update and about"), N_("installed version"), N_("About"), MESHCORE_OPTIONS_ICON_UPDATE, GREY},
 };
@@ -980,6 +982,9 @@ static bool build_parts(settings_t *s)
      * 0.8.1) and the automatic check (0.9.0). */
     if ((s->update = meshcore_update_settings_create(col[MESHCORE_OPTIONS_ABOUT], c)) == NULL)
         return false;
+    /* 0.9.44: quick replies, after the keyboard layout and the language. */
+    if ((s->quick_view = meshcore_quick_replies_view_create(col[MESHCORE_OPTIONS_KEYBOARD], s->workspace, c)) == NULL)
+        return false;
     return true;
 }
 
@@ -1131,6 +1136,7 @@ void meshcore_settings_update(lv_obj_t *settings)
     case MESHCORE_OPTIONS_SCREEN:
     case MESHCORE_OPTIONS_KEYBOARD:
         meshcore_device_settings_update(s->display);
+        meshcore_quick_replies_view_update(s->quick_view);
         break;
     case MESHCORE_OPTIONS_STORAGE:
     case MESHCORE_OPTIONS_DIAGNOSTIC:
@@ -1255,6 +1261,7 @@ bool meshcore_settings_snapshot(lv_obj_t *settings, meshcore_settings_snapshot_t
     out->battery = s->battery;
     out->memory = s->memory;
     out->storage = s->storage;
+    out->quick_replies = s->quick_view;
     for (unsigned int c = 0; c < CATS; ++c) {
         out->tiles[c] = s->tile[c];
         out->columns[c] = s->column[c];

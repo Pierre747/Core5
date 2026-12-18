@@ -5,6 +5,10 @@
 #include "ui/meshcore_channel_sheet.h"
 #include "ui/meshcore_messages.h"
 #include "ui/meshcore_message_info.h"
+#include "ui/meshcore_quick_replies_view.h"
+#include "ui/meshcore_text_prompt.h"
+#include "ui/meshcore_overlay.h"
+#include "app/meshcore_quick_replies.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_scanner.h"
 #include "app/meshcore_channel.h"
@@ -928,7 +932,108 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(meshcore_model_delete_message(&model, got));
     run(450);
     CHECK(meshcore_message_info_current() == NULL);
+
+    /* 0.9.44: quick replies, beside the field: the examples, into the field
+     * after what is typed, within the conversation's limit. */
+    meshcore_quick_replies_set_storage(NULL);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    run(300);
+    CHECK(meshcore_messages_open(messages, pub));
+    run(300);
+    meshcore_messages_snapshot_t qs;
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.open && qs.quick != NULL && !qs.replies_open);
+    check_inside(qs.quick, stage);
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open && qs.reply_items[5] != NULL && qs.reply_items[6] == NULL);
+    lv_obj_update_layout(nav);
+    check_inside(lv_obj_get_parent(qs.reply_items[0]), stage); /* the list, inside the screen */
+    check_tree(lv_obj_get_parent(qs.reply_items[0]));
+    lv_obj_send_event(qs.reply_items[0], LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && !qs.replies_open);
+    lv_obj_t *field = NULL;
+    {
+        /* The field: the composer's text area. */
+        lv_obj_t *bar = lv_obj_get_parent(qs.quick);
+        for (uint32_t k = 0; k < lv_obj_get_child_count(bar) && field == NULL; ++k)
+            if (lv_obj_check_type(lv_obj_get_child(bar, (int32_t)k), &lv_textarea_class))
+                field = lv_obj_get_child(bar, (int32_t)k);
+    }
+    CHECK(field != NULL && strcmp(lv_textarea_get_text(field), "Bonjour tout le monde") == 0);
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
+    lv_obj_send_event(qs.reply_items[2], LV_EVENT_CLICKED, NULL);
+    CHECK(strcmp(lv_textarea_get_text(field), "Bonjour tout le monde J'arrive") == 0);
+    /* Past the limit: refused whole. */
+    char full[200];
+    memset(full, 'a', sizeof(full));
+    full[qs.text_limit - 3] = '\0';
+    lv_textarea_set_text(field, full);
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
+    lv_obj_send_event(qs.reply_items[0], LV_EVENT_CLICKED, NULL);
+    CHECK(strcmp(lv_textarea_get_text(field), full) == 0);
+    lv_textarea_set_text(field, "");
+    /* The scrim closes the list. */
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
+    CHECK(meshcore_overlay_escape());
+    CHECK(meshcore_messages_snapshot(messages, &qs) && !qs.replies_open);
     meshcore_messages_close(messages);
+
+    /* 0.9.44: Options > Keyboard and language > Quick replies. */
+    {
+        lv_obj_t *column = lv_obj_create(stage);
+        lv_obj_set_size(column, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(column, LV_FLEX_FLOW_COLUMN);
+        lv_obj_t *view = meshcore_quick_replies_view_create(column, stage, width < 640);
+        meshcore_quick_replies_view_snapshot_t vs;
+        CHECK(view != NULL && meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 6);
+        CHECK(lv_obj_has_state(vs.up[0], LV_STATE_DISABLED) && lv_obj_has_state(vs.examples, LV_STATE_DISABLED));
+        lv_obj_update_layout(column);
+        check_tree(view);
+        /* Changed: in a prompt. */
+        lv_obj_send_event(vs.text[1], LV_EVENT_CLICKED, NULL);
+        meshcore_text_prompt_snapshot_t tp;
+        CHECK(meshcore_text_prompt_snapshot(&tp) && strcmp(lv_textarea_get_text(tp.field), "Bien reçu") == 0);
+        lv_textarea_set_text(tp.field, "Bien reçu, merci 👍");
+        lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(meshcore_quick_replies_custom() && strcmp(meshcore_quick_replies_at(1), "Bien reçu, merci 👍") == 0);
+        CHECK(meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 6 && !lv_obj_has_state(vs.examples, LV_STATE_DISABLED));
+        /* Up, removed. */
+        lv_obj_send_event(vs.up[1], LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(strcmp(meshcore_quick_replies_at(0), "Bien reçu, merci 👍") == 0);
+        CHECK(meshcore_quick_replies_view_snapshot(view, &vs));
+        lv_obj_send_event(vs.remove[5], LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 5);
+        /* Added up to ten: ADD off. */
+        while (meshcore_quick_replies_count() < MESHCORE_QUICK_REPLIES_MAX) {
+            lv_obj_send_event(vs.add, LV_EVENT_CLICKED, NULL);
+            CHECK(meshcore_text_prompt_snapshot(&tp) && lv_textarea_get_text(tp.field)[0] == '\0');
+            CHECK(lv_obj_has_state(tp.save, LV_STATE_DISABLED)); /* nothing typed */
+            lv_textarea_set_text(tp.field, "Encore");
+            lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+            run(50);
+            CHECK(meshcore_quick_replies_view_snapshot(view, &vs));
+        }
+        CHECK(vs.rows == MESHCORE_QUICK_REPLIES_MAX && lv_obj_has_state(vs.add, LV_STATE_DISABLED));
+        lv_obj_update_layout(column);
+        check_tree(view);
+        /* Examples back: CONFIRM first. */
+        lv_obj_send_event(vs.examples, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_quick_replies_custom());
+        lv_obj_send_event(vs.examples, LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(!meshcore_quick_replies_custom() && meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 6);
+        /* Deleted with a prompt open: nothing left behind. */
+        lv_obj_send_event(vs.text[0], LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_text_prompt_current() != NULL);
+        lv_obj_delete(column);
+        run(50);
+        CHECK(meshcore_text_prompt_current() == NULL);
+    }
 
     CHECK(meshcore_navigation_bind_model(nav, NULL));
     lv_obj_delete(nav);

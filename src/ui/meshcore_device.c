@@ -6,6 +6,7 @@
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_random.h"
 #include "app/meshcore_seen.h"
+#include "app/meshcore_quick_replies.h"
 #include "app/meshcore_sha256.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_trace.h"
@@ -159,6 +160,7 @@ void meshcore_device_set_storage(const char *root)
     ensure();
     snprintf(dev.root, sizeof(dev.root), "%s", root != NULL ? root : "");
     meshcore_seen_set_storage(dev.root); /* nodes already announced (0.8.2) */
+    meshcore_quick_replies_set_storage(dev.root); /* 0.9.44 */
     meshcore_battery_log_init(&battery_log); /* read again from this card once the date is known */
     dev.battery_loaded = false;
     dev.pin_loaded = false;

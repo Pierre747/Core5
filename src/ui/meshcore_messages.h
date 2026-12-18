@@ -66,6 +66,9 @@ typedef struct {
     lv_obj_t *menu_delete;     /* Supprimer, NULL when no menu */
     lv_obj_t *menu_path;       /* 0.9.41: the path on the map, NULL when hidden */
     lv_obj_t *menu_info;       /* 0.9.44: the message's Info, NULL when no menu */
+    lv_obj_t *quick;           /* 0.9.44: quick replies button, NULL when hidden (room login) */
+    bool replies_open;         /* ... its list shown */
+    lv_obj_t *reply_items[10]; /* ... its sentences (MESHCORE_QUICK_REPLIES_MAX) */
     size_t text_limit;         /* bytes allowed in the input box */
     bool list_menu;            /* conversation menu shown over the list */
     bool list_confirm;         /* ... at its confirmation step */

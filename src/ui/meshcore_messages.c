@@ -3,6 +3,7 @@
 #include "meshcore_message_info.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_channel.h"
+#include "app/meshcore_quick_replies.h"
 #include "meshcore_channel_sheet.h"
 #include "meshcore_home.h"
 #include "meshcore_field.h"
@@ -30,6 +31,9 @@ typedef struct {
     lv_obj_t *workspace, *list;
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
+    lv_obj_t *quick, *replies; /* 0.9.44: the quick replies button and its list */
+    lv_obj_t *reply_items[MESHCORE_QUICK_REPLIES_MAX];
+    bool replies_open;
     lv_obj_t *menu_resend, *menu_delete, *menu_hint; /* the message menu's items */
     lv_obj_t *menu_path, *menu_info; /* 0.9.41: the path on the map */
     bool delete_armed;     /* Supprimer touched once ... */
@@ -654,8 +658,12 @@ static void erase_confirmed(lv_event_t *e)
 
 /* ---- Conversation view -------------------------------------------------- */
 
+static void close_replies(messages_t *s);
+static lv_obj_t *button(lv_obj_t *parent, const char *label, uint32_t color, uint32_t bg, uint32_t border);
+
 static void close_menu(messages_t *s)
 {
+    close_replies(s); /* 0.9.44: wherever the menu goes, the quick replies' list goes too */
     if (s->menu == NULL || s->menu_id == 0)
         return;
     lv_obj_set_hidden(s->menu, true);
@@ -686,6 +694,104 @@ static void show_keyboard(messages_t *s, bool shown)
 
 static void close_menu_overlay(void *user) { close_menu(user); }
 static const meshcore_overlay_ops_t menu_ops = {close_menu_overlay, NULL};
+
+/* ---- Quick replies (0.9.44) ------------------------------------------------------------ */
+
+static void close_replies(messages_t *s)
+{
+    if (s->replies == NULL || !s->replies_open)
+        return;
+    s->replies_open = false;
+    lv_obj_set_hidden(s->replies, true);
+    lv_obj_set_hidden(s->scrim, true);
+    meshcore_overlay_hidden(s->scrim);
+}
+
+static void close_replies_overlay(void *user) { close_replies(user); }
+static const meshcore_overlay_ops_t replies_ops = {close_replies_overlay, NULL};
+
+/* The sentence goes into the field, after what is typed: still to send,
+ * or to complete. Refused whole when the conversation's limit is passed. */
+static void reply_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    lv_obj_t *item = lv_event_get_current_target(e);
+    const char *reply = NULL;
+    for (size_t i = 0; i < MESHCORE_QUICK_REPLIES_MAX && reply == NULL; ++i)
+        if (s->reply_items[i] == item)
+            reply = meshcore_quick_replies_at(i);
+    close_replies(s);
+    if (reply == NULL || s->login)
+        return;
+    const char *now = lv_textarea_get_text(s->input);
+    size_t len = strlen(now);
+    char add[MESHCORE_QUICK_REPLY_BYTES + 2U];
+    snprintf(add, sizeof(add), "%s%s", len > 0 && now[len - 1] != ' ' ? " " : "", reply);
+    lv_textarea_set_cursor_pos(s->input, LV_TEXTAREA_CURSOR_LAST);
+    lv_textarea_add_text(s->input, add); /* the byte limit applies (input_event) */
+    show_keyboard(s, true);
+}
+
+static void open_replies(messages_t *s)
+{
+    if (s->replies == NULL || s->login || !s->open)
+        return;
+    close_menu(s);
+    show_keyboard(s, false); /* the list needs the room */
+    lv_obj_clean(s->replies);
+    memset(s->reply_items, 0, sizeof(s->reply_items));
+    bool c = s->compact;
+    lv_obj_t *title = text(s->replies, _("Quick replies"), c ? meshcore_typography_micro() : meshcore_typography_mono(),
+                           0x9D8CBD);
+    if (title == NULL)
+        return;
+    lv_obj_set_style_pad_all(title, 4, 0);
+    size_t count = meshcore_quick_replies_count();
+    for (size_t i = 0; i < count; ++i) {
+        lv_obj_t *item = button(s->replies, meshcore_quick_replies_at(i), 0xEFE6FF, 0x120C1E, 0);
+        if (item == NULL || lv_obj_add_event_cb(item, reply_clicked, LV_EVENT_CLICKED, s) == NULL)
+            break;
+        lv_obj_t *l = lv_obj_get_child(item, 0);
+        lv_obj_set_size(item, lv_pct(100), c ? 36 : 48);
+        lv_obj_set_style_bg_color(item, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
+        lv_obj_set_style_radius(item, 8, 0);
+        lv_obj_set_style_text_font(l, meshcore_typography_body(), 0); /* emoji too */
+        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_width(l, lv_pct(100));
+        lv_obj_set_height(l, lv_font_get_line_height(meshcore_typography_body()));
+        lv_obj_set_align(l, LV_ALIGN_LEFT_MID);
+        lv_obj_set_style_pad_hor(item, c ? 8 : 14, 0);
+        s->reply_items[i] = item;
+    }
+    if (count == 0) {
+        lv_obj_t *none = text(s->replies, _("None yet: add some in Options > Keyboard and language."),
+                              c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x7F7598);
+        if (none != NULL) {
+            lv_label_set_long_mode(none, LV_LABEL_LONG_MODE_WRAP);
+            lv_obj_set_width(none, lv_pct(100));
+            lv_obj_set_style_pad_all(none, 6, 0);
+        }
+    }
+    s->replies_open = true;
+    lv_obj_set_hidden(s->scrim, false);
+    lv_obj_set_hidden(s->replies, false);
+    lv_obj_move_foreground(s->scrim);
+    lv_obj_move_foreground(s->replies);
+    meshcore_overlay_shown(s->scrim, &replies_ops, s);
+    /* Above the composer, from its button; scrolls when the chat is short. */
+    lv_obj_update_layout(s->chat);
+    lv_area_t chat, bar;
+    lv_obj_get_coords(s->chat, &chat);
+    lv_obj_get_coords(lv_obj_get_parent(s->quick), &bar);
+    int32_t gap = 8, room = bar.y1 - chat.y1 - 2 * gap;
+    lv_obj_set_style_max_height(s->replies, LV_MAX(room, 60), 0);
+    lv_obj_update_layout(s->chat);
+    int32_t h = lv_obj_get_height(s->replies);
+    lv_obj_set_pos(s->replies, gap, LV_MAX(gap, bar.y1 - chat.y1 - h - gap));
+    lv_obj_scroll_to_y(s->replies, 0, LV_ANIM_OFF);
+}
+
+static void quick_clicked(lv_event_t *e) { open_replies(lv_event_get_user_data(e)); }
 
 static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
 {
@@ -939,6 +1045,8 @@ static void apply_login(messages_t *s)
         meshcore_field_set_sensitive(s->input, login);
         lv_textarea_set_placeholder_text(s->input, login ? _("Password (empty: guest access)") : _("Write a message…"));
         lv_label_set_text(lv_obj_get_child(s->send, 0), login ? _("LOG IN") : _("SEND"));
+        lv_obj_set_hidden(s->quick, login); /* 0.9.44: never into a password */
+        close_replies(s);
         s->limit = login ? MESHCORE_MODEL_PASSWORD_SIZE - 1U : meshcore_model_text_limit(s->model, s->conversation);
         if (login)
             set_login_note(s, _("This room asks for a login to read and write. Enter its password, or leave it empty for guest "
@@ -1001,7 +1109,7 @@ static void back_clicked(lv_event_t *e) { meshcore_messages_close(((messages_t *
 static void send_clicked(lv_event_t *e) { send_now(lv_event_get_user_data(e)); }
 static void history_pressed(lv_event_t *e) { show_keyboard(lv_event_get_user_data(e), false); }
 static void history_scrolled(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); }
-static void scrim_pressed(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); }
+static void scrim_pressed(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); /* and the quick replies */ }
 
 /* 0.9.41: the first relay heard, on the map. */
 static void path_clicked(lv_event_t *e)
@@ -1294,9 +1402,13 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_border_side(composer, LV_BORDER_SIDE_TOP, 0);
     lv_obj_set_style_border_width(composer, 1, 0);
     lv_obj_set_style_border_color(composer, lv_color_hex(0x2F2540), 0);
-    s->input = lv_textarea_create(composer);
-    if (s->input == NULL)
+    /* 0.9.44: quick replies, before the field. */
+    s->quick = button(composer, LV_SYMBOL_CHARGE, 0xF2D2A0, 0x1B1230, 0x6F55A0);
+    s->input = s->quick != NULL ? lv_textarea_create(composer) : NULL;
+    if (s->input == NULL || lv_obj_add_event_cb(s->quick, quick_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
+    lv_obj_set_size(s->quick, c ? 34 : 48, c ? 34 : 48);
+    lv_obj_set_style_pad_all(s->quick, 0, 0);
     lv_textarea_set_one_line(s->input, true);
     lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
     lv_obj_set_height(s->input, c ? 34 : 48);
@@ -1396,6 +1508,24 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(hint, c ? 180 : 260);
     lv_obj_set_style_pad_all(hint, 6, 0);
+    /* 0.9.44: the quick replies' list, over the conversation like the menu. */
+    s->replies = box(s->chat, false);
+    if (s->replies == NULL)
+        return false;
+    lv_obj_set_floating(s->replies, true);
+    lv_obj_set_hidden(s->replies, true);
+    lv_obj_set_size(s->replies, c ? lv_pct(92) : 520, LV_SIZE_CONTENT);
+    column(s->replies, 4);
+    meshcore_ui_scroller(s->replies);
+    lv_obj_set_style_pad_all(s->replies, 6, 0);
+    lv_obj_set_style_radius(s->replies, 12, 0);
+    lv_obj_set_style_border_width(s->replies, 1, 0);
+    lv_obj_set_style_border_color(s->replies, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_style_bg_color(s->replies, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(s->replies, 245, 0);
+    meshcore_ui_shadow(s->replies, 24, 0);
+    lv_obj_set_style_shadow_color(s->replies, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_shadow_opa(s->replies, 150, 0);
     return true;
 }
 
@@ -1674,6 +1804,7 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
     meshcore_field_set_sensitive(s->input, false);
     lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
     lv_label_set_text(lv_obj_get_child(s->send, 0), _("SEND"));
+    lv_obj_set_hidden(s->quick, false); /* 0.9.44; apply_login hides it for a room's password */
     apply_login(s); /* a room not logged in asks its password first */
     head_texts(s);
     meshcore_workspace_set_staged(s->workspace, true);
@@ -1727,6 +1858,9 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->menu_delete = s->menu_id != 0 ? s->menu_delete : NULL;
     out->menu_path = s->menu_path != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_path) ? s->menu_path : NULL;
     out->menu_info = s->menu_info != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_info) ? s->menu_info : NULL;
+    out->quick = s->quick != NULL && !lv_obj_is_hidden(s->quick) ? s->quick : NULL;
+    out->replies_open = s->replies_open;
+    memcpy(out->reply_items, s->reply_items, sizeof(out->reply_items));
     out->text_limit = s->limit;
     out->list_menu = s->row_menu != SIZE_MAX;
     out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;

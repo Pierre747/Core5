@@ -1,5 +1,6 @@
 #include "meshcore_wipe_sheet.h"
 #include "app/meshcore_i18n.h"
+#include "app/meshcore_quick_replies.h"
 #include "app/meshcore_seen.h"
 #include "app/meshcore_trace.h"
 #include "app/meshcore_wipe.h"
@@ -70,6 +71,7 @@ static void start_files(sheet_t *s)
     meshcore_seen_reset(); /* nodes heard: forgotten, and no longer written */
     meshcore_seen_set_storage(NULL);
     meshcore_model_clear_aliases(bound_model); /* 0.9.44: names given by the user (their file is removed too) */
+    meshcore_quick_replies_forget();
     const char *roots[MESHCORE_WIPE_ROOTS] = {meshcore_device_storage(), meshcore_device_wipe_prepare()};
     if (roots[1] != NULL && roots[0] != NULL && strcmp(roots[0], roots[1]) == 0)
         roots[1] = NULL;

@@ -1,5 +1,6 @@
 #include "meshcore_device_settings.h"
 #include "app/meshcore_attr.h"
+#include "app/meshcore_quick_replies.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
 #include "app/meshcore_backup.h"
@@ -991,6 +992,9 @@ static void backup_now(holder_t *h)
         for (size_t i = 0; i < meshcore_model_alias_count(h->model) && i < MESHCORE_MODEL_MAX_ALIASES; ++i)
             b.names[b.name_count++] = *meshcore_model_alias_at(h->model, i);
     }
+    b.has_replies = meshcore_quick_replies_custom(); /* 0.9.44: the examples are not saved */
+    for (size_t i = 0; b.has_replies && i < meshcore_quick_replies_count(); ++i)
+        snprintf(b.replies[b.reply_count++], sizeof(b.replies[0]), "%s", meshcore_quick_replies_at(i));
     size_t n = meshcore_backup_compose(&b, text, sizeof(text));
     bool ok = n > 0 && card_dir("backup", dir, sizeof(dir)) && meshcore_storage_make_dirs(dir) &&
               meshcore_backup_next_path(dir, path, sizeof(path)) && meshcore_storage_write_atomic(path, text, n);
@@ -1027,6 +1031,12 @@ static void restore_now(holder_t *h)
             meshcore_model_clear_aliases(h->model);
             for (size_t i = 0; i < b.name_count; ++i)
                 (void)meshcore_model_set_alias(h->model, b.names[i].key, b.names[i].name);
+        }
+        if (b.has_replies) { /* 0.9.44 */
+            const char *texts[MESHCORE_QUICK_REPLIES_MAX];
+            for (size_t i = 0; i < b.reply_count; ++i)
+                texts[i] = b.replies[i];
+            meshcore_quick_replies_replace(texts, b.reply_count);
         }
         snprintf(line, sizeof(line), _("Restored from %s (%u parts). Keys and passwords still have to be entered."),
                  strrchr(path, '/') + 1, sections);
@@ -1167,8 +1177,9 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (h->reset = meshcore_form_button(row, _("RESET SETTINGS"), false, c, tools_clicked, h)) == NULL)
         return fail(h, "Tools");
     if ((sec = meshcore_form_section(h->holder, _("Backups"), c)) == NULL ||
-        meshcore_form_text(sec, _("Settings of CORE5, of the map and of auto-add, and the names given to nodes, in core5/backup on the "
-                                  "microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."),
+        meshcore_form_text(sec, _("Settings of CORE5, of the map and of auto-add, the names given to nodes and the quick replies, in "
+                                  "core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password "
+                                  "or a channel key."),
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->export_backup = meshcore_form_button(row, _("EXPORT"), true, c, tools_clicked, h)) == NULL ||

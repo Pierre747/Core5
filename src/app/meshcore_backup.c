@@ -47,6 +47,18 @@ size_t meshcore_backup_compose(const meshcore_backup_t *b, char *out, size_t siz
             n += k;
         }
     }
+    if (b->has_replies) { /* 0.9.44 */
+        int k = snprintf(out + n, size - (size_t)n, "[replies]\n");
+        if (k < 0 || (size_t)k >= size - (size_t)n)
+            goto full;
+        n += k;
+        for (size_t i = 0; i < b->reply_count && i < MESHCORE_QUICK_REPLIES_MAX; ++i) {
+            k = snprintf(out + n, size - (size_t)n, "reply=%s\n", b->replies[i]);
+            if (k < 0 || (size_t)k >= size - (size_t)n)
+                goto full;
+            n += k;
+        }
+    }
     return (size_t)n;
 full:
     out[0] = '\0';
@@ -126,7 +138,7 @@ bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int 
         *sections = 0;
     if (text == NULL || b == NULL || strncmp(text, MAGIC, strlen(MAGIC)) != 0 || strlen(text) > MESHCORE_BACKUP_MAX)
         return false;
-    enum { NONE, PREFS, MAP, MESH, NAMES } section = NONE;
+    enum { NONE, PREFS, MAP, MESH, NAMES, REPLIES } section = NONE;
     char prefs[2048]; /* the [prefs] lines (about 1 KB written) */
     size_t prefs_len = 0;
     unsigned int found = 0;
@@ -145,7 +157,11 @@ bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int 
                 section = MAP, ++found;
             else if (strcmp(line, "[mesh]") == 0)
                 section = MESH, ++found;
-            else if (strcmp(line, "[names]") == 0) {
+            else if (strcmp(line, "[replies]") == 0) {
+                section = REPLIES, ++found;
+                b->has_replies = true;
+                b->reply_count = 0;
+            } else if (strcmp(line, "[names]") == 0) {
                 section = NAMES, ++found;
                 b->has_names = true;
                 b->name_count = 0;
@@ -164,6 +180,10 @@ bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int 
                         mesh_line(b, line, eq + 1);
                     else if (section == NAMES)
                         name_line(b, line, eq + 1);
+                    else if (section == REPLIES && strcmp(line, "reply") == 0 &&
+                             b->reply_count < MESHCORE_QUICK_REPLIES_MAX &&
+                             meshcore_quick_replies_clean(eq + 1, b->replies[b->reply_count]))
+                        ++b->reply_count;
                 }
             }
         }

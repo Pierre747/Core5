@@ -454,6 +454,15 @@ int main(int argc, char **argv)
         save("message-info");
         lv_obj_delete(meshcore_message_info_current());
         advance(now + 200);
+        /* 0.9.44: the quick replies, beside the field. */
+        CHECK(meshcore_messages_snapshot(messages, &ms) && ms.quick != NULL);
+        lv_obj_send_event(ms.quick, LV_EVENT_CLICKED, NULL);
+        advance(now + 300);
+        save("quick-replies");
+        CHECK(meshcore_messages_snapshot(messages, &ms) && ms.reply_items[2] != NULL);
+        lv_obj_send_event(ms.reply_items[2], LV_EVENT_CLICKED, NULL);
+        advance(now + 300);
+        save("quick-reply-chosen");
         meshcore_messages_close(messages);
         advance(now + 300);
     }
@@ -686,6 +695,16 @@ int main(int argc, char **argv)
         save("options-storage");
         meshcore_device_set_storage(NULL);
         meshcore_storage_remove_tree(card);
+    }
+    {
+        /* 0.9.44: Keyboard and language, scrolled to the quick replies. */
+        CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_KEYBOARD));
+        advance(now + 800);
+        meshcore_settings_snapshot_t st;
+        CHECK(meshcore_settings_snapshot(settings, &st) && st.quick_replies != NULL);
+        lv_obj_scroll_to_view_recursive(st.quick_replies, LV_ANIM_OFF);
+        advance(now + 600);
+        save("options-quick-replies");
     }
     meshcore_device_set_memory_hook(NULL);
     meshcore_settings_dismiss(settings);
