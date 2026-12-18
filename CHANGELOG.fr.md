@@ -11,6 +11,35 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.41 — 18/12/2026
+
+### Majeur
+- **Nouvel assistant d'accueil** : jusqu'à six écrans et un récapitulatif.
+  Langue et horloge (24 h / 12 h), la radio MeshCore, le **Wi-Fi** (réseaux
+  trouvés, mot de passe), le **fuseau horaire** (seulement sans Wi-Fi), ton
+  nœud (nom et réglages radio ensemble), le PIN. Chaque écran a **PASSER**,
+  plus **TOUT PASSER**. **Prêt** récapitule, une ligne par écran à toucher
+  pour y revenir ; CORE5 ne redémarre que si la langue a changé.
+- **Chemin sur la carte** : un appui long sur un message de canal relayé
+  par un répéteur propose « Chemin sur la carte » : le trajet en ambre de ta
+  position à chaque répéteur placé (numérotés, nommés), la vue cadrée, une
+  croix pour l'effacer. Un contact joint par des répéteurs a **SUR LA
+  CARTE** sur sa fiche (jusqu'au contact s'il annonce sa position).
+- **Signal du compagnon Bluetooth** dans le panneau RADIO (« signal
+  -61 dBm »), avec un conseil sous -90 dBm.
+- L'**icône Bluetooth** de la barre d'état ouvre directement la fenêtre
+  RADIO.
+
+### Mineur
+- Journal série : les lignes de la radio sous une seule étiquette
+  (`radio:`), lues par core5_log.py avec `c6l:`, `usb-radio:` et
+  `ble-radio:` ; plus de lignes d'écriture `CMD_DEVICE_QUERY` ratée côté
+  compagnon ; une radio sans batterie dite une fois (« no battery (0 mV) »),
+  la tension redite seulement après 50 mV d'écart.
+- Quand deux répéteurs partagent un identifiant d'un octet, le chemin
+  préfère un répéteur, puis un nœud placé, puis le plus récemment entendu.
+- 1228 textes (FR, ES).
+
 ## 0.9.40 — 18/12/2026
 
 ### Majeur

@@ -121,6 +121,9 @@ passe de l'un à l'autre sans PIN. L'**icône Bluetooth** à droite de l'heure
 est lavande quand le compagnon répond, ambre sinon ; un bandeau prévient
 s'il est perdu puis revenu. La **pastille RADIO** de l'accueil change de
 mode en un geste. Options › Radio LoRa donne la **batterie de la radio**.
+Depuis la 0.9.41 : un appui sur l'icône Bluetooth ouvre directement la
+fenêtre RADIO, et la ligne du compagnon donne son **signal** (ex. « signal
+-61 dBm ») ; sous -90 dBm, elle conseille de le rapprocher.
 
 Le Bluetooth de la Tab5 est celui de son ESP32-C6 (le module Wi-Fi) : il
 démarre en une seconde environ une fois le Wi-Fi prêt, et seulement si on
@@ -410,15 +413,31 @@ microSD, pas de GPS…) ; **violet** : en cours. Le Wi-Fi et la radio finissent
 de démarrer en arrière-plan une fois l'Accueil affiché.
 
 **Au tout premier démarrage**, un **assistant de mise en route** s'affiche
-en cinq étapes, chacune facultative (**PASSER**) : la langue (anglais, français ou
-espagnol : intégrés depuis la 0.9.27, sans microSD ni Wi-Fi), **ta radio
-MeshCore** (depuis la 0.9.35 : AUTOMATIQUE, COMPAGNON USB, COMPAGNON BLUETOOTH
-(0.9.36, recherche et PIN sur place) ou UNIT C6L (GROVE),
-avec ce qui répond, en direct), le nom de ton nœud, le préréglage radio de ta
-région et un code PIN facultatif. Le nom et le préréglage attendent la
-radio ; sans elle, SUIVANT continue et les Options le feront plus tard. Il ne
-revient plus, sauf si les réglages sont réinitialisés (Options › Stockage ›
-RÉINITIALISER LES RÉGLAGES).
+(refait en 0.9.41). Chaque écran a **PASSER** (on passe à l'écran suivant,
+rien n'est envoyé) et **TOUT PASSER** (l'assistant se ferme) ; **RETOUR**
+revient en arrière :
+
+1. **Langue et horloge** : anglais, français ou espagnol (intégrés, sans
+   microSD ni Wi-Fi) et l'heure sur **24 H** ou **12 H**.
+2. **Ta radio MeshCore** : AUTOMATIQUE, COMPAGNON USB, COMPAGNON BLUETOOTH
+   (recherche et PIN sur place) ou UNIT C6L (GROVE), avec ce qui répond, en
+   direct.
+3. **Wi-Fi** (facultatif) : les réseaux trouvés, du plus fort au plus
+   faible. Un réseau sécurisé inconnu demande son mot de passe (le champ
+   reste au-dessus du clavier ; **AUTRES RÉSEAUX** revient à la liste).
+4. **Fuseau horaire**, seulement **sans Wi-Fi** : AUTOMATIQUE (suit la
+   position de la Tab5) ou un fuseau de la liste. Avec le Wi-Fi, le fuseau
+   suit la position approximative et cet écran n'apparaît pas.
+5. **Ton nœud** : son nom et les réglages radio de ta région, envoyés
+   ensemble à la radio. Ils attendent la radio ; sans elle, SUIVANT continue
+   et les Options le feront plus tard.
+6. **Code PIN** (facultatif).
+7. **Prêt** : un récapitulatif, une ligne par écran ; **touche une ligne**
+   pour revenir sur son écran. **COMMENCER** ferme l'assistant ; CORE5 ne
+   redémarre que si la langue a changé.
+
+Il ne revient plus, sauf si les réglages sont réinitialisés (Options ›
+Stockage › RÉINITIALISER LES RÉGLAGES).
 
 ![Assistant de mise en route](docs/images/fr/setup.png)
 
@@ -473,6 +492,14 @@ Trois cartes rangent les conversations : **CHANNELS** (canaux), **DM**
 (messages directs) et **ROOMS**. Chacune dit combien de conversations elle
 contient ; une **pastille rose** compte les messages non lus. **TOUT LU** les
 efface.
+
+**Chemin sur la carte** (0.9.41) : un appui long sur un message de canal que
+tu as envoyé et qu'un répéteur a relayé propose **Chemin sur la carte**. La
+carte s'ouvre sur le trajet : de ta position, en ambre, à chaque répéteur
+qui a une position connue (numérotés, avec leur nom), la vue cadrée dessus.
+Un répéteur inconnu garde son identifiant (ex. « B7 ») et compte dans le
+titre (« Chemin : 4 répéteur(s), 3 sur la carte »). La croix **✕** efface le
+trajet.
 
 ### Canaux
 
@@ -534,6 +561,8 @@ Touche un nœud pour ouvrir sa fiche.
   des contacts inactifs.
 - **TRACE-ROUTE** : suit la route que la radio connaît vers ce nœud, aller et
   retour, avec le SNR à chaque saut. Seuls les répéteurs relaient une trace.
+- **SUR LA CARTE** (0.9.41, quand la route passe par des répéteurs) : la
+  route sur la carte, jusqu'au nœud lui-même s'il annonce sa position.
 - **DEMANDER LE STATUT** (répéteur : batterie, bruit, paquets, temps
   d'antenne, durée de fonctionnement) ou **DEMANDER LES MESURES** (capteur).
 - **AJOUTER AUX CONTACTS** pour un nœud entendu mais que la radio ne garde

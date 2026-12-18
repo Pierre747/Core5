@@ -116,6 +116,9 @@ the PIN. The **Bluetooth icon** right of the clock is lavender when the
 companion answers, amber otherwise; a banner tells when it is lost, then
 back. The **RADIO chip** of the home page changes the mode in one touch.
 Options › LoRa radio gives the **radio's battery**.
+Since 0.9.41: a touch on the Bluetooth icon opens the RADIO sheet directly,
+and the companion's line gives its **signal** (e.g. "signal -61 dBm"); under
+-90 dBm, it suggests bringing it closer.
 
 The Tab5's Bluetooth is its ESP32-C6's (the Wi-Fi module): it starts in
 about a second once Wi-Fi is up, and only when used. A search asked while
@@ -391,15 +394,31 @@ means done, **amber** means the Tab5 goes on without it (no microSD, no
 GPS…), **violet** means under way. The Wi-Fi and the radio keep starting in
 the background once Home shows.
 
-**On the very first start**, a **set-up assistant** goes over the screens
-in five steps, each one skippable (**SKIP**): the language (English, French or
-Spanish: built in since 0.9.27, no microSD or Wi-Fi needed), **your MeshCore
-radio** (since 0.9.35: AUTOMATIC, USB COMPANION, BLUETOOTH COMPANION (0.9.36,
-searched and paired on the spot) or UNIT C6L (GROVE), with
-what answers, live), the name of your node, the radio preset of your region
-and an optional PIN code. The name and the preset wait for the radio;
-without it, NEXT goes on and Options does it later. It never comes
-back, unless the settings are reset (Options › Storage › RESET SETTINGS).
+**On the very first start**, a **set-up assistant** shows (redone in
+0.9.41). Each screen has **SKIP** (on to the next one, nothing sent) and
+**SKIP ALL** (the assistant closes); **BACK** goes back:
+
+1. **Language and clock**: English, French or Spanish (built in, no microSD
+   or Wi-Fi needed) and the time on **24 H** or **12 H**.
+2. **Your MeshCore radio**: AUTOMATIC, USB COMPANION, BLUETOOTH COMPANION
+   (searched and paired on the spot) or UNIT C6L (GROVE), with what answers,
+   live.
+3. **Wi-Fi** (optional): the networks found, strongest first. A secured
+   network not remembered asks for its password (the field stays above the
+   keyboard; **OTHER NETWORKS** goes back to the list).
+4. **Time zone**, only **without Wi-Fi**: AUTOMATIC (follows the position of
+   the Tab5) or a zone of the list. With Wi-Fi, the zone follows the
+   approximate position and this screen does not show.
+5. **Your node**: its name and the radio settings of your region, sent
+   together to the radio. They wait for the radio; without it, NEXT goes on
+   and Options does it later.
+6. **PIN code** (optional).
+7. **Ready**: a summary, one line per screen; **touch a line** to go back to
+   its screen. **START** closes the assistant; CORE5 restarts only when the
+   language changed.
+
+It never comes back, unless the settings are reset (Options › Storage ›
+RESET SETTINGS).
 
 ![Set-up assistant](docs/images/en/setup.png)
 
@@ -452,6 +471,13 @@ button.
 Three cards sort the conversations: **CHANNELS**, **DM** (direct messages)
 and **ROOMS**. Each shows how many conversations it holds; a **pink badge**
 counts the unread messages. **ALL READ** clears them.
+
+**Path on the map** (0.9.41): a long press on a channel message you sent
+that a repeater relayed offers **Path on the map**. The map opens on the
+route: from your position, in amber, through each repeater with a known
+position (numbered, named), the view fitted to it. An unknown repeater keeps
+its identifier (e.g. "B7") and counts in the title ("Path: 4 repeater(s), 3
+on the map"). The cross **✕** clears the route.
 
 ### Channels
 
@@ -510,6 +536,8 @@ Touch a node to open its sheet.
   inactive contacts.
 - **TRACE-ROUTE**: follows the route the radio knows to this node and back,
   with the SNR at each hop. Only repeaters relay a trace.
+- **ON THE MAP** (0.9.41, when the route goes through repeaters): the route
+  on the map, up to the node itself when it advertises its position.
 - **ASK FOR STATUS** (repeater: battery, noise, packets, airtime, uptime) or
   **ASK FOR READINGS** (sensor).
 - **ADD TO CONTACTS** for a node heard but not kept by the radio.

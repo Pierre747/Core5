@@ -11,6 +11,34 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.41 — 2026-12-18
+
+### Major
+- **New welcome assistant**: up to six screens and a summary. Language and
+  clock (24 h / 12 h), the MeshCore radio, **Wi-Fi** (networks found,
+  password), **time zone** (only without Wi-Fi), your node (name and radio
+  settings together), PIN. Each screen has **SKIP**, plus **SKIP ALL**.
+  **Ready** sums it up, one touchable line per screen to go back to it;
+  CORE5 restarts only when the language changed.
+- **Path on the map**: a long press on a channel message relayed by a
+  repeater offers "Path on the map": the route in amber from your position
+  through each placed repeater (numbered, named), view fitted, a cross to
+  clear it. A contact reached through repeaters has **ON THE MAP** on its
+  sheet (up to the contact when it advertises its position).
+- **Bluetooth companion signal** in the RADIO panel ("signal -61 dBm"),
+  with advice under -90 dBm.
+- The **Bluetooth icon** of the top bar opens the RADIO sheet directly.
+
+### Minor
+- Serial log: the radio lines under one tag (`radio:`), read by
+  core5_log.py with `c6l:`, `usb-radio:` and `ble-radio:`; no more failed
+  `CMD_DEVICE_QUERY` write lines from the companion; a radio without battery
+  said once ("no battery (0 mV)"), the voltage again only after a 50 mV
+  change.
+- When two repeaters share a one-byte identifier, the path prefers a
+  repeater, then one with a position, then the most recently heard.
+- 1228 texts (FR, ES).
+
 ## 0.9.40 — 2026-12-18
 
 ### Major
