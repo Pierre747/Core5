@@ -11,6 +11,20 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.47 — 18/12/2026
+
+### Majeur
+- **Retirer une position pointée** : touche son marqueur sur la carte (sans
+  GPS, un appui ailleurs la déplace toujours). Sa fiche POSITION POINTÉE •
+  WGS84 donne ses coordonnées, COPIER et **RETIRER** : ta position revient
+  au GPS, à la position fixe ou à la position approximative tirée de ton
+  adresse Internet (demandé sur la Tab5, 18/12). Marche sans microSD.
+
+### Mineur
+- Journal série : `pointed position removed`.
+- Test : la fiche s'ouvre au doigt et son bouton est vérifié à portée
+  (`test_meshcore_map`).
+
 ## 0.9.46 — 18/12/2026
 
 ### Majeur

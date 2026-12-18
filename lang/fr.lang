@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.46
+@version 0.9.47
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -994,6 +994,9 @@ msgstr "Vérification…"
 
 msgid "Choose the MeshCore preset of your mesh: all nodes that hear each other have the same frequency, the same bandwidth, the same SF and the same CR. The power is up to you."
 msgstr "Choisis le préréglage MeshCore de ton réseau : tous les nœuds qui s’entendent ont la même fréquence, la même bande, le même SF et le même CR. La puissance reste à ton choix."
+
+msgid "Chosen on the map. REMOVE: back to the GPS, the fixed position or the approximate one from your Internet address."
+msgstr "Choisie sur la carte. RETIRER : retour au GPS, à la position fixe ou à la position approximative de ton adresse Internet."
 
 msgid "Click on every touch"
 msgstr "Clic à chaque toucher"
@@ -2279,6 +2282,9 @@ msgstr "COORDONNÉES DU POINT • WGS84"
 msgid "POINTED POSITION"
 msgstr "POSITION POINTÉE"
 
+msgid "POINTED POSITION • WGS84"
+msgstr "POSITION POINTÉE • WGS84"
+
 msgid "POS. UNKNOWN"
 msgstr "POS. INCONNUE"
 
@@ -2428,6 +2434,9 @@ msgstr "RÉCUPÉRER"
 
 msgid "REFUSED"
 msgstr "REFUSÉE"
+
+msgid "REMOVE"
+msgstr "RETIRER"
 
 msgid "REMOVE FROM FAVORITES"
 msgstr "RETIRER DES FAVORIS"

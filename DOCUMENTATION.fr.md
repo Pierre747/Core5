@@ -656,8 +656,12 @@ et un nœud renommé par son administrateur est renommé dans CORE5 aussi.
   losange = répéteur, carré = room, triangle = capteur. Creux : entendu mais
   pas dans tes contacts ; estompé : pas de nouvelles depuis un jour.
 - Ta position vient du **GPS**, d'une **position fixe** (Options › Position
-  et carte), ou d'une **zone approximative** tirée de ton adresse Internet.
-  Cette zone n'est jamais envoyée sur le maillage.
+  et carte), d'un **point choisi sur la carte** (POSITIONNER ICI), ou d'une
+  **zone approximative** tirée de ton adresse Internet. Cette zone n'est
+  jamais envoyée sur le maillage.
+- Pour enlever un point choisi, touche son marqueur : sa fiche
+  **POSITION POINTÉE** s'ouvre, **RETIRER** rend la main au GPS, à la
+  position fixe ou à la zone approximative. Marche sans microSD.
 - Les tuiles sont gardées dans un cache sur la microSD ; Options › Stockage
   et sauvegardes montre sa taille et le vide.
 

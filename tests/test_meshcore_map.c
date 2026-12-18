@@ -945,6 +945,72 @@ static void test_nodes(void)
     lv_display_delete(display);
 }
 
+/* 0.9.47 (Tab5, 18/12): a pointed position could not be removed; a touch
+ * on its marker now opens its card, RETIRER gives the other sources back. */
+static void test_pointed_card(void)
+{
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, frame, NULL, sizeof(frame), LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(display, flush);
+    lv_indev_t *touch = lv_indev_create();
+    CHECK(touch);
+    lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(touch, finger_read);
+    lv_indev_set_display(touch, display);
+    meshcore_map_set_storage(NULL);
+    meshcore_map_gps_lost();
+    meshcore_map_config_t c = *meshcore_map_config();
+    c.fixed_set = false;
+    meshcore_map_set_config(&c);
+    (void)meshcore_map_forget_pointed();
+    CHECK(!meshcore_map_forget_pointed()); /* none any more */
+    lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
+    CHECK(nav && meshcore_navigation_select(nav, MESHCORE_TAB_MAP));
+    lv_obj_t *map = meshcore_navigation_get_map(nav);
+    run(600);
+    meshcore_geo_point_t marmande = {44.4985, 0.1660};
+    CHECK(meshcore_map_point_at(marmande));
+    run(1600); /* the view glides onto it: the marker in the middle */
+    meshcore_map_position_t pos;
+    meshcore_map_position(&pos);
+    CHECK(pos.source == MESHCORE_MAP_POSITION_POINTED);
+    meshcore_map_snapshot_t snap;
+    CHECK(meshcore_map_snapshot(map, &snap) && near(snap.centre, marmande, 1e-4) && !snap.card_open);
+    lv_area_t a;
+    lv_obj_get_coords(map, &a);
+    finger.x = (a.x1 + a.x2) / 2 + 5; /* a finger is never exactly on it */
+    finger.y = (a.y1 + a.y2) / 2 - 4;
+    finger_down = true;
+    run(80);
+    finger_down = false;
+    run(700); /* no second tap: a single one */
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open && strcmp(snap.card_title, "POSITION POINTÉE • WGS84") == 0);
+    CHECK(!lv_obj_is_hidden(snap.card_use) && reaches(snap.card_use));
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(snap.card_use, 0)), "RETIRER") == 0);
+    meshcore_map_position(&pos);
+    CHECK(pos.source == MESHCORE_MAP_POSITION_POINTED && near(pos.point, marmande, 1e-9)); /* not moved */
+    tap(snap.card_use);
+    run(300);
+    meshcore_map_position(&pos);
+    CHECK(pos.source != MESHCORE_MAP_POSITION_POINTED);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open);
+    /* The coordinates card (long press) is the usual one again. */
+    finger = (lv_point_t){a.x1 + 300, a.y1 + 200};
+    finger_down = true;
+    run(1200);
+    finger_down = false;
+    run(300);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.card_open && strcmp(snap.card_title, "COORDONNÉES DU POINT • WGS84") == 0);
+    CHECK(strcmp(lv_label_get_text(lv_obj_get_child(snap.card_use, 0)), "POSITIONNER ICI") == 0);
+    tap(snap.card_close);
+    run(300);
+    lv_obj_delete(nav);
+    lv_indev_delete(touch);
+    lv_display_delete(display);
+}
+
 /* 0.6.10: Options > Carte kept on the microSD (core5/config/map.txt) and read
  * again at start; with no basemap chosen, the provider whose key is entered. */
 static char cmd_flash_buffer[256];
@@ -1067,6 +1133,7 @@ int main(void)
     test_gestures();
     test_node_texts();
     test_nodes();
+    test_pointed_card(); /* 0.9.47 */
     test_saved_settings();
     char cmd[256];
     snprintf(cmd, sizeof(cmd), "rm -rf '%s'", root);

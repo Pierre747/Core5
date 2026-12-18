@@ -169,6 +169,10 @@ typedef struct {
 void meshcore_map_position(meshcore_map_position_t *out);
 /* A point touched on the map (or chosen on the coordinates card). */
 bool meshcore_map_point_at(meshcore_geo_point_t point);
+/* 0.9.47: the pointed position removed (the card of its marker, RETIRER):
+ * the GPS, the fixed position or the approximate one take over. False when
+ * there was none. */
+bool meshcore_map_forget_pointed(void);
 /* The GPS lost its fix (or the module went away). */
 void meshcore_map_gps_lost(void);
 

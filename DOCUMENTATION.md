@@ -634,8 +634,12 @@ by its owner is renamed in CORE5 too.
   repeater, square = room, triangle = sensor. Hollow: heard but not in your
   contacts; faded: no news for a day.
 - Your position comes from the **GPS**, a **fixed position** (Options ›
-  Position and map), or an **approximate area** from your Internet address.
-  That area is never sent on the mesh.
+  Position and map), a **point chosen on the map** (SET POSITION HERE), or
+  an **approximate area** from your Internet address. That area is never
+  sent on the mesh.
+- To remove a chosen point, touch its marker: its **POINTED POSITION** card
+  opens, **REMOVE** hands over to the GPS, the fixed position or the
+  approximate area. Works without a microSD.
 - Tiles are kept in a cache on the microSD; Options › Storage and backups
   shows its size and empties it.
 

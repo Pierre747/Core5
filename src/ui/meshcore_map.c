@@ -96,6 +96,7 @@ typedef struct {
     meshcore_map_node_spot_t spots[MESHCORE_MAP_NODES_MAX]; /* drawn last frame, for touches */
     unsigned int spot_count, labels;
     int selected; /* node of the open card, -1 none */
+    bool card_pointed; /* 0.9.47: the card of the pointed position (RETIRER) */
     /* 0.9.2: LVGL renders the screen in bands (36 lines on the Tab5) and
      * calls draw_map for each. What a view needs (where the markers go,
      * which names fit, measured texts) is worked out once per view; each
@@ -747,6 +748,18 @@ bool meshcore_map_point_at(meshcore_geo_point_t g)
     meshcore_trace("position", "position pointed on the map");
     if (shared.live != NULL)
         glide_to(shared.live, g, 0);
+    return true;
+}
+
+bool meshcore_map_forget_pointed(void)
+{
+    if (!shared.pointed_set)
+        return false;
+    shared.pointed_set = false;
+    position_touch();
+    meshcore_trace("position", "pointed position removed");
+    if (shared.live != NULL)
+        lv_obj_invalidate(shared.live->map);
     return true;
 }
 
@@ -1713,6 +1726,25 @@ static int node_at(const map_t *s, lv_point_t p)
     return best;
 }
 
+/* 0.9.47: the pointed position in use and p on its marker: its card, with
+ * RETIRER (before, a tap only moved it; nothing removed it). */
+static bool on_pointed(map_t *s, lv_point_t p)
+{
+    meshcore_map_position_t pos;
+    meshcore_map_position(&pos);
+    if (pos.source != MESHCORE_MAP_POSITION_POINTED)
+        return false;
+    lv_area_t a;
+    lv_obj_get_coords(s->map, &a);
+    int32_t x = 0, y = 0, reach = s->compact ? 22 : 32;
+    if (!geo_to_screen(s, &a, pos.point, &x, &y))
+        return false;
+    int64_t dx = x - p.x, dy = y - p.y;
+    return dx * dx + dy * dy <= (int64_t)reach * reach;
+}
+
+static void card_open_pointed(map_t *s);
+
 /* A single tap (no second one came): a node's card when it lands on one;
  * else recentre there, and without a GPS fix the point also becomes the
  * pointed position, and the reticle locks on it. */
@@ -1721,6 +1753,10 @@ static void apply_tap(map_t *s, lv_point_t p)
     int node = node_at(s, p); /* a touched node: its card, the view stays */
     if (node >= 0) {
         card_open_node(s, (size_t)node);
+        return;
+    }
+    if (on_pointed(s, p)) { /* 0.9.47: its own marker: its card (RETIRER) */
+        card_open_pointed(s);
         return;
     }
     meshcore_geo_point_t g = screen_to_geo(s, p);
@@ -1961,8 +1997,12 @@ static void card_use_clicked(lv_event_t *e)
 {
     map_t *s = lv_event_get_user_data(e);
     meshcore_geo_point_t g = s->card_point;
+    bool forget = s->card_pointed; /* 0.9.47: the pointed position's card: RETIRER */
     card_close(s);
-    meshcore_map_point_at(g);
+    if (forget)
+        (void)meshcore_map_forget_pointed();
+    else
+        meshcore_map_point_at(g);
 }
 
 static lv_obj_t *card_button(map_t *s, lv_obj_t *parent, const char *text, bool primary, lv_event_cb_t cb)
@@ -2070,6 +2110,8 @@ static void card_open(map_t *s, lv_point_t p)
     }
     s->card_point = screen_to_geo(s, p);
     s->selected = -1;
+    s->card_pointed = false;
+    card_button_text(s->card_use, _("SET POSITION HERE"));
     lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
     card_set(s->card_title, _("POINT COORDINATES • WGS84"));
     card_set(s->card_line, _("COPY, then paste them in Options > System > GPS to fix your position here."));
@@ -2080,6 +2122,35 @@ static void card_open(map_t *s, lv_point_t p)
     meshcore_map_position_t pos;
     meshcore_map_position(&pos);
     lv_obj_set_hidden(s->card_use, pos.source == MESHCORE_MAP_POSITION_GPS); /* the GPS would win anyway */
+    lv_obj_set_hidden(s->card, false);
+    lv_obj_move_foreground(s->card);
+    meshcore_overlay_shown(s->card, &card_ops, s);
+    lv_obj_invalidate(s->map);
+}
+
+/* 0.9.47: the card of the pointed position: its coordinates, RETIRER. */
+static void card_open_pointed(map_t *s)
+{
+    if (s->card == NULL && !card_build(s)) {
+        LV_LOG_WARN("Map: no memory for the pointed position card");
+        if (s->card != NULL)
+            lv_obj_delete(s->card);
+        s->card = NULL;
+        return;
+    }
+    s->card_point = shared.pointed;
+    s->selected = -1;
+    s->card_pointed = true;
+    lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
+    card_set(s->card_title, _("POINTED POSITION • WGS84"));
+    char text[MESHCORE_GEO_TEXT_SIZE];
+    meshcore_geo_format_copy(s->card_point, text);
+    card_set(s->card_coords, text);
+    card_set(s->card_line, _("Chosen on the map. REMOVE: back to the GPS, the fixed position or the approximate one "
+                             "from your Internet address."));
+    card_button_text(s->card_copy, _("COPY"));
+    card_button_text(s->card_use, _("REMOVE"));
+    lv_obj_set_hidden(s->card_use, false);
     lv_obj_set_hidden(s->card, false);
     lv_obj_move_foreground(s->card);
     meshcore_overlay_shown(s->card, &card_ops, s);
@@ -2122,6 +2193,7 @@ static void card_open_node(map_t *s, size_t index)
         return;
     }
     s->selected = (int)index;
+    s->card_pointed = false;
     node_card_texts(s);
     /* Never over the node: at the top when the node is in the lower half. */
     lv_area_t a;

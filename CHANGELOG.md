@@ -11,6 +11,20 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.47 — 2026-12-18
+
+### Major
+- **Remove a pointed position**: touch its marker on the map (without GPS,
+  a touch elsewhere still moves it). Its card POINTED POSITION • WGS84 gives
+  its coordinates, COPY and **REMOVE**: your position goes back to the GPS,
+  the fixed position or the approximate one from your Internet address
+  (asked on the Tab5, 18/12). Works without a microSD.
+
+### Minor
+- Serial log: `pointed position removed`.
+- Test: the card is opened with a finger and its button is checked within
+  reach (`test_meshcore_map`).
+
 ## 0.9.46 — 2026-12-18
 
 ### Major
