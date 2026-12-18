@@ -83,7 +83,8 @@ bool meshcore_message_info_describe(const meshcore_model_t *m, uint32_t id, mesh
 
     if (out->received) {
         snprintf(out->from, sizeof(out->from), "%s",
-                 c->type == MESHCORE_CONVERSATION_DIRECT || msg->sender[0] == '\0' ? c->name : msg->sender);
+                 c->type == MESHCORE_CONVERSATION_DIRECT || msg->sender[0] == '\0' ? meshcore_model_conversation_name(m, c)
+                                                                             : meshcore_model_sender_name(m, msg->sender));
         if (clock)
             snprintf(out->arrived, sizeof(out->arrived), days == 0 ? "%s" : days == 1 ? _("yesterday %s") : _("%s, %u d ago"),
                      hm, (unsigned int)days);

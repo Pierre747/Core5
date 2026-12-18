@@ -30,7 +30,7 @@ size_t meshcore_path_resolve(const meshcore_model_t *model, const uint8_t *hashe
         }
         if (best != NULL) {
             hop->known = true;
-            snprintf(hop->name, sizeof(hop->name), "%s", best->name);
+            snprintf(hop->name, sizeof(hop->name), "%s", meshcore_model_node_name(model, best)); /* 0.9.44 */
             if (best->has_location) {
                 hop->placed = true;
                 hop->point.latitude = best->latitude_e6 / 1e6;

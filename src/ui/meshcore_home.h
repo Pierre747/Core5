@@ -29,6 +29,8 @@ bool meshcore_home_bind_model(lv_obj_t *home, meshcore_model_t *model);
  * heard most recently become radar contacts ("RPT-4021" / "RELAIS CRÊTE").
  * Tag of one node, also used by tests. */
 void meshcore_home_radar_contact(const meshcore_node_t *node, meshcore_radar_contact_t *output);
+/* 0.9.44: the same with the name to show (the user's, else advertised). */
+void meshcore_home_radar_contact_named(const meshcore_node_t *node, const char *name, meshcore_radar_contact_t *output);
 /* Texts of the four rows, also used by tests. */
 void meshcore_home_network_texts(const meshcore_model_t *model, char output[4][MESHCORE_HOME_TEXT_SIZE]);
 /* "à l'instant", "il y a 7 min", "il y a 3 h", "il y a 2 j". */

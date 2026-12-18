@@ -4,6 +4,7 @@
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_text_prompt.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_messages.h"
 #include "ui/meshcore_navigation.h"
@@ -384,6 +385,71 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(ns.route, "\nRevenu ici à ") != NULL);
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
+    /* 0.9.44: RENAME. Kept by CORE5 only: the user's name first
+     * everywhere, the advertised one in small, both found by the search. */
+    CHECK(ns.rename != NULL && !lv_obj_is_hidden(ns.rename));
+    check_inside(ns.rename, workspace);
+    lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+    meshcore_text_prompt_snapshot_t tp;
+    CHECK(meshcore_text_prompt_snapshot(&tp) && tp.keyboard && tp.extra == NULL);
+    CHECK(strcmp(lv_textarea_get_text(tp.field), "Relais Crête") == 0);
+    lv_obj_update_layout(nav);
+    check_tree(meshcore_text_prompt_current());
+    lv_textarea_set_text(tp.field, "");
+    lv_textarea_add_text(tp.field, "123456789012345678901234567890123"); /* 32 bytes at most */
+    CHECK(strlen(lv_textarea_get_text(tp.field)) == 0);
+    lv_textarea_set_text(tp.field, "  Le Château 🏰  ");
+    lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+    run(50);
+    CHECK(meshcore_text_prompt_current() == NULL);
+    CHECK(meshcore_model_alias(&model, ns.key) != NULL && strcmp(meshcore_model_alias(&model, ns.key), "Le Château 🏰") == 0);
+    CHECK(strcmp(meshcore_model_find_node(&model, ns.key)->name, "Relais Crête") == 0); /* the radio's untouched */
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && strcmp(ns.title, "Le Château 🏰") == 0);
+    CHECK(strncmp(ns.facts, "Nom annoncé : Relais Crête\n", strlen("Nom annoncé : Relais Crête\n")) == 0);
+    CHECK(ns.status[0] != '\0' && ns.error[0] == '\0');
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
+    lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
+    run(1200);
+    lv_obj_t *renamed = find_shown(contacts, "Le Château 🏰");
+    CHECK(renamed != NULL && find_shown(contacts, "Relais Crête") == NULL);
+    bool small_line = false;
+    for (uint32_t k = 0; renamed != NULL && k < lv_obj_get_child_count(lv_obj_get_parent(renamed)); ++k) {
+        lv_obj_t *c = lv_obj_get_child(lv_obj_get_parent(renamed), (int32_t)k);
+        small_line = small_line || (lv_obj_check_type(c, &lv_label_class) &&
+                                    strncmp(lv_label_get_text(c), width < 640 ? "annonce : Rel" : "annonce : Relais Crête • ",
+                                            width < 640 ? 13 : strlen("annonce : Relais Crête • ")) == 0); /* 320: cut */
+    }
+    CHECK(small_line);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.search != NULL);
+    lv_textarea_set_text(snap.search, "château");
+    run(400);
+    CHECK(find_shown(contacts, "Le Château 🏰") != NULL);
+    lv_textarea_set_text(snap.search, "crête"); /* the advertised name finds it too */
+    run(400);
+    CHECK(find_shown(contacts, "Le Château 🏰") != NULL);
+    lv_textarea_set_text(snap.search, "");
+    run(400);
+    meshcore_contacts_dismiss(contacts); /* the search keyboard */
+    /* Back to the advertised name. */
+    lv_obj_send_event(lv_obj_get_parent(find_shown(contacts, "Le Château 🏰")), LV_EVENT_LONG_PRESSED, NULL);
+    run(20);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown);
+    lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_text_prompt_snapshot(&tp) && tp.extra != NULL);
+    lv_obj_update_layout(nav);
+    check_tree(meshcore_text_prompt_current());
+    lv_obj_send_event(tp.extra, LV_EVENT_CLICKED, NULL);
+    run(50);
+    CHECK(meshcore_model_alias(&model, ns.key) == NULL);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && strcmp(ns.title, "Relais Crête") == 0);
+    /* Cancelled: nothing changes. */
+    lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_text_prompt_snapshot(&tp));
+    lv_textarea_set_text(tp.field, "Autre");
+    lv_obj_send_event(tp.cancel, LV_EVENT_CLICKED, NULL);
+    run(50);
+    CHECK(meshcore_text_prompt_current() == NULL && meshcore_model_alias(&model, ns.key) == NULL);
     lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
     /* A sensor: its measures. */

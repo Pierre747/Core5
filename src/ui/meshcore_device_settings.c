@@ -374,8 +374,8 @@ static void refresh_display(holder_t *h)
     lv_obj_set_hidden(h->pin_change, !pin);
     meshcore_form_set(h->pin_note,
                       pin ? (p->lock_s == 0 ? _("Code asked at startup. Set “Lock after” to have it asked after a while untouched too.")
-                                            : _("Code asked at startup and to unlock. It protects the screen, not the microSD: without a card, "
-                                                "the code only lasts until the next restart."))
+                                            : _("Code asked at startup and to unlock. It protects the screen, not the files "
+                                                "of the microSD. Kept with or without a card."))
                           : _("4 to 6 digits, asked at startup and to unlock. After 5 mistakes, you have to wait 30 s."));
     lv_obj_set_state(h->time_auto, LV_STATE_CHECKED, p->time_auto);
     lv_obj_set_hidden(h->time_row, p->time_auto);
@@ -974,8 +974,10 @@ static void refresh_tools(holder_t *h)
 
 static void backup_now(holder_t *h)
 {
-    char dir[MESHCORE_STORAGE_PATH_SIZE + 32], path[MESHCORE_STORAGE_PATH_SIZE + 64], text[MESHCORE_BACKUP_MAX], line[200];
-    meshcore_backup_t b;
+    char dir[MESHCORE_STORAGE_PATH_SIZE + 32], path[MESHCORE_STORAGE_PATH_SIZE + 64], line[200];
+    /* 0.9.44: with the names given, too big for the UI task's stack. */
+    static char text[MESHCORE_BACKUP_MAX] MESHCORE_PSRAM_BSS;
+    static meshcore_backup_t b MESHCORE_PSRAM_BSS;
     memset(&b, 0, sizeof(b));
     b.prefs = *meshcore_device_prefs();
     b.map = *meshcore_map_config();
@@ -983,6 +985,11 @@ static void backup_now(holder_t *h)
     if (a != NULL) {
         b.autoadd = *a;
         b.has_autoadd = true;
+    }
+    if (h->model != NULL) { /* 0.9.44: the names given to nodes */
+        b.has_names = true;
+        for (size_t i = 0; i < meshcore_model_alias_count(h->model) && i < MESHCORE_MODEL_MAX_ALIASES; ++i)
+            b.names[b.name_count++] = *meshcore_model_alias_at(h->model, i);
     }
     size_t n = meshcore_backup_compose(&b, text, sizeof(text));
     bool ok = n > 0 && card_dir("backup", dir, sizeof(dir)) && meshcore_storage_make_dirs(dir) &&
@@ -1000,7 +1007,7 @@ static void restore_now(holder_t *h)
     char dir[MESHCORE_STORAGE_PATH_SIZE + 32], path[MESHCORE_STORAGE_PATH_SIZE + 64], line[200];
     static uint8_t text[MESHCORE_BACKUP_MAX + 1] MESHCORE_PSRAM_BSS;
     size_t size = 0;
-    meshcore_backup_t b;
+    static meshcore_backup_t b MESHCORE_PSRAM_BSS; /* 0.9.44: with the names, too big for the stack */
     memset(&b, 0, sizeof(b));
     b.prefs = *meshcore_device_prefs();
     b.map = *meshcore_map_config();
@@ -1016,6 +1023,11 @@ static void restore_now(holder_t *h)
         meshcore_map_set_config(&b.map);
         if (b.has_autoadd && h->model != NULL)
             meshcore_model_set_autoadd(h->model, &b.autoadd); /* sent to the radio */
+        if (b.has_names && h->model != NULL) { /* 0.9.44: the backup's names replace the current ones */
+            meshcore_model_clear_aliases(h->model);
+            for (size_t i = 0; i < b.name_count; ++i)
+                (void)meshcore_model_set_alias(h->model, b.names[i].key, b.names[i].name);
+        }
         snprintf(line, sizeof(line), _("Restored from %s (%u parts). Keys and passwords still have to be entered."),
                  strrchr(path, '/') + 1, sections);
     } else {
@@ -1155,8 +1167,8 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (h->reset = meshcore_form_button(row, _("RESET SETTINGS"), false, c, tools_clicked, h)) == NULL)
         return fail(h, "Tools");
     if ((sec = meshcore_form_section(h->holder, _("Backups"), c)) == NULL ||
-        meshcore_form_text(sec, _("Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD (without a card: "
-                                  "in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."),
+        meshcore_form_text(sec, _("Settings of CORE5, of the map and of auto-add, and the names given to nodes, in core5/backup on the "
+                                  "microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."),
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->export_backup = meshcore_form_button(row, _("EXPORT"), true, c, tools_clicked, h)) == NULL ||

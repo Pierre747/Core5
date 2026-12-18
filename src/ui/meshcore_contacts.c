@@ -497,7 +497,7 @@ static const char *type_name(meshcore_node_type_t type)
     }
 }
 
-static void badge_text(const meshcore_node_t *n, char out[8])
+static void badge_text(const meshcore_node_t *n, const char *shown_name, char out[8])
 {
     if (n->type == MESHCORE_NODE_REPEATER)
         snprintf(out, 8, "R");
@@ -506,10 +506,11 @@ static void badge_text(const meshcore_node_t *n, char out[8])
     else if (n->type == MESHCORE_NODE_SENSOR)
         snprintf(out, 8, "CA");
     else { /* first letter of the name, whole UTF-8 character */
-        size_t len = (unsigned char)n->name[0] < 0x80 ? 1 : ((unsigned char)n->name[0] & 0xE0) == 0xC0 ? 2 : 3;
-        if (n->name[0] == '\0' || strlen(n->name) < len)
+        const char *nm = shown_name;
+        size_t len = (unsigned char)nm[0] < 0x80 ? 1 : ((unsigned char)nm[0] & 0xE0) == 0xC0 ? 2 : 3;
+        if (nm[0] == '\0' || strlen(nm) < len)
             len = 0;
-        memcpy(out, n->name, len);
+        memcpy(out, nm, len);
         out[len] = '\0';
         if (len == 1 && out[0] >= 'a' && out[0] <= 'z')
             out[0] = (char)(out[0] - 32);
@@ -597,7 +598,7 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
     lv_obj_set_style_border_color(row, lv_color_hex(0x251D33), 0);
     lv_obj_t *badge = box(row, false);
     char letters[8];
-    badge_text(n, letters);
+    badge_text(n, meshcore_model_node_name(s->model, n), letters);
     lv_obj_t *mark = badge ? text(badge, letters, meshcore_typography_mono(), 0xD9C4FF) : NULL;
     if (mark == NULL)
         return false;
@@ -618,9 +619,15 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
         snr_text(n->snr_tenth_db, snr, sizeof(snr));
         snprintf(signal, sizeof(signal), " • %d dBm · %s", (int)n->rssi_dbm, snr);
     }
-    /* Found by Discover, not announced yet: no name, only its key. */
-    char shown[MESHCORE_MODEL_NAME_SIZE + 24];
-    if (n->name[0] != '\0')
+    /* Found by Discover, not announced yet: no name, only its key. 0.9.44:
+     * the name given by the user first, the advertised one in small. */
+    char shown[MESHCORE_MODEL_NAME_SIZE + 24], advertised[MESHCORE_MODEL_NAME_SIZE + 32] = "";
+    const char *alias = meshcore_model_alias(s->model, n->key);
+    if (alias != NULL && n->name[0] != '\0' && strcmp(alias, n->name) != 0)
+        snprintf(advertised, sizeof(advertised), _("advert: %s • "), n->name);
+    if (alias != NULL)
+        snprintf(shown, sizeof(shown), "%s", alias);
+    else if (n->name[0] != '\0')
         snprintf(shown, sizeof(shown), "%s", n->name);
     else
         snprintf(shown, sizeof(shown), "%s %02X%02X%02X", n->type == MESHCORE_NODE_REPEATER ? _("Repeater")
@@ -629,12 +636,12 @@ static bool add_row(contacts_t *s, const meshcore_node_t *n)
                                                          : n->type == MESHCORE_NODE_CHAT     ? _("Client")
                                                                                              : _("Node"),
                  n->key[0], n->key[1], n->key[2]);
-    snprintf(info, sizeof(info), "%s%s%s%s • %s", n->favourite ? _("FAVORITE • ") : "", n->pending ? _("NOT ADDED • ") : "",
-             type_name(n->type),
+    snprintf(info, sizeof(info), "%s%s%s%s%s • %s", advertised, n->favourite ? _("FAVORITE • ") : "",
+             n->pending ? _("NOT ADDED • ") : "", type_name(n->type),
              n->name[0] == '\0' ? _(" • name with the next advert") : signal, age);
     int32_t x = s->compact ? 44 : 74;
     lv_obj_t *name = text(row, shown, meshcore_typography_navigation(s->compact ? 320 : 1280),
-                          n->name[0] != '\0' ? 0xEFE6FF : 0xB4A7C8);
+                          n->name[0] != '\0' || alias != NULL ? 0xEFE6FF : 0xB4A7C8);
     lv_obj_t *line = text(row, info, meshcore_typography_mono(), 0x9D96B3);
     if (name == NULL || line == NULL)
         return false;
@@ -711,7 +718,10 @@ static bool matches(const contacts_t *s, const meshcore_node_t *n)
     const char *query = s->search ? lv_textarea_get_text(s->search) : "";
     if (query == NULL || query[0] == '\0')
         return true;
-    if (contains(n->name, query))
+    if (contains(n->name, query)) /* the advertised name, and (0.9.44) the user's */
+        return true;
+    const char *alias = meshcore_model_alias(s->model, n->key);
+    if (alias != NULL && contains(alias, query))
         return true;
     char hex[2U * MESHCORE_MODEL_KEY_PREFIX + 1U];
     for (size_t i = 0; i < MESHCORE_MODEL_KEY_PREFIX; ++i)
@@ -756,6 +766,9 @@ static void build_list(contacts_t *s, bool force)
         const meshcore_discovered_t *d = meshcore_model_find_discovered(s->model, node->key);
         uint32_t minutes = (now - node->last_heard_ms) / 60000U;
         h = hash(h, node, sizeof(*node));
+        const char *alias = meshcore_model_alias(s->model, node->key); /* 0.9.44 */
+        if (alias != NULL)
+            h = hash(h, alias, strlen(alias));
         h = hash(h, &minutes, sizeof(minutes));
         if (d != NULL)
             h = hash(h, d, sizeof(*d));

@@ -20,6 +20,7 @@
 #include "meshcore_overlay.h"
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
+#include "app/meshcore_names.h"
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
@@ -33,6 +34,8 @@ typedef struct {
     unsigned int shown;        /* page synced last */
     unsigned int wanted;       /* page asked while typed text waits for a choice */
     uint32_t defer_ms;         /* 0: refresh on every model change; else at most this often */
+    uint32_t names_saved;      /* 0.9.44: alias generation last written to names.txt */
+    bool names_loading;        /* reading names.txt: nothing to write back */
     lv_timer_t *refresh;       /* pending deferred refresh */
     lv_obj_t *notify;          /* new message banner, on the display's top layer */
     lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
@@ -185,6 +188,13 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
     navigation_t *s = lv_obj_get_user_data(user_data);
     if (!s)
         return;
+    /* 0.9.44: a name given or removed by the user, kept at once. */
+    if (!s->names_loading && meshcore_model_alias_generation(model) != s->names_saved) {
+        s->names_saved = meshcore_model_alias_generation(model);
+        const char *root = meshcore_device_storage();
+        if (root != NULL && root[0] != '\0' && !meshcore_names_save(model, root))
+            LV_LOG_WARN("names: not written to %s", root);
+    }
     if (s->defer_ms == 0) {
         refresh_pages(s, model);
         return;
@@ -474,6 +484,16 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
     if (s->model)
         meshcore_model_unsubscribe(s->model, model_changed, navigation);
     s->model = model;
+    /* 0.9.44: the names given by the user, before anything shows a name. */
+    if (model != NULL) {
+        const char *root = meshcore_device_storage();
+        s->names_loading = true;
+        bool read = root != NULL && root[0] != '\0' && meshcore_names_load(model, root);
+        s->names_loading = false;
+        if (read)
+            meshcore_notice("names", "%u name(s) given by the user read", (unsigned)meshcore_model_alias_count(model));
+        s->names_saved = meshcore_model_alias_generation(model);
+    }
     meshcore_device_set_saver_source(saver_source, navigation);
     meshcore_chrome_bind_model(s->chrome, model);
     meshcore_link_state_t link = model ? meshcore_model_link(model) : MESHCORE_LINK_DISCONNECTED;

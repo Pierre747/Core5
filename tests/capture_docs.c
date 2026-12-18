@@ -28,6 +28,7 @@
 #include "ui/meshcore_pinpad.h"
 #include "ui/meshcore_notify.h"
 #include "ui/meshcore_message_info.h"
+#include "ui/meshcore_text_prompt.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_i18n.h"
@@ -496,6 +497,31 @@ int main(int argc, char **argv)
     save("node-sheet");
     meshcore_contacts_dismiss(contacts);
     advance(now + 300);
+    /* 0.9.44: a repeater renamed on this Tab5 only. */
+    {
+        const meshcore_node_t *vallee = NULL;
+        for (size_t i = 0; i < meshcore_model_node_count(&model) && vallee == NULL; ++i)
+            if (strcmp(meshcore_model_node(&model, i)->name, "Relais Vallée") == 0)
+                vallee = meshcore_model_node(&model, i);
+        CHECK(vallee != NULL && meshcore_node_sheet_open(cs.node_sheet, vallee->key));
+        advance(now + 50);
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.shown && ns.rename != NULL);
+        lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+        meshcore_text_prompt_snapshot_t tp;
+        CHECK(meshcore_text_prompt_snapshot(&tp));
+        lv_textarea_set_text(tp.field, english ? "Church tower relay" : "Relais du clocher");
+        advance(now + 300);
+        save("rename");
+        lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+        advance(now + 300);
+        save("node-sheet-renamed");
+        meshcore_contacts_dismiss(contacts);
+        advance(now + 1300);
+        save("contacts-renamed");
+        CHECK(meshcore_model_set_alias(&model, vallee->key, NULL)); /* the other pictures keep its name */
+        advance(now + 300);
+    }
     /* Animation: a repeater's sheet, TRACE-ROUTE, the answer hop by hop. */
     {
         lv_obj_send_event(lv_obj_get_parent(find_text(contacts_page, "Relais Vallée")), LV_EVENT_CLICKED, NULL);

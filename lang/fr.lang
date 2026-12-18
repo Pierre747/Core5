@@ -518,6 +518,12 @@ msgstr "AJOUTÉ"
 msgid "ADVERT"
 msgstr "ANNONCE"
 
+msgid "ADVERTISED"
+msgstr "ANNONCÉ"
+
+msgid "ADVERTISED NAME"
+msgstr "NOM ANNONCÉ"
+
 msgid "ALL"
 msgstr "TOUS"
 
@@ -595,6 +601,9 @@ msgstr "Annonce impossible : vérifie le module radio"
 
 msgid "Advertise: announces this node (long press: flood)"
 msgstr "Advertise : annonce ce nœud (appui long : flood)"
+
+msgid "Advertised name: %s\n"
+msgstr "Nom annoncé : %s\n"
 
 msgid "Advertising…"
 msgstr "Annonce en cours…"
@@ -697,6 +706,9 @@ msgstr "BLUETOOTH"
 
 msgid "BLUETOOTH COMPANION"
 msgstr "COMPAGNON BLUETOOTH"
+
+msgid "Back to the name it advertises."
+msgstr "Retour au nom qu’il annonce."
 
 msgid "Backlight"
 msgstr "Rétroéclairage"
@@ -994,6 +1006,9 @@ msgstr "Horloge"
 
 msgid "Clock and time"
 msgstr "Horloge et heure"
+
+msgid "Code asked at startup and to unlock. It protects the screen, not the files of the microSD. Kept with or without a card."
+msgstr "Code demandé au démarrage et au déverrouillage. Il protège l’écran, pas les fichiers de la microSD. Gardé avec ou sans carte."
 
 msgid "Code asked at startup and to unlock. It protects the screen, not the microSD: without a card, the code only lasts until the next restart."
 msgstr "Code demandé au démarrage et au déverrouillage. Il protège l’écran, pas la microSD : sans carte, le code ne dure que jusqu’au redémarrage."
@@ -1850,6 +1865,9 @@ msgstr "NON AJOUTÉ • "
 msgid "NOVEMBER"
 msgstr "NOVEMBRE"
 
+msgid "Name kept on this Tab5 only: nothing is sent on the air."
+msgstr "Nom gardé sur cette Tab5 seulement : rien n’est envoyé sur les ondes."
+
 msgid "Name not received yet: wait for its next advert."
 msgstr "Nom pas encore reçu : attends sa prochaine annonce."
 
@@ -2075,8 +2093,14 @@ msgstr "Aucune : tes annonces ne portent pas de position, la radio oublie celle 
 msgid "Not connected"
 msgstr "Non connecté"
 
+msgid "Not enough memory to open the keyboard."
+msgstr "Pas assez de mémoire pour ouvrir le clavier."
+
 msgid "Not enough room on the microSD for this area."
 msgstr "Place insuffisante sur la microSD pour cette zone."
+
+msgid "Not kept: 128 names given already, or characters not allowed."
+msgstr "Non gardé : 128 noms déjà donnés, ou caractères non permis."
 
 msgid "Nothing to delete, or a deletion is already running."
 msgstr "Rien à supprimer, ou une suppression est déjà en cours."
@@ -2152,6 +2176,12 @@ msgstr "Une seule zone à la fois ; seules les tuiles manquantes sont demandées
 
 msgid "Only keyboards and mice are supported."
 msgstr "Seuls les claviers et les souris sont pris en charge."
+
+msgid "Only on this Tab5, never sent on the air."
+msgstr "Seulement sur cette Tab5, jamais envoyé sur les ondes."
+
+msgid "Only on this Tab5, never sent on the air. It advertises “%s”: that name stays shown in small."
+msgstr "Seulement sur cette Tab5, jamais envoyé sur les ondes. Il annonce « %s » : ce nom reste affiché en petit."
 
 msgid "OpenStreetMap dark"
 msgstr "OpenStreetMap sombre"
@@ -2750,6 +2780,9 @@ msgstr "Réglage gardé par le module radio (CMD_SET_OTHER_PARAMS, CMD_SET_AUTOA
 msgid "Settings and keys"
 msgstr "Réglages et clés"
 
+msgid "Settings of CORE5, of the map and of auto-add, and the names given to nodes, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
+msgstr "Réglages de CORE5, de la carte et de l’ajout automatique, et noms donnés aux nœuds, dans core5/backup sur la microSD (sans carte : dans la mémoire de la Tab5). Jamais une clé API, un mot de passe Wi-Fi ou une clé de canal."
+
 msgid "Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
 msgstr "Réglages de CORE5, de la carte et de l’ajout automatique, dans core5/backup sur la microSD (sans carte : dans la mémoire de la Tab5). Jamais une clé API, un mot de passe Wi-Fi ni une clé de canal."
 
@@ -3329,6 +3362,9 @@ msgstr "Ta clé personnelle, telle que le fournisseur te l’a donnée."
 msgid "Zoom from"
 msgstr "Zoom de"
 
+msgid "advert: %s • "
+msgstr "annonce : %s • "
+
 msgid "all"
 msgstr "tous"
 
@@ -3547,6 +3583,9 @@ msgstr "pas dans tes contacts"
 
 msgid "not kept"
 msgstr "non gardé"
+
+msgid "not received yet"
+msgstr "pas encore reçu"
 
 msgid "not started"
 msgstr "non démarré"
@@ -3814,4 +3853,7 @@ msgstr "  Supprimer l’historique"
 
 msgid "  Erase"
 msgstr "  Effacer"
+
+msgid "  RENAME"
+msgstr "  RENOMMER"
 

@@ -259,7 +259,8 @@ static void new_contact(notify_t *n)
     if (!p->new_contact_alert || meshcore_device_dnd() || ((!lv_obj_is_hidden(n->banner) && !n->contact && !n->update) || n->radio))
         return;
     char title[96], text[96];
-    snprintf(title, sizeof(title), _("New contact • %s"), node->name[0] ? node->name : _("unnamed"));
+    const char *shown = meshcore_model_node_name(n->model, node);
+    snprintf(title, sizeof(title), _("New contact • %s"), shown[0] ? shown : _("unnamed"));
     snprintf(text, sizeof(text), _("%s heard for the first time%s"), kind_text(node->type),
              node->pending ? _(" (not in the radio contacts yet)") : "");
     lv_label_set_text(n->title, title);
@@ -326,14 +327,15 @@ void meshcore_notify_update(lv_obj_t *notify)
     bool together = one_place && !(same && (n->mixed || n->conversation != where));
     const meshcore_conversation_t *conv = meshcore_model_conversation(model, where);
     char title[96], text[MESHCORE_MODEL_NAME_SIZE + MESHCORE_MODEL_TEXT_SIZE + 4];
+    const char *place = meshcore_model_conversation_name(model, conv); /* 0.9.44: the user's name first */
     if (total == 1)
-        snprintf(title, sizeof(title), _("New message • %s"), conv->name);
+        snprintf(title, sizeof(title), _("New message • %s"), place);
     else if (together)
-        snprintf(title, sizeof(title), _("%u new messages • %s"), total, conv->name);
+        snprintf(title, sizeof(title), _("%u new messages • %s"), total, place);
     else
-        snprintf(title, sizeof(title), _("%u new messages • last: %s"), total, conv->name);
+        snprintf(title, sizeof(title), _("%u new messages • last: %s"), total, place);
     if (conv->type != MESHCORE_CONVERSATION_DIRECT && latest->sender[0] != '\0')
-        snprintf(text, sizeof(text), _("%s: %s"), latest->sender, latest->text);
+        snprintf(text, sizeof(text), _("%s: %s"), meshcore_model_sender_name(model, latest->sender), latest->text);
     else
         snprintf(text, sizeof(text), "%s", latest->text);
     for (char *p = text; *p != '\0'; ++p) /* one line: no line breaks */

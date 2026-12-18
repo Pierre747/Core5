@@ -33,6 +33,20 @@ size_t meshcore_backup_compose(const meshcore_backup_t *b, char *out, size_t siz
             goto full;
         n += k;
     }
+    if (b->has_names) { /* 0.9.44 */
+        int k = snprintf(out + n, size - (size_t)n, "[names]\n");
+        if (k < 0 || (size_t)k >= size - (size_t)n)
+            goto full;
+        n += k;
+        for (size_t i = 0; i < b->name_count && i < MESHCORE_MODEL_MAX_ALIASES; ++i) {
+            const meshcore_alias_t *a = &b->names[i];
+            k = snprintf(out + n, size - (size_t)n, "name=%02x%02x%02x%02x%02x%02x %s\n", a->key[0], a->key[1], a->key[2],
+                         a->key[3], a->key[4], a->key[5], a->name);
+            if (k < 0 || (size_t)k >= size - (size_t)n)
+                goto full;
+            n += k;
+        }
+    }
     return (size_t)n;
 full:
     out[0] = '\0';
@@ -76,14 +90,44 @@ static void mesh_line(meshcore_backup_t *b, const char *k, const char *v)
     }
 }
 
+static int hex_digit(char c)
+{
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+/* "name=<12 hex> <name>": a name given by the user (0.9.44). */
+static void name_line(meshcore_backup_t *b, const char *k, const char *v)
+{
+    if (strcmp(k, "name") != 0 || b->name_count >= MESHCORE_MODEL_MAX_ALIASES ||
+        strlen(v) < 2U * MESHCORE_MODEL_KEY_PREFIX + 2U || v[2U * MESHCORE_MODEL_KEY_PREFIX] != ' ')
+        return;
+    meshcore_alias_t a;
+    memset(&a, 0, sizeof(a));
+    for (size_t i = 0; i < MESHCORE_MODEL_KEY_PREFIX; ++i) {
+        int hi = hex_digit(v[2 * i]), lo = hex_digit(v[2 * i + 1]);
+        if (hi < 0 || lo < 0)
+            return;
+        a.key[i] = (uint8_t)(hi * 16 + lo);
+    }
+    const char *name = v + 2U * MESHCORE_MODEL_KEY_PREFIX + 1U;
+    size_t len = strlen(name);
+    if (len == 0 || len >= sizeof(a.name) || !meshcore_model_name_valid(name))
+        return;
+    for (const unsigned char *p = (const unsigned char *)name; *p != '\0'; ++p)
+        if (*p < 0x20U || *p == 0x7FU)
+            return;
+    memcpy(a.name, name, len + 1U);
+    b->names[b->name_count++] = a;
+}
+
 bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int *sections)
 {
     if (sections != NULL)
         *sections = 0;
     if (text == NULL || b == NULL || strncmp(text, MAGIC, strlen(MAGIC)) != 0 || strlen(text) > MESHCORE_BACKUP_MAX)
         return false;
-    enum { NONE, PREFS, MAP, MESH } section = NONE;
-    char prefs[MESHCORE_BACKUP_MAX + 1];
+    enum { NONE, PREFS, MAP, MESH, NAMES } section = NONE;
+    char prefs[2048]; /* the [prefs] lines (about 1 KB written) */
     size_t prefs_len = 0;
     unsigned int found = 0;
     while (*text != '\0') {
@@ -101,6 +145,11 @@ bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int 
                 section = MAP, ++found;
             else if (strcmp(line, "[mesh]") == 0)
                 section = MESH, ++found;
+            else if (strcmp(line, "[names]") == 0) {
+                section = NAMES, ++found;
+                b->has_names = true;
+                b->name_count = 0;
+            }
             else if (line[0] != '#' && line[0] != '\0') {
                 char *eq = strchr(line, '=');
                 if (section == PREFS && prefs_len + len + 2 < sizeof(prefs)) {
@@ -113,6 +162,8 @@ bool meshcore_backup_parse(const char *text, meshcore_backup_t *b, unsigned int 
                         (void)meshcore_map_config_set(&b->map, line, eq + 1);
                     else if (section == MESH)
                         mesh_line(b, line, eq + 1);
+                    else if (section == NAMES)
+                        name_line(b, line, eq + 1);
                 }
             }
         }

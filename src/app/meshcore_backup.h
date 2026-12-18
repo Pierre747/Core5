@@ -3,7 +3,8 @@
 /* Backups of Options > Système > Sauvegardes: the settings of CORE5 in a
  * text file of the microSD (core5/backup/core5-sauvegarde-<n>.txt):
  * [prefs] device preferences (meshcore_prefs), [map] map settings and the
- * fixed position, [mesh] the auto-add setting of the radio.
+ * fixed position, [mesh] the auto-add setting of the radio, [names] the
+ * names given by the user to nodes (0.9.44: "name=<key prefix> <name>").
  *
  * Never in a backup: API keys, Wi-Fi passwords, channel keys, the node's
  * private key. Restoring reads only what it knows and checks every value;
@@ -14,13 +15,18 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define MESHCORE_BACKUP_MAX 4096 /* bytes of a backup file */
+/* Bytes of a backup file: the settings, then every name given (0.9.44). */
+#define MESHCORE_BACKUP_MAX (4096 + MESHCORE_MODEL_MAX_ALIASES * 48)
 
 typedef struct {
     meshcore_prefs_t prefs;
     meshcore_map_config_t map;
     meshcore_autoadd_t autoadd;
     bool has_autoadd;
+    /* 0.9.44: present in the file (even empty) replaces the names given. */
+    bool has_names;
+    size_t name_count;
+    meshcore_alias_t names[MESHCORE_MODEL_MAX_ALIASES];
 } meshcore_backup_t;
 
 /* The text of a backup; its length, 0 when it does not fit. */

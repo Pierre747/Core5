@@ -69,6 +69,7 @@ static void start_files(sheet_t *s)
     set_status(s, _("Erasing the files…"));
     meshcore_seen_reset(); /* nodes heard: forgotten, and no longer written */
     meshcore_seen_set_storage(NULL);
+    meshcore_model_clear_aliases(bound_model); /* 0.9.44: names given by the user (their file is removed too) */
     const char *roots[MESHCORE_WIPE_ROOTS] = {meshcore_device_storage(), meshcore_device_wipe_prepare()};
     if (roots[1] != NULL && roots[0] != NULL && strcmp(roots[0], roots[1]) == 0)
         roots[1] = NULL;

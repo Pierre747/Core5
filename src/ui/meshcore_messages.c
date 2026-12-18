@@ -212,7 +212,7 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
     case MESHCORE_MESSAGE_FAILED:
         if (msg->awaiting) /* 0.9.14: sent again when its contact is heard */
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received • goes again when %s is heard"), when,
-                     c->name);
+                     meshcore_model_conversation_name(m, c));
         else
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received%s • long press to resend"), when, tries);
         break;
@@ -248,7 +248,8 @@ static size_t sorted(const messages_t *s, size_t order[MESHCORE_MODEL_MAX_CONVER
     return n;
 }
 
-static void preview_text(const meshcore_conversation_t *c, const meshcore_message_t *last, char *out, size_t size)
+static void preview_text(const meshcore_model_t *m, const meshcore_conversation_t *c, const meshcore_message_t *last,
+                         char *out, size_t size)
 {
     if (last == NULL)
         snprintf(out, size, "%s", _("No messages"));
@@ -257,7 +258,7 @@ static void preview_text(const meshcore_conversation_t *c, const meshcore_messag
     else if (c->type == MESHCORE_CONVERSATION_DIRECT)
         snprintf(out, size, "%s", last->text);
     else
-        snprintf(out, size, _("%s: %s"), last->sender, last->text);
+        snprintf(out, size, _("%s: %s"), meshcore_model_sender_name(m, last->sender), last->text);
 }
 
 static bool add_row(messages_t *s, size_t index, const char *when)
@@ -298,16 +299,17 @@ static bool add_row(messages_t *s, size_t index, const char *when)
     if (c->type == MESHCORE_CONVERSATION_CHANNEL)
         snprintf(letters, sizeof(letters), "#");
     else
-        initials(c->name, letters);
+        initials(meshcore_model_conversation_name(s->model, c), letters);
     lv_obj_t *mark = text(avatar, letters, meshcore_typography_navigation(s->compact ? 320 : 1280), 0xD9C4FF);
     if (mark == NULL)
         return false;
     lv_obj_center(mark);
 
     int32_t x = s->compact ? 50 : 86;
-    lv_obj_t *name = text(row, c->name, meshcore_typography_navigation(s->compact ? 320 : 1280), 0xEFE6FF);
+    lv_obj_t *name = text(row, meshcore_model_conversation_name(s->model, c),
+                          meshcore_typography_navigation(s->compact ? 320 : 1280), 0xEFE6FF);
     char preview[MESHCORE_MODEL_NAME_SIZE + MESHCORE_MODEL_TEXT_SIZE + 8];
-    preview_text(c, last, preview, sizeof(preview));
+    preview_text(s->model, c, last, preview, sizeof(preview));
     lv_obj_t *line = text(row, preview, meshcore_typography_mono(), 0x9D96B3);
     lv_obj_t *time = text(row, when, meshcore_typography_mono(), 0x8F84A6);
     if (name == NULL || line == NULL || time == NULL)
@@ -362,7 +364,7 @@ static void build_list(messages_t *s, bool force)
         }
         h = hash(h, &order[k], sizeof(order[k]));
         h = hash(h, &c->unread, sizeof(c->unread));
-        h = hash_text(h, c->name);
+        h = hash_text(h, meshcore_model_conversation_name(s->model, c)); /* 0.9.44: a name given changes it */
         h = hash_text(h, when[k]);
     }
     if (!force && h == s->list_signature)
@@ -423,10 +425,10 @@ static const char *remove_label(meshcore_conversation_type_t type)
                                                     "  Remove the contact");
 }
 
-static void local_only(const meshcore_conversation_t *c, char *out, size_t size)
+static void local_only(const meshcore_model_t *m, const meshcore_conversation_t *c, char *out, size_t size)
 {
     if (c->type == MESHCORE_CONVERSATION_DIRECT)
-        snprintf(out, size, _("On this device only: %s keeps their messages."), c->name);
+        snprintf(out, size, _("On this device only: %s keeps their messages."), meshcore_model_conversation_name(m, c));
     else if (c->type == MESHCORE_CONVERSATION_ROOM)
         snprintf(out, size, "%s", _("On this device only: the room server keeps its history."));
     else
@@ -467,7 +469,7 @@ static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
     if (row != NULL)
         lv_obj_add_state(row, LV_STATE_CHECKED);
     char hint[MESHCORE_MODEL_NAME_SIZE + 96];
-    local_only(c, hint, sizeof(hint));
+    local_only(s->model, c, hint, sizeof(hint));
     lv_label_set_text(s->sheet_hint, hint);
     lv_obj_set_hidden(s->share_item, !(c->type == MESHCORE_CONVERSATION_CHANNEL && c->has_secret));
     lv_label_set_text(lv_obj_get_child(s->remove_item, 0), remove_label(c->type));
@@ -488,7 +490,7 @@ static void show_confirm(messages_t *s, bool remove)
     if (c == NULL)
         return;
     char hint[MESHCORE_MODEL_NAME_SIZE + 96], text[2 * MESHCORE_MODEL_NAME_SIZE + 256];
-    local_only(c, hint, sizeof(hint));
+    local_only(s->model, c, hint, sizeof(hint));
     s->removing = remove;
     if (remove) {
         bool channel = c->type == MESHCORE_CONVERSATION_CHANNEL;
@@ -504,18 +506,18 @@ static void show_confirm(messages_t *s, bool remove)
         if (channel)
             snprintf(text, sizeof(text),
                      _("“%s” leaves the radio module with its history. To come back: its name and key, or its QR code."),
-                     c->name);
+                     meshcore_model_conversation_name(s->model, c));
         else
             snprintf(text, sizeof(text),
                      _("“%s” leaves the contacts of the radio module, with the conversation. A new advert can bring it "
                        "back."),
-                     c->name);
+                     meshcore_model_conversation_name(s->model, c));
     } else if (c->count == 0)
-        snprintf(text, sizeof(text), _("“%s” holds no messages.\n%s"), c->name, hint);
+        snprintf(text, sizeof(text), _("“%s” holds no messages.\n%s"), meshcore_model_conversation_name(s->model, c), hint);
     else
         snprintf(text, sizeof(text), c->count > 1 ? _("“%s”: %u messages erased from this device.\n%s")
                                                    : _("“%s”: %u message erased from this device.\n%s"),
-                 c->name, (unsigned int)c->count, hint);
+                 meshcore_model_conversation_name(s->model, c), (unsigned int)c->count, hint);
     if (!remove) {
         lv_label_set_text(s->confirm_title, _("Delete the history?"));
         lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), _(""
@@ -748,7 +750,7 @@ static bool add_message(messages_t *s, const meshcore_conversation_t *c, const m
     column(item, 4);
     lv_obj_set_flex_align(item, LV_FLEX_ALIGN_START, own ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START,
                           own ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START);
-    if (!own && c->type != MESHCORE_CONVERSATION_DIRECT && text(item, msg->sender, meshcore_typography_mono(), 0xB49BE0) == NULL)
+    if (!own && c->type != MESHCORE_CONVERSATION_DIRECT && text(item, meshcore_model_sender_name(s->model, msg->sender), meshcore_typography_mono(), 0xB49BE0) == NULL)
         return false;
     lv_obj_t *bubble = box(item, own && failed);
     lv_obj_t *body = bubble ? text(bubble, msg->text, meshcore_typography_message(), 0xECE4FB) : NULL;
@@ -889,8 +891,9 @@ static void head_texts(messages_t *s)
         else
             snprintf(meta, sizeof(meta), "%s", _("DIRECT MESSAGE • DELIVERY RECEIPT"));
     }
-    if (strcmp(lv_label_get_text(s->name), c->name) != 0)
-        lv_label_set_text(s->name, c->name);
+    const char *title = meshcore_model_conversation_name(s->model, c); /* 0.9.44: the user's name first */
+    if (strcmp(lv_label_get_text(s->name), title) != 0)
+        lv_label_set_text(s->name, title);
     if (strcmp(lv_label_get_text(s->meta), meta) != 0)
         lv_label_set_text(s->meta, meta);
 }

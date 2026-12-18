@@ -17,6 +17,7 @@
 #define MESHCORE_MODEL_NAME_SIZE 33U       /* 32 bytes of UTF-8 + NUL */
 #define MESHCORE_MODEL_PRESET_SIZE 24U
 #define MESHCORE_MODEL_KEY_PREFIX 6U       /* Public-key prefix used as identity */
+#define MESHCORE_MODEL_MAX_ALIASES 128U    /* names given by the user (0.9.44) */
 /* 0.9.14: as many nodes as the C6L keeps contacts (MeshCore companion
  * firmware: up to 500), about 110 bytes each (PSRAM on the Tab5). */
 #define MESHCORE_MODEL_MAX_NODES 500U
@@ -339,6 +340,13 @@ typedef struct {
  * 3 bytes. Longer ones collide less; older repeaters only pass 1 byte on. */
 #define MESHCORE_PATH_HASH_MODES 3U
 
+/* 0.9.44: a name the user gave a node, kept by CORE5 only (the radio
+ * rewrites a contact's name at each of its adverts). */
+typedef struct {
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+    char name[MESHCORE_MODEL_NAME_SIZE];
+} meshcore_alias_t;
+
 typedef struct meshcore_model meshcore_model_t;
 /* Called synchronously after each change, with the new revision. */
 typedef void (*meshcore_model_listener_t)(const meshcore_model_t *model, void *user_data);
@@ -425,6 +433,9 @@ struct meshcore_model {
     uint8_t new_contact_key[MESHCORE_MODEL_KEY_PREFIX];
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
+    meshcore_alias_t aliases[MESHCORE_MODEL_MAX_ALIASES]; /* 0.9.44, also for nodes not heard now */
+    size_t alias_count;
+    uint32_t alias_generation; /* changes with every alias set or removed */
     uint32_t heard_counter;
     size_t node_count;
     meshcore_conversation_t conversations[MESHCORE_MODEL_MAX_CONVERSATIONS];
@@ -506,6 +517,29 @@ bool meshcore_model_heard_node(meshcore_model_t *model, const meshcore_node_t *n
 /* 0.9.44: the name of a known node as the radio's contact record gives it
  * (found by DISCOVER, or renamed by its owner); true only when it changed. */
 bool meshcore_model_set_node_name(meshcore_model_t *model, const uint8_t *key, const char *name);
+
+/* 0.9.44: names given by the user, by key prefix. Never sent to the radio:
+ * MeshCore rewrites a contact's name at each of its adverts. The user's name
+ * comes first everywhere; the advertised name stays in node->name.
+ * set: NULL or "" removes it; false when unchanged, invalid or full. */
+bool meshcore_model_set_alias(meshcore_model_t *model, const uint8_t *key, const char *name);
+/* The user's name for key, NULL when none. */
+const char *meshcore_model_alias(const meshcore_model_t *model, const uint8_t *key);
+size_t meshcore_model_alias_count(const meshcore_model_t *model);
+const meshcore_alias_t *meshcore_model_alias_at(const meshcore_model_t *model, size_t index);
+uint32_t meshcore_model_alias_generation(const meshcore_model_t *model);
+/* Forgets them all (emergency wipe, restore replacing them). */
+void meshcore_model_clear_aliases(meshcore_model_t *model);
+/* The name to show for a node: the user's, else the advertised one (may be
+ * ""). */
+const char *meshcore_model_node_name(const meshcore_model_t *model, const meshcore_node_t *node);
+/* The title of a conversation: for a DM or room, the user's name of its
+ * node, else the node's advertised name, else the name it was made with;
+ * a channel's own name. */
+const char *meshcore_model_conversation_name(const meshcore_model_t *model, const meshcore_conversation_t *conversation);
+/* A channel message's sender (a name only): the user's name of the node
+ * that advertises that name, else the name itself. */
+const char *meshcore_model_sender_name(const meshcore_model_t *model, const char *sender);
 /* Provider clock. Stored on every call; listeners are notified only when it
  * crosses a 10 s step, enough for ages shown in minutes. */
 bool meshcore_model_set_time(meshcore_model_t *model, uint32_t now_ms);

@@ -895,7 +895,7 @@ static void place_nodes(map_t *s, const lv_area_t *a)
         const meshcore_node_t *n = meshcore_model_node(s->model, s->spots[k].index);
         if (n == NULL)
             continue;
-        if (meshcore_map_node_label_place(s->spots[k].x, s->spots[k].y, n->name, s->compact, placed, &placed_count,
+        if (meshcore_map_node_label_place(s->spots[k].x, s->spots[k].y, meshcore_model_node_name(s->model, n), s->compact, placed, &placed_count,
                                           MESHCORE_MAP_NODES_MAX, &clip, s->names[s->name_count].text,
                                           &s->names[s->name_count].box)) {
             s->names[s->name_count].stale = s->spot_stale[k];
@@ -2075,7 +2075,8 @@ static void node_card_texts(map_t *s)
     if (n == NULL || !n->has_location)
         return;
     char title[MESHCORE_MODEL_NAME_SIZE + 24];
-    snprintf(title, sizeof(title), "%s • %s", meshcore_map_node_kind(n->type), n->name[0] ? n->name : _("unnamed"));
+    const char *shown = meshcore_model_node_name(s->model, n); /* 0.9.44: the user's name first */
+    snprintf(title, sizeof(title), "%s • %s", meshcore_map_node_kind(n->type), shown[0] ? shown : _("unnamed"));
     card_set(s->card_title, title);
     s->card_point = (meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6};
     char coords[MESHCORE_GEO_TEXT_SIZE];
@@ -2155,7 +2156,7 @@ static uint32_t nodes_signature(const map_t *s)
         const uint8_t *b = (const uint8_t *)v;
         for (size_t k = 0; k < sizeof(v); ++k)
             h = (h ^ b[k]) * 16777619U;
-        for (const char *c = n->name; *c != '\0'; ++c)
+        for (const char *c = meshcore_model_node_name(s->model, n); *c != '\0'; ++c)
             h = (h ^ (uint8_t)*c) * 16777619U;
         h = (h ^ (uint32_t)i) * 16777619U;
     }

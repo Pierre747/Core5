@@ -407,6 +407,112 @@ bool meshcore_model_set_node_name(meshcore_model_t *m, const uint8_t *key, const
     return true;
 }
 
+/* ---- Names given by the user (0.9.44) ----------------------------------------------------- */
+
+static size_t alias_index(const meshcore_model_t *m, const uint8_t *key)
+{
+    for (size_t i = 0; i < m->alias_count; ++i)
+        if (memcmp(m->aliases[i].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return i;
+    return MESHCORE_MODEL_MAX_ALIASES;
+}
+
+bool meshcore_model_set_alias(meshcore_model_t *m, const uint8_t *key, const char *name)
+{
+    if (!writable(m) || key == NULL || !key_valid(key))
+        return false;
+    bool remove = name == NULL || name[0] == '\0';
+    if (!remove && !meshcore_model_name_valid(name))
+        return false;
+    for (const unsigned char *p = (const unsigned char *)name; !remove && *p != '\0'; ++p)
+        if (*p < 0x20U || *p == 0x7FU)
+            return false; /* one line of names.txt */
+    size_t i = alias_index(m, key);
+    if (remove) {
+        if (i == MESHCORE_MODEL_MAX_ALIASES)
+            return false;
+        memmove(&m->aliases[i], &m->aliases[i + 1], (m->alias_count - i - 1U) * sizeof(m->aliases[0]));
+        --m->alias_count;
+    } else if (i < MESHCORE_MODEL_MAX_ALIASES) {
+        if (strcmp(m->aliases[i].name, name) == 0)
+            return false;
+        memcpy(m->aliases[i].name, name, strlen(name) + 1U);
+    } else {
+        if (m->alias_count >= MESHCORE_MODEL_MAX_ALIASES)
+            return false;
+        meshcore_alias_t *a = &m->aliases[m->alias_count++];
+        memset(a, 0, sizeof(*a));
+        memcpy(a->key, key, MESHCORE_MODEL_KEY_PREFIX);
+        memcpy(a->name, name, strlen(name) + 1U);
+    }
+    ++m->alias_generation;
+    notify(m);
+    return true;
+}
+
+const char *meshcore_model_alias(const meshcore_model_t *m, const uint8_t *key)
+{
+    if (m == NULL || key == NULL)
+        return NULL;
+    size_t i = alias_index(m, key);
+    return i < MESHCORE_MODEL_MAX_ALIASES ? m->aliases[i].name : NULL;
+}
+
+size_t meshcore_model_alias_count(const meshcore_model_t *m) { return m ? m->alias_count : 0; }
+
+const meshcore_alias_t *meshcore_model_alias_at(const meshcore_model_t *m, size_t index)
+{
+    return m != NULL && index < m->alias_count ? &m->aliases[index] : NULL;
+}
+
+uint32_t meshcore_model_alias_generation(const meshcore_model_t *m) { return m ? m->alias_generation : 0; }
+
+void meshcore_model_clear_aliases(meshcore_model_t *m)
+{
+    if (!writable(m) || m->alias_count == 0)
+        return;
+    memset(m->aliases, 0, sizeof(m->aliases));
+    m->alias_count = 0;
+    ++m->alias_generation;
+    notify(m);
+}
+
+const char *meshcore_model_node_name(const meshcore_model_t *m, const meshcore_node_t *node)
+{
+    if (node == NULL)
+        return "";
+    const char *alias = meshcore_model_alias(m, node->key);
+    return alias != NULL ? alias : node->name;
+}
+
+const char *meshcore_model_conversation_name(const meshcore_model_t *m, const meshcore_conversation_t *c)
+{
+    if (c == NULL)
+        return "";
+    if (m == NULL || c->type == MESHCORE_CONVERSATION_CHANNEL)
+        return c->name;
+    const char *alias = meshcore_model_alias(m, c->key);
+    if (alias != NULL)
+        return alias;
+    size_t i = node_index(m, c->key); /* the name as advertised now (renamed by its owner) */
+    return i < MESHCORE_MODEL_MAX_NODES && m->nodes[i].name[0] != '\0' ? m->nodes[i].name : c->name;
+}
+
+const char *meshcore_model_sender_name(const meshcore_model_t *m, const char *sender)
+{
+    if (sender == NULL)
+        return "";
+    if (m == NULL || m->alias_count == 0 || sender[0] == '\0')
+        return sender;
+    for (size_t i = 0; i < m->node_count; ++i)
+        if (strcmp(m->nodes[i].name, sender) == 0) {
+            const char *alias = meshcore_model_alias(m, m->nodes[i].key);
+            if (alias != NULL)
+                return alias;
+        }
+    return sender;
+}
+
 static bool busy(meshcore_action_state_t state);
 
 /* ---- Stage 2 options --------------------------------------------------------------------- */
