@@ -17,6 +17,7 @@ typedef struct {
     uint32_t touch_stuck;  /* reports frozen on one point, treated as released */
     uint32_t refresh_us;   /* spent in LVGL refreshes (layout, rendering, flushing) */
     uint32_t flush_us;     /* of which turning and writing to the panel */
+    uint32_t night_us;     /* 0.9.44: of which the night vision filter (in the flush) */
     uint32_t layout_us;    /* of which updating layouts (before drawing) */
     uint32_t render_us;    /* of which drawing (all the areas) */
     uint32_t touch_us;     /* reading the touch controller (I2C) */

@@ -644,6 +644,7 @@ void app_main(void)
     if (speaker)
         meshcore_device_set_sound_hook(play_sound);
     meshcore_device_attach(display);
+    meshcore_device_set_night_in_flush(true); /* 0.9.44: night vision in the flush */
 
     /* 0.9.19: the start-up screen, lit as soon as it is drawn (before, the
      * light came on with the screens, about 6 s after power-on). */
@@ -830,6 +831,9 @@ void app_main(void)
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
                      (unsigned)st.lost);
+            if (st.night_us != before.night_us) /* 0.9.44: what the night vision costs */
+                ESP_LOGI(TAG, "night vision: %u ms/s in the flush",
+                         (unsigned)((st.night_us - before.night_us) / span));
             static bool capture_told;
             if (!capture_told && !tab5_romlog_checked())
                 ESP_LOGW(TAG, "ROM messages do NOT reach this log: a screen flash (underrun) would not show here");

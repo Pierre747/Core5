@@ -625,6 +625,18 @@ static void test_display(bool compact)
     CHECK(lv_obj_has_state(d.theme[1], LV_STATE_CHECKED) && !lv_obj_has_state(d.theme[0], LV_STATE_CHECKED));
     click(d.theme[0]);
     CHECK(p->theme == MESHCORE_THEME_VIOLET && meshcore_device_snapshot(&dev) && !dev.night);
+    /* 0.9.44: on the Tab5, the flush turns the pixels red: the overlay stays
+     * hidden and meshcore_device_night() says when to filter. */
+    CHECK(!meshcore_device_night());
+    meshcore_device_set_night_in_flush(true);
+    click(d.theme[1]);
+    CHECK(meshcore_device_night() && meshcore_device_snapshot(&dev) && !dev.night);
+    click(d.theme[0]);
+    CHECK(!meshcore_device_night());
+    meshcore_device_set_night_in_flush(false);
+    click(d.theme[1]);
+    CHECK(!meshcore_device_night() && meshcore_device_snapshot(&dev) && dev.night);
+    click(d.theme[0]);
 
     /* 0.9.26, text size: NORMAL by default; LARGE waits for a restart (the
      * simulator cannot restart: no RESTART button, the note says when). */

@@ -132,6 +132,12 @@ void meshcore_device_set_prefs(const meshcore_prefs_t *prefs);
 /* Overlays and timer on that display (once; again after the display
  * changes). */
 bool meshcore_device_attach(lv_display_t *display);
+/* 0.9.44: night vision done by the firmware's flush (each pixel to a red of
+ * its brightness, meshcore_night.h) rather than by the multiply overlay,
+ * which kept only the red part of each colour. meshcore_device_night():
+ * whether the flush must turn the pixels red now. */
+void meshcore_device_set_night_in_flush(bool on);
+bool meshcore_device_night(void);
 void meshcore_device_detach(void);
 
 /* Platform hooks: backlight 0..100 % (NULL: veil); time: automatic (zone

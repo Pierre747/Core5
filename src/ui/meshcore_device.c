@@ -38,6 +38,7 @@ static struct {
     bool ready;
     char root[MESHCORE_STORAGE_PATH_SIZE];
     lv_display_t *display;
+    bool night_in_flush, night_drawn; /* 0.9.44 */
     lv_obj_t *night, *veil, *sleep, *lock, *lock_time, *lock_date, *saver;
     lv_timer_t *timer;
     bool asleep, locked;
@@ -105,8 +106,13 @@ static void apply(void)
 {
     meshcore_keyboard_set_letters(dev.prefs.layout);
     meshcore_statusbar_set_24h(dev.prefs.clock_24h);
-    if (dev.night != NULL)
-        lv_obj_set_hidden(dev.night, dev.prefs.theme != MESHCORE_THEME_NIGHT);
+    bool night = dev.prefs.theme == MESHCORE_THEME_NIGHT;
+    if (dev.night != NULL) /* 0.9.44: the firmware's flush does it, the overlay stays hidden */
+        lv_obj_set_hidden(dev.night, !night || dev.night_in_flush);
+    if (dev.night_in_flush && night != dev.night_drawn && dev.display != NULL) {
+        dev.night_drawn = night; /* everything again, in red or in colour */
+        lv_obj_invalidate(lv_display_get_screen_active(dev.display));
+    }
     unsigned int level = !dev.asleep ? dev.prefs.backlight
                          : dev.dark  ? 0U
                                      : (dev.prefs.backlight < SAVER_PERCENT ? dev.prefs.backlight : SAVER_PERCENT);
@@ -1038,3 +1044,12 @@ void meshcore_device_clear_saver_source(void *context)
         dev.saver_context = NULL;
     }
 }
+
+void meshcore_device_set_night_in_flush(bool on)
+{
+    dev.night_in_flush = on;
+    dev.night_drawn = false;
+    apply();
+}
+
+bool meshcore_device_night(void) { return dev.night_in_flush && dev.prefs.theme == MESHCORE_THEME_NIGHT; }

@@ -1,0 +1,27 @@
+#include "meshcore_night.h"
+
+/* Brightness to red with a curve (gamma 1.6): the dark backgrounds stay
+ * black (the eyes keep their night adaptation), the bright stays bright. */
+static const uint8_t CURVE[32] = {0, 0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 25, 26, 28, 29, 31};
+
+uint16_t meshcore_night_pixel(uint16_t p)
+{
+    unsigned int r = (p >> 11) & 0x1FU, g = (p >> 6) & 0x1FU, b = p & 0x1FU; /* green on 5 bits too */
+    unsigned int v = r > g ? r : g;
+    v = v > b ? v : b;
+    return (uint16_t)(CURVE[v] << 11);
+}
+
+void meshcore_night_rgb565(uint8_t *pixels, int32_t w, int32_t h, uint32_t stride)
+{
+    if (pixels == NULL || w <= 0 || h <= 0 || stride < (uint32_t)w * 2U)
+        return;
+    for (int32_t y = 0; y < h; ++y) {
+        uint16_t *row = (uint16_t *)(void *)(pixels + (size_t)y * stride);
+        for (int32_t x = 0; x < w; ++x) {
+            uint16_t p = row[x];
+            if (p != 0) /* black stays black, the most common case */
+                row[x] = meshcore_night_pixel(p);
+        }
+    }
+}
