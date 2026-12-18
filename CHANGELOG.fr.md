@@ -19,9 +19,17 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   WGS84 donne ses coordonnées, COPIER et **RETIRER** : ta position revient
   au GPS, à la position fixe ou à la position approximative tirée de ton
   adresse Internet (demandé sur la Tab5, 18/12). Marche sans microSD.
+- **Écran de veille : plus de flash blanc à chaque minute** (vu sur la
+  Tab5, 18/12). LVGL redessinait l'application cachée dessous (la carte et
+  ses tuiles comprises) à chaque changement de l'heure ; tant que l'écran de
+  veille, l'écran noir ou le verrouillage couvre tout, l'application n'est
+  plus dessinée et revient d'un coup au réveil.
 
 ### Mineur
 - Journal série : `pointed position removed`.
+- Test : sous l'écran de veille et le verrouillage, l'application n'est pas
+  dessinée ; elle l'est de nouveau une fois découverte
+  (`test_meshcore_device_ui`, sur un écran qui dessine vraiment).
 - Test : la fiche s'ouvre au doigt et son bouton est vérifié à portée
   (`test_meshcore_map`).
 

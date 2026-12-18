@@ -516,6 +516,11 @@ static void time_hook(bool automatic, const char *zone, int hour, int minute)
 
 /* ---- Affichage et verrouillage ---------------------------------------------------------- */
 
+static void count_draws(lv_event_t *e)
+{
+    ++*(unsigned int *)lv_event_get_user_data(e);
+}
+
 /* The screensaver shows the time, the date, and the model's summary. */
 static void check_saver(lv_obj_t *saver)
 {
@@ -2605,6 +2610,57 @@ static void test_memory_view(int32_t width, int32_t height)
     lv_display_delete(display);
 }
 
+/* 0.9.47 (Tab5, 18/12: a white flash on the screensaver at each minute):
+ * under the sleep screen or the lock, the app beneath is not drawn any more;
+ * it is again once uncovered. On a display that renders. */
+static void test_covered_app(void)
+{
+    static uint16_t band[1280 * 36];
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, band, NULL, sizeof(band), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush_nothing);
+    CHECK(meshcore_device_attach(display));
+    lv_obj_t *probe = lv_obj_create(lv_display_get_screen_active(display));
+    unsigned int drawn = 0;
+    lv_obj_add_event_cb(probe, count_draws, LV_EVENT_DRAW_MAIN, &drawn);
+    lv_refr_now(display);
+    CHECK(drawn > 0 && meshcore_device_app_drawn()); /* awake: drawn */
+    meshcore_device_snapshot_t dev;
+    meshcore_device_sleep_now();
+    CHECK(meshcore_device_snapshot(&dev) && dev.asleep && !meshcore_device_app_drawn());
+    lv_refr_now(display);
+    drawn = 0;
+    lv_obj_invalidate(probe);   /* the app changes beneath */
+    lv_obj_invalidate(dev.sleep); /* the minute redraws the screensaver */
+    lv_refr_now(display);
+    CHECK(drawn == 0);
+    lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL); /* woken: drawn again whole */
+    CHECK(meshcore_device_app_drawn());
+    lv_refr_now(display);
+    CHECK(drawn > 0);
+    meshcore_device_lock_now(); /* the lock hides it all too */
+    CHECK(meshcore_device_snapshot(&dev) && dev.locked && !meshcore_device_app_drawn());
+    lv_refr_now(display);
+    drawn = 0;
+    lv_obj_invalidate(dev.lock);
+    lv_refr_now(display);
+    CHECK(drawn == 0);
+    if (!meshcore_device_pin_set()) {
+        lv_obj_send_event(dev.lock, LV_EVENT_CLICKED, NULL); /* a double touch unlocks */
+        lv_obj_send_event(dev.lock, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_device_snapshot(&dev) && !dev.locked && meshcore_device_app_drawn());
+        lv_refr_now(display);
+        CHECK(drawn > 0);
+        meshcore_device_lock_now();
+    }
+    /* The display goes while covered: nothing left behind. */
+    lv_obj_delete(probe);
+    lv_display_delete(display);
+    CHECK(meshcore_device_app_drawn());
+}
+
 static void test_screen(int32_t width, int32_t height)
 {
     lv_display_t *display = lv_display_create(width, height);
@@ -2671,6 +2727,7 @@ int main(void)
     test_screen(1024, 576); /* smaller landscape screen (layout kept from 0.9.0) */
     test_keyboard_redraw();
     test_battery_curve();
+    test_covered_app();
     test_memory_view(1280, 720);
     test_memory_view(320, 480);
     test_taps();

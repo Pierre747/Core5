@@ -19,9 +19,17 @@ detailed technical notes (in French) are in
   its coordinates, COPY and **REMOVE**: your position goes back to the GPS,
   the fixed position or the approximate one from your Internet address
   (asked on the Tab5, 18/12). Works without a microSD.
+- **Screensaver: no more white flash at each minute** (seen on the Tab5,
+  18/12). LVGL kept drawing the app hidden beneath (the map and its tiles
+  too) each time the clock changed; while the screensaver, the black screen
+  or the lock covers everything, the app is now left out of the drawing and
+  comes back in one pass when you wake it.
 
 ### Minor
 - Serial log: `pointed position removed`.
+- Test: under the sleep screen and the lock, the app is not drawn; it is
+  again once uncovered (`test_meshcore_device_ui`, on a display that
+  renders).
 - Test: the card is opened with a finger and its button is checked within
   reach (`test_meshcore_map`).
 

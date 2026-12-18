@@ -680,6 +680,7 @@ bool meshcore_device_pin_check(const char *pin)
 /* ---- Overlays ------------------------------------------------------------------------- */
 
 static bool detaching;
+static lv_obj_t *covered_screen; /* the app screen left out of the drawing (cover_app) */
 
 /* The display (and its system layer) going away: forget everything. */
 static void overlay_deleted(lv_event_t *e)
@@ -695,6 +696,7 @@ static void overlay_deleted(lv_event_t *e)
         dev.pinpad = dev.lock_word = dev.lock_hint = NULL;
         dev.display = NULL;
         dev.asleep = dev.locked = dev.dark = false;
+        covered_screen = NULL; /* the display goes, its screens with it */
     }
 }
 
@@ -760,6 +762,34 @@ static void set_dark(bool dark)
         meshcore_logbook_add("options", "screen off");
 }
 
+/* 0.9.47 (Tab5, 18/12: a white flash on the screensaver at each minute):
+ * LVGL draws the active screen under the system layer even when an opaque
+ * overlay hides it all, so the clock's minute redrew the app beneath, the
+ * map and its tiles included, for nothing. While the sleep screen or the
+ * lock covers everything, the app is left out of the drawing (its layered
+ * opacity 0: lv_obj_refr skips it and its children); it keeps working and
+ * is drawn again in one pass when uncovered. */
+
+static void cover_app(void)
+{
+    lv_obj_t *screen = dev.display != NULL ? lv_display_get_screen_active(dev.display) : NULL;
+    bool covered = screen != NULL && (dev.asleep || dev.locked);
+    if (covered_screen != NULL && covered_screen != screen) /* another screen came: give the old one back */
+        lv_obj_remove_local_style_prop(covered_screen, LV_STYLE_OPA_LAYERED, 0);
+    if (covered && covered_screen != screen) {
+        lv_obj_set_style_opa_layered(screen, LV_OPA_TRANSP, 0);
+        covered_screen = screen;
+    } else if (!covered && covered_screen != NULL) {
+        if (covered_screen == screen) {
+            lv_obj_remove_local_style_prop(covered_screen, LV_STYLE_OPA_LAYERED, 0);
+            lv_obj_invalidate(covered_screen); /* drawn again whole */
+        }
+        covered_screen = NULL;
+    }
+}
+
+bool meshcore_device_app_drawn(void) { return covered_screen == NULL; }
+
 /* Over everything, the night filter over it (dark-adapted eyes stay so). */
 static void sleep_to_front(void)
 {
@@ -784,6 +814,7 @@ static void set_asleep(bool asleep)
     }
     refresh_saver();
     apply();
+    cover_app();
     meshcore_logbook_add("options", !asleep ? "screen woken up" : dev.dark ? "screen asleep (off)"
                                                                           : "screen asleep (clock)");
 }
@@ -832,6 +863,7 @@ static void set_locked(bool locked)
                 sleep_to_front();
         }
     }
+    cover_app();
 }
 
 void meshcore_device_sleep_now(void) { set_asleep(true); }
@@ -1002,6 +1034,9 @@ bool meshcore_device_attach(lv_display_t *display)
 void meshcore_device_detach(void)
 {
     detaching = true;
+    dev.asleep = dev.locked = false;
+    cover_app(); /* the app drawn again */
+    covered_screen = NULL;
     if (dev.timer != NULL)
         lv_timer_delete(dev.timer);
     lv_obj_t *objs[] = {dev.veil, dev.night, dev.lock, dev.sleep};

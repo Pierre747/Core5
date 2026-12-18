@@ -233,6 +233,9 @@ typedef struct {
     lv_obj_t *pinpad;       /* on the lock screen when a PIN is set, else NULL */
 } meshcore_device_snapshot_t;
 bool meshcore_device_snapshot(meshcore_device_snapshot_t *out);
+/* False while the sleep screen or the lock hides the app: it is then left
+ * out of the drawing (0.9.47). */
+bool meshcore_device_app_drawn(void);
 /* What the screensaver summarizes (the navigation, which has the model);
  * false: unknown. Cleared only by the same context. */
 void meshcore_device_set_saver_source(bool (*source)(meshcore_screensaver_info_t *out, void *context), void *context);
