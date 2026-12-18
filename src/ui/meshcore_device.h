@@ -35,6 +35,10 @@
  * now and written there at each change. */
 void meshcore_device_set_storage(const char *root);
 const char *meshcore_device_storage(void);
+/* 0.9.49: the Tab5's own memory (also with a microSD in use), for what is
+ * kept there whatever the card: NULL unknown (then meshcore_device_storage). */
+void meshcore_device_set_internal_storage(const char *root);
+const char *meshcore_device_internal_storage(void);
 /* The store is the Tab5's own flash, not a microSD (0.9.11): the same files,
  * but no map tiles, and texts that say so. */
 void meshcore_device_set_storage_internal(bool internal);

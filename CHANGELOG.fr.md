@@ -11,6 +11,39 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.49 — 18/12/2026
+
+### Majeur
+- **DISCOVER apprend tout ce qu'un répéteur donne** (demandé sur la Tab5,
+  18/12). Après chaque DISCOVER, chaque nœud qui a répondu est interrogé, un
+  par un : la fiche de ta radio (nom, position annoncée, route) et son cache
+  d'annonces (dernière annonce, sauts), puis sur les ondes, à portée
+  directe : son propriétaire et son horloge (anonyme), une connexion invité,
+  son état (batterie, temps de service, bruit, paquets, temps d'antenne,
+  dernier SNR), son firmware et ses voisins avec leur SNR. Affiché dans sa
+  fiche ; la ligne de Contacts dit « interrogation : 2/3 ».
+- **Positions reprises à chaque annonce** : l'annonce d'un nœud connu ne
+  mettait à jour que son nom ; sa fiche est maintenant relue en entier,
+  position, type et route compris. C'est ce qui laissait des répéteurs
+  sans place dans un chemin.
+- **Gardé dans la mémoire de la Tab5** (`core5/config/nodes.txt`, avec ou
+  sans microSD) : un répéteur déjà vu garde son nom et sa place sur la carte
+  et dans les chemins après un redémarrage, avant sa prochaine annonce. 64
+  au plus, les plus anciens sortent d'abord ; les positions des personnes
+  ne sont pas gardées ; l'effacement d'urgence efface tout.
+
+### Mineur
+- DISCOVER demande les clés publiques entières (préfixes de 8 octets avant).
+- Une demande anonyme à un nœud que la radio ne garde pas en fait un contact
+  de la radio jusqu'à son redémarrage (comportement de MeshCore, non
+  enregistré) : sa prochaine annonce apporte alors sa position.
+- Journal série : une ligne par étape (`inquiry 86FE2E: owner answers…`,
+  `guest login refused`, `hears 7 node(s)`), un résumé par nœud,
+  `node … placed at …` quand une annonce déplace un nœud.
+- Tests : toute l'interrogation face à une fausse radio qui suit MyMesh.cpp
+  (connexion refusée, nœuds muets), le fichier relu champ par champ, les
+  chemins placés depuis les positions gardées, le texte de la fiche.
+
 ## 0.9.48 — 18/12/2026
 
 ### Majeur

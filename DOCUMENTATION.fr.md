@@ -644,6 +644,38 @@ Le nom **annoncé**, lui, se met à jour tout seul : un nœud que DISCOVER a
 trouvé sans nom (« Répéteur 86FE2E ») prend son nom à sa prochaine annonce,
 et un nœud renommé par son administrateur est renommé dans CORE5 aussi.
 
+### Tout ce que DISCOVER apprend des répéteurs
+
+Après chaque DISCOVER, CORE5 interroge un par un les nœuds qui ont répondu
+(la ligne sous les boutons dit « interrogation : 2/3 »). Pour chacun :
+
+| Étape | Ce qu'on obtient | Sur les ondes ? |
+| --- | --- | --- |
+| Fiche de ta radio | nom, **position annoncée**, route, favori | non |
+| Cache d'annonces de ta radio | date de sa dernière annonce, nombre de sauts | non |
+| Demande anonyme « propriétaire » | son nom, le texte de son propriétaire | oui, à portée directe |
+| Demande anonyme « horloge » | son heure (avance, retard), relais coupé | oui |
+| Connexion invité (mot de passe vide) | ouvre la suite | oui |
+| État | batterie, temps de service, bruit, paquets, temps d'antenne, dernier SNR | oui |
+| Firmware | sa version | oui |
+| Voisins | les nœuds qu'il entend le mieux, avec leur SNR | oui |
+
+Tout s'affiche dans sa fiche (touche-le dans Contacts), sous les boutons.
+Si un répéteur a un mot de passe invité, la fiche le dit et s'arrête là.
+Les envois sont espacés, un nœud déjà interrogé il y a moins de 2 minutes
+n'est pas redemandé, et rien n'est jamais modifié sur le répéteur.
+
+**La position ne vient que de l'annonce du répéteur lui-même** : si son
+administrateur n'a pas réglé de latitude et de longitude, aucun échange ne
+peut la donner. Mais CORE5 la reprend maintenant à **chaque** annonce (avant,
+seul le nom l'était), et la garde : un répéteur déjà vu reste à sa place
+sur la carte et dans le chemin d'un message, même avant sa prochaine annonce.
+
+Ces données vivent dans la **mémoire de la Tab5** (`core5/config/nodes.txt`),
+avec ou sans microSD, 64 répéteurs, rooms et capteurs au plus (les plus
+anciens sortent d'abord). Les positions des personnes ne sont pas gardées.
+L'effacement d'urgence les efface.
+
 ## Carte
 
 ![La carte, avec le chemin d'un message](docs/images/fr/map-path.webp)
@@ -797,6 +829,7 @@ le Wi-Fi ne l'effacent jamais.
 | Historique des messages (chiffré), nœuds déjà vus | ✅ mémoire de la Tab5 (3,9 Mo partagés) | ✅ |
 | Mots de passe Wi-Fi, clés API des cartes | ✅ mémoire de la Tab5 | ✅ |
 | Noms donnés aux nœuds, réponses rapides | ✅ mémoire de la Tab5 | ✅ |
+| Ce que DISCOVER apprend des répéteurs (positions, propriétaires…) | ✅ mémoire de la Tab5 | ✅ mémoire de la Tab5 aussi |
 | Courbe de batterie | ✅ mémoire de la Tab5 | ✅ |
 | Sauvegardes et restauration | ⚠️ dans la même Tab5 : protège d'une erreur, pas d'une Tab5 perdue | ✅ copiable sur un ordinateur |
 | Mises à jour par le Wi-Fi | ✅ | ✅ |

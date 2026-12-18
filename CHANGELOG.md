@@ -11,6 +11,36 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.49 — 2026-12-18
+
+### Major
+- **DISCOVER learns everything a repeater gives** (asked on the Tab5,
+  18/12). After each DISCOVER, every node that answered is asked, one by
+  one: your radio's record (name, advertised position, route) and advert
+  cache (last advert, hops), then on air, zero hop: its owner and clock
+  (anonymous), a guest login, its status (battery, uptime, noise, packets,
+  airtime, last SNR), firmware and neighbours with their SNR. Shown in its
+  sheet; the Contacts line says "asking them: 2/3".
+- **Positions taken from every advert**: an advert of a known node used to
+  update only its name; its record is now read whole, position, type and
+  route included. This is what left repeaters without a place in a path.
+- **Kept in the Tab5's memory** (`core5/config/nodes.txt`, with or without a
+  microSD): a repeater seen before keeps its name and place on the map and
+  in paths after a restart, before its next advert. 64 at most, the oldest
+  leave first; people's positions are not kept; the emergency wipe erases it.
+
+### Minor
+- DISCOVER asks for whole public keys (8-byte prefixes before).
+- An anonymous request to a node the radio does not keep makes it a contact
+  of the radio until its restart (MeshCore's own behaviour, not saved): its
+  next advert then brings its position.
+- Serial log: one line per step (`inquiry 86FE2E: owner answers…`,
+  `guest login refused`, `hears 7 node(s)`), a summary per node,
+  `node … placed at …` when an advert moves a node.
+- Tests: the whole inquiry against a fake radio following MyMesh.cpp
+  (refused login, nodes that never answer), the file read back field by
+  field, paths placed from kept positions, the sheet's text.
+
 ## 0.9.48 — 2026-12-18
 
 ### Major

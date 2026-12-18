@@ -743,6 +743,7 @@ bool meshcore_sim_start(meshcore_sim_t *s, meshcore_model_t *model, meshcore_sim
     const profile_t *p = profile(s);
 
     meshcore_model_clear(model);
+    meshcore_model_clear_details(model); /* 0.9.49: a new simulated world, nothing learned of it yet */
     meshcore_model_set_time(model, s->clock_ms);
     meshcore_model_set_simulated(model, true);
     meshcore_model_set_self_name(model, p->incomplete ? "" : "T5 Démo");

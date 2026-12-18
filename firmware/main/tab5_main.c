@@ -629,6 +629,10 @@ void app_main(void)
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);
     meshcore_device_set_storage_internal(store_internal);
+    /* 0.9.49: what is learned of the repeaters (nodes.txt) stays in the
+     * Tab5's own memory, card or not (mounted here also with a card). */
+    meshcore_device_set_internal_storage(store_internal || tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK ? FLASH_MOUNT
+                                                                                                              : NULL);
     tab5_wifi_set_store(store_root, store_internal);
     /* Language (0.9.9): before anything shows text, the Wi-Fi notes
      * included; English unless core5/lang/<code>.lang says otherwise. */

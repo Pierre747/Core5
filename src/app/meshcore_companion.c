@@ -42,6 +42,9 @@
 #define CMD_SET_AUTOADD_CONFIG 58
 #define CMD_GET_AUTOADD_CONFIG 59
 #define CMD_SET_PATH_HASH_MODE 61
+#define CMD_GET_ADVERT_PATH 42 /* 0.9.49 */
+#define CMD_SEND_BINARY_REQ 50
+#define CMD_SEND_ANON_REQ 57
 
 /* Replies and pushes (radio -> app). */
 #define RESP_OK 0
@@ -73,6 +76,13 @@
 #define PUSH_NEW_ADVERT 0x8A
 #define PUSH_TELEMETRY_RESPONSE 0x8B
 #define PUSH_CONTROL_DATA 0x8E
+#define PUSH_BINARY_RESPONSE 0x8C /* 0.9.49: [code, 0, tag (4), answer] */
+#define RESP_ADVERT_PATH 22       /* [code, received (4), path length, path] */
+#define REQ_TYPE_GET_STATUS 0x01
+#define REQ_TYPE_GET_NEIGHBOURS 0x06
+#define REQ_TYPE_GET_OWNER_INFO 0x07
+#define ANON_REQ_TYPE_OWNER 0x02
+#define ANON_REQ_TYPE_BASIC 0x03
 
 #define PUB_KEY 32U
 #define PATH_MAX_BYTES 64U
@@ -126,12 +136,20 @@ enum {
     KIND_RESET_PATH, /* CMD_RESET_PATH before a DM's last send (0.9.14), then KIND_MESSAGE */
     KIND_TRACE_READ, /* CMD_GET_CONTACT_BY_KEY: the route as the radio has it now, then KIND_TRACE */
     KIND_TRACE,      /* CMD_SEND_TRACE_PATH: RESP_SENT, then PUSH_CODE_TRACE_DATA */
-    KIND_NAME_READ   /* CMD_GET_CONTACT_BY_KEY: the name of a node shown without one (0.9.44) */
+    KIND_NAME_READ,  /* CMD_GET_CONTACT_BY_KEY: the record again after an advert (0.9.44, whole since 0.9.49) */
+    KIND_INQUIRY     /* 0.9.49: a step of the inquiry after DISCOVER */
 };
+
+/* 0.9.49: steps of an inquiry (c->inq.step), and where each one is. */
+enum { INQ_NONE, INQ_READ, INQ_PATH, INQ_OWNER, INQ_CLOCK, INQ_LOGIN, INQ_STATUS, INQ_INFO, INQ_NEIGHBOURS, INQ_END };
+enum { PH_DUE, PH_SENT, PH_WAIT };
 
 /* Stages of a request to a node (c->req.stage). */
 enum { REQ_NONE, REQ_LOGIN_SENT, REQ_LOGIN_WAIT, REQ_STATUS_DUE, REQ_STATUS_SENT, REQ_STATUS_WAIT };
 static void req_end(meshcore_companion_t *c, const meshcore_node_status_t *st, meshcore_status_failure_t why);
+static void inq_reset(meshcore_companion_t *c);
+static uint32_t random32(meshcore_companion_t *c);
+static void record_read(meshcore_companion_t *c, const uint8_t *f);
 
 enum { RX_IDLE, RX_LEN1, RX_LEN2, RX_BODY };
 
@@ -521,6 +539,7 @@ static void lose(meshcore_companion_t *c, const char *why)
     }
     if (c->req.stage != REQ_NONE)
         req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_RADIO);
+    inq_reset(c); /* 0.9.49: asked again at the next DISCOVER */
     memset(c->logged, 0, sizeof(c->logged)); /* the radio restarts: its sessions with it */
     for (size_t i = 0; i < MESHCORE_COMPANION_MAX_ACKS; ++i)
         if (c->acks[i].used) {
@@ -571,33 +590,41 @@ static void contact_route(const uint8_t *f, meshcore_node_t *node)
     memcpy(node->path, f + 1 + PUB_KEY + 3, (size_t)size * hops);
 }
 
-static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
+/* A contact record (RESP_CONTACT, PUSH_NEW_ADVERT) into node: everything
+ * it carries (0.9.49: also for a record read again). */
+static void parse_contact(meshcore_companion_t *c, const uint8_t *f, meshcore_node_t *node)
 {
-    if (n < CONTACT_FRAME)
-        return;
-    const uint8_t *key = f + 1;
     size_t i = 1 + PUB_KEY;
-    uint8_t type = f[i], flags = f[i + 1], path_len = f[i + 2];
+    uint8_t type = f[i], flags = f[i + 1];
     i += 3 + PATH_MAX_BYTES;
-    meshcore_node_t node;
-    memset(&node, 0, sizeof(node));
-    memcpy(node.key, key, MESHCORE_MODEL_KEY_PREFIX);
-    meshcore_companion_clean_text(f + i, 32, node.name, MESHCORE_MODEL_NAME_SIZE - 1U);
+    memset(node, 0, sizeof(*node));
+    memcpy(node->key, f + 1, MESHCORE_MODEL_KEY_PREFIX);
+    meshcore_companion_clean_text(f + i, 32, node->name, MESHCORE_MODEL_NAME_SIZE - 1U);
     i += 32;
     i += 4; /* last advert, the sender's own clock */
     int32_t lat = (int32_t)le32(f + i), lon = (int32_t)le32(f + i + 4);
     i += 8;
     uint32_t lastmod = le32(f + i);
-    contact_route(f, &node);
-    node.type = node_type(type);
-    node.favourite = (flags & 0x01U) != 0; /* MeshCore's favourite bit */
-    node.last_heard_ms = f[0] == PUSH_NEW_ADVERT ? c->now_ms : heard_ms(c, lastmod);
+    contact_route(f, node);
+    node->type = node_type(type);
+    node->favourite = (flags & 0x01U) != 0; /* MeshCore's favourite bit */
+    node->last_heard_ms = f[0] == PUSH_NEW_ADVERT ? c->now_ms : heard_ms(c, lastmod);
     if ((lat != 0 || lon != 0) && lat >= -90000000L && lat <= 90000000L && lon >= -180000000L &&
         lon <= 180000000L) {
-        node.has_location = true;
-        node.latitude_e6 = lat;
-        node.longitude_e6 = lon;
+        node->has_location = true;
+        node->latitude_e6 = lat;
+        node->longitude_e6 = lon;
     }
+}
+
+static void contact_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
+{
+    if (n < CONTACT_FRAME)
+        return;
+    const uint8_t *key = f + 1;
+    uint8_t path_len = f[1 + PUB_KEY + 2];
+    meshcore_node_t node;
+    parse_contact(c, f, &node);
     remember_key(c, key);
     /* First time heard (PUSH_CODE_NEW_ADVERT): known to nobody yet. The
      * radio sends it both when it adds the node itself and when its auto-add
@@ -757,11 +784,56 @@ static void control_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     if ((p[0] & 0xF0U) != DISCOVER_RESP || le32(p + 2) != c->discovery_tag)
         return;
     int snr_tenth = (int)(int8_t)f[1] * 10 / 4;
+    /* 0.9.49: the whole public key (asked so): the radio's record can be
+     * read, and the node asked on air after the discovery. */
+    bool whole = n >= 4U + 6U + PUB_KEY;
+    if (whole)
+        remember_key(c, p + 6);
     const meshcore_node_t *known = meshcore_model_find_node(c->model, p + 6);
-    bool nameless = known == NULL || known->name[0] == '\0';
+    bool nameless = known == NULL || known->name[0] == '\0' || !known->has_location;
     if (meshcore_model_discovery_reply(c->model, p + 6, NULL, node_type(p[0] & 0x0FU), snr_tenth, c->now_ms) &&
-        nameless)
-        want_name(c, p + 6); /* a contact of the radio shown without its name */
+        nameless && !whole)
+        want_name(c, p + 6); /* the inquiry reads the record of the others */
+}
+
+/* 0.9.49: a record read again (after an advert, or by an inquiry): all it
+ * carries goes to the model, not only the name: the position it
+ * advertised, its type, the route, the favourite mark. The node's signal
+ * and the time it was last heard stay as they are when newer. */
+static void record_read(meshcore_companion_t *c, const uint8_t *f)
+{
+    meshcore_node_t node;
+    parse_contact(c, f, &node);
+    remember_key(c, f + 1);
+    const meshcore_node_t *old = meshcore_model_find_node(c->model, node.key);
+    if (old != NULL) {
+        meshcore_node_t before = *old;
+        node.rssi_dbm = before.rssi_dbm;
+        node.snr_tenth_db = before.snr_tenth_db;
+        node.has_signal = before.has_signal;
+        node.battery_percent = before.battery_percent;
+        node.has_battery = before.has_battery;
+        if ((int32_t)(before.last_heard_ms - node.last_heard_ms) > 0)
+            node.last_heard_ms = before.last_heard_ms;
+        if (node.name[0] == '\0')
+            memcpy(node.name, before.name, sizeof(node.name)); /* nameless in the radio: keep ours */
+        if (node.type == MESHCORE_NODE_UNKNOWN)
+            node.type = before.type;
+        bool renamed = node.name[0] != '\0' && strcmp(node.name, before.name) != 0;
+        bool moved = node.has_location && (!before.has_location || node.latitude_e6 != before.latitude_e6 ||
+                                           node.longitude_e6 != before.longitude_e6);
+        if (meshcore_model_heard_node(c->model, &node)) {
+            if (renamed)
+                logf_(c, "MeshCore: node %02X%02X%02X now named \"%s\" (radio's contacts)", f[1], f[2], f[3],
+                      node.name);
+            if (moved)
+                logf_(c, "MeshCore: node %02X%02X%02X placed at %.5f, %.5f (its advert)", f[1], f[2], f[3],
+                      node.latitude_e6 / 1e6, node.longitude_e6 / 1e6);
+        }
+        return;
+    }
+    if (meshcore_model_heard_node(c->model, &node))
+        logf_(c, "MeshCore: node %02X%02X%02X \"%s\" read from the radio's contacts", f[1], f[2], f[3], node.name);
 }
 
 static void advert_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
@@ -1002,6 +1074,402 @@ static bool send_request(meshcore_companion_t *c)
         return false;
     c->req.stage = REQ_STATUS_SENT;
     return true;
+}
+
+
+/* ---- 0.9.49: inquiry after DISCOVER ----------------------------------------
+ * Each node found (whole key in its reply) is asked all it gives, one step
+ * at a time, each step only once the link is free and spaced on air:
+ *   READ       the radio's record: name, advertised position, route
+ *   PATH       the radio's advert cache: when its last advert came, how far
+ *   OWNER      anonymous, zero hop: its name and its owner's text
+ *   CLOCK      anonymous: its clock, bridge, forwarding off
+ *   LOGIN      guest login (empty password), needed for the rest
+ *   STATUS     battery, noise floor, packets, airtime, uptime... (repeaters)
+ *   INFO       firmware version
+ *   NEIGHBOURS the nodes it hears best, with their SNR (repeaters)
+ * An anonymous request to a node the radio does not keep makes it a
+ * contact there until the radio restarts (not saved): its next advert then
+ * gives its position here too. Nothing is ever changed on the node. */
+static const char *const inq_step_text[] = {"", "record", "advert path", "owner", "clock", "guest login",
+                                            "status", "firmware", "neighbours", ""};
+
+static meshcore_node_details_t *inq_details(meshcore_companion_t *c)
+{
+    meshcore_node_details_t *e = meshcore_model_details_edit(c->model, c->inq.key, true);
+    if (e != NULL) {
+        memcpy(e->full_key, c->inq.key, PUB_KEY);
+        e->has_full_key = true;
+        const meshcore_node_t *n = meshcore_model_find_node(c->model, c->inq.key);
+        if (n != NULL && n->type != MESHCORE_NODE_UNKNOWN)
+            e->type = n->type;
+        uint32_t now = meshcore_model_wall_epoch(c->model, c->now_ms);
+        if (now != 0)
+            e->learned_epoch = now;
+    }
+    return e;
+}
+
+static void inq_learned(meshcore_companion_t *c)
+{
+    c->inq.any = true;
+    meshcore_model_details_changed(c->model, c->inq.key);
+}
+
+static bool inq_recent(const meshcore_companion_t *c, const uint8_t *key)
+{
+    for (size_t i = 0; i < MESHCORE_COMPANION_MAX_INQUIRIES; ++i)
+        if (c->inq.recent[i].at_ms != 0 && memcmp(c->inq.recent[i].prefix, key, MESHCORE_MODEL_KEY_PREFIX) == 0 &&
+            !due(c->now_ms, c->inq.recent[i].at_ms + MESHCORE_COMPANION_INQUIRY_AGAIN_MS))
+            return true;
+    return false;
+}
+
+/* The discovery is over: every node found with its whole key, in order. */
+static void inq_queue_discovered(meshcore_companion_t *c)
+{
+    for (size_t i = 0; i < meshcore_model_discovered_count(c->model); ++i) {
+        const meshcore_discovered_t *d = meshcore_model_discovered(c->model, i);
+        const uint8_t *key = d != NULL ? full_key(c, d->key) : NULL;
+        if (key == NULL || inq_recent(c, key) || c->inq.count >= MESHCORE_COMPANION_MAX_INQUIRIES)
+            continue;
+        bool queued = memcmp(c->inq.key, key, PUB_KEY) == 0 && c->inq.step != INQ_NONE;
+        for (size_t k = 0; k < c->inq.count && !queued; ++k)
+            queued = memcmp(c->inq.queue[k], key, PUB_KEY) == 0;
+        if (queued)
+            continue;
+        memcpy(c->inq.queue[c->inq.count++], key, PUB_KEY);
+        ++c->inq.total;
+    }
+    if (c->inq.total != 0) {
+        logf_(c, "MeshCore: inquiry: %u node(s) found to ask", (unsigned)c->inq.total);
+        meshcore_model_set_inquiry(c->model, c->inq.done, c->inq.total);
+    }
+}
+
+static void inq_reset(meshcore_companion_t *c)
+{
+    c->inq.count = c->inq.total = c->inq.done = 0;
+    c->inq.step = INQ_NONE;
+    c->inq.phase = PH_DUE;
+    meshcore_model_set_inquiry(c->model, 0, 0);
+}
+
+static bool inq_logged(const meshcore_companion_t *c) { return is_logged(c, c->inq.key); }
+
+static bool inq_repeater(const meshcore_companion_t *c)
+{
+    const meshcore_node_t *n = meshcore_model_find_node(c->model, c->inq.key);
+    return n == NULL || n->type == MESHCORE_NODE_REPEATER || n->type == MESHCORE_NODE_UNKNOWN;
+}
+
+/* To the next step that applies; after the last, the next node. */
+static void inq_advance(meshcore_companion_t *c, uint8_t to, bool on_air)
+{
+    c->inq.step = to;
+    c->inq.phase = PH_DUE;
+    if (on_air)
+        c->inq.next_ms = c->now_ms + MESHCORE_COMPANION_INQUIRY_GAP_MS;
+    if (c->inq.step == INQ_LOGIN && inq_logged(c))
+        c->inq.step = INQ_STATUS; /* a session already open */
+    if (c->inq.step == INQ_STATUS && !inq_repeater(c))
+        c->inq.step = INQ_INFO;
+    if (c->inq.step == INQ_NEIGHBOURS && !inq_repeater(c))
+        c->inq.step = INQ_END;
+    if (c->inq.step < INQ_END)
+        return;
+    const meshcore_node_details_t *e = meshcore_model_details(c->model, c->inq.key);
+    logf_(c, "MeshCore: inquiry %02X%02X%02X done (%u/%u): %s%s, guest %s, %u neighbour(s) listed", c->inq.key[0],
+          c->inq.key[1], c->inq.key[2], (unsigned)(c->inq.done + 1U), (unsigned)c->inq.total,
+          c->inq.kept ? "in the radio's contacts" : "not in the radio's contacts",
+          e != NULL && e->has_location ? ", position known" : ", no position advertised yet",
+          e == NULL || e->guest == MESHCORE_GUEST_UNTRIED ? "not tried"
+          : e->guest == MESHCORE_GUEST_ACCEPTED         ? "accepted"
+                                                        : "refused",
+          e != NULL ? (unsigned)e->neighbour_count : 0U);
+    meshcore_node_details_t *w = meshcore_model_details_edit(c->model, c->inq.key, false);
+    if (w != NULL) {
+        uint32_t now = meshcore_model_wall_epoch(c->model, c->now_ms);
+        w->inquired_epoch = now != 0 ? now : 1U;
+        w->kept = c->inq.kept;
+    }
+    memcpy(c->inq.recent[c->inq.recent_next].prefix, c->inq.key, MESHCORE_MODEL_KEY_PREFIX);
+    c->inq.recent[c->inq.recent_next].at_ms = c->now_ms != 0 ? c->now_ms : 1U;
+    c->inq.recent_next = (c->inq.recent_next + 1U) % MESHCORE_COMPANION_MAX_INQUIRIES;
+    ++c->inq.done;
+    c->inq.step = INQ_NONE;
+    meshcore_model_details_changed(c->model, c->inq.key);
+    if (c->inq.count == 0) {
+        logf_(c, "MeshCore: inquiry over: %u node(s) asked", (unsigned)c->inq.total);
+        c->inq.total = c->inq.done = 0;
+        meshcore_model_set_inquiry(c->model, 0, 0);
+    } else {
+        meshcore_model_set_inquiry(c->model, c->inq.done, c->inq.total);
+    }
+}
+
+/* take_action: the next step of the inquiry, when it may go. */
+static bool inq_take(meshcore_companion_t *c)
+{
+    if (c->req.stage != REQ_NONE || c->trace_waiting || c->discovery_running)
+        return false;
+    if (c->inq.step == INQ_NONE) {
+        if (c->inq.count == 0)
+            return false;
+        memcpy(c->inq.key, c->inq.queue[0], PUB_KEY);
+        memmove(c->inq.queue[0], c->inq.queue[1], (c->inq.count - 1U) * PUB_KEY);
+        --c->inq.count;
+        c->inq.kept = c->inq.any = false;
+        c->inq.step = INQ_READ;
+        c->inq.phase = PH_DUE;
+        (void)inq_details(c); /* its whole key kept from now on */
+    }
+    if (c->inq.phase != PH_DUE || !due(c->now_ms, c->inq.next_ms))
+        return false;
+    uint8_t f[1U + PUB_KEY + 12U];
+    size_t n = 1U + PUB_KEY;
+    memcpy(f + 1, c->inq.key, PUB_KEY);
+    switch (c->inq.step) {
+    case INQ_READ: f[0] = CMD_GET_CONTACT_BY_KEY; break;
+    case INQ_PATH:
+        f[0] = CMD_GET_ADVERT_PATH;
+        f[1] = 0; /* reserved */
+        memcpy(f + 2, c->inq.key, PUB_KEY);
+        n = 2U + PUB_KEY;
+        break;
+    case INQ_OWNER:
+    case INQ_CLOCK:
+        f[0] = CMD_SEND_ANON_REQ;
+        f[n++] = c->inq.step == INQ_OWNER ? ANON_REQ_TYPE_OWNER : ANON_REQ_TYPE_BASIC;
+        f[n++] = 0; /* reply path: none, zero hop */
+        break;
+    case INQ_LOGIN: f[0] = CMD_SEND_LOGIN; break; /* empty password: guest */
+    case INQ_STATUS: f[0] = CMD_SEND_STATUS_REQ; break;
+    case INQ_INFO:
+        f[0] = CMD_SEND_BINARY_REQ;
+        f[n++] = REQ_TYPE_GET_OWNER_INFO;
+        break;
+    default: /* INQ_NEIGHBOURS: version 0, as many as fit, from 0, strongest first, 6-byte prefixes */
+        f[0] = CMD_SEND_BINARY_REQ;
+        f[n++] = REQ_TYPE_GET_NEIGHBOURS;
+        f[n++] = 0;
+        f[n++] = (uint8_t)MESHCORE_MODEL_MAX_NEIGHBOURS;
+        f[n++] = 0;
+        f[n++] = 0;
+        f[n++] = 2;
+        f[n++] = (uint8_t)MESHCORE_MODEL_KEY_PREFIX;
+        put32(f + n, random32(c));
+        n += 4;
+        break;
+    }
+    if (!send(c, f, n, KIND_INQUIRY)) {
+        inq_advance(c, INQ_END, false);
+        return true;
+    }
+    c->inq.phase = PH_SENT;
+    return true;
+}
+
+/* The radio's reply to a step (its record, its cache, or RESP_SENT). */
+static void inq_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
+{
+    uint8_t code = f[0], step = c->inq.step;
+    if (step == INQ_READ) {
+        c->inq.kept = code == RESP_CONTACT && n >= CONTACT_FRAME;
+        if (c->inq.kept) {
+            record_read(c, f);
+            inq_learned(c);
+        }
+        inq_advance(c, INQ_PATH, false);
+        return;
+    }
+    if (step == INQ_PATH) {
+        if (code == RESP_ADVERT_PATH && n >= 6) {
+            meshcore_node_details_t *e = inq_details(c);
+            if (e != NULL) {
+                e->has_advert_path = true;
+                e->advert_epoch = le32(f + 1);
+                e->advert_path_len = f[5];
+                inq_learned(c);
+            }
+        }
+        inq_advance(c, INQ_OWNER, false);
+        return;
+    }
+    if (code != RESP_SENT || n < 10) { /* refused by the radio: this step is skipped */
+        logf_(c, "MeshCore: inquiry %02X%02X%02X: %s refused by the radio (code %u)", c->inq.key[0], c->inq.key[1],
+              c->inq.key[2], inq_step_text[step], (unsigned)code);
+        inq_advance(c, step == INQ_LOGIN ? INQ_END : (uint8_t)(step + 1U), false);
+        return;
+    }
+    uint32_t wait = le32(f + 6);
+    if (wait < MESHCORE_COMPANION_REQ_MIN_MS)
+        wait = MESHCORE_COMPANION_REQ_MIN_MS;
+    if (wait > MESHCORE_COMPANION_REQ_MAX_MS)
+        wait = MESHCORE_COMPANION_REQ_MAX_MS;
+    c->inq.tag = le32(f + 2);
+    c->inq.deadline_ms = c->now_ms + wait + MESHCORE_COMPANION_ACK_MARGIN_MS;
+    c->inq.phase = PH_WAIT;
+}
+
+/* Line `line` (from 0) of a node's text answer ("a\nb\nc"), cleaned; with
+ * all, that line and every one after it, joined by " / ". */
+static void answer_line(const uint8_t *d, size_t len, unsigned int line, bool all, char *out, size_t size)
+{
+    size_t i = 0, o = 0;
+    for (unsigned int k = 0; k < line && i < len; ++i)
+        if (d[i] == '\n')
+            ++k;
+    out[0] = '\0';
+    while (i < len && d[i] != 0) {
+        size_t end = i;
+        while (end < len && d[end] != '\n' && d[end] != 0)
+            ++end;
+        char part[MESHCORE_COMPANION_FRAME_MAX + 1];
+        meshcore_companion_clean_text(d + i, end - i, part, sizeof(part) - 1U);
+        size_t p = strlen(part);
+        if (p != 0) {
+            if (o != 0 && o + 3U < size) {
+                memcpy(out + o, " / ", 3);
+                o += 3;
+            }
+            if (o + p >= size)
+                p = size - 1U - o; /* cut: whole characters are not guaranteed past here, the end is dropped */
+            while (p > 0 && ((unsigned char)part[p] & 0xC0U) == 0x80U)
+                --p; /* never in the middle of a character */
+            memcpy(out + o, part, p);
+            o += p;
+            out[o] = '\0';
+        }
+        if (!all || end >= len || d[end] == 0)
+            break;
+        i = end + 1U;
+    }
+}
+
+/* Pushes of the node asked; false: not for the inquiry. */
+static bool inq_push(meshcore_companion_t *c, uint8_t code, const uint8_t *f, size_t n)
+{
+    if (c->inq.step == INQ_NONE || c->inq.phase != PH_WAIT)
+        return false;
+    uint8_t step = c->inq.step;
+    if (code == PUSH_BINARY_RESPONSE) {
+        if (n < 6 || le32(f + 2) != c->inq.tag ||
+            (step != INQ_OWNER && step != INQ_CLOCK && step != INQ_INFO && step != INQ_NEIGHBOURS))
+            return false;
+        const uint8_t *d = f + 6;
+        size_t len = n - 6;
+        meshcore_node_details_t *e = inq_details(c);
+        char text[MESHCORE_MODEL_NAME_SIZE];
+        if (e != NULL && (step == INQ_OWNER || step == INQ_CLOCK) && len >= 4) {
+            uint32_t now = epoch_now(c), clock = le32(d);
+            if (now != 0 && clock > 1600000000U) {
+                e->has_clock = true;
+                e->clock_offset_s = (int32_t)(clock - now);
+            }
+            if (step == INQ_CLOCK && len >= 5)
+                e->features = d[4];
+            if (step == INQ_OWNER) { /* "name\nowner" (the owner's text may hold more lines) */
+                answer_line(d + 4, len - 4, 0, false, text, sizeof(text));
+                if (text[0] != '\0' && meshcore_model_name_valid(text))
+                    memcpy(e->name, text, strlen(text) + 1U);
+                answer_line(d + 4, len - 4, 1, true, e->owner, sizeof(e->owner));
+                logf_(c, "MeshCore: inquiry %02X%02X%02X: owner answers \"%s\"%s%s", c->inq.key[0], c->inq.key[1],
+                      c->inq.key[2], e->name, e->owner[0] != '\0' ? ", " : "", e->owner);
+            }
+        } else if (e != NULL && step == INQ_INFO) { /* "firmware\nname\nowner" */
+            answer_line(d, len, 0, false, e->firmware, sizeof(e->firmware));
+            if (e->owner[0] == '\0') /* an owner answer lost: its text again */
+                answer_line(d, len, 2, true, e->owner, sizeof(e->owner));
+            logf_(c, "MeshCore: inquiry %02X%02X%02X: firmware %s", c->inq.key[0], c->inq.key[1], c->inq.key[2],
+                  e->firmware);
+        } else if (e != NULL && step == INQ_NEIGHBOURS && len >= 4) {
+            e->has_neighbours = true;
+            e->neighbour_total = le16(d);
+            size_t count = le16(d + 2), i = 4, k = 0;
+            const size_t entry = MESHCORE_MODEL_KEY_PREFIX + 5U;
+            for (; k < count && k < MESHCORE_MODEL_MAX_NEIGHBOURS && i + entry <= len; ++k, i += entry) {
+                memcpy(e->neighbours[k].prefix, d + i, MESHCORE_MODEL_KEY_PREFIX);
+                e->neighbours[k].heard_s_ago = le32(d + i + MESHCORE_MODEL_KEY_PREFIX);
+                e->neighbours[k].snr_quarter_db = (int8_t)d[i + MESHCORE_MODEL_KEY_PREFIX + 4U];
+            }
+            e->neighbour_count = (uint8_t)k;
+            logf_(c, "MeshCore: inquiry %02X%02X%02X: hears %u node(s), %u listed", c->inq.key[0], c->inq.key[1],
+                  c->inq.key[2], (unsigned)e->neighbour_total, (unsigned)k);
+        }
+        if (e != NULL)
+            inq_learned(c);
+        inq_advance(c, (uint8_t)(step + 1U), true);
+        return true;
+    }
+    if (n < 8 || memcmp(f + 2, c->inq.key, MESHCORE_MODEL_KEY_PREFIX) != 0)
+        return false;
+    if ((code == PUSH_LOGIN_SUCCESS || code == PUSH_LOGIN_FAIL) && step == INQ_LOGIN) {
+        meshcore_node_details_t *e = inq_details(c);
+        bool in = code == PUSH_LOGIN_SUCCESS;
+        if (e != NULL) {
+            e->guest = in ? MESHCORE_GUEST_ACCEPTED : MESHCORE_GUEST_REFUSED;
+            inq_learned(c);
+        }
+        if (in)
+            set_logged(c, c->inq.key, true);
+        logf_(c, "MeshCore: inquiry %02X%02X%02X: guest login %s", c->inq.key[0], c->inq.key[1], c->inq.key[2],
+              in ? "accepted" : "refused");
+        inq_advance(c, in ? INQ_STATUS : INQ_END, true);
+        return true;
+    }
+    if (code == PUSH_STATUS_RESPONSE && step == INQ_STATUS) {
+        const uint8_t *d = f + 8;
+        size_t len = n - 8;
+        meshcore_node_details_t *e = inq_details(c);
+        if (e != NULL && len >= 24) { /* RepeaterStats, packed, in its declaration order */
+            meshcore_repeater_stats_t *s = &e->stats;
+            memset(s, 0, sizeof(*s));
+            s->battery_mv = le16(d);
+            s->tx_queue = le16(d + 2);
+            s->noise_floor_dbm = (int16_t)le16(d + 4);
+            s->last_rssi_dbm = (int16_t)le16(d + 6);
+            s->received = le32(d + 8);
+            s->sent = le32(d + 12);
+            s->airtime_s = le32(d + 16);
+            s->uptime_s = le32(d + 20);
+            if (len >= 56) {
+                s->has_extended = true;
+                s->sent_flood = le32(d + 24);
+                s->sent_direct = le32(d + 28);
+                s->received_flood = le32(d + 32);
+                s->received_direct = le32(d + 36);
+                s->errors = le16(d + 40);
+                s->last_snr_quarter_db = (int16_t)le16(d + 42);
+                s->direct_dups = le16(d + 44);
+                s->flood_dups = le16(d + 46);
+                s->rx_airtime_s = le32(d + 48);
+                s->receive_errors = le32(d + 52);
+            }
+            e->has_stats = true;
+            e->stats_epoch = meshcore_model_wall_epoch(c->model, c->now_ms);
+            logf_(c, "MeshCore: inquiry %02X%02X%02X: status %u mV, up %u h, noise %d dBm", c->inq.key[0],
+                  c->inq.key[1], c->inq.key[2], (unsigned)s->battery_mv, (unsigned)(s->uptime_s / 3600U),
+                  (int)s->noise_floor_dbm);
+            inq_learned(c);
+        }
+        inq_advance(c, INQ_INFO, true);
+        return true;
+    }
+    return false;
+}
+
+/* tick: a node that does not answer a step in time. */
+static void inq_tick(meshcore_companion_t *c)
+{
+    if (c->inq.step == INQ_NONE || c->inq.phase != PH_WAIT || !due(c->now_ms, c->inq.deadline_ms))
+        return;
+    uint8_t step = c->inq.step;
+    logf_(c, "MeshCore: inquiry %02X%02X%02X: no answer to the %s", c->inq.key[0], c->inq.key[1], c->inq.key[2],
+          inq_step_text[step]);
+    if (step == INQ_LOGIN) /* no session: nothing more to ask */
+        set_logged(c, c->inq.key, false);
+    inq_advance(c, step == INQ_LOGIN ? INQ_END : (uint8_t)(step + 1U), true);
 }
 
 /* RESP_SENT of a login or a request: the node's answer comes later. */
@@ -1253,14 +1721,12 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
             meshcore_model_message_result(m, c->message_id, MESHCORE_MESSAGE_FAILED, c->now_ms);
         break;
     case KIND_NAME_READ:
-        if (code == RESP_CONTACT && n >= CONTACT_FRAME) {
-            char name[MESHCORE_MODEL_NAME_SIZE];
-            meshcore_companion_clean_text(f + 1 + PUB_KEY + 3 + PATH_MAX_BYTES, 32, name,
-                                          MESHCORE_MODEL_NAME_SIZE - 1U);
-            if (name[0] != '\0' && meshcore_model_set_node_name(m, f + 1, name))
-                logf_(c, "MeshCore: node %02X%02X%02X now named \"%s\" (radio's contacts)", f[1], f[2], f[3], name);
-        }
-        break; /* unchanged, not kept by the radio, or nameless there: the next advert asks again */
+        if (code == RESP_CONTACT && n >= CONTACT_FRAME)
+            record_read(c, f);
+        break; /* not kept by the radio: the next advert asks again */
+    case KIND_INQUIRY:
+        inq_reply(c, f, n);
+        break;
     case KIND_TRACE_READ:
         if (code == RESP_CONTACT && n >= CONTACT_FRAME) { /* the fresh route into the model */
             meshcore_node_t route;
@@ -1363,11 +1829,16 @@ static void frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         return;
     case PUSH_LOGIN_SUCCESS:
     case PUSH_LOGIN_FAIL:
-        login_push(c, f, n, code == PUSH_LOGIN_SUCCESS);
+        if (!inq_push(c, code, f, n)) /* 0.9.49 */
+            login_push(c, f, n, code == PUSH_LOGIN_SUCCESS);
         return;
     case PUSH_STATUS_RESPONSE:
     case PUSH_TELEMETRY_RESPONSE:
-        answer_push(c, f, n, code == PUSH_TELEMETRY_RESPONSE);
+        if (!inq_push(c, code, f, n))
+            answer_push(c, f, n, code == PUSH_TELEMETRY_RESPONSE);
+        return;
+    case PUSH_BINARY_RESPONSE:
+        (void)inq_push(c, code, f, n);
         return;
     default:
         if (code >= 0x80)
@@ -1727,11 +2198,12 @@ static void take_action(meshcore_companion_t *c)
         return;
     }
     if (!c->discovery_running && meshcore_model_take_discovery(m, c->now_ms)) {
-        /* Zero-hop control request, prefix-only replies, repeaters and
-         * sensors (the only firmwares that answer). */
+        /* Zero-hop control request, repeaters and sensors (the only
+         * firmwares that answer); 0.9.49: whole keys in the replies (the
+         * low bit asked for 8-byte prefixes). */
         uint8_t f[7];
         f[0] = CMD_SEND_CONTROL_DATA;
-        f[1] = DISCOVER_REQ | 1U;
+        f[1] = DISCOVER_REQ;
         f[2] = (uint8_t)((1U << MESHCORE_NODE_REPEATER) | (1U << MESHCORE_NODE_SENSOR));
         c->discovery_tag = random32(c);
         put32(f + 3, c->discovery_tag);
@@ -1888,7 +2360,7 @@ static void take_action(meshcore_companion_t *c)
             req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_ANSWER);
         return;
     }
-    if (c->req.stage == REQ_NONE) { /* one request to a node at a time */
+    if (c->req.stage == REQ_NONE && c->inq.phase != PH_WAIT) { /* one request to a node at a time */
         uint8_t prefix[MESHCORE_MODEL_KEY_PREFIX];
         meshcore_node_type_t type = MESHCORE_NODE_UNKNOWN;
         if (meshcore_model_take_status(m, prefix, &type)) {
@@ -1935,6 +2407,8 @@ static void take_action(meshcore_companion_t *c)
             return;
         break;
     }
+    if (inq_take(c)) /* 0.9.49: after the user's actions */
+        return;
     if (due(c->now_ms, c->battery_ms)) { /* 0.9.40: the companion's battery */
         c->battery_ms = c->now_ms + MESHCORE_COMPANION_BATTERY_MS;
         if (send_simple(c, CMD_GET_BATT_AND_STORAGE, KIND_BATTERY))
@@ -1984,6 +2458,9 @@ void meshcore_companion_tick(meshcore_companion_t *c, uint32_t now_ms)
         return;
     c->now_ms = now_ms;
     meshcore_model_set_time(c->model, now_ms);
+    uint32_t wall = epoch_now(c);
+    if (wall != 0) /* 0.9.49: the dates of what is learned of the nodes */
+        meshcore_model_set_wall_clock(c->model, wall, now_ms);
     if (c->state == MESHCORE_COMPANION_IDLE)
         return;
     if (c->state == MESHCORE_COMPANION_WAITING) {
@@ -2017,7 +2494,9 @@ void meshcore_companion_tick(meshcore_companion_t *c, uint32_t now_ms)
     if (c->discovery_running && due(now_ms, c->discovery_end_ms)) {
         c->discovery_running = false;
         meshcore_model_end_discovery(c->model, true, now_ms);
+        inq_queue_discovered(c); /* 0.9.49: then each node found is asked all it gives */
     }
+    inq_tick(c);
     if (c->trace_waiting && due(now_ms, c->trace_deadline_ms)) { /* not back in time */
         c->trace_waiting = false;
         logf_(c, "MeshCore: trace-route not back in time");

@@ -111,6 +111,12 @@ void meshcore_contacts_discovery_text(const meshcore_model_t *m, char out[MESHCO
     case MESHCORE_ACTION_IDLE:
         break;
     }
+    size_t done = 0, total = 0;
+    if (meshcore_model_inquiry(m, &done, &total)) { /* 0.9.49 */
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("%u node%s in direct range • asking them: %u/%u"), (unsigned int)n,
+                 n > 1 ? "s" : "", (unsigned int)(done + 1U > total ? total : done + 1U), (unsigned int)total);
+        return;
+    }
     if (!meshcore_model_discovery_done(m, &started))
         snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Discover: looks for nodes in direct range"));
     else if (age_of(m, started, age))

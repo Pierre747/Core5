@@ -623,6 +623,37 @@ The **advertised** name updates by itself: a node DISCOVER found without a
 name ("Repeater 86FE2E") takes its name at its next advert, and a node renamed
 by its owner is renamed in CORE5 too.
 
+### Everything DISCOVER learns of the repeaters
+
+After each DISCOVER, CORE5 asks the nodes that answered, one by one (the line
+under the buttons says "asking them: 2/3"). For each:
+
+| Step | What it gives | On air? |
+| --- | --- | --- |
+| Your radio's record | name, **advertised position**, route, favourite | no |
+| Your radio's advert cache | when its last advert came, how many hops | no |
+| Anonymous "owner" request | its name, its owner's text | yes, direct range |
+| Anonymous "clock" request | its time (ahead, behind), forwarding off | yes |
+| Guest login (empty password) | opens the rest | yes |
+| Status | battery, uptime, noise, packets, airtime, last SNR | yes |
+| Firmware | its version | yes |
+| Neighbours | the nodes it hears best, with their SNR | yes |
+
+Everything shows in its sheet (touch it in Contacts), under the buttons. When
+a repeater has a guest password, the sheet says so and stops there. Packets
+are spaced, a node asked less than 2 minutes ago is not asked again, and
+nothing is ever changed on the repeater.
+
+**The position only comes from the repeater's own advert**: if its owner set
+no latitude and longitude, no exchange can give it. But CORE5 now takes it
+from **every** advert (before, only the name was), and keeps it: a repeater
+seen before stays in place on the map and in a message's path, even before
+its next advert.
+
+This lives in the **Tab5's memory** (`core5/config/nodes.txt`), with or
+without a microSD, 64 repeaters, rooms and sensors at most (the oldest leave
+first). People's positions are not kept. The emergency wipe erases it.
+
 ## Map
 
 ![The map, with a message's path](docs/images/en/map-path.webp)
@@ -768,6 +799,7 @@ when it starts without a card. Updates over Wi-Fi never erase it.
 | Message history (encrypted), nodes already seen | ✅ Tab5 memory (3.9 MB shared) | ✅ |
 | Wi-Fi passwords, map API keys | ✅ Tab5 memory | ✅ |
 | Names given to nodes, quick replies | ✅ Tab5 memory | ✅ |
+| What DISCOVER learns of repeaters (positions, owners…) | ✅ Tab5 memory | ✅ Tab5 memory too |
 | Battery curve | ✅ Tab5 memory | ✅ |
 | Backups and restore | ⚠️ in the same Tab5: guards against a mistake, not a lost Tab5 | ✅ can be copied to a computer |
 | Updates over Wi-Fi | ✅ | ✅ |

@@ -281,6 +281,18 @@ bool meshcore_device_apply_text_size(void)
 
 const char *meshcore_device_storage(void) { return dev.root; }
 
+static char internal_root[64]; /* 0.9.49 */
+
+void meshcore_device_set_internal_storage(const char *root)
+{
+    snprintf(internal_root, sizeof(internal_root), "%s", root != NULL ? root : "");
+}
+
+const char *meshcore_device_internal_storage(void)
+{
+    return internal_root[0] != '\0' ? internal_root : dev.root;
+}
+
 static bool storage_internal;
 static unsigned int card_generation;
 

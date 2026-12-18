@@ -91,6 +91,10 @@ static void test_texts(void)
     CHECK(strcmp(out, "Discover : cherche les nœuds à portée directe") == 0);
     meshcore_contacts_advert_text(&model, out);
     CHECK(strcmp(out, "Advertise : annonce ce nœud (appui long : flood)") == 0);
+    meshcore_model_set_inquiry(&model, 1, 3); /* 0.9.49: the nodes found being asked */
+    meshcore_contacts_discovery_text(&model, out);
+    CHECK(strcmp(out, "0 nœud à portée directe • interrogation : 2/3") == 0);
+    meshcore_model_set_inquiry(&model, 0, 0);
     CHECK(meshcore_model_set_time(&model, 600000));
     CHECK(meshcore_model_request_discovery(&model) && meshcore_model_take_discovery(&model, 600000));
     uint8_t a[MESHCORE_MODEL_KEY_PREFIX] = {1};
@@ -339,6 +343,38 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.waiting && ns.answered);
     CHECK(strncmp(ns.answer, "Batterie 4,08 V • en service depuis 3 j ", strlen("Batterie 4,08 V • en service depuis 3 j ")) == 0);
     CHECK(strstr(ns.answer, "\nPaquets reçus ") != NULL && strstr(ns.answer, " • bruit -118 dBm") != NULL);
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
+    /* 0.9.49: what its inquiry taught, under the facts. */
+    CHECK(ns.details[0] == '\0');
+    {
+        meshcore_node_details_t *e = meshcore_model_details_edit(&model, ns.key, true);
+        CHECK(e != NULL);
+        snprintf(e->owner, sizeof(e->owner), "Pierre F4XYZ / Marmande");
+        snprintf(e->firmware, sizeof(e->firmware), "v1.11.0");
+        e->has_clock = true;
+        e->clock_offset_s = 125;
+        e->guest = MESHCORE_GUEST_ACCEPTED;
+        e->has_stats = true;
+        e->stats.battery_mv = 4120;
+        e->stats.uptime_s = 90000;
+        e->stats.has_extended = true;
+        e->stats.last_snr_quarter_db = -10;
+        e->stats.last_rssi_dbm = -95;
+        e->has_neighbours = true;
+        e->neighbour_total = 4;
+        e->neighbour_count = 1;
+        memcpy(e->neighbours[0].prefix, ns.key, 6);
+        e->neighbours[0].snr_quarter_db = 40;
+        e->neighbours[0].heard_s_ago = 120;
+        meshcore_model_details_changed(&model, ns.key);
+    }
+    run(50);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns));
+    CHECK(strstr(ns.details, "Propriétaire : Pierre F4XYZ / Marmande\nFirmware v1.11.0\n") == ns.details);
+    CHECK(strstr(ns.details, "Son horloge avance de 2 min") && strstr(ns.details, "Connexion invité : acceptée"));
+    CHECK(strstr(ns.details, "Batterie 4,12 V • en service depuis 1 j 1 h") && strstr(ns.details, "SNR −2,5 dB"));
+    CHECK(strstr(ns.details, "Entend 4 nœud(s), les plus forts :\n• Relais Crête : SNR 10,0 dB, il y a 2 min"));
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
     /* Favourite (0.8.0): marked, then shown in the list and spared by the

@@ -36,7 +36,10 @@
 #define MESHCORE_COMPANION_DISCOVERY_MS 8000U /* repeaters answer after a random delay */
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
 #define MESHCORE_COMPANION_MAX_KEYS 512U    /* full keys kept for removals (0.9.14: a contact each) */
-#define MESHCORE_COMPANION_MAX_NAME_READS 8U /* nameless nodes whose record is read again (0.9.44) */
+#define MESHCORE_COMPANION_MAX_NAME_READS 8U /* records read again after an advert (0.9.44; whole since 0.9.49) */
+#define MESHCORE_COMPANION_MAX_INQUIRIES 16U   /* 0.9.49: nodes found by DISCOVER, asked one by one */
+#define MESHCORE_COMPANION_INQUIRY_GAP_MS 1500U /* between two packets of an inquiry on air */
+#define MESHCORE_COMPANION_INQUIRY_AGAIN_MS 120000U /* a node asked this recently is not asked again */
 #define MESHCORE_COMPANION_MAX_ACKS 8U
 #define MESHCORE_COMPANION_MAX_LOGINS 8U         /* nodes logged in this session */
 #define MESHCORE_COMPANION_REQ_MIN_MS 4000U      /* wait at least, whatever the radio estimates */
@@ -182,6 +185,23 @@ typedef struct {
     } req;
     uint8_t logged[MESHCORE_COMPANION_MAX_LOGINS][MESHCORE_MODEL_KEY_PREFIX]; /* guest sessions open */
     size_t logged_next;
+    /* 0.9.49: after a DISCOVER, each node found is asked everything it
+     * gives: the radio's record and advert cache, then on air (zero hop)
+     * its owner and clock (anonymous), a guest login, its status, firmware
+     * and neighbours. One step at a time, spaced on air. */
+    struct {
+        uint8_t queue[MESHCORE_COMPANION_MAX_INQUIRIES][MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+        size_t count, total, done;
+        uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE]; /* the node being asked */
+        uint8_t step, phase;                         /* INQ_* and PH_* in meshcore_companion.c */
+        uint32_t tag, deadline_ms, next_ms;
+        bool kept, any;                              /* in the radio's contacts; anything learned */
+        struct {
+            uint8_t prefix[MESHCORE_MODEL_KEY_PREFIX];
+            uint32_t at_ms;
+        } recent[MESHCORE_COMPANION_MAX_INQUIRIES];  /* asked lately: not again so soon */
+        size_t recent_next;
+    } inq;
 } meshcore_companion_t;
 
 /* model must outlive the companion; write sends bytes to the radio. */

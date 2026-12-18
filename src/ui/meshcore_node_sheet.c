@@ -1,4 +1,5 @@
 #include "meshcore_node_sheet.h"
+#include "app/meshcore_attr.h"
 #include "meshcore_map.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_geo.h"
@@ -12,7 +13,7 @@
 #include <string.h>
 
 typedef struct {
-    lv_obj_t *scrim, *card, *title, *facts, *answer, *status, *request, *request_label, *close;
+    lv_obj_t *scrim, *card, *title, *facts, *details, *answer, *status, *request, *request_label, *close;
     lv_obj_t *favourite, *favourite_label; /* MeshCore favourite mark (0.8.0) */
     lv_obj_t *trace, *trace_label, *route; /* TRACE-ROUTE and its answer (0.9.14) */
     lv_obj_t *on_map; /* 0.9.41: its route on the map */
@@ -77,6 +78,106 @@ static void append(char *out, size_t size, size_t *used, const char *format, ...
     va_end(args);
     if (n > 0)
         *used = (size_t)n >= size - *used ? size - 1U : *used + (size_t)n;
+}
+
+/* "il y a 5 min" from seconds (ages beyond the ms clock clamped). */
+static void ago(uint32_t seconds, char *out, size_t size)
+{
+    char age[MESHCORE_HOME_TEXT_SIZE];
+    meshcore_home_format_age(seconds > 40U * 86400U ? 40U * 86400U * 1000U : seconds * 1000U, age);
+    snprintf(out, size, "%s", age);
+}
+
+/* Signed tenths of dB from quarters: −12 → "−3,0". */
+static void quarters(int v, char *out, size_t size) { tenths(v * 10 / 4, out, size); }
+
+void meshcore_node_details_text(const meshcore_model_t *m, const meshcore_node_details_t *e, uint32_t now,
+                                char *out, size_t size)
+{
+    if (out == NULL || size == 0)
+        return;
+    out[0] = '\0';
+    if (e == NULL)
+        return;
+    size_t used = 0;
+    char a[MESHCORE_HOME_TEXT_SIZE], b[MESHCORE_HOME_TEXT_SIZE], c[MESHCORE_HOME_TEXT_SIZE];
+    if (e->owner[0] != '\0')
+        append(out, size, &used, _("Owner: %s\n"), e->owner);
+    if (e->firmware[0] != '\0')
+        append(out, size, &used, _("Firmware %s\n"), e->firmware);
+    if (e->has_clock) {
+        int32_t off = e->clock_offset_s;
+        uint32_t abs_off = off < 0 ? (uint32_t)-off : (uint32_t)off;
+        if (abs_off <= 5U)
+            append(out, size, &used, "%s", _("Its clock is right\n"));
+        else {
+            duration(abs_off, a, sizeof(a));
+            append(out, size, &used, off > 0 ? _("Its clock is %s ahead\n") : _("Its clock is %s behind\n"),
+                   abs_off < 60U ? "< 1 min" : a);
+        }
+    }
+    if (e->features & 0x80U)
+        append(out, size, &used, "%s", _("Forwarding off: it relays nothing\n"));
+    if (e->has_advert_path) {
+        if (now != 0 && e->advert_epoch != 0 && now >= e->advert_epoch)
+            ago(now - e->advert_epoch, a, sizeof(a));
+        else
+            snprintf(a, sizeof(a), "%s", _("date unknown"));
+        unsigned int hops = e->advert_path_len & 0x3FU;
+        if (hops == 0)
+            append(out, size, &used, _("Last advert: %s, heard directly\n"), a);
+        else
+            append(out, size, &used, _("Last advert: %s, %u hop(s)\n"), a, hops);
+    }
+    if (e->guest == MESHCORE_GUEST_ACCEPTED)
+        append(out, size, &used, "%s", _("Guest login: accepted\n"));
+    else if (e->guest == MESHCORE_GUEST_REFUSED)
+        append(out, size, &used, "%s", _("Guest login: refused (a password is set): no status nor neighbours\n"));
+    if (e->has_stats) {
+        const meshcore_repeater_stats_t *s = &e->stats;
+        duration(s->uptime_s, a, sizeof(a));
+        append(out, size, &used, _("Battery %u%c%02u V • running for %s\n"), s->battery_mv / 1000U,
+               meshcore_i18n_decimal(), s->battery_mv % 1000U / 10U, a);
+        count(s->received, b, sizeof(b));
+        count(s->sent, c, sizeof(c));
+        append(out, size, &used, _("Packets received %s • sent %s\n"), b, c);
+        duration(s->airtime_s, a, sizeof(a));
+        append(out, size, &used, _("Airtime %s • noise %d dBm\n"), a, (int)s->noise_floor_dbm);
+        if (s->has_extended) {
+            quarters(s->last_snr_quarter_db, a, sizeof(a));
+            append(out, size, &used, _("Last packet heard: %d dBm, SNR %s dB • queue %u\n"), (int)s->last_rssi_dbm, a,
+                   (unsigned)s->tx_queue);
+            count(s->received_flood, a, sizeof(a));
+            count(s->received_direct, b, sizeof(b));
+            append(out, size, &used, _("Received: %s flood, %s direct • duplicates %u • errors %lu\n"), a, b,
+                   (unsigned)(s->direct_dups + s->flood_dups), (unsigned long)s->receive_errors);
+        }
+    }
+    if (e->has_neighbours) {
+        append(out, size, &used, _("Hears %u node(s)%s\n"), (unsigned)e->neighbour_total,
+               e->neighbour_count != 0 ? _(", the strongest:") : "");
+        for (uint8_t k = 0; k < e->neighbour_count; ++k) {
+            const meshcore_neighbour_t *nb = &e->neighbours[k];
+            const meshcore_node_t *n = meshcore_model_find_node(m, nb->prefix);
+            const meshcore_node_details_t *nd = meshcore_model_details(m, nb->prefix);
+            const char *name = n != NULL && meshcore_model_node_name(m, n)[0] != '\0' ? meshcore_model_node_name(m, n)
+                               : nd != NULL && nd->name[0] != '\0'                     ? nd->name
+                                                                                       : NULL;
+            if (name == NULL) {
+                snprintf(c, sizeof(c), "%02X%02X%02X", nb->prefix[0], nb->prefix[1], nb->prefix[2]);
+                name = c;
+            }
+            quarters(nb->snr_quarter_db, a, sizeof(a));
+            ago(nb->heard_s_ago, b, sizeof(b));
+            append(out, size, &used, _("• %s: SNR %s dB, %s\n"), name, a, b);
+        }
+    }
+    if (e->inquired_epoch > 1U && now != 0 && now >= e->inquired_epoch) {
+        ago(now - e->inquired_epoch, a, sizeof(a));
+        append(out, size, &used, _("Asked after DISCOVER %s\n"), a);
+    }
+    if (used > 0 && out[used - 1] == '\n')
+        out[used - 1] = '\0';
 }
 
 void meshcore_node_status_text(const meshcore_node_status_t *st, char *out, size_t size)
@@ -250,6 +351,13 @@ static void fill(sheet_t *s)
     if (n->pending && used < sizeof(facts)) /* 0.8.2 */
         snprintf(facts + used, sizeof(facts) - used, "%s", _("\nNot in the radio contacts: forgotten on restart"));
     lv_label_set_text(s->facts, facts);
+    static char details[1024] MESHCORE_PSRAM_BSS; /* 0.9.49; one sheet at a time, LVGL's thread only */
+    meshcore_node_details_text(s->model, meshcore_model_details(s->model, n->key),
+                               meshcore_model_wall_epoch(s->model, now != 0 ? now : n->last_heard_ms), details,
+                               sizeof(details));
+    if (strcmp(lv_label_get_text(s->details), details) != 0)
+        lv_label_set_text(s->details, details);
+    lv_obj_set_hidden(s->details, details[0] == '\0');
     char answer[256];
     meshcore_node_status_text(meshcore_model_node_status(s->model, s->key), answer, sizeof(answer));
     lv_label_set_text(s->answer, answer);
@@ -513,7 +621,8 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     const lv_font_t *small = compact ? meshcore_typography_micro() : meshcore_typography_mono();
     s->title = text(s->card, meshcore_typography_navigation(compact ? 320 : 1280), 0xF4EEFF);
     s->facts = text(s->card, small, 0xB9B0CF);
-    s->answer = text(s->card, small, 0x7CF0C0);
+    s->details = s->facts ? text(s->card, small, 0xD8C8F4) : NULL; /* 0.9.49 */
+    s->answer = s->details ? text(s->card, small, 0x7CF0C0) : NULL;
     s->route = s->answer ? text(s->card, small, 0xC9B6FF) : NULL;
     if (s->route == NULL)
         goto fail;
@@ -527,6 +636,12 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     if (row == NULL)
         goto fail;
     lv_obj_set_style_text_line_space(s->facts, compact ? 2 : 5, 0);
+    lv_obj_set_style_text_line_space(s->details, compact ? 2 : 5, 0);
+    lv_obj_set_style_pad_left(s->details, compact ? 6 : 10, 0);
+    lv_obj_set_style_border_side(s->details, LV_BORDER_SIDE_LEFT, 0);
+    lv_obj_set_style_border_width(s->details, 2, 0);
+    lv_obj_set_style_border_color(s->details, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_hidden(s->details, true);
     lv_obj_set_style_text_line_space(s->answer, compact ? 2 : 5, 0);
     lv_obj_set_style_pad_all(s->answer, compact ? 6 : 10, 0);
     lv_obj_set_style_border_width(s->answer, 1, 0);
@@ -563,6 +678,7 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     lv_obj_move_to_index(fav_row, lv_obj_get_index(row));
     lv_obj_set_style_border_color(s->favourite, lv_color_hex(0xF5B142), LV_STATE_CHECKED);
     lv_obj_set_style_text_color(s->favourite, lv_color_hex(0xF5B142), LV_STATE_CHECKED);
+    lv_obj_move_to_index(s->details, -1); /* 0.9.49: last, under the buttons: they stay in reach */
     set_status(s, NULL, false);
     lv_obj_set_hidden(scrim, true);
     return scrim;
@@ -682,5 +798,6 @@ bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_
     out->rename = s->rename;
     out->tracing = s->tracing;
     snprintf(out->route, sizeof(out->route), "%s", lv_label_get_text(s->route));
+    snprintf(out->details, sizeof(out->details), "%s", lv_label_get_text(s->details));
     return true;
 }

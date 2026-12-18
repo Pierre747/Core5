@@ -21,6 +21,7 @@
 #include "meshcore_ui_common.h"
 #include "meshcore_workspace.h"
 #include "app/meshcore_names.h"
+#include "app/meshcore_nodes_file.h"
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
@@ -36,6 +37,8 @@ typedef struct {
     uint32_t defer_ms;         /* 0: refresh on every model change; else at most this often */
     uint32_t names_saved;      /* 0.9.44: alias generation last written to names.txt */
     bool names_loading;        /* reading names.txt: nothing to write back */
+    uint32_t nodes_saved;      /* 0.9.49: detail generation last written to nodes.txt */
+    uint32_t nodes_saved_at;   /* lv_tick of that write */
     lv_timer_t *refresh;       /* pending deferred refresh */
     lv_obj_t *notify;          /* new message banner, on the display's top layer */
     lv_timer_t *mesh_timer;    /* automatic MeshCore actions (0.8.0) */
@@ -194,6 +197,16 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
         const char *root = meshcore_device_storage();
         if (root != NULL && root[0] != '\0' && !meshcore_names_save(model, root))
             LV_LOG_WARN("names: not written to %s", root);
+    }
+    /* 0.9.49: what was learned of the nodes, in the Tab5's memory; at most
+     * every 30 s while an inquiry runs, at once when it is over. */
+    if (!s->names_loading && meshcore_model_detail_generation(model) != s->nodes_saved &&
+        (!meshcore_model_inquiry(model, NULL, NULL) || lv_tick_elaps(s->nodes_saved_at) >= 30000U)) {
+        s->nodes_saved = meshcore_model_detail_generation(model);
+        s->nodes_saved_at = lv_tick_get();
+        const char *root = meshcore_device_internal_storage();
+        if (root != NULL && root[0] != '\0' && !meshcore_nodes_save(model, root))
+            LV_LOG_WARN("nodes: not written to %s", root);
     }
     if (s->defer_ms == 0) {
         refresh_pages(s, model);
@@ -493,6 +506,13 @@ bool meshcore_navigation_bind_model(lv_obj_t *navigation, meshcore_model_t *mode
         if (read)
             meshcore_notice("names", "%u name(s) given by the user read", (unsigned)meshcore_model_alias_count(model));
         s->names_saved = meshcore_model_alias_generation(model);
+        const char *inner = meshcore_device_internal_storage(); /* 0.9.49 */
+        s->names_loading = true;
+        if (inner != NULL && inner[0] != '\0' && meshcore_nodes_load(model, inner))
+            meshcore_notice("nodes", "%u repeater(s), room(s) or sensor(s) known from before read",
+                            (unsigned)meshcore_model_detail_count(model));
+        s->names_loading = false;
+        s->nodes_saved = meshcore_model_detail_generation(model);
     }
     meshcore_device_set_saver_source(saver_source, navigation);
     meshcore_chrome_bind_model(s->chrome, model);

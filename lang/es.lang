@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.48
+@version 0.9.49
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -383,6 +383,9 @@ msgstr "%u nodo%s al alcance directo"
 msgid "%u node%s in direct range • %s"
 msgstr "%u nodo%s al alcance directo • %s"
 
+msgid "%u node%s in direct range • asking them: %u/%u"
+msgstr "%u nodo%s en alcance directo • consultándolos: %u/%u"
+
 msgid "%u of %u shown: search to find the others • "
 msgstr "%u de %u mostrados: busca para encontrar los demás • "
 
@@ -400,6 +403,9 @@ msgstr "+ MIN"
 
 msgid ", on %s"
 msgstr ", en %s"
+
+msgid ", the strongest:"
+msgstr ", los más fuertes:"
 
 msgid "0 hop"
 msgstr "0 saltos"
@@ -676,6 +682,9 @@ msgstr "Alrededor de la posición GPS (nunca una posición por defecto), solo la
 
 msgid "Around the center of the map (%s), %u km: %s"
 msgstr "Alrededor del centro del mapa (%s), %u km: %s"
+
+msgid "Asked after DISCOVER %s\n"
+msgstr "Consultado tras DISCOVER %s\n"
 
 msgid "Auto-add: %s • %u nodes"
 msgstr "Añadido automático: %s • %u nodos"
@@ -1316,8 +1325,14 @@ msgstr "Fallo: el módulo de radio no guardó el canal. Revisa la conexión."
 msgid "Failed: the radio module did not save the name. Check the connection."
 msgstr "Fallo: el módulo de radio no guardó el nombre. Revisa la conexión."
 
+msgid "Firmware %s\n"
+msgstr "Firmware %s\n"
+
 msgid "Fixed position"
 msgstr "Posición fija"
+
+msgid "Forwarding off: it relays nothing\n"
+msgstr "Reenvío desactivado: no retransmite nada\n"
 
 msgid "Four paired devices at most: forget one first."
 msgstr "Cuatro dispositivos emparejados como máximo: olvida uno antes."
@@ -1412,6 +1427,12 @@ msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, o un compañero M
 msgid "Grove port: no answer yet. Plug a Unit C6L into it, with its MeshCore firmware."
 msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, con su firmware MeshCore."
 
+msgid "Guest login: accepted\n"
+msgstr "Acceso de invitado: aceptado\n"
+
+msgid "Guest login: refused (a password is set): no status nor neighbours\n"
+msgstr "Acceso de invitado: rechazado (tiene contraseña): ni estado ni vecinos\n"
+
 msgid "HIDDEN"
 msgstr "OCULTA"
 
@@ -1438,6 +1459,9 @@ msgstr "Oído %s"
 
 msgid "Heard straight from the sender, no repeater"
 msgstr "Oído directamente del remitente, sin repetidor"
+
+msgid "Hears %u node(s)%s\n"
+msgstr "Oye %u nodo(s)%s\n"
 
 msgid "Hello everyone"
 msgstr "Hola a todos"
@@ -1534,6 +1558,15 @@ msgstr "No válida: rechazada por el proveedor"
 
 msgid "It came along a direct route: such a packet carries no list of repeaters. TRACE-ROUTE shows the route to the sender."
 msgstr "Llegó por una ruta directa: ese paquete no lleva la lista de repetidores. TRAZAR RUTA muestra la ruta hacia el remitente."
+
+msgid "Its clock is %s ahead\n"
+msgstr "Su reloj va %s adelantado\n"
+
+msgid "Its clock is %s behind\n"
+msgstr "Su reloj va %s atrasado\n"
+
+msgid "Its clock is right\n"
+msgstr "Su reloj está en hora\n"
 
 msgid "Its packet was not found in the radio's receive log: the repeaters it came through are not known."
 msgstr "Su paquete no se encontró en el registro de recepción de la radio: no se conocen los repetidores por los que pasó."
@@ -1649,8 +1682,17 @@ msgstr "Último anuncio %s"
 msgid "Last advert %s • %s"
 msgstr "Último anuncio %s • %s"
 
+msgid "Last advert: %s, %u hop(s)\n"
+msgstr "Último anuncio: %s, %u salto(s)\n"
+
+msgid "Last advert: %s, heard directly\n"
+msgstr "Último anuncio: %s, oído directamente\n"
+
 msgid "Last check: never."
 msgstr "Última comprobación: nunca."
+
+msgid "Last packet heard: %d dBm, SNR %s dB • queue %u\n"
+msgstr "Último paquete oído: %d dBm, SNR %s dB • cola %u\n"
 
 msgid "Last packet received: RSSI %d dBm, SNR %s%d%c%02d dB"
 msgstr "Último paquete recibido: RSSI %d dBm, SNR %s%d%c%02d dB"
@@ -2246,6 +2288,9 @@ msgstr "Otros aparatos cercanos (toca uno para probarlo):"
 msgid "Other languages: Options > Keyboard and language, once on Wi-Fi."
 msgstr "Otros idiomas: Opciones > Teclado e idioma, una vez con Wi-Fi."
 
+msgid "Owner: %s\n"
+msgstr "Propietario: %s\n"
+
 msgid "PAIR"
 msgstr "EMPAREJAR"
 
@@ -2533,6 +2578,9 @@ msgstr "Recibido"
 
 msgid "Received messages"
 msgstr "Mensajes recibidos"
+
+msgid "Received: %s flood, %s direct • duplicates %u • errors %lu\n"
+msgstr "Recibidos: %s en flood, %s directos • duplicados %u • errores %lu\n"
 
 msgid "Refused by the radio (firmware before 1.14?)."
 msgstr "Rechazado por la radio (¿firmware anterior a 1.14?)."
@@ -3473,6 +3521,9 @@ msgstr "conectado"
 msgid "custom radio settings"
 msgstr "ajustes de radio personalizados"
 
+msgid "date unknown"
+msgstr "fecha desconocida"
+
 msgid "disabled"
 msgstr "desactivado"
 
@@ -3841,6 +3892,9 @@ msgstr "«%s»: %u mensaje borrado de este dispositivo.\n%s"
 
 msgid "“%s”: %u messages erased from this device.\n%s"
 msgstr "«%s»: %u mensajes borrados de este dispositivo.\n%s"
+
+msgid "• %s: SNR %s dB, %s\n"
+msgstr "• %s: SNR %s dB, %s\n"
 
 msgid "− MIN"
 msgstr "− MIN"
