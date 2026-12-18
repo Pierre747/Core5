@@ -86,12 +86,27 @@ static void leave_anyway(void *user)
     meshcore_overlay_close_outside(s->pages[s->wanted]);
     meshcore_navigation_select(navigation, s->wanted);
 }
+/* 0.9.41: only the active tab of the rail is lit. On the Tab5 touch screen,
+ * LVGL can leave a tab touched before "hovered" (a tap without movement
+ * does not update the hover at the release), which lit it like the active
+ * one (photo of 18/12): the transient states go from every other tab. */
+static void rail_clear(lv_obj_t *navigation, unsigned int active)
+{
+    const lv_state_t stale = LV_STATE_HOVERED | LV_STATE_PRESSED | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY;
+    for (unsigned int i = 0; i < MESHCORE_TAB_COUNT; ++i) {
+        lv_obj_t *button = lv_tabview_get_tab_button(navigation, (int32_t)i);
+        if (button != NULL && i != active && (lv_obj_get_state(button) & stale) != 0)
+            lv_obj_remove_state(button, stale);
+    }
+}
+
 static void sync_pages(lv_obj_t *navigation)
 {
     navigation_t *s = lv_obj_get_user_data(navigation);
     if (!s)
         return;
     unsigned int active = lv_tabview_get_tab_active(navigation);
+    rail_clear(navigation, active);
     /* Leaving a page where typed text would be lost (a key, a password, a
      * name): back to it, and ask first. */
     if (active != s->shown && s->shown < MESHCORE_TAB_COUNT && s->pages[active] != NULL) {

@@ -35,6 +35,8 @@ detailed technical notes (in French) are in
   `CMD_DEVICE_QUERY` write lines from the companion; a radio without battery
   said once ("no battery (0 mV)"), the voltage again only after a 50 mV
   change.
+- Side menu: only the active tab stays lit; a tab touched before no
+  longer keeps a violet halo (a hover left by the touch screen).
 - When two repeaters share a one-byte identifier, the path prefers a
   repeater, then one with a position, then the most recently heard.
 - 1228 texts (FR, ES).

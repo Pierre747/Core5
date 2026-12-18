@@ -36,6 +36,8 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   `ble-radio:` ; plus de lignes d'écriture `CMD_DEVICE_QUERY` ratée côté
   compagnon ; une radio sans batterie dite une fois (« no battery (0 mV) »),
   la tension redite seulement après 50 mV d'écart.
+- Menu de gauche : seul l'onglet actif reste éclairé ; un onglet touché
+  avant ne garde plus de halo violet (un survol laissé par l'écran tactile).
 - Quand deux répéteurs partagent un identifiant d'un octet, le chemin
   préfère un répéteur, puis un nœud placé, puis le plus récemment entendu.
 - 1228 textes (FR, ES).
