@@ -11,9 +11,19 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## 0.9.43 — 18/12/2026 (candidate 1.0)
+## 0.9.43 — 18/12/2026 (stable)
+
+La première version **stable** : 3 heures d'endurance sur la Tab5 sans
+plantage ni fuite de mémoire (18/12) ; elle devient la version conseillée,
+aussi sur M5Burner.
 
 ### Majeur
+- **CORE5 est ouvert à tous les compagnons MeshCore**, plus seulement au
+  Unit C6L : un compagnon RAK, Heltec, LilyGO, Seeed… en firmware **USB** sur
+  le port USB-A, ou en firmware **Bluetooth** (recherché et associé avec son
+  PIN sur la Tab5), ou le Unit C6L sur le port Grove. (Construit de la 0.9.35
+  à la 0.9.41 : puces USB-série, Bluetooth, fenêtre RADIO, assistant
+  d'accueil.)
 - **Candidate 1.0** : rien de nouveau à l'écran ; les derniers détails
   avant la 1.0.
 - Le passage à la 1.0 vérifié : une **v1.0.0** stable est proposée à une
@@ -30,6 +40,13 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   la tendance, « steady » ou « down by about … KB ») ; un avertissement
   quand plusieurs appareils Espressif sont branchés au PC (un C6L et le
   Tab5 ont les mêmes identifiants).
+- **Documentation et README refaits** (FR/EN) : chaque écran recapturé
+  depuis le code même de CORE5, en WebP, avec des WebP animés (démarrage,
+  assistant d'accueil, association Bluetooth, bandeau, DISCOVER,
+  trace-route, route sur la carte) ; le matériel essayé (Unit C6L, GPS
+  M5Stack V2 et ses interrupteurs 2 et 7, antenne GNSS BT-104D) ; les trois
+  façons de joindre la radio. Images faites par `tests/capture_docs.c` et
+  `scripts/docs_images.py`.
 
 ## 0.9.42 — 18/12/2026
 

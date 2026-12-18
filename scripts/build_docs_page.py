@@ -134,17 +134,17 @@ def fix_alerts(body: str, lang: str) -> str:
 # Sidebar groups and "I want to..." cards, by position of the "##" sections
 # (0 = first "##"), so both languages share them. Others go to "More".
 GROUPS = [
-    ("install", [0, 1, 2], {"en": ("Get started", "What you need, the Unit C6L, installing and updating, the first start."),
-                            "fr": ("Commencer", "Ce qu'il te faut, le Unit C6L, installer et mettre à jour, le premier démarrage.")}),
-    ("use", [3, 4, 5, 6], {"en": ("Use CORE5", "Getting around, Messages, Contacts and the Map."),
+    ("install", [0, 1, 2, 3, 4], {"en": ("Get started", "What you need, the hardware tried, your radio (USB, Bluetooth, Unit C6L), installing and updating, the first start."),
+                                  "fr": ("Commencer", "Ce qu'il te faut, le matériel essayé, ta radio (USB, Bluetooth, Unit C6L), installer et mettre à jour, le premier démarrage.")}),
+    ("use", [5, 6, 7, 8], {"en": ("Use CORE5", "Getting around, Messages, Contacts and the Map."),
                            "fr": ("Utiliser CORE5", "Se déplacer, les Messages, les Contacts et la Carte.")}),
-    ("configure", [7], {"en": ("Options", "Every page of the Options, storage and the PIN code."),
-                        "fr": ("Options", "Chaque page des Options, le stockage et le code PIN.")}),
-    ("rescue", [8, 9, 10, 11], {"en": ("Data & help", "Where your data lives, privacy, reporting a problem, troubleshooting, known limits."),
-                                "fr": ("Données et aide", "Où sont tes données, vie privée, signaler un problème, dépannage, limites connues.")}),
-    ("dev", [12, 13], {"en": ("For developers", "Simulator, tests, firmware, languages, contributing."),
-                       "fr": ("Pour les développeurs", "Simulateur, tests, firmware, langues, contribution.")}),
-    ("about", [14], {"en": ("Credits", "Licences and thanks."),
+    ("configure", [9], {"en": ("Options", "Every page of the Options, the radio, the screen, storage and the PIN code."),
+                        "fr": ("Options", "Chaque page des Options, la radio, l'écran, le stockage et le code PIN.")}),
+    ("rescue", [10, 11, 12, 13], {"en": ("Data & help", "Where your data lives, privacy, reporting a problem, troubleshooting, known limits."),
+                                  "fr": ("Données et aide", "Où sont tes données, vie privée, signaler un problème, dépannage, limites connues.")}),
+    ("dev", [14, 15], {"en": ("For developers", "Simulator, tests, pictures, firmware, languages, contributing."),
+                       "fr": ("Pour les développeurs", "Simulateur, tests, images, firmware, langues, contribution.")}),
+    ("about", [16], {"en": ("Credits", "Licences and thanks."),
                      "fr": ("Crédits", "Licences et remerciements.")}),
 ]
 ICONS = {  # Lucide paths (ISC)

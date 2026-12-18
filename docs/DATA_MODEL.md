@@ -1,10 +1,16 @@
 # Modèle de données et simulation déterministe
 
-Étape B1 de l'audit UX/UI de l'Accueil. Ce module fournit l'état applicatif
-que l'interface consommera, et un fournisseur de simulation reproductible.
-La barre d'état, l'indicateur du module, l'identité, les cartes radio et le
-panneau RÉSEAU sont branchés sur le modèle ; le radar affiche encore ses
-nœuds de démonstration. Aucune donnée radio réelle n'est lue.
+Le modèle (`src/app/meshcore_model.*`) est l'état applicatif de CORE5 :
+nœuds, conversations, messages, liaison radio, réglages LoRa. Tous les écrans
+le lisent. Sur la Tab5, il est rempli par le protocole compagnon MeshCore
+(radio USB, Bluetooth ou Grove, `src/app/meshcore_companion.*`) ; dans le
+simulateur et les tests, par le fournisseur de simulation reproductible
+décrit ici (`src/app/meshcore_sim.*`), qui sert aussi aux images de la
+documentation (`tests/capture_docs.c`).
+
+*Cette page date de l'étape B1 (la première version du modèle) ; le code et
+ses en-têtes font foi pour ce qui a été ajouté depuis (chemins, Bluetooth,
+statut des nœuds, trace-route).*
 
 ## Organisation
 

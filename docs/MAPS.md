@@ -8,9 +8,13 @@
 
 La page **Carte** affiche une carte tactique sombre sur toute la page, derrière
 le titre et l'état du module, avec des bords qui se fondent dans le fond.
-CORE5 fonctionne **entièrement hors ligne** avec la microSD. La partie
-connectée (CARTO, Geoapify, Wi-Fi) arrive en **phase 2**. Elle ne sera jamais
-nécessaire pour utiliser la carte.
+CORE5 fonctionne **entièrement hors ligne** avec la microSD. En ligne (0.9.43),
+le fond par défaut est **OpenStreetMap**, sans clé ; **CARTO** et **Geoapify**
+demandent ta propre clé. Internet n'est jamais nécessaire pour utiliser la
+carte. La carte dessine aussi les nœuds MeshCore à leur position annoncée et,
+depuis la 0.9.41, le chemin d'un message ou la route d'un contact (voir la
+[documentation](../DOCUMENTATION.fr.md#carte)). Les tableaux de phases
+ci-dessous retracent la construction de la carte.
 
 ### État des phases
 
@@ -641,10 +645,14 @@ inversement (`--selftest`).
 
 ## English
 
-The **Carte** page shows a dark tactical map over the whole page, behind the
+The **Map** page shows a dark tactical map over the whole page, behind the
 title and module state, with edges fading into the background. CORE5 works
-**fully offline** with the microSD card. The connected part (CARTO, Geoapify,
-Wi-Fi) comes in **phase 2**. It will never be needed to use the map.
+**fully offline** with the microSD card. Online (0.9.43), the default basemap
+is **OpenStreetMap**, without a key; **CARTO** and **Geoapify** need your own
+key. Internet is never needed to use the map. The map also draws the MeshCore
+nodes at their advertised position and, since 0.9.41, a message's path or a
+contact's route (see the [documentation](../DOCUMENTATION.md#map)). The phase
+tables below trace how the map was built.
 
 ### Phase status
 
