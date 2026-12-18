@@ -1,5 +1,6 @@
 #include "meshcore_messages.h"
 #include "meshcore_map.h"
+#include "meshcore_message_info.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_channel.h"
 #include "meshcore_channel_sheet.h"
@@ -30,7 +31,7 @@ typedef struct {
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
     lv_obj_t *menu_resend, *menu_delete, *menu_hint; /* the message menu's items */
-    lv_obj_t *menu_path; /* 0.9.41: the path on the map */
+    lv_obj_t *menu_path, *menu_info; /* 0.9.41: the path on the map */
     bool delete_armed;     /* Supprimer touched once ... */
     uint32_t delete_at;    /* ... at this time */
     /* Conversation menu over the list (long press on a row), in the body. */
@@ -698,6 +699,7 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     bool unrelayed = msg->unrelayed && msg->status == MESHCORE_MESSAGE_SENT;
     lv_obj_set_hidden(s->menu_resend, !(failed || unrelayed));
     lv_obj_set_hidden(s->menu_path, msg->relay_paths == 0); /* 0.9.41: a relay heard: its path */
+    lv_obj_set_hidden(s->menu_info, false); /* 0.9.44: every message */
     lv_obj_set_hidden(s->menu_hint, !(failed || unrelayed));
     lv_label_set_text(s->menu_hint, unrelayed ? _("No repeater relayed this message.")
                                               : _("No delivery receipt from the recipient."));
@@ -1017,6 +1019,16 @@ static void path_clicked(lv_event_t *e)
     snprintf(title, sizeof(title), _("Path: %u repeater(s), %u on the map"), (unsigned)path.count,
              (unsigned)path.placed);
     meshcore_map_show_path(&path, title);
+}
+
+/* 0.9.44: the message's Info. */
+static void info_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    uint32_t id = s->menu_id;
+    close_menu(s);
+    if (s->model != NULL && id != 0)
+        (void)meshcore_message_info_open(lv_obj_get_parent(s->chat), s->model, id); /* over the whole stage */
 }
 
 static void resend_clicked(lv_event_t *e)
@@ -1353,7 +1365,11 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_t *path = button(s->menu, _(""
                                        LV_SYMBOL_GPS
                                        "  Path on the map"), 0xF2D2A0, 0x120C1E, 0); /* 0.9.41 */
-    if (resend == NULL || hint == NULL || erase == NULL || path == NULL ||
+    lv_obj_t *info = button(s->menu, _(""
+                                       LV_SYMBOL_LIST
+                                       "  Info"), 0xE0CDFC, 0x120C1E, 0); /* 0.9.44 */
+    if (resend == NULL || hint == NULL || erase == NULL || path == NULL || info == NULL ||
+        lv_obj_add_event_cb(info, info_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(path, path_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(resend, resend_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(erase, delete_clicked, LV_EVENT_CLICKED, s) == NULL)
@@ -1362,10 +1378,12 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     s->menu_hint = hint;
     s->menu_delete = erase;
     s->menu_path = path;
+    s->menu_info = info;
     lv_obj_move_to_index(path, 0); /* first: above Resend */
+    lv_obj_move_to_index(info, 0); /* 0.9.44: Info above all */
     lv_obj_set_hidden(path, true);
-    lv_obj_t *items[] = {resend, erase, path};
-    for (unsigned int i = 0; i < 3; ++i) {
+    lv_obj_t *items[] = {resend, erase, path, info};
+    for (unsigned int i = 0; i < 4; ++i) {
         lv_obj_set_size(items[i], c ? 180 : 260, c ? 40 : 52);
         lv_obj_set_style_bg_color(items[i], lv_color_hex(0x3A2554), LV_STATE_PRESSED);
         lv_obj_set_style_radius(items[i], 8, 0);
@@ -1705,6 +1723,7 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->menu_resend = s->menu_resend != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_resend) ? s->menu_resend : NULL;
     out->menu_delete = s->menu_id != 0 ? s->menu_delete : NULL;
     out->menu_path = s->menu_path != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_path) ? s->menu_path : NULL;
+    out->menu_info = s->menu_info != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_info) ? s->menu_info : NULL;
     out->text_limit = s->limit;
     out->list_menu = s->row_menu != SIZE_MAX;
     out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;

@@ -239,6 +239,39 @@ static size_t conversation_for(const meshcore_sim_t *s, const uint8_t *key)
     return public_channel;
 }
 
+/* 0.9.44: what the radio says of a received message, as a real one does:
+ * its SNR, the sender's clock, and the copies heard in the receive log
+ * with the repeaters they came through (2-byte identifiers: every
+ * simulated key starts with C0). */
+static bool received_with(meshcore_sim_t *s, size_t conversation, const char *sender, const char *text, int hops,
+                          uint32_t at_ms)
+{
+    uint32_t h = mix((uint32_t)hops * 0x9e3779b9U ^ (uint32_t)strlen(text) ^ s->seed);
+    meshcore_reception_t rx = {.has_snr = true, .snr_quarter_db = (int8_t)(40 - hops * 9 - (int)(h % 12U)),
+                               .sent_epoch = 0};
+    uint32_t id = 0;
+    if (!meshcore_model_receive_message_with(s->model, conversation, sender, text, hops, &rx, at_ms, &id))
+        return false;
+    uint8_t path[6];
+    uint8_t count = 0;
+    for (size_t i = 0; i < meshcore_model_node_count(s->model) && count < (uint8_t)hops && count < 3U; ++i) {
+        const meshcore_node_t *n = meshcore_model_node(s->model, (i + h) % meshcore_model_node_count(s->model));
+        if (n->type != MESHCORE_NODE_REPEATER)
+            continue;
+        path[2U * count] = n->key[0];
+        path[2U * count + 1U] = n->key[1];
+        ++count;
+    }
+    if (hops > 0 && count == 0)
+        return true; /* no repeater known yet: no path to give */
+    int8_t rssi = (int8_t)(-62 - hops * 11 - (int)(h % 9U));
+    (void)meshcore_model_message_copy(s->model, id, h | 1U, path, 2, count, rx.snr_quarter_db, rssi);
+    if (count > 1) /* heard a second time, by a shorter way */
+        (void)meshcore_model_message_copy(s->model, id, h | 1U, path + 2, 2, (uint8_t)(count - 1U),
+                                          (int8_t)(rx.snr_quarter_db - 6), (int8_t)(rssi - 7));
+    return true;
+}
+
 /* A message from the node with this key arrives in its conversation. */
 static void incoming(meshcore_sim_t *s, const uint8_t *key)
 {
@@ -247,8 +280,7 @@ static void incoming(meshcore_sim_t *s, const uint8_t *key)
     uint32_t h = mix(s->seed ^ s->clock_ms ^ 0x5bd1e995U);
     const char *sender = node != NULL && node->name[0] != '\0' ? node->name : "Nœud inconnu";
     if (index == SIZE_MAX ||
-        !meshcore_model_receive_message(s->model, index, sender, chatter[h % CHATTER_SIZE], (int)((h >> 8) % 4U),
-                                        s->clock_ms))
+        !received_with(s, index, sender, chatter[h % CHATTER_SIZE], (int)((h >> 8) % 4U), s->clock_ms))
         meshcore_model_push_event(s->model, MESHCORE_EVENT_MESSAGE_RECEIVED, key, s->clock_ms);
 }
 
@@ -649,7 +681,7 @@ static void seed_own(meshcore_sim_t *s, size_t conversation, const char *text, u
 static void seed_received(meshcore_sim_t *s, size_t conversation, const char *sender, const char *text, int hops,
                           uint32_t age)
 {
-    meshcore_model_receive_message(s->model, conversation, sender, text, hops, s->clock_ms - age);
+    (void)received_with(s, conversation, sender, text, hops, s->clock_ms - age);
 }
 
 /* Fictional history, already read; same texts as the reference mockup.

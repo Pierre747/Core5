@@ -1039,6 +1039,13 @@ void meshcore_model_date_messages(meshcore_model_t *m, uint32_t now_ms, uint32_t
 bool meshcore_model_receive_message(meshcore_model_t *m, size_t conversation, const char *sender, const char *text,
                                     int hops, uint32_t now_ms)
 {
+    return meshcore_model_receive_message_with(m, conversation, sender, text, hops, NULL, now_ms, NULL);
+}
+
+bool meshcore_model_receive_message_with(meshcore_model_t *m, size_t conversation, const char *sender,
+                                         const char *text, int hops, const meshcore_reception_t *reception,
+                                         uint32_t now_ms, uint32_t *id)
+{
     if (!writable(m) || conversation >= m->conversation_count || !meshcore_model_text_valid(text) || hops > 255)
         return false;
     meshcore_conversation_t *c = &m->conversations[conversation];
@@ -1054,6 +1061,14 @@ bool meshcore_model_receive_message(meshcore_model_t *m, size_t conversation, co
     if (!direct)
         memcpy(msg->sender, sender, strlen(sender) + 1U);
     memcpy(msg->text, text, strlen(text) + 1U);
+    if (reception != NULL) {
+        msg->has_snr = reception->has_snr;
+        msg->snr_quarter_db = reception->snr_quarter_db;
+        msg->direct_route = reception->direct_route;
+        msg->sent_epoch = reception->sent_epoch;
+    }
+    if (id != NULL)
+        *id = msg->id;
     if (c->unread < UINT16_MAX)
         ++c->unread;
     record(m, MESHCORE_EVENT_MESSAGE_RECEIVED, direct ? c->key : NULL, m->link, now_ms);
@@ -1268,6 +1283,40 @@ bool meshcore_model_relay_heard(meshcore_model_t *m, uint32_t id, const uint8_t 
     if (msg->relays < 255)
         ++msg->relays;
     msg->unrelayed = false;
+    uint8_t kept = (uint8_t)(hash_count * hash_size <= MESHCORE_MODEL_RELAY_PATH_BYTES
+                                 ? hash_count
+                                 : MESHCORE_MODEL_RELAY_PATH_BYTES / hash_size);
+    bool known = false;
+    for (unsigned int i = 0; i < msg->relay_paths && !known; ++i)
+        known = msg->paths[i].hash_size == hash_size && msg->paths[i].hash_count == kept &&
+                memcmp(msg->paths[i].hashes, path, (size_t)kept * hash_size) == 0;
+    if (!known && msg->relay_paths < MESHCORE_MODEL_RELAY_PATHS && kept > 0) {
+        meshcore_relay_path_t *p = &msg->paths[msg->relay_paths++];
+        p->hash_size = hash_size;
+        p->hash_count = kept;
+        memcpy(p->hashes, path, (size_t)kept * hash_size);
+        p->snr_quarter_db = snr_quarter_db;
+    }
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_message_copy(meshcore_model_t *m, uint32_t id, uint32_t packet_hash, const uint8_t *path,
+                                  uint8_t hash_size, uint8_t hash_count, int8_t snr_quarter_db, int8_t rssi)
+{
+    size_t index = 0;
+    meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
+    if (msg == NULL || msg->status != MESHCORE_MESSAGE_RECEIVED || hash_size < 1 || hash_size > 3 ||
+        (hash_count > 0 && path == NULL))
+        return false;
+    if (msg->relays < 255)
+        ++msg->relays;
+    if (msg->packet_hash == 0)
+        msg->packet_hash = packet_hash;
+    if (!msg->has_rssi) {
+        msg->has_rssi = true;
+        msg->rssi = rssi;
+    }
     uint8_t kept = (uint8_t)(hash_count * hash_size <= MESHCORE_MODEL_RELAY_PATH_BYTES
                                  ? hash_count
                                  : MESHCORE_MODEL_RELAY_PATH_BYTES / hash_size);

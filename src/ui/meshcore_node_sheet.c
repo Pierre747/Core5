@@ -144,6 +144,18 @@ static void snr_text(int8_t quarter_db, char *out, size_t size)
     snprintf(out, size, "%s%d%c%d dB", tenths < 0 ? "−" : "", a / 10, meshcore_i18n_decimal(), a % 10);
 }
 
+const char *meshcore_node_trace_failure_text(meshcore_trace_failure_t f)
+{
+    static const char *const why[] = {
+        [MESHCORE_TRACE_FAIL_NONE] = N_("The trace-route did not come back."),
+        [MESHCORE_TRACE_FAIL_NO_ANSWER] = N_("The trace-route did not come back in time: a repeater on the way is out of range. Try again."),
+        [MESHCORE_TRACE_FAIL_NO_ROUTE] = N_("No route to this node yet: send it a message or wait for its next advert, then try again."),
+        [MESHCORE_TRACE_FAIL_DIRECT] = N_("In direct range: no repeater on the way to trace."),
+        [MESHCORE_TRACE_FAIL_NO_RADIO] = N_("No radio module."),
+    };
+    return _(why[f <= MESHCORE_TRACE_FAIL_NO_RADIO ? f : MESHCORE_TRACE_FAIL_NONE]);
+}
+
 void meshcore_node_trace_text(const meshcore_model_t *m, const meshcore_trace_t *t, char *out, size_t size)
 {
     if (out == NULL || size == 0)
@@ -550,15 +562,7 @@ void meshcore_node_sheet_update(lv_obj_t *sheet)
             set_status(s, NULL, false);
         } else if (st == MESHCORE_ACTION_FAILED) {
             s->tracing = false;
-            static const char *const why[] = {
-                [MESHCORE_TRACE_FAIL_NONE] = N_("The trace-route did not come back."),
-                [MESHCORE_TRACE_FAIL_NO_ANSWER] = N_("The trace-route did not come back in time: a repeater on the way is out of range. Try again."),
-                [MESHCORE_TRACE_FAIL_NO_ROUTE] = N_("No route to this node yet: send it a message or wait for its next advert, then try again."),
-                [MESHCORE_TRACE_FAIL_DIRECT] = N_("In direct range: no repeater on the way to trace."),
-                [MESHCORE_TRACE_FAIL_NO_RADIO] = N_("No radio module."),
-            };
-            meshcore_trace_failure_t f = meshcore_model_trace_failure(s->model);
-            set_status(s, _(why[f <= MESHCORE_TRACE_FAIL_NO_RADIO ? f : MESHCORE_TRACE_FAIL_NONE]), true);
+            set_status(s, meshcore_node_trace_failure_text(meshcore_model_trace_failure(s->model)), true);
         }
     }
     if (s->adopting && s->model != NULL) {

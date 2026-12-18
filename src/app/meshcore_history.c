@@ -56,7 +56,9 @@ static uint32_t signature(const meshcore_model_t *m, size_t index)
     h = fnv(h, &c->count, sizeof(c->count));
     for (size_t k = 0; k < c->count; ++k) {
         const meshcore_message_t *msg = meshcore_model_message(m, index, k);
-        uint8_t state[6] = {(uint8_t)msg->status, msg->awaiting, msg->unrelayed, msg->relays, msg->hops, msg->attempts};
+        /* 0.9.44: the copies of a received message are not saved: no write for them. */
+        uint8_t relays = msg->status == MESHCORE_MESSAGE_RECEIVED ? 0U : msg->relays;
+        uint8_t state[6] = {(uint8_t)msg->status, msg->awaiting, msg->unrelayed, relays, msg->hops, msg->attempts};
         h = fnv(h, &msg->id, sizeof(msg->id));
         h = fnv(h, &msg->epoch, sizeof(msg->epoch));
         h = fnv(h, state, sizeof(state));
@@ -110,7 +112,7 @@ static size_t pack(const meshcore_model_t *m, size_t index, uint8_t *out)
         out[n++] = (uint8_t)((msg->has_hops ? F_HOPS : 0U) | (msg->unrelayed ? F_UNRELAYED : 0U) |
                              (msg->awaiting ? F_AWAITING : 0U) | (msg->relays_tracked ? F_TRACKED : 0U));
         out[n++] = msg->hops;
-        out[n++] = msg->relays;
+        out[n++] = msg->status == MESHCORE_MESSAGE_RECEIVED ? 0U : msg->relays; /* 0.9.44: copies not kept */
         out[n++] = msg->attempts;
         put32(out + n, msg->epoch);
         n += 4;

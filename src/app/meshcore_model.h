@@ -184,13 +184,33 @@ typedef struct {
     bool awaiting;    /* DM not received after MESHCORE_MODEL_DM_ATTEMPTS sends: sent again when its contact is heard */
     char sender[MESHCORE_MODEL_NAME_SIZE]; /* received in a channel or room */
     char text[MESHCORE_MODEL_TEXT_SIZE];
-    /* Outgoing channel message: relays heard (meshcore_model_relay_tracking). */
+    /* Outgoing channel message: relays heard (meshcore_model_relay_tracking).
+     * Received message (0.9.44): the copies of its packet the radio heard
+     * (relays) and their distinct paths, the repeaters it came through
+     * from the sender (meshcore_model_message_copy). */
     bool relays_tracked; /* the provider recognises its relays */
     bool unrelayed;      /* tracked, sent, and no relay heard in MESHCORE_MODEL_RELAY_WAIT_MS */
     uint8_t relays;      /* receptions of a relay (255 at most) */
     uint8_t relay_paths;
     meshcore_relay_path_t paths[MESHCORE_MODEL_RELAY_PATHS];
+    /* Received (0.9.44, the message's Info): what the radio said of it.
+     * Not kept in the history: a message read back has none of it. */
+    bool has_snr;
+    int8_t snr_quarter_db; /* SNR x 4 of the reception the radio decoded */
+    bool has_rssi;
+    int8_t rssi;           /* dBm, of the first copy heard in the receive log */
+    bool direct_route;     /* came along a direct route (known path): no repeater list in the packet */
+    uint32_t sent_epoch;   /* the sender's clock when sent, Unix seconds, 0 unknown */
+    uint32_t packet_hash;  /* of the packet's payload (0 unknown): recognises its other copies */
 } meshcore_message_t;
+
+/* What the radio says of a received message (0.9.44). */
+typedef struct {
+    bool has_snr;
+    int8_t snr_quarter_db;
+    bool direct_route;
+    uint32_t sent_epoch;
+} meshcore_reception_t;
 
 typedef struct {
     meshcore_conversation_type_t type;
@@ -679,6 +699,18 @@ bool meshcore_model_add_conversation(meshcore_model_t *model, meshcore_conversat
  * the conversation is dropped. */
 bool meshcore_model_receive_message(meshcore_model_t *model, size_t conversation, const char *sender,
                                     const char *text, int hops, uint32_t now_ms);
+/* The same, with what the radio said of it (reception may be NULL); its id
+ * in *id (may be NULL). 0.9.44. */
+bool meshcore_model_receive_message_with(meshcore_model_t *model, size_t conversation, const char *sender,
+                                         const char *text, int hops, const meshcore_reception_t *reception,
+                                         uint32_t now_ms, uint32_t *id);
+/* Provider (0.9.44): a copy of a received message's packet heard in the
+ * radio's receive log: hash_count repeaters of hash_size bytes (0: heard
+ * straight from the sender), SNR x 4, RSSI (dBm). Counts the copy, keeps a
+ * path not kept yet (MESHCORE_MODEL_RELAY_PATHS at most), the packet hash
+ * and the first RSSI. False for an unknown or outgoing message. */
+bool meshcore_model_message_copy(meshcore_model_t *model, uint32_t id, uint32_t packet_hash, const uint8_t *path,
+                                  uint8_t hash_size, uint8_t hash_count, int8_t snr_quarter_db, int8_t rssi);
 /* Outgoing message typed by the user: validated against
  * meshcore_model_text_limit(), stored as pending and queued for the provider. */
 bool meshcore_model_send_message(meshcore_model_t *model, size_t conversation, const char *text, uint32_t now_ms,

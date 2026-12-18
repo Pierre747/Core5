@@ -48,6 +48,9 @@ bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_
 
 /* Text of a trace-route, lines separated by '\n' ("" for NULL). */
 void meshcore_node_trace_text(const meshcore_model_t *model, const meshcore_trace_t *trace, char *output, size_t size);
+/* Why a trace-route failed, in the interface language (0.9.44: shared with
+ * the message info). */
+const char *meshcore_node_trace_failure_text(meshcore_trace_failure_t failure);
 /* Text of an answer, lines separated by '\n' (also used by tests). */
 void meshcore_node_status_text(const meshcore_node_status_t *status, char *output, size_t size);
 #endif

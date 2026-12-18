@@ -2,6 +2,7 @@
  * examples/companion_radio/MyMesh.cpp byte for byte. */
 #include "app/meshcore_companion.h"
 #include "app/meshcore_model.h"
+#include "app/meshcore_packet.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1190,6 +1191,85 @@ static void test_stage2(void)
 
 }
 
+/* 0.9.44: a received message's packet found in the receive log: its
+ * repeaters, SNR, RSSI and its other copies. */
+static void rx_log(uint8_t type, const uint8_t *path, uint8_t count, const uint8_t *payload, size_t size, int8_t snr4,
+                   int8_t rssi)
+{
+    uint8_t f[300];
+    size_t i = 0;
+    f[i++] = 0x88;
+    f[i++] = (uint8_t)snr4;
+    f[i++] = (uint8_t)rssi;
+    f[i++] = (uint8_t)((type << 2) | 1U); /* flood */
+    f[i++] = count;                       /* 1-byte identifiers */
+    memcpy(f + i, path, count);
+    i += count;
+    memcpy(f + i, payload, size);
+    i += size;
+    reply(f, i);
+}
+
+static const meshcore_message_t *last_message(size_t conv)
+{
+    const meshcore_conversation_t *c = meshcore_model_conversation(&model, conv);
+    return c != NULL && c->count > 0 ? meshcore_model_message(&model, conv, c->count - 1U) : NULL;
+}
+
+static void test_message_paths(void)
+{
+    setup_radio();
+    start(0); /* the same two messages came at start-up: these are others */
+    radio.time += 61;
+    /* The channel message the radio is about to hand over, heard first
+     * through two repeaters, then a packet of someone else. */
+    uint8_t payload[MESHCORE_PACKET_MAX_PAYLOAD];
+    size_t size = 0;
+    CHECK(meshcore_packet_channel_text(radio.secrets[1], radio.time, "Bob", "salut la compagnie", payload, &size));
+    static const uint8_t two[2] = {0x10, 0x20}, one[1] = {0x30};
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, two, 2, payload, size, (int8_t)(5 * 4), -84);
+    uint8_t other[40];
+    memcpy(other, payload, sizeof(other));
+    other[5] ^= 0x55;
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, one, 1, other, sizeof(other), 0, -100);
+    /* The direct message too: to this radio (A0), from Bob, one repeater. */
+    uint8_t dm_packet[20] = {0xA0, radio.contacts[1].key[0], 0x12, 0x34};
+    rx_log(MESHCORE_PACKET_TYPE_TXT_MSG, one, 1, dm_packet, sizeof(dm_packet), (int8_t)(-2 * 4), -97);
+    run(20, 0);
+    radio.offline = 2;
+    uint8_t waiting = 0x83;
+    reply(&waiting, 1);
+    run(200, 0);
+    const meshcore_message_t *m = last_message(channel_conversation(1));
+    CHECK(m != NULL && strcmp(m->text, "salut la compagnie") == 0 && m->status == MESHCORE_MESSAGE_RECEIVED);
+    CHECK(m->has_snr && m->snr_quarter_db == 6 * 4 && m->sent_epoch == radio.time && !m->direct_route);
+    CHECK(m->relays == 1 && m->relay_paths == 1 && m->paths[0].hash_count == 2 && m->paths[0].hash_size == 1);
+    CHECK(memcmp(m->paths[0].hashes, two, 2) == 0 && m->paths[0].snr_quarter_db == 5 * 4);
+    CHECK(m->has_rssi && m->rssi == -84 && m->packet_hash != 0);
+    uint32_t channel_id = m->id;
+    const meshcore_message_t *d = last_message(direct_conversation(radio.contacts[1].key));
+    CHECK(d != NULL && strcmp(d->text, "Tu es là ?") == 0 && d->direct_route && d->has_snr);
+    CHECK(d->relays == 1 && d->relay_paths == 1 && d->paths[0].hashes[0] == 0x30 && d->rssi == -97);
+    /* Later copies: another way (kept), the same way again (only counted). */
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, one, 1, payload, size, 0, -90);
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, two, 2, payload, size, 0, -90);
+    run(50, 0);
+    m = meshcore_model_find_message(&model, channel_id, NULL);
+    CHECK(m->relays == 3 && m->relay_paths == 2 && m->paths[1].hashes[0] == 0x30 && m->rssi == -84);
+    /* Too late: not counted any more. */
+    run(MESHCORE_COMPANION_COPIES_MS + 1000U, 0);
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, one, 1, payload, size, 0, -90);
+    run(50, 0);
+    CHECK(meshcore_model_find_message(&model, channel_id, NULL)->relays == 3);
+    CHECK(comp.paths_found == 2);
+    /* A direct message whose packet was not heard: no path, no harm. */
+    radio.offline = 1;
+    reply(&waiting, 1);
+    run(200, 0);
+    d = last_message(direct_conversation(radio.contacts[1].key));
+    CHECK(d != NULL && d->relays == 0 && d->relay_paths == 0 && !d->has_rssi);
+}
+
 int main(void)
 {
     test_clean_text();
@@ -1197,6 +1277,7 @@ int main(void)
     test_startup(1); /* every frame split byte by byte */
     test_startup(7);
     test_actions();
+    test_message_paths();
     test_node_requests();
     test_trace();
     test_stage2();

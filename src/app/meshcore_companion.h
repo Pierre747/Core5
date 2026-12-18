@@ -42,6 +42,11 @@
 #define MESHCORE_COMPANION_REQ_MAX_MS 30000U     /* ... and at most */
 #define MESHCORE_COMPANION_MAX_RELAYS 4U         /* channel messages whose relays are looked for */
 #define MESHCORE_COMPANION_RELAY_WINDOW_MS 120000U /* relays counted this long after the send */
+/* 0.9.44: a received message's packet, found in the receive log. */
+#define MESHCORE_COMPANION_HEARD 8U               /* recent text packets kept for the next message */
+#define MESHCORE_COMPANION_HEARD_MS 20000U        /* a packet waits this long for its message */
+#define MESHCORE_COMPANION_RECEIVED 6U            /* recent messages whose other copies are counted */
+#define MESHCORE_COMPANION_COPIES_MS 60000U       /* copies counted this long after the message */
 #define MESHCORE_COMPANION_PROTOCOL 3U      /* version asked in DEVICE_QUERY */
 
 typedef size_t (*meshcore_companion_write_t)(const uint8_t *data, size_t length, void *user);
@@ -138,6 +143,27 @@ typedef struct {
     } relays[MESHCORE_COMPANION_MAX_RELAYS];
     size_t relay_next;
     uint32_t rx_log_frames, relays_heard; /* diagnostics */
+    /* 0.9.44: text packets of the receive log (channel and direct), each
+     * with the repeaters it came through: the radio logs a packet before it
+     * hands over the message. A channel message is found by its very
+     * payload (built again from its secret, time and text); a direct one
+     * (encrypted for this radio only) by its sender's and this radio's
+     * identifiers, the latest packet of the last seconds. */
+    struct {
+        uint32_t hash, at_ms;
+        uint8_t type, dst, src;
+        uint8_t hash_size, hash_count;
+        uint8_t path[MESHCORE_MODEL_RELAY_PATH_BYTES];
+        int8_t snr, rssi;
+        bool used;
+    } heard[MESHCORE_COMPANION_HEARD];
+    size_t heard_next;
+    struct {
+        uint32_t hash, message_id, at_ms;
+        bool used;
+    } received[MESHCORE_COMPANION_RECEIVED];
+    size_t received_next;
+    uint32_t paths_found; /* diagnostics: received messages whose packet was found */
     /* Requests to a node (0.6.12): a repeater or a sensor answers only a
      * client in its access list, so a guest login (empty password) comes
      * first; a room login is the same exchange with the user's password. */

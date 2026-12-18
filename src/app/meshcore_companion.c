@@ -632,20 +632,30 @@ static void channel_info(meshcore_companion_t *c, const uint8_t *f, size_t n)
 /* Hops of a received packet: 0xFF is a direct route (unknown here). */
 static int hops_of(uint8_t path_len) { return path_len == 0xFF ? -1 : (int)(path_len & 0x3FU); }
 
+static uint32_t payload_hash(const uint8_t *p, size_t n);
+static void message_packet(meshcore_companion_t *c, uint32_t id, uint32_t hash, const uint8_t *sender_key);
+
 static void message_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
 {
     size_t i = 1;
     bool v3 = f[0] == RESP_CONTACT_MSG_V3 || f[0] == RESP_CHANNEL_MSG_V3;
     bool channel = f[0] == RESP_CHANNEL_MSG || f[0] == RESP_CHANNEL_MSG_V3;
-    if (v3)
+    meshcore_reception_t rx = {0};
+    if (v3) {
+        rx.has_snr = true; /* 0.9.44 */
+        rx.snr_quarter_db = (int8_t)f[1];
         i += 3; /* SNR, two reserved bytes */
+    }
     char text[MESHCORE_MODEL_TEXT_SIZE];
+    uint32_t id = 0;
     if (channel) {
         if (n < i + 7U)
             return;
         uint8_t slot = f[i];
         int hops = hops_of(f[i + 1]);
+        rx.direct_route = f[i + 1] == 0xFF;
         uint8_t txt_type = f[i + 2];
+        rx.sent_epoch = le32(f + i + 3);
         i += 7;
         if (txt_type != TXT_TYPE_PLAIN)
             return;
@@ -663,15 +673,26 @@ static void message_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
         meshcore_companion_clean_text((const uint8_t *)body, strlen(body), text, MESHCORE_MODEL_TEXT_MAX);
         size_t conv = find_channel(c->model, slot);
         if (conv == (size_t)-1 || text[0] == '\0' || sender[0] == '\0' ||
-            !meshcore_model_receive_message(c->model, conv, sender, text, hops, c->now_ms))
+            !meshcore_model_receive_message_with(c->model, conv, sender, text, hops, &rx, c->now_ms, &id)) {
             logf_(c, "MeshCore: message of channel %u dropped", (unsigned)slot);
+            return;
+        }
+        /* 0.9.44: its packet, built again as the sender's radio made it. */
+        const meshcore_conversation_t *cv = meshcore_model_conversation(c->model, conv);
+        uint8_t payload[MESHCORE_PACKET_MAX_PAYLOAD];
+        size_t size = 0;
+        if (cv != NULL && cv->has_secret && colon != NULL &&
+            meshcore_packet_channel_text(cv->secret, rx.sent_epoch, sender, body, payload, &size))
+            message_packet(c, id, payload_hash(payload, size), NULL);
         return;
     }
     if (n < i + 12U)
         return;
     const uint8_t *prefix = f + i;
     int hops = hops_of(f[i + 6]);
+    rx.direct_route = f[i + 6] == 0xFF;
     uint8_t txt_type = f[i + 7];
+    rx.sent_epoch = le32(f + i + 8);
     i += 12;
     if (txt_type == TXT_TYPE_SIGNED) /* room post: 4 bytes of the author's key first */
         i += 4;
@@ -699,8 +720,11 @@ static void message_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     const meshcore_conversation_t *cv = meshcore_model_conversation(c->model, conv);
     const char *sender = node != NULL && node->name[0] != '\0' ? node->name : "?";
     if (cv == NULL || text[0] == '\0' ||
-        !meshcore_model_receive_message(c->model, conv, sender, text, hops, c->now_ms))
+        !meshcore_model_receive_message_with(c->model, conv, sender, text, hops, &rx, c->now_ms, &id)) {
         logf_(c, "MeshCore: direct message dropped");
+        return;
+    }
+    message_packet(c, id, 0, prefix); /* 0.9.44: its packet, by sender */
 }
 
 static void control_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
@@ -1395,13 +1419,105 @@ static void track_relays(meshcore_companion_t *c, uint32_t id, const meshcore_co
     (void)meshcore_model_relay_tracking(c->model, id);
 }
 
+/* 0.9.44: FNV-1a of a packet's payload (never 0): its copies share it. */
+static uint32_t payload_hash(const uint8_t *p, size_t n)
+{
+    uint32_t h = 2166136261U;
+    for (size_t i = 0; i < n; ++i)
+        h = (h ^ p[i]) * 16777619U;
+    return h != 0 ? h : 1U;
+}
+
+/* A copy of a received message's packet: counted on the message. */
+static void copy_heard(meshcore_companion_t *c, uint32_t id, uint32_t hash, const uint8_t *path, uint8_t hash_size,
+                       uint8_t hash_count, int8_t snr, int8_t rssi)
+{
+    (void)meshcore_model_message_copy(c->model, id, hash, path, hash_size, hash_count, snr, rssi);
+}
+
+/* A text packet (channel or direct) of the receive log: a later copy of a
+ * message already received, or kept for the message about to come. */
+static void text_packet_heard(meshcore_companion_t *c, const meshcore_packet_t *p, int8_t snr, int8_t rssi)
+{
+    if (p->type == MESHCORE_PACKET_TYPE_TXT_MSG && p->payload_size < 4U)
+        return; /* destination, source, MAC: then the text */
+    uint32_t hash = payload_hash(p->payload, p->payload_size);
+    uint8_t kept = (uint8_t)(p->hash_count * p->hash_size <= MESHCORE_MODEL_RELAY_PATH_BYTES
+                                 ? p->hash_count
+                                 : MESHCORE_MODEL_RELAY_PATH_BYTES / p->hash_size);
+    for (size_t k = 0; k < MESHCORE_COMPANION_RECEIVED; ++k)
+        if (c->received[k].used && c->now_ms - c->received[k].at_ms <= MESHCORE_COMPANION_COPIES_MS &&
+            c->received[k].hash == hash) {
+            copy_heard(c, c->received[k].message_id, hash, p->path, p->hash_size, kept, snr, rssi);
+            return;
+        }
+    size_t at = c->heard_next;
+    c->heard_next = (c->heard_next + 1U) % MESHCORE_COMPANION_HEARD;
+    c->heard[at].used = true;
+    c->heard[at].hash = hash;
+    c->heard[at].at_ms = c->now_ms;
+    c->heard[at].type = p->type;
+    c->heard[at].dst = p->type == MESHCORE_PACKET_TYPE_TXT_MSG ? p->payload[0] : 0U;
+    c->heard[at].src = p->type == MESHCORE_PACKET_TYPE_TXT_MSG ? p->payload[1] : 0U;
+    c->heard[at].hash_size = p->hash_size;
+    c->heard[at].hash_count = kept;
+    memcpy(c->heard[at].path, p->path, (size_t)kept * p->hash_size);
+    c->heard[at].snr = snr;
+    c->heard[at].rssi = rssi;
+}
+
+/* A message just received: its packet among those heard (hash, or for a
+ * direct one 0 and its sender's first key byte), every copy counted; then
+ * kept so that the copies still to come are counted too. */
+static void message_packet(meshcore_companion_t *c, uint32_t id, uint32_t hash, const uint8_t *sender_key)
+{
+    const uint8_t *self = meshcore_model_self_key(c->model);
+    if (hash == 0) { /* direct: the latest packet from that sender to this radio */
+        uint32_t best_age = UINT32_MAX;
+        for (size_t k = 0; k < MESHCORE_COMPANION_HEARD; ++k) {
+            uint32_t age = c->now_ms - c->heard[k].at_ms;
+            if (c->heard[k].used && c->heard[k].type == MESHCORE_PACKET_TYPE_TXT_MSG && sender_key != NULL &&
+                c->heard[k].src == sender_key[0] && (self == NULL || c->heard[k].dst == self[0]) &&
+                age <= MESHCORE_COMPANION_HEARD_MS && age < best_age) {
+                best_age = age;
+                hash = c->heard[k].hash;
+            }
+        }
+        if (hash == 0)
+            return;
+    }
+    bool found = false;
+    for (size_t k = 0; k < MESHCORE_COMPANION_HEARD; ++k)
+        if (c->heard[k].used && c->heard[k].hash == hash &&
+            c->now_ms - c->heard[k].at_ms <= MESHCORE_COMPANION_HEARD_MS) {
+            copy_heard(c, id, hash, c->heard[k].path, c->heard[k].hash_size, c->heard[k].hash_count,
+                       c->heard[k].snr, c->heard[k].rssi);
+            c->heard[k].used = false;
+            found = true;
+        }
+    if (found)
+        ++c->paths_found;
+    size_t at = c->received_next;
+    c->received_next = (c->received_next + 1U) % MESHCORE_COMPANION_RECEIVED;
+    c->received[at].used = true;
+    c->received[at].hash = hash;
+    c->received[at].message_id = id;
+    c->received[at].at_ms = c->now_ms;
+}
+
 /* PUSH_CODE_LOG_RX_DATA: SNR x 4, RSSI, the raw packet. A relay of a
  * channel message sent here has exactly its payload. */
 static void rx_log_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
 {
     ++c->rx_log_frames;
     meshcore_packet_t p;
-    if (n < 4 || !meshcore_packet_parse(f + 3, n - 3, &p) || p.type != MESHCORE_PACKET_TYPE_GRP_TXT)
+    if (n < 4 || !meshcore_packet_parse(f + 3, n - 3, &p))
+        return;
+    if (p.type == MESHCORE_PACKET_TYPE_TXT_MSG) {
+        text_packet_heard(c, &p, (int8_t)f[1], (int8_t)f[2]);
+        return;
+    }
+    if (p.type != MESHCORE_PACKET_TYPE_GRP_TXT)
         return;
     for (size_t k = 0; k < MESHCORE_COMPANION_MAX_RELAYS; ++k) {
         if (!c->relays[k].used)
@@ -1418,6 +1534,7 @@ static void rx_log_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
             return;
         }
     }
+    text_packet_heard(c, &p, (int8_t)f[1], (int8_t)f[2]); /* 0.9.44: someone else's */
 }
 
 static bool send_message(meshcore_companion_t *c, uint32_t id)
