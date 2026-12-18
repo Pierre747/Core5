@@ -16,7 +16,7 @@ static const char *const fr_lines[] = {
     "@name Français",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.47",
+    "@version 0.9.48",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -29,6 +29,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"\\nAdvertised position %s\"",
     "msgstr \"\\nPosition annoncée %s\"",
+    "",
+    "msgid \"\\nApproximate start (your Internet address): dashed line.\"",
+    "msgstr \"\\nDépart approximatif (ton adresse Internet) : trait en pointillés.\"",
     "",
     "msgid \"\\nBack here at %s\"",
     "msgstr \"\\nRevenu ici à %s\"",
@@ -56,6 +59,9 @@ static const char *const fr_lines[] = {
     "",
     "msgid \"\\nThen here, at %s\"",
     "msgstr \"\\nPuis ici, à %s\"",
+    "",
+    "msgid \"\\nYour approximate position (Internet address) is %d km from the first point: too far to be right, no line from you.\"",
+    "msgstr \"\\nTa position approximative (adresse Internet) est à %d km du premier point : trop loin pour être juste, aucun trait depuis toi.\"",
     "",
     "msgid \"\\nYour position is unknown (no GPS fix): no line from you.\"",
     "msgstr \"\\nTa position est inconnue (pas de position GPS) : aucun trait depuis toi.\"",
@@ -3932,7 +3938,7 @@ static const char *const es_lines[] = {
     "@name Español",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.47",
+    "@version 0.9.48",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -3945,6 +3951,9 @@ static const char *const es_lines[] = {
     "",
     "msgid \"\\nAdvertised position %s\"",
     "msgstr \"\\nPosición anunciada %s\"",
+    "",
+    "msgid \"\\nApproximate start (your Internet address): dashed line.\"",
+    "msgstr \"\\nSalida aproximada (tu dirección de Internet): línea discontinua.\"",
     "",
     "msgid \"\\nBack here at %s\"",
     "msgstr \"\\nDe vuelta aquí a %s\"",
@@ -3972,6 +3981,9 @@ static const char *const es_lines[] = {
     "",
     "msgid \"\\nThen here, at %s\"",
     "msgstr \"\\nLuego aquí, a %s\"",
+    "",
+    "msgid \"\\nYour approximate position (Internet address) is %d km from the first point: too far to be right, no line from you.\"",
+    "msgstr \"\\nTu posición aproximada (dirección de Internet) está a %d km del primer punto: demasiado lejos para ser correcta, ninguna línea desde ti.\"",
     "",
     "msgid \"\\nYour position is unknown (no GPS fix): no line from you.\"",
     "msgstr \"\\nTu posición es desconocida (sin posición GPS): ninguna línea desde ti.\"",
@@ -7844,8 +7856,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 119524U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 118094U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 119936U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 118517U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

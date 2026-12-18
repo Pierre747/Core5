@@ -11,6 +11,23 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.48 — 18/12/2026
+
+### Majeur
+- **Chemin sur la carte depuis ta position Internet** : sans GPS, ni
+  position fixe ou pointée, ni position annoncée par ta radio, le trajet
+  part maintenant de la position approximative de ton adresse Internet, en
+  pointillés, si elle est à moins de 150 km du premier point du trajet. Plus
+  loin (une adresse Starlink à Paris), aucun trait, et la carte dit à combien
+  de kilomètres elle tombe (essayé sur la Tab5, 18/12 : aucun trait du
+  tout). Sans microSD.
+
+### Mineur
+- Journal série : `position pointed on the map` et `pointed position
+  removed` sont écrits quel que soit le réglage de la trace.
+- Tests : le trait en pointillés est vérifié pixel par pixel (tirets et
+  trous), et la note « trop loin » avec un point à 500 km.
+
 ## 0.9.47 — 18/12/2026
 
 ### Majeur

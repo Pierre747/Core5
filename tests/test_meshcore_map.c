@@ -342,6 +342,49 @@ static void test_online(const char *root)
     CHECK(fabs(snap.centre.latitude - 44.5) < 1e-3);
     run(2000);
     CHECK(__atomic_load_n(&locate_calls, __ATOMIC_SEQ_CST) == 1); /* once a session */
+    /* 0.9.48 (Tab5, 18/12): a path with only the Internet position for you:
+     * dashed from there when it is near; 500 km off, no line, and why. */
+    {
+        meshcore_path_t path;
+        memset(&path, 0, sizeof(path));
+        path.count = path.placed = 1;
+        path.hops[0].known = path.hops[0].placed = true;
+        path.hops[0].point = (meshcore_geo_point_t){44.4300, 0.0300}; /* ~13 km from Marmande */
+        snprintf(path.hops[0].name, sizeof(path.hops[0].name), "Relais");
+        meshcore_map_show_path(&path, "Chemin : 1 répéteur(s), 1 sur la carte");
+        run(400);
+        settle(display, map);
+        CHECK(meshcore_map_snapshot(map, &snap) && strstr(snap.path_text, "Départ approximatif") != NULL);
+        CHECK(strstr(snap.path_text, "inconnue") == NULL);
+        /* Along the line: amber dashes and gaps. */
+        lv_area_t ma;
+        lv_obj_get_coords(map, &ma);
+        double cx, cy, sx, sy, hx, hy;
+        CHECK(meshcore_geo_to_pixel(snap.centre, snap.zoom, &cx, &cy));
+        CHECK(meshcore_geo_to_pixel(pos.point, snap.zoom, &sx, &sy));
+        CHECK(meshcore_geo_to_pixel(path.hops[0].point, snap.zoom, &hx, &hy));
+        double ox = ma.x1 + lv_area_get_width(&ma) / 2.0 - cx, oy = ma.y1 + lv_area_get_height(&ma) / 2.0 - cy;
+        int amber = 0, other = 0;
+        for (int i = 0; i <= 60; ++i) {
+            double t = 0.2 + 0.6 * i / 60.0;
+            int x = (int)lround(ox + sx + (hx - sx) * t), y = (int)lround(oy + sy + (hy - sy) * t);
+            if (x < 0 || y < 0 || x >= 1280 || y >= 720)
+                continue;
+            uint16_t p = frame[y * 1280 + x];
+            if ((p >> 11) >= 20 && ((p >> 5) & 63) >= 28 && (p & 31) <= 14)
+                ++amber;
+            else
+                ++other;
+        }
+        CHECK(amber >= 10 && other >= 10);
+        path.hops[0].point = (meshcore_geo_point_t){48.8566, 2.3522}; /* Paris: ~500 km */
+        meshcore_map_show_path(&path, "Chemin : 1 répéteur(s), 1 sur la carte");
+        run(400);
+        CHECK(meshcore_map_snapshot(map, &snap) && strstr(snap.path_text, "trop loin") != NULL);
+        CHECK(strstr(snap.path_text, " km ") != NULL);
+        meshcore_map_clear_path();
+        run(100);
+    }
     /* A GPS fix wins; lost, the zone comes back. Off: no position. */
     meshcore_map_set_position((meshcore_geo_point_t){44.4985, 0.1660}, true);
     meshcore_map_position(&pos);
@@ -925,7 +968,7 @@ static void test_nodes(void)
         CHECK(path.count == 1 && path.placed == 1);
         meshcore_map_show_path(&path, "Chemin : 1 répéteur(s), 1 sur la carte");
         run(300);
-        bool none = where.source == MESHCORE_MAP_POSITION_NONE || where.source == MESHCORE_MAP_POSITION_APPROX;
+        bool none = where.source == MESHCORE_MAP_POSITION_NONE; /* 0.9.48: the Internet's has its own note */
         CHECK(meshcore_map_snapshot(map, &snap) && strncmp(snap.path_text, "Chemin : 1 répéteur", 20) == 0);
         CHECK((strstr(snap.path_text, "Ta position est inconnue") != NULL) == none);
         meshcore_advert_location_t radio = {.share = true, .latitude_e6 = 44498000, .longitude_e6 = 166000};

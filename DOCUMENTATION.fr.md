@@ -567,10 +567,12 @@ position.
 
 Le trajet part de ta position : GPS, position fixe ou point choisi sur la carte
 (appui long, POSITIONNER ICI). Sans elle, CORE5 prend la dernière position
-annoncée par ta radio. La position approximative tirée d'Internet n'est jamais
-utilisée : elle peut tomber à des kilomètres (une connexion Starlink peut
-placer la Tab5 à Paris). Si aucune n'est connue, le trajet commence au premier
-répéteur et la carte l'indique.
+annoncée par ta radio. Sinon, la position approximative tirée de ton adresse
+Internet sert de départ, en **pointillés**, si elle est à moins de 150 km du
+premier point du trajet (tu entends ce relais, tu es donc à sa portée). Plus
+loin, elle est refusée : une connexion Starlink peut placer la Tab5 à Paris,
+et la carte dit à combien de kilomètres elle tombe. Si aucune n'est connue, le
+trajet commence au premier répéteur et la carte l'indique. Sans microSD.
 
 ### Messages directs et rooms
 

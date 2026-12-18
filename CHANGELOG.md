@@ -11,6 +11,23 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.48 — 2026-12-18
+
+### Major
+- **Path on the map from your Internet position**: without GPS, a fixed or
+  pointed position, or a position advertised by your radio, the route now
+  starts from the approximate position of your Internet address, as a
+  dashed line, when it is within 150 km of the route's first point. Farther
+  (a Starlink address in Paris), no line, and the map says how many
+  kilometres off it is (tried on the Tab5, 18/12: no line at all). Works
+  without a microSD.
+
+### Minor
+- Serial log: `position pointed on the map` and `pointed position removed`
+  are written whatever the trace setting.
+- Tests: the dashed line is checked pixel by pixel (dashes and gaps), and
+  the "too far" note with a point 500 km away.
+
 ## 0.9.47 — 2026-12-18
 
 ### Major

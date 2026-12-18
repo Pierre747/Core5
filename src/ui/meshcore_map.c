@@ -344,6 +344,43 @@ static void line(lv_layer_t *layer, int32_t x1, int32_t y1, int32_t x2, int32_t 
     lv_draw_line(layer, &l);
 }
 
+/* 0.9.48: a dashed line (LVGL dashes only straight across or down): the
+ * part inside the clip area (Liang-Barsky), then one stroke per dash. */
+static void dashed_line(lv_layer_t *layer, const lv_area_t *clip, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
+                        int32_t width, int32_t dash, int32_t gap, uint32_t color, lv_opa_t opa)
+{
+    double dx = x2 - x1, dy = y2 - y1, t0 = 0.0, t1 = 1.0;
+    const double p[4] = {-dx, dx, -dy, dy};
+    const double q[4] = {x1 - (clip->x1 - 20.0), (clip->x2 + 20.0) - x1, y1 - (clip->y1 - 20.0), (clip->y2 + 20.0) - y1};
+    for (int i = 0; i < 4; ++i) {
+        if (p[i] == 0.0) {
+            if (q[i] < 0.0)
+                return;
+            continue;
+        }
+        double t = q[i] / p[i];
+        if (p[i] < 0.0)
+            t0 = t > t0 ? t : t0;
+        else
+            t1 = t < t1 ? t : t1;
+        if (t0 > t1)
+            return;
+    }
+    double len = sqrt(dx * dx + dy * dy);
+    if (len < 1.0)
+        return;
+    double step = (double)(dash + gap) / len, on = (double)dash / len;
+    /* Dashes counted from the start of the whole line: they stay put while the map moves. */
+    double t = floor(t0 / step) * step;
+    for (int n = 0; t < t1 && n < 400; t += step, ++n) {
+        double a = t < t0 ? t0 : t, b = t + on > t1 ? t1 : t + on;
+        if (b <= a)
+            continue;
+        line(layer, x1 + (int32_t)lround(dx * a), y1 + (int32_t)lround(dy * a), x1 + (int32_t)lround(dx * b),
+             y1 + (int32_t)lround(dy * b), width, color, opa);
+    }
+}
+
 static void tag(map_t *s, lv_layer_t *layer, int32_t x, int32_t y, const char *text)
 {
     lv_draw_label_dsc_t l;
@@ -943,20 +980,44 @@ static void position_of_tab5(meshcore_geo_point_t *p, bool *ok);
 
 /* 0.9.46: where a path starts: the Tab5 (GPS, fixed or pointed position),
  * else the position its radio last advertised (sent from the GPS earlier).
- * The approximate Internet position never: it can be a town away (a
- * Starlink address placed in Paris, 18/12). */
-static bool path_start(const map_t *s, meshcore_geo_point_t *p)
+ * 0.9.48 (Tab5, 18/12: no line at all from an Internet position): else the
+ * approximate Internet position, drawn dashed, when it is believable: within
+ * radio range of the first repeater placed (or of the sender, heard
+ * directly). A Starlink address placed in Paris is 500 km off: refused. */
+#define PATH_APPROX_MAX_M 150000.0
+
+typedef enum { START_NONE, START_KNOWN, START_APPROX, START_FAR } path_start_t;
+
+static path_start_t path_start(const map_t *s, meshcore_geo_point_t *p, double *metres)
 {
     bool ok = false;
     position_of_tab5(p, &ok);
     if (ok)
-        return true;
+        return START_KNOWN;
     const meshcore_advert_location_t *radio = s != NULL && s->model != NULL ? meshcore_model_advert_location(s->model) : NULL;
-    if (radio == NULL || (radio->latitude_e6 == 0 && radio->longitude_e6 == 0))
-        return false;
-    p->latitude = radio->latitude_e6 / 1e6;
-    p->longitude = radio->longitude_e6 / 1e6;
-    return true;
+    if (radio != NULL && (radio->latitude_e6 != 0 || radio->longitude_e6 != 0)) {
+        p->latitude = radio->latitude_e6 / 1e6;
+        p->longitude = radio->longitude_e6 / 1e6;
+        return START_KNOWN;
+    }
+    meshcore_map_position_t pos;
+    meshcore_map_position(&pos);
+    if (pos.source != MESHCORE_MAP_POSITION_APPROX)
+        return START_NONE;
+    *p = pos.point;
+    const meshcore_geo_point_t *next = NULL; /* the first point after you */
+    for (size_t i = 0; next == NULL && i < shared.path.count; ++i)
+        if (shared.path.hops[i].placed)
+            next = &shared.path.hops[i].point;
+    if (next == NULL && shared.path.has_end)
+        next = &shared.path.end;
+    double d = 0.0;
+    if (next != NULL && meshcore_geo_distance(*p, *next, &d, NULL) && d > PATH_APPROX_MAX_M) {
+        if (metres != NULL)
+            *metres = d;
+        return START_FAR;
+    }
+    return START_APPROX;
 }
 
 /* 0.9.41: the path: from the Tab5 through each repeater placed, numbered. */
@@ -968,9 +1029,10 @@ static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
     int32_t px = 0, py = 0;
     bool have_prev = false;
     meshcore_geo_point_t me;
-    bool me_ok = path_start(s, &me);
+    path_start_t start = path_start(s, &me, NULL);
+    bool approx = start == START_APPROX; /* its first line dashed */
     double x, y;
-    if (me_ok && meshcore_geo_to_pixel(me, s->zoom, &x, &y)) {
+    if ((start == START_KNOWN || approx) && meshcore_geo_to_pixel(me, s->zoom, &x, &y)) {
         px = a->x1 + (int32_t)lround(x - left);
         py = a->y1 + (int32_t)lround(y - top);
         have_prev = true;
@@ -981,8 +1043,11 @@ static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
         if (!h->placed || !meshcore_geo_to_pixel(h->point, s->zoom, &x, &y))
             continue;
         int32_t hx = a->x1 + (int32_t)lround(x - left), hy = a->y1 + (int32_t)lround(y - top);
-        if (have_prev)
+        if (have_prev && approx)
+            dashed_line(layer, a, px, py, hx, hy, s->compact ? 2 : 3, s->compact ? 8 : 12, s->compact ? 6 : 9, 0xF2B04C, 200);
+        else if (have_prev)
             line(layer, px, py, hx, hy, s->compact ? 2 : 4, 0xF2B04C, 230);
+        approx = false;
         lv_draw_rect_dsc_t dot;
         lv_draw_rect_dsc_init(&dot);
         dot.radius = LV_RADIUS_CIRCLE;
@@ -1019,7 +1084,9 @@ static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
     }
     if (shared.path.has_end && meshcore_geo_to_pixel(shared.path.end, s->zoom, &x, &y)) { /* the contact */
         int32_t ex = a->x1 + (int32_t)lround(x - left), ey = a->y1 + (int32_t)lround(y - top);
-        if (have_prev)
+        if (have_prev && approx) /* heard directly, from an approximate start */
+            dashed_line(layer, a, px, py, ex, ey, s->compact ? 2 : 3, s->compact ? 8 : 12, s->compact ? 6 : 9, 0xF2B04C, 200);
+        else if (have_prev)
             line(layer, px, py, ex, ey, s->compact ? 2 : 4, 0xF2B04C, 230);
         lv_draw_rect_dsc_t dot;
         lv_draw_rect_dsc_init(&dot);
@@ -1473,9 +1540,26 @@ static void path_fit(map_t *s)
         lv_obj_set_hidden(s->path_label, !shared.has_path);
         /* 0.9.46: no start known: say why the line from here is missing. */
         meshcore_geo_point_t start;
-        char text[sizeof(shared.path_title) + 120];
-        snprintf(text, sizeof(text), "%s%s", shared.path_title,
-                 path_start(s, &start) ? "" : _("\nYour position is unknown (no GPS fix): no line from you."));
+        double far = 0.0;
+        char note[200] = "";
+        switch (path_start(s, &start, &far)) {
+        case START_APPROX: /* 0.9.48 */
+            snprintf(note, sizeof(note), "%s", _("\nApproximate start (your Internet address): dashed line."));
+            break;
+        case START_FAR:
+            snprintf(note, sizeof(note),
+                     _("\nYour approximate position (Internet address) is %d km from the first point: too far to be "
+                       "right, no line from you."),
+                     (int)lround(far / 1000.0));
+            break;
+        case START_NONE:
+            snprintf(note, sizeof(note), "%s", _("\nYour position is unknown (no GPS fix): no line from you."));
+            break;
+        default:
+            break;
+        }
+        char text[sizeof(shared.path_title) + sizeof(note)];
+        snprintf(text, sizeof(text), "%s%s", shared.path_title, note);
         if (shared.has_path && strcmp(lv_label_get_text(s->path_label), text) != 0)
             lv_label_set_text(s->path_label, text);
     }
@@ -1484,7 +1568,8 @@ static void path_fit(map_t *s)
     s->path_seen = shared.path_serial;
     meshcore_geo_point_t pts[MESHCORE_PATH_MAX + 1];
     size_t n = 0;
-    if (path_start(s, &pts[0])) /* 0.9.46: or the radio's last advertised position */
+    path_start_t start = path_start(s, &pts[0], NULL); /* 0.9.46: or the radio's; 0.9.48: or Internet's, near */
+    if (start == START_KNOWN || start == START_APPROX)
         ++n;
     for (size_t i = 0; i < shared.path.count; ++i)
         if (shared.path.hops[i].placed)

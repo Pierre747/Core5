@@ -547,10 +547,12 @@ route goes on to the sender when it advertises its position.
 
 The route starts from your position: GPS, fixed position or a point chosen on
 the map (long press, SET POSITION HERE). Without one, CORE5 takes the last
-position your radio advertised. The approximate position from the Internet is
-never used: it can be kilometres away (a Starlink connection can place the
-Tab5 in Paris). When none is known, the route starts at the first repeater and
-the map says so.
+position your radio advertised. Otherwise the approximate position from your
+Internet address starts it, **dashed**, when it is within 150 km of the
+route's first point (you hear that relay, so you are within its range).
+Farther, it is refused: a Starlink connection can place the Tab5 in Paris, and
+the map says how many kilometres off it is. When none is known, the route
+starts at the first repeater and the map says so. No microSD needed.
 
 ### Direct messages and rooms
 

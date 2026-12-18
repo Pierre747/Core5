@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.47
+@version 0.9.48
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -19,6 +19,9 @@ msgstr "\nBatería anunciada %u %%"
 
 msgid "\nAdvertised position %s"
 msgstr "\nPosición anunciada %s"
+
+msgid "\nApproximate start (your Internet address): dashed line."
+msgstr "\nSalida aproximada (tu dirección de Internet): línea discontinua."
 
 msgid "\nBack here at %s"
 msgstr "\nDe vuelta aquí a %s"
@@ -46,6 +49,9 @@ msgstr "\nSeñal %d dBm • SNR %s%d%c%d dB"
 
 msgid "\nThen here, at %s"
 msgstr "\nLuego aquí, a %s"
+
+msgid "\nYour approximate position (Internet address) is %d km from the first point: too far to be right, no line from you."
+msgstr "\nTu posición aproximada (dirección de Internet) está a %d km del primer punto: demasiado lejos para ser correcta, ninguna línea desde ti."
 
 msgid "\nYour position is unknown (no GPS fix): no line from you."
 msgstr "\nTu posición es desconocida (sin posición GPS): ninguna línea desde ti."
