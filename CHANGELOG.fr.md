@@ -26,7 +26,7 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   plus dessinée et revient d'un coup au réveil.
 
 ### Mineur
-- Journal série : `pointed position removed`.
+- Journal série : `pointed position removed` (en 0.9.47 seulement avec la trace, que la Tab5 n'a pas : écrit quel que soit le réglage dès la version suivante).
 - Test : sous l'écran de veille et le verrouillage, l'application n'est pas
   dessinée ; elle l'est de nouveau une fois découverte
   (`test_meshcore_device_ui`, sur un écran qui dessine vraiment).

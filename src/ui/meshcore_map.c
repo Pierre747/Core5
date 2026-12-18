@@ -745,7 +745,7 @@ bool meshcore_map_point_at(meshcore_geo_point_t g)
     shared.pointed_set = true;
     shared.pointed_order = ++shared.order;
     position_touch();
-    meshcore_trace("position", "position pointed on the map");
+    meshcore_notice("position", "position pointed on the map");
     if (shared.live != NULL)
         glide_to(shared.live, g, 0);
     return true;
@@ -757,7 +757,7 @@ bool meshcore_map_forget_pointed(void)
         return false;
     shared.pointed_set = false;
     position_touch();
-    meshcore_trace("position", "pointed position removed");
+    meshcore_notice("position", "pointed position removed");
     if (shared.live != NULL)
         lv_obj_invalidate(shared.live->map);
     return true;

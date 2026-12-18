@@ -26,7 +26,7 @@ detailed technical notes (in French) are in
   comes back in one pass when you wake it.
 
 ### Minor
-- Serial log: `pointed position removed`.
+- Serial log: `pointed position removed` (in 0.9.47 only with the trace on, which the Tab5 does not have: written whatever the setting from the next version).
 - Test: under the sleep screen and the lock, the app is not drawn; it is
   again once uncovered (`test_meshcore_device_ui`, on a display that
   renders).

@@ -12,6 +12,7 @@
 #include "ui/meshcore_workspace.h"
 #include "app/meshcore_png.h"
 #include "app/meshcore_tiles.h"
+#include "app/meshcore_trace.h"
 #include "tile_fixtures.h"
 #include "ui/meshcore_tile_jpeg.h"
 #include <math.h>
@@ -945,6 +946,12 @@ static void test_nodes(void)
     lv_display_delete(display);
 }
 
+static char notice_seen[160];
+static void notice_sink(const char *area, const char *message)
+{
+    snprintf(notice_seen, sizeof(notice_seen), "%s: %s", area, message);
+}
+
 /* 0.9.47 (Tab5, 18/12): a pointed position could not be removed; a touch
  * on its marker now opens its card, RETIRER gives the other sources back. */
 static void test_pointed_card(void)
@@ -991,8 +998,12 @@ static void test_pointed_card(void)
     CHECK(strcmp(lv_label_get_text(lv_obj_get_child(snap.card_use, 0)), "RETIRER") == 0);
     meshcore_map_position(&pos);
     CHECK(pos.source == MESHCORE_MAP_POSITION_POINTED && near(pos.point, marmande, 1e-9)); /* not moved */
+    meshcore_notice_set_sink(notice_sink); /* 0.9.48: in the serial log, not only with the trace on */
+    notice_seen[0] = '\0';
     tap(snap.card_use);
     run(300);
+    meshcore_notice_set_sink(NULL);
+    CHECK(strcmp(notice_seen, "position: pointed position removed") == 0);
     meshcore_map_position(&pos);
     CHECK(pos.source != MESHCORE_MAP_POSITION_POINTED);
     CHECK(meshcore_map_snapshot(map, &snap) && !snap.card_open);
