@@ -390,6 +390,23 @@ bool meshcore_model_heard_node(meshcore_model_t *m, const meshcore_node_t *node)
     return true;
 }
 
+bool meshcore_model_set_node_name(meshcore_model_t *m, const uint8_t *key, const char *name)
+{
+    if (!writable(m) || key == NULL || name == NULL || name[0] == '\0' || !meshcore_model_name_valid(name))
+        return false;
+    size_t i = node_index(m, key);
+    if (i == MESHCORE_MODEL_MAX_NODES)
+        return false;
+    if (strcmp(m->nodes[i].name, name) == 0)
+        return false; /* nothing new */
+    memcpy(m->nodes[i].name, name, strlen(name) + 1U);
+    for (size_t d = 0; d < m->discovered_count; ++d) /* the DISCOVER list names it too */
+        if (memcmp(m->discovered[d].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            memcpy(m->discovered[d].name, name, strlen(name) + 1U);
+    notify(m);
+    return true;
+}
+
 static bool busy(meshcore_action_state_t state);
 
 /* ---- Stage 2 options --------------------------------------------------------------------- */

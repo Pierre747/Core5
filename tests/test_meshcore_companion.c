@@ -1190,6 +1190,100 @@ static void test_stage2(void)
 
 }
 
+/* 0.9.44: names come from the radio's records. An advert of a known
+ * contact is only its key (PUSH_CODE_ADVERT): the record is read again, so
+ * a node renamed by its owner is renamed here, and a node shown without a
+ * name (kept nameless, then found by DISCOVER) gets it. */
+static void discovery_reply(uint32_t tag, const uint8_t *key8)
+{
+    uint8_t push[4 + 6 + 8] = {0x8E, (uint8_t)(int8_t)(-4 * 4), (uint8_t)(int8_t)-100, 0, 0x90 | 2, 20};
+    put32(push + 6, tag);
+    memcpy(push + 10, key8, 8);
+    reply(push, sizeof(push));
+}
+
+static void test_names(void)
+{
+    setup_radio();
+    contact_t gaujac = {{0}, 2, "", 0, 0, 1797000000U - 60};
+    for (int k = 0; k < 32; ++k)
+        gaujac.key[k] = (uint8_t)(0x86 + k);
+    gaujac.flags = 1; /* a favourite, kept without its name */
+    radio.contacts[3] = gaujac;
+    radio.contact_count = 4;
+    start(0);
+    const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
+    const meshcore_node_t *g = meshcore_model_find_node(&model, radio.contacts[3].key);
+    CHECK(relay && strcmp(relay->name, "Relais Meilhan") == 0);
+    CHECK(g && g->name[0] == '\0' && g->favourite && !g->pending);
+
+    /* The relay's owner renames it: its next advert renames it here. */
+    radio.contacts[0].name = "Relais Gaujac";
+    unsigned int reads = radio.commands[30];
+    uint8_t advert[1 + 32] = {0x80};
+    memcpy(advert + 1, radio.contacts[0].key, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(radio.commands[30] == reads + 1 && strcmp(relay->name, "Relais Gaujac") == 0);
+    CHECK(logged("node 101112 now named \"Relais Gaujac\""));
+    /* The same advert again: read, nothing changes, nothing logged. */
+    log_count = 0;
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(radio.commands[30] == reads + 2 && strcmp(relay->name, "Relais Gaujac") == 0 && !logged("now named"));
+
+    /* DISCOVER finds the nameless favourite: its record is read; still
+     * nameless in the radio, so still nameless here. */
+    CHECK(meshcore_model_request_discovery(&model));
+    run(50, 0);
+    uint32_t tag = get32(radio.last_cmd + 3);
+    reads = radio.commands[30];
+    discovery_reply(tag, radio.contacts[3].key);
+    run(100, 0);
+    CHECK(radio.commands[30] == reads + 1 && g->name[0] == '\0' && g->favourite);
+    /* Its advert reaches the radio, which keeps the name: here too, and in
+     * the DISCOVER list. */
+    radio.contacts[3].name = "Repeater Gaujac \xF0\x9F\x93\xB6";
+    memcpy(advert + 1, radio.contacts[3].key, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(strcmp(g->name, "Repeater Gaujac \xF0\x9F\x93\xB6") == 0 && g->favourite);
+    const meshcore_discovered_t *d = meshcore_model_find_discovered(&model, g->key);
+    CHECK(d && strcmp(d->name, "Repeater Gaujac \xF0\x9F\x93\xB6") == 0);
+    /* A named node found again: no read. */
+    reads = radio.commands[30];
+    discovery_reply(tag, radio.contacts[0].key);
+    run(100, 0);
+    CHECK(radio.commands[30] == reads);
+    /* A node the radio does not keep (full key unknown): nothing asked. */
+    uint8_t stranger[8] = {0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7};
+    discovery_reply(tag, stranger);
+    run(100, 0);
+    CHECK(radio.commands[30] == reads && meshcore_model_find_node(&model, stranger) != NULL);
+    run(MESHCORE_COMPANION_DISCOVERY_MS, 0);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE);
+
+    /* Several adverts at once: each record read once, none lost. */
+    radio.contacts[0].name = "Relais 3";
+    radio.contacts[1].name = "Bob B.";
+    reads = radio.commands[30];
+    for (int k = 0; k < 2; ++k)
+        for (size_t c = 0; c < 2; ++c) {
+            memcpy(advert + 1, radio.contacts[c].key, 32);
+            reply(advert, sizeof(advert));
+        }
+    run(200, 0);
+    const meshcore_node_t *bob = meshcore_model_find_node(&model, radio.contacts[1].key);
+    CHECK(radio.commands[30] == reads + 2 && strcmp(relay->name, "Relais 3") == 0 && bob &&
+          strcmp(bob->name, "Bob B.") == 0);
+    /* A record gone from the radio: refused, the name stays. */
+    radio.contact_count = 1;
+    memcpy(advert + 1, radio.contacts[1].key, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(strcmp(bob->name, "Bob B.") == 0);
+}
+
 int main(void)
 {
     test_clean_text();
@@ -1199,6 +1293,7 @@ int main(void)
     test_actions();
     test_node_requests();
     test_trace();
+    test_names();
     test_stage2();
     test_no_radio();
     test_battery();

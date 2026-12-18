@@ -483,6 +483,9 @@ bool meshcore_model_set_link(meshcore_model_t *model, meshcore_link_state_t link
 /* Inserts or updates a node by key and records an advert event. When full,
  * the node with the oldest reception time is replaced. */
 bool meshcore_model_heard_node(meshcore_model_t *model, const meshcore_node_t *node);
+/* 0.9.44: the name of a known node as the radio's contact record gives it
+ * (found by DISCOVER, or renamed by its owner); true only when it changed. */
+bool meshcore_model_set_node_name(meshcore_model_t *model, const uint8_t *key, const char *name);
 /* Provider clock. Stored on every call; listeners are notified only when it
  * crosses a 10 s step, enough for ages shown in minutes. */
 bool meshcore_model_set_time(meshcore_model_t *model, uint32_t now_ms);
