@@ -11,6 +11,25 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.43 — 2026-12-18 (1.0 candidate)
+
+### Major
+- **1.0 candidate**: nothing new on screen; the last details before 1.0.
+- The way to 1.0 checked: a stable **v1.0.0** is offered to a 0.9.43 with
+  or without the betas, and a 1.0.0 is up to date with it. The tag must
+  have three numbers ("v1.0.0"; "v1.0" is not a version and would never be
+  offered).
+
+### Minor
+- Serial log: the start line no longer says "bêta" and names the three
+  ways to the radio: "CORE5 0.9.43 (MeshCore par un compagnon USB,
+  Bluetooth ou le Unit C6L, Wi-Fi par l'ESP32-C6)".
+- core5_log.py: an **endurance** part in the summary (how long the last
+  start ran; internal RAM free at first, at the end and lowest; PSRAM;
+  the trend over the run, "steady" or "down by about … KB"); a warning
+  when several Espressif devices are plugged into the PC (a C6L and the
+  Tab5 share the same ids).
+
 ## 0.9.42 — 2026-12-18
 
 ### Major

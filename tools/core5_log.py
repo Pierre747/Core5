@@ -52,6 +52,12 @@ def find_port():
             from serial.tools import list_ports
             found = sorted(list_ports.comports(), key=lambda p: p.device)
             esp = [p.device for p in found if p.vid == 0x303A]
+            if len(esp) > 1:
+                # 0.9.43: a C6L (or another ESP32) on the PC too: the same
+                # Espressif ids, so the first one may not be the Tab5.
+                print("Several Espressif devices: " + ", ".join(esp) + ". Taken: " + esp[0] +
+                      ". If it is not the Tab5 (lines without \"core5:\"), give its port with -p, "
+                      "or unplug the other one from the PC.", flush=True)
             if esp:
                 return esp[0]
         except Exception:  # an old pyserial: the names below
@@ -134,6 +140,31 @@ def record(port, seconds, do_reset, out):
     return lines
 
 
+def endurance(lines):
+    """0.9.43: for a long recording, how long the last start ran and how its
+    memory went (first, last and lowest internal RAM, PSRAM): a leak shows as
+    a free memory that keeps going down."""
+    stamps = [int(m.group(2)) for l in lines for m in [LINE.match(l)] if m and m.group(2).isdigit()]
+    mem = [(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+           for l in lines if "core5: memory:" in l
+           for m in [re.search(r"internal (\d+) KB free \(lowest (\d+) KB.*PSRAM (\d+) KB", l)] if m]
+    if not stamps or len(mem) < 2:
+        return []
+    up = max(stamps) // 1000
+    out = [f"Duration  {up // 3600} h {up % 3600 // 60:02d} min since the last start ({len(mem)} memory readings)"]
+    first, last = mem[0], mem[-1]
+    lowest = min(m[1] for m in mem)
+    out.append(f"  internal RAM free: {first[0]} KB at first, {last[0]} KB at the end; lowest ever {lowest} KB")
+    out.append(f"  PSRAM free: {first[2]} KB at first, {last[2]} KB at the end")
+    if up >= 1800 and len(mem) >= 6:
+        third = len(mem) // 3
+        early = sum(m[0] for m in mem[third:2 * third]) / max(1, third)
+        late = sum(m[0] for m in mem[2 * third:]) / max(1, len(mem) - 2 * third)
+        trend = "steady" if late >= early - 4 else f"down by about {early - late:.0f} KB (watch it)"
+        out.append(f"  trend over the run: {trend}")
+    return out
+
+
 def summary(lines):
     out = []
     first = {}
@@ -195,6 +226,7 @@ def summary(lines):
             out.append(f"  {count:4} x {example}")
     else:
         out.append("Problems  none")
+    out += endurance(last_start)
     crash = [i for i, l in enumerate(lines) if any(c in l for c in CRASH) and "core5: start:" not in l]
     start = first.get("Start", "")
     if "CRASH" in start or "BROWN-OUT" in start:

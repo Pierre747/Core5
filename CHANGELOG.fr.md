@@ -11,6 +11,26 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.43 — 18/12/2026 (candidate 1.0)
+
+### Majeur
+- **Candidate 1.0** : rien de nouveau à l'écran ; les derniers détails
+  avant la 1.0.
+- Le passage à la 1.0 vérifié : une **v1.0.0** stable est proposée à une
+  0.9.43, avec ou sans les bêtas, et une 1.0.0 est à jour avec elle.
+  L'étiquette doit avoir trois nombres (« v1.0.0 » ; « v1.0 » n'est pas
+  une version et ne serait jamais proposée).
+
+### Mineur
+- Journal série : la ligne de démarrage ne dit plus « bêta » et nomme les
+  trois façons de joindre la radio : « CORE5 0.9.43 (MeshCore par un
+  compagnon USB, Bluetooth ou le Unit C6L, Wi-Fi par l'ESP32-C6) ».
+- core5_log.py : une partie **endurance** dans le résumé (durée du dernier
+  démarrage ; RAM interne libre au début, à la fin et au plus bas ; PSRAM ;
+  la tendance, « steady » ou « down by about … KB ») ; un avertissement
+  quand plusieurs appareils Espressif sont branchés au PC (un C6L et le
+  Tab5 ont les mêmes identifiants).
+
 ## 0.9.42 — 18/12/2026
 
 ### Majeur

@@ -1,4 +1,4 @@
-/* CORE5 on the M5Stack Tab5 (beta).
+/* CORE5 on the M5Stack Tab5.
  *
  * The same screens as the simulator (src/ui, src/app) on the real panel and
  * touch, with real data only: the mesh comes from the Unit C6L on the Grove
@@ -587,7 +587,7 @@ void app_main(void)
     threads.inherit_cfg = false;
     if (esp_pthread_set_cfg(&threads) != ESP_OK)
         ESP_LOGW(TAG, "background threads: default settings kept");
-    ESP_LOGI(TAG, "CORE5 %s, bêta (MeshCore par un compagnon USB ou le Unit C6L, Wi-Fi par l'ESP32-C6)",
+    ESP_LOGI(TAG, "CORE5 %s (MeshCore par un compagnon USB, Bluetooth ou le Unit C6L, Wi-Fi par l'ESP32-C6)",
              MESHCORE_CORE5_VERSION);
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
