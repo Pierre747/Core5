@@ -11,6 +11,16 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.50 — 2026-12-18
+
+Release candidate: 0.9.49 plus two small fixes seen on the Tab5.
+
+### Minor
+- Inquiry after DISCOVER: a guest session already open (a status just
+  asked by you) counts as accepted; the log said "guest not tried" though
+  status, firmware and neighbours came.
+- Serial log: the clock answer of each node asked (`clock +7 s from ours`).
+
 ## 0.9.49 — 2026-12-18
 
 ### Major

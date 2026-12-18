@@ -11,6 +11,19 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.50 — 18/12/2026
+
+Candidate à la version stable : la 0.9.49 et deux petites corrections vues
+sur la Tab5.
+
+### Mineur
+- Interrogation après DISCOVER : une session invité déjà ouverte (un état
+  que tu venais de demander) compte comme acceptée ; le journal disait
+  « guest not tried » alors que l'état, le firmware et les voisins étaient
+  arrivés.
+- Journal série : la réponse d'horloge de chaque nœud interrogé
+  (`clock +7 s from ours`).
+
 ## 0.9.49 — 18/12/2026
 
 ### Majeur
