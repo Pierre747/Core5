@@ -91,7 +91,7 @@ avec tous les appareils et toutes les applications MeshCore.
   <tr>
     <td align="center" width="33%"><img src="docs/images/hardware/unit-c6l.webp" alt="M5Stack Unit C6L" width="200"><br><b>M5Stack Unit C6L</b><br><sub>Radio LoRa (SX1262 + ESP32-C6), 868 / 922 MHz, port Grove</sub></td>
     <td align="center" width="33%"><img src="docs/images/hardware/gps-v2.webp" alt="Module GPS M5Stack V2" width="200"><br><b>M5Stack GPS V2</b><br><sub>ATGM336H-6N sur le M5-Bus, interrupteurs <b>2 et 7</b> sur ON</sub></td>
-    <td align="center" width="33%"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="200"><br><b>Antenne GNSS BT-104D (en option)</b><br><sub>Spirale active GPS, GLONASS, BeiDou, Galileo (SMA), à la place de l'antenne livrée avec le module ; <b>inutilisable sans un adaptateur droit SMA mâle vers SMA femelle</b>, pour que le boîtier se referme</sub></td>
+    <td align="center" width="33%"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="200"><br><b>Antenne GNSS BT-104D (en option)</b><br><sub>Spirale active GPS, GLONASS, BeiDou, Galileo (SMA), pour un usage nomade, à la place de l'antenne à câble d'un mètre livrée avec le module ; <b>inutilisable sans un adaptateur droit SMA mâle vers SMA femelle</b>, pour que le boîtier se referme</sub></td>
   </tr>
 </table>
 

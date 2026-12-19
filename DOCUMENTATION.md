@@ -88,6 +88,15 @@ adapter** described below, without which it does not work. It is an **active
 spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
 GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm.
 
+**Why the BT-104D? A comfort choice, not a necessity.** The antenna supplied
+with the M5Stack GPS v2 module is a flat antenna at the end of a **one-metre
+cable**. It receives very well, but that cable hangs behind the Tab5 as soon as
+you move around. The BT-104D screws straight onto the module: no more cable,
+the Tab5 stays compact and is stowed in one piece. It therefore mostly suits
+**on-the-go use** (on foot, hiking, out in the field). For use at a fixed spot,
+or if the cable does not bother you, keep the stock antenna: there is nothing
+to buy.
+
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight SMA male to SMA female adapter raising the antenna" width="260"></p>
 <p align="center"><sub>A single adapter, shown from two angles: on the left the nut side (SMA male, with a <b>pin</b> in the middle), which screws onto the GPS module; on the right the threaded side (SMA female, with a <b>hole</b> in the middle), which takes the antenna.</sub></p>
 
