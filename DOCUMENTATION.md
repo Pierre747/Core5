@@ -81,7 +81,7 @@ gives the number of satellites.
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="220"></p>
 
 Instead of the GPS module's stock antenna, the **BT-104D** antenna
-([from its seller](https://fr.aliexpress.com/item/1005006678793408.html)) screws onto its SMA socket. It is an **active
+screws onto its SMA socket. It is an **active
 spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
 GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm. It is the
 antenna CORE5 is tried with every day.
@@ -98,8 +98,9 @@ antenna CORE5 is tried with every day.
 > but makes no contact.
 >
 > The adapter used for CORE5 is ordered separately, from **BEVOTOP RF Series
-> Store** on AliExpress: listing "Adaptateur droit SMA/RP SMA mâle vers RP SMA
-> femelle… 2 pièces/lot" (straight SMA/RP-SMA adapter, 2 pieces per lot),
+> Store** on AliExpress ([its listing](https://fr.aliexpress.com/item/1005006678793408.html), "Adaptateur droit SMA/RP SMA mâle
+> vers RP SMA femelle… 2 pièces/lot", straight SMA/RP-SMA adapter, 2 pieces
+> per lot),
 > **model no. 4** (badge at the top left of the picture), colour **"SMA M to
 > SMA F"**. The lot of two costs about €1.
 
