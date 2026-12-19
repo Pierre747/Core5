@@ -91,11 +91,15 @@ C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
 
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur SMA droit mâle-femelle qui surélève l'antenne" width="130"></p>
 
-**Il faut un petit adaptateur SMA pour qu'elle passe.** Vissée directement,
-la base de la BT-104D bute contre le bord de la Tab5 : un adaptateur **SMA
-droit, mâle d'un côté, femelle de l'autre**, la surélève juste assez. Visse
-l'adaptateur sur la prise du module GPS (côté écrou), puis l'antenne sur
-l'adaptateur (côté fileté). Il ne change rien au signal ni aux réglages.
+> [!WARNING]
+> **Commande l'adaptateur SMA avec l'antenne : sans lui, elle est
+> inutilisable.** Vissée directement sur la prise du module GPS, la base de
+> la BT-104D touche le boîtier : on ne peut plus remettre le boîtier
+> proprement au dos de la Tab5. Il faut un adaptateur **SMA droit, mâle d'un
+> côté, femelle de l'autre**, qui la surélève juste assez.
+
+Visse l'adaptateur sur la prise du module GPS (côté écrou), puis l'antenne
+sur l'adaptateur (côté fileté). Il ne change rien au signal ni aux réglages.
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna-mounted.webp" alt="La BT-104D montée sur le module GPS de la Tab5 avec son adaptateur SMA" width="360"></p>
 

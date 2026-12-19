@@ -88,11 +88,16 @@ antenna CORE5 is tried with every day.
 
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight male-female SMA adapter raising the antenna" width="130"></p>
 
-**A small SMA adapter is needed for it to fit.** Screwed on directly, the
-BT-104D's base hits the Tab5's edge: a **straight SMA adapter, male on one
-side, female on the other**, raises it just enough. Screw the adapter onto the
-GPS module's socket (nut side), then the antenna onto the adapter (threaded
-side). It changes nothing to the signal nor to the settings.
+> [!WARNING]
+> **Order the SMA adapter with the antenna: without it, the antenna cannot be
+> used.** Screwed straight onto the GPS module's socket, the BT-104D's base
+> touches the case: the case no longer goes back cleanly on the back of the
+> Tab5. You need a **straight SMA adapter, male on one side, female on the
+> other**, which raises it just enough.
+
+Screw the adapter onto the GPS module's socket (nut side), then the antenna
+onto the adapter (threaded side). It changes nothing to the signal nor to the
+settings.
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna-mounted.webp" alt="The BT-104D on the Tab5's GPS module with its SMA adapter" width="360"></p>
 
