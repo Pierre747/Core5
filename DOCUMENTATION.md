@@ -98,7 +98,7 @@ antenna CORE5 is tried with every day.
 > but makes no contact.
 >
 > The adapter used for CORE5 is ordered separately, from **BEVOTOP RF Series
-> Store** on AliExpress ([its listing](https://fr.aliexpress.com/item/1005006678793408.html), "Adaptateur droit SMA/RP SMA mâle
+> Store** on AliExpress ([its listing](https://www.aliexpress.com/item/1005006678793408.html), "Adaptateur droit SMA/RP SMA mâle
 > vers RP SMA femelle… 2 pièces/lot", straight SMA/RP-SMA adapter, 2 pieces
 > per lot),
 > **model no. 4** (badge at the top left of the picture), colour **"SMA M to
