@@ -86,7 +86,8 @@ spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
 GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm. It is the
 antenna CORE5 is tried with every day.
 
-<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight male-female SMA adapter raising the antenna" width="240"></p>
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight male-female SMA adapter raising the antenna" width="110"></p>
+<p align="center"><sub>A single adapter, seen from the side: at the top the threaded side (female), which takes the antenna; at the bottom the nut (male), which screws onto the GPS module.</sub></p>
 
 > [!WARNING]
 > **Order the SMA adapter with the antenna: without it, the antenna cannot be
@@ -1327,7 +1328,7 @@ instead of the folding blocks; the Pages workflow does it on every push to
   CORE5 talks to. Map data © OpenStreetMap contributors; CARTO and Geoapify
   tiles under their own terms.
 - The pictures of the Unit C6L and the GPS module are M5Stack's; the
-  antenna's, its seller's; the SMA adapter's, its seller's; the mounting's, Pierre's.
+  antenna's, its seller's; the SMA adapter's and the mounting's, Pierre's.
 - The documentation site's style comes from the
   [MeshCore C6L web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icons [Lucide](https://lucide.dev) (ISC).
