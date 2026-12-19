@@ -79,15 +79,37 @@ Au démarrage, le journal série dit `tab5-gps: listening: RX G7, TX G6, 115200
 bauds` puis `first bytes from the GPS module`. Options › **Position et carte**
 donne le nombre de satellites.
 
-### L'antenne GNSS BT-104D
+### L'antenne GNSS BT-104D (en option)
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="220"></p>
 
-À la place de l'antenne d'origine du module GPS, l'antenne **BT-104D** se visse
-directement sur sa prise SMA. C'est une antenne **spirale active** (gain 28 dB
-± 2) pour la bande L1 de tous les systèmes : **GPS L1, GLONASS G1, BeiDou B1 et
-Galileo E1**. Elle mesure 18,5 × 50 mm. C'est l'antenne avec laquelle CORE5
-est essayé tous les jours.
+Le module GPS est **livré avec sa propre antenne**, qui fonctionne très bien :
+tu n'as besoin de rien d'autre pour avoir ta position. L'antenne **BT-104D**
+est un **ajout facultatif**, qui se visse sur la prise SMA du module à la
+place de l'antenne d'origine. C'est une antenne **spirale active** (gain 28 dB ± 2) pour la bande L1 de tous les systèmes :
+**GPS L1, GLONASS G1, BeiDou B1 et Galileo E1**. Elle mesure 18,5 × 50 mm.
+
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur droit SMA mâle vers SMA femelle qui surélève l'antenne" width="260"></p>
+<p align="center"><sub>Un seul adaptateur, montré sous deux angles : à gauche le côté écrou (SMA mâle, avec un <b>picot</b> au centre), qui se visse sur le module GPS ; à droite le côté fileté (SMA femelle, avec un <b>trou</b> au centre), qui reçoit l'antenne.</sub></p>
+
+> [!WARNING]
+> **Si tu prends la BT-104D, commande aussi l'adaptateur : sans lui, la
+> BT-104D est inutilisable.** Vissée directement sur la prise du module GPS, la base de
+> la BT-104D touche le boîtier : on ne peut plus remettre le boîtier
+> proprement au dos de la Tab5. Il faut un adaptateur **droit SMA mâle vers
+> SMA femelle**, qui la surélève juste assez. Attention à ne pas prendre un
+> **RP-SMA** : il se visse aussi, mais ne fait pas le contact.
+>
+> L'adaptateur utilisé pour CORE5 se commande à part, chez **BEVOTOP RF
+> Series Store** sur AliExpress ([son annonce](https://fr.aliexpress.com/item/1005006678793408.html), « Adaptateur droit
+> SMA/RP SMA mâle vers RP SMA femelle… 2 pièces/lot »), **modèle n° 4** (pastille en haut à
+> gauche de la photo), couleur **« SMA M to SMA F »**. Le lot de deux coûte
+> environ 1 €.
+
+Visse l'adaptateur sur la prise du module GPS (côté écrou, SMA mâle),
+puis l'antenne sur l'adaptateur (côté fileté, SMA femelle). Il ne change rien au signal ni aux réglages.
+
+<p align="center"><img src="docs/images/hardware/gnss-antenna-mounted.webp" alt="La BT-104D montée sur le module GPS de la Tab5 avec son adaptateur SMA" width="360"></p>
 
 ## Ta radio MeshCore
 
@@ -1232,7 +1254,7 @@ Les images sont en WebP, les animations en WebP animé.
   ouvert avec lequel CORE5 dialogue. Données cartographiques © contributeurs
   OpenStreetMap ; tuiles CARTO et Geoapify selon leurs propres conditions.
 - Les photos du Unit C6L et du module GPS sont celles de M5Stack ; celle de
-  l'antenne, celle de son vendeur.
+  l'antenne, celle de son vendeur ; celle de l'adaptateur SMA, celle de son vendeur (BEVOTOP) ; celle du montage, celle de Pierre.
 - Le style du site de documentation vient du
   [flasheur web MeshCore C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icônes [Lucide](https://lucide.dev) (ISC).

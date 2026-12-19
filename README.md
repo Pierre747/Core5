@@ -85,7 +85,7 @@ MeshCore device and app.
   <tr>
     <td align="center" width="33%"><img src="docs/images/hardware/unit-c6l.webp" alt="M5Stack Unit C6L" width="200"><br><b>M5Stack Unit C6L</b><br><sub>LoRa radio (SX1262 + ESP32-C6), 868 / 922 MHz, Grove port</sub></td>
     <td align="center" width="33%"><img src="docs/images/hardware/gps-v2.webp" alt="M5Stack GPS module V2" width="200"><br><b>M5Stack GPS V2</b><br><sub>ATGM336H-6N on the M5-Bus, switches <b>2 and 7</b> ON</sub></td>
-    <td align="center" width="33%"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="200"><br><b>BT-104D GNSS antenna</b><br><sub>Active spiral, GPS, GLONASS, BeiDou, Galileo (SMA), instead of the stock antenna</sub></td>
+    <td align="center" width="33%"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="200"><br><b>BT-104D GNSS antenna (optional)</b><br><sub>Active spiral, GPS, GLONASS, BeiDou, Galileo (SMA), instead of the antenna supplied with the module; <b>cannot be used without a straight SMA male to SMA female adapter</b>, for the case to close</sub></td>
   </tr>
 </table>
 
