@@ -87,7 +87,7 @@ antenna. It is an **active spiral** antenna (gain 28 dB ± 2) for the L1 band of
 GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm.
 
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight SMA male to SMA female adapter raising the antenna" width="260"></p>
-<p align="center"><sub>A single adapter, shown from two angles: on the left the nut side (SMA male), which screws onto the GPS module; on the right the threaded side (SMA female), which takes the antenna.</sub></p>
+<p align="center"><sub>A single adapter, shown from two angles: on the left the nut side (SMA male, with a <b>pin</b> in the middle), which screws onto the GPS module; on the right the threaded side (SMA female, with a <b>hole</b> in the middle), which takes the antenna.</sub></p>
 
 > [!WARNING]
 > **If you take the BT-104D, order the adapter too: without it, the BT-104D

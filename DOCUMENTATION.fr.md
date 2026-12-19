@@ -90,7 +90,7 @@ place de l'antenne d'origine. C'est une antenne **spirale active** (gain 28 dB �
 **GPS L1, GLONASS G1, BeiDou B1 et Galileo E1**. Elle mesure 18,5 × 50 mm.
 
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur droit SMA mâle vers SMA femelle qui surélève l'antenne" width="260"></p>
-<p align="center"><sub>Un seul adaptateur, montré sous deux angles : à gauche le côté écrou (SMA mâle), qui se visse sur le module GPS ; à droite le côté fileté (SMA femelle), qui reçoit l'antenne.</sub></p>
+<p align="center"><sub>Un seul adaptateur, montré sous deux angles : à gauche le côté écrou (SMA mâle, avec un <b>picot</b> au centre), qui se visse sur le module GPS ; à droite le côté fileté (SMA femelle, avec un <b>trou</b> au centre), qui reçoit l'antenne.</sub></p>
 
 > [!WARNING]
 > **Si tu prends la BT-104D, commande aussi l'adaptateur : sans lui, la
