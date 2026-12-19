@@ -79,22 +79,22 @@ Au démarrage, le journal série dit `tab5-gps: listening: RX G7, TX G6, 115200
 bauds` puis `first bytes from the GPS module`. Options › **Position et carte**
 donne le nombre de satellites.
 
-### L'antenne GNSS BT-104D
+### L'antenne GNSS BT-104D (en option)
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="220"></p>
 
-À la place de l'antenne d'origine du module GPS, l'antenne **BT-104D**
-se visse sur sa prise SMA. C'est une antenne
-**spirale active** (gain 28 dB ± 2) pour la bande L1 de tous les systèmes :
+Le module GPS est **livré avec sa propre antenne**, qui fonctionne très bien :
+tu n'as besoin de rien d'autre pour avoir ta position. L'antenne **BT-104D**
+est un **ajout facultatif**, qui se visse sur la prise SMA du module à la
+place de l'antenne d'origine. C'est une antenne **spirale active** (gain 28 dB ± 2) pour la bande L1 de tous les systèmes :
 **GPS L1, GLONASS G1, BeiDou B1 et Galileo E1**. Elle mesure 18,5 × 50 mm.
-C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
 
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur droit SMA mâle vers SMA femelle qui surélève l'antenne" width="110"></p>
 <p align="center"><sub>Un seul adaptateur, vu de côté : en haut le côté fileté (SMA femelle), qui reçoit l'antenne ; en bas l'écrou (SMA mâle), qui se visse sur le module GPS.</sub></p>
 
 > [!WARNING]
-> **Commande l'adaptateur avec l'antenne : sans lui, elle est
-> inutilisable.** Vissée directement sur la prise du module GPS, la base de
+> **Si tu prends la BT-104D, commande aussi l'adaptateur : sans lui, la
+> BT-104D est inutilisable.** Vissée directement sur la prise du module GPS, la base de
 > la BT-104D touche le boîtier : on ne peut plus remettre le boîtier
 > proprement au dos de la Tab5. Il faut un adaptateur **droit SMA mâle vers
 > SMA femelle**, qui la surélève juste assez. Attention à ne pas prendre un

@@ -76,22 +76,22 @@ At start-up, the serial log says `tab5-gps: listening: RX G7, TX G6, 115200
 bauds` then `first bytes from the GPS module`. Options › **Position and map**
 gives the number of satellites.
 
-### The BT-104D GNSS antenna
+### The BT-104D GNSS antenna (optional)
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="220"></p>
 
-Instead of the GPS module's stock antenna, the **BT-104D** antenna
-screws onto its SMA socket. It is an **active
-spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
-GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm. It is the
-antenna CORE5 is tried with every day.
+The GPS module **comes with its own antenna**, which works very well: you need
+nothing else to get your position. The **BT-104D** antenna is an **optional
+extra**, which screws onto the module's SMA socket instead of the stock
+antenna. It is an **active spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
+GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm.
 
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight SMA male to SMA female adapter raising the antenna" width="110"></p>
 <p align="center"><sub>A single adapter, seen from the side: at the top the threaded side (SMA female), which takes the antenna; at the bottom the nut (SMA male), which screws onto the GPS module.</sub></p>
 
 > [!WARNING]
-> **Order the adapter with the antenna: without it, the antenna cannot be
-> used.** Screwed straight onto the GPS module's socket, the BT-104D's base
+> **If you take the BT-104D, order the adapter too: without it, the BT-104D
+> cannot be used.** Screwed straight onto the GPS module's socket, the BT-104D's base
 > touches the case: the case no longer goes back cleanly on the back of the
 > Tab5. You need a **straight SMA male to SMA female adapter**, which raises
 > it just enough. Take care not to pick an **RP-SMA** one: it screws on too,
