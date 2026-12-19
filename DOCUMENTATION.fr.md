@@ -89,7 +89,7 @@ donne le nombre de satellites.
 **GPS L1, GLONASS G1, BeiDou B1 et Galileo E1**. Elle mesure 18,5 × 50 mm.
 C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
 
-<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur SMA droit mâle-femelle qui surélève l'antenne" width="130"></p>
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur SMA droit mâle-femelle qui surélève l'antenne" width="240"></p>
 
 > [!WARNING]
 > **Commande l'adaptateur SMA avec l'antenne : sans lui, elle est
@@ -1380,7 +1380,7 @@ Les images sont en WebP, les animations en WebP animé.
   ouvert avec lequel CORE5 dialogue. Données cartographiques © contributeurs
   OpenStreetMap ; tuiles CARTO et Geoapify selon leurs propres conditions.
 - Les photos du Unit C6L et du module GPS sont celles de M5Stack ; celle de
-  l'antenne, celle de son vendeur ; celles de l'adaptateur SMA et du montage, celles de Pierre.
+  l'antenne, celle de son vendeur ; celle de l'adaptateur SMA, celle de son vendeur ; celle du montage, celle de Pierre.
 - Le style du site de documentation vient du
   [flasheur web MeshCore C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icônes [Lucide](https://lucide.dev) (ISC).
