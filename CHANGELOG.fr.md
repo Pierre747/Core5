@@ -11,6 +11,21 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Majeur
+- **D'autres GPS reconnus tout seuls.** CORE5 cherche le GPS sur le M5-Bus
+  puis sur le port Grove, à 115 200, 38 400 et 9 600 bauds, et garde le
+  premier qui parle : Module GNSS M135, Module GPS M003 et COMX GPS, Unit
+  GPS v1.1, Unit GPS SMA et Unit GPS s'ajoutent au module GPS v2. Si le GPS
+  se tait plus de 10 s, la recherche reprend. Sans carte microSD.
+
+### Mineur
+- Fiche d'un répéteur : une horloge pas encore réglée est dite comme telle,
+  avec la date qu'il croit (au lieu de « retarde de 947 j »).
+- Journal série : `GPS found on … at … bauds`, `GPS silent … looking for it
+  again`, `no GPS heard on the M5-Bus nor the Grove port`.
+
 ## 0.9.50 — 18/12/2026
 
 Candidate à la version stable : la 0.9.49 et deux petites corrections vues

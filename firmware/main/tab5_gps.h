@@ -1,7 +1,7 @@
 #ifndef TAB5_GPS_H
 #define TAB5_GPS_H
-/* The GPS module on the M5-Bus (M5Stack GPS v2.1): a task reads its serial
- * port (Tab5 RX G7, TX G6, 115 200 bauds 8N1, NMEA 0183) and hands the bytes
+/* The GPS module (M5-Bus or Grove port, 0.9.51): a task reads its serial
+ * port (found by app/meshcore_gps_hunt, NMEA 0183) and hands the bytes
  * to the receiver (app/meshcore_gps). The screens read it from there. */
 #include "esp_err.h"
 

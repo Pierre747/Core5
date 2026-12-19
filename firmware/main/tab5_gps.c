@@ -1,6 +1,7 @@
 #include "tab5_gps.h"
 #include "tab5_board.h"
 #include "app/meshcore_gps.h"
+#include "app/meshcore_gps_hunt.h"
 #include "driver/uart.h"
 #include "esp_check.h"
 #include "esp_log.h"
@@ -15,27 +16,70 @@ static const char *TAG = "tab5-gps";
 #define GPS_UART  UART_NUM_2
 #define RX_BUFFER 2048
 
+static uint32_t now_ms(void)
+{
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+/* 0.9.51: listens on one line (socket and speed) of the hunt. */
+static void listen_on(const meshcore_gps_line_t *line)
+{
+    bool grove = line->port == MESHCORE_GPS_PORT_GROVE;
+    /* Only the receiving pin moves; on the Grove port nothing is driven. */
+    esp_err_t err = uart_set_pin(GPS_UART, grove ? UART_PIN_NO_CHANGE : TAB5_GPS_TX_PIN,
+                                 grove ? TAB5_GPS_GROVE_RX_PIN : TAB5_GPS_RX_PIN, UART_PIN_NO_CHANGE,
+                                 UART_PIN_NO_CHANGE);
+    if (err == ESP_OK)
+        err = uart_set_baudrate(GPS_UART, line->baud);
+    if (err != ESP_OK)
+        ESP_LOGW(TAG, "cannot listen on %s at %lu bauds: %s", meshcore_gps_port_name(line->port),
+                 (unsigned long)line->baud, esp_err_to_name(err));
+    uart_flush_input(GPS_UART);
+}
+
 static void reader(void *arg)
 {
     (void)arg;
     static uint8_t chunk[256];
-    bool heard = false;
+    static meshcore_gps_hunt_t hunt;
+    meshcore_gps_snapshot_t snap;
+    bool was_found = false, said_none = false;
+    uint32_t started = now_ms();
+    meshcore_gps_snapshot(&snap);
+    meshcore_gps_hunt_start(&hunt, snap.sentences, started);
     for (;;) {
         int got = uart_read_bytes(GPS_UART, chunk, sizeof(chunk), pdMS_TO_TICKS(200));
-        if (got > 0) {
-            meshcore_gps_feed(chunk, (size_t)got, (uint32_t)(esp_timer_get_time() / 1000));
-            if (!heard) {
-                heard = true;
-                ESP_LOGI(TAG, "first bytes from the GPS module");
-            }
+        uint32_t now = now_ms();
+        if (got > 0)
+            meshcore_gps_feed(chunk, (size_t)got, now);
+        meshcore_gps_snapshot(&snap);
+        if (meshcore_gps_hunt_tick(&hunt, snap.sentences, now))
+            listen_on(meshcore_gps_hunt_line(&hunt));
+        bool found = meshcore_gps_hunt_found(&hunt);
+        if (found != was_found) {
+            const meshcore_gps_line_t *line = meshcore_gps_hunt_line(&hunt);
+            if (found)
+                ESP_LOGI(TAG, "GPS found on %s at %lu bauds", meshcore_gps_port_name(line->port),
+                         (unsigned long)line->baud);
+            else
+                ESP_LOGW(TAG, "GPS silent on %s for %u s: looking for it again", meshcore_gps_port_name(line->port),
+                         MESHCORE_GPS_HUNT_LOST_MS / 1000u);
+            was_found = found;
+        }
+        /* Once, after a whole round without anything (no module plugged). */
+        if (!found && !said_none && !snap.present &&
+            (uint32_t)(now - started) >= meshcore_gps_hunt_line_count() * MESHCORE_GPS_HUNT_DWELL_MS + 1000u) {
+            ESP_LOGI(TAG, "no GPS heard on the M5-Bus nor the Grove port (still listening)");
+            said_none = true;
         }
     }
 }
 
 esp_err_t tab5_gps_start(void)
 {
+    const meshcore_gps_line_t *first = meshcore_gps_hunt_line_at(0);
     const uart_config_t config = {
-        .baud_rate = TAB5_GPS_BAUD,
+        .baud_rate = (int)first->baud,
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -51,6 +95,7 @@ esp_err_t tab5_gps_start(void)
     if (xTaskCreatePinnedToCoreWithCaps(reader, "gps", 4096, NULL, 5, NULL, tskNO_AFFINITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) !=
         pdPASS)
         return ESP_ERR_NO_MEM;
-    ESP_LOGI(TAG, "listening: RX G%d, TX G%d, %d bauds", TAB5_GPS_RX_PIN, TAB5_GPS_TX_PIN, TAB5_GPS_BAUD);
+    ESP_LOGI(TAG, "listening: M5-Bus (RX G%d, TX G%d) and Grove port (RX G%d), 115 200, 38 400 or 9 600 bauds",
+             TAB5_GPS_RX_PIN, TAB5_GPS_TX_PIN, TAB5_GPS_GROVE_RX_PIN);
     return ESP_OK;
 }

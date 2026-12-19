@@ -103,6 +103,12 @@ CORE5.
 - Interrupteurs du module : **2 et 7 sur ON**, tous les autres sur OFF.
 - Liaison : la Tab5 reçoit sur **G7** et émet sur **G6**, 115 200 bauds, 8N1,
   NMEA 0183. Le firmware allume le **5 V du M5-Bus** au démarrage.
+- Depuis la 0.9.51, `src/app/meshcore_gps_hunt.c` cherche la ligne : M5-Bus
+  (RX G7, TX G6) puis port Grove (RX G53, fil jaune ; G54 jamais piloté), à
+  115 200, 38 400 puis 9 600 bauds, 2,5 s par essai ; deux phrases NMEA
+  vérifiées suffisent à garder une ligne, 10 s de silence relancent la
+  recherche sur la même ligne d'abord. Le 5 V (EXT_5V) alimente aussi le port
+  Grove. Tests : `tests/test_meshcore_gps_hunt.c`.
 - Options › Système › GPS dit ce que fait le module : aucun module, recherche
   des satellites, position reçue (avec satellites et HDOP), ou muet. Le
   premier fix recentre la carte et le réticule GPS apparaît.

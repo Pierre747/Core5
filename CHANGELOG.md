@@ -11,6 +11,21 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Major
+- **More GPS found by themselves.** CORE5 looks for the GPS on the M5-Bus
+  then on the Grove port, at 115,200, 38,400 and 9,600 baud, and keeps the
+  first one that talks: Module GNSS M135, Module GPS M003 and COMX GPS, Unit
+  GPS v1.1, Unit GPS SMA and Unit GPS join the GPS v2 module. If the GPS goes
+  quiet for more than 10 s, the search starts again. No microSD card needed.
+
+### Minor
+- Repeater sheet: a clock not set yet is said so, with the date it believes
+  (instead of "behind by 947 d").
+- Serial log: `GPS found on … at … bauds`, `GPS silent … looking for it
+  again`, `no GPS heard on the M5-Bus nor the Grove port`.
+
 ## 0.9.50 — 2026-12-18
 
 Release candidate: 0.9.49 plus two small fixes seen on the Tab5.

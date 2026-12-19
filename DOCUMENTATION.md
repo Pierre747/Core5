@@ -65,16 +65,45 @@ Tab5, on the **M5-Bus**. For it to talk to the Tab5:
 | Every other switch | OFF |
 | Serial link | the Tab5 receives on **G7** and sends on **G6**, at **115,200 baud** |
 | Power | **5 V** from the M5-Bus, switched on by CORE5 at start-up |
-| Left free | GPIO 37 and 38, the Grove A port |
+| Left free | GPIO 37 and 38; on the Grove A port CORE5 only listens (for a Unit GPS), sending nothing |
 
 > [!WARNING]
 > Mount or remove the module **with the Tab5 off**. A switch in the wrong
 > position breaks nothing, but the GPS does not answer: the start-up screen
 > then shows the GPS in amber.
 
-At start-up, the serial log says `tab5-gps: listening: RX G7, TX G6, 115200
-bauds` then `first bytes from the GPS module`. Options › **Position and map**
-gives the number of satellites.
+At start-up, the serial log says `tab5-gps: listening: M5-Bus (RX G7, TX G6)
+and Grove port (RX G53)…` then `GPS found on the M5-Bus at 115200 bauds`.
+Options › **Position and map** gives the number of satellites.
+
+### Other M5Stack GPS (from 0.9.51)
+
+CORE5 reads standard **NMEA 0183**, whoever made the chip. At start-up it
+**finds by itself** where and how fast the GPS talks: on the **M5-Bus** at
+the back, then on the **Grove port**, at **115,200**, **38,400** then **9,600
+baud**, about 2.5 seconds per try. It keeps the first one that sends valid
+sentences and says so in the serial log (`GPS found on the Grove port at 9600
+bauds`, for instance). If the GPS goes quiet for more than 10 seconds, the
+search starts again. Nothing to set in CORE5, and **no microSD card needed**.
+
+| M5Stack GPS | Where to plug it | Stock speed |
+| --- | --- | --- |
+| **Module GPS v2.0 / v2.1** (AT6668) | M5-Bus, switches 2 and 7 ON | 115,200 baud |
+| **Module GNSS M135** (u-blox NEO-M9N) | M5-Bus | 38,400 baud |
+| **Module GPS M003**, **COMX GPS** (u-blox NEO-M8N) | M5-Bus | 9,600 baud |
+| **Unit GPS v1.1**, **Unit GPS SMA** (AT6668) | Grove port, with its cable | 115,200 baud |
+| **Unit GPS** (AT6558) | Grove port, with its cable | found by itself |
+
+For an M5-Bus module other than the GPS v2, set its switches so that its **TX
+output reaches M5-Bus pin 15** and its **RX input pin 16**: those are G7 and
+G6 on the Tab5. Switch numbers differ from one module to the next: follow the
+module's silkscreen. Plug in **one GPS at a time**: CORE5 keeps the first one
+it hears.
+
+> [!NOTE]
+> Only the GPS v2 module has been tried on the Tab5. The others follow
+> M5Stack's sheets (speed, pins): if one of them is not found, send the
+> serial log.
 
 ### The BT-104D GNSS antenna (optional)
 

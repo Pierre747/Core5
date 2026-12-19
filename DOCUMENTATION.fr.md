@@ -68,16 +68,46 @@ Tab5, sur le **M5-Bus**. Pour qu'il parle à la Tab5 :
 | Tous les autres interrupteurs | OFF |
 | Liaison série | la Tab5 reçoit sur **G7** et émet sur **G6**, à **115 200 bauds** |
 | Alimentation | **5 V** du M5-Bus, allumé par CORE5 au démarrage |
-| Restent libres | les GPIO 37 et 38, le port Grove A |
+| Restent libres | les GPIO 37 et 38 ; sur le port Grove A, CORE5 ne fait qu'écouter (pour un Unit GPS), sans rien y envoyer |
 
 > [!WARNING]
 > Monte ou démonte le module **Tab5 éteinte**. Un interrupteur mal placé ne
 > casse rien, mais le GPS ne répond pas : l'écran de démarrage affiche alors
 > le GPS en ambre.
 
-Au démarrage, le journal série dit `tab5-gps: listening: RX G7, TX G6, 115200
-bauds` puis `first bytes from the GPS module`. Options › **Position et carte**
-donne le nombre de satellites.
+Au démarrage, le journal série dit `tab5-gps: listening: M5-Bus (RX G7, TX G6)
+and Grove port (RX G53)…` puis `GPS found on the M5-Bus at 115200 bauds`.
+Options › **Position et carte** donne le nombre de satellites.
+
+### Les autres GPS M5Stack (à partir de la 0.9.51)
+
+CORE5 lit le **NMEA 0183** standard, quel que soit le fabricant de la puce.
+Au démarrage, il **cherche tout seul** où et à quelle vitesse le GPS parle :
+sur le **M5-Bus** au dos puis sur le **port Grove**, à **115 200**, **38 400**
+puis **9 600 bauds**, environ 2,5 secondes par essai. Il garde le premier
+qui envoie des phrases valides et le dit dans le journal série
+(`GPS found on the Grove port at 9600 bauds`, par exemple). Si le GPS se tait
+plus de 10 secondes, la recherche reprend. Rien à régler dans CORE5, et
+**pas besoin de carte microSD**.
+
+| GPS M5Stack | Où le brancher | Vitesse d'origine |
+| --- | --- | --- |
+| **Module GPS v2.0 / v2.1** (AT6668) | M5-Bus, interrupteurs 2 et 7 sur ON | 115 200 bauds |
+| **Module GNSS M135** (u-blox NEO-M9N) | M5-Bus | 38 400 bauds |
+| **Module GPS M003**, **COMX GPS** (u-blox NEO-M8N) | M5-Bus | 9 600 bauds |
+| **Unit GPS v1.1**, **Unit GPS SMA** (AT6668) | port Grove, par son câble | 115 200 bauds |
+| **Unit GPS** (AT6558) | port Grove, par son câble | trouvée seule |
+
+Pour un module du M5-Bus autre que le GPS v2, règle ses interrupteurs pour que
+sa **sortie TX arrive sur la broche 15** du M5-Bus et son **entrée RX sur la
+broche 16** : ce sont G7 et G6 sur la Tab5. Les numéros d'interrupteurs
+changent d'un module à l'autre : suis la sérigraphie du module. Branche
+**un seul GPS à la fois** : CORE5 garde le premier qu'il entend.
+
+> [!NOTE]
+> Seul le module GPS v2 a été essayé sur la Tab5. Les autres suivent les
+> fiches de M5Stack (vitesse, broches) : si l'un d'eux n'est pas trouvé,
+> envoie le journal série.
 
 ### L'antenne GNSS BT-104D (en option)
 
