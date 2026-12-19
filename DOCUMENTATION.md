@@ -86,8 +86,8 @@ extra**, which screws onto the module's SMA socket instead of the stock
 antenna. It is an **active spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
 GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm.
 
-<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight SMA male to SMA female adapter raising the antenna" width="110"></p>
-<p align="center"><sub>A single adapter, seen from the side: at the top the threaded side (SMA female), which takes the antenna; at the bottom the nut (SMA male), which screws onto the GPS module.</sub></p>
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight SMA male to SMA female adapter raising the antenna" width="260"></p>
+<p align="center"><sub>A single adapter, shown from two angles: on the left the nut side (SMA male), which screws onto the GPS module; on the right the threaded side (SMA female), which takes the antenna.</sub></p>
 
 > [!WARNING]
 > **If you take the BT-104D, order the adapter too: without it, the BT-104D
@@ -1336,7 +1336,7 @@ instead of the folding blocks; the Pages workflow does it on every push to
   CORE5 talks to. Map data © OpenStreetMap contributors; CARTO and Geoapify
   tiles under their own terms.
 - The pictures of the Unit C6L and the GPS module are M5Stack's; the
-  antenna's, its seller's; the SMA adapter's and the mounting's, Pierre's.
+  antenna's, its seller's; the SMA adapter's, its seller's (BEVOTOP); the mounting's, Pierre's.
 - The documentation site's style comes from the
   [MeshCore C6L web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icons [Lucide](https://lucide.dev) (ISC).

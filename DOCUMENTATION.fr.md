@@ -89,8 +89,8 @@ est un **ajout facultatif**, qui se visse sur la prise SMA du module à la
 place de l'antenne d'origine. C'est une antenne **spirale active** (gain 28 dB ± 2) pour la bande L1 de tous les systèmes :
 **GPS L1, GLONASS G1, BeiDou B1 et Galileo E1**. Elle mesure 18,5 × 50 mm.
 
-<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur droit SMA mâle vers SMA femelle qui surélève l'antenne" width="110"></p>
-<p align="center"><sub>Un seul adaptateur, vu de côté : en haut le côté fileté (SMA femelle), qui reçoit l'antenne ; en bas l'écrou (SMA mâle), qui se visse sur le module GPS.</sub></p>
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur droit SMA mâle vers SMA femelle qui surélève l'antenne" width="260"></p>
+<p align="center"><sub>Un seul adaptateur, montré sous deux angles : à gauche le côté écrou (SMA mâle), qui se visse sur le module GPS ; à droite le côté fileté (SMA femelle), qui reçoit l'antenne.</sub></p>
 
 > [!WARNING]
 > **Si tu prends la BT-104D, commande aussi l'adaptateur : sans lui, la
@@ -1388,7 +1388,7 @@ Les images sont en WebP, les animations en WebP animé.
   ouvert avec lequel CORE5 dialogue. Données cartographiques © contributeurs
   OpenStreetMap ; tuiles CARTO et Geoapify selon leurs propres conditions.
 - Les photos du Unit C6L et du module GPS sont celles de M5Stack ; celle de
-  l'antenne, celle de son vendeur ; celles de l'adaptateur SMA et du montage, celles de Pierre.
+  l'antenne, celle de son vendeur ; celle de l'adaptateur SMA, celle de son vendeur (BEVOTOP) ; celle du montage, celle de Pierre.
 - Le style du site de documentation vient du
   [flasheur web MeshCore C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icônes [Lucide](https://lucide.dev) (ISC).
