@@ -89,10 +89,12 @@ antenna CORE5 is tried with every day.
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight male-female SMA adapter raising the antenna" width="130"></p>
 
 **A small SMA adapter is needed for it to fit.** Screwed on directly, the
-BT-104D's base hits the case: a **straight SMA adapter, male on one side,
-female on the other**, raises it just enough. Screw the adapter onto the GPS
-module's socket (nut side), then the antenna onto the adapter (threaded side).
-It changes nothing to the signal nor to the settings.
+BT-104D's base hits the Tab5's edge: a **straight SMA adapter, male on one
+side, female on the other**, raises it just enough. Screw the adapter onto the
+GPS module's socket (nut side), then the antenna onto the adapter (threaded
+side). It changes nothing to the signal nor to the settings.
+
+<p align="center"><img src="docs/images/hardware/gnss-antenna-mounted.webp" alt="The BT-104D on the Tab5's GPS module with its SMA adapter" width="360"></p>
 
 ## Your MeshCore radio
 
@@ -1320,7 +1322,7 @@ instead of the folding blocks; the Pages workflow does it on every push to
   CORE5 talks to. Map data © OpenStreetMap contributors; CARTO and Geoapify
   tiles under their own terms.
 - The pictures of the Unit C6L and the GPS module are M5Stack's; the
-  antenna's, its seller's; the SMA adapter's, Pierre's.
+  antenna's, its seller's; the SMA adapter's and the mounting's, Pierre's.
 - The documentation site's style comes from the
   [MeshCore C6L web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icons [Lucide](https://lucide.dev) (ISC).

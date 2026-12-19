@@ -92,10 +92,12 @@ C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur SMA droit mâle-femelle qui surélève l'antenne" width="130"></p>
 
 **Il faut un petit adaptateur SMA pour qu'elle passe.** Vissée directement,
-la base de la BT-104D bute contre le boîtier : un adaptateur **SMA droit,
-mâle d'un côté, femelle de l'autre**, la surélève juste assez. Visse
+la base de la BT-104D bute contre le bord de la Tab5 : un adaptateur **SMA
+droit, mâle d'un côté, femelle de l'autre**, la surélève juste assez. Visse
 l'adaptateur sur la prise du module GPS (côté écrou), puis l'antenne sur
 l'adaptateur (côté fileté). Il ne change rien au signal ni aux réglages.
+
+<p align="center"><img src="docs/images/hardware/gnss-antenna-mounted.webp" alt="La BT-104D montée sur le module GPS de la Tab5 avec son adaptateur SMA" width="360"></p>
 
 ## Ta radio MeshCore
 
@@ -1374,7 +1376,7 @@ Les images sont en WebP, les animations en WebP animé.
   ouvert avec lequel CORE5 dialogue. Données cartographiques © contributeurs
   OpenStreetMap ; tuiles CARTO et Geoapify selon leurs propres conditions.
 - Les photos du Unit C6L et du module GPS sont celles de M5Stack ; celle de
-  l'antenne, celle de son vendeur ; celle de l'adaptateur SMA, celle de Pierre.
+  l'antenne, celle de son vendeur ; celles de l'adaptateur SMA et du montage, celles de Pierre.
 - Le style du site de documentation vient du
   [flasheur web MeshCore C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icônes [Lucide](https://lucide.dev) (ISC).
