@@ -84,28 +84,27 @@ donne le nombre de satellites.
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="220"></p>
 
 À la place de l'antenne d'origine du module GPS, l'antenne **BT-104D**
-([chez son vendeur](https://fr.aliexpress.com/item/1005006678793408.html)) se monte sur sa prise d'antenne. C'est une antenne
+([chez son vendeur](https://fr.aliexpress.com/item/1005006678793408.html)) se visse sur sa prise SMA. C'est une antenne
 **spirale active** (gain 28 dB ± 2) pour la bande L1 de tous les systèmes :
 **GPS L1, GLONASS G1, BeiDou B1 et Galileo E1**. Elle mesure 18,5 × 50 mm.
 C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
 
-<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur droit RP-SMA mâle vers SMA femelle qui surélève l'antenne" width="110"></p>
-<p align="center"><sub>Un seul adaptateur, vu de côté : en haut le côté fileté (SMA femelle), qui reçoit l'antenne ; en bas l'écrou (RP-SMA mâle), qui se visse sur le module GPS.</sub></p>
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur droit SMA mâle vers SMA femelle qui surélève l'antenne" width="110"></p>
+<p align="center"><sub>Un seul adaptateur, vu de côté : en haut le côté fileté (SMA femelle), qui reçoit l'antenne ; en bas l'écrou (SMA mâle), qui se visse sur le module GPS.</sub></p>
 
 > [!WARNING]
 > **Commande l'adaptateur avec l'antenne : sans lui, elle est
 > inutilisable.** Vissée directement sur la prise du module GPS, la base de
 > la BT-104D touche le boîtier : on ne peut plus remettre le boîtier
-> proprement au dos de la Tab5. Il faut un adaptateur **droit RP-SMA mâle
-> vers SMA femelle**, qui la surélève juste assez. Attention au sens : c'est
-> bien **RP-SMA** côté module et **SMA** côté antenne, un adaptateur SMA-SMA
-> ne convient pas.
+> proprement au dos de la Tab5. Il faut un adaptateur **droit SMA mâle vers
+> SMA femelle**, qui la surélève juste assez. Attention à ne pas prendre un
+> **RP-SMA** : il se visse aussi, mais ne fait pas le contact.
 >
 > L'antenne et l'adaptateur utilisés pour CORE5 viennent de
-> [la même annonce](https://fr.aliexpress.com/item/1005006678793408.html) : l'adaptateur est le **modèle n° 6** (pastille en
-> haut à gauche de la photo), couleur **« RP SMA M to SMA F »**.
+> [la même annonce](https://fr.aliexpress.com/item/1005006678793408.html) : l'adaptateur est le **modèle n° 4** (pastille en
+> haut à gauche de la photo), couleur **« SMA M to SMA F »**.
 
-Visse l'adaptateur sur la prise du module GPS (côté écrou, RP-SMA mâle),
+Visse l'adaptateur sur la prise du module GPS (côté écrou, SMA mâle),
 puis l'antenne sur l'adaptateur (côté fileté, SMA femelle). Il ne change rien au signal ni aux réglages.
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna-mounted.webp" alt="La BT-104D montée sur le module GPS de la Tab5 avec son adaptateur SMA" width="360"></p>
