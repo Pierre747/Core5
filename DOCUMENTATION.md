@@ -97,9 +97,11 @@ antenna CORE5 is tried with every day.
 > it just enough. Take care not to pick an **RP-SMA** one: it screws on too,
 > but makes no contact.
 >
-> The antenna and the adapter used for CORE5 come from
-> [the same listing](https://fr.aliexpress.com/item/1005006678793408.html): the adapter is **model no. 4** (badge at the top
-> left of the picture), colour **"SMA M to SMA F"**.
+> The adapter used for CORE5 is ordered separately, from **BEVOTOP RF Series
+> Store** on AliExpress: listing "Adaptateur droit SMA/RP SMA mâle vers RP SMA
+> femelle… 2 pièces/lot" (straight SMA/RP-SMA adapter, 2 pieces per lot),
+> **model no. 4** (badge at the top left of the picture), colour **"SMA M to
+> SMA F"**. The lot of two costs about €1.
 
 Screw the adapter onto the GPS module's socket (nut side, SMA male), then
 the antenna onto the adapter (threaded side, SMA female). It changes nothing to the signal nor to the

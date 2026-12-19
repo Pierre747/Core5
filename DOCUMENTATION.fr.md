@@ -100,9 +100,11 @@ C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
 > SMA femelle**, qui la surélève juste assez. Attention à ne pas prendre un
 > **RP-SMA** : il se visse aussi, mais ne fait pas le contact.
 >
-> L'antenne et l'adaptateur utilisés pour CORE5 viennent de
-> [la même annonce](https://fr.aliexpress.com/item/1005006678793408.html) : l'adaptateur est le **modèle n° 4** (pastille en
-> haut à gauche de la photo), couleur **« SMA M to SMA F »**.
+> L'adaptateur utilisé pour CORE5 se commande à part, chez **BEVOTOP RF
+> Series Store** sur AliExpress : annonce « Adaptateur droit SMA/RP SMA mâle
+> vers RP SMA femelle… 2 pièces/lot », **modèle n° 4** (pastille en haut à
+> gauche de la photo), couleur **« SMA M to SMA F »**. Le lot de deux coûte
+> environ 1 €.
 
 Visse l'adaptateur sur la prise du module GPS (côté écrou, SMA mâle),
 puis l'antenne sur l'adaptateur (côté fileté, SMA femelle). Il ne change rien au signal ni aux réglages.
