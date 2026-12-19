@@ -83,11 +83,19 @@ donne le nombre de satellites.
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="Antenne GNSS spirale BT-104D" width="220"></p>
 
-À la place de l'antenne d'origine du module GPS, l'antenne **BT-104D** se visse
-directement sur sa prise SMA. C'est une antenne **spirale active** (gain 28 dB
-± 2) pour la bande L1 de tous les systèmes : **GPS L1, GLONASS G1, BeiDou B1 et
-Galileo E1**. Elle mesure 18,5 × 50 mm. C'est l'antenne avec laquelle CORE5
-est essayé tous les jours.
+À la place de l'antenne d'origine du module GPS, l'antenne **BT-104D**
+([chez son vendeur](https://fr.aliexpress.com/item/1005006678793408.html)) se visse sur sa prise SMA. C'est une antenne
+**spirale active** (gain 28 dB ± 2) pour la bande L1 de tous les systèmes :
+**GPS L1, GLONASS G1, BeiDou B1 et Galileo E1**. Elle mesure 18,5 × 50 mm.
+C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
+
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Adaptateur SMA droit mâle-femelle qui surélève l'antenne" width="130"></p>
+
+**Il faut un petit adaptateur SMA pour qu'elle passe.** Vissée directement,
+la base de la BT-104D bute contre le boîtier : un adaptateur **SMA droit,
+mâle d'un côté, femelle de l'autre**, la surélève juste assez. Visse
+l'adaptateur sur la prise du module GPS (côté écrou), puis l'antenne sur
+l'adaptateur (côté fileté). Il ne change rien au signal ni aux réglages.
 
 ## Ta radio MeshCore
 
@@ -1366,7 +1374,7 @@ Les images sont en WebP, les animations en WebP animé.
   ouvert avec lequel CORE5 dialogue. Données cartographiques © contributeurs
   OpenStreetMap ; tuiles CARTO et Geoapify selon leurs propres conditions.
 - Les photos du Unit C6L et du module GPS sont celles de M5Stack ; celle de
-  l'antenne, celle de son vendeur.
+  l'antenne, celle de son vendeur ; celle de l'adaptateur SMA, celle de Pierre.
 - Le style du site de documentation vient du
   [flasheur web MeshCore C6L](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icônes [Lucide](https://lucide.dev) (ISC).

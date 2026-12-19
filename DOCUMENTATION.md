@@ -80,11 +80,19 @@ gives the number of satellites.
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="220"></p>
 
-Instead of the GPS module's stock antenna, the **BT-104D** antenna screws
-straight onto its SMA socket. It is an **active spiral** antenna (gain 28 dB
-± 2) for the L1 band of every system: **GPS L1, GLONASS G1, BeiDou B1 and
-Galileo E1**. It measures 18.5 × 50 mm. It is the antenna CORE5 is tried with
-every day.
+Instead of the GPS module's stock antenna, the **BT-104D** antenna
+([from its seller](https://fr.aliexpress.com/item/1005006678793408.html)) screws onto its SMA socket. It is an **active
+spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
+GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm. It is the
+antenna CORE5 is tried with every day.
+
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight male-female SMA adapter raising the antenna" width="130"></p>
+
+**A small SMA adapter is needed for it to fit.** Screwed on directly, the
+BT-104D's base hits the case: a **straight SMA adapter, male on one side,
+female on the other**, raises it just enough. Screw the adapter onto the GPS
+module's socket (nut side), then the antenna onto the adapter (threaded side).
+It changes nothing to the signal nor to the settings.
 
 ## Your MeshCore radio
 
@@ -1312,7 +1320,7 @@ instead of the folding blocks; the Pages workflow does it on every push to
   CORE5 talks to. Map data © OpenStreetMap contributors; CARTO and Geoapify
   tiles under their own terms.
 - The pictures of the Unit C6L and the GPS module are M5Stack's; the
-  antenna's, its seller's.
+  antenna's, its seller's; the SMA adapter's, Pierre's.
 - The documentation site's style comes from the
   [MeshCore C6L web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/),
   icons [Lucide](https://lucide.dev) (ISC).
