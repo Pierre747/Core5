@@ -80,10 +80,12 @@ gives the number of satellites.
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="220"></p>
 
-The GPS module **comes with its own antenna**, which works very well: you need
-nothing else to get your position. The **BT-104D** antenna is an **optional
-extra**, which screws onto the module's SMA socket instead of the stock
-antenna. It is an **active spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
+The GPS module **comes with its own antenna**, which works very well and plugs
+in directly, **with no adapter**: you need nothing else to get your position.
+The **BT-104D** antenna is an **optional extra**, sold separately, which
+replaces the stock antenna on the module's SMA socket; **only it needs the
+adapter** described below, without which it does not work. It is an **active
+spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
 GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm.
 
 <p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight SMA male to SMA female adapter raising the antenna" width="260"></p>
