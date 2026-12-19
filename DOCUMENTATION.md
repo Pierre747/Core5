@@ -81,24 +81,28 @@ gives the number of satellites.
 <p align="center"><img src="docs/images/hardware/gnss-antenna.webp" alt="BT-104D spiral GNSS antenna" width="220"></p>
 
 Instead of the GPS module's stock antenna, the **BT-104D** antenna
-([from its seller](https://fr.aliexpress.com/item/1005006678793408.html)) screws onto its SMA socket. It is an **active
+([from its seller](https://fr.aliexpress.com/item/1005006678793408.html)) mounts on its antenna socket. It is an **active
 spiral** antenna (gain 28 dB ± 2) for the L1 band of every system: **GPS L1,
 GLONASS G1, BeiDou B1 and Galileo E1**. It measures 18.5 × 50 mm. It is the
 antenna CORE5 is tried with every day.
 
-<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight male-female SMA adapter raising the antenna" width="110"></p>
-<p align="center"><sub>A single adapter, seen from the side: at the top the threaded side (female), which takes the antenna; at the bottom the nut (male), which screws onto the GPS module.</sub></p>
+<p align="center"><img src="docs/images/hardware/sma-adapter.webp" alt="Straight RP-SMA male to SMA female adapter raising the antenna" width="110"></p>
+<p align="center"><sub>A single adapter, seen from the side: at the top the threaded side (SMA female), which takes the antenna; at the bottom the nut (RP-SMA male), which screws onto the GPS module.</sub></p>
 
 > [!WARNING]
-> **Order the SMA adapter with the antenna: without it, the antenna cannot be
+> **Order the adapter with the antenna: without it, the antenna cannot be
 > used.** Screwed straight onto the GPS module's socket, the BT-104D's base
 > touches the case: the case no longer goes back cleanly on the back of the
-> Tab5. You need a **straight SMA adapter, male on one side, female on the
-> other**, which raises it just enough. The antenna and the adapter used for
-> CORE5 come from [the same listing](https://fr.aliexpress.com/item/1005006678793408.html).
+> Tab5. You need a **straight RP-SMA male to SMA female adapter**, which
+> raises it just enough. Mind the direction: it is **RP-SMA** on the module
+> side and **SMA** on the antenna side; an SMA-SMA adapter does not fit.
+>
+> The antenna and the adapter used for CORE5 come from
+> [the same listing](https://fr.aliexpress.com/item/1005006678793408.html): the adapter is **model no. 6** (badge at the top
+> left of the picture), colour **"RP SMA M to SMA F"**.
 
-Screw the adapter onto the GPS module's socket (nut side), then the antenna
-onto the adapter (threaded side). It changes nothing to the signal nor to the
+Screw the adapter onto the GPS module's socket (nut side, RP-SMA male), then
+the antenna onto the adapter (threaded side, SMA female). It changes nothing to the signal nor to the
 settings.
 
 <p align="center"><img src="docs/images/hardware/gnss-antenna-mounted.webp" alt="The BT-104D on the Tab5's GPS module with its SMA adapter" width="360"></p>
