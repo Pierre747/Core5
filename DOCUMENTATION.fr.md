@@ -97,7 +97,8 @@ C'est l'antenne avec laquelle CORE5 est essayé tous les jours.
 > inutilisable.** Vissée directement sur la prise du module GPS, la base de
 > la BT-104D touche le boîtier : on ne peut plus remettre le boîtier
 > proprement au dos de la Tab5. Il faut un adaptateur **SMA droit, mâle d'un
-> côté, femelle de l'autre**, qui la surélève juste assez.
+> côté, femelle de l'autre**, qui la surélève juste assez. L'antenne et
+> l'adaptateur utilisés pour CORE5 viennent de [la même annonce](https://fr.aliexpress.com/item/1005006678793408.html).
 
 Visse l'adaptateur sur la prise du module GPS (côté écrou), puis l'antenne
 sur l'adaptateur (côté fileté). Il ne change rien au signal ni aux réglages.

@@ -94,7 +94,8 @@ antenna CORE5 is tried with every day.
 > used.** Screwed straight onto the GPS module's socket, the BT-104D's base
 > touches the case: the case no longer goes back cleanly on the back of the
 > Tab5. You need a **straight SMA adapter, male on one side, female on the
-> other**, which raises it just enough.
+> other**, which raises it just enough. The antenna and the adapter used for
+> CORE5 come from [the same listing](https://fr.aliexpress.com/item/1005006678793408.html).
 
 Screw the adapter onto the GPS module's socket (nut side), then the antenna
 onto the adapter (threaded side). It changes nothing to the signal nor to the
