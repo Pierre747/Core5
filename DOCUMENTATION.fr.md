@@ -244,14 +244,14 @@ en bandeau et dans Options › Radio LoRa, jusqu'à ce qu'elle soit débranchée
 #### Option 1 — M5Burner (conseillé)
 
 <p align="center">
-  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
+  <a href="https://burner.m5stack.com/JJ82DR"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
 </p>
 
 1. Prépare ta radio ([Ta radio MeshCore](#ta-radio-meshcore)).
 2. Installe [M5Burner](https://docs.m5stack.com/en/download) (Windows,
    macOS, Linux) et branche la Tab5 à l'ordinateur avec un câble USB-C de
    données.
-3. Ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/KJ5AVE) (ou cherche
+3. Ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/JJ82DR) (ou cherche
    CORE5 parmi les firmwares de la Tab5 dans l'application), choisis le port
    de la Tab5 et touche **Burn**.
 4. La Tab5 redémarre sur CORE5 et son assistant d'accueil s'ouvre. C'est

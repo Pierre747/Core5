@@ -66,11 +66,11 @@ avec tous les appareils et toutes les applications MeshCore.
 | | |
 |:---:|---|
 | **1** | **Prépare ta radio.** Un compagnon MeshCore : flashe-le avec le [flasheur MeshCore](https://flasher.meshcore.io) en firmware **USB** (et branche-le sur le port USB-A de la Tab5) ou **Bluetooth**. Ou un Unit C6L : son [flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/), mode **Grove**, port Grove de la Tab5. |
-| **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/KJ5AVE) (Windows, macOS, Linux) : branche la Tab5 en USB-C, ouvre CORE5, touche **Burn**. L'assistant d'accueil s'ouvre. |
+| **2** | **Installe CORE5 en un clic** avec [M5Burner](https://burner.m5stack.com/JJ82DR) (Windows, macOS, Linux) : branche la Tab5 en USB-C, ouvre CORE5, touche **Burn**. L'assistant d'accueil s'ouvre. |
 | **3** | **C'est fini !** Chaque mise à jour arrive ensuite **par le Wi-Fi**, depuis la Tab5 : Options › Mise à jour et à propos › **INSTALLER**. Tes réglages restent. M5Burner ne sert qu'à la première installation : il efface toute la mémoire. |
 
 <p align="center">
-  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
+  <a href="https://burner.m5stack.com/JJ82DR"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
   <a href="https://github.com/Pierre747/Core5/releases/latest"><img src="docs/readme/button-download-fr.svg" alt="Télécharger CORE5" width="440"></a>
 </p>
 
