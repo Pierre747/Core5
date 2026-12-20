@@ -2,6 +2,7 @@
 #include "meshcore_logbook.h"
 #include "meshcore_attr.h"
 #include "meshcore_storage.h"
+#include <dirent.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,4 +135,67 @@ bool meshcore_logbook_write(const char *path, const char *header)
     bool ok = meshcore_storage_write_atomic(path, text, n);
     free(text);
     return ok;
+}
+
+/* ---- Log file names (0.9.51) -------------------------------------------- */
+
+/* The number of a core5-log-NNN.txt name, 0 for any other name. */
+static unsigned int log_number(const char *name)
+{
+    unsigned int n = 0;
+    char tail[8];
+    if (strlen(name) != 17 || sscanf(name, "core5-log-%3u%7s", &n, tail) != 2 || strcmp(tail, ".txt") != 0)
+        return 0;
+    return n <= 999 ? n : 0;
+}
+
+static bool log_path(const char *dir, unsigned int n, char *out, size_t size)
+{
+    int w = snprintf(out, size, "%s/core5-log-%03u.txt", dir, n);
+    return w > 0 && (size_t)w < size;
+}
+
+bool meshcore_logbook_next_path(const char *dir, unsigned int keep, char *out, size_t size)
+{
+    if (dir == NULL || out == NULL || size == 0)
+        return false;
+    static bool used[1000] MESHCORE_PSRAM_BSS; /* UI task only */
+    memset(used, 0, sizeof(used));
+    unsigned int highest = 0, count = 0;
+    DIR *d = opendir(dir);
+    if (d != NULL) { /* no folder yet: it is made on writing */
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            unsigned int n = log_number(e->d_name);
+            if (n == 0 || used[n])
+                continue;
+            used[n] = true;
+            ++count;
+            if (n > highest)
+                highest = n;
+        }
+        closedir(d);
+    }
+    if (keep == 0)
+        return highest < 999 && log_path(dir, highest + 1, out, size);
+    char path[512];
+    unsigned int next = highest + 1;
+    if (next > 999) { /* the numbers start again at 001: the old files all go */
+        for (unsigned int n = 1; n <= 999; ++n)
+            if (used[n] && log_path(dir, n, path, sizeof(path)) && remove(path) == 0) {
+                used[n] = false;
+                --count;
+            }
+        next = 1;
+    }
+    /* Oldest first, until keep - 1 remain (the new one makes keep). */
+    for (unsigned int n = 1; n <= 999 && count + 1 > keep; ++n) {
+        if (!used[n] || n == next)
+            continue;
+        if (log_path(dir, n, path, sizeof(path)) && remove(path) == 0) {
+            used[n] = false;
+            --count;
+        }
+    }
+    return log_path(dir, next, out, size);
 }

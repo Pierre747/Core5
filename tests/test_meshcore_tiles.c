@@ -397,6 +397,30 @@ static void test_catalogue(void)
           carto->cache_days == 30 && carto->cache[0] == '\0');
     CHECK(strcmp(meshcore_basemap_default(&list)->id, "geoapify/dark-matter") == 0);
 
+    /* 0.9.51, no microSD: the same built-ins, a cache in the Tab5's memory,
+     * never a permanent map nor an area download there. */
+    {
+        char internal[300];
+        snprintf(internal, sizeof(internal), "%s/flash", card);
+        CHECK(meshcore_storage_make_dirs(internal));
+        CHECK(meshcore_basemap_scan_internal(internal, &list) == 6);
+        for (size_t i = 0; i < list.count; ++i) {
+            const meshcore_basemap_t *b = &list.items[i];
+            char want[340];
+            snprintf(want, sizeof(want), "%s/core5/cache/", internal);
+            CHECK(strncmp(b->cache, want, strlen(want)) == 0);
+            CHECK(b->permanent[0] == '\0' && !b->permanent_allowed && !b->prefetch_allowed && !b->local);
+        }
+        const meshcore_basemap_t *gi = meshcore_basemap_find(&list, "geoapify/dark-matter");
+        CHECK(gi && strstr(gi->cache, "/flash/core5/cache/geoapify/dark-matter") != NULL);
+        const meshcore_basemap_t *oi = meshcore_basemap_find(&list, "osm/sombre");
+        CHECK(oi && oi->darken && oi->keyless && strstr(oi->cache, "/flash/core5/cache/osm/sombre") != NULL);
+        CHECK(meshcore_basemap_scan_internal(NULL, &list) == 6 && list.items[0].cache[0] == '\0');
+        CHECK(meshcore_basemap_scan_internal("/nonexistent-core5", &list) == 6 && list.items[0].cache[0] == '\0');
+        CHECK(meshcore_basemap_scan_internal(internal, NULL) == 0);
+        CHECK(MESHCORE_BASEMAP_INTERNAL_CACHE_BYTES <= 2ULL * 1024 * 1024); /* the store is 3.9 MB, shared */
+    }
+
     char dir[300], path[320];
     snprintf(dir, sizeof(dir), "%s/core5/maps/custom/zz-relief", card);
     write_layer(dir, "png", 6, 14);

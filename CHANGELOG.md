@@ -14,6 +14,15 @@ detailed technical notes (in French) are in
 ## Next version (in preparation)
 
 ### Major
+- **The right time from power-on.** CORE5 uses the Tab5's clock (RX8130CE),
+  which keeps running while the Tab5 is off: read at start-up, set at each
+  trusted time (GPS, network), kept in UTC. A time set by hand is kept there
+  but never handed to the radio as trusted. No microSD needed.
+- **Without a microSD, nearly everything.** A small offline map (about 1.5 MB
+  of the tiles looked at) in the Tab5 memory; the logs too (the 3 latest
+  kept); and **SEND OVER USB** for backups, an exact copy on the computer
+  with `core5_log.py --sd`. New documentation section: "Without a microSD
+  card".
 - **More GPS found by themselves.** CORE5 looks for the GPS on the M5-Bus
   then on the Grove port, at 115,200, 38,400 and 9,600 baud, and keeps the
   first one that talks: Module GNSS M135, Module GPS M003 and COMX GPS, Unit
@@ -21,6 +30,10 @@ detailed technical notes (in French) are in
   quiet for more than 10 s, the search starts again. No microSD card needed.
 
 ### Minor
+- `core5_log.py` no longer restarts the Tab5 when it opens the USB port: with
+  `--no-reset`, the log really starts where you are.
+- CORE5's M5Burner link changed: https://burner.m5stack.com/JJ82DR (README and
+  documentation).
 - Repeater sheet: a clock not set yet is said so, with the date it believes
   (instead of "behind by 947 d").
 - Serial log: `GPS found on … at … bauds`, `GPS silent … looking for it

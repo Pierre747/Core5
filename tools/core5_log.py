@@ -77,11 +77,20 @@ def open_port(port, wait=5.0):
     end = time.monotonic() + wait
     while True:
         try:
-            s = serial.Serial(port, 115200, timeout=0.2)
+            # 0.9.51: both control lines set low BEFORE the port opens. Opened
+            # plainly, the system raises DTR and RTS, and lowering DTR next
+            # while RTS was still up restarted the Tab5 (seen on 20/12: the
+            # log of a cold start began with a USB restart, --no-reset or not).
+            s = serial.Serial()
+            s.port = port
+            s.baudrate = 115200
+            s.timeout = 0.2
             try:
                 s.dtr = False  # never hold the boot strap: a restart must run the firmware
-            except (serial.SerialException, OSError):
+                s.rts = False  # never pull the reset line on opening
+            except (serial.SerialException, OSError, ValueError):
                 pass  # not a USB serial port (a test): no control lines
+            s.open()
             return s
         except (serial.SerialException, OSError) as e:
             if time.monotonic() > end:

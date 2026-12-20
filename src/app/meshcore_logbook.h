@@ -28,6 +28,13 @@ void meshcore_logbook_set_clock(uint32_t (*uptime_ms)(void));
 /* Writes header (cleaned like the lines) then every line to path, through
  * a temporary file renamed at the end. */
 bool meshcore_logbook_write(const char *path, const char *header);
+/* The next core5-log-NNN.txt of dir (0.9.51). keep = 0: the next free
+ * number, as on a microSD (up to 999). keep > 0: rotating logs, for the
+ * Tab5's own memory: the oldest files go so that, once the new one is
+ * written, only the keep newest remain; after 999 the numbers start again
+ * at 001. False when no name can be given. */
+bool meshcore_logbook_next_path(const char *dir, unsigned int keep, char *out, size_t size);
+#define MESHCORE_LOGBOOK_KEEP_INTERNAL 3U
 /* The cleaning applied to every line, for other texts going to a file. */
 void meshcore_logbook_clean(const char *text, char *out, size_t size);
 #endif

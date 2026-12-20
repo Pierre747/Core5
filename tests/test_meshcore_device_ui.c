@@ -1342,7 +1342,22 @@ static void h_internal_check(lv_obj_t *holder, meshcore_device_settings_snapshot
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, t));
     CHECK(strstr(t->card_status, "Dans la mémoire de la Tab5 (pas de microSD) : ") == t->card_status);
-    CHECK(lv_obj_has_state(t->logs, LV_STATE_DISABLED) && !lv_obj_has_state(t->export_backup, LV_STATE_DISABLED));
+    /* 0.9.51: logs in the Tab5's memory too, rotating (the 3 latest), and
+     * they and the backups can go over USB. */
+    CHECK(!lv_obj_has_state(t->logs, LV_STATE_DISABLED) && !lv_obj_has_state(t->export_backup, LV_STATE_DISABLED));
+    CHECK(!lv_obj_has_state(t->logs_usb, LV_STATE_DISABLED) && t->backup_usb != NULL);
+    char dir[300], path[340];
+    snprintf(dir, sizeof(dir), "%s/core5/logs", meshcore_device_storage());
+    CHECK(!meshcore_storage_is_dir(dir) || meshcore_storage_remove_tree(dir));
+    for (int i = 0; i < 4; ++i) {
+        click(t->logs);
+        CHECK(meshcore_device_settings_snapshot(holder, t) && strstr(t->logs_status, "Journal écrit : core5-log-") == t->logs_status);
+    }
+    for (int i = 1; i <= 4; ++i) {
+        snprintf(path, sizeof(path), "%s/core5-log-%03d.txt", dir, i);
+        CHECK(meshcore_storage_is_file(path) == (i >= 2));
+    }
+    CHECK(meshcore_storage_remove_tree(dir));
 }
 
 static void test_tools(void)
@@ -1384,6 +1399,16 @@ static void test_tools(void)
     click(t.export_backup);
     snprintf(path, sizeof(path), "%s/core5/backup/core5-backup-002.txt", card);
     CHECK(meshcore_storage_is_file(path));
+    /* 0.9.51: the backups over USB, for a Tab5 without a card. */
+    CHECK(t.backup_usb != NULL && find_text(t.backup_usb, "ENVOYER PAR USB") != NULL);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.backup_usb, LV_STATE_DISABLED));
+    click(t.backup_usb);
+    for (int i = 0; i < 100 && meshcore_device_settings_snapshot(holder, &t) && strstr(t.backup_status, "envoyée") == NULL; ++i) {
+        run(1000);
+        usleep(2000);
+    }
+    CHECK(strstr(t.backup_status, "2 sauvegarde(s) envoyée(s) par USB") != NULL);
+    CHECK(meshcore_storage_is_file(path)); /* never erased by a send */
 
     /* Logs: keys wiped from every line. */
     click(t.logs);
@@ -1485,7 +1510,7 @@ static void test_tools(void)
     CHECK(meshcore_storage_is_file(prefs_file));
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.export_backup, LV_STATE_DISABLED));
-    /* The Tab5's own store, no card (0.9.11): said so; logs stay for a card. */
+    /* The Tab5's own store, no card (0.9.11): said so; logs there too (0.9.51). */
     secrets_fake.keys_readable = true;
     secrets_fake.wifi_known = true;
     meshcore_device_set_storage_internal(true);

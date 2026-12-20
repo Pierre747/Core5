@@ -268,13 +268,13 @@ in Options › LoRa radio, until it is unplugged.
 #### Option 1 — M5Burner (recommended)
 
 <p align="center">
-  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-en.svg" alt="Install CORE5 with M5Burner" width="440"></a>
+  <a href="https://burner.m5stack.com/JJ82DR"><img src="docs/readme/button-burner-en.svg" alt="Install CORE5 with M5Burner" width="440"></a>
 </p>
 
 1. Get your radio ready ([Your MeshCore radio](#your-meshcore-radio)).
 2. Install [M5Burner](https://docs.m5stack.com/en/download) (Windows, macOS,
    Linux) and plug the Tab5 into the computer with a data USB-C cable.
-3. Open [CORE5 on M5Burner](https://burner.m5stack.com/KJ5AVE) (or look for
+3. Open [CORE5 on M5Burner](https://burner.m5stack.com/JJ82DR) (or look for
    CORE5 among the Tab5 firmwares in the app), choose the Tab5's port and
    press **Burn**.
 4. The Tab5 restarts on CORE5 and its welcome assistant opens. Done: the next
@@ -865,15 +865,49 @@ when it starts without a card. Updates over Wi-Fi never erase it.
 | Names given to nodes, quick replies | ✅ Tab5 memory | ✅ |
 | What DISCOVER learns of repeaters (positions, owners…) | ✅ Tab5 memory | ✅ Tab5 memory too |
 | Battery curve | ✅ Tab5 memory | ✅ |
-| Backups and restore | ⚠️ in the same Tab5: guards against a mistake, not a lost Tab5 | ✅ can be copied to a computer |
+| Backups and restore | ✅ Tab5 memory, and a copy on the computer with **SEND OVER USB** (0.9.51) | ✅ can be copied to a computer |
 | Updates over Wi-Fi | ✅ | ✅ |
-| **Online** map | ⚠️ tiles kept in RAM, downloaded again at each start | ✅ kept in a cache |
+| The right time from power-on (the Tab5's clock, 0.9.51) | ✅ | ✅ |
+| **Online** map | ✅ small cache of about 1.5 MB in the Tab5 memory (0.9.51) | ✅ kept in a cache (512 MB by default) |
 | Message info | ✅ (RAM, never kept) | ✅ (the same) |
-| **Offline map** (downloaded areas, cache, `core5/maps`) | ❌ | ✅ |
-| **Logs on the card** (WRITE THE LOGS, `core5_log.py --sd`) | ❌ (the USB serial log works) | ✅ |
+| **Downloaded map areas**, permanent maps (`core5/maps`) | ❌ | ✅ |
+| **Logs** (WRITE THE LOGS, `core5_log.py --sd`) | ✅ Tab5 memory, the 3 latest kept (0.9.51) | ✅ |
 
-In short: **only the offline map and the logs written to the card need a
-microSD.**
+In short: **only downloaded map areas and permanent maps need a microSD.**
+
+### Without a microSD card: making the most of CORE5 (from 0.9.51)
+
+A Tab5 without a microSD does nearly everything. Four settings and habits to
+make the most of it:
+
+1. **The right time from power-on.** The Tab5 has its own clock (RX8130CE),
+   which keeps running while the Tab5 is off, as long as the battery is in.
+   CORE5 sets it at each trusted time (GPS or network) and reads it at
+   power-on: the time is right even before the Wi-Fi or the GPS. The serial
+   log says `time from the Tab5 clock: …`. A time set by hand is kept there
+   too, but never handed to your radio as a trusted time. With the battery
+   out for too long, the clock loses the time: CORE5 then waits for the GPS
+   or the network, as before.
+2. **A small offline map, by itself.** The online map tiles you look at are
+   kept in the Tab5 memory, up to about **1.5 MB** (a few dozen tiles): your
+   neighbourhood and the places you often go to stay on screen without
+   Internet. The oldest go by themselves. To get it: look once, with the
+   Wi-Fi on, at the places you want to keep, at the zooms you care about.
+   Areas downloaded in advance and permanent maps stay for the microSD: they
+   would fill the memory.
+3. **Logs in the Tab5 memory.** Options › Diagnostics › **Logs** › **WRITE
+   THE LOGS** writes them to the Tab5 memory; the **3 latest** are kept, the
+   oldest go by themselves. **SEND OVER USB** then hands them to the
+   computer, with the Tab5 plugged in:
+   ```fish
+   python3 core5_log.py --sd
+   ```
+4. **A backup kept safe on the computer.** Options › Diagnostics › **Backups** ›
+   **EXPORT** writes it to the Tab5 memory, then **SEND OVER USB** sends an
+   exact copy to the computer, with the same `python3 core5_log.py --sd`
+   command. Keep that file: to put it back in a Tab5, copy it into
+   `core5/backup` on a microSD, then **RESTORE**. Restoring straight from the
+   computer does not exist yet.
 
 ### Emergency wipe
 

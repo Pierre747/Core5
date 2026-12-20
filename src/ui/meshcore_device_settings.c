@@ -85,6 +85,8 @@ typedef struct {
     /* tools */
     lv_obj_t *info, *reset, *export_backup, *restore, *backup_status, *logs, *logs_status, *card_recover, *card_status;
     lv_obj_t *logs_usb, *logs_erase; /* 0.9.24: ERASE THE SENT LOGS, after a send */
+    lv_obj_t *backup_usb;            /* 0.9.51: the backups over USB, for a Tab5 without a microSD */
+    bool backup_sending;
     lv_obj_t *report_qr;             /* 0.9.26: the report page, to open on a phone or a computer */
     bool logs_sending;
     uint32_t logs_erase_at;
@@ -945,9 +947,22 @@ static void refresh_tools(holder_t *h)
         h->card_known = true;
     }
     lv_obj_set_state(h->export_backup, LV_STATE_DISABLED, !h->card);
-    /* Logs are for a computer: on the card only (0.9.11), core5_log.py reads them over USB anyway. */
-    lv_obj_set_state(h->logs, LV_STATE_DISABLED, !h->card || meshcore_device_storage_internal());
+    /* 0.9.51: without a card, in the Tab5's memory (the 3 latest kept). */
+    lv_obj_set_state(h->logs, LV_STATE_DISABLED, !h->card);
     /* 0.9.22: the files of core5/logs over USB, for core5_log.py --sd. */
+    if (h->backup_sending) { /* 0.9.51 */
+        int files = 0;
+        if (meshcore_log_export_state(&log_export, &files) == MESHCORE_LOG_EXPORT_DONE) {
+            h->backup_sending = false;
+            char line[200];
+            if (files > 0)
+                snprintf(line, sizeof(line), _("%d backup(s) sent over USB: keep them on the computer."), files);
+            else
+                snprintf(line, sizeof(line), "%s", _("No backup to send: EXPORT first."));
+            meshcore_form_set(h->backup_status, line);
+            meshcore_notice("options", "backups sent over USB: %d file(s)", files);
+        }
+    }
     if (h->logs_sending) {
         int files = 0;
         if (meshcore_log_export_state(&log_export, &files) == MESHCORE_LOG_EXPORT_DONE) {
@@ -961,7 +976,10 @@ static void refresh_tools(holder_t *h)
             meshcore_notice("options", "logs sent over USB: %d file(s)", files);
         }
     }
-    lv_obj_set_state(h->logs_usb, LV_STATE_DISABLED, !h->card || meshcore_device_storage_internal() || h->logs_sending);
+    /* 0.9.51: from the Tab5's own memory too. */
+    bool sending = h->logs_sending || h->backup_sending;
+    lv_obj_set_state(h->logs_usb, LV_STATE_DISABLED, !h->card || sending);
+    lv_obj_set_state(h->backup_usb, LV_STATE_DISABLED, !h->card || !h->backup_any || sending);
     /* 0.9.24: once the computer has them, the files sent can go (CONFIRM). */
     bool erasing = meshcore_form_armed(h->logs_erase_at, CONFIRM_MS);
     if (!erasing)
@@ -1051,14 +1069,9 @@ static void logs_now(holder_t *h)
 {
     char dir[MESHCORE_STORAGE_PATH_SIZE + 32], path[MESHCORE_STORAGE_PATH_SIZE + 64], header[1600], line[200];
     bool ok = card_dir("logs", dir, sizeof(dir)) && meshcore_storage_make_dirs(dir);
-    unsigned int n = 1;
-    for (; ok && n <= 999; ++n) {
-        snprintf(path, sizeof(path), "%s/core5-log-%03u.txt", dir, n);
-        if (!meshcore_storage_is_file(path))
-            break;
-    }
-    if (ok && n > 999)
-        ok = false;
+    /* 0.9.51: rotating in the Tab5's memory, numbered on a card. */
+    bool internal = meshcore_device_storage_internal();
+    ok = ok && meshcore_logbook_next_path(dir, internal ? MESHCORE_LOGBOOK_KEEP_INTERNAL : 0, path, sizeof(path));
     if (ok) {
         char prefs[1024];
         meshcore_prefs_write(meshcore_device_prefs(), prefs, sizeof(prefs));
@@ -1067,7 +1080,7 @@ static void logs_now(holder_t *h)
                  "# CORE5 log %s (no keys, no passwords)\n# radio: %lu Hz, BW %lu Hz, SF%u, CR 4/%u\n%s",
                  MESHCORE_CORE5_VERSION, r ? (unsigned long)r->frequency_hz : 0UL, r ? (unsigned long)r->bandwidth_hz : 0UL,
                  r ? r->spreading_factor : 0U, r ? r->coding_rate : 0U, prefs);
-        meshcore_logbook_add("options", "log written to the microSD");
+        meshcore_logbook_add("options", internal ? "log written to the Tab5 memory" : "log written to the microSD");
         ok = meshcore_logbook_write(path, header);
     }
     if (ok)
@@ -1103,6 +1116,14 @@ static void tools_clicked(lv_event_t *e)
         backup_now(h);
     } else if (t == h->logs) {
         logs_now(h);
+    } else if (t == h->backup_usb) { /* 0.9.51 */
+        if (!log_export_ready)
+            log_export_ready = meshcore_log_export_init(&log_export);
+        if (log_export_ready &&
+            meshcore_log_export_start_folder(&log_export, meshcore_device_storage(), MESHCORE_LOG_EXPORT_BACKUP, stdout)) {
+            h->backup_sending = true;
+            meshcore_form_set(h->backup_status, _("Sending the backups over USB… On the computer: python3 core5_log.py --sd"));
+        }
     } else if (t == h->logs_usb) {
         if (!log_export_ready)
             log_export_ready = meshcore_log_export_init(&log_export);
@@ -1119,7 +1140,10 @@ static void tools_clicked(lv_event_t *e)
             int n = meshcore_log_export_erase_sent(&log_export);
             char line[200];
             if (n >= 0)
-                snprintf(line, sizeof(line), _("%d sent file(s) erased from the microSD."), n);
+                snprintf(line, sizeof(line),
+                         meshcore_device_storage_internal() ? _("%d sent file(s) erased from the Tab5 memory.")
+                                                            : _("%d sent file(s) erased from the microSD."),
+                         n);
             else
                 snprintf(line, sizeof(line), "%s", _("Erase failed: try again."));
             meshcore_form_set(h->logs_status, line);
@@ -1184,6 +1208,7 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->export_backup = meshcore_form_button(row, _("EXPORT"), true, c, tools_clicked, h)) == NULL ||
         (h->restore = meshcore_form_button(row, _("RESTORE"), false, c, tools_clicked, h)) == NULL ||
+        (h->backup_usb = meshcore_form_button(row, _("SEND OVER USB"), false, c, tools_clicked, h)) == NULL ||
         (h->backup_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL)
         return fail(h, "Backups");
     if ((sec = meshcore_form_section(h->holder, _("microSD data"), c)) == NULL ||
@@ -1196,8 +1221,9 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (h->card_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL)
         return fail(h, "microSD data");
     if ((sec = meshcore_form_section(h->holder, _("Logs"), c)) == NULL ||
-        meshcore_form_text(sec, _("The latest events (map, network, settings) in core5/logs on the microSD, for a bug report. Keys "
-                                  "and passwords are wiped from every line."),
+        meshcore_form_text(sec, _("The latest events (map, network, settings) in core5/logs, for a bug report: on the microSD, or "
+                                  "without a card in the Tab5 memory (the 3 latest kept). Keys and passwords are wiped from every "
+                                  "line."),
                            true, 0x81758E, true, c) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL ||
         (h->logs = meshcore_form_button(row, _("WRITE THE LOGS"), true, c, tools_clicked, h)) == NULL ||
@@ -1802,6 +1828,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->restore = h->restore;
         out->logs = h->logs;
         out->logs_usb = h->logs_usb;
+        out->backup_usb = h->backup_usb;
         out->report_qr = h->report_qr;
         out->logs_erase = h->logs_erase;
         out->card_recover = h->card_recover;

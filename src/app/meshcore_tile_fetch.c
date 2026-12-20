@@ -21,6 +21,7 @@
 #define WANTED 64
 #define PNG_WORK MESHCORE_PNG_WORK_SIZE(MESHCORE_TILE_SIDE, MESHCORE_TILE_SIDE)
 #define PURGE_EVERY 200U
+#define PURGE_EVERY_SMALL 8U
 #define CHECK_Z 2U /* key check: tile 2/2/1, western Europe, tiny */
 #define CHECK_X 2U
 #define CHECK_Y 1U
@@ -699,7 +700,9 @@ static void do_tile(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, c
             ++f->stats.tiles;
             event(f, MESHCORE_FETCH_EVENT_TILE, job, NULL);
             if (stored == MESHCORE_CACHE_STORED) {
-                purge = ++f->stored_since_purge >= PURGE_EVERY;
+                /* 0.9.51: a small cache (the Tab5's memory) is kept in
+                 * bounds much more often. */
+                purge = ++f->stored_since_purge >= (budget < (64ULL << 20) ? PURGE_EVERY_SMALL : PURGE_EVERY);
                 if (purge)
                     f->stored_since_purge = 0;
             }

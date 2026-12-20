@@ -131,6 +131,9 @@ msgstr " • aún no responde"
 msgid "#HASHTAG CHANNEL"
 msgstr "#CANAL HASHTAG"
 
+msgid "%d backup(s) sent over USB: keep them on the computer."
+msgstr "%d copia(s) de seguridad enviada(s) por USB: guárdalas en el ordenador."
+
 msgid "%d log file(s) sent over USB."
 msgstr "%d archivo(s) de registro enviado(s) por USB."
 
@@ -142,6 +145,9 @@ msgstr "%d nodo oído (1 h)"
 
 msgid "%d nodes heard (1 h)"
 msgstr "%d nodos oídos (1 h)"
+
+msgid "%d sent file(s) erased from the Tab5 memory."
+msgstr "%d archivo(s) enviado(s) borrado(s) de la memoria de la Tab5."
 
 msgid "%d sent file(s) erased from the microSD."
 msgstr "%d archivo(s) enviado(s) borrado(s) de la microSD."
@@ -997,6 +1003,9 @@ msgstr "Comprobación incompleta"
 
 msgid "Check that the computer received them (core5_log.py says how many), then CONFIRM."
 msgstr "Comprueba que el ordenador los ha recibido (core5_log.py dice cuántos) y luego CONFIRMAR."
+
+msgid "Check the GPS: switches 2 and 7 ON on the GPS v2 module (another module: its TX on M5-Bus pin 15, RX on pin 16), or a Unit GPS on the Grove port. The speed is found by itself."
+msgstr "Comprueba el GPS: interruptores 2 y 7 en ON en el módulo GPS v2 (otro módulo: su TX en el pin 15 del M5-Bus, RX en el 16), o un Unit GPS en el puerto Grove. La velocidad se detecta sola."
 
 msgid "Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, 115,200 baud, 5 V from the M5-Bus."
 msgstr "Revisa el módulo: interruptores 2 y 7 en ON, Tab5 RX = G7, TX = G6, 115 200 baudios, 5 V del M5-Bus."
@@ -2006,6 +2015,9 @@ msgstr "El nodo no respondió a tiempo: fuera de alcance o mensaje perdido. Vuel
 msgid "No answer from the node."
 msgstr "El nodo no respondió."
 
+msgid "No backup to send: EXPORT first."
+msgstr "Ninguna copia que enviar: primero EXPORTAR."
+
 msgid "No basemap"
 msgstr "Sin mapa base"
 
@@ -2846,6 +2858,9 @@ msgstr "Los demás nodos lo ven en tus anuncios. 31 bytes como máximo (una letr
 msgid "Seen by the other nodes in your adverts. 31 bytes at most."
 msgstr "Lo ven los demás nodos en tus anuncios. 31 bytes como máximo."
 
+msgid "Sending the backups over USB… On the computer: python3 core5_log.py --sd"
+msgstr "Enviando las copias por USB… En el ordenador: python3 core5_log.py --sd"
+
 msgid "Sending the logs over USB… On the computer: python3 core5_log.py --sd"
 msgstr "Enviando los registros por USB… En el ordenador: python3 core5_log.py --sd"
 
@@ -3103,6 +3118,9 @@ msgstr "El idioma se aplica cuando CORE5 se reinicia, al final."
 
 msgid "The latest events (map, network, settings) in core5/logs on the microSD, for a bug report. Keys and passwords are wiped from every line."
 msgstr "Los últimos eventos (mapa, red, ajustes) en core5/logs en la microSD, para un informe de error. Las claves y contraseñas se borran de cada línea."
+
+msgid "The latest events (map, network, settings) in core5/logs, for a bug report: on the microSD, or without a card in the Tab5 memory (the 3 latest kept). Keys and passwords are wiped from every line."
+msgstr "Los últimos eventos (mapa, red, ajustes) en core5/logs, para un informe de error: en la microSD o, sin tarjeta, en la memoria de la Tab5 (se guardan los 3 últimos). Las claves y contraseñas se borran de cada línea."
 
 msgid "The name is seen by the other nodes (31 bytes at most). Every node of your mesh uses the same radio settings: in France, EU/UK (Narrow)."
 msgstr "Los demás nodos ven el nombre (31 bytes como máximo). Todos los nodos de tu red usan los mismos ajustes de radio: en Francia, EU/UK (Narrow)."

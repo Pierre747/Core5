@@ -274,14 +274,14 @@ en bandeau et dans Options › Radio LoRa, jusqu'à ce qu'elle soit débranchée
 #### Option 1 — M5Burner (conseillé)
 
 <p align="center">
-  <a href="https://burner.m5stack.com/KJ5AVE"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
+  <a href="https://burner.m5stack.com/JJ82DR"><img src="docs/readme/button-burner-fr.svg" alt="Installer CORE5 avec M5Burner" width="440"></a>
 </p>
 
 1. Prépare ta radio ([Ta radio MeshCore](#ta-radio-meshcore)).
 2. Installe [M5Burner](https://docs.m5stack.com/en/download) (Windows,
    macOS, Linux) et branche la Tab5 à l'ordinateur avec un câble USB-C de
    données.
-3. Ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/KJ5AVE) (ou cherche
+3. Ouvre [CORE5 sur M5Burner](https://burner.m5stack.com/JJ82DR) (ou cherche
    CORE5 parmi les firmwares de la Tab5 dans l'application), choisis le port
    de la Tab5 et touche **Burn**.
 4. La Tab5 redémarre sur CORE5 et son assistant d'accueil s'ouvre. C'est
@@ -895,15 +895,52 @@ le Wi-Fi ne l'effacent jamais.
 | Noms donnés aux nœuds, réponses rapides | ✅ mémoire de la Tab5 | ✅ |
 | Ce que DISCOVER apprend des répéteurs (positions, propriétaires…) | ✅ mémoire de la Tab5 | ✅ mémoire de la Tab5 aussi |
 | Courbe de batterie | ✅ mémoire de la Tab5 | ✅ |
-| Sauvegardes et restauration | ⚠️ dans la même Tab5 : protège d'une erreur, pas d'une Tab5 perdue | ✅ copiable sur un ordinateur |
+| Sauvegardes et restauration | ✅ mémoire de la Tab5, et une copie sur l'ordinateur par **ENVOYER PAR USB** (0.9.51) | ✅ copiable sur un ordinateur |
 | Mises à jour par le Wi-Fi | ✅ | ✅ |
-| Carte **en ligne** | ⚠️ tuiles gardées en mémoire vive, retéléchargées à chaque démarrage | ✅ gardées en cache |
+| Heure juste dès l'allumage (horloge de la Tab5, 0.9.51) | ✅ | ✅ |
+| Carte **en ligne** | ✅ petit cache d'environ 1,5 Mo dans la mémoire de la Tab5 (0.9.51) | ✅ gardées en cache (512 Mo par défaut) |
 | Infos d'un message | ✅ (mémoire vive, jamais gardées) | ✅ (pareil) |
-| **Carte hors ligne** (zones téléchargées, cache, `core5/maps`) | ❌ | ✅ |
-| **Journaux sur la carte** (ÉCRIRE LES JOURNAUX, `core5_log.py --sd`) | ❌ (le journal série par USB marche) | ✅ |
+| **Zones de carte téléchargées**, cartes permanentes (`core5/maps`) | ❌ | ✅ |
+| **Journaux** (GÉNÉRER LES JOURNAUX, `core5_log.py --sd`) | ✅ mémoire de la Tab5, les 3 derniers gardés (0.9.51) | ✅ |
 
-En bref : **seules la carte hors ligne et les journaux écrits sur la carte
+En bref : **seules les zones de carte téléchargées et les cartes permanentes
 demandent une microSD.**
+
+### Sans carte microSD : tirer le meilleur de CORE5 (à partir de la 0.9.51)
+
+Une Tab5 sans microSD fait presque tout. Quatre réglages et habitudes pour en
+profiter au mieux :
+
+1. **L'heure juste dès l'allumage.** La Tab5 a sa propre horloge (RX8130CE),
+   qui continue de tourner Tab5 éteinte tant que la batterie est en place.
+   CORE5 la remet à l'heure à chaque heure sûre (GPS ou réseau) et la lit à
+   l'allumage : l'heure est juste avant même le Wi-Fi ou le GPS. Le journal
+   série dit `time from the Tab5 clock: …`. Une heure réglée à la main y est
+   gardée aussi, mais n'est jamais donnée à ta radio comme une heure sûre.
+   Batterie retirée trop longtemps, l'horloge perd l'heure : CORE5 attend
+   alors le GPS ou le réseau, comme avant.
+2. **Une petite carte hors ligne, toute seule.** Les tuiles de la carte en
+   ligne que tu regardes sont gardées dans la mémoire de la Tab5, jusqu'à
+   environ **1,5 Mo** (quelques dizaines de tuiles) : ton quartier et les
+   endroits où tu vas souvent restent affichés sans Internet. Les plus
+   anciennes partent d'elles-mêmes. Pour l'avoir : regarde une fois, avec le
+   Wi-Fi, les endroits que tu veux garder, aux zooms qui t'intéressent. Les
+   zones téléchargées d'avance et les cartes permanentes restent réservées à
+   la microSD : elles rempliraient la mémoire.
+3. **Les journaux dans la mémoire de la Tab5.** Options › Diagnostic ›
+   **Journaux** › **GÉNÉRER LES JOURNAUX** les écrit dans la mémoire de la
+   Tab5 ; les **3 derniers** sont gardés, les plus anciens partent seuls.
+   **ENVOYER PAR USB** les passe ensuite à l'ordinateur, Tab5 branchée :
+   ```fish
+   python3 core5_log.py --sd
+   ```
+4. **Une sauvegarde à l'abri sur l'ordinateur.** Options › Diagnostic ›
+   **Sauvegardes** › **EXPORTER** l'écrit dans la mémoire de la Tab5, puis
+   **ENVOYER PAR USB** en envoie une copie exacte à l'ordinateur, avec la même
+   commande `python3 core5_log.py --sd`. Garde ce fichier : pour le remettre
+   dans une Tab5, copie-le dans `core5/backup` d'une microSD, puis
+   **RESTAURER**. La restauration directe depuis l'ordinateur n'existe pas
+   encore.
 
 ### Effacement d'urgence
 

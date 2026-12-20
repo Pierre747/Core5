@@ -36,6 +36,7 @@
 #include "ui/meshcore_notify.h"
 #include "app/meshcore_boot_guard.h"
 #include "tab5_boot_guard.h"
+#include "tab5_rtc.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_gps_link.h"
@@ -68,6 +69,56 @@ static bool store_internal;
 #define VALID_EPOCH 1735689600LL /* 2025-01-01: before it, the clock was never set */
 
 static bool time_set; /* the system clock holds a real time */
+static bool radio_time_real; /* the radio was given a real time (GPS, network, or the Tab5 clock holding one) */
+
+/* 0.9.51: the Tab5's own clock (RX8130CE) keeps each time that arrives, in
+ * UTC, with where it came from; written only when off by 2 s or more. */
+static void keep_in_tab5_clock(int64_t epoch, meshcore_rtc_source_t source)
+{
+    bool written = false;
+    esp_err_t err = tab5_rtc_keep(epoch, source, &written);
+    if (err != ESP_OK && tab5_rtc_present())
+        ESP_LOGW(TAG, "Tab5 clock: not written (%s)", esp_err_to_name(err));
+    else if (written)
+        ESP_LOGI(TAG, "Tab5 clock set (%s): it keeps the time while the Tab5 is off",
+                 meshcore_rtc_source_name(source));
+}
+
+/* At start-up, before anything needs the time: the Tab5's clock, if it
+ * kept a plausible one. A time it got from the GPS or the network is real
+ * and goes to the radio too; one set by hand only sets the Tab5. */
+static void time_from_tab5_clock(void)
+{
+    if (tab5_rtc_start() != ESP_OK) {
+        ESP_LOGW(TAG, "Tab5 clock: RX8130CE not found, the time waits for the GPS or the network");
+        return;
+    }
+    int64_t epoch = 0;
+    meshcore_rtc_source_t source = MESHCORE_RTC_SOURCE_UNKNOWN;
+    esp_err_t err = tab5_rtc_read(&epoch, &source);
+    if (err != ESP_OK) {
+        ESP_LOGI(TAG, "Tab5 clock: no time kept (%s), it waits for the GPS or the network",
+                 err == ESP_ERR_INVALID_STATE ? "never set, or lost with the battery" : esp_err_to_name(err));
+        return;
+    }
+    if (!meshcore_rtc_plausible(epoch, VALID_EPOCH)) {
+        ESP_LOGI(TAG, "Tab5 clock: %lld is before 2025, not used", (long long)epoch);
+        return;
+    }
+    struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
+    settimeofday(&tv, NULL);
+    time_set = true;
+    if (source == MESHCORE_RTC_SOURCE_REAL) {
+        tab5_mesh_sync_clock(epoch);
+        radio_time_real = true;
+    }
+    struct tm utc;
+    time_t t = (time_t)epoch;
+    gmtime_r(&t, &utc);
+    ESP_LOGI(TAG, "time from the Tab5 clock: %04d-%02d-%02d %02d:%02d:%02d UTC (%s)%s", utc.tm_year + 1900,
+             utc.tm_mon + 1, utc.tm_mday, utc.tm_hour, utc.tm_min, utc.tm_sec, meshcore_rtc_source_name(source),
+             radio_time_real ? ", radio asked too" : "");
+}
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -204,6 +255,7 @@ static void apply_time(bool automatic, const char *zone, int hour, int minute)
         struct timeval tv = {.tv_sec = mktime(&local), .tv_usec = 0};
         settimeofday(&tv, NULL);
         time_set = true;
+        keep_in_tab5_clock((int64_t)tv.tv_sec, MESHCORE_RTC_SOURCE_HAND);
     }
     follow_clock();
 }
@@ -218,13 +270,15 @@ static void gps_time(int64_t epoch)
     /* The radio gets real time only, never a time set by hand. The first GPS
      * time also sets the C6L's clock (it has no GPS and, without Wi-Fi, no
      * other source); later ones only keep the Tab5's reference (0.8.0). */
-    if (!time_set) {
+    if (!radio_time_real) {
         tab5_mesh_sync_clock(epoch);
+        radio_time_real = true;
         ESP_LOGI(TAG, "time from the GPS module: Tab5 set, C6L asked");
     } else {
         tab5_mesh_set_time(epoch);
     }
     time_set = true;
+    keep_in_tab5_clock(epoch, MESHCORE_RTC_SOURCE_REAL);
     follow_clock();
 }
 
@@ -239,8 +293,10 @@ static void network_time(int64_t epoch)
     struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
     settimeofday(&tv, NULL);
     tab5_mesh_sync_clock(epoch);
+    radio_time_real = true;
     ESP_LOGI(TAG, "time from the network (NTP): Tab5 set, C6L asked");
     time_set = true;
+    keep_in_tab5_clock(epoch, MESHCORE_RTC_SOURCE_REAL);
     follow_clock();
 }
 
@@ -592,6 +648,7 @@ void app_main(void)
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
+    time_from_tab5_clock(); /* 0.9.51: the right time from the first screen */
     esp_lcd_panel_handle_t panel = NULL;
     esp_lcd_touch_handle_t touch = NULL;
     if (tab5_board_display(&panel) != ESP_OK)
@@ -747,9 +804,10 @@ void app_main(void)
     meshcore_device_set_time_hook(apply_time);
     lv_timer_create(clock_tick, 30000, NULL);
 
-    /* GPS module on the M5-Bus (5 V on since tab5_board_init). */
-    meshcore_gps_link_set_hint(_("Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, "
-                                 "115,200 baud, 5 V from the M5-Bus."));
+    /* GPS module on the M5-Bus or a Unit GPS on the Grove port (0.9.51),
+     * 5 V on since tab5_board_init; its speed is found by tab5_gps. */
+    meshcore_gps_link_set_hint(_("Check the GPS: switches 2 and 7 ON on the GPS v2 module (another module: its TX on M5-Bus "
+                                 "pin 15, RX on pin 16), or a Unit GPS on the Grove port. The speed is found by itself."));
     meshcore_gps_link_set_time_hook(gps_time);
     tab5_wifi_set_time_hook(network_time);
     /* Front camera for the QR code scanner: set up on its first use. */

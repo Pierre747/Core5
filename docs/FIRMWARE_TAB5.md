@@ -1180,3 +1180,15 @@ MeshCore (Unit C6L, firmware 1.19) ou ne concerne que la Tab5.
   des ondes et un contour qui gonfle, puis un éclair ; dans Contacts,
   ADVERTISE reste animé 1,8 s au moins (la radio envoie l'annonce en
   quelques millisecondes).
+
+## Horloge de la Tab5 (RX8130CE, 0.9.51)
+
+- Sur le bus I2C interne (G31/G32), adresse 0x32 ; `firmware/main/tab5_rtc.c`,
+  registres dans `src/app/meshcore_rtc.c` (tests : `tests/test_meshcore_rtc.c`).
+- Lue juste après `tab5_board_init()` : si le drapeau VLF est à 0 et l'heure
+  après le 01/01/2025, elle règle l'horloge système (UTC). La RAM utilisateur
+  (20h-23h) garde la source : « C5 » + 1 (GPS/réseau) ou 2 (à la main) ;
+  seule une heure sûre est donnée au C6L.
+- Écrite à chaque heure GPS ou NTP, et à chaque réglage à la main, seulement
+  si elle est décalée de 2 s ou plus : STOP, heure, VLF effacé, source, reprise.
+  Aucun autre registre n'est touché (ni charge, ni sortie FOUT).

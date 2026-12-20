@@ -397,6 +397,28 @@ static size_t list_dirs(const char *dir, char names[][32])
     return count;
 }
 
+size_t meshcore_basemap_scan_internal(const char *internal_root, meshcore_basemap_list_t *list)
+{
+    if (list == NULL)
+        return 0;
+    memset(list, 0, sizeof(*list));
+    /* The built-ins as without a card, then each given its cache folder. */
+    size_t n = meshcore_basemap_scan(NULL, list);
+    if (internal_root == NULL || internal_root[0] == '\0' || !meshcore_storage_is_dir(internal_root))
+        return n;
+    for (size_t i = 0; i < list->count; ++i) {
+        meshcore_basemap_t *b = &list->items[i];
+        char cache_root[40];
+        snprintf(cache_root, sizeof(cache_root), "core5/cache/%s", provider_dir(b->provider));
+        if (!join(b->cache, sizeof(b->cache), internal_root, cache_root, b->style))
+            b->cache[0] = '\0';
+        b->permanent[0] = '\0';
+        b->permanent_allowed = false;
+        b->prefetch_allowed = false;
+    }
+    return n;
+}
+
 size_t meshcore_basemap_scan(const char *root, meshcore_basemap_list_t *list)
 {
     if (list == NULL)

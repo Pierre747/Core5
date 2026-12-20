@@ -302,11 +302,36 @@ static const meshcore_basemap_t *default_basemap(void)
     return d;
 }
 
+/* Where map tiles are kept: the card; without one (0.9.51), a small cache
+ * in the Tab5's own memory; NULL when neither. */
+static bool tiles_internal(void)
+{
+    return !(shared.root[0] && shared.card.present) && shared.internal[0] && meshcore_storage_is_dir(shared.internal);
+}
+
+static const char *tiles_root(void)
+{
+    if (shared.root[0] && shared.card.present)
+        return shared.root;
+    return tiles_internal() ? shared.internal : NULL;
+}
+
+/* The cache size: Options › Map on a card, a fixed small one in the memory. */
+static uint64_t cache_budget(void)
+{
+    return tiles_internal() ? MESHCORE_BASEMAP_INTERNAL_CACHE_BYTES : (uint64_t)shared.config.cache_mib << 20;
+}
+
 /* Scans the card and picks the basemap of the settings (else the default). */
 static void select_basemap(void)
 {
     ensure_config();
-    meshcore_basemap_scan(shared.root[0] && shared.card.present ? shared.root : NULL, &shared.basemaps);
+    if (tiles_internal())
+        meshcore_basemap_scan_internal(shared.internal, &shared.basemaps);
+    else
+        meshcore_basemap_scan(shared.root[0] && shared.card.present ? shared.root : NULL, &shared.basemaps);
+    if (shared.fetcher != NULL)
+        meshcore_fetcher_set_cache_budget(shared.fetcher, cache_budget());
     const meshcore_basemap_t *b = meshcore_basemap_find(&shared.basemaps, shared.config.basemap);
     if (b == NULL || !b->usable)
         b = default_basemap();
@@ -1246,7 +1271,7 @@ static void draw_map(lv_event_t *e)
                      !shared.config.offline_only;
     /* Only when tiles can come: offline without a card, nothing will (no
      * sequence after every move, the note says why). */
-    bool card_in = shared.root[0] != '\0' && shared.card.present;
+    bool card_in = tiles_root() != NULL; /* 0.9.51: or the Tab5's memory */
     bool loading = (reachable || card_in) &&
                    (s->pending > 0 || (reachable && s->missing > 0 && meshcore_fetcher_busy(shared.fetcher)));
     meshcore_geo_point_t c = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
@@ -2587,7 +2612,7 @@ void meshcore_map_set_config(const meshcore_map_config_t *config)
     }
     save_config();
     update_online();
-    meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
+    meshcore_fetcher_set_cache_budget(shared.fetcher, cache_budget());
     if (basemap_changed)
         select_basemap();
     if (shared.live != NULL) {
@@ -2621,8 +2646,11 @@ bool meshcore_map_card_present(void)
 
 static bool cache_dir(char *out, size_t size)
 {
-    int n = snprintf(out, size, "%s/core5/cache", shared.root);
-    return shared.root[0] != '\0' && n > 0 && (size_t)n < size;
+    const char *root = tiles_root(); /* 0.9.51: the memory's cache too */
+    if (root == NULL)
+        return false;
+    int n = snprintf(out, size, "%s/core5/cache", root);
+    return n > 0 && (size_t)n < size;
 }
 
 uint64_t meshcore_map_cache_used(void)
@@ -2644,7 +2672,8 @@ bool meshcore_map_clear_cache(void)
     /* 0.9.19: every provider (OpenStreetMap's "osm" folder was left out),
      * and Geoapify's daily quota count stays; core5/maps (permanent) is
      * never touched. */
-    bool ok = shared.root[0] != '\0' && meshcore_usage_clean(shared.root, MESHCORE_USAGE_MAP_CACHE);
+    const char *root = tiles_root(); /* 0.9.51: the memory's cache too */
+    bool ok = root != NULL && meshcore_usage_clean(root, MESHCORE_USAGE_MAP_CACHE);
     meshcore_map_cache_cleared();
     return ok;
 }
@@ -2773,7 +2802,7 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
     meshcore_quota_init(&shared.quota, quota_root != NULL ? path : NULL, 3000.0, 0.25);
     meshcore_fetcher_set_quota(shared.fetcher, &shared.quota);
     meshcore_fetcher_set_memory(shared.fetcher, tile_memory());
-    meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
+    meshcore_fetcher_set_cache_budget(shared.fetcher, cache_budget());
     push_keys();
     reselect_default(); /* without any key, OpenStreetMap needs a real network (0.9.4) */
     update_online();

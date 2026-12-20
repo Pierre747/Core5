@@ -14,6 +14,15 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
 ## Prochaine version (en préparation)
 
 ### Majeur
+- **L'heure juste dès l'allumage.** CORE5 se sert de l'horloge de la Tab5
+  (RX8130CE), qui tourne Tab5 éteinte : lue au démarrage, remise à l'heure à
+  chaque heure sûre (GPS, réseau), gardée en UTC. Une heure réglée à la main
+  y est gardée mais jamais donnée à la radio comme sûre. Sans microSD.
+- **Sans microSD, presque tout.** Une petite carte hors ligne (environ 1,5 Mo
+  des tuiles regardées) dans la mémoire de la Tab5 ; les journaux aussi (les
+  3 derniers gardés) ; et **ENVOYER PAR USB** pour les sauvegardes, copie
+  exacte sur l'ordinateur avec `core5_log.py --sd`. Nouvelle section de la
+  documentation : « Sans carte microSD ».
 - **D'autres GPS reconnus tout seuls.** CORE5 cherche le GPS sur le M5-Bus
   puis sur le port Grove, à 115 200, 38 400 et 9 600 bauds, et garde le
   premier qui parle : Module GNSS M135, Module GPS M003 et COMX GPS, Unit
@@ -21,6 +30,10 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   se tait plus de 10 s, la recherche reprend. Sans carte microSD.
 
 ### Mineur
+- `core5_log.py` ne redémarre plus la Tab5 en ouvrant le port USB : avec
+  `--no-reset`, le journal commence vraiment là où on en est.
+- Lien M5Burner de CORE5 changé : https://burner.m5stack.com/JJ82DR (README
+  et documentation).
 - Fiche d'un répéteur : une horloge pas encore réglée est dite comme telle,
   avec la date qu'il croit (au lieu de « retarde de 947 j »).
 - Journal série : `GPS found on … at … bauds`, `GPS silent … looking for it
