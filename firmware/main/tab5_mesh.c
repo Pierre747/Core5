@@ -88,7 +88,10 @@ static void choose_port(uint32_t now)
         usb_unopened_at = now != 0 ? now : 1;
     else if (!unopened)
         usb_unopened_at = 0;
-    if (usb && port == MESHCORE_RADIO_PORT_USB && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY)
+    /* 0.9.51: any frame from it proves a companion (issue #2: a Xiao S3 that
+     * answered, then lost a burst of contacts, was called "not compatible"). */
+    if (usb && port == MESHCORE_RADIO_PORT_USB &&
+        (meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY || meshcore_companion_answered(&companion) > 0))
         usb_answered = true;
     meshcore_usb_seen_t seen = {.unopened = unopened,
                                 .unopened_ms = unopened ? now - usb_unopened_at : 0,

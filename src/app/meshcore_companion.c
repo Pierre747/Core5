@@ -2526,6 +2526,11 @@ const meshcore_companion_info_t *meshcore_companion_info(const meshcore_companio
     return c != NULL ? &c->info : NULL;
 }
 
+unsigned int meshcore_companion_answered(const meshcore_companion_t *c)
+{
+    return c != NULL ? c->answered : 0;
+}
+
 unsigned int meshcore_companion_silent_starts(const meshcore_companion_t *c)
 {
     return c != NULL ? c->silent_starts : 0;

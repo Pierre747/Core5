@@ -30,6 +30,11 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   se tait plus de 10 s, la recherche reprend. Sans carte microSD.
 
 ### Mineur
+- **Compagnons USB (issue #2, Xiao S3 Wio)** : la liste de contacts envoyée
+  d'un bloc par un compagnon USB ne se perd plus (tampon de 8 Ko porté à
+  256 Ko) ; un compagnon qui a répondu n'est plus jamais dit « matériel non
+  compatible » ; après une erreur USB, la carte est refermée puis rouverte au
+  lieu de rester muette.
 - `core5_log.py` ne redémarre plus la Tab5 en ouvrant le port USB : avec
   `--no-reset`, le journal commence vraiment là où on en est.
 - Lien M5Burner de CORE5 changé : https://burner.m5stack.com/JJ82DR (README

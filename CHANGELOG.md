@@ -30,6 +30,11 @@ detailed technical notes (in French) are in
   quiet for more than 10 s, the search starts again. No microSD card needed.
 
 ### Minor
+- **USB companions (issue #2, Xiao S3 Wio)**: the contact list a USB
+  companion sends in one go is no longer lost (8 KB buffer raised to 256 KB);
+  a companion that answered is never called "hardware not compatible" again;
+  after a USB error, the board is closed and opened again instead of staying
+  silent.
 - `core5_log.py` no longer restarts the Tab5 when it opens the USB port: with
   `--no-reset`, the log really starts where you are.
 - CORE5's M5Burner link changed: https://burner.m5stack.com/JJ82DR (README and

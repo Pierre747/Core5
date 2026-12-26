@@ -227,6 +227,10 @@ const meshcore_companion_info_t *meshcore_companion_info(const meshcore_companio
 /* Start-ups that ended without a single frame from the radio: the host may
  * try another wiring (the Tab5 swaps the Grove pins). */
 unsigned int meshcore_companion_silent_starts(const meshcore_companion_t *c);
+/* 0.9.51: frames received since the last start. One is enough to know the
+ * port holds a MeshCore companion, even if the start then failed (a burst
+ * lost, a hiccup): it must never be called "not a companion". */
+unsigned int meshcore_companion_answered(const meshcore_companion_t *c);
 
 /* Frame helpers, exposed for the tests. */
 size_t meshcore_companion_encode(const uint8_t *frame, size_t length, uint8_t *out, size_t out_size);

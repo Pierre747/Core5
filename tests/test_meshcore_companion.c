@@ -906,6 +906,7 @@ static void test_no_radio(void)
     CHECK(meshcore_model_link(&model) == MESHCORE_LINK_DISCONNECTED);
     CHECK(meshcore_companion_silent_starts(&comp) == 1);
     CHECK(logged("no answer from the radio module"));
+    CHECK(meshcore_companion_answered(&comp) == 0); /* 0.9.51: nothing heard: maybe no companion */
     /* Actions fail at once instead of waiting. */
     CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_ZERO_HOP));
     run(20, 0);
@@ -954,6 +955,10 @@ static void test_lost_after_ready(void)
     CHECK(meshcore_model_radio(&model) == NULL);       /* no stale settings */
     CHECK(meshcore_model_node_count(&model) == 3);     /* contacts kept, they age */
     CHECK(meshcore_companion_silent_starts(&comp) == 0);
+    /* 0.9.51 (issue #2): it answered before going deaf: a companion, whatever
+     * happens next. */
+    CHECK(meshcore_companion_answered(&comp) > 0);
+    CHECK(meshcore_companion_answered(NULL) == 0);
 }
 
 static void test_garbage(void)
