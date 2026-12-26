@@ -11,7 +11,7 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Prochaine version (en préparation)
+## 0.9.51 — 27/12/2026
 
 ### Majeur
 - **L'heure juste dès l'allumage.** CORE5 se sert de l'horloge de la Tab5

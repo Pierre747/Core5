@@ -11,7 +11,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Next version (in preparation)
+## 0.9.51 — 2026-12-27
 
 ### Major
 - **The right time from power-on.** CORE5 uses the Tab5's clock (RX8130CE),
