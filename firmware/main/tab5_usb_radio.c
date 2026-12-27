@@ -40,6 +40,8 @@ static atomic_bool present;
 static atomic_bool gone;            /* the device went away: the connect task closes it */
 static atomic_uint dropped;         /* bytes lost because the buffer was full */
 static atomic_bool errored;         /* 0.9.51: closed after a device error, not unplugged */
+static atomic_bool error_pending;   /* 0.9.52: a transfer failed since the last open */
+static atomic_uint error_count;     /* 0.9.52: failed transfers, for the log */
 static TaskHandle_t connect_task;
 static SemaphoreHandle_t lock;      /* a write and the close never overlap */
 static StaticSemaphore_t lock_struct;
@@ -104,14 +106,16 @@ static void device_event(const cdc_acm_host_dev_event_data_t *event, void *user)
         if (connect_task != NULL)
             xTaskNotifyGive(connect_task);
     } else if (event->type == CDC_ACM_HOST_ERROR) {
-        /* 0.9.51 (issue #2): after an error the device stayed open but
-         * silent for good. Closed and opened again, as after an unplug. */
-        ESP_LOGW(TAG, "USB device error %d: closing it, then opening it again", event->data.error);
-        atomic_store(&errored, true);
-        atomic_store(&present, false);
-        atomic_store(&gone, true);
-        if (connect_task != NULL)
-            xTaskNotifyGive(connect_task);
+        /* 0.9.52 (issue #2): a failed transfer (1 = no answer or a bad CRC
+         * on the cable) is only noted. Reopening at once, as 0.9.51 did,
+         * cut the link every second on a noisy cable; the board is reopened
+         * only if the companion then stops answering
+         * (tab5_usb_radio_recover). Logged once, then every 50. */
+        unsigned int n = atomic_fetch_add(&error_count, 1) + 1;
+        atomic_store(&error_pending, true);
+        if (n == 1 || n % 50 == 0)
+            ESP_LOGW(TAG, "USB transfer failed (status %d), %u so far: a cable or power problem on the USB-A port?",
+                     event->data.error, n);
     }
 }
 
@@ -195,6 +199,7 @@ static void connect_loop(void *arg)
                 open_vid = seen_vid;
                 atomic_store(&unopened, false);
                 dev = h;
+                atomic_store(&error_pending, false);
                 atomic_store(&gone, false);
                 atomic_store(&present, true);
                 /* 0.9.42: in the Bluetooth or Grove mode, the device is not
@@ -305,3 +310,18 @@ bool tab5_usb_radio_unopened(char ids_out[16])
 }
 
 uint16_t tab5_usb_radio_vid(void) { return atomic_load(&present) ? open_vid : 0; }
+
+/* 0.9.52: the companion stopped answering after a failed USB transfer (the
+ * driver no longer reads a pipe that failed): close and open it again. */
+bool tab5_usb_radio_recover(void)
+{
+    if (!started || dev == NULL || !atomic_exchange(&error_pending, false))
+        return false;
+    ESP_LOGW(TAG, "USB companion silent after a failed transfer: closing it, then opening it again");
+    atomic_store(&errored, true);
+    atomic_store(&present, false);
+    atomic_store(&gone, true);
+    if (connect_task != NULL)
+        xTaskNotifyGive(connect_task);
+    return true;
+}

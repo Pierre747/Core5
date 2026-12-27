@@ -11,6 +11,17 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Mineur
+- **Compagnons USB (issue #2, suite)** : un transfert USB raté (câble ou
+  alimentation du port USB-A) n'est plus qu'une ligne du journal ; la carte
+  n'est rouverte que si le compagnon cesse vraiment de répondre. La 0.9.51 la
+  rouvrait à chaque erreur, ce qui coupait la liaison toutes les secondes sur
+  un câble bruyant.
+- GPS : plus d'avertissement « GPIO 6 is not usable » à chaque tour de
+  recherche.
+
 ## 0.9.51 — 27/12/2026
 
 ### Majeur

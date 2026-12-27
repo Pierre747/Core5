@@ -254,6 +254,12 @@ static void tick_body(void)
         uart_flush_input(MESH_UART); /* a C6L still plugged in: its bytes are not for this link */
     }
     meshcore_companion_tick(&companion, now);
+    /* 0.9.52 (issue #2): a USB companion that stopped answering after a
+     * failed transfer: the board is opened again (the driver no longer reads
+     * a pipe that failed). Only then, never on the failure itself. */
+    if (port == MESHCORE_RADIO_PORT_USB && meshcore_companion_state(&companion) == MESHCORE_COMPANION_WAITING &&
+        tab5_usb_radio_recover())
+        ESP_LOGI(TAG, "USB companion opened again after a failed transfer");
     if (port != MESHCORE_RADIO_PORT_GROVE) /* the Grove wiring is not guessed from another port's silence */
         silent_seen = meshcore_companion_silent_starts(&companion);
     if (!wiring_known && port == MESHCORE_RADIO_PORT_GROVE && meshcore_companion_state(&companion) == MESHCORE_COMPANION_READY) {

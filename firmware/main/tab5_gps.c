@@ -25,10 +25,11 @@ static uint32_t now_ms(void)
 static void listen_on(const meshcore_gps_line_t *line)
 {
     bool grove = line->port == MESHCORE_GPS_PORT_GROVE;
-    /* Only the receiving pin moves; on the Grove port nothing is driven. */
-    esp_err_t err = uart_set_pin(GPS_UART, grove ? UART_PIN_NO_CHANGE : TAB5_GPS_TX_PIN,
-                                 grove ? TAB5_GPS_GROVE_RX_PIN : TAB5_GPS_RX_PIN, UART_PIN_NO_CHANGE,
-                                 UART_PIN_NO_CHANGE);
+    /* Only the receiving pin moves: TX stays on G6 from the start (setting it
+     * again warned "GPIO 6 is not usable" at each round, 0.9.52); on the
+     * Grove port nothing is driven. */
+    esp_err_t err = uart_set_pin(GPS_UART, UART_PIN_NO_CHANGE, grove ? TAB5_GPS_GROVE_RX_PIN : TAB5_GPS_RX_PIN,
+                                 UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     if (err == ESP_OK)
         err = uart_set_baudrate(GPS_UART, line->baud);
     if (err != ESP_OK)

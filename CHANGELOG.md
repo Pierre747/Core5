@@ -11,6 +11,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Minor
+- **USB companions (issue #2, continued)**: a failed USB transfer (cable or
+  USB-A port power) is now only a log line; the board is reopened only if the
+  companion really stops answering. 0.9.51 reopened it on every error, which
+  cut the link every second on a noisy cable.
+- GPS: no more "GPIO 6 is not usable" warning at each search round.
+
 ## 0.9.51 — 2026-12-27
 
 ### Major

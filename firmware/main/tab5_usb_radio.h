@@ -22,6 +22,9 @@ bool tab5_usb_radio_started(void);
 bool tab5_usb_radio_present(void);
 /* Bytes received since the last call, without waiting. */
 size_t tab5_usb_radio_read(uint8_t *out, size_t max);
+/* 0.9.52: after a failed USB transfer, when the companion stopped answering:
+ * closes and opens the board again. False when there was no failure. */
+bool tab5_usb_radio_recover(void);
 /* Sends bytes (waits at most 200 ms); the number sent. */
 size_t tab5_usb_radio_write(const uint8_t *data, size_t length);
 /* Drops what was received (on a change of port). */
