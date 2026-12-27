@@ -13,6 +13,12 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
 
 ## Prochaine version (en préparation)
 
+### Majeur
+- Lettres polonaises : ą ć ę ł ń ś ź ż et leurs capitales s'affichent dans les
+  messages, les noms et les menus, en texte normal comme en grand texte
+  (issue #5). Seuls le grand chiffre de l'accueil et le logo, en D-DIN, n'en
+  ont pas (la police ne les contient pas). Mémoire interne, sans microSD.
+
 ### Mineur
 - Documentation : pour un compagnon USB, un câble de données simple, sans LED
   ni charge seule (issue #2 : un câble à LED cassait la liaison).

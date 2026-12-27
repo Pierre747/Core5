@@ -13,6 +13,12 @@ detailed technical notes (in French) are in
 
 ## Next version (in preparation)
 
+### Major
+- Polish letters: ą ć ę ł ń ś ź ż and their capitals now show in messages,
+  names and menus, in normal and large text (issue #5). Only the big home
+  figure and the logo, in D-DIN, lack them (the font has none). Built in, no
+  microSD needed.
+
 ### Minor
 - Documentation: for a USB companion, a plain data cable, no LED nor
   charge-only cable (issue #2: an LED cable broke the link).
