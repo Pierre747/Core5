@@ -11,6 +11,12 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Mineur
+- Documentation : pour un compagnon USB, un câble de données simple, sans LED
+  ni charge seule (issue #2 : un câble à LED cassait la liaison).
+
 ## 0.9.52 — 27/12/2026
 
 ### Mineur

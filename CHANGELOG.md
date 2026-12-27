@@ -11,6 +11,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Minor
+- Documentation: for a USB companion, a plain data cable, no LED nor
+  charge-only cable (issue #2: an LED cable broke the link).
+
 ## 0.9.52 — 2026-12-27
 
 ### Minor
