@@ -11,7 +11,7 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Prochaine version (en préparation)
+## 0.9.52 — 27/12/2026
 
 ### Mineur
 - **Compagnons USB (issue #2, suite)** : un transfert USB raté (câble ou

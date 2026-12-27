@@ -11,7 +11,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Next version (in preparation)
+## 0.9.52 — 2026-12-27
 
 ### Minor
 - **USB companions (issue #2, continued)**: a failed USB transfer (cable or
