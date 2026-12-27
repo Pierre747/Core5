@@ -148,6 +148,15 @@ radio**.
 3. C'est tout : en AUTOMATIQUE ou en **COMPAGNON USB**, CORE5 la trouve et lit
    son nom, ses réglages LoRa, ses contacts et ses canaux.
 
+> [!WARNING]
+> **Prends un câble de données USB simple : pas de câble à LED, pas de câble
+> de charge seule.** Un câble lumineux ajoute un petit circuit sur la ligne,
+> ou a des fils de données trop faibles : la carte est vue, mais la liaison
+> casse sans arrêt et la radio reste sur « connexion… ». Un câble de charge
+> seule n'a pas de fils de données : rien n'est vu. Le câble livré avec la
+> carte, ou n'importe quel câble de données ordinaire, court ou long, fait
+> l'affaire.
+
 **Quelles cartes ?**
 - **USB natif** : nRF52840 (Heltec Mesh Node T096 vérifiée, RAK4631, T-Echo,
   T114, Xiao nRF52…), ESP32-S3/C3/C6 qui utilisent leur propre USB, RP2040.

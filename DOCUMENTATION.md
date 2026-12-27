@@ -145,6 +145,14 @@ in Options › **LoRa radio** › **Radio module**.
 3. That's it: in AUTOMATIC or **USB COMPANION**, CORE5 finds it and reads its
    name, LoRa settings, contacts and channels.
 
+> [!WARNING]
+> **Use a plain USB data cable: no cable with an LED, no charge-only cable.**
+> A light-up cable adds a small circuit on the line, or has data wires that
+> are too weak: the board is seen, but the link keeps breaking and the radio
+> stays on "connecting…". A charge-only cable has no data wires: nothing is
+> seen. The cable that came with the board, or any ordinary data cable, short
+> or long, does the job.
+
 **Which boards?**
 - **Native USB**: nRF52840 (Heltec Mesh Node T096 checked, RAK4631, T-Echo,
   T114, Xiao nRF52…), ESP32-S3/C3/C6 using their own USB, RP2040.
