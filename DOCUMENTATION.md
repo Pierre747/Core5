@@ -543,6 +543,13 @@ you are there (long press: flood, through the repeaters).
   message, a conversation or a contact).
 - The keyboard has letters (QWERTY, AZERTY or QWERTZ), digits, symbols and
   emoji. Shift twice locks capitals.
+- **Emoji and alphabets (from 0.9.53)**: CORE5 shows about 1,400 colour emoji
+  and the country flags (🇫🇷, 🇵🇱…), as they come from the mesh; the keyboard
+  offers 363 of them, in pages. The letters of every Western European
+  language and Polish show too (ß, å, ø, ą, ł, ż, ², ½…). It is all in the
+  firmware: **no microSD card needed**, and no Internet. An emoji made of
+  several others (a family, a job) shows its parts side by side, and 1️⃣
+  shows as 1.
 
 **Home** shows the LoRa settings in use (frequency, SF, CR, BW), the **cloud
 of dots** of the nodes heard most recently, at their real bearing (north up)

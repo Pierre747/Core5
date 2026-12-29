@@ -18,6 +18,15 @@ detailed technical notes (in French) are in
   names and menus, in normal and large text (issue #5). Only the big home
   figure and the logo, in D-DIN, lack them (the font has none). Built in, no
   microSD needed.
+- Emoji (issue #5): about 1,400 colour emoji instead of 172, and the 259
+  country flags (two regional indicators, 🇵🇱), in messages, names and
+  channels; the keyboard grows from 172 to 363 emoji (animals, plants, food,
+  weather, places, symbols). Images packed (64-colour palette) and unpacked
+  into the PSRAM the first time they show: the firmware is **smaller** than
+  before (24% free instead of 20%). The keycap mark (1️⃣ → 1), tags and skin
+  tones take no room any more. No microSD needed.
+- Letters: all of Latin-1 besides Polish (² ³ ½ ß å ø õ © £…); the ones
+  Rajdhani lacks (² ³ ¹ ½ µ…) are drawn with Oxanium. No microSD needed.
 - A Tab5 without a microSD card froze, then restarted, on a busy mesh (issue
   #6): what CORE5 learns about nodes (`nodes.txt`) and the list of nodes
   already announced are written to the Tab5's memory at most every 30 s, no
@@ -26,6 +35,12 @@ detailed technical notes (in French) are in
   second try, put the default settings back (welcome screen at every start,
   settings lost). The serial log now reports a radio-link pass longer than
   0.5 s.
+- Map cache in the Tab5's memory (no microSD): 0.9.51 and 0.9.52 actually
+  kept no tile there (the 32 MB reserve meant for a card was larger than that
+  4 MB memory). It now keeps 1 MB free for the settings, counts what files
+  really take (at least 4 KB each, 4 KB per folder) and removes emptied
+  folders. At start, a memory more than half full is detailed in the serial
+  log.
 - Unit GPS on the Grove port (issue #4): CORE5 listens on the white wire
   (G54), the one an M5Stack Unit GPS sends on, and the radio link leaves both
   wires of the port to the GPS while it runs over USB or Bluetooth. In

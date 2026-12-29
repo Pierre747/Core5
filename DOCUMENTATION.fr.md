@@ -558,6 +558,14 @@ nœuds à portée (appui long : en flood, par les répéteurs).
   un message, une conversation ou un contact).
 - Le clavier a les lettres (QWERTY, AZERTY ou QWERTZ), les chiffres, les
   symboles et les émojis. Maj deux fois verrouille les majuscules.
+- **Émojis et alphabets (à partir de la 0.9.53)** : CORE5 affiche environ
+  1 400 émojis en couleur et les drapeaux des pays (🇫🇷, 🇵🇱…), tels qu'ils
+  arrivent du réseau ; le clavier en propose 363, rangés par pages. Les
+  lettres de toutes les langues d'Europe de l'Ouest et le polonais s'affichent
+  aussi (ß, å, ø, ą, ł, ż, ², ½…). Tout est dans le firmware : **pas besoin
+  de carte microSD**, ni d'Internet. Un émoji composé de plusieurs autres
+  (une famille, un métier) montre ses parties côte à côte, et 1️⃣ s'affiche
+  comme 1.
 
 L'**accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW), le
 **nuage de points** des nœuds entendus le plus récemment, à leur vrai cap

@@ -15,6 +15,13 @@
 
 #define MESHCORE_CACHE_DEFAULT_MIB 512U
 #define MESHCORE_CACHE_RESERVE_BYTES (32ULL * 1024 * 1024) /* left free on the card */
+/* 0.9.53: left free in the Tab5's memory (4 MB in all) for the settings,
+ * the history and the keys. With the card's 32 MB reserve, the cache of
+ * 0.9.51 and 0.9.52 never kept a single tile there. */
+#define MESHCORE_CACHE_RESERVE_SMALL_BYTES (1024ULL * 1024)
+/* 0.9.53: a small cache counts what its files really take on a FAT volume:
+ * each file rounded up to this, each folder this. */
+#define MESHCORE_CACHE_BLOCK_BYTES 4096U
 
 /* Whether a tile written at `written` may still be shown. Strict providers
  * need a trusted clock; a file time in the future (clock set back) only
@@ -43,6 +50,11 @@ typedef struct {
  * Without a trusted clock only tiles certainly too old go (lower bound). */
 bool meshcore_tile_cache_purge(const char *dir, meshcore_clock_reading_t now, unsigned int days, uint64_t max_bytes,
                                meshcore_cache_purge_t *out);
+/* 0.9.53: the same, sizes counted in blocks of block bytes (1: file sizes,
+ * as above; MESHCORE_CACHE_BLOCK_BYTES for the Tab5's memory, where a
+ * 300-byte tile takes 4 KB and each folder 4 KB). Emptied folders go. */
+bool meshcore_tile_cache_purge_blocks(const char *dir, meshcore_clock_reading_t now, unsigned int days,
+                                      uint64_t max_bytes, unsigned int block, meshcore_cache_purge_t *out);
 /* Bytes used by a cache folder (0 when missing). */
 uint64_t meshcore_tile_cache_bytes(const char *dir);
 #endif

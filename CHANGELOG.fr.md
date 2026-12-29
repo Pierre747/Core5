@@ -18,6 +18,16 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   messages, les noms et les menus, en texte normal comme en grand texte
   (issue #5). Seuls le grand chiffre de l'accueil et le logo, en D-DIN, n'en
   ont pas (la police ne les contient pas). Mémoire interne, sans microSD.
+- Émojis (issue #5) : environ 1 400 émojis en couleur au lieu de 172, et les
+  259 drapeaux des pays (deux indicateurs régionaux, 🇵🇱), dans les messages,
+  les noms et les canaux ; le clavier passe de 172 à 363 émojis (animaux,
+  plantes, nourriture, météo, lieux, symboles). Images compressées (palette
+  de 64 couleurs) et décompressées dans la PSRAM à leur premier affichage :
+  le firmware est **plus petit** qu'avant (24 % de place libre au lieu de
+  20 %). Le signe de touche (1️⃣ → 1), les étiquettes et les tons de peau ne
+  prennent plus de place. Sans microSD.
+- Lettres : tout le Latin-1 en plus du polonais (² ³ ½ ß å ø õ © £…) ; celles
+  que Rajdhani n'a pas (² ³ ¹ ½ µ…) sont dessinées avec Oxanium. Sans microSD.
 - Tab5 sans carte microSD qui gelait puis redémarrait sur un réseau chargé
   (issue #6) : ce que CORE5 apprend des nœuds (`nodes.txt`) et la liste des
   nœuds déjà annoncés sont écrits au plus toutes les 30 s dans la mémoire de
@@ -26,6 +36,13 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   relançait la Tab5 et, au deuxième essai, remettait les réglages par défaut
   (écran de bienvenue à chaque démarrage, réglages perdus). Le journal série
   signale désormais un passage de la liaison radio de plus de 0,5 s.
+- Cache de carte dans la mémoire de la Tab5 (sans microSD) : la 0.9.51 et la
+  0.9.52 n'y gardaient en fait aucune tuile (la réserve de 32 Mo prévue pour
+  une carte dépassait les 4 Mo de cette mémoire). Il garde maintenant 1 Mo
+  libre pour les réglages, compte la place réelle des fichiers (4 Ko au
+  moins chacun, 4 Ko par dossier) et retire les dossiers vidés. Au
+  démarrage, une mémoire remplie à plus de moitié est détaillée dans le
+  journal série.
 - Unit GPS sur le port Grove (issue #4) : CORE5 écoute le fil blanc (G54),
   celui sur lequel un Unit GPS M5Stack envoie, et la liaison radio laisse les
   deux fils du port au GPS quand elle passe par l'USB ou le Bluetooth. En

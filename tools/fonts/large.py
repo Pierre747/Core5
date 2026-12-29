@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from generate import HASHES  # noqa: E402  (same sources, same checksums)
-from supplement import POLISH, covered, glyph, pack  # noqa: E402
+from supplement import LATIN1, POLISH, covered, glyph, pack, source_for  # noqa: E402
 
 # name, source, size, the generated font of the family whose metrics are scaled
 LARGE = (
@@ -36,7 +36,7 @@ SPANISH = "¡¿Ññ"
 
 def characters(path=None):
     charset = (HERE / "charset.txt").read_text(encoding="utf-8").rstrip("\n")
-    chars = {chr(c) for c in range(0x20, 0x7F)} | set(charset) | set(SPANISH) | set(POLISH)  # Polish: 0.9.53
+    chars = {chr(c) for c in range(0x20, 0x7F)} | set(charset) | set(SPANISH) | set(POLISH) | set(LATIN1)  # 0.9.53
     ordered = "".join(sorted(chars, key=ord))
     return list(covered(path, ordered)) if path is not None else list(ordered)
 
@@ -49,7 +49,7 @@ def c_font(name, source, size, family, family_size):
     chars = characters(path)
     bitmap, dsc = [], []
     for ch in chars:
-        adv, bw, bh, ox, oy, px = glyph(path, size, ch)
+        adv, bw, bh, ox, oy, px = glyph(source_for(path, ch), size, ch)
         dsc.append((len(bitmap), adv, bw, bh, ox, oy, ch))
         bitmap += pack(px)
     lines = [f"/* {name}: {len(chars)} characters from assets/fonts/{source} at {size} px. */"]

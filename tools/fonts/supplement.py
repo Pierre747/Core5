@@ -29,17 +29,50 @@ from generate import FONTS, HASHES  # noqa: E402  (same sources, same checksums)
 
 SPANISH = "¡¿Ññ"
 POLISH = "ĄąĆćĘęŁłŃńŚśŹźŻż"  # ó Ó are already in charset.txt
-CHARS = "".join(sorted(SPANISH + POLISH, key=ord))  # sorted by code point
+# 0.9.53 (issue #5 log: ² sent on to the emoji): the rest of Latin-1
+# (² ³ © ® £ ¥ ß å ø õ ½ × ÷...), soft hyphen aside.
+LATIN1 = "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD)
+_CHARSET = set((Path(__file__).resolve().parent / "charset.txt").read_text(encoding="utf-8"))
+CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1) - _CHARSET, key=ord))  # sorted by code point
 
 
 def covered(path, chars):
-    """The characters the font really holds (fontTools when present, else all)."""
-    try:
-        from fontTools.ttLib import TTFont
-    except ImportError:
-        return chars
-    cmap = TTFont(str(path)).getBestCmap()
-    return "".join(c for c in chars if ord(c) in cmap)
+    """The characters the font holds, or its stand-in holds for it
+    (fontTools when present, else all)."""
+    return "".join(c for c in chars if source_for(path, c) is not None)
+
+
+# 0.9.53: Rajdhani has no ¤ ª ¬ ² ³ µ ¹ º ¼ ½ ¾: drawn from Oxanium (the
+# display font, as square) rather than left as boxes. D-DIN (the big home
+# figure, the logo) has no stand-in: it never shows message text.
+STAND_INS = {"Rajdhani-Regular.ttf": "oxanium/Oxanium-SemiBold.ttf",
+             "Rajdhani-Medium.ttf": "oxanium/Oxanium-SemiBold.ttf"}
+_CMAPS = {}
+
+
+def _cmap(path):
+    path = str(path)
+    if path not in _CMAPS:
+        try:
+            from fontTools.ttLib import TTFont
+            _CMAPS[path] = TTFont(path).getBestCmap()
+        except ImportError:
+            _CMAPS[path] = None
+    return _CMAPS[path]
+
+
+def source_for(path, ch):
+    """The font file to draw ch from: path itself, its stand-in, or None."""
+    cmap = _cmap(path)
+    if cmap is None or ord(ch) in cmap:
+        return path
+    stand_in = STAND_INS.get(Path(path).name)
+    if stand_in is not None:
+        other = Path(path).resolve().parents[1] / stand_in
+        other_cmap = _cmap(other)
+        if other_cmap is None or ord(ch) in other_cmap:
+            return other
+    return None
 
 
 _HELPER = None
@@ -94,7 +127,7 @@ def c_font(name, source, size):
     bitmap, dsc = [], []
     chars = covered(path, CHARS)
     for ch in chars:
-        adv, bw, bh, ox, oy, px = glyph(path, size, ch)
+        adv, bw, bh, ox, oy, px = glyph(source_for(path, ch), size, ch)
         dsc.append((len(bitmap), adv, bw, bh, ox, oy, ch))
         bitmap += pack(px)
     sym = f"{name}_es"

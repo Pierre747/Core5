@@ -415,6 +415,31 @@ static void test_catalogue(void)
         CHECK(gi && strstr(gi->cache, "/flash/core5/cache/geoapify/dark-matter") != NULL);
         const meshcore_basemap_t *oi = meshcore_basemap_find(&list, "osm/sombre");
         CHECK(oi && oi->darken && oi->keyless && strstr(oi->cache, "/flash/core5/cache/osm/sombre") != NULL);
+        /* 0.9.53: the Tab5's memory (4 MB) keeps 1 MB free, not the card's
+         * 32 MB: 0.9.51 and 0.9.52 never kept a tile there. */
+        CHECK(gi->small_cache && oi->small_cache);
+        {
+            uint8_t tile[300];
+            memset(tile, 7, sizeof(tile));
+            meshcore_clock_reading_t ok = {.now = 1798000000, .trusted = true};
+            meshcore_storage_set_free_hook(fake_free);
+            free_space = 3800ULL * 1024ULL;
+            CHECK(meshcore_tile_cache_store(oi, 4, 8, 5, tile, sizeof(tile), ok) == MESHCORE_CACHE_STORED);
+            free_space = MESHCORE_CACHE_RESERVE_SMALL_BYTES;
+            CHECK(meshcore_tile_cache_store(oi, 4, 8, 6, tile, sizeof(tile), ok) == MESHCORE_CACHE_FULL);
+            meshcore_storage_set_free_hook(NULL);
+            /* Counted as the FAT takes it: 4 KB for the 300-byte file, 4 KB
+             * per folder (4 and 4/8): 12 KB; over 10 KB, the tile goes, and
+             * the emptied folders with it. */
+            meshcore_cache_purge_t pr;
+            CHECK(meshcore_tile_cache_purge_blocks(oi->cache, ok, 30, 1U << 20, MESHCORE_CACHE_BLOCK_BYTES, &pr));
+            CHECK(pr.files == 1 && pr.bytes_before == 3U * MESHCORE_CACHE_BLOCK_BYTES);
+            CHECK(meshcore_tile_cache_purge_blocks(oi->cache, ok, 30, 10000, MESHCORE_CACHE_BLOCK_BYTES, &pr));
+            CHECK(pr.removed_size == 1 && pr.bytes_after == 0);
+            char folder[400];
+            snprintf(folder, sizeof(folder), "%s/4", oi->cache);
+            CHECK(!meshcore_storage_is_dir(folder) && meshcore_storage_is_dir(oi->cache));
+        }
         CHECK(meshcore_basemap_scan_internal(NULL, &list) == 6 && list.items[0].cache[0] == '\0');
         CHECK(meshcore_basemap_scan_internal("/nonexistent-core5", &list) == 6 && list.items[0].cache[0] == '\0');
         CHECK(meshcore_basemap_scan_internal(internal, NULL) == 0);

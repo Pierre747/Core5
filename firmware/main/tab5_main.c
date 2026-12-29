@@ -20,6 +20,7 @@
 #include "tab5_wifi.h"
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
+#include "app/meshcore_storage_usage.h"
 #include "tab5_romlog.h"
 #include "tab5_ota.h"
 #include "tab5_camera.h"
@@ -402,6 +403,32 @@ static uint64_t card_free(const char *path)
     return esp_vfs_fat_info(mount, &total, &free_bytes) == ESP_OK ? free_bytes : 0;
 }
 
+/* 0.9.53 (issue #6): the Tab5's memory more than half full: what takes it,
+ * in the log (a 4 MB volume: a quick walk). */
+static void tell_internal_use(void)
+{
+    uint64_t total = 0, free_bytes = 0;
+    if (esp_vfs_fat_info(FLASH_MOUNT, &total, &free_bytes) != ESP_OK || total == 0 || free_bytes * 2U >= total)
+        return;
+    static meshcore_usage_t use MESHCORE_PSRAM_BSS;
+    if (!meshcore_usage_scan(FLASH_MOUNT, &use, NULL)) {
+        ESP_LOGW(TAG, "internal storage: %llu KB used, no core5 folder", (unsigned long long)((total - free_bytes) / 1024));
+        return;
+    }
+    char line[256];
+    size_t n = 0;
+    uint64_t known = 0;
+    for (int k = 0; k < MESHCORE_USAGE_COUNT; ++k) {
+        known += use.bytes[k];
+        if (use.files[k] > 0 && n < sizeof(line))
+            n += (size_t)snprintf(line + n, sizeof(line) - n, "%s%s %llu KB (%u)", n ? ", " : "",
+                                  meshcore_usage_name((meshcore_usage_kind_t)k),
+                                  (unsigned long long)(use.bytes[k] / 1024), (unsigned)use.files[k]);
+    }
+    ESP_LOGW(TAG, "internal storage over half full: %s; %llu KB in nothing CORE5 lists", n ? line : "no files",
+             (unsigned long long)((total - free_bytes - known) / 1024));
+}
+
 /* Options › Diagnostic › Memory (0.9.15): the heaps and both FAT volumes.
  * esp_vfs_fat_info fails at once on a volume not mounted (card pulled out,
  * internal storage unused while a microSD is in). */
@@ -686,6 +713,8 @@ void app_main(void)
      * Without it, the internal store keeps everything but the map tiles. */
     if (store_root != NULL)
         meshcore_storage_set_free_hook(card_free);
+    if (store_internal)
+        tell_internal_use();
     meshcore_map_set_internal_storage(store_internal ? FLASH_MOUNT : NULL);
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);

@@ -53,9 +53,36 @@ int main(void)
     lv_init();
     lv_tick_set_cb(clock_now);
     /* Table: sorted, every keyboard emoji has its image. */
-    CHECK(meshcore_emoji_count() >= 150 && meshcore_emoji_size == 24);
+    CHECK(meshcore_emoji_count() >= 350 && meshcore_emoji_size == 24);
+    /* 0.9.53 (issue #5): every one-code-point emoji of Noto Color Emoji and
+     * the flags, packed; each unpacks to exactly its size. */
+    CHECK(meshcore_emoji_total >= 1600 && meshcore_emoji_code_at(meshcore_emoji_total) == 0);
     for (size_t i = 1; i < meshcore_emoji_total; ++i)
-        CHECK(meshcore_emoji_by_code[i - 1].code < meshcore_emoji_by_code[i].code);
+        CHECK(meshcore_emoji_packed[i - 1].code < meshcore_emoji_packed[i].code);
+    {
+        static uint8_t px[36 * 36 * 4];
+        size_t keys = 0;
+        for (size_t i = 0; i < meshcore_emoji_total; ++i) {
+            const meshcore_emoji_packed_t *p = &meshcore_emoji_packed[i];
+            CHECK((p->size == 24 || p->size == 36) && p->colors >= 1 && p->colors <= 64);
+            CHECK(meshcore_emoji_unpack(p, px));
+            keys += p->size == 36;
+        }
+        CHECK(keys == meshcore_emoji_count());
+        meshcore_emoji_packed_t bad = meshcore_emoji_packed[0];
+        bad.length = (uint16_t)(bad.length - 1U); /* cut short: refused */
+        CHECK(!meshcore_emoji_unpack(&bad, px) && !meshcore_emoji_unpack(NULL, px));
+        bad = meshcore_emoji_packed[0];
+        bad.size = 37;
+        CHECK(!meshcore_emoji_unpack(&bad, px));
+    }
+    /* The ones of issue #5, and a flag (🇵🇱) on its first indicator only. */
+    static const uint32_t asked[] = {0x1F333, 0x2600, 0x1F50B, 0x1F5FC, 0x1F31E, 0x1FAE0};
+    for (size_t i = 0; i < sizeof(asked) / sizeof(asked[0]); ++i)
+        CHECK(meshcore_emoji_image(asked[i]) != NULL);
+    CHECK(meshcore_emoji_flag(0x1F1F5, 0x1F1F1) != 0 && meshcore_emoji_image(meshcore_emoji_flag(0x1F1F5, 0x1F1F1)) != NULL);
+    CHECK(meshcore_emoji_flag(0x1F1F5, 'L') == 0 && meshcore_emoji_image(meshcore_emoji_flag(0x1F1FD, 0x1F1FD)) == NULL);
+    CHECK(meshcore_emoji_invisible(0x20E3) && meshcore_emoji_invisible(0xE0067)); /* keycap mark, tag */
     for (size_t i = 0; i < meshcore_emoji_count(); ++i) {
         const lv_image_dsc_t *img = meshcore_emoji_image(first_code(meshcore_emoji_text(i)));
         CHECK(img != NULL && img->header.w == 24 && img->header.h == 24 && img->data_size == 24U * 24U * 4U);
@@ -95,9 +122,17 @@ int main(void)
      * (the node name at the top right, details). */
     CHECK(meshcore_emoji_small_size == 16 && meshcore_emoji_image_scaled(0x1F600, MESHCORE_EMOJI_SCALES) == NULL);
     for (size_t i = 0; i < meshcore_emoji_total; ++i) {
-        const lv_image_dsc_t *img = meshcore_emoji_by_code[i].image[MESHCORE_EMOJI_SMALL];
+        const lv_image_dsc_t *img = meshcore_emoji_image_scaled(meshcore_emoji_code_at(i), MESHCORE_EMOJI_SMALL);
         CHECK(img != NULL && img->header.w == 16 && img->header.h == 16 && img->data_size == 16U * 16U * 4U);
+        CHECK(meshcore_emoji_image_scaled(meshcore_emoji_code_at(i), MESHCORE_EMOJI_SMALL) == img); /* kept */
     }
+    CHECK(meshcore_emoji_unpacked_bytes() > 0 && meshcore_emoji_unpacked_bytes() < 8U * 1024U * 1024U);
+    /* Flags in a text: 🇵🇱 is one flag on the first indicator, the second
+     * takes no room; 🇵🇱🇫🇷 two flags. */
+    CHECK(lv_font_get_glyph_dsc(text, &g, 0x1F1F5, 0x1F1F1) && g.box_w == 24);
+    CHECK(lv_font_get_glyph_dsc(text, &g, 0x1F1F1, 0x1F1EB) && g.adv_w <= 1);
+    CHECK(lv_font_get_glyph_dsc(text, &g, 0x1F1EB, 0x1F1F7) && g.box_w == 24);
+    CHECK(lv_font_get_glyph_dsc(text, &g, 0x1F1F7, 0) && g.adv_w <= 1);
     const lv_font_t *mono = meshcore_typography_mono();
     CHECK(lv_font_get_glyph_dsc(mono, &g, 0x1F4BB, 0) && g.box_w == 16 && g.box_h == 16); /* 💻 */
     CHECK(g.ofs_y == (int32_t)(mono->line_height - mono->base_line) - 16 - ((int32_t)mono->line_height - 16) / 2);
@@ -124,17 +159,22 @@ int main(void)
     meshcore_keyboard_set_layout(kb, MESHCORE_KEYBOARD_TEXT);
     int emoji_key = key_index(kb, "\xF0\x9F\x98\x80");
     CHECK(emoji_key >= 0 && !lv_buttonmatrix_has_button_ctrl(kb, (uint32_t)emoji_key, LV_BUTTONMATRIX_CTRL_HIDDEN));
+    unsigned int pages = (unsigned int)((meshcore_emoji_count() + 29U) / 30U);
+    char first_page[16], second_page[16], last_page[16];
+    snprintf(first_page, sizeof(first_page), "1/%u", pages);
+    snprintf(second_page, sizeof(second_page), "2/%u", pages);
+    snprintf(last_page, sizeof(last_page), "%u/%u", pages, pages);
     press(kb, "\xF0\x9F\x98\x80");
-    CHECK(lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_SPECIAL && key_index(kb, "1/6") >= 0);
+    CHECK(lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_SPECIAL && key_index(kb, first_page) >= 0);
     press(kb, meshcore_emoji_text(0));
     CHECK(strcmp(lv_textarea_get_text(ta), meshcore_emoji_text(0)) == 0);
     press(kb, LV_SYMBOL_RIGHT);
-    CHECK(key_index(kb, "2/6") >= 0 && key_index(kb, meshcore_emoji_text(30)) >= 0);
+    CHECK(key_index(kb, second_page) >= 0 && key_index(kb, meshcore_emoji_text(30)) >= 0);
     press(kb, meshcore_emoji_text(31));
     press(kb, LV_SYMBOL_LEFT);
     press(kb, LV_SYMBOL_LEFT); /* wraps to the last page */
-    CHECK(key_index(kb, "6/6") >= 0 && key_index(kb, meshcore_emoji_text(meshcore_emoji_count() - 1U)) >= 0);
-    press(kb, "6/6"); /* the page number types nothing */
+    CHECK(key_index(kb, last_page) >= 0 && key_index(kb, meshcore_emoji_text(meshcore_emoji_count() - 1U)) >= 0);
+    press(kb, last_page); /* the page number types nothing */
     press(kb, LV_SYMBOL_BACKSPACE);
     char expect[32];
     snprintf(expect, sizeof(expect), "%s", meshcore_emoji_text(0));
@@ -142,7 +182,7 @@ int main(void)
     press(kb, "abc");
     CHECK(lv_keyboard_get_mode(kb) == LV_KEYBOARD_MODE_USER_1);
     press(kb, "\xF0\x9F\x98\x80");
-    CHECK(key_index(kb, "6/6") >= 0); /* back on the page left */
+    CHECK(key_index(kb, last_page) >= 0); /* back on the page left */
     press(kb, "abc");
     /* Plain layout (passwords): the key is hidden and does nothing. */
     meshcore_keyboard_set_layout(kb, MESHCORE_KEYBOARD_PLAIN);

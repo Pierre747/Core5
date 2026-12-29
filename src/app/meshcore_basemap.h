@@ -60,6 +60,7 @@ typedef struct {
     bool cache_strict;      /* without a trusted clock, cached tiles are not shown */
     bool keyless;           /* no API key needed (OpenStreetMap, 0.9.4) */
     bool darken;            /* light tiles turned dark when decoded (meshcore_tiles_darken) */
+    bool small_cache;       /* 0.9.53: the cache is in the Tab5's memory (MESHCORE_CACHE_RESERVE_SMALL_BYTES) */
     /* Found on the card. */
     bool local;             /* the permanent folder holds tiles */
     bool usable;            /* false: layer.json refused, see problem */

@@ -115,6 +115,15 @@ int main(int argc, char ** argv)
                 CHECK(g.adv_w > 0 && g.resolved_font != NULL && (g.resolved_font == fonts[f]) == own_spanish(fonts[f], big));
         }
     }
+    /* 0.9.53: the rest of Latin-1 (² from the issue #5 log, ß, ©, ½...) in
+     * every font, D-DIN included; Rajdhani's missing ones drawn from Oxanium. */
+    static const uint32_t latin1[] = {0xB2, 0xB3, 0xB9, 0xBD, 0xDF, 0xA9, 0xAE, 0xA3, 0xE5, 0xF8, 0xD7, 0xF7};
+    for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f)
+        for(size_t k = 0; k < sizeof(latin1) / sizeof(latin1[0]); ++k) {
+            lv_font_glyph_dsc_t g;
+            CHECK(lv_font_get_glyph_dsc(fonts[f], &g, latin1[k], 0) && !g.is_placeholder && g.box_w > 0 && g.adv_w > 0);
+            CHECK(g.resolved_font != NULL && (g.resolved_font == fonts[f]) == own_spanish(fonts[f], big));
+        }
     static const char french[] =
         " §«°±·»ÀÁÂÄÆÇÈÉÊËÍÎÏÓÔÖÙÚÛÜàáâäæçèéêëíîïóôöùúûüÿŒœŸ–—‘’“”•…€−";
     for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f) {

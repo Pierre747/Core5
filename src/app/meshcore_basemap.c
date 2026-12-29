@@ -415,6 +415,7 @@ size_t meshcore_basemap_scan_internal(const char *internal_root, meshcore_basema
         b->permanent[0] = '\0';
         b->permanent_allowed = false;
         b->prefetch_allowed = false;
+        b->small_cache = b->cache[0] != '\0';
     }
     return n;
 }

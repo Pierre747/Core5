@@ -716,7 +716,8 @@ static void do_tile(meshcore_fetcher_t *f, buffers_t *buf, unsigned int index, c
         }
         pthread_mutex_unlock(&f->lock);
         if (purge) {
-            meshcore_tile_cache_purge(job->base.cache, now, job->base.cache_days, budget, NULL);
+            meshcore_tile_cache_purge_blocks(job->base.cache, now, job->base.cache_days, budget,
+                                             job->base.small_cache ? MESHCORE_CACHE_BLOCK_BYTES : 1U, NULL);
             pthread_mutex_lock(&f->lock);
             ++f->stats.purges;
             pthread_mutex_unlock(&f->lock);

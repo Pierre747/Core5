@@ -4,6 +4,7 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <sys/stat.h>
 #include <utime.h>
 
@@ -39,7 +40,8 @@ meshcore_cache_store_t meshcore_tile_cache_store(const meshcore_basemap_t *b, un
             return MESHCORE_CACHE_NO_FOLDER;
         *slash = '\0';
     }
-    if (meshcore_storage_free_bytes(probe) < MESHCORE_CACHE_RESERVE_BYTES + size)
+    uint64_t reserve = b->small_cache ? MESHCORE_CACHE_RESERVE_SMALL_BYTES : MESHCORE_CACHE_RESERVE_BYTES;
+    if (meshcore_storage_free_bytes(probe) < reserve + size)
         return MESHCORE_CACHE_FULL;
     if (!meshcore_storage_write_atomic(path, data, size))
         return MESHCORE_CACHE_ERROR;
@@ -58,6 +60,7 @@ typedef struct {
     int64_t limit;
     bool second_pass;
     unsigned int threshold; /* second pass: remove buckets ≥ this */
+    uint64_t block;         /* 0.9.53: sizes rounded up to this (1: as they are) */
     uint64_t bytes, bucket_bytes[BUCKETS];
     meshcore_cache_purge_t *out;
 } purge_t;
@@ -77,6 +80,11 @@ static bool ends_with(const char *s, const char *suffix)
     return a >= b && strcmp(s + a - b, suffix) == 0;
 }
 
+static uint64_t taken(const purge_t *p, uint64_t size)
+{
+    return p->block <= 1 ? size : (size + p->block - 1) / p->block * p->block;
+}
+
 static void visit(purge_t *p, const char *path, const struct stat *st, const char *name)
 {
     if (ends_with(name, ".part")) {
@@ -92,12 +100,12 @@ static void visit(purge_t *p, const char *path, const struct stat *st, const cha
             p->out->removed_expired++;
             return;
         }
-        p->bytes += (uint64_t)st->st_size;
-        p->bucket_bytes[bucket_of(p, written)] += (uint64_t)st->st_size;
+        p->bytes += taken(p, (uint64_t)st->st_size);
+        p->bucket_bytes[bucket_of(p, written)] += taken(p, (uint64_t)st->st_size);
         p->out->files++;
     } else if (bucket_of(p, written) >= p->threshold && remove(path) == 0) {
         p->out->removed_size++;
-        p->bytes -= (uint64_t)st->st_size;
+        p->bytes -= taken(p, (uint64_t)st->st_size);
     }
 }
 
@@ -119,6 +127,12 @@ static void walk(purge_t *p, const char *dir, int depth)
         if (S_ISDIR(st.st_mode)) {
             if (depth < 3)
                 walk(p, path, depth + 1);
+            /* 0.9.53: a folder takes a block of its own; once emptied by
+             * the second pass, it goes (rmdir fails on a folder in use). */
+            if (p->block > 1 && !p->second_pass)
+                p->bytes += p->block;
+            else if (p->second_pass && rmdir(path) == 0 && p->block > 1)
+                p->bytes -= p->block;
         } else if (S_ISREG(st.st_mode)) {
             visit(p, path, &st, e->d_name);
         }
@@ -128,6 +142,12 @@ static void walk(purge_t *p, const char *dir, int depth)
 
 bool meshcore_tile_cache_purge(const char *dir, meshcore_clock_reading_t now, unsigned int days, uint64_t max_bytes,
                                meshcore_cache_purge_t *out)
+{
+    return meshcore_tile_cache_purge_blocks(dir, now, days, max_bytes, 1U, out);
+}
+
+bool meshcore_tile_cache_purge_blocks(const char *dir, meshcore_clock_reading_t now, unsigned int days,
+                                      uint64_t max_bytes, unsigned int block, meshcore_cache_purge_t *out)
 {
     meshcore_cache_purge_t ignored;
     if (out == NULL)
@@ -139,6 +159,7 @@ bool meshcore_tile_cache_purge(const char *dir, meshcore_clock_reading_t now, un
     memset(&p, 0, sizeof(p));
     p.now = now;
     p.limit = (int64_t)days * 86400;
+    p.block = block > 1 ? block : 1;
     p.out = out;
     walk(&p, dir, 0);
     out->bytes_before = p.bytes;
