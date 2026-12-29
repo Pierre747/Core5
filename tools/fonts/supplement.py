@@ -32,8 +32,13 @@ POLISH = "ĄąĆćĘęŁłŃńŚśŹźŻż"  # ó Ó are already in charset.txt
 # 0.9.53 (issue #5 log: ² sent on to the emoji): the rest of Latin-1
 # (² ³ © ® £ ¥ ß å ø õ ½ × ÷...), soft hyphen aside.
 LATIN1 = "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD)
+# 0.9.54: Latin Extended-A, for the keyboard's accents (long press) and the
+# messages of Czech, Slovak, Hungarian, Romanian, Turkish, Croatian, Baltic
+# and Maltese users; ĸ ŉ ſ (obsolete) aside, Romanian's Ș ș Ț ț added.
+EXTENDED_A = "".join(chr(c) for c in range(0x100, 0x180) if c not in (0x138, 0x149, 0x17F))
+EXTENDED_A += "ȘșȚț"  # Romanian (comma below, Latin Extended-B)
 _CHARSET = set((Path(__file__).resolve().parent / "charset.txt").read_text(encoding="utf-8"))
-CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1) - _CHARSET, key=ord))  # sorted by code point
+CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A) - _CHARSET, key=ord))  # sorted by code point
 
 
 def covered(path, chars):
@@ -43,10 +48,12 @@ def covered(path, chars):
 
 
 # 0.9.53: Rajdhani has no ¤ ª ¬ ² ³ µ ¹ º ¼ ½ ¾: drawn from Oxanium (the
-# display font, as square) rather than left as boxes. D-DIN (the big home
-# figure, the logo) has no stand-in: it never shows message text.
-STAND_INS = {"Rajdhani-Regular.ttf": "oxanium/Oxanium-SemiBold.ttf",
-             "Rajdhani-Medium.ttf": "oxanium/Oxanium-SemiBold.ttf"}
+# display font, as square) rather than left as boxes; 0.9.54: what neither
+# has (Ĉ Ĥ Ŋ Ŧ...) from Liberation Sans. D-DIN (the big home figure, the
+# logo) has no stand-in: it never shows message text.
+STAND_INS = {"Rajdhani-Regular.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
+             "Rajdhani-Medium.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
+             "Oxanium-SemiBold.ttf": ("liberation/LiberationSans-Bold.ttf",)}
 _CMAPS = {}
 
 
@@ -66,8 +73,7 @@ def source_for(path, ch):
     cmap = _cmap(path)
     if cmap is None or ord(ch) in cmap:
         return path
-    stand_in = STAND_INS.get(Path(path).name)
-    if stand_in is not None:
+    for stand_in in STAND_INS.get(Path(path).name, ()):
         other = Path(path).resolve().parents[1] / stand_in
         other_cmap = _cmap(other)
         if other_cmap is None or ord(ch) in other_cmap:

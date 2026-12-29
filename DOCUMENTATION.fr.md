@@ -558,6 +558,11 @@ nœuds à portée (appui long : en flood, par les répéteurs).
   un message, une conversation ou un contact).
 - Le clavier a les lettres (QWERTY, AZERTY ou QWERTZ), les chiffres, les
   symboles et les émojis. Maj deux fois verrouille les majuscules.
+- **Accents (à partir de la 0.9.54)** : garde le doigt appuyé sur une lettre
+  (a, c, e, i, l, n, o, s, u, z…) ; ses formes accentuées s'affichent
+  au-dessus (à â á ä ã å æ ā ă ą pour a). Touche celle que tu veux : elle
+  remplace la lettre ; touche à côté pour garder la lettre. Les majuscules
+  ont les leurs. Sans microSD.
 - **Émojis et alphabets (à partir de la 0.9.53)** : CORE5 affiche environ
   1 400 émojis en couleur et les drapeaux des pays (🇫🇷, 🇵🇱…), tels qu'ils
   arrivent du réseau ; le clavier en propose 363, rangés par pages. Les

@@ -11,6 +11,20 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Major
+- **Accents on the keyboard**: a long press on a letter shows its accented
+  forms above the finger, as on a phone (à â á ä ã å æ ā ă ą for a, ł ĺ ļ ľ ŀ
+  for l, ß ś š ş ŝ ș for s…), in lower and upper case; touching one replaces
+  the letter typed, touching beside keeps it. Also ¿ ! ¡ on ?, … · on the
+  full stop, « » “ ” on the apostrophe.
+- Fonts: all of Latin Extended-A too (Czech, Slovak, Hungarian, Romanian,
+  Turkish, Croatian, Baltic languages…), and Romanian Ș ș Ț ț; what Rajdhani
+  and Oxanium lack is drawn with Liberation Sans.
+
+Both work without a microSD card.
+
 ## 0.9.53 — 2026-12-29
 
 ### Major

@@ -543,6 +543,10 @@ you are there (long press: flood, through the repeaters).
   message, a conversation or a contact).
 - The keyboard has letters (QWERTY, AZERTY or QWERTZ), digits, symbols and
   emoji. Shift twice locks capitals.
+- **Accents (from 0.9.54)**: keep your finger on a letter (a, c, e, i, l, n,
+  o, s, u, z…); its accented forms show above it (à â á ä ã å æ ā ă ą for a).
+  Touch the one you want: it replaces the letter; touch beside to keep the
+  letter. Capitals have theirs. No microSD needed.
 - **Emoji and alphabets (from 0.9.53)**: CORE5 shows about 1,400 colour emoji
   and the country flags (🇫🇷, 🇵🇱…), as they come from the mesh; the keyboard
   offers 363 of them, in pages. The letters of every Western European

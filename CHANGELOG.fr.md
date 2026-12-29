@@ -11,6 +11,20 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Majeur
+- **Accents au clavier** : un appui long sur une lettre montre ses formes
+  accentuées au-dessus du doigt, comme sur un téléphone (à â á ä ã å æ ā ă ą
+  pour a, ł ĺ ļ ľ ŀ pour l, ß ś š ş ŝ ș pour s…), en minuscules comme en
+  majuscules ; en toucher une remplace la lettre tapée, toucher à côté la
+  garde. Aussi ¿ ! ¡ sur ?, … · sur le point, « » “ ” sur l'apostrophe.
+- Polices : tout le Latin étendu A en plus (tchèque, slovaque, hongrois,
+  roumain, turc, croate, langues baltes…), et Ș ș Ț ț du roumain ; ce que
+  Rajdhani et Oxanium n'ont pas est dessiné avec Liberation Sans.
+
+Les deux marchent sans microSD.
+
 ## 0.9.53 — 29/12/2026
 
 ### Majeur

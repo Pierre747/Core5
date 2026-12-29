@@ -50,7 +50,81 @@ typedef struct {
     /* Docked and shown: checks the owner is still on screen (it can be
      * hidden or scrolled away without telling the keyboard). */
     lv_timer_t *watch;
+    /* 0.9.54, accents: the key just typed (still held: a long press offers
+     * its variants), the veil over the screen while they show, and their
+     * map. */
+    const char *typed;
+    uint32_t typed_button;
+    lv_obj_t *veil;
+    lv_obj_t *variants;
 } keyboard_t;
+
+/* The forms' map: one shown at a time (its veil covers the screen), and
+ * static so a veil still waiting for its deletion never reads freed memory. */
+static const char *variants_map[MESHCORE_KEYBOARD_VARIANTS_MAX + 1];
+
+/* 0.9.54: the letters a long press offers, as phones do: every accented
+ * form of the Latin-1 and Latin Extended-A fonts (tools/fonts). */
+typedef struct {
+    const char *key;
+    const char *const variants[MESHCORE_KEYBOARD_VARIANTS_MAX + 1];
+} variants_t;
+static const variants_t variant_table[] = {
+    {"a", {"à", "â", "á", "ä", "ã", "å", "æ", "ā", "ă", "ą", NULL}},
+    {"A", {"À", "Â", "Á", "Ä", "Ã", "Å", "Æ", "Ā", "Ă", "Ą", NULL}},
+    {"c", {"ç", "ć", "č", "ĉ", "ċ", NULL}},
+    {"C", {"Ç", "Ć", "Č", "Ĉ", "Ċ", NULL}},
+    {"d", {"ď", "đ", "ð", NULL}},
+    {"D", {"Ď", "Đ", "Ð", NULL}},
+    {"e", {"é", "è", "ê", "ë", "ē", "ĕ", "ė", "ę", "ě", NULL}},
+    {"E", {"É", "È", "Ê", "Ë", "Ē", "Ĕ", "Ė", "Ę", "Ě", NULL}},
+    {"é", {"e", "è", "ê", "ë", "ē", "ĕ", "ė", "ę", "ě", NULL}},
+    {"É", {"E", "È", "Ê", "Ë", "Ē", "Ĕ", "Ė", "Ę", "Ě", NULL}},
+    {"g", {"ğ", "ĝ", "ġ", "ģ", NULL}},
+    {"G", {"Ğ", "Ĝ", "Ġ", "Ģ", NULL}},
+    {"h", {"ĥ", "ħ", NULL}},
+    {"H", {"Ĥ", "Ħ", NULL}},
+    {"i", {"î", "ï", "í", "ì", "ī", "ĩ", "ĭ", "į", "ı", "ĳ", NULL}},
+    {"I", {"Î", "Ï", "Í", "Ì", "Ī", "Ĩ", "Ĭ", "Į", "İ", "Ĳ", NULL}},
+    {"j", {"ĵ", NULL}},
+    {"J", {"Ĵ", NULL}},
+    {"k", {"ķ", NULL}},
+    {"K", {"Ķ", NULL}},
+    {"l", {"ł", "ĺ", "ļ", "ľ", "ŀ", NULL}},
+    {"L", {"Ł", "Ĺ", "Ļ", "Ľ", "Ŀ", NULL}},
+    {"n", {"ñ", "ń", "ň", "ņ", "ŋ", NULL}},
+    {"N", {"Ñ", "Ń", "Ň", "Ņ", "Ŋ", NULL}},
+    {"o", {"ô", "ö", "ó", "ò", "õ", "ø", "ō", "ŏ", "ő", "œ", NULL}},
+    {"O", {"Ô", "Ö", "Ó", "Ò", "Õ", "Ø", "Ō", "Ŏ", "Ő", "Œ", NULL}},
+    {"r", {"ř", "ŕ", "ŗ", NULL}},
+    {"R", {"Ř", "Ŕ", "Ŗ", NULL}},
+    {"s", {"ß", "ś", "š", "ş", "ŝ", "ș", NULL}},
+    {"S", {"Ś", "Š", "Ş", "Ŝ", "Ș", NULL}},
+    {"t", {"þ", "ť", "ţ", "ŧ", "ț", NULL}},
+    {"T", {"Þ", "Ť", "Ţ", "Ŧ", "Ț", NULL}},
+    {"u", {"ù", "û", "ü", "ú", "ū", "ũ", "ŭ", "ů", "ű", "ų", NULL}},
+    {"U", {"Ù", "Û", "Ü", "Ú", "Ū", "Ũ", "Ŭ", "Ů", "Ű", "Ų", NULL}},
+    {"w", {"ŵ", NULL}},
+    {"W", {"Ŵ", NULL}},
+    {"y", {"ÿ", "ý", "ŷ", NULL}},
+    {"Y", {"Ÿ", "Ý", "Ŷ", NULL}},
+    {"z", {"ž", "ź", "ż", NULL}},
+    {"Z", {"Ž", "Ź", "Ż", NULL}},
+    {"?", {"¿", "!", "¡", NULL}},
+    {".", {"…", "·", NULL}},
+    {",", {";", NULL}},
+    {"’", {"'", "\"", "«", "»", "“", "”", "‘", NULL}},
+};
+
+const char *const *meshcore_keyboard_variants(const char *key)
+{
+    if (key == NULL)
+        return NULL;
+    for (size_t i = 0; i < sizeof(variant_table) / sizeof(variant_table[0]); ++i)
+        if (strcmp(variant_table[i].key, key) == 0)
+            return variant_table[i].variants;
+    return NULL;
+}
 
 /* AZERTY maps: lower case, one capital, digits and accents; hexadecimal. */
 static const char *const map_lower[] = {
@@ -243,6 +317,7 @@ static void key_pressed(lv_event_t *e)
     const char *key = button == LV_BUTTONMATRIX_BUTTON_NONE ? NULL : lv_buttonmatrix_get_button_text(kb, button);
     if (k == NULL || key == NULL)
         return;
+    k->typed = NULL; /* set again below for a character */
     if (strcmp(key, KEY_EMOJI) == 0 && !k->emoji_mode) {
         show_emoji(kb, k, k->emoji_page);
     } else if (k->emoji_mode && (strcmp(key, KEY_PREV) == 0 || strcmp(key, KEY_NEXT) == 0)) {
@@ -284,9 +359,142 @@ static void key_pressed(lv_event_t *e)
     } else {
         if (k->target != NULL)
             lv_textarea_add_text(k->target, strcmp(key, KEY_SPACE) == 0 ? " " : key);
+        k->typed = key; /* a long press now offers its accents (0.9.54) */
         if (k->upper && !k->caps) /* one capital, then back to lower case */
             show_letters(kb, k, false);
     }
+}
+
+/* ---- Accents (0.9.54) --------------------------------------------------- */
+
+static void close_variants(keyboard_t *k)
+{
+    if (k == NULL || k->veil == NULL)
+        return;
+    lv_obj_t *veil = k->veil;
+    k->veil = NULL;
+    k->variants = NULL;
+    lv_obj_set_user_data(veil, NULL);
+    lv_obj_set_hidden(veil, true);
+    lv_obj_delete_async(veil); /* may be inside one of its own events */
+}
+
+/* A form touched: it replaces the letter typed by the long press. */
+static void variant_chosen(lv_event_t *e)
+{
+    lv_obj_t *matrix = lv_event_get_current_target(e);
+    lv_obj_t *kb = lv_obj_get_user_data(lv_obj_get_parent(matrix));
+    keyboard_t *k = state(kb);
+    if (k == NULL || k->variants != matrix)
+        return;
+    uint32_t button = lv_buttonmatrix_get_selected_button(matrix);
+    const char *text = button == LV_BUTTONMATRIX_BUTTON_NONE ? NULL : lv_buttonmatrix_get_button_text(matrix, button);
+    if (text != NULL && k->target != NULL) {
+        lv_textarea_delete_char(k->target);
+        lv_textarea_add_text(k->target, text);
+    }
+    close_variants(k);
+}
+
+/* Touched beside the forms: the letter stays as typed. */
+static void veil_clicked(lv_event_t *e)
+{
+    lv_obj_t *veil = lv_event_get_current_target(e);
+    if (lv_event_get_target(e) != veil)
+        return;
+    close_variants(state(lv_obj_get_user_data(veil)));
+}
+
+static void open_variants(lv_obj_t *kb, keyboard_t *k, const char *const *forms, lv_point_t at)
+{
+    lv_display_t *d = lv_obj_get_display(kb);
+    lv_obj_t *layer = lv_display_get_layer_top(d);
+    if (layer == NULL)
+        return;
+    size_t n = 0;
+    for (; forms[n] != NULL && n < MESHCORE_KEYBOARD_VARIANTS_MAX; ++n)
+        variants_map[n] = forms[n];
+    variants_map[n] = "";
+    if (n == 0)
+        return;
+    int32_t screen_w = lv_display_get_horizontal_resolution(d), screen_h = lv_display_get_vertical_resolution(d);
+    int32_t cell = LV_MIN(68, (screen_w - 24) / (int32_t)n), pad = 6;
+    int32_t w = cell * (int32_t)n + pad * 2, h = cell + pad * 2;
+    /* Above the finger, a key's height higher, inside the screen. */
+    int32_t x = LV_CLAMP(4, at.x - w / 2, screen_w - w - 4);
+    int32_t y = LV_CLAMP(4, at.y - h - cell, screen_h - h - 4);
+    lv_obj_t *veil = lv_obj_create(layer);
+    if (veil == NULL)
+        return;
+    lv_obj_remove_style_all(veil);
+    lv_obj_set_size(veil, screen_w, screen_h);
+    lv_obj_set_pos(veil, 0, 0);
+    lv_obj_set_clickable(veil, true);
+    lv_obj_set_scrollable(veil, false);
+    lv_obj_set_user_data(veil, kb);
+    lv_obj_t *matrix = lv_buttonmatrix_create(veil);
+    if (matrix == NULL || lv_obj_add_event_cb(veil, veil_clicked, LV_EVENT_CLICKED, NULL) == NULL ||
+        lv_obj_add_event_cb(matrix, variant_chosen, LV_EVENT_VALUE_CHANGED, NULL) == NULL) {
+        lv_obj_delete(veil);
+        return;
+    }
+    lv_buttonmatrix_set_map(matrix, variants_map);
+    lv_buttonmatrix_set_button_ctrl_all(matrix, LV_BUTTONMATRIX_CTRL_NO_REPEAT);
+    lv_obj_set_size(matrix, w, h);
+    lv_obj_set_pos(matrix, x, y);
+    lv_obj_set_style_bg_color(matrix, lv_color_hex(0x0A0812), 0);
+    lv_obj_set_style_bg_opa(matrix, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(matrix, lv_color_hex(MESHCORE_KEY_PRESSED_BORDER), 0);
+    lv_obj_set_style_border_width(matrix, 2, 0);
+    lv_obj_set_style_radius(matrix, 12, 0);
+    lv_obj_set_style_pad_all(matrix, pad, 0);
+    lv_obj_set_style_pad_gap(matrix, 4, 0);
+    lv_obj_set_style_text_font(matrix, meshcore_typography_controls(), LV_PART_ITEMS);
+    lv_obj_set_style_text_color(matrix, lv_color_hex(0xECE4FB), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(matrix, lv_color_hex(0x1A1326), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(matrix, lv_color_hex(MESHCORE_KEY_PRESSED_BG), LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(matrix, lv_color_hex(0x3A2D52), LV_PART_ITEMS);
+    lv_obj_set_style_border_width(matrix, 1, LV_PART_ITEMS);
+    lv_obj_set_style_radius(matrix, 8, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_width(matrix, 0, LV_PART_ITEMS);
+    k->veil = veil;
+    k->variants = matrix;
+}
+
+/* A long press on a key just typed: its forms, if it has some. */
+static void key_long_pressed(lv_event_t *e)
+{
+    lv_obj_t *kb = lv_event_get_current_target(e);
+    keyboard_t *k = state(kb);
+    if (k == NULL || k->typed == NULL || k->target == NULL || k->veil != NULL || k->emoji_mode)
+        return;
+    const char *const *forms = meshcore_keyboard_variants(k->typed);
+    if (forms == NULL)
+        return;
+    lv_point_t at;
+    lv_indev_t *indev = lv_event_get_indev(e);
+    if (indev != NULL) {
+        lv_indev_get_point(indev, &at);
+    } else { /* no pointer (tests): over the middle of the keyboard */
+        lv_area_t a;
+        lv_obj_get_coords(kb, &a);
+        at.x = (a.x1 + a.x2) / 2;
+        at.y = a.y1 + lv_area_get_height(&a) / 2;
+    }
+    open_variants(kb, k, forms, at);
+}
+
+static void key_released(lv_event_t *e)
+{
+    keyboard_t *k = state(lv_event_get_current_target(e));
+    if (k != NULL)
+        k->typed = NULL;
+}
+
+lv_obj_t *meshcore_keyboard_variants_shown(lv_obj_t *keyboard)
+{
+    keyboard_t *k = state(keyboard);
+    return k != NULL ? k->variants : NULL;
 }
 
 static void keyboard_deleted(lv_event_t *e)
@@ -296,6 +504,13 @@ static void keyboard_deleted(lv_event_t *e)
         return;
     keyboard_t *k = lv_obj_get_user_data(kb);
     lv_obj_set_user_data(kb, NULL);
+    if (k != NULL && k->veil != NULL) { /* its forms go with it */
+        lv_obj_t *veil = k->veil;
+        k->veil = NULL;
+        k->variants = NULL;
+        lv_obj_set_user_data(veil, NULL);
+        lv_obj_delete(veil);
+    }
     if (k != NULL && k->watch != NULL) {
         lv_timer_delete(k->watch);
         k->watch = NULL;
@@ -405,7 +620,10 @@ lv_obj_t *meshcore_keyboard_create(lv_obj_t *parent, bool compact, meshcore_keyb
         return NULL;
     }
     lv_obj_set_hidden(kb, true);
-    if (lv_obj_add_event_cb(kb, key_pressed, LV_EVENT_VALUE_CHANGED, NULL) == NULL) {
+    if (lv_obj_add_event_cb(kb, key_long_pressed, LV_EVENT_LONG_PRESSED, NULL) == NULL ||
+        lv_obj_add_event_cb(kb, key_released, LV_EVENT_RELEASED, NULL) == NULL ||
+        lv_obj_add_event_cb(kb, key_released, LV_EVENT_PRESS_LOST, NULL) == NULL ||
+        lv_obj_add_event_cb(kb, key_pressed, LV_EVENT_VALUE_CHANGED, NULL) == NULL) {
         lv_obj_delete(kb); /* frees k */
         return NULL;
     }
@@ -501,6 +719,8 @@ void meshcore_keyboard_show(lv_obj_t *keyboard, bool shown)
             k->watch = NULL;
         }
     }
+    if (!shown)
+        close_variants(k);
     lv_obj_set_hidden(keyboard, !shown);
 }
 

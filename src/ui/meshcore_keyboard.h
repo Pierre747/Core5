@@ -47,4 +47,14 @@ void meshcore_keyboard_set_letters(meshcore_layout_t layout);
 meshcore_layout_t meshcore_keyboard_letters(void);
 /* Keyboard focus of its group for textarea (NULL: nothing). */
 void meshcore_keyboard_focus(lv_obj_t *textarea);
+
+/* 0.9.54, accents: a long press on a letter (or ? . , ’) shows its accented
+ * forms above the finger, as on a phone: à â á ä ã å æ ā ă ą for a, ł ĺ ļ ľ
+ * for l... Touching one replaces the letter just typed; touching anywhere
+ * else keeps it. Every form is in the fonts (Latin-1, Latin Extended-A). */
+#define MESHCORE_KEYBOARD_VARIANTS_MAX 10
+/* The forms offered for a key, NULL-terminated; NULL when none. */
+const char *const *meshcore_keyboard_variants(const char *key);
+/* The forms shown now (a button matrix), NULL when closed (tests). */
+lv_obj_t *meshcore_keyboard_variants_shown(lv_obj_t *keyboard);
 #endif

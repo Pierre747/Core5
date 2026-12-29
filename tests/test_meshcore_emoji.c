@@ -184,6 +184,72 @@ int main(void)
     press(kb, "\xF0\x9F\x98\x80");
     CHECK(key_index(kb, last_page) >= 0); /* back on the page left */
     press(kb, "abc");
+    /* 0.9.54, accents: a long press on a letter just typed shows its forms;
+     * one touched replaces the letter; beside them, the letter stays. Every
+     * form is drawn by the key font (no placeholder). */
+    {
+        static const char *const keys[] = {"a", "A", "c", "e", "E", "é", "i", "I", "l", "L", "n", "o", "O", "s", "S",
+                                           "t", "u", "U", "y", "z", "Z", "?", ".", ",", "’"};
+        const lv_font_t *key_font = meshcore_typography_controls();
+        for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
+            const char *const *forms = meshcore_keyboard_variants(keys[i]);
+            CHECK(forms != NULL && forms[0] != NULL);
+            size_t n = 0;
+            for (; forms[n] != NULL; ++n) {
+                lv_font_glyph_dsc_t fg;
+                uint32_t code = first_code(forms[n]);
+                CHECK(lv_font_get_glyph_dsc(key_font, &fg, code, 0) && !fg.is_placeholder && fg.adv_w > 0);
+            }
+            CHECK(n <= MESHCORE_KEYBOARD_VARIANTS_MAX);
+        }
+        CHECK(meshcore_keyboard_variants("b") == NULL && meshcore_keyboard_variants(NULL) == NULL);
+        CHECK(strcmp(meshcore_keyboard_variants("l")[0], "\xC5\x82") == 0); /* ł first */
+        lv_textarea_set_text(ta, "");
+        press(kb, "z");
+        press(kb, "a");
+        lv_obj_send_event(kb, LV_EVENT_LONG_PRESSED, NULL);
+        lv_obj_t *forms = meshcore_keyboard_variants_shown(kb);
+        CHECK(forms != NULL && strcmp(lv_buttonmatrix_get_button_text(forms, 9), "\xC4\x85") == 0); /* ą */
+        lv_buttonmatrix_set_selected_button(forms, 9);
+        lv_obj_send_event(forms, LV_EVENT_VALUE_CHANGED, NULL);
+        CHECK(strcmp(lv_textarea_get_text(ta), "z\xC4\x85") == 0 && meshcore_keyboard_variants_shown(kb) == NULL);
+        lv_timer_handler(); /* the forms go */
+        /* A one-shot capital: the capital forms. */
+        press(kb, LV_SYMBOL_UP);
+        press(kb, "L");
+        lv_obj_send_event(kb, LV_EVENT_LONG_PRESSED, NULL);
+        forms = meshcore_keyboard_variants_shown(kb);
+        CHECK(forms != NULL && strcmp(lv_buttonmatrix_get_button_text(forms, 0), "\xC5\x81") == 0); /* Ł */
+        lv_buttonmatrix_set_selected_button(forms, 0);
+        lv_obj_send_event(forms, LV_EVENT_VALUE_CHANGED, NULL);
+        CHECK(strcmp(lv_textarea_get_text(ta), "z\xC4\x85\xC5\x81") == 0);
+        lv_timer_handler();
+        /* Beside the forms: the letter stays; a key without forms, nothing. */
+        press(kb, "o");
+        lv_obj_send_event(kb, LV_EVENT_LONG_PRESSED, NULL);
+        forms = meshcore_keyboard_variants_shown(kb);
+        CHECK(forms != NULL);
+        lv_obj_send_event(lv_obj_get_parent(forms), LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_keyboard_variants_shown(kb) == NULL && strcmp(lv_textarea_get_text(ta), "z\xC4\x85\xC5\x81o") == 0);
+        lv_timer_handler();
+        press(kb, "b");
+        lv_obj_send_event(kb, LV_EVENT_LONG_PRESSED, NULL);
+        CHECK(meshcore_keyboard_variants_shown(kb) == NULL);
+        /* Released: a late long press offers nothing; hidden keyboard: closed. */
+        press(kb, "e");
+        lv_obj_send_event(kb, LV_EVENT_RELEASED, NULL);
+        lv_obj_send_event(kb, LV_EVENT_LONG_PRESSED, NULL);
+        CHECK(meshcore_keyboard_variants_shown(kb) == NULL);
+        press(kb, "e");
+        lv_obj_send_event(kb, LV_EVENT_LONG_PRESSED, NULL);
+        CHECK(meshcore_keyboard_variants_shown(kb) != NULL);
+        meshcore_keyboard_show(kb, false);
+        CHECK(meshcore_keyboard_variants_shown(kb) == NULL);
+        lv_timer_handler();
+        press(kb, "e");
+        lv_obj_send_event(kb, LV_EVENT_LONG_PRESSED, NULL); /* left open: goes with the keyboard below */
+        CHECK(meshcore_keyboard_variants_shown(kb) != NULL);
+    }
     /* Plain layout (passwords): the key is hidden and does nothing. */
     meshcore_keyboard_set_layout(kb, MESHCORE_KEYBOARD_PLAIN);
     emoji_key = key_index(kb, "\xF0\x9F\x98\x80");
