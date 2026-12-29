@@ -11,7 +11,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Next version (in preparation)
+## 0.9.53 — 2026-12-29
 
 ### Major
 - Polish letters: ą ć ę ł ń ś ź ż and their capitals now show in messages,

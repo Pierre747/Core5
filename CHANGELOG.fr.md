@@ -11,7 +11,7 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Prochaine version (en préparation)
+## 0.9.53 — 29/12/2026
 
 ### Majeur
 - Lettres polonaises : ą ć ę ł ń ś ź ż et leurs capitales s'affichent dans les
