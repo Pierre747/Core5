@@ -17,6 +17,7 @@
 #define MESHCORE_MODEL_NAME_SIZE 33U       /* 32 bytes of UTF-8 + NUL */
 #define MESHCORE_MODEL_PRESET_SIZE 24U
 #define MESHCORE_MODEL_KEY_PREFIX 6U       /* Public-key prefix used as identity */
+#define MESHCORE_MODEL_MAX_ALIASES 128U    /* names given by the user (0.9.44) */
 /* 0.9.14: as many nodes as the C6L keeps contacts (MeshCore companion
  * firmware: up to 500), about 110 bytes each (PSRAM on the Tab5). */
 #define MESHCORE_MODEL_MAX_NODES 500U
@@ -35,6 +36,12 @@
 #define MESHCORE_MODEL_MAX_CONVERSATIONS 10U
 #define MESHCORE_MODEL_MAX_MESSAGES 200U /* per conversation, oldest dropped (20 before 0.9.16) */
 #define MESHCORE_MODEL_MAX_DISCOVERED 16U /* replies kept from the last discovery */
+/* 0.9.49: what CORE5 learned of repeaters, rooms and sensors (inquiries
+ * after DISCOVER, adverts), kept across restarts in the Tab5's memory. */
+#define MESHCORE_MODEL_MAX_DETAILS 64U
+#define MESHCORE_MODEL_MAX_NEIGHBOURS 11U /* one GET_NEIGHBOURS answer (130 bytes, 6-byte prefixes) */
+#define MESHCORE_MODEL_FIRMWARE_SIZE 32U
+#define MESHCORE_MODEL_OWNER_SIZE 96U
 #define MESHCORE_MODEL_PUBLIC_KEY_SIZE 32U /* full Ed25519 public key of this node */
 #define MESHCORE_MODEL_CHANNEL_SECRET 16U  /* AES-128 key of a group channel */
 /* Provisional UI thresholds for "recently heard" and "stale". */
@@ -184,13 +191,33 @@ typedef struct {
     bool awaiting;    /* DM not received after MESHCORE_MODEL_DM_ATTEMPTS sends: sent again when its contact is heard */
     char sender[MESHCORE_MODEL_NAME_SIZE]; /* received in a channel or room */
     char text[MESHCORE_MODEL_TEXT_SIZE];
-    /* Outgoing channel message: relays heard (meshcore_model_relay_tracking). */
+    /* Outgoing channel message: relays heard (meshcore_model_relay_tracking).
+     * Received message (0.9.44): the copies of its packet the radio heard
+     * (relays) and their distinct paths, the repeaters it came through
+     * from the sender (meshcore_model_message_copy). */
     bool relays_tracked; /* the provider recognises its relays */
     bool unrelayed;      /* tracked, sent, and no relay heard in MESHCORE_MODEL_RELAY_WAIT_MS */
     uint8_t relays;      /* receptions of a relay (255 at most) */
     uint8_t relay_paths;
     meshcore_relay_path_t paths[MESHCORE_MODEL_RELAY_PATHS];
+    /* Received (0.9.44, the message's Info): what the radio said of it.
+     * Not kept in the history: a message read back has none of it. */
+    bool has_snr;
+    int8_t snr_quarter_db; /* SNR x 4 of the reception the radio decoded */
+    bool has_rssi;
+    int8_t rssi;           /* dBm, of the first copy heard in the receive log */
+    bool direct_route;     /* came along a direct route (known path): no repeater list in the packet */
+    uint32_t sent_epoch;   /* the sender's clock when sent, Unix seconds, 0 unknown */
+    uint32_t packet_hash;  /* of the packet's payload (0 unknown): recognises its other copies */
 } meshcore_message_t;
+
+/* What the radio says of a received message (0.9.44). */
+typedef struct {
+    bool has_snr;
+    int8_t snr_quarter_db;
+    bool direct_route;
+    uint32_t sent_epoch;
+} meshcore_reception_t;
 
 typedef struct {
     meshcore_conversation_type_t type;
@@ -277,6 +304,63 @@ typedef struct {
     uint32_t time_ms;
 } meshcore_discovered_t;
 
+/* 0.9.49: a repeater's RepeaterStats (REQ_TYPE_GET_STATUS), every field. */
+typedef struct {
+    uint16_t battery_mv, tx_queue;
+    int16_t noise_floor_dbm, last_rssi_dbm, last_snr_quarter_db;
+    uint32_t received, sent, airtime_s, uptime_s;
+    uint32_t sent_flood, sent_direct, received_flood, received_direct;
+    uint16_t errors, direct_dups, flood_dups;
+    uint32_t rx_airtime_s, receive_errors;
+    bool has_extended; /* the fields after uptime (older firmwares stop there) */
+} meshcore_repeater_stats_t;
+
+/* A node the repeater hears (REQ_TYPE_GET_NEIGHBOURS). */
+typedef struct {
+    uint8_t prefix[MESHCORE_MODEL_KEY_PREFIX];
+    uint32_t heard_s_ago;
+    int8_t snr_quarter_db;
+} meshcore_neighbour_t;
+
+typedef enum {
+    MESHCORE_GUEST_UNTRIED = 0,
+    MESHCORE_GUEST_ACCEPTED,
+    MESHCORE_GUEST_REFUSED,
+} meshcore_guest_t;
+
+/* 0.9.49: everything learned of a repeater, room or sensor: from its
+ * adverts (name, position), the radio's records (route), and an inquiry
+ * after DISCOVER (owner, firmware, clock, status, neighbours). Kept across
+ * restarts; the oldest leaves first when full. */
+typedef struct {
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+    meshcore_node_type_t type;
+    char name[MESHCORE_MODEL_NAME_SIZE];       /* its own (advert, owner answer) */
+    bool has_location;                         /* last position it advertised */
+    int32_t latitude_e6, longitude_e6;
+    uint32_t learned_epoch;                    /* last time anything was learned (wall clock) */
+    uint32_t inquired_epoch;                   /* last inquiry, 0 never */
+    bool kept;                                 /* in the radio's contacts at the last inquiry */
+    bool has_full_key;
+    uint8_t full_key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+    char firmware[MESHCORE_MODEL_FIRMWARE_SIZE];
+    char owner[MESHCORE_MODEL_OWNER_SIZE];     /* the owner's text, lines joined by " / " */
+    bool has_clock;
+    int32_t clock_offset_s;                    /* its clock minus ours */
+    uint8_t features;                          /* ANON_REQ_TYPE_BASIC: bridge, no forwarding */
+    bool has_advert_path;                      /* the radio's advert cache: hops, when */
+    uint8_t advert_path_len;
+    uint32_t advert_epoch;
+    meshcore_guest_t guest;
+    bool has_stats;
+    uint32_t stats_epoch;
+    meshcore_repeater_stats_t stats;
+    bool has_neighbours;
+    uint16_t neighbour_total;                  /* all it hears; the strongest are listed */
+    uint8_t neighbour_count;
+    meshcore_neighbour_t neighbours[MESHCORE_MODEL_MAX_NEIGHBOURS];
+} meshcore_node_details_t;
+
 /* Automatic addition of the nodes heard to the radio's contacts, as the
  * companion firmware does it (NodePrefs): manual_add_contacts set by
  * CMD_SET_OTHER_PARAMS, autoadd_config and autoadd_max_hops by
@@ -319,6 +403,13 @@ typedef struct {
  * 3 bytes. Longer ones collide less; older repeaters only pass 1 byte on. */
 #define MESHCORE_PATH_HASH_MODES 3U
 
+/* 0.9.44: a name the user gave a node, kept by CORE5 only (the radio
+ * rewrites a contact's name at each of its adverts). */
+typedef struct {
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
+    char name[MESHCORE_MODEL_NAME_SIZE];
+} meshcore_alias_t;
+
 typedef struct meshcore_model meshcore_model_t;
 /* Called synchronously after each change, with the new revision. */
 typedef void (*meshcore_model_listener_t)(const meshcore_model_t *model, void *user_data);
@@ -348,6 +439,13 @@ struct meshcore_model {
     bool has_discovery;                        /* a discovery has completed */
     meshcore_discovered_t discovered[MESHCORE_MODEL_MAX_DISCOVERED];
     size_t discovered_count;
+    meshcore_node_details_t details[MESHCORE_MODEL_MAX_DETAILS]; /* 0.9.49 */
+    size_t detail_count;
+    uint32_t detail_generation;   /* changes with every detail learned */
+    uint32_t wall_epoch;          /* wall clock for learned_epoch (0: unknown) */
+    uint32_t wall_epoch_ms;
+    bool inquiring;               /* the provider is asking the nodes found */
+    size_t inquiry_done, inquiry_total;
     uint8_t channels;         /* configured channels, public one included */
     bool has_channels;
     meshcore_autoadd_t autoadd;
@@ -405,6 +503,9 @@ struct meshcore_model {
     uint8_t new_contact_key[MESHCORE_MODEL_KEY_PREFIX];
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
     uint32_t heard_order[MESHCORE_MODEL_MAX_NODES]; /* wrap-free recency */
+    meshcore_alias_t aliases[MESHCORE_MODEL_MAX_ALIASES]; /* 0.9.44, also for nodes not heard now */
+    size_t alias_count;
+    uint32_t alias_generation; /* changes with every alias set or removed */
     uint32_t heard_counter;
     size_t node_count;
     meshcore_conversation_t conversations[MESHCORE_MODEL_MAX_CONVERSATIONS];
@@ -419,6 +520,26 @@ struct meshcore_model {
     } listeners[MESHCORE_MODEL_MAX_LISTENERS];
     unsigned int notify_depth;
 };
+
+/* ---- 0.9.49: details of repeaters, rooms and sensors ------------------------------------ */
+size_t meshcore_model_detail_count(const meshcore_model_t *model);
+const meshcore_node_details_t *meshcore_model_detail_at(const meshcore_model_t *model, size_t index);
+const meshcore_node_details_t *meshcore_model_details(const meshcore_model_t *model, const uint8_t *key);
+/* The entry of key, created if create (the oldest leaves when full), or NULL.
+ * Change it, then meshcore_model_details_changed. Not during a notify. */
+meshcore_node_details_t *meshcore_model_details_edit(meshcore_model_t *model, const uint8_t *key, bool create);
+/* Bumps the generation; a node shown without a name or a position takes
+ * them from its details; notifies. */
+void meshcore_model_details_changed(meshcore_model_t *model, const uint8_t *key);
+uint32_t meshcore_model_detail_generation(const meshcore_model_t *model);
+/* Files read back (no notify per entry): replaces everything. */
+void meshcore_model_clear_details(meshcore_model_t *model);
+/* Wall clock for the details' dates (seconds since 1970 at now_ms). */
+void meshcore_model_set_wall_clock(meshcore_model_t *model, uint32_t epoch, uint32_t now_ms);
+uint32_t meshcore_model_wall_epoch(const meshcore_model_t *model, uint32_t now_ms); /* 0: unknown */
+/* The provider asking the nodes found (done of total); total 0 ends it. */
+void meshcore_model_set_inquiry(meshcore_model_t *model, size_t done, size_t total);
+bool meshcore_model_inquiry(const meshcore_model_t *model, size_t *done, size_t *total);
 
 /* ---- Stage 2 options (0.8.0): each one an official companion command. ---- */
 /* From the radio (DEVICE_INFO, SELF_INFO); no notify when unchanged. */
@@ -483,6 +604,32 @@ bool meshcore_model_set_link(meshcore_model_t *model, meshcore_link_state_t link
 /* Inserts or updates a node by key and records an advert event. When full,
  * the node with the oldest reception time is replaced. */
 bool meshcore_model_heard_node(meshcore_model_t *model, const meshcore_node_t *node);
+/* 0.9.44: the name of a known node as the radio's contact record gives it
+ * (found by DISCOVER, or renamed by its owner); true only when it changed. */
+bool meshcore_model_set_node_name(meshcore_model_t *model, const uint8_t *key, const char *name);
+
+/* 0.9.44: names given by the user, by key prefix. Never sent to the radio:
+ * MeshCore rewrites a contact's name at each of its adverts. The user's name
+ * comes first everywhere; the advertised name stays in node->name.
+ * set: NULL or "" removes it; false when unchanged, invalid or full. */
+bool meshcore_model_set_alias(meshcore_model_t *model, const uint8_t *key, const char *name);
+/* The user's name for key, NULL when none. */
+const char *meshcore_model_alias(const meshcore_model_t *model, const uint8_t *key);
+size_t meshcore_model_alias_count(const meshcore_model_t *model);
+const meshcore_alias_t *meshcore_model_alias_at(const meshcore_model_t *model, size_t index);
+uint32_t meshcore_model_alias_generation(const meshcore_model_t *model);
+/* Forgets them all (emergency wipe, restore replacing them). */
+void meshcore_model_clear_aliases(meshcore_model_t *model);
+/* The name to show for a node: the user's, else the advertised one (may be
+ * ""). */
+const char *meshcore_model_node_name(const meshcore_model_t *model, const meshcore_node_t *node);
+/* The title of a conversation: for a DM or room, the user's name of its
+ * node, else the node's advertised name, else the name it was made with;
+ * a channel's own name. */
+const char *meshcore_model_conversation_name(const meshcore_model_t *model, const meshcore_conversation_t *conversation);
+/* A channel message's sender (a name only): the user's name of the node
+ * that advertises that name, else the name itself. */
+const char *meshcore_model_sender_name(const meshcore_model_t *model, const char *sender);
 /* Provider clock. Stored on every call; listeners are notified only when it
  * crosses a 10 s step, enough for ages shown in minutes. */
 bool meshcore_model_set_time(meshcore_model_t *model, uint32_t now_ms);
@@ -679,6 +826,18 @@ bool meshcore_model_add_conversation(meshcore_model_t *model, meshcore_conversat
  * the conversation is dropped. */
 bool meshcore_model_receive_message(meshcore_model_t *model, size_t conversation, const char *sender,
                                     const char *text, int hops, uint32_t now_ms);
+/* The same, with what the radio said of it (reception may be NULL); its id
+ * in *id (may be NULL). 0.9.44. */
+bool meshcore_model_receive_message_with(meshcore_model_t *model, size_t conversation, const char *sender,
+                                         const char *text, int hops, const meshcore_reception_t *reception,
+                                         uint32_t now_ms, uint32_t *id);
+/* Provider (0.9.44): a copy of a received message's packet heard in the
+ * radio's receive log: hash_count repeaters of hash_size bytes (0: heard
+ * straight from the sender), SNR x 4, RSSI (dBm). Counts the copy, keeps a
+ * path not kept yet (MESHCORE_MODEL_RELAY_PATHS at most), the packet hash
+ * and the first RSSI. False for an unknown or outgoing message. */
+bool meshcore_model_message_copy(meshcore_model_t *model, uint32_t id, uint32_t packet_hash, const uint8_t *path,
+                                  uint8_t hash_size, uint8_t hash_count, int8_t snr_quarter_db, int8_t rssi);
 /* Outgoing message typed by the user: validated against
  * meshcore_model_text_limit(), stored as pending and queued for the provider. */
 bool meshcore_model_send_message(meshcore_model_t *model, size_t conversation, const char *text, uint32_t now_ms,

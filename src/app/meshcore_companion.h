@@ -36,12 +36,21 @@
 #define MESHCORE_COMPANION_DISCOVERY_MS 8000U /* repeaters answer after a random delay */
 #define MESHCORE_COMPANION_ACK_MARGIN_MS 3000U
 #define MESHCORE_COMPANION_MAX_KEYS 512U    /* full keys kept for removals (0.9.14: a contact each) */
+#define MESHCORE_COMPANION_MAX_NAME_READS 8U /* records read again after an advert (0.9.44; whole since 0.9.49) */
+#define MESHCORE_COMPANION_MAX_INQUIRIES 16U   /* 0.9.49: nodes found by DISCOVER, asked one by one */
+#define MESHCORE_COMPANION_INQUIRY_GAP_MS 1500U /* between two packets of an inquiry on air */
+#define MESHCORE_COMPANION_INQUIRY_AGAIN_MS 120000U /* a node asked this recently is not asked again */
 #define MESHCORE_COMPANION_MAX_ACKS 8U
 #define MESHCORE_COMPANION_MAX_LOGINS 8U         /* nodes logged in this session */
 #define MESHCORE_COMPANION_REQ_MIN_MS 4000U      /* wait at least, whatever the radio estimates */
 #define MESHCORE_COMPANION_REQ_MAX_MS 30000U     /* ... and at most */
 #define MESHCORE_COMPANION_MAX_RELAYS 4U         /* channel messages whose relays are looked for */
 #define MESHCORE_COMPANION_RELAY_WINDOW_MS 120000U /* relays counted this long after the send */
+/* 0.9.44: a received message's packet, found in the receive log. */
+#define MESHCORE_COMPANION_HEARD 8U               /* recent text packets kept for the next message */
+#define MESHCORE_COMPANION_HEARD_MS 20000U        /* a packet waits this long for its message */
+#define MESHCORE_COMPANION_RECEIVED 6U            /* recent messages whose other copies are counted */
+#define MESHCORE_COMPANION_COPIES_MS 60000U       /* copies counted this long after the message */
 #define MESHCORE_COMPANION_PROTOCOL 3U      /* version asked in DEVICE_QUERY */
 
 typedef size_t (*meshcore_companion_write_t)(const uint8_t *data, size_t length, void *user);
@@ -118,6 +127,11 @@ typedef struct {
     bool purge_failed;
     bool discovery_running;
     uint32_t discovery_tag, discovery_end_ms;
+    /* 0.9.44: nodes shown without a name (found by DISCOVER, or kept by the
+     * radio before their name came): the radio's record is read again when
+     * they are heard, since an advert of a known contact only brings its key. */
+    uint8_t name_reads[MESHCORE_COMPANION_MAX_NAME_READS][MESHCORE_MODEL_KEY_PREFIX];
+    size_t name_read_count;
     struct {
         uint32_t ack, message_id, deadline_ms;
         bool used;
@@ -138,6 +152,27 @@ typedef struct {
     } relays[MESHCORE_COMPANION_MAX_RELAYS];
     size_t relay_next;
     uint32_t rx_log_frames, relays_heard; /* diagnostics */
+    /* 0.9.44: text packets of the receive log (channel and direct), each
+     * with the repeaters it came through: the radio logs a packet before it
+     * hands over the message. A channel message is found by its very
+     * payload (built again from its secret, time and text); a direct one
+     * (encrypted for this radio only) by its sender's and this radio's
+     * identifiers, the latest packet of the last seconds. */
+    struct {
+        uint32_t hash, at_ms;
+        uint8_t type, dst, src;
+        uint8_t hash_size, hash_count;
+        uint8_t path[MESHCORE_MODEL_RELAY_PATH_BYTES];
+        int8_t snr, rssi;
+        bool used;
+    } heard[MESHCORE_COMPANION_HEARD];
+    size_t heard_next;
+    struct {
+        uint32_t hash, message_id, at_ms;
+        bool used;
+    } received[MESHCORE_COMPANION_RECEIVED];
+    size_t received_next;
+    uint32_t paths_found; /* diagnostics: received messages whose packet was found */
     /* Requests to a node (0.6.12): a repeater or a sensor answers only a
      * client in its access list, so a guest login (empty password) comes
      * first; a room login is the same exchange with the user's password. */
@@ -150,6 +185,23 @@ typedef struct {
     } req;
     uint8_t logged[MESHCORE_COMPANION_MAX_LOGINS][MESHCORE_MODEL_KEY_PREFIX]; /* guest sessions open */
     size_t logged_next;
+    /* 0.9.49: after a DISCOVER, each node found is asked everything it
+     * gives: the radio's record and advert cache, then on air (zero hop)
+     * its owner and clock (anonymous), a guest login, its status, firmware
+     * and neighbours. One step at a time, spaced on air. */
+    struct {
+        uint8_t queue[MESHCORE_COMPANION_MAX_INQUIRIES][MESHCORE_MODEL_PUBLIC_KEY_SIZE];
+        size_t count, total, done;
+        uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE]; /* the node being asked */
+        uint8_t step, phase;                         /* INQ_* and PH_* in meshcore_companion.c */
+        uint32_t tag, deadline_ms, next_ms;
+        bool kept, any;                              /* in the radio's contacts; anything learned */
+        struct {
+            uint8_t prefix[MESHCORE_MODEL_KEY_PREFIX];
+            uint32_t at_ms;
+        } recent[MESHCORE_COMPANION_MAX_INQUIRIES];  /* asked lately: not again so soon */
+        size_t recent_next;
+    } inq;
 } meshcore_companion_t;
 
 /* model must outlive the companion; write sends bytes to the radio. */
@@ -175,6 +227,10 @@ const meshcore_companion_info_t *meshcore_companion_info(const meshcore_companio
 /* Start-ups that ended without a single frame from the radio: the host may
  * try another wiring (the Tab5 swaps the Grove pins). */
 unsigned int meshcore_companion_silent_starts(const meshcore_companion_t *c);
+/* 0.9.51: frames received since the last start. One is enough to know the
+ * port holds a MeshCore companion, even if the start then failed (a burst
+ * lost, a hiccup): it must never be called "not a companion". */
+unsigned int meshcore_companion_answered(const meshcore_companion_t *c);
 
 /* Frame helpers, exposed for the tests. */
 size_t meshcore_companion_encode(const uint8_t *frame, size_t length, uint8_t *out, size_t out_size);

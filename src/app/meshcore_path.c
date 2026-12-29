@@ -30,12 +30,38 @@ size_t meshcore_path_resolve(const meshcore_model_t *model, const uint8_t *hashe
         }
         if (best != NULL) {
             hop->known = true;
-            snprintf(hop->name, sizeof(hop->name), "%s", best->name);
+            snprintf(hop->name, sizeof(hop->name), "%s", meshcore_model_node_name(model, best)); /* 0.9.44 */
             if (best->has_location) {
                 hop->placed = true;
                 hop->point.latitude = best->latitude_e6 / 1e6;
                 hop->point.longitude = best->longitude_e6 / 1e6;
                 ++out->placed;
+            }
+        }
+        if (!hop->placed && model != NULL) {
+            /* 0.9.49: a repeater not heard since the start, or heard without
+             * its position: the one it advertised before, kept in its details. */
+            const meshcore_node_details_t *pick = NULL;
+            for (size_t k = 0; k < meshcore_model_detail_count(model); ++k) {
+                const meshcore_node_details_t *e = meshcore_model_detail_at(model, k);
+                if (e == NULL || !e->has_location || memcmp(e->key, h, hash_size) != 0)
+                    continue;
+                if (best != NULL && memcmp(e->key, best->key, MESHCORE_MODEL_KEY_PREFIX) != 0)
+                    continue; /* another node shares the identifier: only the one chosen */
+                if (pick == NULL || (e->type == MESHCORE_NODE_REPEATER && pick->type != MESHCORE_NODE_REPEATER) ||
+                    (e->type == pick->type && e->learned_epoch > pick->learned_epoch))
+                    pick = e;
+            }
+            if (pick != NULL) {
+                hop->known = true;
+                hop->placed = true;
+                hop->point.latitude = pick->latitude_e6 / 1e6;
+                hop->point.longitude = pick->longitude_e6 / 1e6;
+                ++out->placed;
+                if (best == NULL) {
+                    const char *alias = meshcore_model_alias(model, pick->key);
+                    snprintf(hop->name, sizeof(hop->name), "%s", alias != NULL ? alias : pick->name);
+                }
             }
         }
         if (hop->name[0] == '\0') {

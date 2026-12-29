@@ -2,6 +2,7 @@
  * examples/companion_radio/MyMesh.cpp byte for byte. */
 #include "app/meshcore_companion.h"
 #include "app/meshcore_model.h"
+#include "app/meshcore_packet.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,6 +53,12 @@ typedef struct {
     bool old_firmware;          /* refuses the protocol 8+ commands */
     int8_t trace_snr;           /* SNR x4 each hop of a trace reports */
     uint8_t written[148];       /* last ADD_UPDATE_CONTACT record */
+    /* 0.9.49: an anonymous request to a node it does not keep makes it a
+     * contact until the radio restarts (MyMesh: addContact, not saved). */
+    uint8_t transient[4][32];
+    size_t transient_count;
+    uint32_t next_tag;
+    bool anon_silent;           /* nodes do not answer anonymous requests */
 } radio_t;
 
 static radio_t radio;
@@ -172,6 +179,31 @@ static void direct_message(const uint8_t *key, const char *text)
     memcpy(f + i, text, strlen(text));
     i += strlen(text);
     reply(f, i);
+}
+
+static bool known_key(const uint8_t *key)
+{
+    for (size_t k = 0; k < radio.contact_count; ++k)
+        if (memcmp(radio.contacts[k].key, key, 32) == 0)
+            return true;
+    for (size_t k = 0; k < radio.transient_count; ++k)
+        if (memcmp(radio.transient[k], key, 32) == 0)
+            return true;
+    return false;
+}
+
+/* RESP_SENT for a request, then the node's answer as PUSH_CODE_BINARY_RESPONSE. */
+static void binary_answer(const uint8_t *data, size_t len)
+{
+    uint8_t o[10] = {6, 0};
+    uint32_t tag = ++radio.next_tag;
+    put32(o + 2, tag);
+    put32(o + 6, 2500);
+    reply(o, 10);
+    uint8_t push[200] = {0x8C, 0};
+    put32(push + 2, tag);
+    memcpy(push + 6, data, len);
+    reply(push, 6 + len);
 }
 
 static void handle(const uint8_t *f, size_t n)
@@ -378,14 +410,77 @@ static void handle(const uint8_t *f, size_t n)
     case 3:  /* SEND_CHANNEL_TXT_MSG */
         ok();
         return;
+    case 42: { /* GET_ADVERT_PATH (0.9.49): its advert cache */
+        CHECK(n >= 34 && f[1] == 0);
+        if (!known_key(f + 2)) {
+            err(2);
+            return;
+        }
+        o[i++] = 22;
+        put32(o + i, radio.time - 90);
+        i += 4;
+        o[i++] = 1;
+        o[i++] = 0x86;
+        reply(o, i);
+        return;
+    }
+    case 57: { /* SEND_ANON_REQ (0.9.49): [key][type][reply path length] */
+        CHECK(n == 35 && f[34] == 0);
+        if (!known_key(f + 1) && radio.transient_count < 4)
+            memcpy(radio.transient[radio.transient_count++], f + 1, 32);
+        if (radio.anon_silent) {
+            o[0] = 6, o[1] = 0;
+            put32(o + 2, ++radio.next_tag);
+            put32(o + 6, 2500);
+            reply(o, 10);
+            return;
+        }
+        uint8_t d[80];
+        size_t m = 0;
+        put32(d, radio.time + 7); /* its clock, 7 s ahead */
+        m += 4;
+        if (f[33] == 2) {
+            static const char text[] = "Relais Gaujac\nPierre F4XYZ\nMarmande";
+            memcpy(d + m, text, sizeof(text) - 1);
+            m += sizeof(text) - 1;
+        } else {
+            d[m++] = 0x80; /* forwarding off */
+        }
+        binary_answer(d, m);
+        return;
+    }
+    case 50: { /* SEND_BINARY_REQ (0.9.49) */
+        CHECK(n >= 34);
+        if (!known_key(f + 1)) {
+            err(2);
+            return;
+        }
+        uint8_t d[80];
+        size_t m = 0;
+        if (f[33] == 7) {
+            static const char text[] = "v1.11.0-6d32193\nRelais Gaujac\nPierre F4XYZ";
+            memcpy(d, text, sizeof(text) - 1);
+            m = sizeof(text) - 1;
+        } else {
+            CHECK(f[33] == 6 && n == 44 && f[34] == 0 && f[35] == 11 && f[38] == 2 && f[39] == 6);
+            d[m++] = 3, d[m++] = 0; /* hears 3 */
+            d[m++] = 2, d[m++] = 0; /* 2 listed */
+            for (int e = 0; e < 2; ++e) {
+                for (int b = 0; b < 6; ++b)
+                    d[m++] = (uint8_t)(0xA0 + 0x10 * e + b);
+                put32(d + m, 60U * (unsigned)(e + 1));
+                m += 4;
+                d[m++] = (uint8_t)(int8_t)(e == 0 ? 40 : -12);
+            }
+        }
+        binary_answer(d, m);
+        return;
+    }
     case 26: /* SEND_LOGIN */
     case 27: /* SEND_STATUS_REQ */
     case 39: { /* SEND_TELEMETRY_REQ */
         const uint8_t *key = f + (f[0] == 39 ? 4 : 1);
-        size_t k = 0;
-        while (k < radio.contact_count && memcmp(radio.contacts[k].key, key, 32) != 0)
-            ++k;
-        if (n < (f[0] == 39 ? 36U : 33U) || k == radio.contact_count) {
+        if (n < (f[0] == 39 ? 36U : 33U) || !known_key(key)) {
             err(2); /* ERR_CODE_NOT_FOUND */
             return;
         }
@@ -656,7 +751,7 @@ static void test_actions(void)
     /* Discovery: request, two replies (one with a stale tag), then the end. */
     CHECK(meshcore_model_request_discovery(&model));
     run(50, 0);
-    CHECK(radio.commands[55] == 1 && radio.last_len == 7 && radio.last_cmd[1] == 0x81);
+    CHECK(radio.commands[55] == 1 && radio.last_len == 7 && radio.last_cmd[1] == 0x80); /* 0.9.49: whole keys */
     CHECK(radio.last_cmd[2] == ((1 << 2) | (1 << 4)));
     uint32_t tag = get32(radio.last_cmd + 3);
     CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_RUNNING);
@@ -811,6 +906,7 @@ static void test_no_radio(void)
     CHECK(meshcore_model_link(&model) == MESHCORE_LINK_DISCONNECTED);
     CHECK(meshcore_companion_silent_starts(&comp) == 1);
     CHECK(logged("no answer from the radio module"));
+    CHECK(meshcore_companion_answered(&comp) == 0); /* 0.9.51: nothing heard: maybe no companion */
     /* Actions fail at once instead of waiting. */
     CHECK(meshcore_model_request_advert(&model, MESHCORE_ADVERT_ZERO_HOP));
     run(20, 0);
@@ -859,6 +955,10 @@ static void test_lost_after_ready(void)
     CHECK(meshcore_model_radio(&model) == NULL);       /* no stale settings */
     CHECK(meshcore_model_node_count(&model) == 3);     /* contacts kept, they age */
     CHECK(meshcore_companion_silent_starts(&comp) == 0);
+    /* 0.9.51 (issue #2): it answered before going deaf: a companion, whatever
+     * happens next. */
+    CHECK(meshcore_companion_answered(&comp) > 0);
+    CHECK(meshcore_companion_answered(NULL) == 0);
 }
 
 static void test_garbage(void)
@@ -1190,6 +1290,316 @@ static void test_stage2(void)
 
 }
 
+/* 0.9.44: a received message's packet found in the receive log: its
+ * repeaters, SNR, RSSI and its other copies. */
+static void rx_log(uint8_t type, const uint8_t *path, uint8_t count, const uint8_t *payload, size_t size, int8_t snr4,
+                   int8_t rssi)
+{
+    uint8_t f[300];
+    size_t i = 0;
+    f[i++] = 0x88;
+    f[i++] = (uint8_t)snr4;
+    f[i++] = (uint8_t)rssi;
+    f[i++] = (uint8_t)((type << 2) | 1U); /* flood */
+    f[i++] = count;                       /* 1-byte identifiers */
+    memcpy(f + i, path, count);
+    i += count;
+    memcpy(f + i, payload, size);
+    i += size;
+    reply(f, i);
+}
+
+static const meshcore_message_t *last_message(size_t conv)
+{
+    const meshcore_conversation_t *c = meshcore_model_conversation(&model, conv);
+    return c != NULL && c->count > 0 ? meshcore_model_message(&model, conv, c->count - 1U) : NULL;
+}
+
+static void test_message_paths(void)
+{
+    setup_radio();
+    start(0); /* the same two messages came at start-up: these are others */
+    radio.time += 61;
+    /* The channel message the radio is about to hand over, heard first
+     * through two repeaters, then a packet of someone else. */
+    uint8_t payload[MESHCORE_PACKET_MAX_PAYLOAD];
+    size_t size = 0;
+    CHECK(meshcore_packet_channel_text(radio.secrets[1], radio.time, "Bob", "salut la compagnie", payload, &size));
+    static const uint8_t two[2] = {0x10, 0x20}, one[1] = {0x30};
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, two, 2, payload, size, (int8_t)(5 * 4), -84);
+    uint8_t other[40];
+    memcpy(other, payload, sizeof(other));
+    other[5] ^= 0x55;
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, one, 1, other, sizeof(other), 0, -100);
+    /* The direct message too: to this radio (A0), from Bob, one repeater. */
+    uint8_t dm_packet[20] = {0xA0, radio.contacts[1].key[0], 0x12, 0x34};
+    rx_log(MESHCORE_PACKET_TYPE_TXT_MSG, one, 1, dm_packet, sizeof(dm_packet), (int8_t)(-2 * 4), -97);
+    run(20, 0);
+    radio.offline = 2;
+    uint8_t waiting = 0x83;
+    reply(&waiting, 1);
+    run(200, 0);
+    const meshcore_message_t *m = last_message(channel_conversation(1));
+    CHECK(m != NULL && strcmp(m->text, "salut la compagnie") == 0 && m->status == MESHCORE_MESSAGE_RECEIVED);
+    CHECK(m->has_snr && m->snr_quarter_db == 6 * 4 && m->sent_epoch == radio.time && !m->direct_route);
+    CHECK(m->relays == 1 && m->relay_paths == 1 && m->paths[0].hash_count == 2 && m->paths[0].hash_size == 1);
+    CHECK(memcmp(m->paths[0].hashes, two, 2) == 0 && m->paths[0].snr_quarter_db == 5 * 4);
+    CHECK(m->has_rssi && m->rssi == -84 && m->packet_hash != 0);
+    uint32_t channel_id = m->id;
+    const meshcore_message_t *d = last_message(direct_conversation(radio.contacts[1].key));
+    CHECK(d != NULL && strcmp(d->text, "Tu es là ?") == 0 && d->direct_route && d->has_snr);
+    CHECK(d->relays == 1 && d->relay_paths == 1 && d->paths[0].hashes[0] == 0x30 && d->rssi == -97);
+    /* Later copies: another way (kept), the same way again (only counted). */
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, one, 1, payload, size, 0, -90);
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, two, 2, payload, size, 0, -90);
+    run(50, 0);
+    m = meshcore_model_find_message(&model, channel_id, NULL);
+    CHECK(m->relays == 3 && m->relay_paths == 2 && m->paths[1].hashes[0] == 0x30 && m->rssi == -84);
+    /* Too late: not counted any more. */
+    run(MESHCORE_COMPANION_COPIES_MS + 1000U, 0);
+    rx_log(MESHCORE_PACKET_TYPE_GRP_TXT, one, 1, payload, size, 0, -90);
+    run(50, 0);
+    CHECK(meshcore_model_find_message(&model, channel_id, NULL)->relays == 3);
+    CHECK(comp.paths_found == 2);
+    /* A direct message whose packet was not heard: no path, no harm. */
+    radio.offline = 1;
+    reply(&waiting, 1);
+    run(200, 0);
+    d = last_message(direct_conversation(radio.contacts[1].key));
+    CHECK(d != NULL && d->relays == 0 && d->relay_paths == 0 && !d->has_rssi);
+}
+
+/* 0.9.44: names come from the radio's records. An advert of a known
+ * contact is only its key (PUSH_CODE_ADVERT): the record is read again, so
+ * a node renamed by its owner is renamed here, and a node shown without a
+ * name (kept nameless, then found by DISCOVER) gets it. */
+static void discovery_reply(uint32_t tag, const uint8_t *key8)
+{
+    uint8_t push[4 + 6 + 8] = {0x8E, (uint8_t)(int8_t)(-4 * 4), (uint8_t)(int8_t)-100, 0, 0x90 | 2, 20};
+    put32(push + 6, tag);
+    memcpy(push + 10, key8, 8);
+    reply(push, sizeof(push));
+}
+
+static void test_names(void)
+{
+    setup_radio();
+    contact_t gaujac = {{0}, 2, "", 0, 0, 1797000000U - 60};
+    for (int k = 0; k < 32; ++k)
+        gaujac.key[k] = (uint8_t)(0x86 + k);
+    gaujac.flags = 1; /* a favourite, kept without its name */
+    radio.contacts[3] = gaujac;
+    radio.contact_count = 4;
+    start(0);
+    const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
+    const meshcore_node_t *g = meshcore_model_find_node(&model, radio.contacts[3].key);
+    CHECK(relay && strcmp(relay->name, "Relais Meilhan") == 0);
+    CHECK(g && g->name[0] == '\0' && g->favourite && !g->pending);
+
+    /* The relay's owner renames it: its next advert renames it here. */
+    radio.contacts[0].name = "Relais Gaujac";
+    unsigned int reads = radio.commands[30];
+    uint8_t advert[1 + 32] = {0x80};
+    memcpy(advert + 1, radio.contacts[0].key, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(radio.commands[30] == reads + 1 && strcmp(relay->name, "Relais Gaujac") == 0);
+    CHECK(logged("node 101112 now named \"Relais Gaujac\""));
+    /* The same advert again: read, nothing changes, nothing logged. */
+    log_count = 0;
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(radio.commands[30] == reads + 2 && strcmp(relay->name, "Relais Gaujac") == 0 && !logged("now named"));
+
+    /* DISCOVER finds the nameless favourite: its record is read; still
+     * nameless in the radio, so still nameless here. */
+    CHECK(meshcore_model_request_discovery(&model));
+    run(50, 0);
+    uint32_t tag = get32(radio.last_cmd + 3);
+    reads = radio.commands[30];
+    discovery_reply(tag, radio.contacts[3].key);
+    run(100, 0);
+    CHECK(radio.commands[30] == reads + 1 && g->name[0] == '\0' && g->favourite);
+    /* Its advert reaches the radio, which keeps the name: here too, and in
+     * the DISCOVER list. */
+    radio.contacts[3].name = "Repeater Gaujac \xF0\x9F\x93\xB6";
+    memcpy(advert + 1, radio.contacts[3].key, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(strcmp(g->name, "Repeater Gaujac \xF0\x9F\x93\xB6") == 0 && g->favourite);
+    const meshcore_discovered_t *d = meshcore_model_find_discovered(&model, g->key);
+    CHECK(d && strcmp(d->name, "Repeater Gaujac \xF0\x9F\x93\xB6") == 0);
+    /* A named node found again: no read. */
+    reads = radio.commands[30];
+    discovery_reply(tag, radio.contacts[0].key);
+    run(100, 0);
+    CHECK(radio.commands[30] == reads);
+    /* A node the radio does not keep (full key unknown): nothing asked. */
+    uint8_t stranger[8] = {0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7};
+    discovery_reply(tag, stranger);
+    run(100, 0);
+    CHECK(radio.commands[30] == reads && meshcore_model_find_node(&model, stranger) != NULL);
+    run(MESHCORE_COMPANION_DISCOVERY_MS, 0);
+    CHECK(meshcore_model_discovery_state(&model) == MESHCORE_ACTION_IDLE);
+
+    /* Several adverts at once: each record read once, none lost. */
+    radio.contacts[0].name = "Relais 3";
+    radio.contacts[1].name = "Bob B.";
+    reads = radio.commands[30];
+    for (int k = 0; k < 2; ++k)
+        for (size_t c = 0; c < 2; ++c) {
+            memcpy(advert + 1, radio.contacts[c].key, 32);
+            reply(advert, sizeof(advert));
+        }
+    run(200, 0);
+    const meshcore_node_t *bob = meshcore_model_find_node(&model, radio.contacts[1].key);
+    CHECK(radio.commands[30] == reads + 2 && strcmp(relay->name, "Relais 3") == 0 && bob &&
+          strcmp(bob->name, "Bob B.") == 0);
+    /* A record gone from the radio: refused, the name stays. */
+    radio.contact_count = 1;
+    memcpy(advert + 1, radio.contacts[1].key, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(strcmp(bob->name, "Bob B.") == 0);
+}
+
+/* 0.9.49: DISCOVER with whole keys, then every node found asked all it
+ * gives; a record read again after an advert brings its position. */
+static void discovery_reply32(uint32_t tag, const uint8_t *key32, uint8_t type)
+{
+    uint8_t push[4 + 6 + 32] = {0x8E, (uint8_t)(int8_t)(5 * 4), (uint8_t)(int8_t)-90, 0, (uint8_t)(0x90 | type), 24};
+    put32(push + 6, tag);
+    memcpy(push + 10, key32, 32);
+    reply(push, sizeof(push));
+}
+
+static void test_inquiry(void)
+{
+    setup_radio();
+    start(0);
+    const meshcore_node_t *relay = meshcore_model_find_node(&model, radio.contacts[0].key);
+    CHECK(relay && relay->has_location && relay->latitude_e6 == 44510000);
+    uint8_t stranger[32];
+    for (int k = 0; k < 32; ++k)
+        stranger[k] = (uint8_t)(0xC0 + k);
+    CHECK(meshcore_model_request_discovery(&model));
+    run(50, 0);
+    CHECK(radio.last_cmd[0] == 55 && radio.last_cmd[1] == 0x80);
+    uint32_t tag = get32(radio.last_cmd + 3);
+    discovery_reply32(tag, radio.contacts[0].key, 2);
+    discovery_reply32(tag, stranger, 2);
+    run(200, 0);
+    CHECK(meshcore_model_discovered_count(&model) == 2 && !meshcore_model_inquiry(&model, NULL, NULL));
+    run(MESHCORE_COMPANION_DISCOVERY_MS, 0); /* over: the inquiry starts */
+    size_t done = 9, total = 0;
+    CHECK(meshcore_model_inquiry(&model, &done, &total) && total == 2 && done == 0);
+    run(40000, 0);
+    CHECK(!meshcore_model_inquiry(&model, NULL, NULL) && logged("inquiry over: 2 node(s) asked"));
+    CHECK(radio.commands[42] == 2 && radio.commands[57] == 4 && radio.commands[50] == 4);
+    /* The relay the radio keeps: everything. */
+    const meshcore_node_details_t *d = meshcore_model_details(&model, radio.contacts[0].key);
+    CHECK(d && d->kept && d->has_full_key && memcmp(d->full_key, radio.contacts[0].key, 32) == 0);
+    CHECK(d->has_location && d->latitude_e6 == 44510000 && d->type == MESHCORE_NODE_REPEATER);
+    CHECK(strcmp(d->owner, "Pierre F4XYZ / Marmande") == 0 && strcmp(d->firmware, "v1.11.0-6d32193") == 0);
+    CHECK(d->has_clock && d->clock_offset_s >= 0 && d->clock_offset_s <= 10 && d->features == 0x80);
+    CHECK(d->has_advert_path && d->advert_path_len == 1 && d->advert_epoch == radio.time - 90);
+    CHECK(d->guest == MESHCORE_GUEST_ACCEPTED && d->has_stats && d->stats.battery_mv == 4120 && d->stats.has_extended);
+    CHECK(d->stats.noise_floor_dbm == -112 && d->stats.uptime_s == 3 * 86400U && d->stats.received == 1234);
+    CHECK(d->has_neighbours && d->neighbour_total == 3 && d->neighbour_count == 2);
+    CHECK(d->neighbours[0].prefix[0] == 0xA0 && d->neighbours[0].heard_s_ago == 60 && d->neighbours[0].snr_quarter_db == 40);
+    CHECK(d->neighbours[1].snr_quarter_db == -12 && d->inquired_epoch != 0);
+    /* The stranger: not kept, but it answered: its name here, and the radio
+     * keeps it for now (an anonymous request), so the guest login works. */
+    const meshcore_node_details_t *s = meshcore_model_details(&model, stranger);
+    const meshcore_node_t *sn = meshcore_model_find_node(&model, stranger);
+    CHECK(s && !s->kept && strcmp(s->name, "Relais Gaujac") == 0 && s->guest == MESHCORE_GUEST_ACCEPTED);
+    CHECK(sn && strcmp(sn->name, "Relais Gaujac") == 0 && !sn->has_location);
+    CHECK(strcmp(meshcore_model_find_discovered(&model, stranger)->name, "Relais Gaujac") == 0);
+    CHECK(logged("inquiry C0C1C2 done (2/2): not in the radio's contacts, no position advertised yet"));
+    CHECK(logged("inquiry 101112: clock +") && logged(" s from ours, forwarding off"));
+    /* Asked again at once: not on air again (2 min). */
+    unsigned int anon = radio.commands[57];
+    CHECK(meshcore_model_request_discovery(&model));
+    run(50, 0);
+    tag = get32(radio.last_cmd + 3);
+    discovery_reply32(tag, stranger, 2);
+    run(MESHCORE_COMPANION_DISCOVERY_MS + 5000, 0);
+    CHECK(radio.commands[57] == anon && !meshcore_model_inquiry(&model, NULL, NULL));
+    /* Its advert reaches the radio (kept for now): the record read again
+     * gives its position here; the same for the relay when it moves. */
+    contact_t g = {{0}, 2, "Relais Gaujac", 44489500, 102500, radio.time};
+    memcpy(g.key, stranger, 32);
+    radio.contacts[3] = g;
+    radio.contact_count = 4;
+    uint8_t advert[1 + 32] = {0x80};
+    memcpy(advert + 1, stranger, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(sn->has_location && sn->latitude_e6 == 44489500 && logged("node C0C1C2 placed at 44.48950, 0.10250"));
+    CHECK(s->has_location && s->latitude_e6 == 44489500); /* kept across restarts with it */
+    radio.contacts[0].lat = 44600000;
+    memcpy(advert + 1, radio.contacts[0].key, 32);
+    reply(advert, sizeof(advert));
+    run(100, 0);
+    CHECK(relay->latitude_e6 == 44600000 && d->latitude_e6 == 44600000);
+    /* The model cleared (another radio): the details stay, a node found
+     * again takes its name and position from them. */
+    meshcore_model_clear(&model);
+    CHECK(meshcore_model_details(&model, stranger) != NULL);
+    meshcore_node_t again;
+    memset(&again, 0, sizeof(again));
+    memcpy(again.key, stranger, 6);
+    again.type = MESHCORE_NODE_REPEATER;
+    CHECK(meshcore_model_heard_node(&model, &again));
+    sn = meshcore_model_find_node(&model, stranger);
+    CHECK(sn && strcmp(sn->name, "Relais Gaujac") == 0 && sn->has_location && sn->latitude_e6 == 44489500);
+
+    /* A session already open (the user asked its status just before): no
+     * login sent, and the guest login counts as accepted. */
+    setup_radio();
+    start(0);
+    uint8_t prefix6[6];
+    memcpy(prefix6, radio.contacts[0].key, 6);
+    CHECK(meshcore_model_request_status(&model, prefix6));
+    run(3000, 0);
+    unsigned int logins = radio.commands[26];
+    CHECK(logins == 1 && meshcore_model_request_discovery(&model));
+    run(50, 0);
+    tag = get32(radio.last_cmd + 3);
+    discovery_reply32(tag, radio.contacts[0].key, 2);
+    run(MESHCORE_COMPANION_DISCOVERY_MS + 20000, 0);
+    d = meshcore_model_details(&model, radio.contacts[0].key);
+    CHECK(radio.commands[26] == logins && d && d->guest == MESHCORE_GUEST_ACCEPTED && d->has_stats);
+    CHECK(logged("done (1/1): in the radio's contacts, position known, guest accepted"));
+
+    /* A node that refuses the guest login: nothing more asked of it. */
+    setup_radio();
+    radio.login_refused = true;
+    start(0);
+    CHECK(meshcore_model_request_discovery(&model));
+    run(50, 0);
+    tag = get32(radio.last_cmd + 3);
+    stranger[0] = 0xD0;
+    discovery_reply32(tag, stranger, 2);
+    run(MESHCORE_COMPANION_DISCOVERY_MS + 20000, 0);
+    s = meshcore_model_details(&model, stranger);
+    CHECK(s && s->guest == MESHCORE_GUEST_REFUSED && !s->has_stats && radio.commands[27] == 0 && radio.commands[50] == 0);
+    CHECK(logged("guest login refused") && logged("inquiry over: 1 node(s) asked"));
+    /* No answer at all to the anonymous requests: each step gives up in time. */
+    setup_radio();
+    radio.anon_silent = true;
+    radio.node_silent = true;
+    start(0);
+    CHECK(meshcore_model_request_discovery(&model));
+    run(50, 0);
+    tag = get32(radio.last_cmd + 3);
+    stranger[0] = 0xE0;
+    discovery_reply32(tag, stranger, 2);
+    run(MESHCORE_COMPANION_DISCOVERY_MS + 60000, 0);
+    CHECK(logged("no answer to the owner") && logged("no answer to the guest login") && logged("inquiry over"));
+    CHECK(meshcore_companion_state(&comp) == MESHCORE_COMPANION_READY);
+}
+
 int main(void)
 {
     test_clean_text();
@@ -1197,8 +1607,11 @@ int main(void)
     test_startup(1); /* every frame split byte by byte */
     test_startup(7);
     test_actions();
+    test_message_paths();
     test_node_requests();
     test_trace();
+    test_names();
+    test_inquiry(); /* 0.9.49 */
     test_stage2();
     test_no_radio();
     test_battery();

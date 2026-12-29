@@ -1,21 +1,25 @@
 #include "meshcore_node_sheet.h"
+#include "app/meshcore_attr.h"
 #include "meshcore_map.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_geo.h"
 #include "meshcore_home.h"
 #include "meshcore_typography.h"
 #include "meshcore_overlay.h"
+#include "meshcore_text_prompt.h"
 #include "meshcore_ui_common.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 typedef struct {
-    lv_obj_t *scrim, *card, *title, *facts, *answer, *status, *request, *request_label, *close;
+    lv_obj_t *scrim, *card, *title, *facts, *details, *answer, *status, *request, *request_label, *close;
     lv_obj_t *favourite, *favourite_label; /* MeshCore favourite mark (0.8.0) */
     lv_obj_t *trace, *trace_label, *route; /* TRACE-ROUTE and its answer (0.9.14) */
     lv_obj_t *on_map; /* 0.9.41: its route on the map */
-    bool tracing;
+    lv_obj_t *rename; /* 0.9.44: a name given by the user */
+    bool tracing, renaming;
     meshcore_model_t *model; /* borrowed */
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
     bool compact, waiting, failed;
@@ -77,6 +81,116 @@ static void append(char *out, size_t size, size_t *used, const char *format, ...
         *used = (size_t)n >= size - *used ? size - 1U : *used + (size_t)n;
 }
 
+/* "il y a 5 min" from seconds (ages beyond the ms clock clamped). */
+static void ago(uint32_t seconds, char *out, size_t size)
+{
+    char age[MESHCORE_HOME_TEXT_SIZE];
+    meshcore_home_format_age(seconds > 40U * 86400U ? 40U * 86400U * 1000U : seconds * 1000U, age);
+    snprintf(out, size, "%s", age);
+}
+
+/* Signed tenths of dB from quarters: −12 → "−3,0". */
+static void quarters(int v, char *out, size_t size) { tenths(v * 10 / 4, out, size); }
+
+void meshcore_node_details_text(const meshcore_model_t *m, const meshcore_node_details_t *e, uint32_t now,
+                                char *out, size_t size)
+{
+    if (out == NULL || size == 0)
+        return;
+    out[0] = '\0';
+    if (e == NULL)
+        return;
+    size_t used = 0;
+    char a[MESHCORE_HOME_TEXT_SIZE], b[MESHCORE_HOME_TEXT_SIZE], c[MESHCORE_HOME_TEXT_SIZE];
+    if (e->owner[0] != '\0')
+        append(out, size, &used, _("Owner: %s\n"), e->owner);
+    if (e->firmware[0] != '\0')
+        append(out, size, &used, _("Firmware %s\n"), e->firmware);
+    if (e->has_clock) {
+        int32_t off = e->clock_offset_s;
+        uint32_t abs_off = off < 0 ? (uint32_t)-off : (uint32_t)off;
+        if (abs_off <= 5U) {
+            append(out, size, &used, "%s", _("Its clock is right\n"));
+        } else if (abs_off > 86400U && now != 0) {
+            /* 0.9.51 (Tab5, 18/12: "behind by 947 d"): a repeater just
+             * restarted has no time yet; say so, with the date it believes. */
+            time_t their = (time_t)now + off;
+            struct tm t;
+            if (gmtime_r(&their, &t) != NULL)
+                snprintf(a, sizeof(a), "%04d-%02d-%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
+            else
+                snprintf(a, sizeof(a), "?");
+            append(out, size, &used, _("Its clock is not set: it believes it is %s (its admin can sync it)\n"), a);
+        } else {
+            duration(abs_off, a, sizeof(a));
+            append(out, size, &used, off > 0 ? _("Its clock is %s ahead\n") : _("Its clock is %s behind\n"),
+                   abs_off < 60U ? "< 1 min" : a);
+        }
+    }
+    if (e->features & 0x80U)
+        append(out, size, &used, "%s", _("Forwarding off: it relays nothing\n"));
+    if (e->has_advert_path) {
+        if (now != 0 && e->advert_epoch != 0 && now >= e->advert_epoch)
+            ago(now - e->advert_epoch, a, sizeof(a));
+        else
+            snprintf(a, sizeof(a), "%s", _("date unknown"));
+        unsigned int hops = e->advert_path_len & 0x3FU;
+        if (hops == 0)
+            append(out, size, &used, _("Last advert: %s, heard directly\n"), a);
+        else
+            append(out, size, &used, _("Last advert: %s, %u hop(s)\n"), a, hops);
+    }
+    if (e->guest == MESHCORE_GUEST_ACCEPTED)
+        append(out, size, &used, "%s", _("Guest login: accepted\n"));
+    else if (e->guest == MESHCORE_GUEST_REFUSED)
+        append(out, size, &used, "%s", _("Guest login: refused (a password is set): no status nor neighbours\n"));
+    if (e->has_stats) {
+        const meshcore_repeater_stats_t *s = &e->stats;
+        duration(s->uptime_s, a, sizeof(a));
+        append(out, size, &used, _("Battery %u%c%02u V • running for %s\n"), s->battery_mv / 1000U,
+               meshcore_i18n_decimal(), s->battery_mv % 1000U / 10U, a);
+        count(s->received, b, sizeof(b));
+        count(s->sent, c, sizeof(c));
+        append(out, size, &used, _("Packets received %s • sent %s\n"), b, c);
+        duration(s->airtime_s, a, sizeof(a));
+        append(out, size, &used, _("Airtime %s • noise %d dBm\n"), a, (int)s->noise_floor_dbm);
+        if (s->has_extended) {
+            quarters(s->last_snr_quarter_db, a, sizeof(a));
+            append(out, size, &used, _("Last packet heard: %d dBm, SNR %s dB • queue %u\n"), (int)s->last_rssi_dbm, a,
+                   (unsigned)s->tx_queue);
+            count(s->received_flood, a, sizeof(a));
+            count(s->received_direct, b, sizeof(b));
+            append(out, size, &used, _("Received: %s flood, %s direct • duplicates %u • errors %lu\n"), a, b,
+                   (unsigned)(s->direct_dups + s->flood_dups), (unsigned long)s->receive_errors);
+        }
+    }
+    if (e->has_neighbours) {
+        append(out, size, &used, _("Hears %u node(s)%s\n"), (unsigned)e->neighbour_total,
+               e->neighbour_count != 0 ? _(", the strongest:") : "");
+        for (uint8_t k = 0; k < e->neighbour_count; ++k) {
+            const meshcore_neighbour_t *nb = &e->neighbours[k];
+            const meshcore_node_t *n = meshcore_model_find_node(m, nb->prefix);
+            const meshcore_node_details_t *nd = meshcore_model_details(m, nb->prefix);
+            const char *name = n != NULL && meshcore_model_node_name(m, n)[0] != '\0' ? meshcore_model_node_name(m, n)
+                               : nd != NULL && nd->name[0] != '\0'                     ? nd->name
+                                                                                       : NULL;
+            if (name == NULL) {
+                snprintf(c, sizeof(c), "%02X%02X%02X", nb->prefix[0], nb->prefix[1], nb->prefix[2]);
+                name = c;
+            }
+            quarters(nb->snr_quarter_db, a, sizeof(a));
+            ago(nb->heard_s_ago, b, sizeof(b));
+            append(out, size, &used, _("• %s: SNR %s dB, %s\n"), name, a, b);
+        }
+    }
+    if (e->inquired_epoch > 1U && now != 0 && now >= e->inquired_epoch) {
+        ago(now - e->inquired_epoch, a, sizeof(a));
+        append(out, size, &used, _("Asked after DISCOVER %s\n"), a);
+    }
+    if (used > 0 && out[used - 1] == '\n')
+        out[used - 1] = '\0';
+}
+
 void meshcore_node_status_text(const meshcore_node_status_t *st, char *out, size_t size)
 {
     if (out == NULL || size == 0)
@@ -132,8 +246,8 @@ static void hop_name(const meshcore_model_t *m, const uint8_t *hash, size_t size
     char hex[12] = "";
     for (size_t i = 0; i < size && i < 4; ++i)
         snprintf(hex + 2 * i, sizeof(hex) - 2 * i, "%02X", hash[i]);
-    if (hits == 1 && found->name[0] != '\0')
-        snprintf(out, out_size, "%s (%s)", found->name, hex);
+    if (hits == 1 && meshcore_model_node_name(m, found)[0] != '\0')
+        snprintf(out, out_size, "%s (%s)", meshcore_model_node_name(m, found), hex);
     else
         snprintf(out, out_size, hits > 1 ? "%s?" : "%s", hex);
 }
@@ -142,6 +256,18 @@ static void snr_text(int8_t quarter_db, char *out, size_t size)
 {
     int tenths = quarter_db * 10 / 4, a = tenths < 0 ? -tenths : tenths;
     snprintf(out, size, "%s%d%c%d dB", tenths < 0 ? "−" : "", a / 10, meshcore_i18n_decimal(), a % 10);
+}
+
+const char *meshcore_node_trace_failure_text(meshcore_trace_failure_t f)
+{
+    static const char *const why[] = {
+        [MESHCORE_TRACE_FAIL_NONE] = N_("The trace-route did not come back."),
+        [MESHCORE_TRACE_FAIL_NO_ANSWER] = N_("The trace-route did not come back in time: a repeater on the way is out of range. Try again."),
+        [MESHCORE_TRACE_FAIL_NO_ROUTE] = N_("No route to this node yet: send it a message or wait for its next advert, then try again."),
+        [MESHCORE_TRACE_FAIL_DIRECT] = N_("In direct range: no repeater on the way to trace."),
+        [MESHCORE_TRACE_FAIL_NO_RADIO] = N_("No radio module."),
+    };
+    return _(why[f <= MESHCORE_TRACE_FAIL_NO_RADIO ? f : MESHCORE_TRACE_FAIL_NONE]);
 }
 
 void meshcore_node_trace_text(const meshcore_model_t *m, const meshcore_trace_t *t, char *out, size_t size)
@@ -190,14 +316,21 @@ static void fill(sheet_t *s)
         meshcore_node_sheet_close(s->scrim); /* forgotten or removed meanwhile */
         return;
     }
-    char title[MESHCORE_MODEL_NAME_SIZE + 24], facts[384], line[96];
-    if (n->name[0] != '\0')
+    char title[MESHCORE_MODEL_NAME_SIZE + 24], facts[448], line[96];
+    const char *alias = meshcore_model_alias(s->model, n->key); /* 0.9.44: the user's name first */
+    if (alias != NULL)
+        snprintf(title, sizeof(title), "%s", alias);
+    else if (n->name[0] != '\0')
         snprintf(title, sizeof(title), "%s", n->name);
     else
         snprintf(title, sizeof(title), "%s %02X%02X%02X", type_name(n->type), n->key[0], n->key[1], n->key[2]);
     lv_label_set_text(s->title, title);
-    size_t used = (size_t)snprintf(facts, sizeof(facts), _("%s • key %02x%02x%02x%02x%02x%02x…"), type_name(n->type),
-                                   n->key[0], n->key[1], n->key[2], n->key[3], n->key[4], n->key[5]);
+    size_t used = 0;
+    if (alias != NULL)
+        used = (size_t)snprintf(facts, sizeof(facts), _("Advertised name: %s\n"),
+                                n->name[0] != '\0' ? n->name : _("not received yet"));
+    used += (size_t)snprintf(facts + used, sizeof(facts) - used, _("%s • key %02x%02x%02x%02x%02x%02x…"),
+                             type_name(n->type), n->key[0], n->key[1], n->key[2], n->key[3], n->key[4], n->key[5]);
     uint32_t now = 0;
     if (n->has_signal) {
         int a = n->snr_tenth_db < 0 ? -n->snr_tenth_db : n->snr_tenth_db;
@@ -229,6 +362,13 @@ static void fill(sheet_t *s)
     if (n->pending && used < sizeof(facts)) /* 0.8.2 */
         snprintf(facts + used, sizeof(facts) - used, "%s", _("\nNot in the radio contacts: forgotten on restart"));
     lv_label_set_text(s->facts, facts);
+    static char details[1024] MESHCORE_PSRAM_BSS; /* 0.9.49; one sheet at a time, LVGL's thread only */
+    meshcore_node_details_text(s->model, meshcore_model_details(s->model, n->key),
+                               meshcore_model_wall_epoch(s->model, now != 0 ? now : n->last_heard_ms), details,
+                               sizeof(details));
+    if (strcmp(lv_label_get_text(s->details), details) != 0)
+        lv_label_set_text(s->details, details);
+    lv_obj_set_hidden(s->details, details[0] == '\0');
     char answer[256];
     meshcore_node_status_text(meshcore_model_node_status(s->model, s->key), answer, sizeof(answer));
     lv_label_set_text(s->answer, answer);
@@ -321,6 +461,60 @@ static void favourite_clicked(lv_event_t *e)
 }
 
 /* 0.9.41: the route the radio keeps to this contact, on the map. */
+/* 0.9.44: RENAME. Kept by CORE5 only, by key: MeshCore rewrites a
+ * contact's name in the radio at each of its adverts. */
+static void rename_done(meshcore_text_prompt_answer_t answer, const char *text, void *user_data)
+{
+    sheet_t *s = user_data;
+    if (!s->renaming)
+        return;
+    s->renaming = false;
+    if (s->model == NULL || answer == MESHCORE_TEXT_PROMPT_CANCELLED)
+        return;
+    const char *had = meshcore_model_alias(s->model, s->key);
+    if (answer == MESHCORE_TEXT_PROMPT_EXTRA || text[0] == '\0') {
+        if (had != NULL && meshcore_model_set_alias(s->model, s->key, NULL))
+            set_status(s, _("Back to the name it advertises."), false);
+    } else if (had != NULL && strcmp(had, text) == 0) {
+        return;
+    } else if (meshcore_model_set_alias(s->model, s->key, text)) {
+        set_status(s, _("Name kept on this Tab5 only: nothing is sent on the air."), false);
+    } else {
+        set_status(s, _("Not kept: 128 names given already, or characters not allowed."), true);
+    }
+    fill(s);
+}
+
+static void rename_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    const meshcore_node_t *n = s->model ? meshcore_model_find_node(s->model, s->key) : NULL;
+    if (n == NULL)
+        return;
+    const char *alias = meshcore_model_alias(s->model, s->key);
+    char note[256], title[96];
+    if (n->name[0] != '\0')
+        snprintf(note, sizeof(note), _("Only on this Tab5, never sent on the air. It advertises “%s”: that name stays shown in small."),
+                 n->name);
+    else
+        snprintf(note, sizeof(note), "%s", _("Only on this Tab5, never sent on the air."));
+    snprintf(title, sizeof(title), "%s", _(LV_SYMBOL_EDIT "  RENAME"));
+    meshcore_text_prompt_t p = {
+        .title = title,
+        .note = note,
+        .text = alias != NULL ? alias : n->name,
+        .placeholder = n->name[0] != '\0' ? n->name : NULL,
+        .extra = alias != NULL ? (s->compact ? _("ADVERTISED") : _("ADVERTISED NAME")) : NULL,
+        .max_bytes = MESHCORE_MODEL_NAME_SIZE - 1U,
+        .allow_empty = true, /* nothing: back to the advertised name */
+    };
+    s->renaming = true;
+    if (meshcore_text_prompt_open(lv_obj_get_parent(s->scrim), s->compact, &p, rename_done, s) == NULL) {
+        s->renaming = false;
+        set_status(s, _("Not enough memory to open the keyboard."), true);
+    }
+}
+
 static void on_map_clicked(lv_event_t *e)
 {
     sheet_t *s = lv_event_get_user_data(e);
@@ -332,10 +526,11 @@ static void on_map_clicked(lv_event_t *e)
     if (n->has_location) {
         path.has_end = true;
         path.end = (meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6};
-        snprintf(path.end_name, sizeof(path.end_name), "%s", n->name);
+        snprintf(path.end_name, sizeof(path.end_name), "%s", meshcore_model_node_name(s->model, n));
     }
     char title[96];
-    snprintf(title, sizeof(title), _("Route to %s: %u repeater(s), %u on the map"), n->name, (unsigned)path.count,
+    snprintf(title, sizeof(title), _("Route to %s: %u repeater(s), %u on the map"), meshcore_model_node_name(s->model, n),
+             (unsigned)path.count,
              (unsigned)path.placed);
     meshcore_node_sheet_close(s->scrim);
     meshcore_map_show_path(&path, title);
@@ -354,6 +549,9 @@ static void sheet_deleted(lv_event_t *e)
     lv_obj_t *scrim = lv_event_get_current_target(e);
     if (lv_event_get_target(e) != scrim)
         return;
+    sheet_t *s = lv_obj_get_user_data(scrim);
+    if (s != NULL && s->renaming)
+        meshcore_text_prompt_cancel(); /* its answer would come to a freed sheet */
     lv_free(lv_obj_get_user_data(scrim));
     lv_obj_set_user_data(scrim, NULL);
 }
@@ -415,6 +613,10 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     meshcore_ui_surface(s->card);
     /* 0.9.26: wider with the large text, its buttons on one line. */
     lv_obj_set_size(s->card, compact ? lv_pct(94) : meshcore_typography_large() ? 680 : 560, LV_SIZE_CONTENT);
+    /* 0.9.44: never taller than the page (a trace-route, the advertised
+     * name, a second row of buttons): it scrolls instead. */
+    lv_obj_set_style_max_height(s->card, lv_pct(96), 0);
+    meshcore_ui_scroller(s->card);
     lv_obj_center(s->card);
     lv_obj_set_flex_flow(s->card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(s->card, compact ? 12 : 24, 0);
@@ -430,7 +632,8 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     const lv_font_t *small = compact ? meshcore_typography_micro() : meshcore_typography_mono();
     s->title = text(s->card, meshcore_typography_navigation(compact ? 320 : 1280), 0xF4EEFF);
     s->facts = text(s->card, small, 0xB9B0CF);
-    s->answer = text(s->card, small, 0x7CF0C0);
+    s->details = s->facts ? text(s->card, small, 0xD8C8F4) : NULL; /* 0.9.49 */
+    s->answer = s->details ? text(s->card, small, 0x7CF0C0) : NULL;
     s->route = s->answer ? text(s->card, small, 0xC9B6FF) : NULL;
     if (s->route == NULL)
         goto fail;
@@ -444,6 +647,12 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     if (row == NULL)
         goto fail;
     lv_obj_set_style_text_line_space(s->facts, compact ? 2 : 5, 0);
+    lv_obj_set_style_text_line_space(s->details, compact ? 2 : 5, 0);
+    lv_obj_set_style_pad_left(s->details, compact ? 6 : 10, 0);
+    lv_obj_set_style_border_side(s->details, LV_BORDER_SIDE_LEFT, 0);
+    lv_obj_set_style_border_width(s->details, 2, 0);
+    lv_obj_set_style_border_color(s->details, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_hidden(s->details, true);
     lv_obj_set_style_text_line_space(s->answer, compact ? 2 : 5, 0);
     lv_obj_set_style_pad_all(s->answer, compact ? 6 : 10, 0);
     lv_obj_set_style_border_width(s->answer, 1, 0);
@@ -456,6 +665,7 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     lv_obj_set_style_margin_top(row, compact ? 2 : 6, 0);
     s->close = button(s, row, _("CLOSE"), false, NULL, close_clicked);
     s->request = s->close ? button(s, row, _("ASK FOR STATUS"), true, &s->request_label, request_clicked) : NULL;
+
     /* The favourite mark on its own line, above the other buttons. */
     lv_obj_t *fav_row = s->request ? lv_obj_create(s->card) : NULL;
     s->favourite = fav_row ? button(s, fav_row, _("ADD TO FAVORITES"), false, &s->favourite_label, favourite_clicked)
@@ -466,15 +676,20 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     s->on_map = s->trace ? button(s, fav_row, compact ? LV_SYMBOL_GPS : _(LV_SYMBOL_GPS "  ON THE MAP"), false, NULL,
                                   on_map_clicked)
                          : NULL; /* 0.9.41 */
-    if (s->on_map == NULL)
+    s->rename = s->on_map ? button(s, fav_row, compact ? LV_SYMBOL_EDIT : _(LV_SYMBOL_EDIT "  RENAME"), false, NULL,
+                                   rename_clicked)
+                          : NULL; /* 0.9.44 */
+    if (s->rename == NULL)
         goto fail;
     meshcore_ui_surface(fav_row);
     lv_obj_set_size(fav_row, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(fav_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_flow(fav_row, LV_FLEX_FLOW_ROW_WRAP); /* 0.9.44: four buttons, a second line if needed */
     lv_obj_set_style_pad_column(fav_row, 8, 0);
+    lv_obj_set_style_pad_row(fav_row, 8, 0);
     lv_obj_move_to_index(fav_row, lv_obj_get_index(row));
     lv_obj_set_style_border_color(s->favourite, lv_color_hex(0xF5B142), LV_STATE_CHECKED);
     lv_obj_set_style_text_color(s->favourite, lv_color_hex(0xF5B142), LV_STATE_CHECKED);
+    lv_obj_move_to_index(s->details, -1); /* 0.9.49: last, under the buttons: they stay in reach */
     set_status(s, NULL, false);
     lv_obj_set_hidden(scrim, true);
     return scrim;
@@ -550,15 +765,7 @@ void meshcore_node_sheet_update(lv_obj_t *sheet)
             set_status(s, NULL, false);
         } else if (st == MESHCORE_ACTION_FAILED) {
             s->tracing = false;
-            static const char *const why[] = {
-                [MESHCORE_TRACE_FAIL_NONE] = N_("The trace-route did not come back."),
-                [MESHCORE_TRACE_FAIL_NO_ANSWER] = N_("The trace-route did not come back in time: a repeater on the way is out of range. Try again."),
-                [MESHCORE_TRACE_FAIL_NO_ROUTE] = N_("No route to this node yet: send it a message or wait for its next advert, then try again."),
-                [MESHCORE_TRACE_FAIL_DIRECT] = N_("In direct range: no repeater on the way to trace."),
-                [MESHCORE_TRACE_FAIL_NO_RADIO] = N_("No radio module."),
-            };
-            meshcore_trace_failure_t f = meshcore_model_trace_failure(s->model);
-            set_status(s, _(why[f <= MESHCORE_TRACE_FAIL_NO_RADIO ? f : MESHCORE_TRACE_FAIL_NONE]), true);
+            set_status(s, meshcore_node_trace_failure_text(meshcore_model_trace_failure(s->model)), true);
         }
     }
     if (s->adopting && s->model != NULL) {
@@ -599,7 +806,9 @@ bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_
     snprintf(out->status, sizeof(out->status), "%s", lv_label_get_text(s->status));
     out->trace = s->trace;
     out->on_map = s->on_map != NULL && !lv_obj_is_hidden(s->on_map) ? s->on_map : NULL;
+    out->rename = s->rename;
     out->tracing = s->tracing;
     snprintf(out->route, sizeof(out->route), "%s", lv_label_get_text(s->route));
+    snprintf(out->details, sizeof(out->details), "%s", lv_label_get_text(s->details));
     return true;
 }

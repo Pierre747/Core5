@@ -68,16 +68,59 @@ Tab5, sur le **M5-Bus**. Pour qu'il parle à la Tab5 :
 | Tous les autres interrupteurs | OFF |
 | Liaison série | la Tab5 reçoit sur **G7** et émet sur **G6**, à **115 200 bauds** |
 | Alimentation | **5 V** du M5-Bus, allumé par CORE5 au démarrage |
-| Restent libres | les GPIO 37 et 38, le port Grove A |
+| Restent libres | les GPIO 37 et 38 ; sur le port Grove A, CORE5 ne fait qu'écouter (pour un Unit GPS), sans rien y envoyer |
 
 > [!WARNING]
 > Monte ou démonte le module **Tab5 éteinte**. Un interrupteur mal placé ne
 > casse rien, mais le GPS ne répond pas : l'écran de démarrage affiche alors
 > le GPS en ambre.
 
-Au démarrage, le journal série dit `tab5-gps: listening: RX G7, TX G6, 115200
-bauds` puis `first bytes from the GPS module`. Options › **Position et carte**
-donne le nombre de satellites.
+Au démarrage, le journal série dit `tab5-gps: listening: M5-Bus (RX G7, TX G6)
+and Grove port (RX G53)…` puis `GPS found on the M5-Bus at 115200 bauds`.
+Options › **Position et carte** donne le nombre de satellites.
+
+### Les autres GPS M5Stack (à partir de la 0.9.51)
+
+CORE5 lit le **NMEA 0183** standard, quel que soit le fabricant de la puce.
+Au démarrage, il **cherche tout seul** où et à quelle vitesse le GPS parle :
+sur le **M5-Bus** au dos puis sur le **port Grove**, à **115 200**, **38 400**
+puis **9 600 bauds**, environ 2,5 secondes par essai. Il garde le premier
+qui envoie des phrases valides et le dit dans le journal série
+(`GPS found on the Grove port at 9600 bauds`, par exemple). Si le GPS se tait
+plus de 10 secondes, la recherche reprend. Rien à régler dans CORE5, et
+**pas besoin de carte microSD**.
+
+| GPS M5Stack | Où le brancher | Vitesse d'origine |
+| --- | --- | --- |
+| **Module GPS v2.0 / v2.1** (AT6668) | M5-Bus, interrupteurs 2 et 7 sur ON | 115 200 bauds |
+| **Module GNSS M135** (u-blox NEO-M9N) | M5-Bus | 38 400 bauds |
+| **Module GPS M003**, **COMX GPS** (u-blox NEO-M8N) | M5-Bus | 9 600 bauds |
+| **Unit GPS v1.1**, **Unit GPS SMA** (AT6668) | port Grove, par son câble | 115 200 bauds |
+| **Unit GPS** (AT6558) | port Grove, par son câble | trouvée seule |
+
+Pour un module du M5-Bus autre que le GPS v2, règle ses interrupteurs pour que
+sa **sortie TX arrive sur la broche 15** du M5-Bus et son **entrée RX sur la
+broche 16** : ce sont G7 et G6 sur la Tab5. Les numéros d'interrupteurs
+changent d'un module à l'autre : suis la sérigraphie du module. Branche
+**un seul GPS à la fois** : CORE5 garde le premier qu'il entend.
+
+**Un Unit GPS sur le port Grove : version 0.9.53 ou plus récente.** Un Unit
+GPS M5Stack envoie ses phrases sur le **fil blanc** (G54) de son câble. Les
+versions 0.9.51 et 0.9.52 écoutaient le fil jaune et ne l'entendaient jamais :
+mets à jour avant d'essayer. Le port Grove ne sert qu'à **une chose à la
+fois** :
+
+- radio en **COMPAGNON USB** ou **BLUETOOTH** : CORE5 laisse le port Grove au
+  GPS et n'y envoie plus rien ;
+- radio en **AUTOMATIQUE** : un GPS trouvé sur le port Grove garde le port, et
+  la radio attend un compagnon USB ou Bluetooth ;
+- radio en **GROVE** (un Unit C6L) : le port est à la radio, pas de Unit GPS
+  en même temps ; prends alors un GPS du M5-Bus.
+
+> [!NOTE]
+> Seul le module GPS v2 a été essayé sur la Tab5. Les autres suivent les
+> fiches de M5Stack (vitesse, broches) : si l'un d'eux n'est pas trouvé,
+> envoie le journal série.
 
 ### L'antenne GNSS BT-104D (en option)
 
@@ -152,10 +195,10 @@ radio**.
 > **Prends un câble de données USB simple : pas de câble à LED, pas de câble
 > de charge seule.** Un câble lumineux ajoute un petit circuit sur la ligne,
 > ou a des fils de données trop faibles : la carte est vue, mais la liaison
-> casse sans arrêt et la radio reste sur « connexion… ». Un câble de charge
-> seule n'a pas de fils de données : rien n'est vu. Le câble livré avec la
-> carte, ou n'importe quel câble de données ordinaire, court ou long, fait
-> l'affaire.
+> casse sans arrêt (le journal dit `USB transfer failed (status 1), N so
+> far`, et la radio reste sur « connexion… »). Un câble de charge seule n'a
+> pas de fils de données : rien n'est vu. Le câble livré avec la carte, ou
+> n'importe quel câble de données ordinaire, court ou long, fait l'affaire.
 
 **Quelles cartes ?**
 - **USB natif** : nRF52840 (Heltec Mesh Node T096 vérifiée, RAK4631, T-Echo,
@@ -515,6 +558,19 @@ nœuds à portée (appui long : en flood, par les répéteurs).
   un message, une conversation ou un contact).
 - Le clavier a les lettres (QWERTY, AZERTY ou QWERTZ), les chiffres, les
   symboles et les émojis. Maj deux fois verrouille les majuscules.
+- **Accents (à partir de la 0.9.54)** : garde le doigt appuyé sur une lettre
+  (a, c, e, i, l, n, o, s, u, z…) ; ses formes accentuées s'affichent
+  au-dessus (à â á ä ã å æ ā ă ą pour a). Touche celle que tu veux : elle
+  remplace la lettre ; touche à côté pour garder la lettre. Les majuscules
+  ont les leurs. Sans microSD.
+- **Émojis et alphabets (à partir de la 0.9.53)** : CORE5 affiche environ
+  1 400 émojis en couleur et les drapeaux des pays (🇫🇷, 🇵🇱…), tels qu'ils
+  arrivent du réseau ; le clavier en propose 363, rangés par pages. Les
+  lettres de toutes les langues d'Europe de l'Ouest et le polonais s'affichent
+  aussi (ß, å, ø, ą, ł, ż, ², ½…). Tout est dans le firmware : **pas besoin
+  de carte microSD**, ni d'Internet. Un émoji composé de plusieurs autres
+  (une famille, un métier) montre ses parties côte à côte, et 1️⃣ s'affiche
+  comme 1.
 
 L'**accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW), le
 **nuage de points** des nœuds entendus le plus récemment, à leur vrai cap
@@ -543,14 +599,52 @@ efface.
 - Chaque conversation garde ses **200 derniers messages** : 50 affichés,
   **MESSAGES PLUS ANCIENS** en haut en ajoute 50. Ils reviennent après un
   redémarrage.
-- **Appui long sur un message** : le renvoyer, le supprimer de cette Tab5,
-  ou voir son **chemin sur la carte**.
+- **Appui long sur un message** : ses **Infos**, le renvoyer, le supprimer
+  de cette Tab5, ou voir son **chemin sur la carte**.
 - **Appui long sur une conversation** : supprimer son historique, ou retirer
   le canal.
 - **10 conversations** au plus en tout. Le compteur à côté du champ dit
   combien de caractères il reste.
 
 ![Le clavier, avec les émojis](docs/images/fr/keyboard.webp)
+
+### Infos d'un message
+
+Un appui long sur n'importe quel message, puis **Infos** : qui l'a envoyé,
+quand il a été envoyé (selon l'horloge de l'expéditeur) et reçu, son état, la
+route (directe, ou en flood et par combien de répéteurs), le signal (SNR et
+RSSI) et combien de fois ta radio l'a entendu. Pour un message reçu,
+**Répéteurs traversés** donne chaque chemin entendu, de l'expéditeur jusqu'à
+toi, avec le nom des répéteurs connus.
+
+![Les infos d'un message reçu par deux chemins](docs/images/fr/message-info.webp)
+
+<p align="center"><img src="docs/images/fr/info.webp" alt="Appui long sur un message, puis Infos" width="760"></p>
+
+- **CHEMIN SUR LA CARTE** : ce chemin sur la carte, jusqu'à l'expéditeur
+  s'il annonce sa position.
+- **TRACE-ROUTE** : un trace-route vers l'expéditeur, pour voir la route
+  actuelle.
+- Ces détails viennent de la radio et restent en mémoire vive : un message
+  relu depuis l'historique après un redémarrage ne les a plus. Un message
+  arrivé par une **route directe** ne porte pas la liste des répéteurs :
+  TRACE-ROUTE montre alors la route vers l'expéditeur.
+
+### Réponses rapides
+
+Le bouton **⚡** à côté du champ propose jusqu'à **10 phrases toutes
+prêtes**. Un appui met la phrase dans le champ, après ce qui est déjà tapé :
+tu peux la compléter, puis **ENVOYER**. Une phrase trop longue pour la
+conversation n'est pas coupée : elle est refusée.
+
+![Les réponses rapides, à côté du champ](docs/images/fr/quick-replies.webp)
+
+Elles se règlent dans **Options › Clavier et langue › Réponses rapides** :
+touche une phrase pour la modifier, **↑** la monte, la corbeille la retire,
+**AJOUTER** en crée une, **EXEMPLES** remet les exemples. Elles sont gardées
+avec ou sans microSD, et comprises dans les sauvegardes.
+
+![Options › Clavier et langue › Réponses rapides](docs/images/fr/options-quick-replies.webp)
 
 ### Canaux
 
@@ -567,7 +661,17 @@ l'a relayé. Si aucun relais n'est entendu en 30 s, la bulle passe au rouge :
 sur la carte** : le trajet en ambre, de ta position à chaque répéteur qui a
 une position connue (numérotés, avec leur nom), la vue cadrée dessus. Un
 répéteur inconnu garde son identifiant (ex. « B7 ») ; la croix **✕** efface le
-trajet.
+trajet. Pour un message reçu, le trajet va jusqu'à l'expéditeur s'il annonce sa
+position.
+
+Le trajet part de ta position : GPS, position fixe ou point choisi sur la carte
+(appui long, POSITIONNER ICI). Sans elle, CORE5 prend la dernière position
+annoncée par ta radio. Sinon, la position approximative tirée de ton adresse
+Internet sert de départ, en **pointillés**, si elle est à moins de 150 km du
+premier point du trajet (tu entends ce relais, tu es donc à sa portée). Plus
+loin, elle est refusée : une connexion Starlink peut placer la Tab5 à Paris,
+et la carte dit à combien de kilomètres elle tombe. Si aucune n'est connue, le
+trajet commence au premier répéteur et la carte l'indique. Sans microSD.
 
 ### Messages directs et rooms
 
@@ -603,6 +707,7 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
 - Signal (RSSI, SNR), sauts, dernière annonce, position annoncée et distance.
 - **AJOUTER AUX FAVORIS** : un favori n'est jamais retiré par le nettoyage
   des contacts inactifs.
+- **RENOMMER** : donne-lui le nom que tu veux (voir ci-dessous).
 - **TRACE-ROUTE** : suit la route que la radio connaît vers ce nœud, aller et
   retour, avec le SNR à chaque saut.
 - **SUR LA CARTE** (quand la route passe par des répéteurs) : la route sur la
@@ -613,6 +718,62 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
 <p align="center"><img src="docs/images/fr/trace.webp" alt="Un trace-route : envoyé, puis la réponse saut par saut" width="760"></p>
 
 <p align="center"><img src="docs/images/fr/route.webp" alt="SUR LA CARTE : la route d'un contact dessinée sur la carte" width="760"></p>
+
+### Renommer un contact ou un répéteur
+
+**RENOMMER** dans la fiche d'un nœud. Le nom choisi passe avant celui que
+donne son administrateur, partout : Contacts, Messages, carte, Accueil,
+bandeaux et trace-route. Il reste en place même si l'administrateur change
+le sien. Le **nom annoncé** reste visible en petit (« annonce : … ») et la
+recherche trouve les deux. **NOM ANNONCÉ** revient au nom d'origine ; un champ
+vidé aussi.
+
+![RENOMMER, dans la fiche d'un répéteur](docs/images/fr/rename.webp)
+
+![Le nom choisi, et le nom annoncé en petit](docs/images/fr/contacts-renamed.webp)
+
+> [!NOTE]
+> Ce nom reste **sur cette Tab5** : rien n'est envoyé sur les ondes, et ta
+> radio garde le nom que le nœud annonce. MeshCore réécrit le nom d'un
+> contact à chacune de ses annonces, donc CORE5 le garde lui-même, rattaché à
+> la clé publique du nœud (`core5/config/names.txt`). Il survit aux
+> redémarrages et aux mises à jour, et il est compris dans les sauvegardes.
+
+Le nom **annoncé**, lui, se met à jour tout seul : un nœud que DISCOVER a
+trouvé sans nom (« Répéteur 86FE2E ») prend son nom à sa prochaine annonce,
+et un nœud renommé par son administrateur est renommé dans CORE5 aussi.
+
+### Tout ce que DISCOVER apprend des répéteurs
+
+Après chaque DISCOVER, CORE5 interroge un par un les nœuds qui ont répondu
+(la ligne sous les boutons dit « interrogation : 2/3 »). Pour chacun :
+
+| Étape | Ce qu'on obtient | Sur les ondes ? |
+| --- | --- | --- |
+| Fiche de ta radio | nom, **position annoncée**, route, favori | non |
+| Cache d'annonces de ta radio | date de sa dernière annonce, nombre de sauts | non |
+| Demande anonyme « propriétaire » | son nom, le texte de son propriétaire | oui, à portée directe |
+| Demande anonyme « horloge » | son heure (avance, retard), relais coupé | oui |
+| Connexion invité (mot de passe vide) | ouvre la suite | oui |
+| État | batterie, temps de service, bruit, paquets, temps d'antenne, dernier SNR | oui |
+| Firmware | sa version | oui |
+| Voisins | les nœuds qu'il entend le mieux, avec leur SNR | oui |
+
+Tout s'affiche dans sa fiche (touche-le dans Contacts), sous les boutons.
+Si un répéteur a un mot de passe invité, la fiche le dit et s'arrête là.
+Les envois sont espacés, un nœud déjà interrogé il y a moins de 2 minutes
+n'est pas redemandé, et rien n'est jamais modifié sur le répéteur.
+
+**La position ne vient que de l'annonce du répéteur lui-même** : si son
+administrateur n'a pas réglé de latitude et de longitude, aucun échange ne
+peut la donner. Mais CORE5 la reprend maintenant à **chaque** annonce (avant,
+seul le nom l'était), et la garde : un répéteur déjà vu reste à sa place
+sur la carte et dans le chemin d'un message, même avant sa prochaine annonce.
+
+Ces données vivent dans la **mémoire de la Tab5** (`core5/config/nodes.txt`),
+avec ou sans microSD, 64 répéteurs, rooms et capteurs au plus (les plus
+anciens sortent d'abord). Les positions des personnes ne sont pas gardées.
+L'effacement d'urgence les efface.
 
 ## Carte
 
@@ -628,8 +789,12 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
   losange = répéteur, carré = room, triangle = capteur. Creux : entendu mais
   pas dans tes contacts ; estompé : pas de nouvelles depuis un jour.
 - Ta position vient du **GPS**, d'une **position fixe** (Options › Position
-  et carte), ou d'une **zone approximative** tirée de ton adresse Internet.
-  Cette zone n'est jamais envoyée sur le maillage.
+  et carte), d'un **point choisi sur la carte** (POSITIONNER ICI), ou d'une
+  **zone approximative** tirée de ton adresse Internet. Cette zone n'est
+  jamais envoyée sur le maillage.
+- Pour enlever un point choisi, touche son marqueur : sa fiche
+  **POSITION POINTÉE** s'ouvre, **RETIRER** rend la main au GPS, à la
+  position fixe ou à la zone approximative. Marche sans microSD.
 - Les tuiles sont gardées dans un cache sur la microSD ; Options › Stockage
   et sauvegardes montre sa taille et le vide.
 
@@ -671,7 +836,7 @@ Dessous, une tuile par page :
 | Date et heure | heure automatique ou manuelle, fuseau (automatique d'après la position) |
 | Stockage et sauvegardes | contenu de la carte, nettoyages, sauvegardes, données de la microSD, réinitialisation |
 | Écran et verrouillage | thème, rétroéclairage, taille du texte, animations, écran de veille, veille, verrouillage, code PIN, effacement d'urgence |
-| Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue |
+| Clavier et langue | QWERTY, AZERTY ou QWERTZ, 12 ou 24 h, packs de langue, réponses rapides |
 | Diagnostic | courbe de batterie, mémoire, appareil, journaux, signaler un problème |
 | Mise à jour et à propos | version, RECHERCHER, vérification automatique, versions bêta |
 
@@ -731,7 +896,7 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 
 | Dossier ou fichier | Contenu |
 | --- | --- |
-| `core5/config/` | réglages (`prefs.txt`, `map.txt`), empreinte du code PIN, nœuds déjà annoncés |
+| `core5/config/` | réglages (`prefs.txt`, `map.txt`), empreinte du code PIN, nœuds déjà annoncés, noms donnés aux nœuds (`names.txt`), réponses rapides (`quick_replies.txt`) |
 | `core5/history/` | historique des messages, un fichier chiffré par conversation |
 | `core5/keys.bin`, `core5/wifi.bin` | clés API et mots de passe Wi-Fi, chiffrés |
 | `core5/lang/` | packs de langue |
@@ -751,6 +916,67 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
   journaux, même en partie.
 - CORE5 ne formate jamais la carte.
 
+### Avec ou sans microSD
+
+La Tab5 a sa propre mémoire de stockage (environ 3,9 Mo, dans la flash),
+utilisée automatiquement quand elle démarre sans carte. Les mises à jour par
+le Wi-Fi ne l'effacent jamais.
+
+| | Sans microSD | Avec microSD |
+| --- | --- | --- |
+| Réglages, code PIN, langue, packs de langue | ✅ mémoire de la Tab5 | ✅ |
+| Historique des messages (chiffré), nœuds déjà vus | ✅ mémoire de la Tab5 (3,9 Mo partagés) | ✅ |
+| Mots de passe Wi-Fi, clés API des cartes | ✅ mémoire de la Tab5 | ✅ |
+| Noms donnés aux nœuds, réponses rapides | ✅ mémoire de la Tab5 | ✅ |
+| Ce que DISCOVER apprend des répéteurs (positions, propriétaires…) | ✅ mémoire de la Tab5 | ✅ mémoire de la Tab5 aussi |
+| Courbe de batterie | ✅ mémoire de la Tab5 | ✅ |
+| Sauvegardes et restauration | ✅ mémoire de la Tab5, et une copie sur l'ordinateur par **ENVOYER PAR USB** (0.9.51) | ✅ copiable sur un ordinateur |
+| Mises à jour par le Wi-Fi | ✅ | ✅ |
+| Heure juste dès l'allumage (horloge de la Tab5, 0.9.51) | ✅ | ✅ |
+| Carte **en ligne** | ✅ petit cache d'environ 1,5 Mo dans la mémoire de la Tab5 (0.9.51) | ✅ gardées en cache (512 Mo par défaut) |
+| Infos d'un message | ✅ (mémoire vive, jamais gardées) | ✅ (pareil) |
+| **Zones de carte téléchargées**, cartes permanentes (`core5/maps`) | ❌ | ✅ |
+| **Journaux** (GÉNÉRER LES JOURNAUX, `core5_log.py --sd`) | ✅ mémoire de la Tab5, les 3 derniers gardés (0.9.51) | ✅ |
+
+En bref : **seules les zones de carte téléchargées et les cartes permanentes
+demandent une microSD.**
+
+### Sans carte microSD : tirer le meilleur de CORE5 (à partir de la 0.9.51)
+
+Une Tab5 sans microSD fait presque tout. Quatre réglages et habitudes pour en
+profiter au mieux :
+
+1. **L'heure juste dès l'allumage.** La Tab5 a sa propre horloge (RX8130CE),
+   qui continue de tourner Tab5 éteinte tant que la batterie est en place.
+   CORE5 la remet à l'heure à chaque heure sûre (GPS ou réseau) et la lit à
+   l'allumage : l'heure est juste avant même le Wi-Fi ou le GPS. Le journal
+   série dit `time from the Tab5 clock: …`. Une heure réglée à la main y est
+   gardée aussi, mais n'est jamais donnée à ta radio comme une heure sûre.
+   Batterie retirée trop longtemps, l'horloge perd l'heure : CORE5 attend
+   alors le GPS ou le réseau, comme avant.
+2. **Une petite carte hors ligne, toute seule.** Les tuiles de la carte en
+   ligne que tu regardes sont gardées dans la mémoire de la Tab5, jusqu'à
+   environ **1,5 Mo** (quelques dizaines de tuiles) : ton quartier et les
+   endroits où tu vas souvent restent affichés sans Internet. Les plus
+   anciennes partent d'elles-mêmes. Pour l'avoir : regarde une fois, avec le
+   Wi-Fi, les endroits que tu veux garder, aux zooms qui t'intéressent. Les
+   zones téléchargées d'avance et les cartes permanentes restent réservées à
+   la microSD : elles rempliraient la mémoire.
+3. **Les journaux dans la mémoire de la Tab5.** Options › Diagnostic ›
+   **Journaux** › **GÉNÉRER LES JOURNAUX** les écrit dans la mémoire de la
+   Tab5 ; les **3 derniers** sont gardés, les plus anciens partent seuls.
+   **ENVOYER PAR USB** les passe ensuite à l'ordinateur, Tab5 branchée :
+   ```fish
+   python3 core5_log.py --sd
+   ```
+4. **Une sauvegarde à l'abri sur l'ordinateur.** Options › Diagnostic ›
+   **Sauvegardes** › **EXPORTER** l'écrit dans la mémoire de la Tab5, puis
+   **ENVOYER PAR USB** en envoie une copie exacte à l'ordinateur, avec la même
+   commande `python3 core5_log.py --sd`. Garde ce fichier : pour le remettre
+   dans une Tab5, copie-le dans `core5/backup` d'une microSD, puis
+   **RESTAURER**. La restauration directe depuis l'ordinateur n'existe pas
+   encore.
+
 ### Effacement d'urgence
 
 Options › Écran et verrouillage › **MAINTENIR POUR TOUT EFFACER** (un appui
@@ -758,8 +984,9 @@ long), puis **EFFACER**. D'un coup, CORE5 :
 
 1. retire tous les contacts et répéteurs gardés par **ta radio** ;
 2. efface l'historique des messages, les positions entendues, les mots de
-   passe Wi-Fi, les clés de carte, les sauvegardes, les journaux et le cache
-   de carte, sur la microSD **et** dans la mémoire de la Tab5 ;
+   passe Wi-Fi, les clés de carte, les noms donnés aux nœuds, les réponses
+   rapides, les sauvegardes, les journaux et le cache de carte, sur la
+   microSD **et** dans la mémoire de la Tab5 ;
 3. redémarre.
 
 Les réglages, le code PIN, les packs de langue et les cartes permanentes

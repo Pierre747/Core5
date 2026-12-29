@@ -27,6 +27,10 @@
 #define MESHCORE_BATTERY_CAPACITY_MAH 2000U /* NP-F550 */
 #define MESHCORE_BATTERY_RESISTANCE_MOHM 120 /* pack and wiring, for the voltage correction */
 #define MESHCORE_BATTERY_MAX_STEP_MS 60000U /* a longer gap counts as this (no jump after a pause) */
+/* 0.9.45: "full" only after this long at FULL_MV with no current. At start
+ * the charger takes a few seconds to begin: 8.15 V and -1 mA read as full
+ * showed 100 % for a pack at 87 % (Tab5, 18/12), then held there. */
+#define MESHCORE_BATTERY_FULL_HOLD_MS 120000U
 
 typedef struct {
     bool has_reading;
@@ -40,6 +44,8 @@ typedef struct {
     uint32_t counted;      /* on charge: level in thousandths of a percent */
     uint32_t last_ms;      /* time of the last reading */
     bool has_time;
+    uint32_t full_since_ms; /* 0.9.45: start of a run of "full" readings */
+    bool full_timing;
 } meshcore_battery_t;
 
 void meshcore_battery_init(meshcore_battery_t *b);

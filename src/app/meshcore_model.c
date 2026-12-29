@@ -1,5 +1,6 @@
 #include "meshcore_model.h"
 #include "meshcore_attr.h"
+#include "meshcore_attr.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -214,8 +215,19 @@ void meshcore_model_clear(meshcore_model_t *m)
         void *user_data;
     } keep[MESHCORE_MODEL_MAX_LISTENERS];
     memcpy(keep, m->listeners, sizeof(keep));
+    /* 0.9.49: what was learned of the nodes stays (it is about them, not
+     * about this radio); only the emergency wipe clears it. */
+    static meshcore_node_details_t details[MESHCORE_MODEL_MAX_DETAILS] MESHCORE_PSRAM_BSS;
+    size_t detail_count = m->detail_count;
+    uint32_t generation = m->detail_generation, wall = m->wall_epoch, wall_ms = m->wall_epoch_ms;
+    memcpy(details, m->details, detail_count * sizeof(details[0]));
     meshcore_model_init(m);
     memcpy(m->listeners, keep, sizeof(m->listeners));
+    memcpy(m->details, details, detail_count * sizeof(details[0]));
+    m->detail_count = detail_count;
+    m->detail_generation = generation;
+    m->wall_epoch = wall;
+    m->wall_epoch_ms = wall_ms;
     m->revision = revision;
     notify(m);
 }
@@ -378,16 +390,202 @@ static size_t node_slot(meshcore_model_t *m, const uint8_t *key)
     return i;
 }
 
+static size_t detail_index(const meshcore_model_t *m, const uint8_t *key)
+{
+    for (size_t i = 0; i < m->detail_count; ++i)
+        if (memcmp(m->details[i].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return i;
+    return MESHCORE_MODEL_MAX_DETAILS;
+}
+
+/* 0.9.49: a node shown without a name or a position takes those it
+ * advertised before (kept in its details, also across restarts). */
+static void node_from_details(const meshcore_model_t *m, meshcore_node_t *n)
+{
+    size_t d = detail_index(m, n->key);
+    if (d == MESHCORE_MODEL_MAX_DETAILS)
+        return;
+    const meshcore_node_details_t *e = &m->details[d];
+    if (n->name[0] == '\0' && e->name[0] != '\0')
+        memcpy(n->name, e->name, sizeof(n->name));
+    if (!n->has_location && e->has_location) {
+        n->has_location = true;
+        n->latitude_e6 = e->latitude_e6;
+        n->longitude_e6 = e->longitude_e6;
+    }
+    if (n->type == MESHCORE_NODE_UNKNOWN)
+        n->type = e->type;
+}
+
+/* And what a repeater, room or sensor advertises is kept in its details
+ * (people's positions are not kept). */
+static void details_from_node(meshcore_model_t *m, const meshcore_node_t *n)
+{
+    if (n->type != MESHCORE_NODE_REPEATER && n->type != MESHCORE_NODE_ROOM && n->type != MESHCORE_NODE_SENSOR)
+        return;
+    if (!n->has_location && n->name[0] == '\0')
+        return;
+    meshcore_node_details_t *e = meshcore_model_details_edit(m, n->key, true);
+    if (e == NULL)
+        return;
+    bool changed = e->type != n->type;
+    e->type = n->type;
+    if (n->name[0] != '\0' && strcmp(e->name, n->name) != 0) {
+        memcpy(e->name, n->name, sizeof(e->name));
+        changed = true;
+    }
+    if (n->has_location && (!e->has_location || e->latitude_e6 != n->latitude_e6 || e->longitude_e6 != n->longitude_e6)) {
+        e->has_location = true;
+        e->latitude_e6 = n->latitude_e6;
+        e->longitude_e6 = n->longitude_e6;
+        changed = true;
+    }
+    if (changed) {
+        uint32_t now = meshcore_model_wall_epoch(m, n->last_heard_ms);
+        if (now != 0)
+            e->learned_epoch = now;
+        ++m->detail_generation;
+    }
+}
+
 bool meshcore_model_heard_node(meshcore_model_t *m, const meshcore_node_t *node)
 {
     if (!writable(m) || !node_valid(node))
         return false;
     size_t i = node_slot(m, node->key);
     m->nodes[i] = *node;
+    node_from_details(m, &m->nodes[i]);
+    details_from_node(m, &m->nodes[i]);
+    for (size_t d = 0; m->nodes[i].name[0] != '\0' && d < m->discovered_count; ++d) /* 0.9.49: the DISCOVER list too */
+        if (memcmp(m->discovered[d].key, node->key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            memcpy(m->discovered[d].name, m->nodes[i].name, sizeof(m->discovered[d].name));
     m->heard_order[i] = ++m->heard_counter;
     record(m, MESHCORE_EVENT_ADVERT, node->key, m->link, node->last_heard_ms);
     notify(m);
     return true;
+}
+
+bool meshcore_model_set_node_name(meshcore_model_t *m, const uint8_t *key, const char *name)
+{
+    if (!writable(m) || key == NULL || name == NULL || name[0] == '\0' || !meshcore_model_name_valid(name))
+        return false;
+    size_t i = node_index(m, key);
+    if (i == MESHCORE_MODEL_MAX_NODES)
+        return false;
+    if (strcmp(m->nodes[i].name, name) == 0)
+        return false; /* nothing new */
+    memcpy(m->nodes[i].name, name, strlen(name) + 1U);
+    for (size_t d = 0; d < m->discovered_count; ++d) /* the DISCOVER list names it too */
+        if (memcmp(m->discovered[d].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            memcpy(m->discovered[d].name, name, strlen(name) + 1U);
+    notify(m);
+    return true;
+}
+
+/* ---- Names given by the user (0.9.44) ----------------------------------------------------- */
+
+static size_t alias_index(const meshcore_model_t *m, const uint8_t *key)
+{
+    for (size_t i = 0; i < m->alias_count; ++i)
+        if (memcmp(m->aliases[i].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0)
+            return i;
+    return MESHCORE_MODEL_MAX_ALIASES;
+}
+
+bool meshcore_model_set_alias(meshcore_model_t *m, const uint8_t *key, const char *name)
+{
+    if (!writable(m) || key == NULL || !key_valid(key))
+        return false;
+    bool remove = name == NULL || name[0] == '\0';
+    if (!remove && !meshcore_model_name_valid(name))
+        return false;
+    for (const unsigned char *p = (const unsigned char *)name; !remove && *p != '\0'; ++p)
+        if (*p < 0x20U || *p == 0x7FU)
+            return false; /* one line of names.txt */
+    size_t i = alias_index(m, key);
+    if (remove) {
+        if (i == MESHCORE_MODEL_MAX_ALIASES)
+            return false;
+        memmove(&m->aliases[i], &m->aliases[i + 1], (m->alias_count - i - 1U) * sizeof(m->aliases[0]));
+        --m->alias_count;
+    } else if (i < MESHCORE_MODEL_MAX_ALIASES) {
+        if (strcmp(m->aliases[i].name, name) == 0)
+            return false;
+        memcpy(m->aliases[i].name, name, strlen(name) + 1U);
+    } else {
+        if (m->alias_count >= MESHCORE_MODEL_MAX_ALIASES)
+            return false;
+        meshcore_alias_t *a = &m->aliases[m->alias_count++];
+        memset(a, 0, sizeof(*a));
+        memcpy(a->key, key, MESHCORE_MODEL_KEY_PREFIX);
+        memcpy(a->name, name, strlen(name) + 1U);
+    }
+    ++m->alias_generation;
+    notify(m);
+    return true;
+}
+
+const char *meshcore_model_alias(const meshcore_model_t *m, const uint8_t *key)
+{
+    if (m == NULL || key == NULL)
+        return NULL;
+    size_t i = alias_index(m, key);
+    return i < MESHCORE_MODEL_MAX_ALIASES ? m->aliases[i].name : NULL;
+}
+
+size_t meshcore_model_alias_count(const meshcore_model_t *m) { return m ? m->alias_count : 0; }
+
+const meshcore_alias_t *meshcore_model_alias_at(const meshcore_model_t *m, size_t index)
+{
+    return m != NULL && index < m->alias_count ? &m->aliases[index] : NULL;
+}
+
+uint32_t meshcore_model_alias_generation(const meshcore_model_t *m) { return m ? m->alias_generation : 0; }
+
+void meshcore_model_clear_aliases(meshcore_model_t *m)
+{
+    if (!writable(m) || m->alias_count == 0)
+        return;
+    memset(m->aliases, 0, sizeof(m->aliases));
+    m->alias_count = 0;
+    ++m->alias_generation;
+    notify(m);
+}
+
+const char *meshcore_model_node_name(const meshcore_model_t *m, const meshcore_node_t *node)
+{
+    if (node == NULL)
+        return "";
+    const char *alias = meshcore_model_alias(m, node->key);
+    return alias != NULL ? alias : node->name;
+}
+
+const char *meshcore_model_conversation_name(const meshcore_model_t *m, const meshcore_conversation_t *c)
+{
+    if (c == NULL)
+        return "";
+    if (m == NULL || c->type == MESHCORE_CONVERSATION_CHANNEL)
+        return c->name;
+    const char *alias = meshcore_model_alias(m, c->key);
+    if (alias != NULL)
+        return alias;
+    size_t i = node_index(m, c->key); /* the name as advertised now (renamed by its owner) */
+    return i < MESHCORE_MODEL_MAX_NODES && m->nodes[i].name[0] != '\0' ? m->nodes[i].name : c->name;
+}
+
+const char *meshcore_model_sender_name(const meshcore_model_t *m, const char *sender)
+{
+    if (sender == NULL)
+        return "";
+    if (m == NULL || m->alias_count == 0 || sender[0] == '\0')
+        return sender;
+    for (size_t i = 0; i < m->node_count; ++i)
+        if (strcmp(m->nodes[i].name, sender) == 0) {
+            const char *alias = meshcore_model_alias(m, m->nodes[i].key);
+            if (alias != NULL)
+                return alias;
+        }
+    return sender;
 }
 
 static bool busy(meshcore_action_state_t state);
@@ -766,6 +964,9 @@ bool meshcore_model_discovery_reply(meshcore_model_t *m, const uint8_t key[MESHC
             memcpy(n->name, name, strlen(name) + 1U);
         n->type = type;
         n->pending = !meshcore_model_autoadd_allows(m, type, 0);
+        node_from_details(m, n); /* 0.9.49: as it advertised before */
+        if (d->name[0] == '\0' && n->name[0] != '\0')
+            memcpy(d->name, n->name, sizeof(d->name));
     }
     m->nodes[i].last_heard_ms = now_ms;
     m->nodes[i].snr_tenth_db = (int16_t)snr_tenth_db;
@@ -1039,6 +1240,13 @@ void meshcore_model_date_messages(meshcore_model_t *m, uint32_t now_ms, uint32_t
 bool meshcore_model_receive_message(meshcore_model_t *m, size_t conversation, const char *sender, const char *text,
                                     int hops, uint32_t now_ms)
 {
+    return meshcore_model_receive_message_with(m, conversation, sender, text, hops, NULL, now_ms, NULL);
+}
+
+bool meshcore_model_receive_message_with(meshcore_model_t *m, size_t conversation, const char *sender,
+                                         const char *text, int hops, const meshcore_reception_t *reception,
+                                         uint32_t now_ms, uint32_t *id)
+{
     if (!writable(m) || conversation >= m->conversation_count || !meshcore_model_text_valid(text) || hops > 255)
         return false;
     meshcore_conversation_t *c = &m->conversations[conversation];
@@ -1054,6 +1262,14 @@ bool meshcore_model_receive_message(meshcore_model_t *m, size_t conversation, co
     if (!direct)
         memcpy(msg->sender, sender, strlen(sender) + 1U);
     memcpy(msg->text, text, strlen(text) + 1U);
+    if (reception != NULL) {
+        msg->has_snr = reception->has_snr;
+        msg->snr_quarter_db = reception->snr_quarter_db;
+        msg->direct_route = reception->direct_route;
+        msg->sent_epoch = reception->sent_epoch;
+    }
+    if (id != NULL)
+        *id = msg->id;
     if (c->unread < UINT16_MAX)
         ++c->unread;
     record(m, MESHCORE_EVENT_MESSAGE_RECEIVED, direct ? c->key : NULL, m->link, now_ms);
@@ -1268,6 +1484,40 @@ bool meshcore_model_relay_heard(meshcore_model_t *m, uint32_t id, const uint8_t 
     if (msg->relays < 255)
         ++msg->relays;
     msg->unrelayed = false;
+    uint8_t kept = (uint8_t)(hash_count * hash_size <= MESHCORE_MODEL_RELAY_PATH_BYTES
+                                 ? hash_count
+                                 : MESHCORE_MODEL_RELAY_PATH_BYTES / hash_size);
+    bool known = false;
+    for (unsigned int i = 0; i < msg->relay_paths && !known; ++i)
+        known = msg->paths[i].hash_size == hash_size && msg->paths[i].hash_count == kept &&
+                memcmp(msg->paths[i].hashes, path, (size_t)kept * hash_size) == 0;
+    if (!known && msg->relay_paths < MESHCORE_MODEL_RELAY_PATHS && kept > 0) {
+        meshcore_relay_path_t *p = &msg->paths[msg->relay_paths++];
+        p->hash_size = hash_size;
+        p->hash_count = kept;
+        memcpy(p->hashes, path, (size_t)kept * hash_size);
+        p->snr_quarter_db = snr_quarter_db;
+    }
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_message_copy(meshcore_model_t *m, uint32_t id, uint32_t packet_hash, const uint8_t *path,
+                                  uint8_t hash_size, uint8_t hash_count, int8_t snr_quarter_db, int8_t rssi)
+{
+    size_t index = 0;
+    meshcore_message_t *msg = writable(m) ? find(m, id, &index) : NULL;
+    if (msg == NULL || msg->status != MESHCORE_MESSAGE_RECEIVED || hash_size < 1 || hash_size > 3 ||
+        (hash_count > 0 && path == NULL))
+        return false;
+    if (msg->relays < 255)
+        ++msg->relays;
+    if (msg->packet_hash == 0)
+        msg->packet_hash = packet_hash;
+    if (!msg->has_rssi) {
+        msg->has_rssi = true;
+        msg->rssi = rssi;
+    }
     uint8_t kept = (uint8_t)(hash_count * hash_size <= MESHCORE_MODEL_RELAY_PATH_BYTES
                                  ? hash_count
                                  : MESHCORE_MODEL_RELAY_PATH_BYTES / hash_size);
@@ -2181,4 +2431,113 @@ meshcore_freshness_t meshcore_model_freshness(const meshcore_node_t *node, uint3
     if (age < MESHCORE_MODEL_RECENT_MS)
         return MESHCORE_FRESHNESS_RECENT;
     return age < MESHCORE_MODEL_STALE_MS ? MESHCORE_FRESHNESS_IDLE : MESHCORE_FRESHNESS_STALE;
+}
+
+/* ---- 0.9.49: details of repeaters, rooms and sensors ------------------------------------ */
+
+size_t meshcore_model_detail_count(const meshcore_model_t *m) { return m != NULL ? m->detail_count : 0; }
+
+const meshcore_node_details_t *meshcore_model_detail_at(const meshcore_model_t *m, size_t index)
+{
+    return m != NULL && index < m->detail_count ? &m->details[index] : NULL;
+}
+
+const meshcore_node_details_t *meshcore_model_details(const meshcore_model_t *m, const uint8_t *key)
+{
+    if (m == NULL || key == NULL)
+        return NULL;
+    size_t i = detail_index(m, key);
+    return i < m->detail_count ? &m->details[i] : NULL;
+}
+
+meshcore_node_details_t *meshcore_model_details_edit(meshcore_model_t *m, const uint8_t *key, bool create)
+{
+    if (!writable(m) || key == NULL || !key_valid(key))
+        return NULL;
+    size_t i = detail_index(m, key);
+    if (i < m->detail_count)
+        return &m->details[i];
+    if (!create)
+        return NULL;
+    if (m->detail_count < MESHCORE_MODEL_MAX_DETAILS) {
+        i = m->detail_count++;
+    } else { /* the one learned longest ago leaves */
+        i = 0;
+        for (size_t k = 1; k < m->detail_count; ++k)
+            if (m->details[k].learned_epoch < m->details[i].learned_epoch)
+                i = k;
+    }
+    meshcore_node_details_t *e = &m->details[i];
+    memset(e, 0, sizeof(*e));
+    memcpy(e->key, key, MESHCORE_MODEL_KEY_PREFIX);
+    e->learned_epoch = meshcore_model_wall_epoch(m, m->now_ms);
+    return e;
+}
+
+void meshcore_model_details_changed(meshcore_model_t *m, const uint8_t *key)
+{
+    if (!writable(m))
+        return;
+    ++m->detail_generation;
+    if (key != NULL) {
+        size_t n = node_index(m, key);
+        if (n < m->node_count)
+            node_from_details(m, &m->nodes[n]);
+        size_t d = detail_index(m, key);
+        for (size_t k = 0; d < m->detail_count && k < m->discovered_count; ++k)
+            if (memcmp(m->discovered[k].key, key, MESHCORE_MODEL_KEY_PREFIX) == 0 && m->discovered[k].name[0] == '\0')
+                memcpy(m->discovered[k].name, m->details[d].name, sizeof(m->discovered[k].name));
+    }
+    notify(m);
+}
+
+uint32_t meshcore_model_detail_generation(const meshcore_model_t *m) { return m != NULL ? m->detail_generation : 0; }
+
+void meshcore_model_clear_details(meshcore_model_t *m)
+{
+    if (!writable(m))
+        return;
+    memset(m->details, 0, sizeof(m->details));
+    m->detail_count = 0;
+    ++m->detail_generation;
+    notify(m);
+}
+
+void meshcore_model_set_wall_clock(meshcore_model_t *m, uint32_t epoch, uint32_t now_ms)
+{
+    if (m == NULL || epoch < 1600000000U)
+        return;
+    m->wall_epoch = epoch;
+    m->wall_epoch_ms = now_ms;
+}
+
+uint32_t meshcore_model_wall_epoch(const meshcore_model_t *m, uint32_t now_ms)
+{
+    if (m == NULL || m->wall_epoch == 0)
+        return 0;
+    return m->wall_epoch + (uint32_t)((now_ms - m->wall_epoch_ms) / 1000U);
+}
+
+void meshcore_model_set_inquiry(meshcore_model_t *m, size_t done, size_t total)
+{
+    if (!writable(m))
+        return;
+    bool on = total != 0;
+    if (on == m->inquiring && done == m->inquiry_done && total == m->inquiry_total)
+        return;
+    m->inquiring = on;
+    m->inquiry_done = on ? done : 0;
+    m->inquiry_total = total;
+    notify(m);
+}
+
+bool meshcore_model_inquiry(const meshcore_model_t *m, size_t *done, size_t *total)
+{
+    if (m == NULL || !m->inquiring)
+        return false;
+    if (done != NULL)
+        *done = m->inquiry_done;
+    if (total != NULL)
+        *total = m->inquiry_total;
+    return true;
 }

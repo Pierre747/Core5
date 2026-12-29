@@ -60,6 +60,7 @@ typedef struct {
     bool cache_strict;      /* without a trusted clock, cached tiles are not shown */
     bool keyless;           /* no API key needed (OpenStreetMap, 0.9.4) */
     bool darken;            /* light tiles turned dark when decoded (meshcore_tiles_darken) */
+    bool small_cache;       /* 0.9.53: the cache is in the Tab5's memory (MESHCORE_CACHE_RESERVE_SMALL_BYTES) */
     /* Found on the card. */
     bool local;             /* the permanent folder holds tiles */
     bool usable;            /* false: layer.json refused, see problem */
@@ -75,6 +76,12 @@ typedef struct {
  * (sorted by id). card_root NULL or missing card: built-ins only, with
  * empty folders. Returns the count. */
 size_t meshcore_basemap_scan(const char *card_root, meshcore_basemap_list_t *list);
+/* 0.9.51, a Tab5 without a microSD: the built-in maps only, each with a
+ * small cache in the Tab5's own memory (<internal_root>/core5/cache), and
+ * no permanent map nor area download there (they would fill the memory). */
+size_t meshcore_basemap_scan_internal(const char *internal_root, meshcore_basemap_list_t *list);
+/* The size of that cache, whatever Options › Map says for a card. */
+#define MESHCORE_BASEMAP_INTERNAL_CACHE_BYTES (1536ULL * 1024ULL)
 const meshcore_basemap_t *meshcore_basemap_find(const meshcore_basemap_list_t *list, const char *id);
 /* The basemap shown when none was chosen: the first one with tiles on the
  * card (permanent maps first), else Geoapify Dark Matter. (The map picks

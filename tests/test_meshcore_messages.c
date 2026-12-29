@@ -4,6 +4,11 @@
 #include "ui_test_helpers.h"
 #include "ui/meshcore_channel_sheet.h"
 #include "ui/meshcore_messages.h"
+#include "ui/meshcore_message_info.h"
+#include "ui/meshcore_quick_replies_view.h"
+#include "ui/meshcore_text_prompt.h"
+#include "ui/meshcore_overlay.h"
+#include "app/meshcore_quick_replies.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_scanner.h"
 #include "app/meshcore_channel.h"
@@ -78,6 +83,20 @@ static lv_obj_t *find_bubble(lv_obj_t *root, uint32_t id)
         return root;
     for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
         lv_obj_t *found = find_bubble(lv_obj_get_child(root, (int32_t)i), id);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+/* 0.9.44: any bubble (a received one holds its sender's name too). */
+static lv_obj_t *find_any_bubble(lv_obj_t *root, uint32_t id)
+{
+    if (lv_obj_is_clickable(root) && (uint32_t)(uintptr_t)lv_obj_get_user_data(root) == id &&
+        lv_obj_get_child_count(root) >= 1 && lv_obj_check_type(lv_obj_get_child(root, 0), &lv_label_class))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_any_bubble(lv_obj_get_child(root, (int32_t)i), id);
         if (found)
             return found;
     }
@@ -845,11 +864,224 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(strcmp(shown->hops[0].name, "Relais-Meilhan") == 0 && strcmp(shown->hops[1].name, "55") == 0);
     CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
     run(400);
-    lv_obj_t *map_tab = lv_obj_get_child(lv_tabview_get_content(nav), MESHCORE_TAB_MAP);
-    CHECK(find_text(map_tab, "Chemin : 2 répéteur(s), 1 sur la carte") != NULL);
+    /* 0.9.46: no position for the Tab5 here (no GPS, no fixed one): the
+     * line says why nothing starts from here; the radio's last advertised
+     * position then starts the path. */
+    meshcore_map_snapshot_t ms;
+    lv_obj_t *map_page = meshcore_navigation_get_map(nav);
+    CHECK(meshcore_map_snapshot(map_page, &ms));
+    CHECK(strncmp(ms.path_text, "Chemin : 2 répéteur(s), 1 sur la carte\nTa position est inconnue", 63) == 0);
+    meshcore_advert_location_t radio_at = {.share = true, .latitude_e6 = 44498000, .longitude_e6 = 166000};
+    CHECK(meshcore_model_set_advert_location(&model, &radio_at));
+    run(400);
+    CHECK(meshcore_map_snapshot(map_page, &ms) && strcmp(ms.path_text, "Chemin : 2 répéteur(s), 1 sur la carte") == 0);
     meshcore_map_clear_path();
     CHECK(meshcore_map_path() == NULL);
     meshcore_messages_close(messages);
+
+    /* 0.9.44: a received message's Info: its sender, route, signal and the
+     * repeater it came through; its path on the map ends at the sender;
+     * TRACE-ROUTE to the sender answers in the sheet. */
+    meshcore_node_t bob;
+    memset(&bob, 0, sizeof(bob));
+    bob.key[0] = 0xB0;
+    bob.key[1] = 0x0B;
+    snprintf(bob.name, sizeof(bob.name), "%s", "Bob-Tab");
+    bob.type = MESHCORE_NODE_CHAT;
+    bob.has_location = true;
+    bob.latitude_e6 = 44600000;
+    bob.longitude_e6 = 150000;
+    CHECK(meshcore_model_heard_node(&model, &bob));
+    meshcore_reception_t rx = {.has_snr = true, .snr_quarter_db = -14, .sent_epoch = 0};
+    uint32_t got = 0;
+    CHECK(meshcore_model_receive_message_with(&model, pub, "Bob-Tab", "Je passe par le relais", 1, &rx,
+                                              meshcore_sim_clock(&sim), &got));
+    CHECK(meshcore_model_message_copy(&model, got, 1234, (const uint8_t *)"\xD7", 1, 1, -14, -91));
+    meshcore_message_info_t info;
+    CHECK(meshcore_message_info_describe(&model, got, &info) && info.received && info.ways == 1);
+    CHECK(strcmp(info.from, "Bob-Tab") == 0 && strstr(info.way[0], "Relais-Meilhan") != NULL);
+    CHECK(strstr(info.signal, "-91 dBm") != NULL && info.can_map && info.can_trace && info.trace_key[0] == 0xB0);
+    CHECK(info.route[0] != '\0' && info.heard[0] != '\0' && info.note[0] == '\0');
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES)); /* the map tab was on screen */
+    run(300);
+    CHECK(meshcore_messages_open(messages, pub));
+    run(400);
+    lv_obj_update_layout(nav);
+    lv_obj_t *theirs = find_any_bubble(lv_display_get_screen_active(display), got);
+    CHECK(theirs != NULL);
+    lv_obj_send_event(theirs, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_info != NULL && snap.menu_path != NULL);
+    CHECK(reaches(snap.menu_info) && reaches(snap.menu_path) && reaches(snap.menu_delete)); /* by a finger */
+    lv_obj_send_event(snap.menu_info, LV_EVENT_CLICKED, NULL);
+    meshcore_message_info_snapshot_t is;
+    CHECK(meshcore_message_info_snapshot(meshcore_message_info_current(), &is) && is.shown && is.id == got);
+    CHECK(is.map != NULL && is.trace != NULL && is.trace_text[0] == '\0');
+    run(450); /* refreshed by itself */
+    lv_obj_update_layout(nav);
+    check_tree(meshcore_message_info_current()); /* the sheet inside the screen, nothing empty shown */
+    CHECK(reaches(is.map) && reaches(is.trace) && reaches(is.close));
+    lv_obj_send_event(is.map, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_message_info_current() == NULL);
+    shown = meshcore_map_path();
+    CHECK(shown != NULL && shown->count == 1 && strcmp(shown->hops[0].name, "Relais-Meilhan") == 0);
+    CHECK(shown->has_end && strcmp(shown->end_name, "Bob-Tab") == 0);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
+    meshcore_map_clear_path();
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    run(300);
+    /* 0.9.46: the menu's « Chemin sur la carte » of a received message is
+     * the Info's path: from here back to its sender, the sender at the end
+     * (before: the packet's order, no sender). */
+    CHECK(meshcore_messages_open(messages, pub));
+    run(300);
+    theirs = find_any_bubble(lv_display_get_screen_active(display), got);
+    CHECK(theirs != NULL);
+    lv_obj_send_event(theirs, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu_path != NULL && reaches(snap.menu_path));
+    lv_obj_send_event(snap.menu_path, LV_EVENT_CLICKED, NULL);
+    run(50);
+    shown = meshcore_map_path();
+    CHECK(shown != NULL && shown->count == 1 && strcmp(shown->hops[0].name, "Relais-Meilhan") == 0);
+    CHECK(shown->has_end && strcmp(shown->end_name, "Bob-Tab") == 0);
+    meshcore_map_clear_path();
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    run(300);
+    CHECK(meshcore_message_info_open(lv_display_get_screen_active(display), &model, got) != NULL);
+    CHECK(meshcore_message_info_snapshot(meshcore_message_info_current(), &is));
+    lv_obj_send_event(is.trace, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_message_info_snapshot(meshcore_message_info_current(), &is) && is.trace_text[0] != '\0');
+    CHECK(meshcore_model_trace_state(&model) != MESHCORE_ACTION_IDLE);
+    run(MESHCORE_SIM_TRACE_MS + 900U);
+    CHECK(meshcore_message_info_snapshot(meshcore_message_info_current(), &is) && is.trace_text[0] != '\0');
+    lv_obj_send_event(is.close, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_message_info_current() == NULL);
+    /* The message deleted while its Info is open: the sheet closes. */
+    CHECK(meshcore_message_info_open(lv_display_get_screen_active(display), &model, got) != NULL);
+    CHECK(meshcore_model_delete_message(&model, got));
+    run(450);
+    CHECK(meshcore_message_info_current() == NULL);
+
+    /* 0.9.44: quick replies, beside the field: the examples, into the field
+     * after what is typed, within the conversation's limit. */
+    meshcore_quick_replies_set_storage(NULL);
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    run(300);
+    CHECK(meshcore_messages_open(messages, pub));
+    run(300);
+    meshcore_messages_snapshot_t qs;
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.open && qs.quick != NULL && !qs.replies_open);
+    check_inside(qs.quick, stage);
+    CHECK(reaches(qs.quick));
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open && qs.reply_items[5] != NULL && qs.reply_items[6] == NULL);
+    lv_obj_update_layout(nav);
+    check_inside(lv_obj_get_parent(qs.reply_items[0]), stage); /* the list, inside the screen */
+    check_tree(lv_obj_get_parent(qs.reply_items[0]));
+    CHECK(reaches(qs.reply_items[0]) && reaches(qs.reply_items[5]));
+    lv_obj_send_event(qs.reply_items[0], LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && !qs.replies_open);
+    lv_obj_t *field = NULL;
+    {
+        /* The field: the composer's text area. */
+        lv_obj_t *bar = lv_obj_get_parent(qs.quick);
+        for (uint32_t k = 0; k < lv_obj_get_child_count(bar) && field == NULL; ++k)
+            if (lv_obj_check_type(lv_obj_get_child(bar, (int32_t)k), &lv_textarea_class))
+                field = lv_obj_get_child(bar, (int32_t)k);
+    }
+    CHECK(field != NULL && strcmp(lv_textarea_get_text(field), "Bonjour tout le monde") == 0);
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
+    lv_obj_send_event(qs.reply_items[2], LV_EVENT_CLICKED, NULL);
+    CHECK(strcmp(lv_textarea_get_text(field), "Bonjour tout le monde J'arrive") == 0);
+    /* Past the limit: refused whole. */
+    char full[200];
+    memset(full, 'a', sizeof(full));
+    full[qs.text_limit - 3] = '\0';
+    lv_textarea_set_text(field, full);
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
+    lv_obj_send_event(qs.reply_items[0], LV_EVENT_CLICKED, NULL);
+    CHECK(strcmp(lv_textarea_get_text(field), full) == 0);
+    lv_textarea_set_text(field, "");
+    /* The scrim closes the list. */
+    lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
+    CHECK(meshcore_overlay_escape());
+    CHECK(meshcore_messages_snapshot(messages, &qs) && !qs.replies_open);
+    /* 18/12 on the Tab5: after the quick replies' list, a message's menu
+     * showed but took no touch (the scrim stayed over it). By a finger's
+     * hit-test, not by sending the event. */
+    {
+        const meshcore_conversation_t *pc = meshcore_model_conversation(&model, pub);
+        CHECK(pc != NULL && pc->count > 0);
+        const meshcore_message_t *last = pc != NULL ? meshcore_model_message(&model, pub, pc->count - 1) : NULL;
+        lv_obj_t *bubble = last != NULL ? find_any_bubble(stage, last->id) : NULL;
+        CHECK(bubble != NULL);
+        lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
+        run(50);
+        CHECK(meshcore_messages_snapshot(messages, &qs) && qs.menu_info != NULL && qs.menu_delete != NULL);
+        CHECK(reaches(qs.menu_info) && reaches(qs.menu_delete));
+        CHECK(meshcore_overlay_escape());
+        lv_obj_send_event(qs.quick, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open && reaches(qs.reply_items[0]));
+        CHECK(meshcore_overlay_escape());
+    }
+    meshcore_messages_close(messages);
+
+    /* 0.9.44: Options > Keyboard and language > Quick replies. */
+    {
+        lv_obj_t *column = lv_obj_create(stage);
+        lv_obj_set_size(column, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(column, LV_FLEX_FLOW_COLUMN);
+        lv_obj_t *view = meshcore_quick_replies_view_create(column, stage, width < 640);
+        meshcore_quick_replies_view_snapshot_t vs;
+        CHECK(view != NULL && meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 6);
+        CHECK(lv_obj_has_state(vs.up[0], LV_STATE_DISABLED) && lv_obj_has_state(vs.examples, LV_STATE_DISABLED));
+        lv_obj_update_layout(column);
+        check_tree(view);
+        /* Changed: in a prompt. */
+        lv_obj_send_event(vs.text[1], LV_EVENT_CLICKED, NULL);
+        meshcore_text_prompt_snapshot_t tp;
+        CHECK(meshcore_text_prompt_snapshot(&tp) && strcmp(lv_textarea_get_text(tp.field), "Bien reçu") == 0);
+        lv_textarea_set_text(tp.field, "Bien reçu, merci 👍");
+        lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(meshcore_quick_replies_custom() && strcmp(meshcore_quick_replies_at(1), "Bien reçu, merci 👍") == 0);
+        CHECK(meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 6 && !lv_obj_has_state(vs.examples, LV_STATE_DISABLED));
+        /* Up, removed. */
+        lv_obj_send_event(vs.up[1], LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(strcmp(meshcore_quick_replies_at(0), "Bien reçu, merci 👍") == 0);
+        CHECK(meshcore_quick_replies_view_snapshot(view, &vs));
+        lv_obj_send_event(vs.remove[5], LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 5);
+        /* Added up to ten: ADD off. */
+        while (meshcore_quick_replies_count() < MESHCORE_QUICK_REPLIES_MAX) {
+            lv_obj_send_event(vs.add, LV_EVENT_CLICKED, NULL);
+            CHECK(meshcore_text_prompt_snapshot(&tp) && lv_textarea_get_text(tp.field)[0] == '\0');
+            CHECK(lv_obj_has_state(tp.save, LV_STATE_DISABLED)); /* nothing typed */
+            lv_textarea_set_text(tp.field, "Encore");
+            lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+            run(50);
+            CHECK(meshcore_quick_replies_view_snapshot(view, &vs));
+        }
+        CHECK(vs.rows == MESHCORE_QUICK_REPLIES_MAX && lv_obj_has_state(vs.add, LV_STATE_DISABLED));
+        lv_obj_update_layout(column);
+        check_tree(view);
+        /* Examples back: CONFIRM first. */
+        lv_obj_send_event(vs.examples, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_quick_replies_custom());
+        lv_obj_send_event(vs.examples, LV_EVENT_CLICKED, NULL);
+        run(50);
+        CHECK(!meshcore_quick_replies_custom() && meshcore_quick_replies_view_snapshot(view, &vs) && vs.rows == 6);
+        /* Deleted with a prompt open: nothing left behind. */
+        lv_obj_send_event(vs.text[0], LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_text_prompt_current() != NULL);
+        lv_obj_delete(column);
+        run(50);
+        CHECK(meshcore_text_prompt_current() == NULL);
+    }
 
     CHECK(meshcore_navigation_bind_model(nav, NULL));
     lv_obj_delete(nav);

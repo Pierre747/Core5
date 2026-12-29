@@ -56,7 +56,7 @@ static void send_base64(FILE *f, FILE *out)
 }
 
 /* The size sent, -1 when the file was not sent. */
-static long send_file(const char *path, const char *name, FILE *out)
+static long send_file(const char *path, const char *name, bool exact, FILE *out)
 {
     FILE *f = fopen(path, "rb");
     if (f == NULL)
@@ -65,7 +65,7 @@ static long send_file(const char *path, const char *name, FILE *out)
     if (fseek(f, 0, SEEK_END) == 0)
         size = ftell(f);
     rewind(f);
-    bool text = is_text(name);
+    bool text = !exact && is_text(name);
     if (size < 0 || (!text && size > MESHCORE_LOG_EXPORT_MAX_BINARY)) {
         fclose(f);
         return -1;
@@ -90,14 +90,21 @@ static long send_file(const char *path, const char *name, FILE *out)
     return size;
 }
 
-static int export_logs(const char *root, FILE *out, meshcore_log_export_sent_t *sent)
+static bool folder_ok(const char *folder)
+{
+    return folder != NULL &&
+           (strcmp(folder, MESHCORE_LOG_EXPORT_LOGS) == 0 || strcmp(folder, MESHCORE_LOG_EXPORT_BACKUP) == 0);
+}
+
+static int export_folder(const char *root, const char *folder, FILE *out, meshcore_log_export_sent_t *sent)
 {
     if (sent != NULL)
         sent->count = 0;
-    if (root == NULL || root[0] == '\0' || out == NULL)
+    if (root == NULL || root[0] == '\0' || out == NULL || !folder_ok(folder))
         return -1;
+    bool exact = strcmp(folder, MESHCORE_LOG_EXPORT_BACKUP) == 0;
     char dir[MESHCORE_STORAGE_PATH_SIZE], path[MESHCORE_STORAGE_PATH_SIZE + 72];
-    if (snprintf(dir, sizeof(dir), "%s/core5/logs", root) >= (int)sizeof(dir))
+    if (snprintf(dir, sizeof(dir), "%s/core5/%s", root, folder) >= (int)sizeof(dir))
         return -1;
     DIR *d = opendir(dir);
     if (d == NULL)
@@ -118,7 +125,7 @@ static int export_logs(const char *root, FILE *out, meshcore_log_export_sent_t *
     for (size_t i = 0; i < count; ++i) {
         if (snprintf(path, sizeof(path), "%s/%s", dir, names[i]) >= (int)sizeof(path))
             continue; /* cannot happen: names are short, checked by name_ok() */
-        long size = send_file(path, names[i], out);
+        long size = send_file(path, names[i], exact, out);
         if (size < 0)
             continue;
         if (sent != NULL) {
@@ -132,7 +139,15 @@ static int export_logs(const char *root, FILE *out, meshcore_log_export_sent_t *
     return (int)done;
 }
 
-int meshcore_log_export_run(const char *root, FILE *out) { return export_logs(root, out, NULL); }
+int meshcore_log_export_run(const char *root, FILE *out)
+{
+    return export_folder(root, MESHCORE_LOG_EXPORT_LOGS, out, NULL);
+}
+
+int meshcore_log_export_run_folder(const char *root, const char *folder, FILE *out)
+{
+    return export_folder(root, folder, out, NULL);
+}
 
 int meshcore_log_export_erase(const char *root, const meshcore_log_export_sent_t *sent)
 {
@@ -173,7 +188,7 @@ bool meshcore_log_export_init(meshcore_log_export_t *job)
 static void *run(void *arg)
 {
     meshcore_log_export_t *job = arg;
-    int n = export_logs(job->root, job->out, &job->sent);
+    int n = export_folder(job->root, job->folder, job->out, &job->sent);
     pthread_mutex_lock(&job->lock);
     job->files = n;
     job->state = MESHCORE_LOG_EXPORT_DONE;
@@ -184,7 +199,18 @@ static void *run(void *arg)
 
 bool meshcore_log_export_start(meshcore_log_export_t *job, const char *root, FILE *out)
 {
-    if (job == NULL || !job->ready || root == NULL || root[0] == '\0' || out == NULL || strlen(root) >= sizeof(job->root))
+    return meshcore_log_export_start_folder(job, root, MESHCORE_LOG_EXPORT_LOGS, out);
+}
+
+const char *meshcore_log_export_folder(const meshcore_log_export_t *job)
+{
+    return job != NULL ? job->folder : "";
+}
+
+bool meshcore_log_export_start_folder(meshcore_log_export_t *job, const char *root, const char *folder, FILE *out)
+{
+    if (job == NULL || !job->ready || root == NULL || root[0] == '\0' || out == NULL || strlen(root) >= sizeof(job->root) ||
+        !folder_ok(folder))
         return false;
     pthread_mutex_lock(&job->lock);
     bool busy = job->running;
@@ -195,6 +221,7 @@ bool meshcore_log_export_start(meshcore_log_export_t *job, const char *root, FIL
         pthread_join(job->thread, NULL);
     job->started = false;
     snprintf(job->root, sizeof(job->root), "%s", root);
+    snprintf(job->folder, sizeof(job->folder), "%s", folder);
     job->out = out;
     pthread_mutex_lock(&job->lock);
     job->running = true;
@@ -235,6 +262,8 @@ int meshcore_log_export_erase_sent(meshcore_log_export_t *job)
 {
     if (job == NULL || !job->ready || meshcore_log_export_state(job, NULL) == MESHCORE_LOG_EXPORT_RUNNING)
         return -1;
+    if (strcmp(job->folder, MESHCORE_LOG_EXPORT_LOGS) != 0)
+        return 0; /* backups are never erased this way */
     int n = meshcore_log_export_erase(job->root, &job->sent);
     job->sent.count = 0; /* once only */
     return n;
@@ -244,6 +273,8 @@ unsigned int meshcore_log_export_sent_count(meshcore_log_export_t *job)
 {
     if (job == NULL || !job->ready || meshcore_log_export_state(job, NULL) == MESHCORE_LOG_EXPORT_RUNNING)
         return 0;
+    if (strcmp(job->folder, MESHCORE_LOG_EXPORT_LOGS) != 0)
+        return 0; /* only sent logs can be erased */
     return job->sent.count;
 }
 

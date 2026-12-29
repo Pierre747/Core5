@@ -2,6 +2,7 @@
  * sorted, keys wiped again, nothing but plain files of core5/logs. */
 #define _POSIX_C_SOURCE 200809L
 #include "app/meshcore_log_export.h"
+#include "app/meshcore_logbook.h"
 #include "app/meshcore_storage.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -116,7 +117,84 @@ int main(void)
     meshcore_log_export_deinit(&job);
     fclose(f);
     fclose(g);
+
+    /* 0.9.51: backups over USB, byte for byte (base64, even a .txt with a
+     * key= line), and never erased as sent logs. */
+    {
+        const char *backup = "# CORE5 backup\nkey=kept as it is\tTAB\n\xC3\xA9t\xC3\xA9\n";
+        put("core5/backup/core5-backup-001.txt", backup);
+        FILE *b = tmpfile();
+        CHECK(b != NULL);
+        CHECK(meshcore_log_export_run_folder(root, MESHCORE_LOG_EXPORT_BACKUP, b) == 1);
+        static char sent_text[4096];
+        slurp(b, sent_text, sizeof(sent_text));
+        CHECK(strstr(sent_text, "CORE5-FILE-BEGIN core5-backup-001.txt") != NULL);
+        CHECK(strstr(sent_text, "CORE5-FILE|") == NULL); /* not as cleaned text */
+        CHECK(strstr(sent_text, "CORE5-FILE64|IyBDT1JFNSBiYWNrdXAKa2V5PWtlcHQgYXMgaXQgaXMJVEFCCsOpdMOpCg==") != NULL);
+        CHECK(strstr(sent_text, "CORE5-FILES-DONE 1") != NULL);
+        CHECK(meshcore_log_export_run_folder(root, "keys", b) == -1); /* no other folder */
+        CHECK(meshcore_log_export_run_folder(root, "../logs", b) == -1);
+        CHECK(meshcore_log_export_run_folder(root, NULL, b) == -1);
+        fclose(b);
+        meshcore_log_export_t job2;
+        CHECK(meshcore_log_export_init(&job2));
+        FILE *c = tmpfile();
+        CHECK(c != NULL);
+        CHECK(!meshcore_log_export_start_folder(&job2, root, "config", c));
+        CHECK(meshcore_log_export_start_folder(&job2, root, MESHCORE_LOG_EXPORT_BACKUP, c));
+        int files = 0;
+        for (int i = 0; i < 500 && meshcore_log_export_state(&job2, &files) != MESHCORE_LOG_EXPORT_DONE; ++i) {
+            struct timespec ms = {0, 2000000};
+            nanosleep(&ms, NULL);
+        }
+        CHECK(files == 1);
+        CHECK(strcmp(meshcore_log_export_folder(&job2), "backup") == 0);
+        CHECK(meshcore_log_export_sent_count(&job2) == 0);   /* nothing to offer to erase */
+        CHECK(meshcore_log_export_erase_sent(&job2) == 0);
+        char path[256];
+        snprintf(path, sizeof(path), "%s/core5/backup/core5-backup-001.txt", root);
+        CHECK(meshcore_storage_is_file(path));               /* still there */
+        meshcore_log_export_deinit(&job2);
+        fclose(c);
+    }
+
+    /* 0.9.51: rotating log names for the Tab5's own memory. */
+    {
+        char dir[256], path[300];
+        snprintf(dir, sizeof(dir), "%s/rot", root);
+        CHECK(meshcore_logbook_next_path(dir, 0, path, sizeof(path))); /* no folder yet */
+        CHECK(strstr(path, "/rot/core5-log-001.txt") != NULL);
+        CHECK(meshcore_storage_make_dirs(dir));
+        for (int i = 1; i <= 5; ++i) {
+            CHECK(meshcore_logbook_next_path(dir, MESHCORE_LOGBOOK_KEEP_INTERNAL, path, sizeof(path)));
+            char want[32];
+            snprintf(want, sizeof(want), "core5-log-%03d.txt", i);
+            CHECK(strstr(path, want) != NULL);
+            CHECK(meshcore_storage_write_atomic(path, "x\n", 2));
+        }
+        /* 3 left: 003, 004, 005. */
+        for (int i = 1; i <= 5; ++i) {
+            snprintf(path, sizeof(path), "%s/core5-log-%03d.txt", dir, i);
+            CHECK(meshcore_storage_is_file(path) == (i >= 3));
+        }
+        /* Other files are left alone; a card keeps counting without removing. */
+        snprintf(path, sizeof(path), "%s/notes.txt", dir);
+        CHECK(meshcore_storage_write_atomic(path, "n", 1));
+        CHECK(meshcore_logbook_next_path(dir, 0, path, sizeof(path)) && strstr(path, "core5-log-006.txt") != NULL);
+        snprintf(path, sizeof(path), "%s/core5-log-003.txt", dir);
+        CHECK(meshcore_storage_is_file(path));
+        /* After 999: back to 001, the old ones gone. */
+        snprintf(path, sizeof(path), "%s/core5-log-999.txt", dir);
+        CHECK(meshcore_storage_write_atomic(path, "x", 1));
+        CHECK(meshcore_logbook_next_path(dir, 0, path, sizeof(path)) == false); /* a card stops at 999 */
+        CHECK(meshcore_logbook_next_path(dir, 3, path, sizeof(path)) && strstr(path, "core5-log-001.txt") != NULL);
+        snprintf(path, sizeof(path), "%s/core5-log-999.txt", dir);
+        CHECK(!meshcore_storage_is_file(path));
+        snprintf(path, sizeof(path), "%s/notes.txt", dir);
+        CHECK(meshcore_storage_is_file(path));
+        CHECK(!meshcore_logbook_next_path(NULL, 3, path, sizeof(path)));
+    }
     meshcore_storage_remove_tree(root);
-    puts("Logs over USB: framing, order, keys wiped, only core5/logs, thread, pictures in base64, erase of the sent passed");
+    puts("Logs over USB: framing, order, keys wiped, only core5/logs, thread, pictures in base64, erase of the sent, backups byte for byte, rotating names passed");
     return 0;
 }

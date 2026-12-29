@@ -102,6 +102,7 @@ typedef struct {
     lv_obj_t *battery; /* meshcore_battery_view */
     lv_obj_t *memory;  /* meshcore_memory_view (0.9.15) */
     lv_obj_t *storage; /* meshcore_storage_view, first in Storage (0.9.19) */
+    lv_obj_t *quick_replies; /* 0.9.44: meshcore_quick_replies_view, in Keyboard and language */
     lv_obj_t *tiles[MESHCORE_OPTIONS_CATEGORIES], *columns[MESHCORE_OPTIONS_CATEGORIES];
     lv_obj_t *quick[MESHCORE_QUICK_COUNT];
     bool quick_on[MESHCORE_QUICK_COUNT];

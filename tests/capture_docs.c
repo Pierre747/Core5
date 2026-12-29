@@ -27,6 +27,8 @@
 #include "ui/meshcore_ble_panel.h"
 #include "ui/meshcore_pinpad.h"
 #include "ui/meshcore_notify.h"
+#include "ui/meshcore_message_info.h"
+#include "ui/meshcore_text_prompt.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_i18n.h"
@@ -163,6 +165,21 @@ static void bluetooth_companion(void)
     meshcore_prefs_t p = *meshcore_device_prefs();
     p.radio_link = MESHCORE_RADIO_LINK_BLUETOOTH;
     meshcore_device_set_prefs(&p);
+}
+
+static uint32_t banner_id; /* 0.9.44: the message whose Info is shown */
+
+static lv_obj_t *find_bubble(lv_obj_t *root, uint32_t id)
+{
+    if (lv_obj_is_clickable(root) && (uint32_t)(uintptr_t)lv_obj_get_user_data(root) == id &&
+        lv_obj_get_child_count(root) >= 1 && lv_obj_check_type(lv_obj_get_child(root, 0), &lv_label_class))
+        return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
+        lv_obj_t *found = find_bubble(lv_obj_get_child(root, (int32_t)i), id);
+        if (found)
+            return found;
+    }
+    return NULL;
 }
 
 int main(int argc, char **argv)
@@ -360,9 +377,28 @@ int main(int argc, char **argv)
         frame(1000);
         size_t team = conversation_named(&model, "Équipe secours");
         CHECK(team != SIZE_MAX);
-        CHECK(meshcore_model_receive_message(&model, team, "Portable Bravo",
-                                             english ? "At the bridge in 10 min, who joins?" : "Au pont dans 10 min, qui vient ?",
-                                             1, meshcore_sim_clock(&sim)));
+        meshcore_reception_t rx = {.has_snr = true, .snr_quarter_db = -14, .sent_epoch = 0};
+        CHECK(meshcore_model_receive_message_with(&model, team, "Portable Bravo",
+                                                  english ? "At the bridge in 10 min, who joins?"
+                                                          : "Au pont dans 10 min, qui vient ?",
+                                                  2, &rx, meshcore_sim_clock(&sim), &banner_id));
+        /* 0.9.44: what the radio heard of it, for its Info: two copies,
+         * through two repeaters, then one (2-byte identifiers). */
+        uint8_t way[4];
+        size_t got = 0;
+        for (int placed = 1; placed >= 0; --placed) /* placed ones first */
+            for (size_t i = 0; i < meshcore_model_node_count(&model) && got < 2; ++i) {
+                const meshcore_node_t *n = meshcore_model_node(&model, i);
+                if (n->type == MESHCORE_NODE_REPEATER && n->has_location == (placed == 1)) {
+                    way[2 * got] = n->key[0];
+                    way[2 * got + 1] = n->key[1];
+                    ++got;
+                }
+            }
+        if (got == 2) {
+            CHECK(meshcore_model_message_copy(&model, banner_id, 0x5A5A, way, 2, 2, -14, -97));
+            CHECK(meshcore_model_message_copy(&model, banner_id, 0x5A5A, way + 2, 2, 1, -2, -88));
+        }
         for (int k = 0; k < 7; ++k) {
             advance(now + 30);
             frame(40);
@@ -397,6 +433,39 @@ int main(int argc, char **argv)
     lv_textarea_set_text(input, "");
     meshcore_messages_close(messages);
     advance(now + 300);
+    /* 0.9.44: a long press on a received message, Info. */
+    {
+        meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_CHANNEL);
+        CHECK(meshcore_messages_open(messages, conversation_named(&model, "Équipe secours")));
+        advance(now + 600);
+        anim_begin("anim-info");
+        frame(1400);
+        lv_obj_t *bubble = find_bubble(lv_display_get_screen_active(display), banner_id);
+        CHECK(bubble != NULL);
+        lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
+        advance(now + 200);
+        frame(1500);
+        meshcore_messages_snapshot_t ms;
+        CHECK(meshcore_messages_snapshot(messages, &ms) && ms.menu_info != NULL);
+        lv_obj_send_event(ms.menu_info, LV_EVENT_CLICKED, NULL);
+        advance(now + 500);
+        frame(4200);
+        anim_end();
+        save("message-info");
+        lv_obj_delete(meshcore_message_info_current());
+        advance(now + 200);
+        /* 0.9.44: the quick replies, beside the field. */
+        CHECK(meshcore_messages_snapshot(messages, &ms) && ms.quick != NULL);
+        lv_obj_send_event(ms.quick, LV_EVENT_CLICKED, NULL);
+        advance(now + 300);
+        save("quick-replies");
+        CHECK(meshcore_messages_snapshot(messages, &ms) && ms.reply_items[2] != NULL);
+        lv_obj_send_event(ms.reply_items[2], LV_EVENT_CLICKED, NULL);
+        advance(now + 300);
+        save("quick-reply-chosen");
+        meshcore_messages_close(messages);
+        advance(now + 300);
+    }
     meshcore_messages_set_filter(messages, MESHCORE_CONVERSATION_CHANNEL);
     advance(now + 300);
 
@@ -437,6 +506,31 @@ int main(int argc, char **argv)
     save("node-sheet");
     meshcore_contacts_dismiss(contacts);
     advance(now + 300);
+    /* 0.9.44: a repeater renamed on this Tab5 only. */
+    {
+        const meshcore_node_t *vallee = NULL;
+        for (size_t i = 0; i < meshcore_model_node_count(&model) && vallee == NULL; ++i)
+            if (strcmp(meshcore_model_node(&model, i)->name, "Relais Vallée") == 0)
+                vallee = meshcore_model_node(&model, i);
+        CHECK(vallee != NULL && meshcore_node_sheet_open(cs.node_sheet, vallee->key));
+        advance(now + 50);
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.shown && ns.rename != NULL);
+        lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+        meshcore_text_prompt_snapshot_t tp;
+        CHECK(meshcore_text_prompt_snapshot(&tp));
+        lv_textarea_set_text(tp.field, english ? "Church tower relay" : "Relais du clocher");
+        advance(now + 300);
+        save("rename");
+        lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+        advance(now + 300);
+        save("node-sheet-renamed");
+        meshcore_contacts_dismiss(contacts);
+        advance(now + 1300);
+        save("contacts-renamed");
+        CHECK(meshcore_model_set_alias(&model, vallee->key, NULL)); /* the other pictures keep its name */
+        advance(now + 300);
+    }
     /* Animation: a repeater's sheet, TRACE-ROUTE, the answer hop by hop. */
     {
         lv_obj_send_event(lv_obj_get_parent(find_text(contacts_page, "Relais Vallée")), LV_EVENT_CLICKED, NULL);
@@ -601,6 +695,16 @@ int main(int argc, char **argv)
         save("options-storage");
         meshcore_device_set_storage(NULL);
         meshcore_storage_remove_tree(card);
+    }
+    {
+        /* 0.9.44: Keyboard and language, scrolled to the quick replies. */
+        CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_KEYBOARD));
+        advance(now + 800);
+        meshcore_settings_snapshot_t st;
+        CHECK(meshcore_settings_snapshot(settings, &st) && st.quick_replies != NULL);
+        lv_obj_scroll_to_view_recursive(st.quick_replies, LV_ANIM_OFF);
+        advance(now + 600);
+        save("options-quick-replies");
     }
     meshcore_device_set_memory_hook(NULL);
     meshcore_settings_dismiss(settings);

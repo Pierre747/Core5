@@ -1,27 +1,53 @@
 #!/usr/bin/env python3
-"""Emoji images of CORE5, from the Noto Emoji PNGs (Apache 2.0) kept in
-assets/emoji/png72, to src/ui/emoji/meshcore_emoji_data.c.
+"""Colour emoji of CORE5, from the Noto Color Emoji font, to
+src/ui/emoji/meshcore_emoji_data.c.
 
-Each emoji of tools/emoji/emoji_list.txt becomes 24 x 24 (text), 36 x 36
-(keyboard keys) and 16 x 16 (small text) ARGB8888 LVGL images in flash (const: no internal RAM on the Tab5), plus a table sorted by
-code point for the image font and the keyboard's list in page order.
+0.9.53 (issue #5): every emoji of the font that is one code point
+(about 1,400), plus the country flags (two regional indicators, 259),
+no longer only the keyboard's list. To fit in the flash, each image is
+kept once, packed: a palette of at most 64 colours (B, G, R, A) and its
+indexes run-length coded; the Tab5 unpacks an image the first time it
+is shown, into the PSRAM (src/ui/meshcore_emoji.c), and makes the other
+sizes from it.
 
-Usage: python3 tools/emoji/generate.py [--fetch NOTO_CHECKOUT]
-  --fetch copies the needed PNGs from a checkout of googlefonts/noto-emoji
-  (2D/png/72) into assets/emoji/png72 first.
+  - keyboard emoji (tools/emoji/emoji_list.txt, in page order): kept at
+    36 x 36 (the keys); text (24) and small text (16) are made from it;
+  - every other emoji and the flags: kept at 24 x 24; small text from it.
+
+Packed image: `colors` palette entries of 4 bytes (B, G, R, A, straight
+alpha, as LVGL's ARGB8888), then the indexes, row by row: a byte below
+0x80 is one pixel of that index; 0x80 | n is followed by an index and
+means n + 2 pixels of it.
+
+Usage: python3 tools/emoji/generate.py [--font NotoColorEmoji.ttf]
+  The font comes with Debian's fonts-noto-color-emoji
+  (/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf) or from
+  https://github.com/googlefonts/noto-emoji (fonts/). Needs Pillow and
+  fontTools.
 """
 import argparse
+import io
 import os
-import shutil
 import sys
 
+from fontTools.ttLib import TTFont
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LIST = os.path.join(ROOT, "tools", "emoji", "emoji_list.txt")
-PNG = os.path.join(ROOT, "assets", "emoji", "png72")
 OUT = os.path.join(ROOT, "src", "ui", "emoji", "meshcore_emoji_data.c")
-SIZES = (24, 36, 16)  # text, keyboard keys, small text (mono, compact menus)
+FONT = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
+TEXT, KEY, SMALL = 24, 36, 16
+COLORS = 64
+RI = range(0x1F1E6, 0x1F200)  # regional indicators A..Z
+FLAG_BASE = 0x200000  # flag "code": FLAG_BASE | first index << 8 | second index
+
+
+def skipped(cp):
+    """Not an emoji of its own: ASCII and Latin-1 (text fonts), joiners,
+    selectors, skin tones, tags, keycap, lone regional indicators."""
+    return (cp < 0x2000 or cp in RI or 0x1F3FB <= cp <= 0x1F3FF or cp in (0x200D, 0x20E3, 0xFE0E, 0xFE0F)
+            or 0xE0000 <= cp <= 0xE007F)
 
 
 def read_list():
@@ -40,18 +66,63 @@ def read_list():
     return items
 
 
-def png_name(cp):
-    return f"emoji_u{cp:04x}.png"
+def flags(tt, rev):
+    """Two regional indicators -> glyph, from the font's ligatures."""
+    out = {}
+    for lookup in tt["GSUB"].table.LookupList.Lookup:
+        for st in lookup.SubTable:
+            if getattr(st, "LookupType", None) == 7:
+                st = st.ExtSubTable
+            if getattr(st, "LookupType", None) != 4:
+                continue
+            for first, ligs in st.ligatures.items():
+                a = rev.get(first)
+                if a not in RI:
+                    continue
+                for lig in ligs:
+                    if len(lig.Component) == 1 and rev.get(lig.Component[0]) in RI:
+                        out[(a, rev[lig.Component[0]])] = lig.LigGlyph
+    return out
 
 
-def image_bytes(path, size):
-    img = Image.open(path).convert("RGBA")
-    # Premultiplied while resizing: no dark fringes on the edges.
-    img = img.convert("RGBa").resize((size, size), Image.LANCZOS).convert("RGBA")
-    rgba = img.tobytes()
-    out = bytearray(len(rgba))
-    out[0::4], out[1::4], out[2::4], out[3::4] = rgba[2::4], rgba[1::4], rgba[0::4], rgba[3::4]
-    return bytes(out)  # LVGL ARGB8888 in memory: B, G, R, A
+def picture(strike, glyph):
+    """The glyph's bitmap on a 72 x 72 square (premultiplied 'RGBa'), framed
+    as Noto's own 72 px PNGs: the 128 px art, 3 px of margin."""
+    if glyph not in strike:
+        return None
+    im = Image.open(io.BytesIO(strike[glyph].imageData)).convert("RGBA")
+    w, h = im.size
+    side = min(w, h)
+    im = im.crop(((w - side) // 2, (h - side) // 2, (w - side) // 2 + side, (h - side) // 2 + side))
+    im = im.convert("RGBa").resize((66, 66), Image.LANCZOS)
+    square = Image.new("RGBa", (72, 72), (0, 0, 0, 0))
+    square.paste(im, (3, 3))
+    return square
+
+
+def pack(square, size):
+    img = square.resize((size, size), Image.LANCZOS).convert("RGBA")
+    q = img.quantize(colors=COLORS, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    idx = q.tobytes()
+    used = max(idx) + 1
+    pal = q.getpalette(rawmode="RGBA")[:4 * used]
+    out = bytearray()
+    for k in range(used):
+        r, g, b, a = pal[4 * k:4 * k + 4]
+        if a == 0:
+            r = g = b = 0
+        out += bytes((b, g, r, a))
+    i = 0
+    while i < len(idx):
+        j = i
+        while j < len(idx) and idx[j] == idx[i] and j - i < 0x7F + 2:
+            j += 1
+        if j - i >= 2:
+            out += bytes((0x80 | (j - i - 2), idx[i]))
+        else:
+            out.append(idx[i])
+        i = j
+    return used, bytes(out)
 
 
 def c_string(s):
@@ -60,51 +131,66 @@ def c_string(s):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fetch", metavar="NOTO_CHECKOUT")
+    ap.add_argument("--font", default=FONT)
     args = ap.parse_args()
-    items = read_list()
-    if args.fetch:
-        os.makedirs(PNG, exist_ok=True)
-        for _, cp in items:
-            shutil.copyfile(os.path.join(args.fetch, "2D", "png", "72", png_name(cp)), os.path.join(PNG, png_name(cp)))
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    keys = read_list()
+    tt = TTFont(args.font)
+    cmap = tt.getBestCmap()
+    rev = {g: c for c, g in cmap.items()}
+    strike = tt["CBDT"].strikeData[0]
+    keyed = {cp for _, cp in keys}
+    for _, cp in keys:
+        if cp not in cmap:
+            sys.exit(f"U+{cp:04X} is not in {args.font}")
+    entries = []  # (code, glyph, stored size)
+    for cp, glyph in cmap.items():
+        if not skipped(cp):
+            entries.append((cp, glyph, KEY if cp in keyed else TEXT))
+    for (a, b), glyph in flags(tt, rev).items():
+        entries.append((FLAG_BASE | (a - RI.start) << 8 | (b - RI.start), glyph, TEXT))
+    entries.sort()
+    blob = bytearray()
+    table = []
+    for code, glyph, size in entries:
+        square = picture(strike, glyph)
+        if square is None:
+            continue
+        colors, data = pack(square, size)
+        if len(data) > 0xFFFF:
+            sys.exit(f"{code:x}: packed image too big")
+        table.append((code, len(blob), len(data), size, colors))
+        blob += data
+    singles = sum(1 for t in table if t[0] < FLAG_BASE)
     lines = [
-        "/* Generated by tools/emoji/generate.py from Noto Emoji (Apache 2.0,",
-        " * assets/emoji/LICENSE-NOTO.txt). Do not edit by hand. */",
+        "/* Generated by tools/emoji/generate.py from Noto Color Emoji (SIL Open",
+        " * Font License 1.1, assets/emoji/LICENSE-NOTO.txt). Do not edit by hand. */",
         '#include "../meshcore_emoji.h"',
         "",
+        f"/* {len(table)} packed images ({singles} emoji, {len(table) - singles} flags), {len(blob)} bytes. */",
+        f"const uint8_t meshcore_emoji_blob[{len(blob)}] = {{",
     ]
-    for _, cp in items:
-        for size in SIZES:
-            data = image_bytes(os.path.join(PNG, png_name(cp)), size)
-            name = f"{cp:x}_{size}"
-            lines.append(f"static const uint8_t px_{name}[{len(data)}] = {{")
-            for k in range(0, len(data), 24):
-                lines.append("    " + ", ".join(f"0x{b:02x}" for b in data[k:k + 24]) + ",")
-            lines.append("};")
-            lines.append(
-                f"static const lv_image_dsc_t img_{name} = {{.header = {{.magic = LV_IMAGE_HEADER_MAGIC, "
-                f".cf = LV_COLOR_FORMAT_ARGB8888, .w = {size}, .h = {size}, .stride = {size * 4}}}, "
-                f".data_size = {len(data)}, .data = px_{name}}};")
-    lines.append("")
-    lines.append("/* Sorted by code point (binary search). */")
-    lines.append("const meshcore_emoji_entry_t meshcore_emoji_by_code[] = {")
-    for _, cp in sorted(items, key=lambda x: x[1]):
-        lines.append(f"    {{0x{cp:x}, {{" + ", ".join(f"&img_{cp:x}_{size}" for size in SIZES) + "}},")
+    for k in range(0, len(blob), 32):
+        lines.append("    " + ",".join(f"0x{b:02x}" for b in blob[k:k + 32]) + ",")
     lines.append("};")
+    lines.append("/* Sorted by code (binary search); flags after every code point. */")
+    lines.append("const meshcore_emoji_packed_t meshcore_emoji_packed[] = {")
+    for code, offset, length, size, colors in table:
+        lines.append(f"    {{0x{code:x}, {offset}, {length}, {size}, {colors}}},")
+    lines.append("};")
+    lines.append(f"const size_t meshcore_emoji_total = {len(table)};")
     lines.append("/* Keyboard order, as typed (FE0F kept where phones need it). */")
     lines.append("const char *const meshcore_emoji_typed[] = {")
-    for text, _ in items:
+    for text, _ in keys:
         lines.append(f'    "{c_string(text)}",')
     lines.append("};")
-    lines.append(f"const size_t meshcore_emoji_total = {len(items)};")
-    lines.append(f"const unsigned int meshcore_emoji_size = {SIZES[0]};")
-    lines.append(f"const unsigned int meshcore_emoji_key_size = {SIZES[1]};")
-    lines.append(f"const unsigned int meshcore_emoji_small_size = {SIZES[2]};")
+    lines.append(f"const size_t meshcore_emoji_keys_total = {len(keys)};")
+    lines.append(f"const unsigned int meshcore_emoji_size = {TEXT};")
+    lines.append(f"const unsigned int meshcore_emoji_key_size = {KEY};")
+    lines.append(f"const unsigned int meshcore_emoji_small_size = {SMALL};")
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    kb = len(items) * sum(z * z * 4 for z in SIZES) // 1024
-    print(f"{len(items)} emoji, {kb} KB of images -> {os.path.relpath(OUT, ROOT)}")
+    print(f"{singles} emoji ({len(keys)} on the keyboard) and {len(table) - singles} flags, "
+          f"{len(blob) // 1024} KB packed -> {os.path.relpath(OUT, ROOT)}")
 
 
 if __name__ == "__main__":

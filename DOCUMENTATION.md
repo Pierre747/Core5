@@ -65,16 +65,57 @@ Tab5, on the **M5-Bus**. For it to talk to the Tab5:
 | Every other switch | OFF |
 | Serial link | the Tab5 receives on **G7** and sends on **G6**, at **115,200 baud** |
 | Power | **5 V** from the M5-Bus, switched on by CORE5 at start-up |
-| Left free | GPIO 37 and 38, the Grove A port |
+| Left free | GPIO 37 and 38; on the Grove A port CORE5 only listens (for a Unit GPS), sending nothing |
 
 > [!WARNING]
 > Mount or remove the module **with the Tab5 off**. A switch in the wrong
 > position breaks nothing, but the GPS does not answer: the start-up screen
 > then shows the GPS in amber.
 
-At start-up, the serial log says `tab5-gps: listening: RX G7, TX G6, 115200
-bauds` then `first bytes from the GPS module`. Options › **Position and map**
-gives the number of satellites.
+At start-up, the serial log says `tab5-gps: listening: M5-Bus (RX G7, TX G6)
+and Grove port (RX G53)…` then `GPS found on the M5-Bus at 115200 bauds`.
+Options › **Position and map** gives the number of satellites.
+
+### Other M5Stack GPS (from 0.9.51)
+
+CORE5 reads standard **NMEA 0183**, whoever made the chip. At start-up it
+**finds by itself** where and how fast the GPS talks: on the **M5-Bus** at
+the back, then on the **Grove port**, at **115,200**, **38,400** then **9,600
+baud**, about 2.5 seconds per try. It keeps the first one that sends valid
+sentences and says so in the serial log (`GPS found on the Grove port at 9600
+bauds`, for instance). If the GPS goes quiet for more than 10 seconds, the
+search starts again. Nothing to set in CORE5, and **no microSD card needed**.
+
+| M5Stack GPS | Where to plug it | Stock speed |
+| --- | --- | --- |
+| **Module GPS v2.0 / v2.1** (AT6668) | M5-Bus, switches 2 and 7 ON | 115,200 baud |
+| **Module GNSS M135** (u-blox NEO-M9N) | M5-Bus | 38,400 baud |
+| **Module GPS M003**, **COMX GPS** (u-blox NEO-M8N) | M5-Bus | 9,600 baud |
+| **Unit GPS v1.1**, **Unit GPS SMA** (AT6668) | Grove port, with its cable | 115,200 baud |
+| **Unit GPS** (AT6558) | Grove port, with its cable | found by itself |
+
+For an M5-Bus module other than the GPS v2, set its switches so that its **TX
+output reaches M5-Bus pin 15** and its **RX input pin 16**: those are G7 and
+G6 on the Tab5. Switch numbers differ from one module to the next: follow the
+module's silkscreen. Plug in **one GPS at a time**: CORE5 keeps the first one
+it hears.
+
+**A Unit GPS on the Grove port: version 0.9.53 or later.** An M5Stack Unit
+GPS sends its sentences on the **white wire** (G54) of its cable. Versions
+0.9.51 and 0.9.52 listened on the yellow wire and never heard it: update
+before trying. The Grove port does **one thing at a time**:
+
+- radio on **USB COMPANION** or **BLUETOOTH**: CORE5 leaves the Grove port to
+  the GPS and sends nothing on it;
+- radio on **AUTOMATIC**: a GPS found on the Grove port keeps the port, and the
+  radio waits for a USB or Bluetooth companion;
+- radio on **GROVE** (a Unit C6L): the port belongs to the radio, no Unit GPS
+  at the same time; use an M5-Bus GPS instead.
+
+> [!NOTE]
+> Only the GPS v2 module has been tried on the Tab5. The others follow
+> M5Stack's sheets (speed, pins): if one of them is not found, send the
+> serial log.
 
 ### The BT-104D GNSS antenna (optional)
 
@@ -148,10 +189,11 @@ in Options › **LoRa radio** › **Radio module**.
 > [!WARNING]
 > **Use a plain USB data cable: no cable with an LED, no charge-only cable.**
 > A light-up cable adds a small circuit on the line, or has data wires that
-> are too weak: the board is seen, but the link keeps breaking and the radio
-> stays on "connecting…". A charge-only cable has no data wires: nothing is
-> seen. The cable that came with the board, or any ordinary data cable, short
-> or long, does the job.
+> are too weak: the board is seen, but the link keeps breaking (the log says
+> `USB transfer failed (status 1), N so far`, and the radio stays on
+> "connecting…"). A charge-only cable has no data wires: nothing is seen. The
+> cable that came with the board, or any ordinary data cable, short or long,
+> does the job.
 
 **Which boards?**
 - **Native USB**: nRF52840 (Heltec Mesh Node T096 checked, RAK4631, T-Echo,
@@ -501,6 +543,17 @@ you are there (long press: flood, through the repeaters).
   message, a conversation or a contact).
 - The keyboard has letters (QWERTY, AZERTY or QWERTZ), digits, symbols and
   emoji. Shift twice locks capitals.
+- **Accents (from 0.9.54)**: keep your finger on a letter (a, c, e, i, l, n,
+  o, s, u, z…); its accented forms show above it (à â á ä ã å æ ā ă ą for a).
+  Touch the one you want: it replaces the letter; touch beside to keep the
+  letter. Capitals have theirs. No microSD needed.
+- **Emoji and alphabets (from 0.9.53)**: CORE5 shows about 1,400 colour emoji
+  and the country flags (🇫🇷, 🇵🇱…), as they come from the mesh; the keyboard
+  offers 363 of them, in pages. The letters of every Western European
+  language and Polish show too (ß, å, ø, ą, ł, ż, ², ½…). It is all in the
+  firmware: **no microSD card needed**, and no Internet. An emoji made of
+  several others (a family, a job) shows its parts side by side, and 1️⃣
+  shows as 1.
 
 **Home** shows the LoRa settings in use (frequency, SF, CR, BW), the **cloud
 of dots** of the nodes heard most recently, at their real bearing (north up)
@@ -526,14 +579,51 @@ counts the unread messages. **ALL READ** clears them.
 
 - Each conversation keeps its last **200 messages**: 50 shown, **EARLIER
   MESSAGES** at the top adds 50. They come back after a restart.
-- **Long press on a message**: resend it, delete it from this Tab5, or see
-  its **path on the map**.
+- **Long press on a message**: its **Info**, resend it, delete it from this
+  Tab5, or see its **path on the map**.
 - **Long press on a conversation**: delete its history, or remove the
   channel.
 - **10 conversations** at most in all. The counter next to the field says how
   many characters are left.
 
 ![The keyboard, with emoji](docs/images/en/keyboard.webp)
+
+### Message info
+
+A long press on any message, then **Info**: who sent it, when it was sent
+(by the sender's clock) and received, its state, its route (direct, or flood
+and through how many repeaters), its signal (SNR and RSSI) and how many times
+your radio heard it. For a received message, **Repeaters it came through**
+lists every path heard, from the sender to you, with the names of the
+repeaters known.
+
+![The info of a message received by two paths](docs/images/en/message-info.webp)
+
+<p align="center"><img src="docs/images/en/info.webp" alt="A long press on a message, then Info" width="760"></p>
+
+- **PATH ON THE MAP**: that path on the map, up to the sender if it
+  advertises its position.
+- **TRACE-ROUTE**: a trace-route to the sender, to see the route now.
+- These details come from the radio and stay in RAM: a message read back
+  from the history after a restart no longer has them. A message that came
+  along a **direct route** carries no list of repeaters: TRACE-ROUTE then
+  shows the route to the sender.
+
+### Quick replies
+
+The **⚡** button beside the field offers up to **10 ready-made sentences**.
+One touch puts the sentence into the field, after what is already typed: you
+can complete it, then **SEND**. A sentence too long for the conversation is
+not cut: it is refused.
+
+![Quick replies, beside the field](docs/images/en/quick-replies.webp)
+
+Set them in **Options › Keyboard and language › Quick replies**: touch a
+sentence to change it, **↑** moves it up, the bin removes it, **ADD** makes a
+new one, **EXAMPLES** puts the examples back. They are kept with or without a
+microSD, and in backups.
+
+![Options › Keyboard and language › Quick replies](docs/images/en/options-quick-replies.webp)
 
 ### Channels
 
@@ -548,7 +638,17 @@ no relay is heard within 30 s, the bubble turns red: **long press › Resend**.
 **Path on the map.** A long press on a relayed message offers **Path on the
 map**: the route in amber, from your position to each repeater with a known
 position (numbered, named), the view framed on it. An unknown repeater keeps
-its ID (e.g. "B7"); the **✕** clears the route.
+its ID (e.g. "B7"); the **✕** clears the route. For a received message, the
+route goes on to the sender when it advertises its position.
+
+The route starts from your position: GPS, fixed position or a point chosen on
+the map (long press, SET POSITION HERE). Without one, CORE5 takes the last
+position your radio advertised. Otherwise the approximate position from your
+Internet address starts it, **dashed**, when it is within 150 km of the
+route's first point (you hear that relay, so you are within its range).
+Farther, it is refused: a Starlink connection can place the Tab5 in Paris, and
+the map says how many kilometres off it is. When none is known, the route
+starts at the first repeater and the map says so. No microSD needed.
 
 ### Direct messages and rooms
 
@@ -584,6 +684,7 @@ a contact opens its conversation).
 - Signal (RSSI, SNR), hops, last advert, advertised position and distance.
 - **ADD TO FAVORITES**: a favourite is never removed by the clean-up of
   inactive contacts.
+- **RENAME**: give it the name you want (see below).
 - **TRACE-ROUTE**: follows the route the radio knows to this node, there and
   back, with the SNR at each hop.
 - **ON THE MAP** (when the route goes through repeaters): the route on the
@@ -594,6 +695,60 @@ a contact opens its conversation).
 <p align="center"><img src="docs/images/en/trace.webp" alt="A trace-route: sent, then the answer hop by hop" width="760"></p>
 
 <p align="center"><img src="docs/images/en/route.webp" alt="ON THE MAP: a contact's route drawn on the map" width="760"></p>
+
+### Rename a contact or a repeater
+
+**RENAME** in a node's sheet. The chosen name comes before the one its owner
+gives, everywhere: Contacts, Messages, map, Home, banners and trace-route. It
+stays even when the owner changes theirs. The **advertised name** stays shown
+in small ("advert: …") and the search finds both. **ADVERTISED NAME** goes back
+to it; so does an emptied field.
+
+![RENAME, in a repeater's sheet](docs/images/en/rename.webp)
+
+![The chosen name, and the advertised one in small](docs/images/en/contacts-renamed.webp)
+
+> [!NOTE]
+> This name stays **on this Tab5**: nothing is sent on the air, and your
+> radio keeps the name the node advertises. MeshCore rewrites a contact's name
+> at each of its adverts, so CORE5 keeps it itself, by the node's public key
+> (`core5/config/names.txt`). It survives restarts and updates, and backups
+> include it.
+
+The **advertised** name updates by itself: a node DISCOVER found without a
+name ("Repeater 86FE2E") takes its name at its next advert, and a node renamed
+by its owner is renamed in CORE5 too.
+
+### Everything DISCOVER learns of the repeaters
+
+After each DISCOVER, CORE5 asks the nodes that answered, one by one (the line
+under the buttons says "asking them: 2/3"). For each:
+
+| Step | What it gives | On air? |
+| --- | --- | --- |
+| Your radio's record | name, **advertised position**, route, favourite | no |
+| Your radio's advert cache | when its last advert came, how many hops | no |
+| Anonymous "owner" request | its name, its owner's text | yes, direct range |
+| Anonymous "clock" request | its time (ahead, behind), forwarding off | yes |
+| Guest login (empty password) | opens the rest | yes |
+| Status | battery, uptime, noise, packets, airtime, last SNR | yes |
+| Firmware | its version | yes |
+| Neighbours | the nodes it hears best, with their SNR | yes |
+
+Everything shows in its sheet (touch it in Contacts), under the buttons. When
+a repeater has a guest password, the sheet says so and stops there. Packets
+are spaced, a node asked less than 2 minutes ago is not asked again, and
+nothing is ever changed on the repeater.
+
+**The position only comes from the repeater's own advert**: if its owner set
+no latitude and longitude, no exchange can give it. But CORE5 now takes it
+from **every** advert (before, only the name was), and keeps it: a repeater
+seen before stays in place on the map and in a message's path, even before
+its next advert.
+
+This lives in the **Tab5's memory** (`core5/config/nodes.txt`), with or
+without a microSD, 64 repeaters, rooms and sensors at most (the oldest leave
+first). People's positions are not kept. The emergency wipe erases it.
 
 ## Map
 
@@ -608,8 +763,12 @@ a contact opens its conversation).
   repeater, square = room, triangle = sensor. Hollow: heard but not in your
   contacts; faded: no news for a day.
 - Your position comes from the **GPS**, a **fixed position** (Options ›
-  Position and map), or an **approximate area** from your Internet address.
-  That area is never sent on the mesh.
+  Position and map), a **point chosen on the map** (SET POSITION HERE), or
+  an **approximate area** from your Internet address. That area is never
+  sent on the mesh.
+- To remove a chosen point, touch its marker: its **POINTED POSITION** card
+  opens, **REMOVE** hands over to the GPS, the fixed position or the
+  approximate area. Works without a microSD.
 - Tiles are kept in a cache on the microSD; Options › Storage and backups
   shows its size and empties it.
 
@@ -650,7 +809,7 @@ disturb and Offline (no Internet request at all). Below, one tile per page:
 | Date and time | automatic or manual time, time zone (automatic from the position) |
 | Storage and backups | card content, clean-ups, backups, microSD data, reset |
 | Screen and lock | theme, backlight, text size, animations, screensaver, sleep, lock, PIN code, emergency wipe |
-| Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs |
+| Keyboard and language | QWERTY, AZERTY or QWERTZ, 12 or 24 h, language packs, quick replies |
 | Diagnostics | battery curve, memory, device, logs, report a problem |
 | Update and about | version, SEARCH, automatic check, beta versions |
 
@@ -708,7 +867,7 @@ Tab5's memory when it started without a card:
 
 | Folder or file | Content |
 | --- | --- |
-| `core5/config/` | settings (`prefs.txt`, `map.txt`), PIN hash, nodes already announced |
+| `core5/config/` | settings (`prefs.txt`, `map.txt`), PIN hash, nodes already announced, names given to nodes (`names.txt`), quick replies (`quick_replies.txt`) |
 | `core5/history/` | message history, one encrypted file per conversation |
 | `core5/keys.bin`, `core5/wifi.bin` | API keys and Wi-Fi passwords, encrypted |
 | `core5/lang/` | language packs |
@@ -725,6 +884,63 @@ Tab5's memory when it started without a card:
 - No key, password or position ever appears in the logs, even partly.
 - CORE5 never formats the card.
 
+### With or without a microSD
+
+The Tab5 has its own storage (about 3.9 MB, in its flash), used by itself
+when it starts without a card. Updates over Wi-Fi never erase it.
+
+| | Without a microSD | With a microSD |
+| --- | --- | --- |
+| Settings, PIN, language, language packs | ✅ Tab5 memory | ✅ |
+| Message history (encrypted), nodes already seen | ✅ Tab5 memory (3.9 MB shared) | ✅ |
+| Wi-Fi passwords, map API keys | ✅ Tab5 memory | ✅ |
+| Names given to nodes, quick replies | ✅ Tab5 memory | ✅ |
+| What DISCOVER learns of repeaters (positions, owners…) | ✅ Tab5 memory | ✅ Tab5 memory too |
+| Battery curve | ✅ Tab5 memory | ✅ |
+| Backups and restore | ✅ Tab5 memory, and a copy on the computer with **SEND OVER USB** (0.9.51) | ✅ can be copied to a computer |
+| Updates over Wi-Fi | ✅ | ✅ |
+| The right time from power-on (the Tab5's clock, 0.9.51) | ✅ | ✅ |
+| **Online** map | ✅ small cache of about 1.5 MB in the Tab5 memory (0.9.51) | ✅ kept in a cache (512 MB by default) |
+| Message info | ✅ (RAM, never kept) | ✅ (the same) |
+| **Downloaded map areas**, permanent maps (`core5/maps`) | ❌ | ✅ |
+| **Logs** (WRITE THE LOGS, `core5_log.py --sd`) | ✅ Tab5 memory, the 3 latest kept (0.9.51) | ✅ |
+
+In short: **only downloaded map areas and permanent maps need a microSD.**
+
+### Without a microSD card: making the most of CORE5 (from 0.9.51)
+
+A Tab5 without a microSD does nearly everything. Four settings and habits to
+make the most of it:
+
+1. **The right time from power-on.** The Tab5 has its own clock (RX8130CE),
+   which keeps running while the Tab5 is off, as long as the battery is in.
+   CORE5 sets it at each trusted time (GPS or network) and reads it at
+   power-on: the time is right even before the Wi-Fi or the GPS. The serial
+   log says `time from the Tab5 clock: …`. A time set by hand is kept there
+   too, but never handed to your radio as a trusted time. With the battery
+   out for too long, the clock loses the time: CORE5 then waits for the GPS
+   or the network, as before.
+2. **A small offline map, by itself.** The online map tiles you look at are
+   kept in the Tab5 memory, up to about **1.5 MB** (a few dozen tiles): your
+   neighbourhood and the places you often go to stay on screen without
+   Internet. The oldest go by themselves. To get it: look once, with the
+   Wi-Fi on, at the places you want to keep, at the zooms you care about.
+   Areas downloaded in advance and permanent maps stay for the microSD: they
+   would fill the memory.
+3. **Logs in the Tab5 memory.** Options › Diagnostics › **Logs** › **WRITE
+   THE LOGS** writes them to the Tab5 memory; the **3 latest** are kept, the
+   oldest go by themselves. **SEND OVER USB** then hands them to the
+   computer, with the Tab5 plugged in:
+   ```fish
+   python3 core5_log.py --sd
+   ```
+4. **A backup kept safe on the computer.** Options › Diagnostics › **Backups** ›
+   **EXPORT** writes it to the Tab5 memory, then **SEND OVER USB** sends an
+   exact copy to the computer, with the same `python3 core5_log.py --sd`
+   command. Keep that file: to put it back in a Tab5, copy it into
+   `core5/backup` on a microSD, then **RESTORE**. Restoring straight from the
+   computer does not exist yet.
+
 ### Emergency wipe
 
 Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), then
@@ -732,8 +948,8 @@ Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), the
 
 1. removes every contact and repeater kept by **your radio**;
 2. erases the message history, the positions heard, the Wi-Fi passwords, the
-   map keys, the backups, the logs and the map cache, on the microSD **and**
-   in the Tab5's memory;
+   map keys, the names given to nodes, the quick replies, the backups, the
+   logs and the map cache, on the microSD **and** in the Tab5's memory;
 3. restarts.
 
 The settings, the PIN code, the language packs and the permanent maps stay.

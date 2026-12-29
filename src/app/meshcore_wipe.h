@@ -10,7 +10,8 @@
  *   logs/  backup/   bug-report logs, settings exports (keys inside)
  *   keys.bin         map API keys, sealed
  *   wifi.bin         Wi-Fi passwords, sealed
- *   config/seen_nodes.txt   nodes heard and their last positions
+ *   config/seen_nodes.txt   nodes already announced
+ *   config/nodes.txt        repeaters, rooms, sensors: positions, owners... (0.9.49)
  * and keeps the settings, the PIN, the language packs, the permanent maps
  * and the battery curve. The contacts kept by the radio are the model's
  * business (meshcore_model_request_wipe).

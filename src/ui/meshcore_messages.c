@@ -1,7 +1,9 @@
 #include "meshcore_messages.h"
 #include "meshcore_map.h"
+#include "meshcore_message_info.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_channel.h"
+#include "app/meshcore_quick_replies.h"
 #include "meshcore_channel_sheet.h"
 #include "meshcore_home.h"
 #include "meshcore_field.h"
@@ -29,8 +31,11 @@ typedef struct {
     lv_obj_t *workspace, *list;
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
+    lv_obj_t *quick, *replies; /* 0.9.44: the quick replies button and its list */
+    lv_obj_t *reply_items[MESHCORE_QUICK_REPLIES_MAX];
+    bool replies_open;
     lv_obj_t *menu_resend, *menu_delete, *menu_hint; /* the message menu's items */
-    lv_obj_t *menu_path; /* 0.9.41: the path on the map */
+    lv_obj_t *menu_path, *menu_info; /* 0.9.41: the path on the map */
     bool delete_armed;     /* Supprimer touched once ... */
     uint32_t delete_at;    /* ... at this time */
     /* Conversation menu over the list (long press on a row), in the body. */
@@ -211,7 +216,7 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
     case MESHCORE_MESSAGE_FAILED:
         if (msg->awaiting) /* 0.9.14: sent again when its contact is heard */
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received • goes again when %s is heard"), when,
-                     c->name);
+                     meshcore_model_conversation_name(m, c));
         else
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • not received%s • long press to resend"), when, tries);
         break;
@@ -247,7 +252,8 @@ static size_t sorted(const messages_t *s, size_t order[MESHCORE_MODEL_MAX_CONVER
     return n;
 }
 
-static void preview_text(const meshcore_conversation_t *c, const meshcore_message_t *last, char *out, size_t size)
+static void preview_text(const meshcore_model_t *m, const meshcore_conversation_t *c, const meshcore_message_t *last,
+                         char *out, size_t size)
 {
     if (last == NULL)
         snprintf(out, size, "%s", _("No messages"));
@@ -256,7 +262,7 @@ static void preview_text(const meshcore_conversation_t *c, const meshcore_messag
     else if (c->type == MESHCORE_CONVERSATION_DIRECT)
         snprintf(out, size, "%s", last->text);
     else
-        snprintf(out, size, _("%s: %s"), last->sender, last->text);
+        snprintf(out, size, _("%s: %s"), meshcore_model_sender_name(m, last->sender), last->text);
 }
 
 static bool add_row(messages_t *s, size_t index, const char *when)
@@ -297,16 +303,17 @@ static bool add_row(messages_t *s, size_t index, const char *when)
     if (c->type == MESHCORE_CONVERSATION_CHANNEL)
         snprintf(letters, sizeof(letters), "#");
     else
-        initials(c->name, letters);
+        initials(meshcore_model_conversation_name(s->model, c), letters);
     lv_obj_t *mark = text(avatar, letters, meshcore_typography_navigation(s->compact ? 320 : 1280), 0xD9C4FF);
     if (mark == NULL)
         return false;
     lv_obj_center(mark);
 
     int32_t x = s->compact ? 50 : 86;
-    lv_obj_t *name = text(row, c->name, meshcore_typography_navigation(s->compact ? 320 : 1280), 0xEFE6FF);
+    lv_obj_t *name = text(row, meshcore_model_conversation_name(s->model, c),
+                          meshcore_typography_navigation(s->compact ? 320 : 1280), 0xEFE6FF);
     char preview[MESHCORE_MODEL_NAME_SIZE + MESHCORE_MODEL_TEXT_SIZE + 8];
-    preview_text(c, last, preview, sizeof(preview));
+    preview_text(s->model, c, last, preview, sizeof(preview));
     lv_obj_t *line = text(row, preview, meshcore_typography_mono(), 0x9D96B3);
     lv_obj_t *time = text(row, when, meshcore_typography_mono(), 0x8F84A6);
     if (name == NULL || line == NULL || time == NULL)
@@ -361,7 +368,7 @@ static void build_list(messages_t *s, bool force)
         }
         h = hash(h, &order[k], sizeof(order[k]));
         h = hash(h, &c->unread, sizeof(c->unread));
-        h = hash_text(h, c->name);
+        h = hash_text(h, meshcore_model_conversation_name(s->model, c)); /* 0.9.44: a name given changes it */
         h = hash_text(h, when[k]);
     }
     if (!force && h == s->list_signature)
@@ -422,10 +429,10 @@ static const char *remove_label(meshcore_conversation_type_t type)
                                                     "  Remove the contact");
 }
 
-static void local_only(const meshcore_conversation_t *c, char *out, size_t size)
+static void local_only(const meshcore_model_t *m, const meshcore_conversation_t *c, char *out, size_t size)
 {
     if (c->type == MESHCORE_CONVERSATION_DIRECT)
-        snprintf(out, size, _("On this device only: %s keeps their messages."), c->name);
+        snprintf(out, size, _("On this device only: %s keeps their messages."), meshcore_model_conversation_name(m, c));
     else if (c->type == MESHCORE_CONVERSATION_ROOM)
         snprintf(out, size, "%s", _("On this device only: the room server keeps its history."));
     else
@@ -466,7 +473,7 @@ static void open_row_menu(messages_t *s, lv_obj_t *row, size_t index)
     if (row != NULL)
         lv_obj_add_state(row, LV_STATE_CHECKED);
     char hint[MESHCORE_MODEL_NAME_SIZE + 96];
-    local_only(c, hint, sizeof(hint));
+    local_only(s->model, c, hint, sizeof(hint));
     lv_label_set_text(s->sheet_hint, hint);
     lv_obj_set_hidden(s->share_item, !(c->type == MESHCORE_CONVERSATION_CHANNEL && c->has_secret));
     lv_label_set_text(lv_obj_get_child(s->remove_item, 0), remove_label(c->type));
@@ -487,7 +494,7 @@ static void show_confirm(messages_t *s, bool remove)
     if (c == NULL)
         return;
     char hint[MESHCORE_MODEL_NAME_SIZE + 96], text[2 * MESHCORE_MODEL_NAME_SIZE + 256];
-    local_only(c, hint, sizeof(hint));
+    local_only(s->model, c, hint, sizeof(hint));
     s->removing = remove;
     if (remove) {
         bool channel = c->type == MESHCORE_CONVERSATION_CHANNEL;
@@ -503,18 +510,18 @@ static void show_confirm(messages_t *s, bool remove)
         if (channel)
             snprintf(text, sizeof(text),
                      _("“%s” leaves the radio module with its history. To come back: its name and key, or its QR code."),
-                     c->name);
+                     meshcore_model_conversation_name(s->model, c));
         else
             snprintf(text, sizeof(text),
                      _("“%s” leaves the contacts of the radio module, with the conversation. A new advert can bring it "
                        "back."),
-                     c->name);
+                     meshcore_model_conversation_name(s->model, c));
     } else if (c->count == 0)
-        snprintf(text, sizeof(text), _("“%s” holds no messages.\n%s"), c->name, hint);
+        snprintf(text, sizeof(text), _("“%s” holds no messages.\n%s"), meshcore_model_conversation_name(s->model, c), hint);
     else
         snprintf(text, sizeof(text), c->count > 1 ? _("“%s”: %u messages erased from this device.\n%s")
                                                    : _("“%s”: %u message erased from this device.\n%s"),
-                 c->name, (unsigned int)c->count, hint);
+                 meshcore_model_conversation_name(s->model, c), (unsigned int)c->count, hint);
     if (!remove) {
         lv_label_set_text(s->confirm_title, _("Delete the history?"));
         lv_label_set_text(lv_obj_get_child(s->confirm_action, 0), _(""
@@ -651,8 +658,12 @@ static void erase_confirmed(lv_event_t *e)
 
 /* ---- Conversation view -------------------------------------------------- */
 
+static void close_replies(messages_t *s);
+static lv_obj_t *button(lv_obj_t *parent, const char *label, uint32_t color, uint32_t bg, uint32_t border);
+
 static void close_menu(messages_t *s)
 {
+    close_replies(s); /* 0.9.44: wherever the menu goes, the quick replies' list goes too */
     if (s->menu == NULL || s->menu_id == 0)
         return;
     lv_obj_set_hidden(s->menu, true);
@@ -684,6 +695,104 @@ static void show_keyboard(messages_t *s, bool shown)
 static void close_menu_overlay(void *user) { close_menu(user); }
 static const meshcore_overlay_ops_t menu_ops = {close_menu_overlay, NULL};
 
+/* ---- Quick replies (0.9.44) ------------------------------------------------------------ */
+
+static void close_replies(messages_t *s)
+{
+    if (s->replies == NULL || !s->replies_open)
+        return;
+    s->replies_open = false;
+    lv_obj_set_hidden(s->replies, true);
+    lv_obj_set_hidden(s->scrim, true);
+    meshcore_overlay_hidden(s->scrim);
+}
+
+static void close_replies_overlay(void *user) { close_replies(user); }
+static const meshcore_overlay_ops_t replies_ops = {close_replies_overlay, NULL};
+
+/* The sentence goes into the field, after what is typed: still to send,
+ * or to complete. Refused whole when the conversation's limit is passed. */
+static void reply_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    lv_obj_t *item = lv_event_get_current_target(e);
+    const char *reply = NULL;
+    for (size_t i = 0; i < MESHCORE_QUICK_REPLIES_MAX && reply == NULL; ++i)
+        if (s->reply_items[i] == item)
+            reply = meshcore_quick_replies_at(i);
+    close_replies(s);
+    if (reply == NULL || s->login)
+        return;
+    const char *now = lv_textarea_get_text(s->input);
+    size_t len = strlen(now);
+    char add[MESHCORE_QUICK_REPLY_BYTES + 2U];
+    snprintf(add, sizeof(add), "%s%s", len > 0 && now[len - 1] != ' ' ? " " : "", reply);
+    lv_textarea_set_cursor_pos(s->input, LV_TEXTAREA_CURSOR_LAST);
+    lv_textarea_add_text(s->input, add); /* the byte limit applies (input_event) */
+    show_keyboard(s, true);
+}
+
+static void open_replies(messages_t *s)
+{
+    if (s->replies == NULL || s->login || !s->open)
+        return;
+    close_menu(s);
+    show_keyboard(s, false); /* the list needs the room */
+    lv_obj_clean(s->replies);
+    memset(s->reply_items, 0, sizeof(s->reply_items));
+    bool c = s->compact;
+    lv_obj_t *title = text(s->replies, _("Quick replies"), c ? meshcore_typography_micro() : meshcore_typography_mono(),
+                           0x9D8CBD);
+    if (title == NULL)
+        return;
+    lv_obj_set_style_pad_all(title, 4, 0);
+    size_t count = meshcore_quick_replies_count();
+    for (size_t i = 0; i < count; ++i) {
+        lv_obj_t *item = button(s->replies, meshcore_quick_replies_at(i), 0xEFE6FF, 0x120C1E, 0);
+        if (item == NULL || lv_obj_add_event_cb(item, reply_clicked, LV_EVENT_CLICKED, s) == NULL)
+            break;
+        lv_obj_t *l = lv_obj_get_child(item, 0);
+        lv_obj_set_size(item, lv_pct(100), c ? 36 : 48);
+        lv_obj_set_style_bg_color(item, lv_color_hex(0x3A2554), LV_STATE_PRESSED);
+        lv_obj_set_style_radius(item, 8, 0);
+        lv_obj_set_style_text_font(l, meshcore_typography_body(), 0); /* emoji too */
+        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_width(l, lv_pct(100));
+        lv_obj_set_height(l, lv_font_get_line_height(meshcore_typography_body()));
+        lv_obj_set_align(l, LV_ALIGN_LEFT_MID);
+        lv_obj_set_style_pad_hor(item, c ? 8 : 14, 0);
+        s->reply_items[i] = item;
+    }
+    if (count == 0) {
+        lv_obj_t *none = text(s->replies, _("None yet: add some in Options > Keyboard and language."),
+                              c ? meshcore_typography_micro() : meshcore_typography_mono(), 0x7F7598);
+        if (none != NULL) {
+            lv_label_set_long_mode(none, LV_LABEL_LONG_MODE_WRAP);
+            lv_obj_set_width(none, lv_pct(100));
+            lv_obj_set_style_pad_all(none, 6, 0);
+        }
+    }
+    s->replies_open = true;
+    lv_obj_set_hidden(s->scrim, false);
+    lv_obj_set_hidden(s->replies, false);
+    lv_obj_move_foreground(s->scrim);
+    lv_obj_move_foreground(s->replies);
+    meshcore_overlay_shown(s->scrim, &replies_ops, s);
+    /* Above the composer, from its button; scrolls when the chat is short. */
+    lv_obj_update_layout(s->chat);
+    lv_area_t chat, bar;
+    lv_obj_get_coords(s->chat, &chat);
+    lv_obj_get_coords(lv_obj_get_parent(s->quick), &bar);
+    int32_t gap = 8, room = bar.y1 - chat.y1 - 2 * gap;
+    lv_obj_set_style_max_height(s->replies, LV_MAX(room, 60), 0);
+    lv_obj_update_layout(s->chat);
+    int32_t h = lv_obj_get_height(s->replies);
+    lv_obj_set_pos(s->replies, gap, LV_MAX(gap, bar.y1 - chat.y1 - h - gap));
+    lv_obj_scroll_to_y(s->replies, 0, LV_ANIM_OFF);
+}
+
+static void quick_clicked(lv_event_t *e) { open_replies(lv_event_get_user_data(e)); }
+
 static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
 {
     size_t index = 0;
@@ -698,6 +807,7 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     bool unrelayed = msg->unrelayed && msg->status == MESHCORE_MESSAGE_SENT;
     lv_obj_set_hidden(s->menu_resend, !(failed || unrelayed));
     lv_obj_set_hidden(s->menu_path, msg->relay_paths == 0); /* 0.9.41: a relay heard: its path */
+    lv_obj_set_hidden(s->menu_info, false); /* 0.9.44: every message */
     lv_obj_set_hidden(s->menu_hint, !(failed || unrelayed));
     lv_label_set_text(s->menu_hint, unrelayed ? _("No repeater relayed this message.")
                                               : _("No delivery receipt from the recipient."));
@@ -709,6 +819,11 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     lv_obj_set_style_border_width(bubble, 2, 0);
     lv_obj_set_hidden(s->scrim, false);
     lv_obj_set_hidden(s->menu, false);
+    /* The scrim is shared with the quick replies' list, which brings it to
+     * the front: the menu goes over it again, or it takes no touch (Tab5,
+     * 18/12: Info, Delete, Resend did nothing). */
+    lv_obj_move_foreground(s->scrim);
+    lv_obj_move_foreground(s->menu);
     meshcore_overlay_shown(s->scrim, &menu_ops, s);
     lv_obj_update_layout(s->chat);
     /* Under the whole message (bubble and status line), above it if no room. */
@@ -746,7 +861,7 @@ static bool add_message(messages_t *s, const meshcore_conversation_t *c, const m
     column(item, 4);
     lv_obj_set_flex_align(item, LV_FLEX_ALIGN_START, own ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START,
                           own ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START);
-    if (!own && c->type != MESHCORE_CONVERSATION_DIRECT && text(item, msg->sender, meshcore_typography_mono(), 0xB49BE0) == NULL)
+    if (!own && c->type != MESHCORE_CONVERSATION_DIRECT && text(item, meshcore_model_sender_name(s->model, msg->sender), meshcore_typography_mono(), 0xB49BE0) == NULL)
         return false;
     lv_obj_t *bubble = box(item, own && failed);
     lv_obj_t *body = bubble ? text(bubble, msg->text, meshcore_typography_message(), 0xECE4FB) : NULL;
@@ -887,8 +1002,9 @@ static void head_texts(messages_t *s)
         else
             snprintf(meta, sizeof(meta), "%s", _("DIRECT MESSAGE • DELIVERY RECEIPT"));
     }
-    if (strcmp(lv_label_get_text(s->name), c->name) != 0)
-        lv_label_set_text(s->name, c->name);
+    const char *title = meshcore_model_conversation_name(s->model, c); /* 0.9.44: the user's name first */
+    if (strcmp(lv_label_get_text(s->name), title) != 0)
+        lv_label_set_text(s->name, title);
     if (strcmp(lv_label_get_text(s->meta), meta) != 0)
         lv_label_set_text(s->meta, meta);
 }
@@ -934,6 +1050,8 @@ static void apply_login(messages_t *s)
         meshcore_field_set_sensitive(s->input, login);
         lv_textarea_set_placeholder_text(s->input, login ? _("Password (empty: guest access)") : _("Write a message…"));
         lv_label_set_text(lv_obj_get_child(s->send, 0), login ? _("LOG IN") : _("SEND"));
+        lv_obj_set_hidden(s->quick, login); /* 0.9.44: never into a password */
+        close_replies(s);
         s->limit = login ? MESHCORE_MODEL_PASSWORD_SIZE - 1U : meshcore_model_text_limit(s->model, s->conversation);
         if (login)
             set_login_note(s, _("This room asks for a login to read and write. Enter its password, or leave it empty for guest "
@@ -996,7 +1114,7 @@ static void back_clicked(lv_event_t *e) { meshcore_messages_close(((messages_t *
 static void send_clicked(lv_event_t *e) { send_now(lv_event_get_user_data(e)); }
 static void history_pressed(lv_event_t *e) { show_keyboard(lv_event_get_user_data(e), false); }
 static void history_scrolled(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); }
-static void scrim_pressed(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); }
+static void scrim_pressed(lv_event_t *e) { close_menu(lv_event_get_user_data(e)); /* and the quick replies */ }
 
 /* 0.9.41: the first relay heard, on the map. */
 static void path_clicked(lv_event_t *e)
@@ -1008,15 +1126,26 @@ static void path_clicked(lv_event_t *e)
     const meshcore_message_t *msg = s->model != NULL ? meshcore_model_find_message(s->model, id, &index) : NULL;
     if (msg == NULL || msg->relay_paths == 0)
         return;
-    const meshcore_relay_path_t *rp = &msg->paths[0];
+    /* 0.9.46: the same path as the message's Info: a received message's
+     * repeaters from here back to its sender, and the sender at the end when
+     * it advertises a position (before: in the packet's order, no sender). */
     meshcore_path_t path;
-    meshcore_path_resolve(s->model, rp->hashes, rp->hash_size, rp->hash_count, &path);
-    path.has_snr = true;
-    path.snr_quarter_db = rp->snr_quarter_db;
+    if (!meshcore_message_info_path(s->model, id, 0, &path))
+        return;
     char title[64];
     snprintf(title, sizeof(title), _("Path: %u repeater(s), %u on the map"), (unsigned)path.count,
              (unsigned)path.placed);
     meshcore_map_show_path(&path, title);
+}
+
+/* 0.9.44: the message's Info. */
+static void info_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    uint32_t id = s->menu_id;
+    close_menu(s);
+    if (s->model != NULL && id != 0)
+        (void)meshcore_message_info_open(lv_obj_get_parent(s->chat), s->model, id); /* over the whole stage */
 }
 
 static void resend_clicked(lv_event_t *e)
@@ -1279,9 +1408,13 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_border_side(composer, LV_BORDER_SIDE_TOP, 0);
     lv_obj_set_style_border_width(composer, 1, 0);
     lv_obj_set_style_border_color(composer, lv_color_hex(0x2F2540), 0);
-    s->input = lv_textarea_create(composer);
-    if (s->input == NULL)
+    /* 0.9.44: quick replies, before the field. */
+    s->quick = button(composer, LV_SYMBOL_CHARGE, 0xF2D2A0, 0x1B1230, 0x6F55A0);
+    s->input = s->quick != NULL ? lv_textarea_create(composer) : NULL;
+    if (s->input == NULL || lv_obj_add_event_cb(s->quick, quick_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
+    lv_obj_set_size(s->quick, c ? 34 : 48, c ? 34 : 48);
+    lv_obj_set_style_pad_all(s->quick, 0, 0);
     lv_textarea_set_one_line(s->input, true);
     lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
     lv_obj_set_height(s->input, c ? 34 : 48);
@@ -1353,7 +1486,11 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_t *path = button(s->menu, _(""
                                        LV_SYMBOL_GPS
                                        "  Path on the map"), 0xF2D2A0, 0x120C1E, 0); /* 0.9.41 */
-    if (resend == NULL || hint == NULL || erase == NULL || path == NULL ||
+    lv_obj_t *info = button(s->menu, _(""
+                                       LV_SYMBOL_LIST
+                                       "  Info"), 0xE0CDFC, 0x120C1E, 0); /* 0.9.44 */
+    if (resend == NULL || hint == NULL || erase == NULL || path == NULL || info == NULL ||
+        lv_obj_add_event_cb(info, info_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(path, path_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(resend, resend_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(erase, delete_clicked, LV_EVENT_CLICKED, s) == NULL)
@@ -1362,10 +1499,12 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     s->menu_hint = hint;
     s->menu_delete = erase;
     s->menu_path = path;
+    s->menu_info = info;
     lv_obj_move_to_index(path, 0); /* first: above Resend */
+    lv_obj_move_to_index(info, 0); /* 0.9.44: Info above all */
     lv_obj_set_hidden(path, true);
-    lv_obj_t *items[] = {resend, erase, path};
-    for (unsigned int i = 0; i < 3; ++i) {
+    lv_obj_t *items[] = {resend, erase, path, info};
+    for (unsigned int i = 0; i < 4; ++i) {
         lv_obj_set_size(items[i], c ? 180 : 260, c ? 40 : 52);
         lv_obj_set_style_bg_color(items[i], lv_color_hex(0x3A2554), LV_STATE_PRESSED);
         lv_obj_set_style_radius(items[i], 8, 0);
@@ -1375,6 +1514,24 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_label_set_long_mode(hint, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(hint, c ? 180 : 260);
     lv_obj_set_style_pad_all(hint, 6, 0);
+    /* 0.9.44: the quick replies' list, over the conversation like the menu. */
+    s->replies = box(s->chat, false);
+    if (s->replies == NULL)
+        return false;
+    lv_obj_set_floating(s->replies, true);
+    lv_obj_set_hidden(s->replies, true);
+    lv_obj_set_size(s->replies, c ? lv_pct(92) : 520, LV_SIZE_CONTENT);
+    column(s->replies, 4);
+    meshcore_ui_scroller(s->replies);
+    lv_obj_set_style_pad_all(s->replies, 6, 0);
+    lv_obj_set_style_radius(s->replies, 12, 0);
+    lv_obj_set_style_border_width(s->replies, 1, 0);
+    lv_obj_set_style_border_color(s->replies, lv_color_hex(0x7B4FD0), 0);
+    lv_obj_set_style_bg_color(s->replies, lv_color_hex(0x120C1E), 0);
+    lv_obj_set_style_bg_opa(s->replies, 245, 0);
+    meshcore_ui_shadow(s->replies, 24, 0);
+    lv_obj_set_style_shadow_color(s->replies, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_shadow_opa(s->replies, 150, 0);
     return true;
 }
 
@@ -1653,6 +1810,7 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
     meshcore_field_set_sensitive(s->input, false);
     lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
     lv_label_set_text(lv_obj_get_child(s->send, 0), _("SEND"));
+    lv_obj_set_hidden(s->quick, false); /* 0.9.44; apply_login hides it for a room's password */
     apply_login(s); /* a room not logged in asks its password first */
     head_texts(s);
     meshcore_workspace_set_staged(s->workspace, true);
@@ -1705,6 +1863,10 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->menu_resend = s->menu_resend != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_resend) ? s->menu_resend : NULL;
     out->menu_delete = s->menu_id != 0 ? s->menu_delete : NULL;
     out->menu_path = s->menu_path != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_path) ? s->menu_path : NULL;
+    out->menu_info = s->menu_info != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_info) ? s->menu_info : NULL;
+    out->quick = s->quick != NULL && !lv_obj_is_hidden(s->quick) ? s->quick : NULL;
+    out->replies_open = s->replies_open;
+    memcpy(out->reply_items, s->reply_items, sizeof(out->reply_items));
     out->text_limit = s->limit;
     out->list_menu = s->row_menu != SIZE_MAX;
     out->list_confirm = s->row_menu != SIZE_MAX && s->confirming;

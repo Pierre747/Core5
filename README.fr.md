@@ -54,9 +54,14 @@ avec tous les appareils et toutes les applications MeshCore.
     <td><img src="docs/images/fr/discover.webp" alt="DISCOVER : les nœuds à portée répondent"><br><b>DISCOVER et ADVERTISE</b> : les nœuds à portée directe répondent, toi tu t'annonces.</td>
     <td><img src="docs/images/fr/banner.webp" alt="Un bandeau de nouveau message qui glisse depuis le haut"><br><b>Bandeaux</b> : nouveau message, radio perdue ou revenue, nouvelle version ; un appui y emmène.</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/fr/info.webp" alt="Les infos d'un message : répéteurs traversés, signal"><br><b>Infos d'un message</b> : appui long, et on voit par quels répéteurs il est passé, avec le signal.</td>
+    <td><img src="docs/images/fr/quick-replies.webp" alt="Les réponses rapides à côté du champ"><br><b>Réponses rapides</b> : 10 phrases prêtes à l'emploi, à un appui du champ de message.</td>
+  </tr>
 </table>
 
-- 💬 **Parler** : canaux (Public, #hashtag, privés par QR code), messages directs avec accusés de réception, rooms.
+- 💬 **Parler** : canaux (Public, #hashtag, privés par QR code), messages directs avec accusés de réception, rooms, réponses rapides.
+- 🏷️ **Nommer** : renomme un contact ou un répéteur à ta façon, sur ta Tab5 seulement ; son nom annoncé reste visible en petit.
 - 🗺️ **Voir** : la carte (OpenStreetMap sans clé, CARTO et Geoapify avec [ta clé gratuite](DOCUMENTATION.fr.md#obtenir-une-clé-de-carte-facultatif), tes tuiles sur la microSD), les nœuds autour de toi, le GPS.
 - 🔐 **Garder** : historique chiffré, code PIN, effacement d'urgence, aucune clé ni mot de passe dans les journaux.
 - 🌍 **Vivre avec** : anglais, français, espagnol ; Wi-Fi ; animations légères ; mises à jour signées par le Wi-Fi.

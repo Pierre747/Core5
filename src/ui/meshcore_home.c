@@ -152,18 +152,23 @@ void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE
  * name in capitals (or its key while unnamed), like a naval radar track. */
 void meshcore_home_radar_contact(const meshcore_node_t *n, meshcore_radar_contact_t *out)
 {
+    meshcore_home_radar_contact_named(n, n->name, out);
+}
+
+void meshcore_home_radar_contact_named(const meshcore_node_t *n, const char *name, meshcore_radar_contact_t *out)
+{
     static const char *const kinds[] = {"NODE", "CLT", "RPT", "ROOM", "SNS"};
     const char *kind = n->type >= MESHCORE_NODE_UNKNOWN && n->type <= MESHCORE_NODE_SENSOR ? kinds[n->type] : "NODE";
     uint32_t h = 2166136261U; /* FNV-1a of the key: close keys, distant numbers */
     for (size_t i = 0; i < MESHCORE_MODEL_KEY_PREFIX; ++i)
         h = (h ^ n->key[i]) * 16777619U;
     snprintf(out->callsign, sizeof(out->callsign), "%s-%04u", kind, (unsigned int)(h % 9000U + 1000U));
-    if (n->name[0] == '\0') {
+    if (name == NULL || name[0] == '\0') {
         snprintf(out->name, sizeof(out->name), "%02X%02X%02X", n->key[0], n->key[1], n->key[2]);
         return;
     }
     size_t o = 0;
-    for (const unsigned char *p = (const unsigned char *)n->name; *p != '\0' && o + 3 < sizeof(out->name); ++p) {
+    for (const unsigned char *p = (const unsigned char *)name; *p != '\0' && o + 3 < sizeof(out->name); ++p) {
         unsigned char c = *p;
         if (c >= 'a' && c <= 'z')
             c = (unsigned char)(c - 'a' + 'A');
@@ -201,7 +206,8 @@ static void show_contacts(panel_t *p, const meshcore_model_t *m)
         if (best == nodes)
             break;
         taken[best] = true;
-        meshcore_home_radar_contact(meshcore_model_node(m, best), &contacts[count++]);
+        meshcore_home_radar_contact_named(meshcore_model_node(m, best),
+                                          meshcore_model_node_name(m, meshcore_model_node(m, best)), &contacts[count++]);
     }
     if (count > 0 && !meshcore_radar_set_contacts(p->radar, contacts, count))
         LV_LOG_WARN("SITREP contacts refused");
@@ -285,7 +291,8 @@ void meshcore_home_plot(const meshcore_model_t *m, const meshcore_map_position_t
         meshcore_radar_plot_t *pl = &plots[i];
         memset(pl, 0, sizeof(*pl));
         meshcore_radar_contact_t tag;
-        meshcore_home_radar_contact(meshcore_model_node(m, pick[i]), &tag);
+        meshcore_home_radar_contact_named(meshcore_model_node(m, pick[i]),
+                                          meshcore_model_node_name(m, meshcore_model_node(m, pick[i])), &tag);
         snprintf(pl->name, sizeof(pl->name), "%s", tag.name);
         double angle, frac;
         if (located[i]) {

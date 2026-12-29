@@ -516,6 +516,11 @@ static void time_hook(bool automatic, const char *zone, int hour, int minute)
 
 /* ---- Affichage et verrouillage ---------------------------------------------------------- */
 
+static void count_draws(lv_event_t *e)
+{
+    ++*(unsigned int *)lv_event_get_user_data(e);
+}
+
 /* The screensaver shows the time, the date, and the model's summary. */
 static void check_saver(lv_obj_t *saver)
 {
@@ -625,6 +630,18 @@ static void test_display(bool compact)
     CHECK(lv_obj_has_state(d.theme[1], LV_STATE_CHECKED) && !lv_obj_has_state(d.theme[0], LV_STATE_CHECKED));
     click(d.theme[0]);
     CHECK(p->theme == MESHCORE_THEME_VIOLET && meshcore_device_snapshot(&dev) && !dev.night);
+    /* 0.9.44: on the Tab5, the flush turns the pixels red: the overlay stays
+     * hidden and meshcore_device_night() says when to filter. */
+    CHECK(!meshcore_device_night());
+    meshcore_device_set_night_in_flush(true);
+    click(d.theme[1]);
+    CHECK(meshcore_device_night() && meshcore_device_snapshot(&dev) && !dev.night);
+    click(d.theme[0]);
+    CHECK(!meshcore_device_night());
+    meshcore_device_set_night_in_flush(false);
+    click(d.theme[1]);
+    CHECK(!meshcore_device_night() && meshcore_device_snapshot(&dev) && dev.night);
+    click(d.theme[0]);
 
     /* 0.9.26, text size: NORMAL by default; LARGE waits for a restart (the
      * simulator cannot restart: no RESTART button, the note says when). */
@@ -1325,7 +1342,22 @@ static void h_internal_check(lv_obj_t *holder, meshcore_device_settings_snapshot
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, t));
     CHECK(strstr(t->card_status, "Dans la mémoire de la Tab5 (pas de microSD) : ") == t->card_status);
-    CHECK(lv_obj_has_state(t->logs, LV_STATE_DISABLED) && !lv_obj_has_state(t->export_backup, LV_STATE_DISABLED));
+    /* 0.9.51: logs in the Tab5's memory too, rotating (the 3 latest), and
+     * they and the backups can go over USB. */
+    CHECK(!lv_obj_has_state(t->logs, LV_STATE_DISABLED) && !lv_obj_has_state(t->export_backup, LV_STATE_DISABLED));
+    CHECK(!lv_obj_has_state(t->logs_usb, LV_STATE_DISABLED) && t->backup_usb != NULL);
+    char dir[300], path[340];
+    snprintf(dir, sizeof(dir), "%s/core5/logs", meshcore_device_storage());
+    CHECK(!meshcore_storage_is_dir(dir) || meshcore_storage_remove_tree(dir));
+    for (int i = 0; i < 4; ++i) {
+        click(t->logs);
+        CHECK(meshcore_device_settings_snapshot(holder, t) && strstr(t->logs_status, "Journal écrit : core5-log-") == t->logs_status);
+    }
+    for (int i = 1; i <= 4; ++i) {
+        snprintf(path, sizeof(path), "%s/core5-log-%03d.txt", dir, i);
+        CHECK(meshcore_storage_is_file(path) == (i >= 2));
+    }
+    CHECK(meshcore_storage_remove_tree(dir));
 }
 
 static void test_tools(void)
@@ -1367,6 +1399,16 @@ static void test_tools(void)
     click(t.export_backup);
     snprintf(path, sizeof(path), "%s/core5/backup/core5-backup-002.txt", card);
     CHECK(meshcore_storage_is_file(path));
+    /* 0.9.51: the backups over USB, for a Tab5 without a card. */
+    CHECK(t.backup_usb != NULL && find_text(t.backup_usb, "ENVOYER PAR USB") != NULL);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.backup_usb, LV_STATE_DISABLED));
+    click(t.backup_usb);
+    for (int i = 0; i < 100 && meshcore_device_settings_snapshot(holder, &t) && strstr(t.backup_status, "envoyée") == NULL; ++i) {
+        run(1000);
+        usleep(2000);
+    }
+    CHECK(strstr(t.backup_status, "2 sauvegarde(s) envoyée(s) par USB") != NULL);
+    CHECK(meshcore_storage_is_file(path)); /* never erased by a send */
 
     /* Logs: keys wiped from every line. */
     click(t.logs);
@@ -1468,7 +1510,7 @@ static void test_tools(void)
     CHECK(meshcore_storage_is_file(prefs_file));
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.export_backup, LV_STATE_DISABLED));
-    /* The Tab5's own store, no card (0.9.11): said so; logs stay for a card. */
+    /* The Tab5's own store, no card (0.9.11): said so; logs there too (0.9.51). */
     secrets_fake.keys_readable = true;
     secrets_fake.wifi_known = true;
     meshcore_device_set_storage_internal(true);
@@ -2593,6 +2635,57 @@ static void test_memory_view(int32_t width, int32_t height)
     lv_display_delete(display);
 }
 
+/* 0.9.47 (Tab5, 18/12: a white flash on the screensaver at each minute):
+ * under the sleep screen or the lock, the app beneath is not drawn any more;
+ * it is again once uncovered. On a display that renders. */
+static void test_covered_app(void)
+{
+    static uint16_t band[1280 * 36];
+    lv_display_t *display = lv_display_create(1280, 720);
+    CHECK(display);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, band, NULL, sizeof(band), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, flush_nothing);
+    CHECK(meshcore_device_attach(display));
+    lv_obj_t *probe = lv_obj_create(lv_display_get_screen_active(display));
+    unsigned int drawn = 0;
+    lv_obj_add_event_cb(probe, count_draws, LV_EVENT_DRAW_MAIN, &drawn);
+    lv_refr_now(display);
+    CHECK(drawn > 0 && meshcore_device_app_drawn()); /* awake: drawn */
+    meshcore_device_snapshot_t dev;
+    meshcore_device_sleep_now();
+    CHECK(meshcore_device_snapshot(&dev) && dev.asleep && !meshcore_device_app_drawn());
+    lv_refr_now(display);
+    drawn = 0;
+    lv_obj_invalidate(probe);   /* the app changes beneath */
+    lv_obj_invalidate(dev.sleep); /* the minute redraws the screensaver */
+    lv_refr_now(display);
+    CHECK(drawn == 0);
+    lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL); /* woken: drawn again whole */
+    CHECK(meshcore_device_app_drawn());
+    lv_refr_now(display);
+    CHECK(drawn > 0);
+    meshcore_device_lock_now(); /* the lock hides it all too */
+    CHECK(meshcore_device_snapshot(&dev) && dev.locked && !meshcore_device_app_drawn());
+    lv_refr_now(display);
+    drawn = 0;
+    lv_obj_invalidate(dev.lock);
+    lv_refr_now(display);
+    CHECK(drawn == 0);
+    if (!meshcore_device_pin_set()) {
+        lv_obj_send_event(dev.lock, LV_EVENT_CLICKED, NULL); /* a double touch unlocks */
+        lv_obj_send_event(dev.lock, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_device_snapshot(&dev) && !dev.locked && meshcore_device_app_drawn());
+        lv_refr_now(display);
+        CHECK(drawn > 0);
+        meshcore_device_lock_now();
+    }
+    /* The display goes while covered: nothing left behind. */
+    lv_obj_delete(probe);
+    lv_display_delete(display);
+    CHECK(meshcore_device_app_drawn());
+}
+
 static void test_screen(int32_t width, int32_t height)
 {
     lv_display_t *display = lv_display_create(width, height);
@@ -2611,6 +2704,28 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
     run(1400);
     lv_obj_update_layout(nav);
+    { /* 0.9.49: what is learned of a repeater, in the Tab5's memory (here the test card);
+       * 0.9.53 (issue #6): at most every 30 s, never inside the radio reading */
+        uint8_t key[6] = {0x86, 0xFE, 0x2E, 1, 2, 3};
+        char path[300];
+        snprintf(path, sizeof(path), "%s/core5/config/nodes.txt", meshcore_device_internal_storage());
+        run(MESHCORE_NAVIGATION_SAVE_MS + 1100U); /* what the start learned: written */
+        remove(path);
+        meshcore_node_details_t *e = meshcore_model_details_edit(&model, key, true);
+        CHECK(e != NULL);
+        snprintf(e->owner, sizeof(e->owner), "Pierre");
+        meshcore_model_details_changed(&model, key);
+        CHECK(!meshcore_storage_is_file(path)); /* not from the change itself */
+        for (int i = 0; i < 50; ++i) /* a burst of changes: still nothing written */
+            meshcore_model_details_changed(&model, key);
+        CHECK(!meshcore_storage_is_file(path));
+        run(MESHCORE_NAVIGATION_SAVE_MS + 1100U);
+        CHECK(meshcore_storage_is_file(path));
+        meshcore_model_clear_details(&model); /* none left: the file goes, at the next write */
+        CHECK(meshcore_storage_is_file(path));
+        meshcore_navigation_save_now(nav);
+        CHECK(!meshcore_storage_is_file(path));
+    }
 
     test_display(compact);
     test_mesh();
@@ -2659,6 +2774,7 @@ int main(void)
     test_screen(1024, 576); /* smaller landscape screen (layout kept from 0.9.0) */
     test_keyboard_redraw();
     test_battery_curve();
+    test_covered_app();
     test_memory_view(1280, 720);
     test_memory_view(320, 480);
     test_taps();

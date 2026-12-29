@@ -103,6 +103,15 @@ CORE5.
 - Interrupteurs du module : **2 et 7 sur ON**, tous les autres sur OFF.
 - Liaison : la Tab5 reçoit sur **G7** et émet sur **G6**, 115 200 bauds, 8N1,
   NMEA 0183. Le firmware allume le **5 V du M5-Bus** au démarrage.
+- Depuis la 0.9.51, `src/app/meshcore_gps_hunt.c` cherche la ligne : M5-Bus
+  (RX G7, TX G6) puis port Grove (RX G54, fil blanc depuis la 0.9.53 : un
+  Unit GPS émet sur son UART_TX, le fil blanc ; la 0.9.51 et la 0.9.52
+  écoutaient G53, le fil jaune, à tort ; rien n'y est piloté : la liaison
+  radio relâche G53 et G54 tant que le GPS écoute ou a été trouvé là), à
+  115 200, 38 400 puis 9 600 bauds, 2,5 s par essai ; deux phrases NMEA
+  vérifiées suffisent à garder une ligne, 10 s de silence relancent la
+  recherche sur la même ligne d'abord. Le 5 V (EXT_5V) alimente aussi le port
+  Grove. Tests : `tests/test_meshcore_gps_hunt.c`.
 - Options › Système › GPS dit ce que fait le module : aucun module, recherche
   des satellites, position reçue (avec satellites et HDOP), ou muet. Le
   premier fix recentre la carte et le réticule GPS apparaît.
@@ -1174,3 +1183,15 @@ MeshCore (Unit C6L, firmware 1.19) ou ne concerne que la Tab5.
   des ondes et un contour qui gonfle, puis un éclair ; dans Contacts,
   ADVERTISE reste animé 1,8 s au moins (la radio envoie l'annonce en
   quelques millisecondes).
+
+## Horloge de la Tab5 (RX8130CE, 0.9.51)
+
+- Sur le bus I2C interne (G31/G32), adresse 0x32 ; `firmware/main/tab5_rtc.c`,
+  registres dans `src/app/meshcore_rtc.c` (tests : `tests/test_meshcore_rtc.c`).
+- Lue juste après `tab5_board_init()` : si le drapeau VLF est à 0 et l'heure
+  après le 01/01/2025, elle règle l'horloge système (UTC). La RAM utilisateur
+  (20h-23h) garde la source : « C5 » + 1 (GPS/réseau) ou 2 (à la main) ;
+  seule une heure sûre est donnée au C6L.
+- Écrite à chaque heure GPS ou NTP, et à chaque réglage à la main, seulement
+  si elle est décalée de 2 s ou plus : STOP, heure, VLF effacé, source, reprise.
+  Aucun autre registre n'est touché (ni charge, ni sortie FOUT).

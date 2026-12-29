@@ -45,6 +45,27 @@ int main(void)
     /* Two-byte identifiers. */
     const uint8_t two[] = {0xC3, 0x03};
     CHECK(meshcore_path_resolve(&model, two, 2, 1, &p) == 1 && strcmp(p.hops[0].name, "Paul T-Deck") == 0);
+    /* 0.9.49: positions advertised before, kept in the details: a hop
+     * heard without its position (Escassefort), and one not heard since
+     * the start (EE), are placed; Escassefort keeps its node's name. */
+    uint8_t esc[6] = {0xB2, 0x02, 20}, ee[6] = {0xEE, 0x05, 0x06};
+    meshcore_node_details_t *e = meshcore_model_details_edit(&model, esc, true);
+    CHECK(e != NULL);
+    e->type = MESHCORE_NODE_REPEATER;
+    e->has_location = true;
+    e->latitude_e6 = 44470000;
+    e->longitude_e6 = 330000;
+    e = meshcore_model_details_edit(&model, ee, true);
+    CHECK(e != NULL);
+    e->type = MESHCORE_NODE_REPEATER;
+    snprintf(e->name, sizeof(e->name), "Gaujac");
+    e->has_location = true;
+    e->latitude_e6 = 44489500;
+    e->longitude_e6 = 102500;
+    meshcore_model_details_changed(&model, NULL);
+    CHECK(meshcore_path_resolve(&model, hashes, 1, 4, &p) == 4 && p.placed == 4);
+    CHECK(p.hops[1].placed && strcmp(p.hops[1].name, "Escassefort") == 0 && p.hops[1].point.latitude > 44.46);
+    CHECK(p.hops[3].known && p.hops[3].placed && strcmp(p.hops[3].name, "Gaujac") == 0);
     /* Limits. */
     uint8_t many[20];
     memset(many, 0xA1, sizeof(many));

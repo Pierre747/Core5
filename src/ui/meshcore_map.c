@@ -96,6 +96,7 @@ typedef struct {
     meshcore_map_node_spot_t spots[MESHCORE_MAP_NODES_MAX]; /* drawn last frame, for touches */
     unsigned int spot_count, labels;
     int selected; /* node of the open card, -1 none */
+    bool card_pointed; /* 0.9.47: the card of the pointed position (RETIRER) */
     /* 0.9.2: LVGL renders the screen in bands (36 lines on the Tab5) and
      * calls draw_map for each. What a view needs (where the markers go,
      * which names fit, measured texts) is worked out once per view; each
@@ -301,11 +302,36 @@ static const meshcore_basemap_t *default_basemap(void)
     return d;
 }
 
+/* Where map tiles are kept: the card; without one (0.9.51), a small cache
+ * in the Tab5's own memory; NULL when neither. */
+static bool tiles_internal(void)
+{
+    return !(shared.root[0] && shared.card.present) && shared.internal[0] && meshcore_storage_is_dir(shared.internal);
+}
+
+static const char *tiles_root(void)
+{
+    if (shared.root[0] && shared.card.present)
+        return shared.root;
+    return tiles_internal() ? shared.internal : NULL;
+}
+
+/* The cache size: Options › Map on a card, a fixed small one in the memory. */
+static uint64_t cache_budget(void)
+{
+    return tiles_internal() ? MESHCORE_BASEMAP_INTERNAL_CACHE_BYTES : (uint64_t)shared.config.cache_mib << 20;
+}
+
 /* Scans the card and picks the basemap of the settings (else the default). */
 static void select_basemap(void)
 {
     ensure_config();
-    meshcore_basemap_scan(shared.root[0] && shared.card.present ? shared.root : NULL, &shared.basemaps);
+    if (tiles_internal())
+        meshcore_basemap_scan_internal(shared.internal, &shared.basemaps);
+    else
+        meshcore_basemap_scan(shared.root[0] && shared.card.present ? shared.root : NULL, &shared.basemaps);
+    if (shared.fetcher != NULL)
+        meshcore_fetcher_set_cache_budget(shared.fetcher, cache_budget());
     const meshcore_basemap_t *b = meshcore_basemap_find(&shared.basemaps, shared.config.basemap);
     if (b == NULL || !b->usable)
         b = default_basemap();
@@ -341,6 +367,43 @@ static void line(lv_layer_t *layer, int32_t x1, int32_t y1, int32_t x2, int32_t 
     l.p2.x = x2;
     l.p2.y = y2;
     lv_draw_line(layer, &l);
+}
+
+/* 0.9.48: a dashed line (LVGL dashes only straight across or down): the
+ * part inside the clip area (Liang-Barsky), then one stroke per dash. */
+static void dashed_line(lv_layer_t *layer, const lv_area_t *clip, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
+                        int32_t width, int32_t dash, int32_t gap, uint32_t color, lv_opa_t opa)
+{
+    double dx = x2 - x1, dy = y2 - y1, t0 = 0.0, t1 = 1.0;
+    const double p[4] = {-dx, dx, -dy, dy};
+    const double q[4] = {x1 - (clip->x1 - 20.0), (clip->x2 + 20.0) - x1, y1 - (clip->y1 - 20.0), (clip->y2 + 20.0) - y1};
+    for (int i = 0; i < 4; ++i) {
+        if (p[i] == 0.0) {
+            if (q[i] < 0.0)
+                return;
+            continue;
+        }
+        double t = q[i] / p[i];
+        if (p[i] < 0.0)
+            t0 = t > t0 ? t : t0;
+        else
+            t1 = t < t1 ? t : t1;
+        if (t0 > t1)
+            return;
+    }
+    double len = sqrt(dx * dx + dy * dy);
+    if (len < 1.0)
+        return;
+    double step = (double)(dash + gap) / len, on = (double)dash / len;
+    /* Dashes counted from the start of the whole line: they stay put while the map moves. */
+    double t = floor(t0 / step) * step;
+    for (int n = 0; t < t1 && n < 400; t += step, ++n) {
+        double a = t < t0 ? t0 : t, b = t + on > t1 ? t1 : t + on;
+        if (b <= a)
+            continue;
+        line(layer, x1 + (int32_t)lround(dx * a), y1 + (int32_t)lround(dy * a), x1 + (int32_t)lround(dx * b),
+             y1 + (int32_t)lround(dy * b), width, color, opa);
+    }
 }
 
 static void tag(map_t *s, lv_layer_t *layer, int32_t x, int32_t y, const char *text)
@@ -744,9 +807,21 @@ bool meshcore_map_point_at(meshcore_geo_point_t g)
     shared.pointed_set = true;
     shared.pointed_order = ++shared.order;
     position_touch();
-    meshcore_trace("position", "position pointed on the map");
+    meshcore_notice("position", "position pointed on the map");
     if (shared.live != NULL)
         glide_to(shared.live, g, 0);
+    return true;
+}
+
+bool meshcore_map_forget_pointed(void)
+{
+    if (!shared.pointed_set)
+        return false;
+    shared.pointed_set = false;
+    position_touch();
+    meshcore_notice("position", "pointed position removed");
+    if (shared.live != NULL)
+        lv_obj_invalidate(shared.live->map);
     return true;
 }
 
@@ -895,7 +970,7 @@ static void place_nodes(map_t *s, const lv_area_t *a)
         const meshcore_node_t *n = meshcore_model_node(s->model, s->spots[k].index);
         if (n == NULL)
             continue;
-        if (meshcore_map_node_label_place(s->spots[k].x, s->spots[k].y, n->name, s->compact, placed, &placed_count,
+        if (meshcore_map_node_label_place(s->spots[k].x, s->spots[k].y, meshcore_model_node_name(s->model, n), s->compact, placed, &placed_count,
                                           MESHCORE_MAP_NODES_MAX, &clip, s->names[s->name_count].text,
                                           &s->names[s->name_count].box)) {
             s->names[s->name_count].stale = s->spot_stale[k];
@@ -928,6 +1003,48 @@ static void node_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
 
 static void position_of_tab5(meshcore_geo_point_t *p, bool *ok);
 
+/* 0.9.46: where a path starts: the Tab5 (GPS, fixed or pointed position),
+ * else the position its radio last advertised (sent from the GPS earlier).
+ * 0.9.48 (Tab5, 18/12: no line at all from an Internet position): else the
+ * approximate Internet position, drawn dashed, when it is believable: within
+ * radio range of the first repeater placed (or of the sender, heard
+ * directly). A Starlink address placed in Paris is 500 km off: refused. */
+#define PATH_APPROX_MAX_M 150000.0
+
+typedef enum { START_NONE, START_KNOWN, START_APPROX, START_FAR } path_start_t;
+
+static path_start_t path_start(const map_t *s, meshcore_geo_point_t *p, double *metres)
+{
+    bool ok = false;
+    position_of_tab5(p, &ok);
+    if (ok)
+        return START_KNOWN;
+    const meshcore_advert_location_t *radio = s != NULL && s->model != NULL ? meshcore_model_advert_location(s->model) : NULL;
+    if (radio != NULL && (radio->latitude_e6 != 0 || radio->longitude_e6 != 0)) {
+        p->latitude = radio->latitude_e6 / 1e6;
+        p->longitude = radio->longitude_e6 / 1e6;
+        return START_KNOWN;
+    }
+    meshcore_map_position_t pos;
+    meshcore_map_position(&pos);
+    if (pos.source != MESHCORE_MAP_POSITION_APPROX)
+        return START_NONE;
+    *p = pos.point;
+    const meshcore_geo_point_t *next = NULL; /* the first point after you */
+    for (size_t i = 0; next == NULL && i < shared.path.count; ++i)
+        if (shared.path.hops[i].placed)
+            next = &shared.path.hops[i].point;
+    if (next == NULL && shared.path.has_end)
+        next = &shared.path.end;
+    double d = 0.0;
+    if (next != NULL && meshcore_geo_distance(*p, *next, &d, NULL) && d > PATH_APPROX_MAX_M) {
+        if (metres != NULL)
+            *metres = d;
+        return START_FAR;
+    }
+    return START_APPROX;
+}
+
 /* 0.9.41: the path: from the Tab5 through each repeater placed, numbered. */
 static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
 {
@@ -937,10 +1054,10 @@ static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
     int32_t px = 0, py = 0;
     bool have_prev = false;
     meshcore_geo_point_t me;
-    bool me_ok = false;
-    position_of_tab5(&me, &me_ok);
+    path_start_t start = path_start(s, &me, NULL);
+    bool approx = start == START_APPROX; /* its first line dashed */
     double x, y;
-    if (me_ok && meshcore_geo_to_pixel(me, s->zoom, &x, &y)) {
+    if ((start == START_KNOWN || approx) && meshcore_geo_to_pixel(me, s->zoom, &x, &y)) {
         px = a->x1 + (int32_t)lround(x - left);
         py = a->y1 + (int32_t)lround(y - top);
         have_prev = true;
@@ -951,8 +1068,11 @@ static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
         if (!h->placed || !meshcore_geo_to_pixel(h->point, s->zoom, &x, &y))
             continue;
         int32_t hx = a->x1 + (int32_t)lround(x - left), hy = a->y1 + (int32_t)lround(y - top);
-        if (have_prev)
+        if (have_prev && approx)
+            dashed_line(layer, a, px, py, hx, hy, s->compact ? 2 : 3, s->compact ? 8 : 12, s->compact ? 6 : 9, 0xF2B04C, 200);
+        else if (have_prev)
             line(layer, px, py, hx, hy, s->compact ? 2 : 4, 0xF2B04C, 230);
+        approx = false;
         lv_draw_rect_dsc_t dot;
         lv_draw_rect_dsc_init(&dot);
         dot.radius = LV_RADIUS_CIRCLE;
@@ -989,7 +1109,9 @@ static void path_marks(map_t *s, lv_layer_t *layer, const lv_area_t *a)
     }
     if (shared.path.has_end && meshcore_geo_to_pixel(shared.path.end, s->zoom, &x, &y)) { /* the contact */
         int32_t ex = a->x1 + (int32_t)lround(x - left), ey = a->y1 + (int32_t)lround(y - top);
-        if (have_prev)
+        if (have_prev && approx) /* heard directly, from an approximate start */
+            dashed_line(layer, a, px, py, ex, ey, s->compact ? 2 : 3, s->compact ? 8 : 12, s->compact ? 6 : 9, 0xF2B04C, 200);
+        else if (have_prev)
             line(layer, px, py, ex, ey, s->compact ? 2 : 4, 0xF2B04C, 230);
         lv_draw_rect_dsc_t dot;
         lv_draw_rect_dsc_init(&dot);
@@ -1149,7 +1271,7 @@ static void draw_map(lv_event_t *e)
                      !shared.config.offline_only;
     /* Only when tiles can come: offline without a card, nothing will (no
      * sequence after every move, the note says why). */
-    bool card_in = shared.root[0] != '\0' && shared.card.present;
+    bool card_in = tiles_root() != NULL; /* 0.9.51: or the Tab5's memory */
     bool loading = (reachable || card_in) &&
                    (s->pending > 0 || (reachable && s->missing > 0 && meshcore_fetcher_busy(shared.fetcher)));
     meshcore_geo_point_t c = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
@@ -1441,17 +1563,38 @@ static void path_fit(map_t *s)
         lv_obj_set_hidden(s->path_clear, !shared.has_path);
     if (s->path_label != NULL) {
         lv_obj_set_hidden(s->path_label, !shared.has_path);
-        if (shared.has_path && strcmp(lv_label_get_text(s->path_label), shared.path_title) != 0)
-            lv_label_set_text(s->path_label, shared.path_title);
+        /* 0.9.46: no start known: say why the line from here is missing. */
+        meshcore_geo_point_t start;
+        double far = 0.0;
+        char note[200] = "";
+        switch (path_start(s, &start, &far)) {
+        case START_APPROX: /* 0.9.48 */
+            snprintf(note, sizeof(note), "%s", _("\nApproximate start (your Internet address): dashed line."));
+            break;
+        case START_FAR:
+            snprintf(note, sizeof(note),
+                     _("\nYour approximate position (Internet address) is %d km from the first point: too far to be "
+                       "right, no line from you."),
+                     (int)lround(far / 1000.0));
+            break;
+        case START_NONE:
+            snprintf(note, sizeof(note), "%s", _("\nYour position is unknown (no GPS fix): no line from you."));
+            break;
+        default:
+            break;
+        }
+        char text[sizeof(shared.path_title) + sizeof(note)];
+        snprintf(text, sizeof(text), "%s%s", shared.path_title, note);
+        if (shared.has_path && strcmp(lv_label_get_text(s->path_label), text) != 0)
+            lv_label_set_text(s->path_label, text);
     }
     if (!shared.has_path || s->path_seen == shared.path_serial)
         return;
     s->path_seen = shared.path_serial;
     meshcore_geo_point_t pts[MESHCORE_PATH_MAX + 1];
     size_t n = 0;
-    bool ok = false;
-    position_of_tab5(&pts[0], &ok);
-    if (ok)
+    path_start_t start = path_start(s, &pts[0], NULL); /* 0.9.46: or the radio's; 0.9.48: or Internet's, near */
+    if (start == START_KNOWN || start == START_APPROX)
         ++n;
     for (size_t i = 0; i < shared.path.count; ++i)
         if (shared.path.hops[i].placed)
@@ -1693,6 +1836,25 @@ static int node_at(const map_t *s, lv_point_t p)
     return best;
 }
 
+/* 0.9.47: the pointed position in use and p on its marker: its card, with
+ * RETIRER (before, a tap only moved it; nothing removed it). */
+static bool on_pointed(map_t *s, lv_point_t p)
+{
+    meshcore_map_position_t pos;
+    meshcore_map_position(&pos);
+    if (pos.source != MESHCORE_MAP_POSITION_POINTED)
+        return false;
+    lv_area_t a;
+    lv_obj_get_coords(s->map, &a);
+    int32_t x = 0, y = 0, reach = s->compact ? 22 : 32;
+    if (!geo_to_screen(s, &a, pos.point, &x, &y))
+        return false;
+    int64_t dx = x - p.x, dy = y - p.y;
+    return dx * dx + dy * dy <= (int64_t)reach * reach;
+}
+
+static void card_open_pointed(map_t *s);
+
 /* A single tap (no second one came): a node's card when it lands on one;
  * else recentre there, and without a GPS fix the point also becomes the
  * pointed position, and the reticle locks on it. */
@@ -1701,6 +1863,10 @@ static void apply_tap(map_t *s, lv_point_t p)
     int node = node_at(s, p); /* a touched node: its card, the view stays */
     if (node >= 0) {
         card_open_node(s, (size_t)node);
+        return;
+    }
+    if (on_pointed(s, p)) { /* 0.9.47: its own marker: its card (RETIRER) */
+        card_open_pointed(s);
         return;
     }
     meshcore_geo_point_t g = screen_to_geo(s, p);
@@ -1941,8 +2107,12 @@ static void card_use_clicked(lv_event_t *e)
 {
     map_t *s = lv_event_get_user_data(e);
     meshcore_geo_point_t g = s->card_point;
+    bool forget = s->card_pointed; /* 0.9.47: the pointed position's card: RETIRER */
     card_close(s);
-    meshcore_map_point_at(g);
+    if (forget)
+        (void)meshcore_map_forget_pointed();
+    else
+        meshcore_map_point_at(g);
 }
 
 static lv_obj_t *card_button(map_t *s, lv_obj_t *parent, const char *text, bool primary, lv_event_cb_t cb)
@@ -2050,6 +2220,8 @@ static void card_open(map_t *s, lv_point_t p)
     }
     s->card_point = screen_to_geo(s, p);
     s->selected = -1;
+    s->card_pointed = false;
+    card_button_text(s->card_use, _("SET POSITION HERE"));
     lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
     card_set(s->card_title, _("POINT COORDINATES • WGS84"));
     card_set(s->card_line, _("COPY, then paste them in Options > System > GPS to fix your position here."));
@@ -2066,6 +2238,35 @@ static void card_open(map_t *s, lv_point_t p)
     lv_obj_invalidate(s->map);
 }
 
+/* 0.9.47: the card of the pointed position: its coordinates, RETIRER. */
+static void card_open_pointed(map_t *s)
+{
+    if (s->card == NULL && !card_build(s)) {
+        LV_LOG_WARN("Map: no memory for the pointed position card");
+        if (s->card != NULL)
+            lv_obj_delete(s->card);
+        s->card = NULL;
+        return;
+    }
+    s->card_point = shared.pointed;
+    s->selected = -1;
+    s->card_pointed = true;
+    lv_obj_align(s->card, LV_ALIGN_BOTTOM_MID, 0, s->compact ? -44 : -62);
+    card_set(s->card_title, _("POINTED POSITION • WGS84"));
+    char text[MESHCORE_GEO_TEXT_SIZE];
+    meshcore_geo_format_copy(s->card_point, text);
+    card_set(s->card_coords, text);
+    card_set(s->card_line, _("Chosen on the map. REMOVE: back to the GPS, the fixed position or the approximate one "
+                             "from your Internet address."));
+    card_button_text(s->card_copy, _("COPY"));
+    card_button_text(s->card_use, _("REMOVE"));
+    lv_obj_set_hidden(s->card_use, false);
+    lv_obj_set_hidden(s->card, false);
+    lv_obj_move_foreground(s->card);
+    meshcore_overlay_shown(s->card, &card_ops, s);
+    lv_obj_invalidate(s->map);
+}
+
 /* The card of a node: kind and name, its advertised coordinates (COPIER),
  * when it was heard, how far, its signal; no POSITIONNER ICI. */
 static void node_card_texts(map_t *s)
@@ -2075,7 +2276,8 @@ static void node_card_texts(map_t *s)
     if (n == NULL || !n->has_location)
         return;
     char title[MESHCORE_MODEL_NAME_SIZE + 24];
-    snprintf(title, sizeof(title), "%s • %s", meshcore_map_node_kind(n->type), n->name[0] ? n->name : _("unnamed"));
+    const char *shown = meshcore_model_node_name(s->model, n); /* 0.9.44: the user's name first */
+    snprintf(title, sizeof(title), "%s • %s", meshcore_map_node_kind(n->type), shown[0] ? shown : _("unnamed"));
     card_set(s->card_title, title);
     s->card_point = (meshcore_geo_point_t){n->latitude_e6 / 1e6, n->longitude_e6 / 1e6};
     char coords[MESHCORE_GEO_TEXT_SIZE];
@@ -2101,6 +2303,7 @@ static void card_open_node(map_t *s, size_t index)
         return;
     }
     s->selected = (int)index;
+    s->card_pointed = false;
     node_card_texts(s);
     /* Never over the node: at the top when the node is in the lower half. */
     lv_area_t a;
@@ -2155,7 +2358,7 @@ static uint32_t nodes_signature(const map_t *s)
         const uint8_t *b = (const uint8_t *)v;
         for (size_t k = 0; k < sizeof(v); ++k)
             h = (h ^ b[k]) * 16777619U;
-        for (const char *c = n->name; *c != '\0'; ++c)
+        for (const char *c = meshcore_model_node_name(s->model, n); *c != '\0'; ++c)
             h = (h ^ (uint8_t)*c) * 16777619U;
         h = (h ^ (uint32_t)i) * 16777619U;
     }
@@ -2326,6 +2529,8 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     if (s == NULL || out == NULL)
         return false;
     memset(out, 0, sizeof(*out));
+    if (s->path_label != NULL && shared.has_path)
+        snprintf(out->path_text, sizeof(out->path_text), "%s", lv_label_get_text(s->path_label));
     out->centre = meshcore_geo_from_pixel(s->cx, s->cy, s->zoom);
     out->zoom = s->zoom;
     out->storage = shared.root[0] != '\0' && shared.card.present;
@@ -2407,7 +2612,7 @@ void meshcore_map_set_config(const meshcore_map_config_t *config)
     }
     save_config();
     update_online();
-    meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
+    meshcore_fetcher_set_cache_budget(shared.fetcher, cache_budget());
     if (basemap_changed)
         select_basemap();
     if (shared.live != NULL) {
@@ -2441,8 +2646,11 @@ bool meshcore_map_card_present(void)
 
 static bool cache_dir(char *out, size_t size)
 {
-    int n = snprintf(out, size, "%s/core5/cache", shared.root);
-    return shared.root[0] != '\0' && n > 0 && (size_t)n < size;
+    const char *root = tiles_root(); /* 0.9.51: the memory's cache too */
+    if (root == NULL)
+        return false;
+    int n = snprintf(out, size, "%s/core5/cache", root);
+    return n > 0 && (size_t)n < size;
 }
 
 uint64_t meshcore_map_cache_used(void)
@@ -2464,7 +2672,8 @@ bool meshcore_map_clear_cache(void)
     /* 0.9.19: every provider (OpenStreetMap's "osm" folder was left out),
      * and Geoapify's daily quota count stays; core5/maps (permanent) is
      * never touched. */
-    bool ok = shared.root[0] != '\0' && meshcore_usage_clean(shared.root, MESHCORE_USAGE_MAP_CACHE);
+    const char *root = tiles_root(); /* 0.9.51: the memory's cache too */
+    bool ok = root != NULL && meshcore_usage_clean(root, MESHCORE_USAGE_MAP_CACHE);
     meshcore_map_cache_cleared();
     return ok;
 }
@@ -2593,7 +2802,7 @@ bool meshcore_map_set_transport(const meshcore_http_transport_t *transport)
     meshcore_quota_init(&shared.quota, quota_root != NULL ? path : NULL, 3000.0, 0.25);
     meshcore_fetcher_set_quota(shared.fetcher, &shared.quota);
     meshcore_fetcher_set_memory(shared.fetcher, tile_memory());
-    meshcore_fetcher_set_cache_budget(shared.fetcher, (uint64_t)shared.config.cache_mib << 20);
+    meshcore_fetcher_set_cache_budget(shared.fetcher, cache_budget());
     push_keys();
     reselect_default(); /* without any key, OpenStreetMap needs a real network (0.9.4) */
     update_online();

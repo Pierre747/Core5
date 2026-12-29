@@ -66,7 +66,14 @@ void meshcore_battery_feed(meshcore_battery_t *b, uint32_t pack_mv, int32_t curr
     b->has_reading = true;
     b->present = true;
     bool was_charging = b->charging;
-    bool full = external && pack_mv >= MESHCORE_BATTERY_FULL_MV && current_ma < MESHCORE_BATTERY_CHARGE_MA;
+    bool full_now = external && pack_mv >= MESHCORE_BATTERY_FULL_MV && current_ma < MESHCORE_BATTERY_CHARGE_MA;
+    if (!full_now) {
+        b->full_timing = false;
+    } else if (!b->full_timing) {
+        b->full_timing = true;
+        b->full_since_ms = now_ms;
+    }
+    bool full = full_now && now_ms - b->full_since_ms >= MESHCORE_BATTERY_FULL_HOLD_MS;
     b->charging = external && !full;
     uint8_t level = full ? 100 : meshcore_battery_percent_2s(b->filtered_mv);
     if (!b->has_shown) {

@@ -67,7 +67,13 @@ int main(void)
     CHECK(n > 0 && strncmp(text, "1797100000 100 2\n", 17) == 0);
     meshcore_battery_log_init(&b);
     CHECK(meshcore_battery_log_read(&b, text, now + 60) == meshcore_battery_log_count(&a));
-    CHECK(memcmp(&a, &b, sizeof(a)) == 0);
+    /* Field by field: a struct's padding is not part of what is read
+     * (0.9.44, memcmp failed on some builds). */
+    CHECK(meshcore_battery_log_count(&b) == meshcore_battery_log_count(&a));
+    for (size_t i = 0; i < meshcore_battery_log_count(&a); ++i) {
+        const meshcore_battery_sample_t *x = meshcore_battery_log_at(&a, i), *y = meshcore_battery_log_at(&b, i);
+        CHECK(x->epoch == y->epoch && x->level == y->level && x->charging == y->charging && x->external == y->external);
+    }
     CHECK(meshcore_battery_log_write(&a, text, 10) == 0 && text[0] == '\0');
     meshcore_battery_log_init(&b);
     CHECK(meshcore_battery_log_read(&b,

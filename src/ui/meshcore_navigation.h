@@ -3,6 +3,8 @@
 
 /* Automatic MeshCore actions (advert position, automatic advert): checked this often. */
 #define MESHCORE_NAVIGATION_MESH_MS 1000U
+/* 0.9.53 (issue #6): nodes.txt and seen_nodes.txt, written at most this often. */
+#define MESHCORE_NAVIGATION_SAVE_MS 30000U
 #include "lvgl/lvgl.h"
 #include "app/meshcore_model.h"
 
@@ -50,4 +52,8 @@ void meshcore_navigation_tap_mode(lv_obj_t * navigation, unsigned int mode);
  * 0.9.1): Ne pas déranger and Hors ligne, checked every second. */
 unsigned int meshcore_navigation_status_modes(lv_obj_t * navigation);
 
+/* 0.9.53 (issue #6): nodes.txt and seen_nodes.txt written now if they
+ * changed (otherwise at most every MESHCORE_NAVIGATION_SAVE_MS): before a
+ * restart. */
+void meshcore_navigation_save_now(lv_obj_t *navigation);
 #endif

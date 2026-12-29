@@ -164,6 +164,9 @@ static void test_seen(const char *dir)
     CHECK(!meshcore_seen_check_and_add(a) && meshcore_seen_check_and_add(a) && !meshcore_seen_check_and_add(b));
     CHECK(meshcore_seen_check_and_add(NULL) && meshcore_seen_count() == 2);
     snprintf(path, sizeof(path), "%s/core5/config/seen_nodes.txt", dir);
+    /* 0.9.53 (issue #6): written by the flush only, once per change. */
+    CHECK(!meshcore_storage_is_file(path));
+    CHECK(meshcore_seen_flush() && !meshcore_seen_flush());
     uint8_t text[64];
     size_t size = 0;
     CHECK(meshcore_storage_read(path, text, sizeof(text) - 1, &size));

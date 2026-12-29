@@ -179,12 +179,15 @@ See `assets/fonts/README.md` for browser font inspection and substitution detail
 
 ## Emoji and QR code additions (0.6.0)
 
-- **Noto Emoji** (2D colour PNG, 72 px), Copyright Google LLC, Apache License 2.0.
-  Source: <https://github.com/googlefonts/noto-emoji>, revision
-  `99701e07d3d1fe1bdbcdb14964547f0fd592966f`. The 172 PNGs used are in
-  `assets/emoji/png72/` with the licence in `assets/emoji/LICENSE-NOTO.txt`.
-  `tools/emoji/generate.py` resizes them to 24 and 36 px and writes
-  `src/ui/emoji/meshcore_emoji_data.c` (generated, same licence for the images).
+- **Noto Color Emoji** 2.047 (since 0.9.53), Copyright 2013 Google Inc., SIL
+  Open Font License 1.1. Source: <https://github.com/googlefonts/noto-emoji>
+  (`fonts/NotoColorEmoji.ttf`, also Debian's `fonts-noto-color-emoji`).
+  `tools/emoji/generate.py` takes its colour bitmaps (about 1,400 emoji and
+  259 flags), resizes them to 36 and 24 px, reduces them to 64 colours and
+  packs them in `src/ui/emoji/meshcore_emoji_data.c` (generated); the licence
+  is in `assets/emoji/LICENSE-NOTO.txt`. The 172 PNGs used before (Noto Emoji
+  2D colour PNG, 72 px, Apache License 2.0, revision
+  `99701e07d3d1fe1bdbcdb14964547f0fd592966f`) stay in `assets/emoji/png72/`.
 - **quirc** 1.2, Copyright (C) 2010-2012 Daniel Beer, ISC licence.
   Source: <https://github.com/dlbeer/quirc>, through the `espressif/quirc`
   1.2.0~1 component. Library files are copied unchanged into

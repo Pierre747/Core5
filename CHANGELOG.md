@@ -11,6 +11,257 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.54 — 2026-12-29
+
+### Major
+- **Accents on the keyboard**: a long press on a letter shows its accented
+  forms above the finger, as on a phone (à â á ä ã å æ ā ă ą for a, ł ĺ ļ ľ ŀ
+  for l, ß ś š ş ŝ ș for s…), in lower and upper case; touching one replaces
+  the letter typed, touching beside keeps it. Also ¿ ! ¡ on ?, … · on the
+  full stop, « » “ ” on the apostrophe.
+- Fonts: all of Latin Extended-A too (Czech, Slovak, Hungarian, Romanian,
+  Turkish, Croatian, Baltic languages…), and Romanian Ș ș Ț ț; what Rajdhani
+  and Oxanium lack is drawn with Liberation Sans.
+
+Both work without a microSD card.
+
+## 0.9.53 — 2026-12-29
+
+### Major
+- Polish letters: ą ć ę ł ń ś ź ż and their capitals now show in messages,
+  names and menus, in normal and large text (issue #5). Only the big home
+  figure and the logo, in D-DIN, lack them (the font has none). Built in, no
+  microSD needed.
+- Emoji (issue #5): about 1,400 colour emoji instead of 172, and the 259
+  country flags (two regional indicators, 🇵🇱), in messages, names and
+  channels; the keyboard grows from 172 to 363 emoji (animals, plants, food,
+  weather, places, symbols). Images packed (64-colour palette) and unpacked
+  into the PSRAM the first time they show: the firmware is **smaller** than
+  before (24% free instead of 20%). The keycap mark (1️⃣ → 1), tags and skin
+  tones take no room any more. No microSD needed.
+- Letters: all of Latin-1 besides Polish (² ³ ½ ß å ø õ © £…); the ones
+  Rajdhani lacks (² ³ ¹ ½ µ…) are drawn with Oxanium. No microSD needed.
+- A Tab5 without a microSD card froze, then restarted, on a busy mesh (issue
+  #6): what CORE5 learns about nodes (`nodes.txt`) and the list of nodes
+  already announced are written to the Tab5's memory at most every 30 s, no
+  longer for each node received. With hundreds of contacts (Krakow), the
+  screen never got its turn, the start guard restarted the Tab5 and, on the
+  second try, put the default settings back (welcome screen at every start,
+  settings lost). The serial log now reports a radio-link pass longer than
+  0.5 s.
+- Map cache in the Tab5's memory (no microSD): 0.9.51 and 0.9.52 actually
+  kept no tile there (the 32 MB reserve meant for a card was larger than that
+  4 MB memory). It now keeps 1 MB free for the settings, counts what files
+  really take (at least 4 KB each, 4 KB per folder) and removes emptied
+  folders. At start, a memory more than half full is detailed in the serial
+  log.
+- Unit GPS on the Grove port (issue #4): CORE5 listens on the white wire
+  (G54), the one an M5Stack Unit GPS sends on, and the radio link leaves both
+  wires of the port to the GPS while it runs over USB or Bluetooth. In
+  AUTOMATIC, a GPS found on the Grove port keeps the port. Both work without
+  a microSD card.
+
+### Minor
+- Documentation: for a USB companion, a plain data cable, no LED nor
+  charge-only cable (issue #2: an LED cable broke the link).
+
+## 0.9.52 — 2026-12-27
+
+### Minor
+- **USB companions (issue #2, continued)**: a failed USB transfer (cable or
+  USB-A port power) is now only a log line; the board is reopened only if the
+  companion really stops answering. 0.9.51 reopened it on every error, which
+  cut the link every second on a noisy cable.
+- GPS: no more "GPIO 6 is not usable" warning at each search round.
+
+## 0.9.51 — 2026-12-27
+
+### Major
+- **The right time from power-on.** CORE5 uses the Tab5's clock (RX8130CE),
+  which keeps running while the Tab5 is off: read at start-up, set at each
+  trusted time (GPS, network), kept in UTC. A time set by hand is kept there
+  but never handed to the radio as trusted. No microSD needed.
+- **Without a microSD, nearly everything.** A small offline map (about 1.5 MB
+  of the tiles looked at) in the Tab5 memory; the logs too (the 3 latest
+  kept); and **SEND OVER USB** for backups, an exact copy on the computer
+  with `core5_log.py --sd`. New documentation section: "Without a microSD
+  card".
+- **More GPS found by themselves.** CORE5 looks for the GPS on the M5-Bus
+  then on the Grove port, at 115,200, 38,400 and 9,600 baud, and keeps the
+  first one that talks: Module GNSS M135, Module GPS M003 and COMX GPS, Unit
+  GPS v1.1, Unit GPS SMA and Unit GPS join the GPS v2 module. If the GPS goes
+  quiet for more than 10 s, the search starts again. No microSD card needed.
+
+### Minor
+- **USB companions (issue #2, Xiao S3 Wio)**: the contact list a USB
+  companion sends in one go is no longer lost (8 KB buffer raised to 256 KB);
+  a companion that answered is never called "hardware not compatible" again;
+  after a USB error, the board is closed and opened again instead of staying
+  silent.
+- `core5_log.py` no longer restarts the Tab5 when it opens the USB port: with
+  `--no-reset`, the log really starts where you are.
+- CORE5's M5Burner link changed: https://burner.m5stack.com/JJ82DR (README and
+  documentation).
+- Repeater sheet: a clock not set yet is said so, with the date it believes
+  (instead of "behind by 947 d").
+- Serial log: `GPS found on … at … bauds`, `GPS silent … looking for it
+  again`, `no GPS heard on the M5-Bus nor the Grove port`.
+
+## 0.9.50 — 2026-12-18
+
+Release candidate: 0.9.49 plus two small fixes seen on the Tab5.
+
+### Minor
+- Inquiry after DISCOVER: a guest session already open (a status just
+  asked by you) counts as accepted; the log said "guest not tried" though
+  status, firmware and neighbours came.
+- Serial log: the clock answer of each node asked (`clock +7 s from ours`).
+
+## 0.9.49 — 2026-12-18
+
+### Major
+- **DISCOVER learns everything a repeater gives** (asked on the Tab5,
+  18/12). After each DISCOVER, every node that answered is asked, one by
+  one: your radio's record (name, advertised position, route) and advert
+  cache (last advert, hops), then on air, zero hop: its owner and clock
+  (anonymous), a guest login, its status (battery, uptime, noise, packets,
+  airtime, last SNR), firmware and neighbours with their SNR. Shown in its
+  sheet; the Contacts line says "asking them: 2/3".
+- **Positions taken from every advert**: an advert of a known node used to
+  update only its name; its record is now read whole, position, type and
+  route included. This is what left repeaters without a place in a path.
+- **Kept in the Tab5's memory** (`core5/config/nodes.txt`, with or without a
+  microSD): a repeater seen before keeps its name and place on the map and
+  in paths after a restart, before its next advert. 64 at most, the oldest
+  leave first; people's positions are not kept; the emergency wipe erases it.
+
+### Minor
+- DISCOVER asks for whole public keys (8-byte prefixes before).
+- An anonymous request to a node the radio does not keep makes it a contact
+  of the radio until its restart (MeshCore's own behaviour, not saved): its
+  next advert then brings its position.
+- Serial log: one line per step (`inquiry 86FE2E: owner answers…`,
+  `guest login refused`, `hears 7 node(s)`), a summary per node,
+  `node … placed at …` when an advert moves a node.
+- Tests: the whole inquiry against a fake radio following MyMesh.cpp
+  (refused login, nodes that never answer), the file read back field by
+  field, paths placed from kept positions, the sheet's text.
+
+## 0.9.48 — 2026-12-18
+
+### Major
+- **Path on the map from your Internet position**: without GPS, a fixed or
+  pointed position, or a position advertised by your radio, the route now
+  starts from the approximate position of your Internet address, as a
+  dashed line, when it is within 150 km of the route's first point. Farther
+  (a Starlink address in Paris), no line, and the map says how many
+  kilometres off it is (tried on the Tab5, 18/12: no line at all). Works
+  without a microSD.
+
+### Minor
+- Serial log: `position pointed on the map` and `pointed position removed`
+  are written whatever the trace setting.
+- Tests: the dashed line is checked pixel by pixel (dashes and gaps), and
+  the "too far" note with a point 500 km away.
+
+## 0.9.47 — 2026-12-18
+
+### Major
+- **Remove a pointed position**: touch its marker on the map (without GPS,
+  a touch elsewhere still moves it). Its card POINTED POSITION • WGS84 gives
+  its coordinates, COPY and **REMOVE**: your position goes back to the GPS,
+  the fixed position or the approximate one from your Internet address
+  (asked on the Tab5, 18/12). Works without a microSD.
+- **Screensaver: no more white flash at each minute** (seen on the Tab5,
+  18/12). LVGL kept drawing the app hidden beneath (the map and its tiles
+  too) each time the clock changed; while the screensaver, the black screen
+  or the lock covers everything, the app is now left out of the drawing and
+  comes back in one pass when you wake it.
+
+### Minor
+- Serial log: `pointed position removed` (in 0.9.47 only with the trace on, which the Tab5 does not have: written whatever the setting from the next version).
+- Test: under the sleep screen and the lock, the app is not drawn; it is
+  again once uncovered (`test_meshcore_device_ui`, on a display that
+  renders).
+- Test: the card is opened with a finger and its button is checked within
+  reach (`test_meshcore_map`).
+
+## 0.9.46 — 2026-12-18
+
+### Major
+- **Path on the map**:
+  - for a received message, the menu now gives the same route as its Info:
+    from the repeaters to the sender, the sender at the end when it
+    advertises its position. Before, the repeaters came in the packet's
+    order and without the sender;
+  - without GPS or a fixed position, the route starts from the last
+    position your radio advertised. The approximate Internet position is
+    never used: a Starlink connection places it in Paris. When none is
+    known, the map says so ("Your position is unknown…") instead of a lone
+    repeater with no line (tried on the Tab5, 18/12).
+
+## 0.9.45 — 2026-12-18
+
+### Major
+- **Message menu fixed**: in 0.9.44, once the quick replies' list had been
+  opened, a message's menu (Info, Delete, Resend, Path on the map) showed
+  but no longer answered a finger. The backdrop that closes the list stayed
+  in front of it (tried on the Tab5, 18/12).
+
+### Minor
+- **Battery**: at start with the cable in, the charger takes a few seconds
+  to begin; CORE5 took those seconds (8.15 V, no current) for a full pack
+  and showed 100 % instead of 87 %. "Full" now counts only after 2 minutes
+  in that state.
+- Tests: every button added in 0.9.44 (message menu, Info, RENAME, quick
+  replies and their Options section) is checked as a finger would touch
+  it, not only by a simulated click.
+
+## 0.9.44 — 2026-12-18
+
+### Major
+- **Message info**: a long press on any message (DM, room, channel)
+  offers **Info**: who sent it, when it was sent and received, its state,
+  its route (direct or flood, and how many repeaters), its signal (SNR and
+  RSSI), how many times the radio heard it, and **the repeaters it came
+  through**, named when known. **PATH ON THE MAP** draws them on the map,
+  **TRACE-ROUTE** traces the route to the sender. These radio details stay
+  in RAM: they are not kept after a restart.
+- **Rename a contact or a repeater**: RENAME in its sheet. The chosen name
+  comes before the owner's everywhere (Contacts, Messages, map, Home,
+  banners, trace-route, paths), even when the owner changes theirs; the
+  advertised name stays shown in small and the search finds both.
+  **ADVERTISED NAME** goes back to it. Nothing is sent on the air:
+  MeshCore rewrites a contact's name at each of its adverts, so CORE5
+  keeps it itself, by public key (`core5/config/names.txt`, on the microSD
+  or in the Tab5 memory), and in backups.
+- **Nodes get their names**: a known node shown as "Repeater 86FE2E" after
+  a DISCOVER takes its name at its next advert (CORE5 reads again the
+  record the radio keeps up to date). A node renamed by its owner is
+  renamed in CORE5 too, conversation titles included.
+- **Quick replies**: up to 10 sentences, offered by the ⚡ button beside the
+  message field. One touch puts it into the field, to complete or to send
+  as it is. Set in Options › Keyboard and language › Quick replies
+  (change, move up, remove, ADD, EXAMPLES). Kept with or without a
+  microSD, and in backups.
+- **Night vision fixed**: every colour becomes a red of its brightness. The
+  cyan of the Options tiles, the icons and the bars no longer turn grey.
+
+### Minor
+- Serial log: "MeshCore: node XXXXXX now named "…" (radio's contacts)" when
+  a node gets or changes its name; "night vision: N ms/s" in the
+  performance line.
+- A node's sheet scrolls when taller than the screen (trace-route,
+  advertised name, buttons on two lines).
+- The PIN note no longer says it is lost without a card (kept in the Tab5
+  memory since 0.9.11).
+- The emergency wipe also forgets the names given and the quick replies.
+- Battery curve test: it compared a structure's padding bytes too, which
+  differ from one build to another (failed on some machines). They are now
+  zeroed and the test compares field by field.
+- `MESHCORE_CORE5_VERSION_PATCH` had stayed at 41; a test now checks it
+  follows the version.
+
 ## 0.9.43 — 2026-12-18 (stable)
 
 The first **stable** version: 3 hours of endurance on the Tab5 without a

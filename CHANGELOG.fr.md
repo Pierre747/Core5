@@ -11,6 +11,274 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 0.9.54 — 29/12/2026
+
+### Majeur
+- **Accents au clavier** : un appui long sur une lettre montre ses formes
+  accentuées au-dessus du doigt, comme sur un téléphone (à â á ä ã å æ ā ă ą
+  pour a, ł ĺ ļ ľ ŀ pour l, ß ś š ş ŝ ș pour s…), en minuscules comme en
+  majuscules ; en toucher une remplace la lettre tapée, toucher à côté la
+  garde. Aussi ¿ ! ¡ sur ?, … · sur le point, « » “ ” sur l'apostrophe.
+- Polices : tout le Latin étendu A en plus (tchèque, slovaque, hongrois,
+  roumain, turc, croate, langues baltes…), et Ș ș Ț ț du roumain ; ce que
+  Rajdhani et Oxanium n'ont pas est dessiné avec Liberation Sans.
+
+Les deux marchent sans microSD.
+
+## 0.9.53 — 29/12/2026
+
+### Majeur
+- Lettres polonaises : ą ć ę ł ń ś ź ż et leurs capitales s'affichent dans les
+  messages, les noms et les menus, en texte normal comme en grand texte
+  (issue #5). Seuls le grand chiffre de l'accueil et le logo, en D-DIN, n'en
+  ont pas (la police ne les contient pas). Mémoire interne, sans microSD.
+- Émojis (issue #5) : environ 1 400 émojis en couleur au lieu de 172, et les
+  259 drapeaux des pays (deux indicateurs régionaux, 🇵🇱), dans les messages,
+  les noms et les canaux ; le clavier passe de 172 à 363 émojis (animaux,
+  plantes, nourriture, météo, lieux, symboles). Images compressées (palette
+  de 64 couleurs) et décompressées dans la PSRAM à leur premier affichage :
+  le firmware est **plus petit** qu'avant (24 % de place libre au lieu de
+  20 %). Le signe de touche (1️⃣ → 1), les étiquettes et les tons de peau ne
+  prennent plus de place. Sans microSD.
+- Lettres : tout le Latin-1 en plus du polonais (² ³ ½ ß å ø õ © £…) ; celles
+  que Rajdhani n'a pas (² ³ ¹ ½ µ…) sont dessinées avec Oxanium. Sans microSD.
+- Tab5 sans carte microSD qui gelait puis redémarrait sur un réseau chargé
+  (issue #6) : ce que CORE5 apprend des nœuds (`nodes.txt`) et la liste des
+  nœuds déjà annoncés sont écrits au plus toutes les 30 s dans la mémoire de
+  la Tab5, et non plus à chaque nœud reçu. Avec des centaines de contacts
+  (Cracovie), l'écran ne recevait plus la main, la garde du démarrage
+  relançait la Tab5 et, au deuxième essai, remettait les réglages par défaut
+  (écran de bienvenue à chaque démarrage, réglages perdus). Le journal série
+  signale désormais un passage de la liaison radio de plus de 0,5 s.
+- Cache de carte dans la mémoire de la Tab5 (sans microSD) : la 0.9.51 et la
+  0.9.52 n'y gardaient en fait aucune tuile (la réserve de 32 Mo prévue pour
+  une carte dépassait les 4 Mo de cette mémoire). Il garde maintenant 1 Mo
+  libre pour les réglages, compte la place réelle des fichiers (4 Ko au
+  moins chacun, 4 Ko par dossier) et retire les dossiers vidés. Au
+  démarrage, une mémoire remplie à plus de moitié est détaillée dans le
+  journal série.
+- Unit GPS sur le port Grove (issue #4) : CORE5 écoute le fil blanc (G54),
+  celui sur lequel un Unit GPS M5Stack envoie, et la liaison radio laisse les
+  deux fils du port au GPS quand elle passe par l'USB ou le Bluetooth. En
+  AUTOMATIQUE, un GPS trouvé sur le port Grove garde le port. Les deux
+  marchent sans microSD.
+
+### Mineur
+- Documentation : pour un compagnon USB, un câble de données simple, sans LED
+  ni charge seule (issue #2 : un câble à LED cassait la liaison).
+
+## 0.9.52 — 27/12/2026
+
+### Mineur
+- **Compagnons USB (issue #2, suite)** : un transfert USB raté (câble ou
+  alimentation du port USB-A) n'est plus qu'une ligne du journal ; la carte
+  n'est rouverte que si le compagnon cesse vraiment de répondre. La 0.9.51 la
+  rouvrait à chaque erreur, ce qui coupait la liaison toutes les secondes sur
+  un câble bruyant.
+- GPS : plus d'avertissement « GPIO 6 is not usable » à chaque tour de
+  recherche.
+
+## 0.9.51 — 27/12/2026
+
+### Majeur
+- **L'heure juste dès l'allumage.** CORE5 se sert de l'horloge de la Tab5
+  (RX8130CE), qui tourne Tab5 éteinte : lue au démarrage, remise à l'heure à
+  chaque heure sûre (GPS, réseau), gardée en UTC. Une heure réglée à la main
+  y est gardée mais jamais donnée à la radio comme sûre. Sans microSD.
+- **Sans microSD, presque tout.** Une petite carte hors ligne (environ 1,5 Mo
+  des tuiles regardées) dans la mémoire de la Tab5 ; les journaux aussi (les
+  3 derniers gardés) ; et **ENVOYER PAR USB** pour les sauvegardes, copie
+  exacte sur l'ordinateur avec `core5_log.py --sd`. Nouvelle section de la
+  documentation : « Sans carte microSD ».
+- **D'autres GPS reconnus tout seuls.** CORE5 cherche le GPS sur le M5-Bus
+  puis sur le port Grove, à 115 200, 38 400 et 9 600 bauds, et garde le
+  premier qui parle : Module GNSS M135, Module GPS M003 et COMX GPS, Unit
+  GPS v1.1, Unit GPS SMA et Unit GPS s'ajoutent au module GPS v2. Si le GPS
+  se tait plus de 10 s, la recherche reprend. Sans carte microSD.
+
+### Mineur
+- **Compagnons USB (issue #2, Xiao S3 Wio)** : la liste de contacts envoyée
+  d'un bloc par un compagnon USB ne se perd plus (tampon de 8 Ko porté à
+  256 Ko) ; un compagnon qui a répondu n'est plus jamais dit « matériel non
+  compatible » ; après une erreur USB, la carte est refermée puis rouverte au
+  lieu de rester muette.
+- `core5_log.py` ne redémarre plus la Tab5 en ouvrant le port USB : avec
+  `--no-reset`, le journal commence vraiment là où on en est.
+- Lien M5Burner de CORE5 changé : https://burner.m5stack.com/JJ82DR (README
+  et documentation).
+- Fiche d'un répéteur : une horloge pas encore réglée est dite comme telle,
+  avec la date qu'il croit (au lieu de « retarde de 947 j »).
+- Journal série : `GPS found on … at … bauds`, `GPS silent … looking for it
+  again`, `no GPS heard on the M5-Bus nor the Grove port`.
+
+## 0.9.50 — 18/12/2026
+
+Candidate à la version stable : la 0.9.49 et deux petites corrections vues
+sur la Tab5.
+
+### Mineur
+- Interrogation après DISCOVER : une session invité déjà ouverte (un état
+  que tu venais de demander) compte comme acceptée ; le journal disait
+  « guest not tried » alors que l'état, le firmware et les voisins étaient
+  arrivés.
+- Journal série : la réponse d'horloge de chaque nœud interrogé
+  (`clock +7 s from ours`).
+
+## 0.9.49 — 18/12/2026
+
+### Majeur
+- **DISCOVER apprend tout ce qu'un répéteur donne** (demandé sur la Tab5,
+  18/12). Après chaque DISCOVER, chaque nœud qui a répondu est interrogé, un
+  par un : la fiche de ta radio (nom, position annoncée, route) et son cache
+  d'annonces (dernière annonce, sauts), puis sur les ondes, à portée
+  directe : son propriétaire et son horloge (anonyme), une connexion invité,
+  son état (batterie, temps de service, bruit, paquets, temps d'antenne,
+  dernier SNR), son firmware et ses voisins avec leur SNR. Affiché dans sa
+  fiche ; la ligne de Contacts dit « interrogation : 2/3 ».
+- **Positions reprises à chaque annonce** : l'annonce d'un nœud connu ne
+  mettait à jour que son nom ; sa fiche est maintenant relue en entier,
+  position, type et route compris. C'est ce qui laissait des répéteurs
+  sans place dans un chemin.
+- **Gardé dans la mémoire de la Tab5** (`core5/config/nodes.txt`, avec ou
+  sans microSD) : un répéteur déjà vu garde son nom et sa place sur la carte
+  et dans les chemins après un redémarrage, avant sa prochaine annonce. 64
+  au plus, les plus anciens sortent d'abord ; les positions des personnes
+  ne sont pas gardées ; l'effacement d'urgence efface tout.
+
+### Mineur
+- DISCOVER demande les clés publiques entières (préfixes de 8 octets avant).
+- Une demande anonyme à un nœud que la radio ne garde pas en fait un contact
+  de la radio jusqu'à son redémarrage (comportement de MeshCore, non
+  enregistré) : sa prochaine annonce apporte alors sa position.
+- Journal série : une ligne par étape (`inquiry 86FE2E: owner answers…`,
+  `guest login refused`, `hears 7 node(s)`), un résumé par nœud,
+  `node … placed at …` quand une annonce déplace un nœud.
+- Tests : toute l'interrogation face à une fausse radio qui suit MyMesh.cpp
+  (connexion refusée, nœuds muets), le fichier relu champ par champ, les
+  chemins placés depuis les positions gardées, le texte de la fiche.
+
+## 0.9.48 — 18/12/2026
+
+### Majeur
+- **Chemin sur la carte depuis ta position Internet** : sans GPS, ni
+  position fixe ou pointée, ni position annoncée par ta radio, le trajet
+  part maintenant de la position approximative de ton adresse Internet, en
+  pointillés, si elle est à moins de 150 km du premier point du trajet. Plus
+  loin (une adresse Starlink à Paris), aucun trait, et la carte dit à combien
+  de kilomètres elle tombe (essayé sur la Tab5, 18/12 : aucun trait du
+  tout). Sans microSD.
+
+### Mineur
+- Journal série : `position pointed on the map` et `pointed position
+  removed` sont écrits quel que soit le réglage de la trace.
+- Tests : le trait en pointillés est vérifié pixel par pixel (tirets et
+  trous), et la note « trop loin » avec un point à 500 km.
+
+## 0.9.47 — 18/12/2026
+
+### Majeur
+- **Retirer une position pointée** : touche son marqueur sur la carte (sans
+  GPS, un appui ailleurs la déplace toujours). Sa fiche POSITION POINTÉE •
+  WGS84 donne ses coordonnées, COPIER et **RETIRER** : ta position revient
+  au GPS, à la position fixe ou à la position approximative tirée de ton
+  adresse Internet (demandé sur la Tab5, 18/12). Marche sans microSD.
+- **Écran de veille : plus de flash blanc à chaque minute** (vu sur la
+  Tab5, 18/12). LVGL redessinait l'application cachée dessous (la carte et
+  ses tuiles comprises) à chaque changement de l'heure ; tant que l'écran de
+  veille, l'écran noir ou le verrouillage couvre tout, l'application n'est
+  plus dessinée et revient d'un coup au réveil.
+
+### Mineur
+- Journal série : `pointed position removed` (en 0.9.47 seulement avec la trace, que la Tab5 n'a pas : écrit quel que soit le réglage dès la version suivante).
+- Test : sous l'écran de veille et le verrouillage, l'application n'est pas
+  dessinée ; elle l'est de nouveau une fois découverte
+  (`test_meshcore_device_ui`, sur un écran qui dessine vraiment).
+- Test : la fiche s'ouvre au doigt et son bouton est vérifié à portée
+  (`test_meshcore_map`).
+
+## 0.9.46 — 18/12/2026
+
+### Majeur
+- **Chemin sur la carte** :
+  - pour un message reçu, le menu donne maintenant le même trajet que
+    ses Infos : des répéteurs jusqu'à l'expéditeur, l'expéditeur au bout
+    s'il annonce sa position. Avant, les répéteurs étaient dans l'ordre du
+    paquet et sans l'expéditeur ;
+  - sans GPS ni position fixe, le trajet part de la dernière position
+    annoncée par ta radio. La position approximative d'Internet n'est
+    jamais utilisée : une connexion Starlink la place à Paris. Si aucune
+    n'est connue, la carte le dit (« Ta position est inconnue… ») au lieu
+    d'un répéteur seul, sans trait (essai sur la Tab5, 18/12).
+
+## 0.9.45 — 18/12/2026
+
+### Majeur
+- **Menu des messages réparé** : en 0.9.44, après avoir ouvert la liste
+  des réponses rapides, le menu d'un message (Infos, Supprimer, Renvoyer,
+  Chemin sur la carte) s'affichait mais ne réagissait plus au doigt. Le
+  fond qui ferme la liste restait devant lui (essai sur la Tab5, 18/12).
+
+### Mineur
+- **Batterie** : au démarrage avec le câble, le chargeur met quelques
+  secondes à démarrer ; CORE5 prenait ces secondes (8,15 V sans courant)
+  pour une batterie pleine et affichait 100 % au lieu de 87 %. « Pleine »
+  ne compte maintenant qu'après 2 minutes dans cet état.
+- Tests : chaque bouton ajouté en 0.9.44 (menu des messages, Infos,
+  RENOMMER, réponses rapides et leur section d'Options) est vérifié comme
+  le toucherait un doigt, pas seulement par un clic simulé.
+
+## 0.9.44 — 18/12/2026
+
+### Majeur
+- **Infos d'un message** : un appui long sur n'importe quel message (DM,
+  room, canal) propose **Infos**. On y voit qui l'a envoyé, quand il a été
+  envoyé et reçu, son état, la route (directe ou en flood, et combien de
+  répéteurs), le signal (SNR et RSSI), combien de fois la radio l'a
+  entendu, et **les répéteurs par lesquels il est passé**, nommés quand ils
+  sont connus. **CHEMIN SUR LA CARTE** le trace sur la carte et
+  **TRACE-ROUTE** lance un trace-route vers l'expéditeur. Ces détails
+  radio restent en mémoire vive : ils ne sont pas gardés après un
+  redémarrage.
+- **Renommer un contact ou un répéteur** : RENOMMER dans sa fiche. Le nom
+  choisi passe avant celui de l'administrateur partout (Contacts,
+  Messages, carte, Accueil, bandeaux, trace-route, chemins), même quand
+  celui-ci change le sien ; le nom annoncé reste visible en petit et la
+  recherche trouve les deux. **NOM ANNONCÉ** revient au nom d'origine.
+  Rien n'est envoyé sur les ondes : MeshCore réécrit le nom d'un contact
+  à chacune de ses annonces, donc CORE5 le garde lui-même, rattaché à la
+  clé publique (`core5/config/names.txt`, sur la microSD ou dans la
+  mémoire de la Tab5), et dans les sauvegardes.
+- **Les nœuds prennent leur nom** : un nœud connu qui s'affichait
+  « Répéteur 86FE2E » après un DISCOVER prend son nom à sa prochaine
+  annonce (CORE5 relit la fiche que la radio tient à jour). Un nœud
+  renommé par son administrateur est renommé dans CORE5 aussi, titres de
+  conversation compris.
+- **Réponses rapides** : jusqu'à 10 phrases, proposées par le bouton ⚡ à
+  côté du champ de message. Un appui met la phrase dans le champ, à
+  compléter ou à envoyer telle quelle. Réglées dans Options › Clavier et
+  langue › Réponses rapides (modifier, monter, supprimer, AJOUTER,
+  EXEMPLES). Gardées avec ou sans microSD, et dans les sauvegardes.
+- **Vision nocturne corrigée** : chaque couleur devient un rouge de sa
+  luminosité. Le cyan des tuiles d'Options, les icônes et les barres ne
+  virent plus au gris.
+
+### Mineur
+- Journal série : « MeshCore: node XXXXXX now named "…" (radio's
+  contacts) » quand un nœud prend ou change de nom ; « night vision: N
+  ms/s » dans la ligne de performances.
+- La fiche d'un nœud défile quand elle est plus haute que l'écran
+  (trace-route, nom annoncé, boutons sur deux lignes).
+- La note du code PIN ne dit plus qu'il est perdu sans carte (il est
+  gardé dans la mémoire de la Tab5 depuis la 0.9.11).
+- L'effacement d'urgence oublie aussi les noms donnés et les réponses
+  rapides.
+- Test de la courbe de batterie : il comparait aussi les octets de
+  remplissage d'une structure, qui varient d'une compilation à l'autre
+  (échec sur certaines machines). Ces octets sont maintenant mis à zéro
+  et le test compare champ par champ.
+- `MESHCORE_CORE5_VERSION_PATCH` était resté à 41 ; un test vérifie
+  désormais qu'il suit la version.
+
 ## 0.9.43 — 18/12/2026 (stable)
 
 La première version **stable** : 3 heures d'endurance sur la Tab5 sans

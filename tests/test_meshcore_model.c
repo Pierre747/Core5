@@ -1515,8 +1515,41 @@ static void test_relays_and_delete(void)
     CHECK(strcmp(meshcore_model_message(&model, dm, 0)->text, "seul") == 0);
 }
 
+/* 0.9.44: what the radio says of a received message, and its copies. */
+static void test_reception(void)
+{
+    static meshcore_model_t model;
+    meshcore_model_init(&model);
+    size_t ch = 0;
+    CHECK(meshcore_model_add_conversation(&model, MESHCORE_CONVERSATION_CHANNEL, "Public", NULL, 0, &ch));
+    meshcore_reception_t rx = {.has_snr = true, .snr_quarter_db = -9, .direct_route = false, .sent_epoch = 1797000000U};
+    uint32_t id = 0, out = 0;
+    CHECK(meshcore_model_receive_message_with(&model, ch, "Bob", "Salut", 2, &rx, 100, &id) && id != 0);
+    const meshcore_message_t *m = meshcore_model_find_message(&model, id, NULL);
+    CHECK(m->has_snr && m->snr_quarter_db == -9 && m->sent_epoch == 1797000000U && m->hops == 2);
+    CHECK(m->relays == 0 && !m->has_rssi && m->packet_hash == 0);
+    static const uint8_t a[4] = {0xA1, 0xB2, 0xC3, 0xD4}, b[2] = {0xA1, 0xB2};
+    CHECK(meshcore_model_message_copy(&model, id, 77, a, 2, 2, 12, -88));
+    CHECK(meshcore_model_message_copy(&model, id, 78, a, 2, 2, 4, -95)); /* same way: counted only */
+    CHECK(meshcore_model_message_copy(&model, id, 77, b, 1, 2, 0, -99));
+    CHECK(meshcore_model_message_copy(&model, id, 77, NULL, 1, 0, 0, -60)); /* heard straight */
+    m = meshcore_model_find_message(&model, id, NULL);
+    CHECK(m->relays == 4 && m->relay_paths == 2 && m->packet_hash == 77 && m->has_rssi && m->rssi == -88);
+    CHECK(m->paths[0].hash_size == 2 && m->paths[0].hash_count == 2 && m->paths[1].hash_size == 1);
+    CHECK(!meshcore_model_message_copy(&model, id, 77, a, 4, 1, 0, 0)); /* bad identifier size */
+    CHECK(!meshcore_model_message_copy(&model, id, 77, NULL, 1, 1, 0, 0));
+    CHECK(!meshcore_model_message_copy(&model, 999, 77, a, 1, 1, 0, 0));
+    CHECK(meshcore_model_send_message(&model, ch, "Coucou", 200, &out));
+    CHECK(!meshcore_model_message_copy(&model, out, 77, a, 1, 1, 0, 0)); /* outgoing: its relays instead */
+    /* Without details, as before. */
+    CHECK(meshcore_model_receive_message(&model, ch, "Eve", "Hop", -1, 300));
+    m = meshcore_model_message(&model, ch, meshcore_model_conversation(&model, ch)->count - 1U);
+    CHECK(!m->has_snr && m->sent_epoch == 0 && !m->has_hops);
+}
+
 int main(void)
 {
+    test_reception();
     test_relays_and_delete();
     test_validation();
     test_nodes_and_events();

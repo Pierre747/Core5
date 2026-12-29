@@ -41,13 +41,23 @@ typedef struct {
     char status[160]; /* the line under the facts, error or not */
     lv_obj_t *trace;  /* TRACE-ROUTE, for tests */
     lv_obj_t *on_map; /* 0.9.41: the route on the map, NULL when hidden */
+    lv_obj_t *rename; /* 0.9.44: RENAME (a name kept by CORE5 only) */
     bool tracing;     /* trace-route sent, answer awaited */
     char route[512];  /* last trace of this node, "" before one */
+    char details[1024]; /* 0.9.49: what its inquiry and adverts taught, "" when nothing */
 } meshcore_node_sheet_snapshot_t;
 bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_t *output);
 
 /* Text of a trace-route, lines separated by '\n' ("" for NULL). */
 void meshcore_node_trace_text(const meshcore_model_t *model, const meshcore_trace_t *trace, char *output, size_t size);
+/* Why a trace-route failed, in the interface language (0.9.44: shared with
+ * the message info). */
+const char *meshcore_node_trace_failure_text(meshcore_trace_failure_t failure);
 /* Text of an answer, lines separated by '\n' (also used by tests). */
 void meshcore_node_status_text(const meshcore_node_status_t *status, char *output, size_t size);
+/* 0.9.49: what was learned of a repeater, room or sensor (owner, firmware,
+ * clock, last advert, guest login, status, neighbours), lines separated by
+ * '\n'; now_epoch the wall clock (0: unknown, ages left out). */
+void meshcore_node_details_text(const meshcore_model_t *model, const meshcore_node_details_t *details,
+                                uint32_t now_epoch, char *output, size_t size);
 #endif

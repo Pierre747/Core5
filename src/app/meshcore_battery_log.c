@@ -52,7 +52,12 @@ bool meshcore_battery_log_offer(meshcore_battery_log_t *log, int64_t epoch, uint
                  last->external == external)
             return false;
     }
-    meshcore_battery_sample_t s = {epoch, level, charging, external};
+    meshcore_battery_sample_t s;
+    memset(&s, 0, sizeof(s)); /* padding zeroed too (0.9.44) */
+    s.epoch = epoch;
+    s.level = level;
+    s.charging = charging;
+    s.external = external;
     push(log, &s);
     return true;
 }
@@ -158,6 +163,7 @@ size_t meshcore_battery_log_read(meshcore_battery_log_t *log, const char *text, 
         size_t len = eol ? (size_t)(eol - text) : strlen(text);
         char line[MESHCORE_BATTERY_LOG_LINE];
         meshcore_battery_sample_t s;
+        memset(&s, 0, sizeof(s)); /* 0.9.44: no stack bytes in the padding */
         if (len < sizeof(line)) {
             memcpy(line, text, len);
             line[len] = '\0';

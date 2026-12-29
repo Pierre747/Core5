@@ -16,9 +16,12 @@
 
 /* Microsd root (NULL or "": in memory only); the file is read now. */
 void meshcore_seen_set_storage(const char *root);
-/* True when key was already seen; otherwise it is added (and written to
- * the card) and false is returned. NULL: true (nothing to announce). */
+/* True when key was already seen; otherwise it is added and false is
+ * returned. NULL: true (nothing to announce). 0.9.53 (issue #6): written by
+ * meshcore_seen_flush, no longer at each new node (the internal flash is
+ * slow); true from the flush when something was to be written. */
 bool meshcore_seen_check_and_add(const uint8_t key[MESHCORE_MODEL_KEY_PREFIX]);
+bool meshcore_seen_flush(void);
 size_t meshcore_seen_count(void);
 /* Forgets everything, in memory only (tests). */
 void meshcore_seen_reset(void);

@@ -4,6 +4,7 @@
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_text_prompt.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_messages.h"
 #include "ui/meshcore_navigation.h"
@@ -90,6 +91,10 @@ static void test_texts(void)
     CHECK(strcmp(out, "Discover : cherche les nœuds à portée directe") == 0);
     meshcore_contacts_advert_text(&model, out);
     CHECK(strcmp(out, "Advertise : annonce ce nœud (appui long : flood)") == 0);
+    meshcore_model_set_inquiry(&model, 1, 3); /* 0.9.49: the nodes found being asked */
+    meshcore_contacts_discovery_text(&model, out);
+    CHECK(strcmp(out, "0 nœud à portée directe • interrogation : 2/3") == 0);
+    meshcore_model_set_inquiry(&model, 0, 0);
     CHECK(meshcore_model_set_time(&model, 600000));
     CHECK(meshcore_model_request_discovery(&model) && meshcore_model_take_discovery(&model, 600000));
     uint8_t a[MESHCORE_MODEL_KEY_PREFIX] = {1};
@@ -340,6 +345,54 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(ns.answer, "\nPaquets reçus ") != NULL && strstr(ns.answer, " • bruit -118 dBm") != NULL);
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
+    /* 0.9.49: what its inquiry taught, under the facts. */
+    CHECK(ns.details[0] == '\0');
+    {
+        meshcore_node_details_t *e = meshcore_model_details_edit(&model, ns.key, true);
+        CHECK(e != NULL);
+        snprintf(e->owner, sizeof(e->owner), "Pierre F4XYZ / Marmande");
+        snprintf(e->firmware, sizeof(e->firmware), "v1.11.0");
+        e->has_clock = true;
+        e->clock_offset_s = 125;
+        e->guest = MESHCORE_GUEST_ACCEPTED;
+        e->has_stats = true;
+        e->stats.battery_mv = 4120;
+        e->stats.uptime_s = 90000;
+        e->stats.has_extended = true;
+        e->stats.last_snr_quarter_db = -10;
+        e->stats.last_rssi_dbm = -95;
+        e->has_neighbours = true;
+        e->neighbour_total = 4;
+        e->neighbour_count = 1;
+        memcpy(e->neighbours[0].prefix, ns.key, 6);
+        e->neighbours[0].snr_quarter_db = 40;
+        e->neighbours[0].heard_s_ago = 120;
+        meshcore_model_details_changed(&model, ns.key);
+    }
+    run(50);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns));
+    CHECK(strstr(ns.details, "Propriétaire : Pierre F4XYZ / Marmande\nFirmware v1.11.0\n") == ns.details);
+    CHECK(strstr(ns.details, "Son horloge avance de 2 min") && strstr(ns.details, "Connexion invité : acceptée"));
+    { /* 0.9.51: a repeater just restarted, its clock not set yet */
+        meshcore_node_details_t *e = meshcore_model_details_edit(&model, ns.key, false);
+        CHECK(e != NULL);
+        uint32_t ms = 0;
+        CHECK(meshcore_model_now(&model, &ms));
+        meshcore_model_set_wall_clock(&model, 1797627000U, ms);
+        e->clock_offset_s = -(int32_t)(947U * 86400U + 36000U);
+        meshcore_model_details_changed(&model, ns.key);
+        run(50);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns));
+        CHECK(strstr(ns.details, "Son horloge n'est pas réglée : elle se croit le 2024-05-") != NULL);
+        e->clock_offset_s = 125;
+        meshcore_model_details_changed(&model, ns.key);
+        run(50);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns));
+    }
+    CHECK(strstr(ns.details, "Batterie 4,12 V • en service depuis 1 j 1 h") && strstr(ns.details, "SNR −2,5 dB"));
+    CHECK(strstr(ns.details, "Entend 4 nœud(s), les plus forts :\n• Relais Crête : SNR 10,0 dB, il y a 2 min"));
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
     /* Favourite (0.8.0): marked, then shown in the list and spared by the
      * clean-up; unmarked again. */
     const meshcore_node_t *crete_node = meshcore_model_find_node(&model, ns.key);
@@ -384,6 +437,73 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(ns.route, "\nRevenu ici à ") != NULL);
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
+    /* 0.9.44: RENAME. Kept by CORE5 only: the user's name first
+     * everywhere, the advertised one in small, both found by the search. */
+    CHECK(ns.rename != NULL && !lv_obj_is_hidden(ns.rename));
+    check_inside(ns.rename, workspace);
+    CHECK(reaches(ns.rename) && reaches(ns.close) && reaches(ns.trace)); /* by a finger */
+    lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+    meshcore_text_prompt_snapshot_t tp;
+    CHECK(meshcore_text_prompt_snapshot(&tp) && tp.keyboard && tp.extra == NULL);
+    CHECK(strcmp(lv_textarea_get_text(tp.field), "Relais Crête") == 0);
+    lv_obj_update_layout(nav);
+    check_tree(meshcore_text_prompt_current());
+    CHECK(reaches(tp.field) && reaches(tp.save) && reaches(tp.cancel));
+    lv_textarea_set_text(tp.field, "");
+    lv_textarea_add_text(tp.field, "123456789012345678901234567890123"); /* 32 bytes at most */
+    CHECK(strlen(lv_textarea_get_text(tp.field)) == 0);
+    lv_textarea_set_text(tp.field, "  Le Château 🏰  ");
+    lv_obj_send_event(tp.save, LV_EVENT_CLICKED, NULL);
+    run(50);
+    CHECK(meshcore_text_prompt_current() == NULL);
+    CHECK(meshcore_model_alias(&model, ns.key) != NULL && strcmp(meshcore_model_alias(&model, ns.key), "Le Château 🏰") == 0);
+    CHECK(strcmp(meshcore_model_find_node(&model, ns.key)->name, "Relais Crête") == 0); /* the radio's untouched */
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && strcmp(ns.title, "Le Château 🏰") == 0);
+    CHECK(strncmp(ns.facts, "Nom annoncé : Relais Crête\n", strlen("Nom annoncé : Relais Crête\n")) == 0);
+    CHECK(ns.status[0] != '\0' && ns.error[0] == '\0');
+    lv_obj_update_layout(nav);
+    check_tree(snap.node_sheet);
+    lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
+    run(1200);
+    lv_obj_t *renamed = find_shown(contacts, "Le Château 🏰");
+    CHECK(renamed != NULL && find_shown(contacts, "Relais Crête") == NULL);
+    bool small_line = false;
+    for (uint32_t k = 0; renamed != NULL && k < lv_obj_get_child_count(lv_obj_get_parent(renamed)); ++k) {
+        lv_obj_t *c = lv_obj_get_child(lv_obj_get_parent(renamed), (int32_t)k);
+        small_line = small_line || (lv_obj_check_type(c, &lv_label_class) &&
+                                    strncmp(lv_label_get_text(c), width < 640 ? "annonce : Rel" : "annonce : Relais Crête • ",
+                                            width < 640 ? 13 : strlen("annonce : Relais Crête • ")) == 0); /* 320: cut */
+    }
+    CHECK(small_line);
+    CHECK(meshcore_contacts_snapshot(contacts, &snap) && snap.search != NULL);
+    lv_textarea_set_text(snap.search, "château");
+    run(400);
+    CHECK(find_shown(contacts, "Le Château 🏰") != NULL);
+    lv_textarea_set_text(snap.search, "crête"); /* the advertised name finds it too */
+    run(400);
+    CHECK(find_shown(contacts, "Le Château 🏰") != NULL);
+    lv_textarea_set_text(snap.search, "");
+    run(400);
+    meshcore_contacts_dismiss(contacts); /* the search keyboard */
+    /* Back to the advertised name. */
+    lv_obj_send_event(lv_obj_get_parent(find_shown(contacts, "Le Château 🏰")), LV_EVENT_LONG_PRESSED, NULL);
+    run(20);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown);
+    lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_text_prompt_snapshot(&tp) && tp.extra != NULL && reaches(tp.extra));
+    lv_obj_update_layout(nav);
+    check_tree(meshcore_text_prompt_current());
+    lv_obj_send_event(tp.extra, LV_EVENT_CLICKED, NULL);
+    run(50);
+    CHECK(meshcore_model_alias(&model, ns.key) == NULL);
+    CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && strcmp(ns.title, "Relais Crête") == 0);
+    /* Cancelled: nothing changes. */
+    lv_obj_send_event(ns.rename, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_text_prompt_snapshot(&tp));
+    lv_textarea_set_text(tp.field, "Autre");
+    lv_obj_send_event(tp.cancel, LV_EVENT_CLICKED, NULL);
+    run(50);
+    CHECK(meshcore_text_prompt_current() == NULL && meshcore_model_alias(&model, ns.key) == NULL);
     lv_obj_send_event(ns.close, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && !ns.shown);
     /* A sensor: its measures. */

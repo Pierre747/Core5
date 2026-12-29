@@ -26,6 +26,8 @@
  * the areas straight into the frame buffer (no PPA, no DMA2D), and the
  * whole screen is drawn again. */
 #include "tab5_display.h"
+#include "ui/meshcore_device.h"
+#include "ui/meshcore_night.h"
 #include "tab5_board.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_mipi_dsi.h"
@@ -312,6 +314,13 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     uint32_t h_stride = lv_draw_buf_width_to_stride((uint32_t)h, cf);
     lv_display_rotate_area(display, &a);
     stats.pixels += (uint32_t)(w * h);
+    /* 0.9.44: night vision, each pixel to a red of its brightness, on the
+     * band LVGL just drew (internal RAM), before the PPA turns it. */
+    if (meshcore_device_night()) {
+        int64_t n0 = esp_timer_get_time();
+        meshcore_night_rgb565(pixels, w, h, w_stride);
+        stats.night_us += (uint32_t)(esp_timer_get_time() - n0);
+    }
     glue.last = a;
     xSemaphoreTake(glue.done, 0); /* no stale "done" from an earlier transfer */
     /* 0.5.3: one lost PPA transfer left the CPU turning for good (up to

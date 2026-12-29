@@ -35,6 +35,10 @@
  * now and written there at each change. */
 void meshcore_device_set_storage(const char *root);
 const char *meshcore_device_storage(void);
+/* 0.9.49: the Tab5's own memory (also with a microSD in use), for what is
+ * kept there whatever the card: NULL unknown (then meshcore_device_storage). */
+void meshcore_device_set_internal_storage(const char *root);
+const char *meshcore_device_internal_storage(void);
 /* The store is the Tab5's own flash, not a microSD (0.9.11): the same files,
  * but no map tiles, and texts that say so. */
 void meshcore_device_set_storage_internal(bool internal);
@@ -132,6 +136,12 @@ void meshcore_device_set_prefs(const meshcore_prefs_t *prefs);
 /* Overlays and timer on that display (once; again after the display
  * changes). */
 bool meshcore_device_attach(lv_display_t *display);
+/* 0.9.44: night vision done by the firmware's flush (each pixel to a red of
+ * its brightness, meshcore_night.h) rather than by the multiply overlay,
+ * which kept only the red part of each colour. meshcore_device_night():
+ * whether the flush must turn the pixels red now. */
+void meshcore_device_set_night_in_flush(bool on);
+bool meshcore_device_night(void);
 void meshcore_device_detach(void);
 
 /* Platform hooks: backlight 0..100 % (NULL: veil); time: automatic (zone
@@ -227,6 +237,9 @@ typedef struct {
     lv_obj_t *pinpad;       /* on the lock screen when a PIN is set, else NULL */
 } meshcore_device_snapshot_t;
 bool meshcore_device_snapshot(meshcore_device_snapshot_t *out);
+/* False while the sleep screen or the lock hides the app: it is then left
+ * out of the drawing (0.9.47). */
+bool meshcore_device_app_drawn(void);
 /* What the screensaver summarizes (the navigation, which has the model);
  * false: unknown. Cleared only by the same context. */
 void meshcore_device_set_saver_source(bool (*source)(meshcore_screensaver_info_t *out, void *context), void *context);

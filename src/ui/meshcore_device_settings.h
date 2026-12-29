@@ -66,6 +66,7 @@ typedef struct {
     lv_obj_t *wipe; /* 0.9.21: HOLD TO ERASE EVERYTHING */
     lv_obj_t *install_bar; /* 0.9.22: the bar under the installation text */
     lv_obj_t *logs_usb;    /* 0.9.22: SEND OVER USB */
+    lv_obj_t *backup_usb;  /* 0.9.51: the backups, SEND OVER USB */
     lv_obj_t *report_qr;   /* 0.9.26: QR code of the report page */
     lv_obj_t *logs_erase;  /* 0.9.24: ERASE THE SENT LOGS (its row hidden until a send) */
     char wipe_note[320];

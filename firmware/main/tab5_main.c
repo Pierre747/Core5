@@ -20,6 +20,7 @@
 #include "tab5_wifi.h"
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
+#include "app/meshcore_storage_usage.h"
 #include "tab5_romlog.h"
 #include "tab5_ota.h"
 #include "tab5_camera.h"
@@ -36,6 +37,7 @@
 #include "ui/meshcore_notify.h"
 #include "app/meshcore_boot_guard.h"
 #include "tab5_boot_guard.h"
+#include "tab5_rtc.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_gps_link.h"
@@ -68,6 +70,56 @@ static bool store_internal;
 #define VALID_EPOCH 1735689600LL /* 2025-01-01: before it, the clock was never set */
 
 static bool time_set; /* the system clock holds a real time */
+static bool radio_time_real; /* the radio was given a real time (GPS, network, or the Tab5 clock holding one) */
+
+/* 0.9.51: the Tab5's own clock (RX8130CE) keeps each time that arrives, in
+ * UTC, with where it came from; written only when off by 2 s or more. */
+static void keep_in_tab5_clock(int64_t epoch, meshcore_rtc_source_t source)
+{
+    bool written = false;
+    esp_err_t err = tab5_rtc_keep(epoch, source, &written);
+    if (err != ESP_OK && tab5_rtc_present())
+        ESP_LOGW(TAG, "Tab5 clock: not written (%s)", esp_err_to_name(err));
+    else if (written)
+        ESP_LOGI(TAG, "Tab5 clock set (%s): it keeps the time while the Tab5 is off",
+                 meshcore_rtc_source_name(source));
+}
+
+/* At start-up, before anything needs the time: the Tab5's clock, if it
+ * kept a plausible one. A time it got from the GPS or the network is real
+ * and goes to the radio too; one set by hand only sets the Tab5. */
+static void time_from_tab5_clock(void)
+{
+    if (tab5_rtc_start() != ESP_OK) {
+        ESP_LOGW(TAG, "Tab5 clock: RX8130CE not found, the time waits for the GPS or the network");
+        return;
+    }
+    int64_t epoch = 0;
+    meshcore_rtc_source_t source = MESHCORE_RTC_SOURCE_UNKNOWN;
+    esp_err_t err = tab5_rtc_read(&epoch, &source);
+    if (err != ESP_OK) {
+        ESP_LOGI(TAG, "Tab5 clock: no time kept (%s), it waits for the GPS or the network",
+                 err == ESP_ERR_INVALID_STATE ? "never set, or lost with the battery" : esp_err_to_name(err));
+        return;
+    }
+    if (!meshcore_rtc_plausible(epoch, VALID_EPOCH)) {
+        ESP_LOGI(TAG, "Tab5 clock: %lld is before 2025, not used", (long long)epoch);
+        return;
+    }
+    struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
+    settimeofday(&tv, NULL);
+    time_set = true;
+    if (source == MESHCORE_RTC_SOURCE_REAL) {
+        tab5_mesh_sync_clock(epoch);
+        radio_time_real = true;
+    }
+    struct tm utc;
+    time_t t = (time_t)epoch;
+    gmtime_r(&t, &utc);
+    ESP_LOGI(TAG, "time from the Tab5 clock: %04d-%02d-%02d %02d:%02d:%02d UTC (%s)%s", utc.tm_year + 1900,
+             utc.tm_mon + 1, utc.tm_mday, utc.tm_hour, utc.tm_min, utc.tm_sec, meshcore_rtc_source_name(source),
+             radio_time_real ? ", radio asked too" : "");
+}
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -204,6 +256,7 @@ static void apply_time(bool automatic, const char *zone, int hour, int minute)
         struct timeval tv = {.tv_sec = mktime(&local), .tv_usec = 0};
         settimeofday(&tv, NULL);
         time_set = true;
+        keep_in_tab5_clock((int64_t)tv.tv_sec, MESHCORE_RTC_SOURCE_HAND);
     }
     follow_clock();
 }
@@ -218,13 +271,15 @@ static void gps_time(int64_t epoch)
     /* The radio gets real time only, never a time set by hand. The first GPS
      * time also sets the C6L's clock (it has no GPS and, without Wi-Fi, no
      * other source); later ones only keep the Tab5's reference (0.8.0). */
-    if (!time_set) {
+    if (!radio_time_real) {
         tab5_mesh_sync_clock(epoch);
+        radio_time_real = true;
         ESP_LOGI(TAG, "time from the GPS module: Tab5 set, C6L asked");
     } else {
         tab5_mesh_set_time(epoch);
     }
     time_set = true;
+    keep_in_tab5_clock(epoch, MESHCORE_RTC_SOURCE_REAL);
     follow_clock();
 }
 
@@ -239,8 +294,10 @@ static void network_time(int64_t epoch)
     struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
     settimeofday(&tv, NULL);
     tab5_mesh_sync_clock(epoch);
+    radio_time_real = true;
     ESP_LOGI(TAG, "time from the network (NTP): Tab5 set, C6L asked");
     time_set = true;
+    keep_in_tab5_clock(epoch, MESHCORE_RTC_SOURCE_REAL);
     follow_clock();
 }
 
@@ -283,6 +340,8 @@ static void history_tick(lv_timer_t *t)
 #define REVEAL_IN_MS 260U    /* ...Home drawn in the dark, then up */
 #define CLOSE_FADE_MS 400U   /* restart: the closing screen fades to black */
 
+static lv_obj_t *main_navigation; /* 0.9.53: its learned nodes, written before a restart */
+
 /* Options > Language > RESTART (0.9.9): settings are already on the card. */
 static void restart_now(void)
 {
@@ -293,6 +352,8 @@ static void restart_now(void)
      * bootloader went back to the previous version. */
     tab5_ota_confirm();
     tab5_boot_guard_good(); /* driven as far as RESTART: the start went well */
+    if (main_navigation != NULL) /* 0.9.53: written every 30 s otherwise */
+        meshcore_navigation_save_now(main_navigation);
     if (history_model != NULL) {
         unsigned int written = history.written;
         if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
@@ -340,6 +401,32 @@ static uint64_t card_free(const char *path)
     uint64_t total = 0, free_bytes = 0;
     const char *mount = path != NULL && strncmp(path, FLASH_MOUNT, strlen(FLASH_MOUNT)) == 0 ? FLASH_MOUNT : SD_MOUNT;
     return esp_vfs_fat_info(mount, &total, &free_bytes) == ESP_OK ? free_bytes : 0;
+}
+
+/* 0.9.53 (issue #6): the Tab5's memory more than half full: what takes it,
+ * in the log (a 4 MB volume: a quick walk). */
+static void tell_internal_use(void)
+{
+    uint64_t total = 0, free_bytes = 0;
+    if (esp_vfs_fat_info(FLASH_MOUNT, &total, &free_bytes) != ESP_OK || total == 0 || free_bytes * 2U >= total)
+        return;
+    static meshcore_usage_t use MESHCORE_PSRAM_BSS;
+    if (!meshcore_usage_scan(FLASH_MOUNT, &use, NULL)) {
+        ESP_LOGW(TAG, "internal storage: %llu KB used, no core5 folder", (unsigned long long)((total - free_bytes) / 1024));
+        return;
+    }
+    char line[256];
+    size_t n = 0;
+    uint64_t known = 0;
+    for (int k = 0; k < MESHCORE_USAGE_COUNT; ++k) {
+        known += use.bytes[k];
+        if (use.files[k] > 0 && n < sizeof(line))
+            n += (size_t)snprintf(line + n, sizeof(line) - n, "%s%s %llu KB (%u)", n ? ", " : "",
+                                  meshcore_usage_name((meshcore_usage_kind_t)k),
+                                  (unsigned long long)(use.bytes[k] / 1024), (unsigned)use.files[k]);
+    }
+    ESP_LOGW(TAG, "internal storage over half full: %s; %llu KB in nothing CORE5 lists", n ? line : "no files",
+             (unsigned long long)((total - free_bytes - known) / 1024));
 }
 
 /* Options › Diagnostic › Memory (0.9.15): the heaps and both FAT volumes.
@@ -592,6 +679,7 @@ void app_main(void)
     ESP_LOGI(TAG, "start: %s", reset_reason());
     if (tab5_board_init() != ESP_OK)
         halt("board: I2C, I/O expanders or screen not found");
+    time_from_tab5_clock(); /* 0.9.51: the right time from the first screen */
     esp_lcd_panel_handle_t panel = NULL;
     esp_lcd_touch_handle_t touch = NULL;
     if (tab5_board_display(&panel) != ESP_OK)
@@ -625,10 +713,16 @@ void app_main(void)
      * Without it, the internal store keeps everything but the map tiles. */
     if (store_root != NULL)
         meshcore_storage_set_free_hook(card_free);
+    if (store_internal)
+        tell_internal_use();
     meshcore_map_set_internal_storage(store_internal ? FLASH_MOUNT : NULL);
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);
     meshcore_device_set_storage_internal(store_internal);
+    /* 0.9.49: what is learned of the repeaters (nodes.txt) stays in the
+     * Tab5's own memory, card or not (mounted here also with a card). */
+    meshcore_device_set_internal_storage(store_internal || tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK ? FLASH_MOUNT
+                                                                                                              : NULL);
     tab5_wifi_set_store(store_root, store_internal);
     /* Language (0.9.9): before anything shows text, the Wi-Fi notes
      * included; English unless core5/lang/<code>.lang says otherwise. */
@@ -644,6 +738,7 @@ void app_main(void)
     if (speaker)
         meshcore_device_set_sound_hook(play_sound);
     meshcore_device_attach(display);
+    meshcore_device_set_night_in_flush(true); /* 0.9.44: night vision in the flush */
 
     /* 0.9.19: the start-up screen, lit as soon as it is drawn (before, the
      * light came on with the screens, about 6 s after power-on). */
@@ -711,6 +806,7 @@ void app_main(void)
     lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
     if (navigation == NULL)
         halt("screens: not enough memory");
+    main_navigation = navigation;
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
     boot_step(step_screens, MESHCORE_BOOT_DONE, NULL);
@@ -742,9 +838,10 @@ void app_main(void)
     meshcore_device_set_time_hook(apply_time);
     lv_timer_create(clock_tick, 30000, NULL);
 
-    /* GPS module on the M5-Bus (5 V on since tab5_board_init). */
-    meshcore_gps_link_set_hint(_("Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, "
-                                 "115,200 baud, 5 V from the M5-Bus."));
+    /* GPS module on the M5-Bus or a Unit GPS on the Grove port (0.9.51),
+     * 5 V on since tab5_board_init; its speed is found by tab5_gps. */
+    meshcore_gps_link_set_hint(_("Check the GPS: switches 2 and 7 ON on the GPS v2 module (another module: its TX on M5-Bus "
+                                 "pin 15, RX on pin 16), or a Unit GPS on the Grove port. The speed is found by itself."));
     meshcore_gps_link_set_time_hook(gps_time);
     tab5_wifi_set_time_hook(network_time);
     /* Front camera for the QR code scanner: set up on its first use. */
@@ -830,6 +927,9 @@ void app_main(void)
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
                      (unsigned)st.lost);
+            if (st.night_us != before.night_us) /* 0.9.44: what the night vision costs */
+                ESP_LOGI(TAG, "night vision: %u ms/s in the flush",
+                         (unsigned)((st.night_us - before.night_us) / span));
             static bool capture_told;
             if (!capture_told && !tab5_romlog_checked())
                 ESP_LOGW(TAG, "ROM messages do NOT reach this log: a screen flash (underrun) would not show here");

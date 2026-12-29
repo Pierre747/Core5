@@ -6,7 +6,10 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 0.9.43
+@version 0.9.51
+
+msgid "\n%u. %s"
+msgstr "\n%u. %s"
 
 msgid "\n%u. %s heard it at %s"
 msgstr "\n%u. %s lo oyó a %s"
@@ -17,11 +20,17 @@ msgstr "\nBatería anunciada %u %%"
 msgid "\nAdvertised position %s"
 msgstr "\nPosición anunciada %s"
 
+msgid "\nApproximate start (your Internet address): dashed line."
+msgstr "\nSalida aproximada (tu dirección de Internet): línea discontinua."
+
 msgid "\nBack here at %s"
 msgstr "\nDe vuelta aquí a %s"
 
 msgid "\nHeard %s"
 msgstr "\nOído %s"
+
+msgid "\nHeard back here, at %s"
+msgstr "\nOído de vuelta aquí, a %s"
 
 msgid "\nNot in the radio contacts: forgotten on restart"
 msgstr "\nNo está en los contactos de la radio: se olvida al reiniciar"
@@ -37,6 +46,15 @@ msgstr "\nRuta: directa"
 
 msgid "\nSignal %d dBm • SNR %s%d%c%d dB"
 msgstr "\nSeñal %d dBm • SNR %s%d%c%d dB"
+
+msgid "\nThen here, at %s"
+msgstr "\nLuego aquí, a %s"
+
+msgid "\nYour approximate position (Internet address) is %d km from the first point: too far to be right, no line from you."
+msgstr "\nTu posición aproximada (dirección de Internet) está a %d km del primer punto: demasiado lejos para ser correcta, ninguna línea desde ti."
+
+msgid "\nYour position is unknown (no GPS fix): no line from you."
+msgstr "\nTu posición es desconocida (sin posición GPS): ninguna línea desde ti."
 
 msgid "  •  GPS %d SAT."
 msgstr "  •  GPS %d SAT."
@@ -86,6 +104,9 @@ msgstr " Reinicia para cambiar."
 msgid " • %u tries"
 msgstr " • %u intentos"
 
+msgid " • RSSI %d dBm"
+msgstr " • RSSI %d dBm"
+
 msgid " • answers"
 msgstr " • responde"
 
@@ -110,6 +131,9 @@ msgstr " • aún no responde"
 msgid "#HASHTAG CHANNEL"
 msgstr "#CANAL HASHTAG"
 
+msgid "%d backup(s) sent over USB: keep them on the computer."
+msgstr "%d copia(s) de seguridad enviada(s) por USB: guárdalas en el ordenador."
+
 msgid "%d log file(s) sent over USB."
 msgstr "%d archivo(s) de registro enviado(s) por USB."
 
@@ -121,6 +145,9 @@ msgstr "%d nodo oído (1 h)"
 
 msgid "%d nodes heard (1 h)"
 msgstr "%d nodos oídos (1 h)"
+
+msgid "%d sent file(s) erased from the Tab5 memory."
+msgstr "%d archivo(s) enviado(s) borrado(s) de la memoria de la Tab5."
 
 msgid "%d sent file(s) erased from the microSD."
 msgstr "%d archivo(s) enviado(s) borrado(s) de la microSD."
@@ -272,11 +299,20 @@ msgstr "%s • intento %u de %u…"
 msgid "%s%s%sDiscover: 0-hop request, only nodes in direct range answer%s"
 msgstr "%s%s%sDescubrir: solicitud a 0 saltos, solo responden los nodos al alcance directo%s"
 
+msgid "%s, %u d ago"
+msgstr "%s, hace %u d"
+
 msgid "%s, %u file"
 msgstr "%s, %u archivo"
 
 msgid "%s, %u files"
 msgstr "%s, %u archivos"
+
+msgid "%s, %u min before it arrived"
+msgstr "%s, %u min antes de llegar"
+
+msgid "%s, %u s before it arrived"
+msgstr "%s, %u s antes de llegar"
 
 msgid "%s: %s"
 msgstr "%s: %s"
@@ -353,8 +389,14 @@ msgstr "%u nodo%s al alcance directo"
 msgid "%u node%s in direct range • %s"
 msgstr "%u nodo%s al alcance directo • %s"
 
+msgid "%u node%s in direct range • asking them: %u/%u"
+msgstr "%u nodo%s en alcance directo • consultándolos: %u/%u"
+
 msgid "%u of %u shown: search to find the others • "
 msgstr "%u de %u mostrados: busca para encontrar los demás • "
+
+msgid "%u time(s) by the radio"
+msgstr "%u vez/veces por la radio"
 
 msgid "%u%c%u GB"
 msgstr "%u%c%u GB"
@@ -367,6 +409,9 @@ msgstr "+ MIN"
 
 msgid ", on %s"
 msgstr ", en %s"
+
+msgid ", the strongest:"
+msgstr ", los más fuertes:"
 
 msgid "0 hop"
 msgstr "0 saltos"
@@ -494,6 +539,12 @@ msgstr "AÑADIDO"
 msgid "ADVERT"
 msgstr "ANUNCIO"
 
+msgid "ADVERTISED"
+msgstr "ANUNCIADO"
+
+msgid "ADVERTISED NAME"
+msgstr "NOMBRE ANUNCIADO"
+
 msgid "ALL"
 msgstr "TODOS"
 
@@ -572,6 +623,9 @@ msgstr "Anuncio fallido: revisa el módulo de radio"
 msgid "Advertise: announces this node (long press: flood)"
 msgstr "Anunciar: anuncia este nodo (pulsación larga: difusión)"
 
+msgid "Advertised name: %s\n"
+msgstr "Nombre anunciado: %s\n"
+
 msgid "Advertising…"
 msgstr "Anunciando…"
 
@@ -635,6 +689,9 @@ msgstr "Alrededor de la posición GPS (nunca una posición por defecto), solo la
 msgid "Around the center of the map (%s), %u km: %s"
 msgstr "Alrededor del centro del mapa (%s), %u km: %s"
 
+msgid "Asked after DISCOVER %s\n"
+msgstr "Consultado tras DISCOVER %s\n"
+
 msgid "Auto-add: %s • %u nodes"
 msgstr "Añadido automático: %s • %u nodos"
 
@@ -673,6 +730,9 @@ msgstr "BLUETOOTH"
 
 msgid "BLUETOOTH COMPANION"
 msgstr "COMPAÑERO BLUETOOTH"
+
+msgid "Back to the name it advertises."
+msgstr "De vuelta al nombre que anuncia."
 
 msgid "Backlight"
 msgstr "Retroiluminación"
@@ -761,8 +821,14 @@ msgstr "Bluetooth: en la Tab5, mediante su ESP32-C6. Graba en tu compañero el f
 msgid "Both times are equal: the window is empty."
 msgstr "Las dos horas son iguales: la franja está vacía."
 
+msgid "Broadcast on the channel, by flood"
+msgstr "Difundido en el canal, por flood"
+
 msgid "Busy: try again in a moment."
 msgstr "Ocupado: inténtalo de nuevo en un momento."
+
+msgid "By flood, through %u repeater(s)"
+msgstr "Por flood, a través de %u repetidor(es)"
 
 msgid "By its name • readable by whoever knows it"
 msgstr "Por su nombre • legible por quien lo conozca"
@@ -938,6 +1004,9 @@ msgstr "Comprobación incompleta"
 msgid "Check that the computer received them (core5_log.py says how many), then CONFIRM."
 msgstr "Comprueba que el ordenador los ha recibido (core5_log.py dice cuántos) y luego CONFIRMAR."
 
+msgid "Check the GPS: switches 2 and 7 ON on the GPS v2 module (another module: its TX on M5-Bus pin 15, RX on pin 16), or a Unit GPS on the Grove port. The speed is found by itself."
+msgstr "Comprueba el GPS: interruptores 2 y 7 en ON en el módulo GPS v2 (otro módulo: su TX en el pin 15 del M5-Bus, RX en el 16), o un Unit GPS en el puerto Grove. La velocidad se detecta sola."
+
 msgid "Check the module: switches 2 and 7 ON, Tab5 RX = G7, TX = G6, 115,200 baud, 5 V from the M5-Bus."
 msgstr "Revisa el módulo: interruptores 2 y 7 en ON, Tab5 RX = G7, TX = G6, 115 200 baudios, 5 V del M5-Bus."
 
@@ -949,6 +1018,9 @@ msgstr "Comprobando…"
 
 msgid "Choose the MeshCore preset of your mesh: all nodes that hear each other have the same frequency, the same bandwidth, the same SF and the same CR. The power is up to you."
 msgstr "Elige el preajuste MeshCore de tu red: todos los nodos que se oyen tienen la misma frecuencia, el mismo ancho de banda, el mismo SF y el mismo CR. La potencia la decides tú."
+
+msgid "Chosen on the map. REMOVE: back to the GPS, the fixed position or the approximate one from your Internet address."
+msgstr "Elegida en el mapa. QUITAR: vuelta al GPS, a la posición fija o a la aproximada de tu dirección de Internet."
 
 msgid "Click on every touch"
 msgstr "Clic en cada toque"
@@ -965,6 +1037,9 @@ msgstr "Reloj"
 msgid "Clock and time"
 msgstr "Reloj y hora"
 
+msgid "Code asked at startup and to unlock. It protects the screen, not the files of the microSD. Kept with or without a card."
+msgstr "Código pedido al arrancar y para desbloquear. Protege la pantalla, no los archivos de la microSD. Se guarda con o sin tarjeta."
+
 msgid "Code asked at startup and to unlock. It protects the screen, not the microSD: without a card, the code only lasts until the next restart."
 msgstr "Código pedido al arrancar y para desbloquear. Protege la pantalla, no la microSD: sin tarjeta, el código solo dura hasta el próximo reinicio."
 
@@ -973,6 +1048,9 @@ msgstr "Código pedido al arrancar. Ajusta «Bloquear tras» para que también s
 
 msgid "Code saved: asked at startup and to unlock."
 msgstr "Código guardado: se pide al arrancar y para desbloquear."
+
+msgid "Coming"
+msgstr "Ya voy"
 
 msgid "Companion"
 msgstr "Compañero"
@@ -1091,6 +1169,9 @@ msgstr "Diagnóstico"
 msgid "Direct messages: receipt on delivery"
 msgstr "Mensajes directos: acuse al entregarse"
 
+msgid "Direct route (a path already known)"
+msgstr "Ruta directa (un camino ya conocido)"
+
 msgid "Discard what you typed?"
 msgstr "¿Descartar lo que has escrito?"
 
@@ -1172,6 +1253,9 @@ msgstr "el ESP32-C6 se despierta, sigue solo"
 msgid "EXACT"
 msgstr "EXACTA"
 
+msgid "EXAMPLES"
+msgstr "EJEMPLOS"
+
 msgid "EXPORT"
 msgstr "EXPORTAR"
 
@@ -1250,8 +1334,14 @@ msgstr "Fallo: el módulo de radio no guardó el canal. Revisa la conexión."
 msgid "Failed: the radio module did not save the name. Check the connection."
 msgstr "Fallo: el módulo de radio no guardó el nombre. Revisa la conexión."
 
+msgid "Firmware %s\n"
+msgstr "Firmware %s\n"
+
 msgid "Fixed position"
 msgstr "Posición fija"
+
+msgid "Forwarding off: it relays nothing\n"
+msgstr "Reenvío desactivado: no retransmite nada\n"
 
 msgid "Four paired devices at most: forget one first."
 msgstr "Cuatro dispositivos emparejados como máximo: olvida uno antes."
@@ -1267,6 +1357,12 @@ msgstr "Frecuencia, ancho de banda, factor de dispersión, tasa de codificación
 
 msgid "From"
 msgstr "De"
+
+msgid "From %s"
+msgstr "Desde %s"
+
+msgid "From here"
+msgstr "Desde aquí"
 
 msgid "GET %s"
 msgstr "OBTENER %s"
@@ -1340,6 +1436,12 @@ msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, o un compañero M
 msgid "Grove port: no answer yet. Plug a Unit C6L into it, with its MeshCore firmware."
 msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, con su firmware MeshCore."
 
+msgid "Guest login: accepted\n"
+msgstr "Acceso de invitado: aceptado\n"
+
+msgid "Guest login: refused (a password is set): no status nor neighbours\n"
+msgstr "Acceso de invitado: rechazado (tiene contraseña): ni estado ni vecinos\n"
+
 msgid "HIDDEN"
 msgstr "OCULTA"
 
@@ -1358,8 +1460,20 @@ msgstr "HTTPS • EN LÍNEA"
 msgid "Hardware not compatible with CORE5"
 msgstr "Hardware no compatible con CORE5"
 
+msgid "Heard"
+msgstr "Oído"
+
 msgid "Heard %s"
 msgstr "Oído %s"
+
+msgid "Heard straight from the sender, no repeater"
+msgstr "Oído directamente del remitente, sin repetidor"
+
+msgid "Hears %u node(s)%s\n"
+msgstr "Oye %u nodo(s)%s\n"
+
+msgid "Hello everyone"
+msgstr "Hola a todos"
 
 msgid "Hold the button for a moment to erase everything."
 msgstr "Mantén pulsado el botón un momento para borrarlo todo."
@@ -1450,6 +1564,24 @@ msgstr "No válida: Geoapify rechaza esta clave. Revisa cada carácter: EDITAR l
 
 msgid "Invalid: refused by the provider"
 msgstr "No válida: rechazada por el proveedor"
+
+msgid "It came along a direct route: such a packet carries no list of repeaters. TRACE-ROUTE shows the route to the sender."
+msgstr "Llegó por una ruta directa: ese paquete no lleva la lista de repetidores. TRAZAR RUTA muestra la ruta hacia el remitente."
+
+msgid "Its clock is %s ahead\n"
+msgstr "Su reloj va %s adelantado\n"
+
+msgid "Its clock is %s behind\n"
+msgstr "Su reloj va %s atrasado\n"
+
+msgid "Its clock is not set: it believes it is %s (its admin can sync it)\n"
+msgstr "Su reloj no está en hora: cree que es el %s (su administrador puede ajustarlo)\n"
+
+msgid "Its clock is right\n"
+msgstr "Su reloj está en hora\n"
+
+msgid "Its packet was not found in the radio's receive log: the repeaters it came through are not known."
+msgstr "Su paquete no se encontró en el registro de recepción de la radio: no se conocen los repetidores por los que pasó."
 
 msgid "JANUARY"
 msgstr "ENERO"
@@ -1562,8 +1694,17 @@ msgstr "Último anuncio %s"
 msgid "Last advert %s • %s"
 msgstr "Último anuncio %s • %s"
 
+msgid "Last advert: %s, %u hop(s)\n"
+msgstr "Último anuncio: %s, %u salto(s)\n"
+
+msgid "Last advert: %s, heard directly\n"
+msgstr "Último anuncio: %s, oído directamente\n"
+
 msgid "Last check: never."
 msgstr "Última comprobación: nunca."
+
+msgid "Last packet heard: %d dBm, SNR %s dB • queue %u\n"
+msgstr "Último paquete oído: %d dBm, SNR %s dB • cola %u\n"
 
 msgid "Last packet received: RSSI %d dBm, SNR %s%d%c%02d dB"
 msgstr "Último paquete recibido: RSSI %d dBm, SNR %s%d%c%02d dB"
@@ -1754,6 +1895,9 @@ msgstr "REDES"
 msgid "NEW CODE"
 msgstr "CÓDIGO NUEVO"
 
+msgid "NEW QUICK REPLY"
+msgstr "NUEVA RESPUESTA RÁPIDA"
+
 msgid "NEXT"
 msgstr "SIGUIENTE"
 
@@ -1799,6 +1943,9 @@ msgstr "NO AÑADIDO • "
 msgid "NOVEMBER"
 msgstr "NOVIEMBRE"
 
+msgid "Name kept on this Tab5 only: nothing is sent on the air."
+msgstr "Nombre guardado solo en esta Tab5: no se envía nada por radio."
+
 msgid "Name not received yet: wait for its next advert."
 msgstr "Nombre aún no recibido: espera a su próximo anuncio."
 
@@ -1807,6 +1954,9 @@ msgstr "Nombre de tu nodo"
 
 msgid "Name saved: the others will see it with your next advert."
 msgstr "Nombre guardado: los demás lo verán con tu próximo anuncio."
+
+msgid "Need help"
+msgstr "Necesito ayuda"
 
 msgid "Neither memory nor microSD for the tile"
 msgstr "Ni memoria ni microSD para la tesela"
@@ -1864,6 +2014,9 @@ msgstr "El nodo no respondió a tiempo: fuera de alcance o mensaje perdido. Vuel
 
 msgid "No answer from the node."
 msgstr "El nodo no respondió."
+
+msgid "No backup to send: EXPORT first."
+msgstr "Ninguna copia que enviar: primero EXPORTAR."
 
 msgid "No basemap"
 msgstr "Sin mapa base"
@@ -2018,14 +2171,23 @@ msgstr "Ruido de fondo: sin radio."
 msgid "Noise floor: reading…"
 msgstr "Ruido de fondo: leyendo…"
 
+msgid "None yet: add some in Options > Keyboard and language."
+msgstr "Ninguna todavía: añade algunas en Opciones > Teclado e idioma."
+
 msgid "None: your adverts carry no position, the radio forgets the one it had."
 msgstr "Ninguna: tus anuncios no llevan posición, la radio olvida la que tenía."
 
 msgid "Not connected"
 msgstr "No conectado"
 
+msgid "Not enough memory to open the keyboard."
+msgstr "No hay memoria suficiente para abrir el teclado."
+
 msgid "Not enough room on the microSD for this area."
 msgstr "No hay sitio suficiente en la microSD para esta zona."
+
+msgid "Not kept: 128 names given already, or characters not allowed."
+msgstr "No guardado: ya hay 128 nombres dados, o caracteres no permitidos."
 
 msgid "Nothing to delete, or a deletion is already running."
 msgstr "Nada que eliminar, o ya hay una eliminación en curso."
@@ -2063,6 +2225,9 @@ msgstr "Desactivado: sin GPS ni posición fija, el mapa no tiene posición."
 msgid "Offer beta versions too"
 msgstr "Ofrecer también las versiones beta"
 
+msgid "Offered by the button beside the message field. You can still change it before sending."
+msgstr "Propuesta por el botón junto al campo de mensaje. Aún puedes cambiarla antes de enviar."
+
 msgid "Offline"
 msgstr "Sin conexión"
 
@@ -2071,6 +2236,9 @@ msgstr "Modo sin conexión activado (ajustes rápidos de Opciones): ninguna soli
 
 msgid "Offline mode on (Options quick settings): turn it off to install."
 msgstr "Modo Sin conexión activo (ajustes rápidos de Opciones): desactívalo para instalar."
+
+msgid "On my way"
+msgstr "Estoy en camino"
 
 msgid "On the Tab5: a MeshCore companion on the USB-A port (USB firmware) or over Bluetooth (Bluetooth firmware), or a Unit C6L on the Grove port."
 msgstr "En la Tab5: un compañero MeshCore en el puerto USB-A (firmware USB) o por Bluetooth (firmware Bluetooth), o un Unit C6L en el puerto Grove."
@@ -2102,6 +2270,12 @@ msgstr "Una zona cada vez; solo se piden las teselas que faltan."
 msgid "Only keyboards and mice are supported."
 msgstr "Solo se admiten teclados y ratones."
 
+msgid "Only on this Tab5, never sent on the air."
+msgstr "Solo en esta Tab5, nunca se envía por radio."
+
+msgid "Only on this Tab5, never sent on the air. It advertises “%s”: that name stays shown in small."
+msgstr "Solo en esta Tab5, nunca se envía por radio. Anuncia «%s»: ese nombre sigue visible en pequeño."
+
 msgid "OpenStreetMap dark"
 msgstr "OpenStreetMap oscuro"
 
@@ -2128,6 +2302,9 @@ msgstr "Otros aparatos cercanos (toca uno para probarlo):"
 
 msgid "Other languages: Options > Keyboard and language, once on Wi-Fi."
 msgstr "Otros idiomas: Opciones > Teclado e idioma, una vez con Wi-Fi."
+
+msgid "Owner: %s\n"
+msgstr "Propietario: %s\n"
 
 msgid "PAIR"
 msgstr "EMPAREJAR"
@@ -2170,6 +2347,9 @@ msgstr "COORDENADAS DEL PUNTO • WGS84"
 
 msgid "POINTED POSITION"
 msgstr "POSICIÓN SEÑALADA"
+
+msgid "POINTED POSITION • WGS84"
+msgstr "POSICIÓN MARCADA • WGS84"
 
 msgid "POS. UNKNOWN"
 msgstr "POS. DESCONOCIDA"
@@ -2291,8 +2471,14 @@ msgstr "Clave pública: desconocida (sin módulo de radio)."
 msgid "QR CODE READ"
 msgstr "CÓDIGO QR LEÍDO"
 
+msgid "QUICK REPLY"
+msgstr "RESPUESTA RÁPIDA"
+
 msgid "QUOTA"
 msgstr "CUOTA"
+
+msgid "Quick replies"
+msgstr "Respuestas rápidas"
 
 msgid "Quota reached"
 msgstr "Cuota alcanzada"
@@ -2314,6 +2500,9 @@ msgstr "RECUPERAR"
 
 msgid "REFUSED"
 msgstr "RECHAZADO"
+
+msgid "REMOVE"
+msgstr "QUITAR"
 
 msgid "REMOVE FROM FAVORITES"
 msgstr "QUITAR DE FAVORITOS"
@@ -2344,6 +2533,9 @@ msgstr "SALA • HISTORIAL GUARDADO POR EL SERVIDOR"
 
 msgid "ROOMS"
 msgstr "SALAS"
+
+msgid "RSSI %d dBm"
+msgstr "RSSI %d dBm"
 
 msgid "Radio"
 msgstr "Radio"
@@ -2387,14 +2579,23 @@ msgstr "Radio"
 msgid "Read again just now."
 msgstr "Releído ahora mismo."
 
+msgid "Read back from the history: the radio's details of it are not kept after a restart."
+msgstr "Leído del historial: los detalles de radio no se guardan tras un reinicio."
+
 msgid "Read every 5 seconds while this page is open (CMD_GET_STATS). A noise floor above −100 dBm hurts reception."
 msgstr "Se lee cada 5 segundos mientras esta página está abierta (CMD_GET_STATS). Un ruido de fondo por encima de −100 dBm perjudica la recepción."
 
 msgid "Ready"
 msgstr "Listo"
 
+msgid "Received"
+msgstr "Recibido"
+
 msgid "Received messages"
 msgstr "Mensajes recibidos"
+
+msgid "Received: %s flood, %s direct • duplicates %u • errors %lu\n"
+msgstr "Recibidos: %s en flood, %s directos • duplicados %u • errores %lu\n"
 
 msgid "Refused by the radio (firmware before 1.14?)."
 msgstr "Rechazado por la radio (¿firmware anterior a 1.14?)."
@@ -2422,6 +2623,9 @@ msgstr "Quitando los contactos y repetidores del módulo de radio…"
 
 msgid "Repeater"
 msgstr "Repetidor"
+
+msgid "Repeaters it came through"
+msgstr "Repetidores por los que pasó"
 
 msgid "Repeaters: relay the packets of the mesh • "
 msgstr "Repetidores: retransmiten los paquetes de la red mesh • "
@@ -2464,6 +2668,9 @@ msgstr "Salas: servidores de sala • "
 
 msgid "Rooms: the server keeps the history"
 msgstr "Salas: el servidor conserva el historial"
+
+msgid "Route"
+msgstr "Ruta"
 
 msgid "Route to %s: %u repeater(s), %u on the map"
 msgstr "Ruta hacia %s: %u repetidor(es), %u en el mapa"
@@ -2551,6 +2758,9 @@ msgstr "OMITIR"
 
 msgid "SKIP ALL"
 msgstr "OMITIR TODO"
+
+msgid "SNR %s"
+msgstr "SNR %s"
 
 msgid "SNR %s%d%c%d dB"
 msgstr "SNR %s%d%c%d dB"
@@ -2648,6 +2858,9 @@ msgstr "Los demás nodos lo ven en tus anuncios. 31 bytes como máximo (una letr
 msgid "Seen by the other nodes in your adverts. 31 bytes at most."
 msgstr "Lo ven los demás nodos en tus anuncios. 31 bytes como máximo."
 
+msgid "Sending the backups over USB… On the computer: python3 core5_log.py --sd"
+msgstr "Enviando las copias por USB… En el ordenador: python3 core5_log.py --sd"
+
 msgid "Sending the logs over USB… On the computer: python3 core5_log.py --sd"
 msgstr "Enviando los registros por USB… En el ordenador: python3 core5_log.py --sd"
 
@@ -2662,6 +2875,9 @@ msgstr "Enviando a la radio…"
 
 msgid "Sensor"
 msgstr "Sensor"
+
+msgid "Sent"
+msgstr "Enviado"
 
 msgid "Sent to the whole mesh (flood), the first one two minutes after the radio starts. An advert sent by hand pushes back the next one."
 msgstr "Enviado a toda la red mesh (difusión), el primero dos minutos después de que arranque la radio. Un anuncio enviado a mano retrasa el siguiente."
@@ -2678,11 +2894,20 @@ msgstr "Ajuste guardado por el módulo de radio (CMD_SET_OTHER_PARAMS, CMD_SET_A
 msgid "Settings and keys"
 msgstr "Ajustes y claves"
 
+msgid "Settings of CORE5, of the map and of auto-add, and the names given to nodes, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
+msgstr "Ajustes de CORE5, del mapa y de la adición automática, y los nombres dados a los nodos, en core5/backup en la microSD (sin tarjeta: en la memoria de la Tab5). Nunca una clave API, una contraseña Wi-Fi ni una clave de canal."
+
 msgid "Settings of CORE5, of the map and of auto-add, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
 msgstr "Ajustes de CORE5, del mapa y del añadido automático, en core5/backup en la microSD (sin tarjeta: en la memoria de la Tab5). Nunca una clave API, una contraseña Wi-Fi ni una clave de canal."
 
+msgid "Settings of CORE5, of the map and of auto-add, the names given to nodes and the quick replies, in core5/backup on the microSD (without a card: in the Tab5 memory). Never an API key, a Wi-Fi password or a channel key."
+msgstr "Ajustes de CORE5, del mapa y de la adición automática, los nombres dados a los nodos y las respuestas rápidas, en core5/backup en la microSD (sin tarjeta: en la memoria de la Tab5). Nunca una clave API, una contraseña Wi-Fi ni una clave de canal."
+
 msgid "Settings refused: frequency 150 to 960 MHz, SF 5 to 12, CR 4/5 to 4/8, power −9 to 22 dBm."
 msgstr "Ajustes rechazados: frecuencia de 150 a 960 MHz, SF de 5 a 12, CR de 4/5 a 4/8, potencia de −9 a 22 dBm."
+
+msgid "Signal"
+msgstr "Señal"
 
 msgid "Simulator: kept in RAM, forgotten on close."
 msgstr "Simulador: guardado en RAM, olvidado al cerrar."
@@ -2725,6 +2950,9 @@ msgstr "Iniciando el Wi-Fi (ESP32-C6)…"
 
 msgid "Starting the camera…"
 msgstr "Iniciando la cámara…"
+
+msgid "State"
+msgstr "Estado"
 
 msgid "Step %u of %u"
 msgstr "Paso %u de %u"
@@ -2891,6 +3119,9 @@ msgstr "El idioma se aplica cuando CORE5 se reinicia, al final."
 msgid "The latest events (map, network, settings) in core5/logs on the microSD, for a bug report. Keys and passwords are wiped from every line."
 msgstr "Los últimos eventos (mapa, red, ajustes) en core5/logs en la microSD, para un informe de error. Las claves y contraseñas se borran de cada línea."
 
+msgid "The latest events (map, network, settings) in core5/logs, for a bug report: on the microSD, or without a card in the Tab5 memory (the 3 latest kept). Keys and passwords are wiped from every line."
+msgstr "Los últimos eventos (mapa, red, ajustes) en core5/logs, para un informe de error: en la microSD o, sin tarjeta, en la memoria de la Tab5 (se guardan los 3 últimos). Las claves y contraseñas se borran de cada línea."
+
 msgid "The name is seen by the other nodes (31 bytes at most). Every node of your mesh uses the same radio settings: in France, EU/UK (Narrow)."
 msgstr "Los demás nodos ven el nombre (31 bytes como máximo). Todos los nodos de tu red usan los mismos ajustes de radio: en Francia, EU/UK (Narrow)."
 
@@ -2920,6 +3151,9 @@ msgstr "La radio no da este ajuste (firmware anterior a 1.14)."
 
 msgid "The radio refused the position: new try in a moment."
 msgstr "La radio rechazó la posición: nuevo intento en un momento."
+
+msgid "The sender is not among the nodes heard: no trace-route to it yet."
+msgstr "El remitente no está entre los nodos oídos: aún no hay traza de ruta hacia él."
 
 msgid "The text you typed will be erased."
 msgstr "El texto que has escrito se borrará."
@@ -2989,6 +3223,9 @@ msgstr "Tiempo agotado"
 
 msgid "To"
 msgstr "A"
+
+msgid "To its recipient, by the route the radio knows"
+msgstr "A su destinatario, por la ruta que conoce la radio"
 
 msgid "To remove the code"
 msgstr "Para quitar el código"
@@ -3080,6 +3317,9 @@ msgstr "radio USB"
 msgid "UTC (universal time)"
 msgstr "UTC (tiempo universal)"
 
+msgid "Unknown"
+msgstr "Desconocida"
+
 msgid "Unreadable answer"
 msgstr "Respuesta ilegible"
 
@@ -3088,6 +3328,9 @@ msgstr "Coordenadas ilegibles. Ejemplo: 44.49850 N, 0.16600 E (latitud y luego l
 
 msgid "Unreadable tile"
 msgstr "Tesela ilegible"
+
+msgid "Up to 10 sentences, offered by the button beside the message field. Touch one to change it. Kept with or without a microSD."
+msgstr "Hasta 10 frases, propuestas por el botón junto al campo de mensaje. Toca una para cambiarla. Se guardan con o sin microSD."
 
 msgid "Update"
 msgstr "Actualización"
@@ -3151,6 +3394,9 @@ msgstr "Esperando al módulo de radio… También puedes nombrar el nodo más ta
 
 msgid "What CORE5 keeps, by kind. Permanent maps, the message history and the settings are never erased from here."
 msgstr "Lo que CORE5 guarda, por tipo. Los mapas permanentes, el historial de mensajes y los ajustes nunca se borran desde aquí."
+
+msgid "Where are you?"
+msgstr "¿Dónde estás?"
 
 msgid "Whoever scans this code reads the channel: show it to members only."
 msgstr "Quien escanee este código lee el canal: muéstralo solo a los miembros."
@@ -3218,6 +3464,12 @@ msgstr "La escritura en la memoria falló. No cambió nada: inténtalo de nuevo.
 msgid "Wrong code"
 msgstr "Código incorrecto"
 
+msgid "You"
+msgstr "Usted"
+
+msgid "You (%s)"
+msgstr "Usted (%s)"
+
 msgid "You: %s"
 msgstr "Tú: %s"
 
@@ -3235,6 +3487,9 @@ msgstr "Tu clave personal, tal como te la dio el proveedor."
 
 msgid "Zoom from"
 msgstr "Zoom desde"
+
+msgid "advert: %s • "
+msgstr "anuncio: %s • "
 
 msgid "all"
 msgstr "todos"
@@ -3286,6 +3541,9 @@ msgstr "conectado"
 
 msgid "custom radio settings"
 msgstr "ajustes de radio personalizados"
+
+msgid "date unknown"
+msgstr "fecha desconocida"
 
 msgid "disabled"
 msgstr "desactivado"
@@ -3343,6 +3601,9 @@ msgstr "clave restringida a sitios web"
 
 msgid "keyboard layout, language"
 msgstr "distribución del teclado, idioma"
+
+msgid "keyboard layout, language, quick replies"
+msgstr "distribución del teclado, idioma, respuestas rápidas"
 
 msgid "layer.json missing"
 msgstr "falta layer.json"
@@ -3455,6 +3716,9 @@ msgstr "no está en tus contactos"
 msgid "not kept"
 msgstr "no se guarda"
 
+msgid "not received yet"
+msgstr "aún no recibido"
+
 msgid "not started"
 msgstr "no iniciado"
 
@@ -3539,6 +3803,9 @@ msgstr "filtro rojo"
 msgid "refused"
 msgstr "rechazado"
 
+msgid "relayed %u time(s), heard back here"
+msgstr "retransmitido %u vez/veces, oído de vuelta aquí"
+
 msgid "running"
 msgstr "en curso"
 
@@ -3581,6 +3848,9 @@ msgstr "la radio USB"
 msgid "the microSD and the cache are enough offline."
 msgstr "la microSD y la caché bastan sin conexión."
 
+msgid "the sender's clock is not on time"
+msgstr "el reloj del remitente no está en hora"
+
 msgid "theme, backlight, sleep"
 msgstr "tema, retroiluminación, suspensión"
 
@@ -3614,6 +3884,9 @@ msgstr "versión %s"
 msgid "yesterday "
 msgstr "ayer "
 
+msgid "yesterday %s"
+msgstr "ayer %s"
+
 msgid "zooms beyond 19"
 msgstr "zooms por encima de 19"
 
@@ -3641,8 +3914,17 @@ msgstr "«%s»: %u mensaje borrado de este dispositivo.\n%s"
 msgid "“%s”: %u messages erased from this device.\n%s"
 msgstr "«%s»: %u mensajes borrados de este dispositivo.\n%s"
 
+msgid "• %s: SNR %s dB, %s\n"
+msgstr "• %s: SNR %s dB, %s\n"
+
 msgid "− MIN"
 msgstr "− MIN"
+
+msgid "  Info"
+msgstr "  Info"
+
+msgid "  Message info"
+msgstr "  Información del mensaje"
 
 msgid "  Delete"
 msgstr "  Eliminar"
@@ -3674,8 +3956,14 @@ msgstr "  Compartir el canal (QR)"
 msgid "  Whole mesh • flood"
 msgstr "  Toda la red mesh • difusión"
 
+msgid "  MAP"
+msgstr "  MAPA"
+
 msgid "  ON THE MAP"
 msgstr "  EN EL MAPA"
+
+msgid "  PATH ON THE MAP"
+msgstr "  CAMINO EN EL MAPA"
 
 msgid "  Path on the map"
 msgstr "  Ruta en el mapa"
@@ -3700,4 +3988,7 @@ msgstr "  Borrar el historial"
 
 msgid "  Erase"
 msgstr "  Borrar"
+
+msgid "  RENAME"
+msgstr "  RENOMBRAR"
 

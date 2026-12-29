@@ -1,6 +1,7 @@
 /* Update check against GitHub Releases (0.8.1): versions, the answer read
  * (drafts, pre-releases, cut short), the verdict, the check thread. */
 #include "app/meshcore_update.h"
+#include "app/meshcore_version.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,6 +73,10 @@ int main(void)
 {
     int v[3], w[3];
     CHECK(meshcore_update_parse_version("v0.8.0", v) && v[0] == 0 && v[1] == 8 && v[2] == 0);
+    /* 0.9.44: the parts and the string say the same version (PATCH stayed
+     * at 41 from 0.9.41 to 0.9.43). */
+    CHECK(meshcore_update_parse_version(MESHCORE_CORE5_VERSION, v) && v[0] == MESHCORE_CORE5_VERSION_MAJOR &&
+          v[1] == MESHCORE_CORE5_VERSION_MINOR && v[2] == MESHCORE_CORE5_VERSION_PATCH);
     CHECK(meshcore_update_parse_version("1.12.3-beta.2", v) && v[0] == 1 && v[1] == 12 && v[2] == 3);
     CHECK(!meshcore_update_parse_version("v0.8", v) && !meshcore_update_parse_version("nightly", v));
     CHECK(!meshcore_update_parse_version("v0.8.0x", v) && !meshcore_update_parse_version("v1.2.3456789", v));

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Spanish supplement of the CORE5 fonts (0.9.9): ñ Ñ ¿ ¡ for every text font.
+"""Supplement of the CORE5 fonts: the Spanish letters ñ Ñ ¿ ¡ (0.9.9) and the
+Polish letters ą ć ę ł ń ś ź ż and their capitals (0.9.53, issue #5), for every
+text font that holds them (D-DIN has no Polish letters: its titles keep the
+font of the theme around them).
 
 generate.py needs lv_font_conv (node); this script needs only gcc and
 libfreetype: ft_render.c renders as lv_font_conv 1.5.3 does (light autohint). It writes
@@ -24,7 +27,58 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generate import FONTS, HASHES  # noqa: E402  (same sources, same checksums)
 
-CHARS = "¡¿Ññ"  # sorted by code point: U+00A1 U+00BF U+00D1 U+00F1
+SPANISH = "¡¿Ññ"
+POLISH = "ĄąĆćĘęŁłŃńŚśŹźŻż"  # ó Ó are already in charset.txt
+# 0.9.53 (issue #5 log: ² sent on to the emoji): the rest of Latin-1
+# (² ³ © ® £ ¥ ß å ø õ ½ × ÷...), soft hyphen aside.
+LATIN1 = "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD)
+# 0.9.54: Latin Extended-A, for the keyboard's accents (long press) and the
+# messages of Czech, Slovak, Hungarian, Romanian, Turkish, Croatian, Baltic
+# and Maltese users; ĸ ŉ ſ (obsolete) aside, Romanian's Ș ș Ț ț added.
+EXTENDED_A = "".join(chr(c) for c in range(0x100, 0x180) if c not in (0x138, 0x149, 0x17F))
+EXTENDED_A += "ȘșȚț"  # Romanian (comma below, Latin Extended-B)
+_CHARSET = set((Path(__file__).resolve().parent / "charset.txt").read_text(encoding="utf-8"))
+CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A) - _CHARSET, key=ord))  # sorted by code point
+
+
+def covered(path, chars):
+    """The characters the font holds, or its stand-in holds for it
+    (fontTools when present, else all)."""
+    return "".join(c for c in chars if source_for(path, c) is not None)
+
+
+# 0.9.53: Rajdhani has no ¤ ª ¬ ² ³ µ ¹ º ¼ ½ ¾: drawn from Oxanium (the
+# display font, as square) rather than left as boxes; 0.9.54: what neither
+# has (Ĉ Ĥ Ŋ Ŧ...) from Liberation Sans. D-DIN (the big home figure, the
+# logo) has no stand-in: it never shows message text.
+STAND_INS = {"Rajdhani-Regular.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
+             "Rajdhani-Medium.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
+             "Oxanium-SemiBold.ttf": ("liberation/LiberationSans-Bold.ttf",)}
+_CMAPS = {}
+
+
+def _cmap(path):
+    path = str(path)
+    if path not in _CMAPS:
+        try:
+            from fontTools.ttLib import TTFont
+            _CMAPS[path] = TTFont(path).getBestCmap()
+        except ImportError:
+            _CMAPS[path] = None
+    return _CMAPS[path]
+
+
+def source_for(path, ch):
+    """The font file to draw ch from: path itself, its stand-in, or None."""
+    cmap = _cmap(path)
+    if cmap is None or ord(ch) in cmap:
+        return path
+    for stand_in in STAND_INS.get(Path(path).name, ()):
+        other = Path(path).resolve().parents[1] / stand_in
+        other_cmap = _cmap(other)
+        if other_cmap is None or ord(ch) in other_cmap:
+            return other
+    return None
 
 
 _HELPER = None
@@ -77,12 +131,13 @@ def c_font(name, source, size):
     line_height = int(re.search(r"\.line_height = (\d+),", base).group(1))
     base_line = int(re.search(r"\.base_line = (-?\d+),", base).group(1))
     bitmap, dsc = [], []
-    for ch in CHARS:
-        adv, bw, bh, ox, oy, px = glyph(path, size, ch)
+    chars = covered(path, CHARS)
+    for ch in chars:
+        adv, bw, bh, ox, oy, px = glyph(source_for(path, ch), size, ch)
         dsc.append((len(bitmap), adv, bw, bh, ox, oy, ch))
         bitmap += pack(px)
     sym = f"{name}_es"
-    lines = [f"/* {name}: {' '.join('U+%04X' % ord(c) for c in CHARS)} from assets/fonts/{source} at {size} px. */"]
+    lines = [f"/* {name}: {' '.join('U+%04X' % ord(c) for c in chars)} from assets/fonts/{source} at {size} px. */"]
     lines.append(f"static const uint8_t {sym}_bitmap[] = {{")
     for i in range(0, len(bitmap), 16):
         lines.append("    " + ", ".join("0x%02x" % b for b in bitmap[i:i + 16]) + ",")
@@ -93,11 +148,11 @@ def c_font(name, source, size):
         lines.append(f"    {{.bitmap_index = {index}, .adv_w = {adv}, .box_w = {bw}, .box_h = {bh}, "
                      f".ofs_x = {ox}, .ofs_y = {oy}}}, /* U+{ord(ch):04X} */")
     lines.append("};")
-    offsets = ", ".join(str(ord(c) - ord(CHARS[0])) for c in CHARS)
+    offsets = ", ".join(str(ord(c) - ord(chars[0])) for c in chars)
     lines.append(f"static const uint16_t {sym}_list[] = {{{offsets}}};")
-    lines.append(f"static const lv_font_fmt_txt_cmap_t {sym}_cmap = {{.range_start = {ord(CHARS[0])}, "
-                 f".range_length = {ord(CHARS[-1]) - ord(CHARS[0]) + 1}, .glyph_id_start = 1, "
-                 f".unicode_list = {sym}_list, .glyph_id_ofs_list = NULL, .list_length = {len(CHARS)}, "
+    lines.append(f"static const lv_font_fmt_txt_cmap_t {sym}_cmap = {{.range_start = {ord(chars[0])}, "
+                 f".range_length = {ord(chars[-1]) - ord(chars[0]) + 1}, .glyph_id_start = 1, "
+                 f".unicode_list = {sym}_list, .glyph_id_ofs_list = NULL, .list_length = {len(chars)}, "
                  f".type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY}};")
     lines.append(f"static const lv_font_fmt_txt_dsc_t {sym}_dsc = {{.glyph_bitmap = {sym}_bitmap, "
                  f".glyph_dsc = {sym}_glyphs, .cmaps = &{sym}_cmap, .kern_dsc = NULL, .kern_scale = 0, "
@@ -138,7 +193,7 @@ def main():
             raise SystemExit(f"Source checksum mismatch: {name}")
     parts = ["/* Generated by tools/fonts/supplement.py (FreeType, light autohint); do not edit.\n"
              " * Glyphs of the fonts in assets/fonts/ (SIL Open Font License 1.1; credits\n"
-             " * and licenses there). Spanish letters missing from charset.txt. */",
+             " * and licenses there). Spanish and Polish letters missing from charset.txt. */",
              '#include "lvgl/lvgl.h"', ""]
     for name, source, size in FONTS:
         parts.append(c_font(name, source, size))

@@ -84,6 +84,7 @@ typedef struct {
     char card_coordinates[MESHCORE_GEO_TEXT_SIZE]; /* "44.49850 N, 0.16600 E", what COPIER copies */
     lv_obj_t *card, *card_copy, *card_use, *card_close;
     char card_title[64], card_line[192];
+    char path_text[320]; /* 0.9.46: the path's line over the map ("" without a path) */
     /* MeshCore nodes drawn last frame (for tests: where they are). */
     unsigned int node_markers, node_labels;
     int node_selected; /* node index of the open card, -1 none */
@@ -168,6 +169,10 @@ typedef struct {
 void meshcore_map_position(meshcore_map_position_t *out);
 /* A point touched on the map (or chosen on the coordinates card). */
 bool meshcore_map_point_at(meshcore_geo_point_t point);
+/* 0.9.47: the pointed position removed (the card of its marker, RETIRER):
+ * the GPS, the fixed position or the approximate one take over. False when
+ * there was none. */
+bool meshcore_map_forget_pointed(void);
 /* The GPS lost its fix (or the module went away). */
 void meshcore_map_gps_lost(void);
 
