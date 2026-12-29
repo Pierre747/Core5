@@ -100,6 +100,18 @@ G6 on the Tab5. Switch numbers differ from one module to the next: follow the
 module's silkscreen. Plug in **one GPS at a time**: CORE5 keeps the first one
 it hears.
 
+**A Unit GPS on the Grove port: version 0.9.53 or later.** An M5Stack Unit
+GPS sends its sentences on the **white wire** (G54) of its cable. Versions
+0.9.51 and 0.9.52 listened on the yellow wire and never heard it: update
+before trying. The Grove port does **one thing at a time**:
+
+- radio on **USB COMPANION** or **BLUETOOTH**: CORE5 leaves the Grove port to
+  the GPS and sends nothing on it;
+- radio on **AUTOMATIC**: a GPS found on the Grove port keeps the port, and the
+  radio waits for a USB or Bluetooth companion;
+- radio on **GROVE** (a Unit C6L): the port belongs to the radio, no Unit GPS
+  at the same time; use an M5-Bus GPS instead.
+
 > [!NOTE]
 > Only the GPS v2 module has been tried on the Tab5. The others follow
 > M5Stack's sheets (speed, pins): if one of them is not found, send the

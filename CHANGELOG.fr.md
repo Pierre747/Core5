@@ -18,6 +18,19 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   messages, les noms et les menus, en texte normal comme en grand texte
   (issue #5). Seuls le grand chiffre de l'accueil et le logo, en D-DIN, n'en
   ont pas (la police ne les contient pas). Mémoire interne, sans microSD.
+- Tab5 sans carte microSD qui gelait puis redémarrait sur un réseau chargé
+  (issue #6) : ce que CORE5 apprend des nœuds (`nodes.txt`) et la liste des
+  nœuds déjà annoncés sont écrits au plus toutes les 30 s dans la mémoire de
+  la Tab5, et non plus à chaque nœud reçu. Avec des centaines de contacts
+  (Cracovie), l'écran ne recevait plus la main, la garde du démarrage
+  relançait la Tab5 et, au deuxième essai, remettait les réglages par défaut
+  (écran de bienvenue à chaque démarrage, réglages perdus). Le journal série
+  signale désormais un passage de la liaison radio de plus de 0,5 s.
+- Unit GPS sur le port Grove (issue #4) : CORE5 écoute le fil blanc (G54),
+  celui sur lequel un Unit GPS M5Stack envoie, et la liaison radio laisse les
+  deux fils du port au GPS quand elle passe par l'USB ou le Bluetooth. En
+  AUTOMATIQUE, un GPS trouvé sur le port Grove garde le port. Les deux
+  marchent sans microSD.
 
 ### Mineur
 - Documentation : pour un compagnon USB, un câble de données simple, sans LED

@@ -21,12 +21,15 @@
 /* The M5-Bus serial port of the GPS module (M5Stack GPS v2.1, switches 2 and
  * 7 on): the Tab5 receives on G7 and sends on G6 (M5-Bus pins 15 and 16).
  * 0.9.51: the speed is found (115 200, 38 400 or 9 600 bauds, 8N1), and a
- * Unit GPS on the Grove port (HY2.0-4P, yellow G53, white G54) is heard too:
- * the unit sends on yellow. CORE5 never writes to a GPS, so nothing drives
- * G54 (an I2C sensor on that port is left alone). */
+ * Unit GPS on the Grove port (HY2.0-4P, yellow G53, white G54) is heard too.
+ * 0.9.53 (issue #4): an M5Stack Unit GPS sends on the WHITE wire (its
+ * UART_TX; yellow is its UART_RX, M5Stack pin map), so G54: 0.9.51 and
+ * 0.9.52 listened on yellow and never heard one. CORE5 never writes to a
+ * GPS, and the radio link lets go of both Grove pins while the GPS needs
+ * them (tab5_gps_grove_wanted). */
 #define TAB5_GPS_RX_PIN       7
 #define TAB5_GPS_TX_PIN       6
-#define TAB5_GPS_GROVE_RX_PIN 53
+#define TAB5_GPS_GROVE_RX_PIN 54
 
 typedef enum {
     TAB5_SCREEN_UNKNOWN = 0,

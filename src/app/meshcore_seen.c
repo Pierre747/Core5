@@ -14,6 +14,7 @@
 static struct {
     uint8_t keys[MESHCORE_SEEN_MAX][MESHCORE_MODEL_KEY_PREFIX];
     size_t count;
+    bool dirty; /* 0.9.53: added since the last write */
     char root[MESHCORE_STORAGE_PATH_SIZE];
 } seen MESHCORE_PSRAM_BSS;
 
@@ -75,6 +76,7 @@ static void save(void)
 void meshcore_seen_reset(void)
 {
     seen.count = 0;
+    seen.dirty = false;
 }
 
 void meshcore_seen_set_storage(const char *root)
@@ -116,8 +118,17 @@ bool meshcore_seen_check_and_add(const uint8_t key[MESHCORE_MODEL_KEY_PREFIX])
     if (key == NULL || find(key))
         return true;
     add(key);
-    save();
+    seen.dirty = true; /* 0.9.53 (issue #6): written by meshcore_seen_flush, not at once */
     return false;
+}
+
+bool meshcore_seen_flush(void)
+{
+    if (!seen.dirty)
+        return false;
+    seen.dirty = false;
+    save();
+    return true;
 }
 
 size_t meshcore_seen_count(void) { return seen.count; }

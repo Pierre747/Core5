@@ -18,6 +18,19 @@ detailed technical notes (in French) are in
   names and menus, in normal and large text (issue #5). Only the big home
   figure and the logo, in D-DIN, lack them (the font has none). Built in, no
   microSD needed.
+- A Tab5 without a microSD card froze, then restarted, on a busy mesh (issue
+  #6): what CORE5 learns about nodes (`nodes.txt`) and the list of nodes
+  already announced are written to the Tab5's memory at most every 30 s, no
+  longer for each node received. With hundreds of contacts (Krakow), the
+  screen never got its turn, the start guard restarted the Tab5 and, on the
+  second try, put the default settings back (welcome screen at every start,
+  settings lost). The serial log now reports a radio-link pass longer than
+  0.5 s.
+- Unit GPS on the Grove port (issue #4): CORE5 listens on the white wire
+  (G54), the one an M5Stack Unit GPS sends on, and the radio link leaves both
+  wires of the port to the GPS while it runs over USB or Bluetooth. In
+  AUTOMATIC, a GPS found on the Grove port keeps the port. Both work without
+  a microSD card.
 
 ### Minor
 - Documentation: for a USB companion, a plain data cable, no LED nor

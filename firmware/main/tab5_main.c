@@ -339,6 +339,8 @@ static void history_tick(lv_timer_t *t)
 #define REVEAL_IN_MS 260U    /* ...Home drawn in the dark, then up */
 #define CLOSE_FADE_MS 400U   /* restart: the closing screen fades to black */
 
+static lv_obj_t *main_navigation; /* 0.9.53: its learned nodes, written before a restart */
+
 /* Options > Language > RESTART (0.9.9): settings are already on the card. */
 static void restart_now(void)
 {
@@ -349,6 +351,8 @@ static void restart_now(void)
      * bootloader went back to the previous version. */
     tab5_ota_confirm();
     tab5_boot_guard_good(); /* driven as far as RESTART: the start went well */
+    if (main_navigation != NULL) /* 0.9.53: written every 30 s otherwise */
+        meshcore_navigation_save_now(main_navigation);
     if (history_model != NULL) {
         unsigned int written = history.written;
         if (!meshcore_history_flush(&history, history_model, uptime_ms(), epoch_now()))
@@ -773,6 +777,7 @@ void app_main(void)
     lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
     if (navigation == NULL)
         halt("screens: not enough memory");
+    main_navigation = navigation;
     if (!meshcore_navigation_bind_model(navigation, &model))
         halt("model: could not bind the screens");
     boot_step(step_screens, MESHCORE_BOOT_DONE, NULL);

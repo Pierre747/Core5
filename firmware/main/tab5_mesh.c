@@ -4,8 +4,10 @@
 #include "app/meshcore_radio_link.h"
 #include "tab5_usb_radio.h"
 #include "tab5_ble_radio.h"
+#include "tab5_gps.h"
 #include "tab5_wifi.h"
 #include "ui/meshcore_device.h"
+#include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_check.h"
 #include "esp_log.h"
@@ -38,6 +40,7 @@ static uint32_t grove_seen_at; /* 0.9.29: last time the Grove radio was known to
 static uint32_t usb_open_at, usb_unopened_at; /* 0: not now */
 static bool usb_answered;
 static meshcore_usb_problem_t usb_told;
+static bool grove_lent; /* 0.9.53: the Grove pins left to the GPS (issue #4) */
 
 static uint32_t uptime_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
@@ -128,6 +131,10 @@ static void choose_port(uint32_t now)
     (void)forget; /* 0.9.40: the Options update the settings themselves (the next companion, if any) */
     bool ble = tab5_ble_radio_present();
     meshcore_radio_port_t want = meshcore_radio_link_choose(mode, usb_usable, ble);
+    /* 0.9.53 (issue #4): in AUTOMATIC, a GPS found on the Grove port keeps
+     * it; the radio waits for a USB or Bluetooth companion. */
+    if (mode == MESHCORE_RADIO_LINK_AUTO && want == MESHCORE_RADIO_PORT_GROVE && tab5_gps_grove_found())
+        want = MESHCORE_RADIO_PORT_NONE;
     if (want != port) {
         /* 0.9.42: clearer at start: "waiting (Bluetooth mode)" rather than
          * "no port (was the Grove port)", and no "was the no port". */
@@ -193,13 +200,38 @@ static void log_line(const char *line, void *user)
     ESP_LOGI(TAG, "%s", line);
 }
 
-static esp_err_t set_pins(void)
+static esp_err_t set_pins_quiet(bool quiet)
 {
     int rx = swapped ? GROVE_WHITE : GROVE_YELLOW, tx = swapped ? GROVE_YELLOW : GROVE_WHITE;
     ESP_RETURN_ON_ERROR(uart_set_pin(MESH_UART, tx, rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE), TAG, "pins");
     uart_flush_input(MESH_UART);
-    ESP_LOGI(TAG, "Grove port: RX G%d, TX G%d, %d bauds", rx, tx, MESH_BAUD);
+    if (!quiet)
+        ESP_LOGI(TAG, "Grove port: RX G%d, TX G%d, %d bauds", rx, tx, MESH_BAUD);
     return ESP_OK;
+}
+
+static esp_err_t set_pins(void) { return set_pins_quiet(false); }
+
+/* 0.9.53 (issue #4): while the radio runs elsewhere (USB, Bluetooth or no
+ * port) and the GPS listens on the Grove port, nothing drives its wires: the
+ * radio's TX held the white wire high, against a Unit GPS sending on it. */
+static void lend_grove(void)
+{
+    bool lend = port != MESHCORE_RADIO_PORT_GROVE && tab5_gps_grove_wanted();
+    if (lend == grove_lent)
+        return;
+    grove_lent = lend;
+    if (lend) {
+        gpio_set_direction(GROVE_YELLOW, GPIO_MODE_INPUT);
+        gpio_set_direction(GROVE_WHITE, GPIO_MODE_INPUT);
+        uart_flush_input(MESH_UART);
+        static bool told;
+        if (!told)
+            ESP_LOGI(TAG, "Grove port left to the GPS (radio link: %s)", port_name(port));
+        told = true;
+    } else {
+        set_pins_quiet(true);
+    }
 }
 
 static void tick_body(void);
@@ -209,7 +241,16 @@ static void tick(lv_timer_t *t)
     (void)t;
     int64_t t0 = esp_timer_get_time();
     tick_body();
-    busy_us += (uint32_t)(esp_timer_get_time() - t0);
+    uint32_t spent = (uint32_t)(esp_timer_get_time() - t0);
+    busy_us += spent;
+    /* 0.9.53 (issue #6): a pass that holds the screen, told (at most every
+     * 10 s) so a frozen screen shows its cause in the log. */
+    static uint32_t told_at;
+    uint32_t now = uptime_ms();
+    if (spent >= 500000U && (told_at == 0 || now - told_at >= 10000U)) {
+        told_at = now != 0 ? now : 1;
+        ESP_LOGW(TAG, "radio link: one pass took %u ms (the screen waited)", (unsigned)(spent / 1000U));
+    }
 }
 
 uint32_t tab5_mesh_busy_us(void) { return busy_us; }
@@ -224,6 +265,7 @@ static void tick_body(void)
         meshcore_companion_request_clock(&companion);
     }
     choose_port(now);
+    lend_grove();
     static uint8_t chunk[256];
     for (int round = 0; round < 8; ++round) { /* at most 2 KB per tick */
         int got;
@@ -240,7 +282,9 @@ static void tick_body(void)
             break;
         meshcore_companion_feed(&companion, chunk, (size_t)got, now);
     }
-    if (port == MESHCORE_RADIO_PORT_USB || port == MESHCORE_RADIO_PORT_BLE) {
+    if (grove_lent) {
+        uart_flush_input(MESH_UART); /* the GPS's sentences: not for the radio */
+    } else if (port == MESHCORE_RADIO_PORT_USB || port == MESHCORE_RADIO_PORT_BLE) {
         /* 0.9.28: a radio left on the Grove port: asked every 10 s, its
          * answers only tell that it is there. */
         uint8_t ask[4];

@@ -104,6 +104,19 @@ broche 16** : ce sont G7 et G6 sur la Tab5. Les numéros d'interrupteurs
 changent d'un module à l'autre : suis la sérigraphie du module. Branche
 **un seul GPS à la fois** : CORE5 garde le premier qu'il entend.
 
+**Un Unit GPS sur le port Grove : version 0.9.53 ou plus récente.** Un Unit
+GPS M5Stack envoie ses phrases sur le **fil blanc** (G54) de son câble. Les
+versions 0.9.51 et 0.9.52 écoutaient le fil jaune et ne l'entendaient jamais :
+mets à jour avant d'essayer. Le port Grove ne sert qu'à **une chose à la
+fois** :
+
+- radio en **COMPAGNON USB** ou **BLUETOOTH** : CORE5 laisse le port Grove au
+  GPS et n'y envoie plus rien ;
+- radio en **AUTOMATIQUE** : un GPS trouvé sur le port Grove garde le port, et
+  la radio attend un compagnon USB ou Bluetooth ;
+- radio en **GROVE** (un Unit C6L) : le port est à la radio, pas de Unit GPS
+  en même temps ; prends alors un GPS du M5-Bus.
+
 > [!NOTE]
 > Seul le module GPS v2 a été essayé sur la Tab5. Les autres suivent les
 > fiches de M5Stack (vitesse, broches) : si l'un d'eux n'est pas trouvé,

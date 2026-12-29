@@ -22,6 +22,7 @@
 #include "meshcore_workspace.h"
 #include "app/meshcore_names.h"
 #include "app/meshcore_nodes_file.h"
+#include "app/meshcore_seen.h"
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
@@ -198,16 +199,12 @@ static void model_changed(const meshcore_model_t *model, void *user_data)
         if (root != NULL && root[0] != '\0' && !meshcore_names_save(model, root))
             LV_LOG_WARN("names: not written to %s", root);
     }
-    /* 0.9.49: what was learned of the nodes, in the Tab5's memory; at most
-     * every 30 s while an inquiry runs, at once when it is over. */
-    if (!s->names_loading && meshcore_model_detail_generation(model) != s->nodes_saved &&
-        (!meshcore_model_inquiry(model, NULL, NULL) || lv_tick_elaps(s->nodes_saved_at) >= 30000U)) {
-        s->nodes_saved = meshcore_model_detail_generation(model);
-        s->nodes_saved_at = lv_tick_get();
-        const char *root = meshcore_device_internal_storage();
-        if (root != NULL && root[0] != '\0' && !meshcore_nodes_save(model, root))
-            LV_LOG_WARN("nodes: not written to %s", root);
-    }
+    /* 0.9.49: what was learned of the nodes goes to the Tab5's memory, but
+     * no longer from here: 0.9.53 (issue #6) writes it at most every
+     * MESHCORE_NAVIGATION_SAVE_MS (save_learned). Written at each change,
+     * a busy mesh (hundreds of contacts, Krakow) rewrote nodes.txt hundreds
+     * of times inside the radio reading: the screen froze, the start guard
+     * restarted the Tab5 and put the default settings back. */
     if (s->defer_ms == 0) {
         refresh_pages(s, model);
         return;
@@ -370,11 +367,37 @@ static void sync_modes(navigation_t *s)
         lv_obj_set_state(button, MESHCORE_CHROME_BADGE, update);
 }
 
+/* 0.9.53 (issue #6): what was learned of the nodes (nodes.txt, internal
+ * memory) and the nodes already announced (seen_nodes.txt), written at most
+ * every MESHCORE_NAVIGATION_SAVE_MS, and only when they changed. The internal
+ * flash takes a fraction of a second per file: never once per radio frame. */
+static void save_learned(navigation_t *s, bool now)
+{
+    if (s == NULL)
+        return;
+    if (!now && lv_tick_elaps(s->nodes_saved_at) < MESHCORE_NAVIGATION_SAVE_MS)
+        return;
+    s->nodes_saved_at = lv_tick_get();
+    meshcore_seen_flush();
+    if (s->model == NULL || s->names_loading || meshcore_model_detail_generation(s->model) == s->nodes_saved)
+        return;
+    s->nodes_saved = meshcore_model_detail_generation(s->model);
+    const char *root = meshcore_device_internal_storage();
+    if (root != NULL && root[0] != '\0' && !meshcore_nodes_save(s->model, root))
+        LV_LOG_WARN("nodes: not written to %s", root);
+}
+
+void meshcore_navigation_save_now(lv_obj_t *navigation)
+{
+    save_learned(navigation != NULL ? lv_obj_get_user_data(navigation) : NULL, true);
+}
+
 static void mesh_tick(lv_timer_t *t)
 {
     navigation_t *s = lv_obj_get_user_data(lv_timer_get_user_data(t));
     if (s != NULL)
         sync_modes(s);
+    save_learned(s, false);
     if (s != NULL && s->update_wait[0] != '\0' && s->notify != NULL) { /* 0.9.29 */
         if (!meshcore_update_settings_available(NULL, 0))
             s->update_wait[0] = '\0'; /* installed or withdrawn meanwhile */

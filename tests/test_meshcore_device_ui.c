@@ -2704,16 +2704,26 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_SETTINGS));
     run(1400);
     lv_obj_update_layout(nav);
-    { /* 0.9.49: what is learned of a repeater, in the Tab5's memory at once (here the test card) */
+    { /* 0.9.49: what is learned of a repeater, in the Tab5's memory (here the test card);
+       * 0.9.53 (issue #6): at most every 30 s, never inside the radio reading */
         uint8_t key[6] = {0x86, 0xFE, 0x2E, 1, 2, 3};
+        char path[300];
+        snprintf(path, sizeof(path), "%s/core5/config/nodes.txt", meshcore_device_internal_storage());
+        run(MESHCORE_NAVIGATION_SAVE_MS + 1100U); /* what the start learned: written */
+        remove(path);
         meshcore_node_details_t *e = meshcore_model_details_edit(&model, key, true);
         CHECK(e != NULL);
         snprintf(e->owner, sizeof(e->owner), "Pierre");
         meshcore_model_details_changed(&model, key);
-        char path[300];
-        snprintf(path, sizeof(path), "%s/core5/config/nodes.txt", meshcore_device_internal_storage());
+        CHECK(!meshcore_storage_is_file(path)); /* not from the change itself */
+        for (int i = 0; i < 50; ++i) /* a burst of changes: still nothing written */
+            meshcore_model_details_changed(&model, key);
+        CHECK(!meshcore_storage_is_file(path));
+        run(MESHCORE_NAVIGATION_SAVE_MS + 1100U);
         CHECK(meshcore_storage_is_file(path));
-        meshcore_model_clear_details(&model); /* none left: the file goes */
+        meshcore_model_clear_details(&model); /* none left: the file goes, at the next write */
+        CHECK(meshcore_storage_is_file(path));
+        meshcore_navigation_save_now(nav);
         CHECK(!meshcore_storage_is_file(path));
     }
 

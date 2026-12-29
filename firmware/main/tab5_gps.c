@@ -10,11 +10,19 @@
 #include "freertos/task.h"
 #include "freertos/idf_additions.h"
 #include "esp_heap_caps.h"
+#include <stdatomic.h>
 
 static const char *TAG = "tab5-gps";
 
 #define GPS_UART  UART_NUM_2
 #define RX_BUFFER 2048
+
+/* 0.9.53 (issue #4): the Grove port is shared with the radio link; while the
+ * GPS listens there (or was found there) the radio lets go of its pins. */
+static atomic_bool grove_wanted, grove_found;
+
+bool tab5_gps_grove_wanted(void) { return atomic_load(&grove_wanted); }
+bool tab5_gps_grove_found(void) { return atomic_load(&grove_found); }
 
 static uint32_t now_ms(void)
 {
@@ -57,6 +65,9 @@ static void reader(void *arg)
         if (meshcore_gps_hunt_tick(&hunt, snap.sentences, now))
             listen_on(meshcore_gps_hunt_line(&hunt));
         bool found = meshcore_gps_hunt_found(&hunt);
+        bool on_grove = meshcore_gps_hunt_line(&hunt)->port == MESHCORE_GPS_PORT_GROVE;
+        atomic_store(&grove_wanted, on_grove);
+        atomic_store(&grove_found, on_grove && found);
         if (found != was_found) {
             const meshcore_gps_line_t *line = meshcore_gps_hunt_line(&hunt);
             if (found)
