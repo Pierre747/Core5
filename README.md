@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-0.9.43%20stable-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.0.0%20stable-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
   <img alt="Radio" src="https://img.shields.io/badge/radio-USB%20%C2%B7%20Bluetooth%20%C2%B7%20C6L-7e22ce?style=for-the-badge">
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-e0457b?style=for-the-badge"></a>
@@ -32,7 +32,7 @@ screen: no phone, no Internet, no app.
 | 🔌 **USB** | 📶 **Bluetooth** | 🧩 **Unit C6L** |
 |:---|:---|:---|
 | A companion with the **USB firmware**, on the Tab5's **USB-A** port (which powers it). | A companion with the **Bluetooth firmware**: SEARCH, then its **PIN**. The Tab5 reconnects to it by itself afterwards. | M5Stack's LoRa module, on the **Grove** port, in Grove mode. |
-| Checked with the Heltec Mesh Node T096. | Up to four companions paired, one touch to switch between them. | [Its web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) in one click. |
+| Checked with the Heltec Mesh Node T096 and the Seeed Xiao ESP32-S3 + Wio-SX1262. | Up to four companions paired, one touch to switch between them. | [Its web flasher](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) in one click. |
 
 In **AUTOMATIC** (the default), CORE5 takes USB, then the paired Bluetooth
 companion, then the Grove port. It only talks to your radio with the official
@@ -64,7 +64,8 @@ MeshCore device and app.
 - 🏷️ **Name**: rename a contact or a repeater your way, on your Tab5 only; its advertised name stays shown in small.
 - 🗺️ **See**: the map (OpenStreetMap without a key, CARTO and Geoapify with [your free key](DOCUMENTATION.md#get-a-map-key-optional), your own tiles on the microSD), the nodes around you, the GPS.
 - 🔐 **Keep**: encrypted history, PIN code, emergency wipe, no key or password ever in the logs.
-- 🌍 **Live with it**: English, French, Spanish; Wi-Fi; light animations; signed updates over Wi-Fi.
+- 🌍 **Live with it**: English, French, Spanish; the letters of all Europe, with accents on a long press of the keyboard; 1,400 emoji and the flags; Wi-Fi; light animations; signed updates over Wi-Fi.
+- 💾 **With or without a microSD**: without a card, everything is kept in the Tab5's memory, with a small offline map; only maps downloaded in advance need a microSD.
 
 ## ⚡ Get started in 3 steps
 
@@ -116,7 +117,7 @@ browser and keeps only what helps fix the problem.
 | | |
 |:---:|---|
 | **1** | Plug the Tab5 into a computer with a USB-C cable and open the [report page](https://pierre747.github.io/Core5/report/) in **Chrome, Edge or Opera**. |
-| **2** | Press **CONNECT**, do again on the Tab5 what goes wrong, then **STOP**. To add the microSD logs: Options › Diagnostic › **WRITE THE LOGS**, then **SEND OVER USB** while it records. |
+| **2** | Press **CONNECT**, do again on the Tab5 what goes wrong, then **STOP**. To add the Tab5 logs: Options › Diagnostic › **WRITE THE LOGS**, then **SEND OVER USB** while it records. |
 | **3** | Read the report, then **DOWNLOAD IT** or **OPEN A GITHUB ISSUE** with it. |
 
 <p align="center">

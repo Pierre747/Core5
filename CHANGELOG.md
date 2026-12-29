@@ -11,6 +11,30 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.0 — 2026-12-29 (stable)
+
+CORE5's first complete version. It brings together everything versions
+0.9.44 to 0.9.54 added since the last stable one (0.9.43), with no change in
+behaviour from 0.9.54.
+
+### Major
+- **What 1.0 brings since 0.9.43**: message info, names given to nodes, quick
+  replies (0.9.44); a message's path on the map, even without GPS (0.9.46 to
+  0.9.48); everything DISCOVER learns about repeaters (0.9.49, 0.9.50); the
+  Tab5's clock, GPS found by themselves and CORE5 without a microSD (0.9.51);
+  reliable USB companions (0.9.52); no more freeze without a microSD on a busy
+  mesh, Unit GPS on the Grove port, 1,407 emoji and 259 flags, the letters of
+  all Europe (0.9.53); accents on a long press of the keyboard (0.9.54).
+- **Language packs 1.0.0** (French, Spanish): up to date with every text,
+  built into the firmware. An older pack left on the microSD is replaced by
+  the firmware's own by itself; Options › Keyboard and language says so, and
+  **UPDATE** writes it again on the card.
+
+### Minor
+- Documentation reread in English and French for 1.0: without a microSD
+  (small offline map), GPS on the Grove port, USB boards checked, scripts,
+  font and emoji licences, `core5_log.py --sd` commands for the three systems.
+
 ## 0.9.54 — 2026-12-29
 
 ### Major

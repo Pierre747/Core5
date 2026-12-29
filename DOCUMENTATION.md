@@ -5,7 +5,7 @@
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, your radio, installing, each screen, your data,
 troubleshooting and building from source. This page describes **CORE5
-0.9.43**, the stable version; what changed in each version is in the
+1.0.0**, the stable version; what changed in each version is in the
 [changelog](CHANGELOG.md). Button names are those of the English interface.
 
 > [!IMPORTANT]
@@ -29,8 +29,8 @@ troubleshooting and building from source. This page describes **CORE5
 | **Required** | An **M5Stack Tab5** (ESP32-P4). Its three screens are recognised: ILI9881C + GT911, ST7123 and ST7121 |
 | **Required** | **A MeshCore radio**, your choice: a **MeshCore companion** (RAK, Heltec, LilyGO, Seeed…) by **USB** or over **Bluetooth**, or an **M5Stack Unit C6L** on the Grove port. Tried with MeshCore 1.19 |
 | **Required** | A computer and a **data** USB-C cable, for the first install |
-| Optional | A **microSD** card (FAT32): map tiles, logs, and the reference copy of the settings and history. Without a card, everything but the tiles is kept in the Tab5's memory |
-| Optional | An **M5Stack GPS module V2** on the M5-Bus ([settings](#the-m5stack-gps-module-v2)) |
+| Optional | A **microSD** card (FAT32): map tiles, logs, and the reference copy of the settings and history. Without a card, everything is kept in the Tab5's memory, with a small offline map ([With or without a microSD](#with-or-without-a-microsd)) |
+| Optional | An **M5Stack GPS**: the GPS module V2 on the M5-Bus ([settings](#the-m5stack-gps-module-v2)), or [another M5Stack GPS](#other-m5stack-gps-from-0951), on the M5-Bus or the Grove port |
 | Optional | A **Wi-Fi** network: map tiles, network time, language packs, updates |
 
 CORE5 is the client: it replaces the phone app, and your radio does the LoRa
@@ -73,7 +73,7 @@ Tab5, on the **M5-Bus**. For it to talk to the Tab5:
 > then shows the GPS in amber.
 
 At start-up, the serial log says `tab5-gps: listening: M5-Bus (RX G7, TX G6)
-and Grove port (RX G53)…` then `GPS found on the M5-Bus at 115200 bauds`.
+and Grove port (RX G54)…` then `GPS found on the M5-Bus at 115200 bauds`.
 Options › **Position and map** gives the number of satellites.
 
 ### Other M5Stack GPS (from 0.9.51)
@@ -197,7 +197,8 @@ in Options › **LoRa radio** › **Radio module**.
 
 **Which boards?**
 - **Native USB**: nRF52840 (Heltec Mesh Node T096 checked, RAK4631, T-Echo,
-  T114, Xiao nRF52…), ESP32-S3/C3/C6 using their own USB, RP2040.
+  T114, Xiao nRF52…), ESP32-S3/C3/C6 using their own USB (Seeed Xiao
+  ESP32-S3 + Wio-SX1262 checked by a user), RP2040.
 - **USB-to-serial chip**: CP210x (Heltec V2/V3, older T-Beams…),
   CH340/CH341, CH9102/CH343 (recent T-Beams…) and FTDI. CORE5 sets the chip to
   115,200 baud and leaves its DTR and RTS lines idle, so the ESP32 behind it
@@ -378,7 +379,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-0.9.43   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-1.0.0   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -393,7 +394,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.43        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.0.0        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -402,7 +403,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-0.9.43        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.0.0        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -549,8 +550,9 @@ you are there (long press: flood, through the repeaters).
   letter. Capitals have theirs. No microSD needed.
 - **Emoji and alphabets (from 0.9.53)**: CORE5 shows about 1,400 colour emoji
   and the country flags (🇫🇷, 🇵🇱…), as they come from the mesh; the keyboard
-  offers 363 of them, in pages. The letters of every Western European
-  language and Polish show too (ß, å, ø, ą, ł, ż, ², ½…). It is all in the
+  offers 363 of them, in pages. The letters of the European languages
+  written in Latin script show too: Polish, Czech, Hungarian, Romanian,
+  Turkish, Croatian, Baltic languages… (ß, å, ø, ą, ł, ż, č, ő, ș, ², ½…). It is all in the
   firmware: **no microSD card needed**, and no Internet. An emoji made of
   several others (a family, a job) shows its parts side by side, and 1️⃣
   shows as 1.
@@ -769,7 +771,8 @@ first). People's positions are not kept. The emergency wipe erases it.
 - To remove a chosen point, touch its marker: its **POINTED POSITION** card
   opens, **REMOVE** hands over to the GPS, the fixed position or the
   approximate area. Works without a microSD.
-- Tiles are kept in a cache on the microSD; Options › Storage and backups
+- Tiles are kept in a cache on the microSD or, without a card, in a small
+  cache in the Tab5 memory (about 1.5 MB); Options › Storage and backups
   shows its size and empties it.
 
 *On this page's pictures, the simulator is offline: the map has no basemap,
@@ -900,7 +903,7 @@ when it starts without a card. Updates over Wi-Fi never erase it.
 | Backups and restore | ✅ Tab5 memory, and a copy on the computer with **SEND OVER USB** (0.9.51) | ✅ can be copied to a computer |
 | Updates over Wi-Fi | ✅ | ✅ |
 | The right time from power-on (the Tab5's clock, 0.9.51) | ✅ | ✅ |
-| **Online** map | ✅ small cache of about 1.5 MB in the Tab5 memory (0.9.51) | ✅ kept in a cache (512 MB by default) |
+| **Online** map | ✅ small cache of about 1.5 MB in the Tab5 memory (0.9.53) | ✅ kept in a cache (512 MB by default) |
 | Message info | ✅ (RAM, never kept) | ✅ (the same) |
 | **Downloaded map areas**, permanent maps (`core5/maps`) | ❌ | ✅ |
 | **Logs** (WRITE THE LOGS, `core5_log.py --sd`) | ✅ Tab5 memory, the 3 latest kept (0.9.51) | ✅ |
@@ -930,10 +933,32 @@ make the most of it:
 3. **Logs in the Tab5 memory.** Options › Diagnostics › **Logs** › **WRITE
    THE LOGS** writes them to the Tab5 memory; the **3 latest** are kept, the
    oldest go by themselves. **SEND OVER USB** then hands them to the
-   computer, with the Tab5 plugged in:
-   ```fish
-   python3 core5_log.py --sd
+   computer, with the Tab5 plugged in
+   ([core5_log.py](#without-the-page-core5_logpy)):
+
+   <!-- os -->
+   <details><summary>🪟 Windows · PowerShell</summary>
+
+   ```powershell
+   py core5_log.py -p COM3 --sd        # then SEND OVER USB on the Tab5
    ```
+
+   </details>
+   <details><summary>🍎 macOS · Terminal</summary>
+
+   ```sh
+   ~/core5-venv/bin/python3 core5_log.py -p /dev/cu.usbmodem1101 --sd # then SEND OVER USB on the Tab5
+   ```
+
+   </details>
+   <details><summary>🐧 Linux · bash / fish</summary>
+
+   ```sh
+   python3 core5_log.py --sd           # then SEND OVER USB on the Tab5
+   ```
+
+   </details>
+   <!-- /os -->
 4. **A backup kept safe on the computer.** Options › Diagnostics › **Backups** ›
    **EXPORT** writes it to the Tab5 memory, then **SEND OVER USB** sends an
    exact copy to the computer, with the same `python3 core5_log.py --sd`
@@ -987,7 +1012,7 @@ log in your browser, keeps only what helps, and lets you send it.
 2. Press **CONNECT** and choose the Tab5 (*USB JTAG/serial debug unit*).
    Leave *Restart the Tab5 first* ticked: its start is part of the report.
 3. Do again, on the Tab5, what goes wrong. Then press **STOP**.
-4. Optional: to add the microSD logs, while recording, on the Tab5: Options ›
+4. Optional: to add the logs (microSD or Tab5 memory), while recording, on the Tab5: Options ›
    Diagnostics › **WRITE THE LOGS**, then **SEND OVER USB**.
 5. Write in a few words what happened, read the report, then **DOWNLOAD THE
    REPORT**, **COPY**, or **OPEN A GITHUB ISSUE**.
@@ -1042,8 +1067,9 @@ python3 core5_log.py --sd           # then SEND OVER USB on the Tab5
 </details>
 <!-- /os -->
 
-`core5_log.py --sd`, then **SEND OVER USB** on the Tab5, copies the microSD
-logs into `~/core5-logs/sd_<date>/` without taking the card out. Then **ERASE
+`core5_log.py --sd`, then **SEND OVER USB** on the Tab5, copies the logs
+of the microSD (or of the Tab5 memory) into `~/core5-logs/sd_<date>/` without
+taking the card out. Then **ERASE
 THE SENT LOGS** on the Tab5, then **CONFIRM**, removes exactly the files sent.
 Attach the files to a [report on GitHub](https://github.com/Pierre747/Core5/issues).
 
@@ -1069,9 +1095,11 @@ the noise in the radio survey.
 **No map.** Without Wi-Fi, only the tiles already in the cache or on the card
 show. The *Offline* quick setting blocks every Internet request.
 
-**No GPS position.** Check switches **2 and 7** are ON (the others OFF), mount
-the module with the Tab5 off, and let the first fix come outdoors or near a
-window.
+**No GPS position.** GPS module V2: check switches **2 and 7** are ON (the
+others OFF) and mount the module with the Tab5 off. Unit GPS on the Grove
+port: the radio must not be in GROVE mode ([the Grove
+port](#other-m5stack-gps-from-0951)). The serial log says `GPS found on …`
+when the GPS is heard. Then let the first fix come outdoors or near a window.
 
 **The language did not change.** It applies after **RESTART**. If the page
 says the pack is older than the firmware, press **UPDATE**.
@@ -1091,6 +1119,9 @@ the report says what went wrong.
 ## Known limitations
 
 - One Bluetooth companion at a time (up to four stay paired).
+- An emoji made of several (a family, a job, a skin tone) shows its parts
+  side by side; non-Latin scripts (Cyrillic, Greek, Arabic, Asian…) do not
+  show.
 - Boards with a USB-to-serial chip (CP210x, CH34x, FTDI) are not checked on a
   real board yet; the Prolific PL2303 chip is not supported.
 - 10 conversations at most (channels, direct messages and rooms together);
@@ -1213,7 +1244,7 @@ The simulator uses invented mesh data; the Tab5 never does.
 
 ### Tests
 
-70 tests: model and companion protocol, history, storage, maps, paths,
+75 tests: model and companion protocol, history, storage, maps, paths,
 Bluetooth, each screen at 1280 × 720 and 320 × 480. AddressSanitizer and
 UndefinedBehaviorSanitizer run in a separate build folder:
 
@@ -1403,7 +1434,9 @@ tools/i18n/check.py` lists what each pack misses. When a version adds texts,
 raise `MESHCORE_CORE5_TEXTS_VERSION` in `src/app/meshcore_version.h`.
 
 Fonts are chosen in `src/ui/meshcore_typography.c` only; `src/ui/fonts/` is
-generated by `tools/fonts/generate.py`, never edited by hand
+generated by the tools of `tools/fonts/` (`generate.py`, `supplement.py` for
+accented letters, `large.py` for large text), never edited by hand; the emoji
+come from `tools/emoji/generate.py`
 ([sources and licences](assets/fonts/README.md)).
 
 ### This documentation
@@ -1435,9 +1468,9 @@ instead of the folding blocks; the Pages workflow does it on every push to
   [lvgl/lv_port_pc_vscode](https://github.com/lvgl/lv_port_pc_vscode) and
   keeps its [MIT notice](licence.txt).
 - LVGL, FreeRTOS, ESP-IDF, SDL and the other third-party components keep their
-  own licences. The TTFs **and the derived C resources** of Oxanium and
-  Rajdhani stay under the **SIL Open Font License 1.1** and are not relicensed
-  under MIT ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+  own licences. The TTFs **and the derived C resources** of Oxanium,
+  Rajdhani, D-DIN, Liberation and Noto Color Emoji (the emoji) stay under the
+  **SIL Open Font License 1.1** and are not relicensed under MIT ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 - [MeshCore](https://github.com/meshcore-dev/MeshCore), the open LoRa mesh
   CORE5 talks to. Map data © OpenStreetMap contributors; CARTO and Geoapify
   tiles under their own terms.
