@@ -16,7 +16,7 @@ static const char *const fr_lines[] = {
     "@name Français",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.51",
+    "@version 1.0.0",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -4013,7 +4013,7 @@ static const char *const es_lines[] = {
     "@name Español",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 0.9.51",
+    "@version 1.0.0",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -8006,8 +8006,8 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 123041U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 121545U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 123040U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 121544U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

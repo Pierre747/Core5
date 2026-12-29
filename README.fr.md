@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-0.9.43%20stable-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.0.0%20stable-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
   <img alt="Radio" src="https://img.shields.io/badge/radio-USB%20%C2%B7%20Bluetooth%20%C2%B7%20C6L-7e22ce?style=for-the-badge">
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-e0457b?style=for-the-badge"></a>
@@ -32,7 +32,7 @@
 | 🔌 **USB** | 📶 **Bluetooth** | 🧩 **Unit C6L** |
 |:---|:---|:---|
 | Un compagnon en **firmware USB**, sur le port **USB-A** de la Tab5 (qui l'alimente). | Un compagnon en **firmware Bluetooth** : RECHERCHER, puis son **PIN**. La Tab5 s'y reconnecte seule ensuite. | Le module LoRa de M5Stack, sur le port **Grove**, en mode Grove. |
-| Vérifié avec la Heltec Mesh Node T096. | Jusqu'à quatre compagnons associés, un appui pour passer de l'un à l'autre. | [Son flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) en un clic. |
+| Vérifié avec la Heltec Mesh Node T096 et la Seeed Xiao ESP32-S3 + Wio-SX1262. | Jusqu'à quatre compagnons associés, un appui pour passer de l'un à l'autre. | [Son flasheur web](https://pierre747.github.io/meshcore-m5stack-unit-c6l/) en un clic. |
 
 En **AUTOMATIQUE** (le réglage par défaut), CORE5 prend l'USB, puis le compagnon
 Bluetooth associé, puis le port Grove. Il ne parle à ta radio que par les
@@ -64,7 +64,8 @@ avec tous les appareils et toutes les applications MeshCore.
 - 🏷️ **Nommer** : renomme un contact ou un répéteur à ta façon, sur ta Tab5 seulement ; son nom annoncé reste visible en petit.
 - 🗺️ **Voir** : la carte (OpenStreetMap sans clé, CARTO et Geoapify avec [ta clé gratuite](DOCUMENTATION.fr.md#obtenir-une-clé-de-carte-facultatif), tes tuiles sur la microSD), les nœuds autour de toi, le GPS.
 - 🔐 **Garder** : historique chiffré, code PIN, effacement d'urgence, aucune clé ni mot de passe dans les journaux.
-- 🌍 **Vivre avec** : anglais, français, espagnol ; Wi-Fi ; animations légères ; mises à jour signées par le Wi-Fi.
+- 🌍 **Vivre avec** : anglais, français, espagnol ; les lettres de toute l'Europe, avec les accents par appui long au clavier ; 1 400 émojis et les drapeaux ; Wi-Fi ; animations légères ; mises à jour signées par le Wi-Fi.
+- 💾 **Avec ou sans microSD** : sans carte, tout est gardé dans la mémoire de la Tab5, avec une petite carte hors ligne ; seules les cartes téléchargées d'avance demandent une microSD.
 
 ## ⚡ Démarrer en 3 étapes
 
@@ -117,7 +118,7 @@ le lit dans ton navigateur et ne garde que ce qui aide à corriger.
 | | |
 |:---:|---|
 | **1** | Branche la Tab5 à un ordinateur avec un câble USB-C et ouvre la [page de signalement](https://pierre747.github.io/Core5/report/) dans **Chrome, Edge ou Opera**. |
-| **2** | Touche **CONNECTER**, refais ce qui ne va pas sur la Tab5, puis **ARRÊTER**. Pour ajouter les journaux de la microSD : Options › Diagnostic › **GÉNÉRER LES JOURNAUX**, puis **ENVOYER PAR USB** pendant l'enregistrement. |
+| **2** | Touche **CONNECTER**, refais ce qui ne va pas sur la Tab5, puis **ARRÊTER**. Pour ajouter les journaux de la Tab5 : Options › Diagnostic › **GÉNÉRER LES JOURNAUX**, puis **ENVOYER PAR USB** pendant l'enregistrement. |
 | **3** | Relis le rapport, puis **TÉLÉCHARGE-LE** ou **OUVRE UN TICKET GITHUB** avec. |
 
 <p align="center">
