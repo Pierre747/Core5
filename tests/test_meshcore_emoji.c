@@ -94,6 +94,11 @@ int main(void)
         CHECK(n == before + 1 && codes_missing[n - 1] == 0x0416);
         lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x1F333, 0); /* drawn: not noted */
         CHECK(meshcore_emoji_missing(NULL, 0) == n);
+        /* 1.0.1: a line break, a joiner, a variation selector are drawn as nothing on purpose */
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x000A, 0);
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x200D, 0);
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0xFE0F, 0);
+        CHECK(meshcore_emoji_missing(NULL, 0) == n);
     }
     for (size_t i = 0; i < meshcore_emoji_count(); ++i) {
         const lv_image_dsc_t *img = meshcore_emoji_image(first_code(meshcore_emoji_text(i)));

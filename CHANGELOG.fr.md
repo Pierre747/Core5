@@ -11,6 +11,13 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Mineur
+- Journal : un saut de ligne, un joint d'émoji ou un sélecteur de variante
+  n'est plus signalé comme `text: no glyph for …` (seuls comptent les
+  caractères qui devraient se voir).
+
 ## 1.0.1 — 30/12/2026
 
 ### Mineur

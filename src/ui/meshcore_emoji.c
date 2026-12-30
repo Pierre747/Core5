@@ -1,4 +1,5 @@
 #include "meshcore_emoji.h"
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef ESP_PLATFORM
@@ -272,9 +273,19 @@ size_t meshcore_emoji_trace(uint32_t *codes, size_t max, uint32_t *count, int32_
 #define MISSING 32
 static uint32_t missing[MISSING];
 
+/* 1.0.1: characters drawn as nothing on purpose (line breaks, joiners,
+ * variation selectors, tags) are not missing glyphs: Pierre's log said
+ * "no glyph for 000A" for a line break. */
+static bool invisible(uint32_t code)
+{
+    return code < 0x20U || (code >= 0x7FU && code <= 0x9FU) || code == 0xADU || (code >= 0x200BU && code <= 0x200FU) ||
+           (code >= 0x2028U && code <= 0x202EU) || (code >= 0x2060U && code <= 0x206FU) ||
+           (code >= 0xFE00U && code <= 0xFE0FU) || code == 0xFEFFU || (code >= 0xE0000U && code <= 0xE01EFU);
+}
+
 static void note_missing(uint32_t code)
 {
-    if (code == 0)
+    if (code == 0 || invisible(code))
         return;
     for (size_t i = 0; i < MISSING; ++i) {
         uint32_t seen = __atomic_load_n(&missing[i], __ATOMIC_RELAXED);

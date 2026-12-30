@@ -11,6 +11,13 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Minor
+- Log: a line break, an emoji joiner or a variation selector is no longer
+  reported as `text: no glyph for …` (only characters meant to be seen
+  count).
+
 ## 1.0.1 — 2026-12-30
 
 ### Minor
