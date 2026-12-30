@@ -1147,6 +1147,18 @@ Grove](#les-autres-gps-m5stack-à-partir-de-la-0951)). Le journal série dit
 `GPS found on …` quand le GPS est entendu. Laisse ensuite le premier point
 arriver dehors ou près d'une fenêtre.
 
+**Un nom de contact affiche un trou.** C'est un caractère qu'aucune police de
+CORE5 ne sait encore dessiner (étoile, lettre décorative, alphabet non latin).
+Depuis la 1.0.1, le journal série le dit, chaque caractère une fois :
+`text: no glyph for 2605 1D4D0` (codes Unicode en hexadécimal). Joins ce
+journal à un signalement pour qu'on l'ajoute.
+
+**La mémoire interne de la Tab5 est presque pleine.** Depuis la 1.0.1, quand
+elle l'est à plus de moitié, le journal série détaille au démarrage ce qui la
+prend, dossier par dossier, même avec une microSD : lignes
+`internal storage: …`, et la place qu'aucun fichier n'occupe. Joins ce journal
+à un signalement.
+
 **La langue n'a pas changé.** Elle s'applique après **REDÉMARRER**. Si la page
 dit que le pack est plus ancien que le firmware, fais **METTRE À JOUR**.
 
