@@ -11,7 +11,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Next version (in preparation)
+## 1.0.1 — 2026-12-30
 
 ### Minor
 - Wear of the Tab5's memory (issue #6): what CORE5 learns about nodes and the
