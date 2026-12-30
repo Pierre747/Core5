@@ -103,6 +103,8 @@ int main(void)
         CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2076, 0) && gm.box_w > 0);
         CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2078, 0) && gm.box_w > 0);
         CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2085, 0) && gm.box_w > 0);
+        /* 1.0.3: the arrow of ArtGateOne's 1.0.2 log */
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2192, 0) && gm.box_w > 0);
         CHECK(meshcore_emoji_missing(NULL, 0) == n);
         /* 1.0.2: broken UTF-8 (read as 0 by LVGL) is noted as FFFD */
         lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0, 0);

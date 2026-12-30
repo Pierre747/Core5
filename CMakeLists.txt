@@ -166,7 +166,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_geo_filter.c src/app/meshcore_radio_presets.c src/app/meshcore_touch.c src/app/meshcore_packet.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_seen.c src/app/meshcore_names.c src/app/meshcore_nodes_file.c src/app/meshcore_gps_hunt.c src/app/meshcore_rtc.c src/app/meshcore_quick_replies.c src/app/meshcore_sound.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
-    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
+    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_storage_repair.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_radio_link.c src/app/meshcore_usb_serial.c src/app/meshcore_ble_link.c src/app/meshcore_path.c src/app/meshcore_boot_guard.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
@@ -282,6 +282,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_storage_usage PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_storage_usage PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_storage_usage COMMAND test_meshcore_storage_usage)
+    add_executable(test_meshcore_storage_repair tests/test_meshcore_storage_repair.c)
+    target_link_libraries(test_meshcore_storage_repair PRIVATE meshcore_app pthread)
+    set_target_properties(test_meshcore_storage_repair PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_storage_repair PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_storage_repair COMMAND test_meshcore_storage_repair)
     add_executable(test_meshcore_wipe tests/test_meshcore_wipe.c)
     target_link_libraries(test_meshcore_wipe PRIVATE meshcore_app pthread)
     set_target_properties(test_meshcore_wipe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

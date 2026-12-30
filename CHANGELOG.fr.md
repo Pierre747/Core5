@@ -11,6 +11,19 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.3 — 30/12/2026
+
+### Majeur
+- Mémoire interne de la Tab5 réparée toute seule (issue #6) : quand plus de
+  1 Mo y est pris par des morceaux qu'aucun fichier n'utilise (2,4 Mo chez
+  ArtGateOne, laissés par les redémarrages forcés de la 0.9.52), CORE5 garde
+  les fichiers en mémoire, les copie d'abord sur la microSD s'il y en a une
+  (`core5/backup/internal-repair`), reformate la mémoire interne et remet les
+  fichiers. Les tuiles de carte ne sont pas remises (elles reviennent
+  d'Internet). Marche aussi sans microSD.
+- Flèches dans les noms et les messages (← ↑ → ↓ ↔ ↕ ⇔) : `2192` manquait dans
+  le journal 1.0.2 d'ArtGateOne (issue #5). Sans microSD.
+
 ## 1.0.2 — 30/12/2026
 
 ### Majeur

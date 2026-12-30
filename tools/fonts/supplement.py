@@ -41,8 +41,11 @@ EXTENDED_A += "ȘșȚț"  # Romanian (comma below, Latin Extended-B)
 # name): superscript and subscript digits and signs; covered() keeps those a
 # font or its stand-in holds (Liberation has ⁴-⁹ ⁿ ₀-₉, not ⁰).
 SUPERSCRIPTS = "".join(chr(c) for c in [0x2070] + list(range(0x2074, 0x208F)))
+# 1.0.3 (issue #5 log, 1.0.2: "no glyph for 2192"): the arrows; Liberation
+# has ← ↑ → ↓ ↔ ↕ ↨ ⇔.
+ARROWS = "".join(chr(c) for c in range(0x2190, 0x2200))
 _CHARSET = set((Path(__file__).resolve().parent / "charset.txt").read_text(encoding="utf-8"))
-CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A + SUPERSCRIPTS) - _CHARSET, key=ord))  # sorted by code point
+CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A + SUPERSCRIPTS + ARROWS) - _CHARSET, key=ord))  # sorted by code point
 
 
 def covered(path, chars):

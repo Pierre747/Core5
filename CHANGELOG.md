@@ -11,6 +11,19 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.3 — 2026-12-30
+
+### Major
+- The Tab5's internal memory repaired by itself (issue #6): when more than
+  1 MB of it is taken by pieces no file uses (2.4 MB on ArtGateOne's Tab5,
+  left by the forced restarts of 0.9.52), CORE5 keeps the files in memory,
+  copies them to the microSD card first when there is one
+  (`core5/backup/internal-repair`), formats the internal memory and puts the
+  files back. Map tiles are not put back (they come back from the Internet).
+  Works without a microSD card too.
+- Arrows in names and messages (← ↑ → ↓ ↔ ↕ ⇔): `2192` was missing in
+  ArtGateOne's 1.0.2 log (issue #5). No microSD needed.
+
 ## 1.0.2 — 2026-12-30
 
 ### Major

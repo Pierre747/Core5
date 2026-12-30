@@ -1162,6 +1162,14 @@ prend, dossier par dossier, même avec une microSD (à partir de la 1.0.2) : lig
 `internal storage: …`, et la place qu'aucun fichier n'occupe. Joins ce journal
 à un signalement.
 
+Depuis la 1.0.3, CORE5 répare tout seul au démarrage une mémoire interne où
+plus de 1 Mo est pris par des morceaux qu'aucun fichier n'utilise (laissés par
+des coupures pendant une écriture) : il garde les fichiers en mémoire, les
+copie d'abord sur la microSD s'il y en a une (`core5/backup/internal-repair`),
+reformate la mémoire interne et remet les fichiers. Les tuiles de carte gardées
+là ne sont pas remises : elles reviennent d'Internet. Le journal le dit
+(`internal storage repaired: …`). Sans microSD, la réparation se fait aussi.
+
 **La langue n'a pas changé.** Elle s'applique après **REDÉMARRER**. Si la page
 dit que le pack est plus ancien que le firmware, fais **METTRE À JOUR**.
 
@@ -1314,7 +1322,7 @@ Le simulateur utilise des données de maillage inventées ; la Tab5 jamais.
 
 ### Tests
 
-75 tests : modèle et protocole compagnon, historique, stockage, cartes,
+76 tests : modèle et protocole compagnon, historique, stockage, cartes,
 chemins, Bluetooth, chaque écran en 1280 × 720 et 320 × 480.
 AddressSanitizer et UndefinedBehaviorSanitizer tournent dans un dossier de
 construction à part :

@@ -1613,7 +1613,7 @@ static const lv_font_fmt_txt_cmap_t meshcore_brand_20_es_cmap = {.range_start = 
 static const lv_font_fmt_txt_dsc_t meshcore_brand_20_es_dsc = {.glyph_bitmap = meshcore_brand_20_es_bitmap, .glyph_dsc = meshcore_brand_20_es_glyphs, .cmaps = &meshcore_brand_20_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_brand_20_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 23, .base_line = 4, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_brand_20_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_mono_11: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/liberation/LiberationMono-Regular.ttf at 11 px. */
+/* meshcore_mono_11: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/liberation/LiberationMono-Regular.ttf at 11 px. */
 static const uint8_t meshcore_mono_11_es_bitmap[] = {
     0x3d, 0x01, 0x2b, 0x2b, 0x2b, 0x3c, 0x3c, 0x02, 0x00, 0x0b, 0x00, 0x03, 0xcf, 0xc2, 0x0e, 0x2b,
     0x59, 0x3c, 0x0b, 0x00, 0x3c, 0x0b, 0x00, 0x0e, 0x2b, 0x5b, 0x03, 0xce, 0xb1, 0x00, 0x0b, 0x00,
@@ -1905,7 +1905,14 @@ static const uint8_t meshcore_mono_11_es_bitmap[] = {
     0x00, 0x95, 0x03, 0x75, 0x07, 0x35, 0x39, 0xaa, 0x00, 0x35, 0x0c, 0x85, 0x1c, 0x93, 0x02, 0x09,
     0x13, 0x09, 0x0a, 0x95, 0x07, 0x85, 0x0a, 0x84, 0x29, 0x09, 0x18, 0x0a, 0x08, 0x96, 0x18, 0x8a,
     0x00, 0x53, 0x00, 0x90, 0x02, 0x70, 0x05, 0x40, 0x08, 0x86, 0x09, 0x09, 0x08, 0xa6, 0x18, 0x0a,
-    0x09, 0x88, 0x09, 0x95, 0x19, 0x09, 0x07, 0x8b, 0x03, 0x0a, 0x09, 0x94,
+    0x09, 0x88, 0x09, 0x95, 0x19, 0x09, 0x07, 0x8b, 0x03, 0x0a, 0x09, 0x94, 0x00, 0x00, 0x00, 0x03,
+    0x70, 0x00, 0x00, 0x9b, 0x77, 0x77, 0x40, 0x40, 0x00, 0x00, 0x00, 0x03, 0xb0, 0x6a, 0x40, 0x70,
+    0x07, 0x00, 0x70, 0x07, 0x00, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x80, 0x77, 0x77, 0x7d,
+    0x40, 0x00, 0x01, 0x30, 0x00, 0x00, 0x70, 0x07, 0x00, 0x70, 0x07, 0x02, 0x72, 0x7d, 0x20, 0x30,
+    0x00, 0x00, 0x00, 0x03, 0x70, 0x01, 0x80, 0x9b, 0x77, 0x7d, 0x40, 0x40, 0x01, 0x30, 0x00, 0x03,
+    0xb0, 0x6a, 0x40, 0x70, 0x07, 0x02, 0x72, 0x7d, 0x20, 0x30, 0x01, 0x04, 0xd0, 0x58, 0x40, 0x70,
+    0x07, 0x03, 0x73, 0x6d, 0x16, 0x84, 0x08, 0x55, 0x66, 0x0a, 0x10, 0x00, 0x74, 0x08, 0x55, 0x65,
+    0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_mono_11_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -2099,13 +2106,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_mono_11_es_glyphs[] = {
     {.bitmap_index = 4622, .adv_w = 106, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 4632, .adv_w = 106, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 4642, .adv_w = 106, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 4652, .adv_w = 106, .box_w = 7, .box_h = 4, .ofs_x = 0, .ofs_y = 0}, /* U+2190 */
+    {.bitmap_index = 4666, .adv_w = 106, .box_w = 3, .box_h = 8, .ofs_x = 2, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 4678, .adv_w = 106, .box_w = 7, .box_h = 4, .ofs_x = 0, .ofs_y = 0}, /* U+2192 */
+    {.bitmap_index = 4692, .adv_w = 106, .box_w = 3, .box_h = 8, .ofs_x = 2, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 4704, .adv_w = 106, .box_w = 7, .box_h = 4, .ofs_x = 0, .ofs_y = 0}, /* U+2194 */
+    {.bitmap_index = 4718, .adv_w = 106, .box_w = 3, .box_h = 8, .ofs_x = 2, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 4730, .adv_w = 106, .box_w = 3, .box_h = 8, .ofs_x = 2, .ofs_y = -1}, /* U+21A8 */
+    {.bitmap_index = 4742, .adv_w = 106, .box_w = 7, .box_h = 3, .ofs_x = 0, .ofs_y = 1}, /* U+21D4 */
 };
-static const uint16_t meshcore_mono_11_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_mono_11_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_mono_11_es_list, .glyph_id_ofs_list = NULL, .list_length = 190, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_mono_11_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_mono_11_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_mono_11_es_list, .glyph_id_ofs_list = NULL, .list_length = 198, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_mono_11_es_dsc = {.glyph_bitmap = meshcore_mono_11_es_bitmap, .glyph_dsc = meshcore_mono_11_es_glyphs, .cmaps = &meshcore_mono_11_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_mono_11_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 12, .base_line = 2, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_mono_11_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_mono_15: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/liberation/LiberationMono-Regular.ttf at 15 px. */
+/* meshcore_mono_15: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/liberation/LiberationMono-Regular.ttf at 15 px. */
 static const uint8_t meshcore_mono_15_es_bitmap[] = {
     0x3f, 0x31, 0x71, 0x00, 0x01, 0xf0, 0x1f, 0x11, 0xf1, 0x2f, 0x12, 0xf2, 0x3f, 0x23, 0xe2, 0x00,
     0x00, 0xd1, 0x00, 0x00, 0x17, 0xe9, 0x30, 0x02, 0xea, 0xe9, 0xf5, 0x0b, 0xb0, 0xd1, 0x69, 0x0e,
@@ -2617,7 +2632,19 @@ static const uint8_t meshcore_mono_15_es_bitmap[] = {
     0xaa, 0x17, 0x80, 0x58, 0x48, 0x04, 0x80, 0x9a, 0xb1, 0x5a, 0xac, 0x70, 0x00, 0xb0, 0x00, 0x66,
     0x00, 0x0c, 0x00, 0x02, 0xa0, 0x00, 0x57, 0x00, 0x0a, 0xaa, 0x33, 0x90, 0x48, 0x0b, 0xbc, 0x15,
     0x80, 0x39, 0x67, 0x02, 0xa0, 0xaa, 0xb3, 0x0a, 0xbb, 0x15, 0x70, 0x48, 0x58, 0x04, 0xa0, 0x8a,
-    0x7a, 0x14, 0x06, 0x60, 0xbb, 0xa0,
+    0x7a, 0x14, 0x06, 0x60, 0xbb, 0xa0, 0x00, 0x10, 0x00, 0x00, 0x00, 0xa2, 0x00, 0x00, 0x00, 0xbe,
+    0xaa, 0xaa, 0xaa, 0x90, 0xa2, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
+    0x2e, 0x20, 0x1b, 0xcb, 0x10, 0x0a, 0x00, 0x00, 0xa0, 0x00, 0x0a, 0x00, 0x00, 0xa0, 0x00, 0x0a,
+    0x00, 0x00, 0xa0, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x02, 0xa0, 0x9a,
+    0xaa, 0xaa, 0xae, 0xb0, 0x00, 0x00, 0x02, 0xa0, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x20, 0x00,
+    0x0a, 0x00, 0x00, 0xa0, 0x00, 0x0a, 0x00, 0x00, 0xa0, 0x00, 0x0a, 0x00, 0x00, 0xa0, 0x02, 0x6a,
+    0x62, 0x07, 0xf7, 0x00, 0x07, 0x00, 0x00, 0x10, 0x00, 0x10, 0x00, 0xa2, 0x00, 0x02, 0xa0, 0xbe,
+    0xaa, 0xaa, 0xae, 0xb0, 0xa2, 0x00, 0x02, 0xa0, 0x00, 0x20, 0x00, 0x20, 0x00, 0x00, 0x10, 0x00,
+    0x2e, 0x20, 0x1b, 0xcb, 0x10, 0x0a, 0x00, 0x00, 0xa0, 0x00, 0x0a, 0x00, 0x00, 0xa0, 0x02, 0x6a,
+    0x62, 0x07, 0xf7, 0x00, 0x07, 0x00, 0x00, 0x10, 0x00, 0x4e, 0x00, 0x3b, 0xdb, 0x01, 0x0a, 0x00,
+    0x00, 0xa0, 0x00, 0x0a, 0x00, 0x00, 0xa0, 0x04, 0x5a, 0x80, 0x0a, 0xf4, 0x00, 0x17, 0x00, 0x38,
+    0x88, 0x00, 0x00, 0x10, 0x00, 0x10, 0x00, 0x99, 0x77, 0x78, 0x90, 0xb6, 0x00, 0x00, 0x05, 0xb1,
+    0xa8, 0x77, 0x77, 0xa1, 0x00, 0x20, 0x00, 0x20, 0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_mono_15_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -2811,13 +2838,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_mono_15_es_glyphs[] = {
     {.bitmap_index = 8121, .adv_w = 144, .box_w = 5, .box_h = 6, .ofs_x = 2, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 8136, .adv_w = 144, .box_w = 5, .box_h = 6, .ofs_x = 2, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 8151, .adv_w = 144, .box_w = 5, .box_h = 6, .ofs_x = 2, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 8166, .adv_w = 144, .box_w = 9, .box_h = 5, .ofs_x = 0, .ofs_y = 0}, /* U+2190 */
+    {.bitmap_index = 8189, .adv_w = 144, .box_w = 5, .box_h = 10, .ofs_x = 2, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 8214, .adv_w = 144, .box_w = 9, .box_h = 5, .ofs_x = 0, .ofs_y = 0}, /* U+2192 */
+    {.bitmap_index = 8237, .adv_w = 144, .box_w = 5, .box_h = 10, .ofs_x = 2, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 8262, .adv_w = 144, .box_w = 9, .box_h = 5, .ofs_x = 0, .ofs_y = 0}, /* U+2194 */
+    {.bitmap_index = 8285, .adv_w = 144, .box_w = 5, .box_h = 10, .ofs_x = 2, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 8310, .adv_w = 144, .box_w = 5, .box_h = 11, .ofs_x = 2, .ofs_y = -2}, /* U+21A8 */
+    {.bitmap_index = 8338, .adv_w = 144, .box_w = 9, .box_h = 5, .ofs_x = 0, .ofs_y = 1}, /* U+21D4 */
 };
-static const uint16_t meshcore_mono_15_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_mono_15_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_mono_15_es_list, .glyph_id_ofs_list = NULL, .list_length = 190, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_mono_15_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_mono_15_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_mono_15_es_list, .glyph_id_ofs_list = NULL, .list_length = 198, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_mono_15_es_dsc = {.glyph_bitmap = meshcore_mono_15_es_bitmap, .glyph_dsc = meshcore_mono_15_es_glyphs, .cmaps = &meshcore_mono_15_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_mono_15_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 16, .base_line = 3, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_mono_15_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_mono_9: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/liberation/LiberationMono-Regular.ttf at 9 px. */
+/* meshcore_mono_9: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/liberation/LiberationMono-Regular.ttf at 9 px. */
 static const uint8_t meshcore_mono_9_es_bitmap[] = {
     0xa2, 0x30, 0xa0, 0xa0, 0xb1, 0xb1, 0x00, 0x82, 0x00, 0xbc, 0xb5, 0x48, 0x71, 0x36, 0x67, 0x10,
     0x2c, 0x85, 0x90, 0x4c, 0x81, 0x00, 0x40, 0x00, 0x07, 0xcc, 0x50, 0x0c, 0x00, 0x00, 0x7e, 0xa6,
@@ -3027,7 +3062,12 @@ static const uint8_t meshcore_mono_9_es_bitmap[] = {
     0x08, 0x07, 0x16, 0x86, 0x36, 0x80, 0x57, 0x20, 0x84, 0x88, 0x04, 0x80, 0x24, 0x70, 0x66, 0xa0,
     0x00, 0x70, 0x67, 0x47, 0x65, 0x00, 0x84, 0x67, 0x17, 0x66, 0x65, 0x71, 0x82, 0x88, 0x36, 0xa0,
     0x24, 0x07, 0x00, 0x70, 0x37, 0x80, 0x29, 0x80, 0x61, 0x70, 0x37, 0x80, 0x38, 0x70, 0x61, 0x80,
-    0x17, 0xa0, 0x27, 0x60,
+    0x17, 0xa0, 0x27, 0x60, 0x02, 0x00, 0x00, 0xb7, 0x66, 0x62, 0x03, 0x00, 0x00, 0x00, 0x00, 0xb3,
+    0x16, 0x20, 0x60, 0x06, 0x00, 0x60, 0x01, 0x00, 0x00, 0x00, 0x30, 0x56, 0x66, 0xc2, 0x00, 0x00,
+    0x30, 0x00, 0x00, 0x60, 0x06, 0x00, 0x60, 0x06, 0x01, 0xc5, 0x01, 0x00, 0x02, 0x00, 0x30, 0xb7,
+    0x66, 0xc2, 0x03, 0x00, 0x30, 0x00, 0x00, 0xb3, 0x16, 0x20, 0x60, 0x06, 0x01, 0xc5, 0x01, 0x00,
+    0x00, 0x00, 0xa5, 0x16, 0x30, 0x51, 0x05, 0x10, 0xb7, 0x16, 0x50, 0x00, 0x00, 0x00, 0x65, 0x44,
+    0x71, 0x56, 0x44, 0x70,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_mono_9_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -3221,13 +3261,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_mono_9_es_glyphs[] = {
     {.bitmap_index = 3310, .adv_w = 86, .box_w = 3, .box_h = 4, .ofs_x = 1, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 3316, .adv_w = 86, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 3324, .adv_w = 86, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 3332, .adv_w = 86, .box_w = 6, .box_h = 3, .ofs_x = 0, .ofs_y = 0}, /* U+2190 */
+    {.bitmap_index = 3341, .adv_w = 86, .box_w = 3, .box_h = 7, .ofs_x = 1, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 3352, .adv_w = 86, .box_w = 6, .box_h = 3, .ofs_x = 0, .ofs_y = 0}, /* U+2192 */
+    {.bitmap_index = 3361, .adv_w = 86, .box_w = 3, .box_h = 7, .ofs_x = 1, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 3372, .adv_w = 86, .box_w = 6, .box_h = 3, .ofs_x = 0, .ofs_y = 0}, /* U+2194 */
+    {.bitmap_index = 3381, .adv_w = 86, .box_w = 3, .box_h = 7, .ofs_x = 1, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 3392, .adv_w = 86, .box_w = 3, .box_h = 7, .ofs_x = 1, .ofs_y = -1}, /* U+21A8 */
+    {.bitmap_index = 3403, .adv_w = 86, .box_w = 6, .box_h = 3, .ofs_x = 0, .ofs_y = 1}, /* U+21D4 */
 };
-static const uint16_t meshcore_mono_9_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_mono_9_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_mono_9_es_list, .glyph_id_ofs_list = NULL, .list_length = 190, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_mono_9_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_mono_9_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_mono_9_es_list, .glyph_id_ofs_list = NULL, .list_length = 198, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_mono_9_es_dsc = {.glyph_bitmap = meshcore_mono_9_es_bitmap, .glyph_dsc = meshcore_mono_9_es_glyphs, .cmaps = &meshcore_mono_9_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_mono_9_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 10, .base_line = 2, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_mono_9_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_value_35: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/liberation/LiberationSans-Bold.ttf at 35 px. */
+/* meshcore_value_35: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/liberation/LiberationSans-Bold.ttf at 35 px. */
 static const uint8_t meshcore_value_35_es_bitmap[] = {
     0x9f, 0xff, 0xf5, 0x9f, 0xff, 0xf5, 0x9f, 0xff, 0xf5, 0x9f, 0xff, 0xf5, 0x6a, 0xaa, 0xa3, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x2e, 0xee, 0xb0, 0x3f, 0xff, 0xd0, 0x3f, 0xff, 0xd0, 0x4f, 0xff,
@@ -6165,7 +6213,57 @@ static const uint8_t meshcore_value_35_es_bitmap[] = {
     0xff, 0xf5, 0x00, 0x00, 0xef, 0xf6, 0x1f, 0xff, 0x60, 0x00, 0x0e, 0xff, 0xa0, 0xcf, 0xfe, 0x40,
     0x19, 0xff, 0xfb, 0x02, 0xef, 0xff, 0xff, 0xfd, 0xff, 0xb0, 0x01, 0x7b, 0xcb, 0x82, 0xbf, 0xf9,
     0x00, 0x00, 0x00, 0x00, 0x1e, 0xff, 0x50, 0x8e, 0xfb, 0x10, 0x2b, 0xff, 0xd0, 0x02, 0xef, 0xff,
-    0xff, 0xff, 0xd2, 0x00, 0x01, 0x8c, 0xef, 0xec, 0x70, 0x00,
+    0xff, 0xff, 0xd2, 0x00, 0x01, 0x8c, 0xef, 0xec, 0x70, 0x00, 0x00, 0x00, 0x99, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9f, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+    0xbf, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0xef, 0xf8, 0x88, 0x88, 0x88, 0x88,
+    0x88, 0x88, 0x88, 0x86, 0xbf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xc0, 0x6f,
+    0xf4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3e, 0xe0, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x2e, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x82, 0x00, 0x00, 0x00, 0x4f,
+    0xc0, 0x00, 0x00, 0x1e, 0xff, 0x70, 0x00, 0x0c, 0xff, 0xff, 0x50, 0x1c, 0xf8, 0xfa, 0xdf, 0x65,
+    0xb3, 0x0f, 0x70, 0x7c, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7,
+    0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00,
+    0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70,
+    0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00,
+    0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x0b, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5f, 0x70,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xbf, 0x90, 0x07, 0x88, 0x88, 0x88, 0x88,
+    0x88, 0x88, 0x88, 0x89, 0xff, 0xd4, 0xef, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0xfe, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x01, 0xfd, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xad, 0x10, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x10, 0x00, 0x00, 0x00, 0x00, 0xa5, 0x00, 0x00,
+    0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7,
+    0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00,
+    0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70,
+    0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x03, 0x50,
+    0x0f, 0x70, 0x28, 0x3f, 0xc3, 0xf8, 0x8f, 0xb0, 0x4f, 0xff, 0xff, 0xb0, 0x00, 0x4f, 0xff, 0xc0,
+    0x00, 0x00, 0x8f, 0xe1, 0x00, 0x00, 0x00, 0xd6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x99, 0x00, 0x00, 0x00, 0x00, 0x0b, 0x80, 0x00, 0x00, 0x00, 0x9f, 0x30, 0x00, 0x00, 0x00, 0x00,
+    0x5f, 0x70, 0x00, 0x01, 0xbf, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0xbf, 0x90, 0x05, 0xef, 0xf8,
+    0x88, 0x88, 0x88, 0x88, 0x88, 0x89, 0xff, 0xd4, 0xbf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0x90, 0x6f, 0xf4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0xfe, 0x50, 0x00, 0x3e, 0xe0,
+    0x00, 0x00, 0x00, 0x00, 0x01, 0xfd, 0x20, 0x00, 0x00, 0x2e, 0x80, 0x00, 0x00, 0x00, 0x00, 0xad,
+    0x10, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x00, 0x05, 0x10, 0x00, 0x00, 0x00, 0x00, 0x82,
+    0x00, 0x00, 0x00, 0x4f, 0xc0, 0x00, 0x00, 0x1e, 0xff, 0x70, 0x00, 0x0c, 0xff, 0xff, 0x50, 0x1c,
+    0xf8, 0xfa, 0xdf, 0x65, 0xb3, 0x0f, 0x70, 0x7c, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70,
+    0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00,
+    0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00, 0x00, 0x00, 0x0f, 0x70, 0x00, 0x00, 0x00, 0xf7, 0x00,
+    0x03, 0x50, 0x0f, 0x70, 0x28, 0x3f, 0xc3, 0xf8, 0x8f, 0xb0, 0x4f, 0xff, 0xff, 0xb0, 0x00, 0x4f,
+    0xff, 0xc0, 0x00, 0x00, 0x8f, 0xe1, 0x00, 0x00, 0x00, 0xd6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x73, 0x00, 0x00, 0x00, 0x3f, 0xd0, 0x00, 0x00, 0x1d, 0xff, 0x90, 0x00, 0x0c, 0xff,
+    0xff, 0x70, 0x0c, 0xf8, 0xeb, 0xcf, 0x74, 0xc3, 0x0e, 0x90, 0x6d, 0x00, 0x00, 0xe9, 0x00, 0x00,
+    0x00, 0x0e, 0x90, 0x00, 0x00, 0x00, 0xe9, 0x00, 0x00, 0x00, 0x0e, 0x90, 0x00, 0x00, 0x00, 0xe9,
+    0x00, 0x00, 0x00, 0x0e, 0x90, 0x00, 0x00, 0x00, 0xe9, 0x00, 0x00, 0x00, 0x0e, 0x90, 0x00, 0x00,
+    0x00, 0xe9, 0x00, 0x03, 0x60, 0x0e, 0x90, 0x18, 0x2f, 0xd3, 0xe9, 0x7f, 0xb0, 0x3e, 0xff, 0xff,
+    0xb0, 0x00, 0x3f, 0xff, 0xc0, 0x00, 0x00, 0x7f, 0xf2, 0x00, 0x00, 0x00, 0xc6, 0x00, 0x01, 0x33,
+    0x33, 0x33, 0x33, 0x4f, 0xff, 0xff, 0xff, 0xe0, 0x22, 0x22, 0x22, 0x21, 0x00, 0x00, 0x12, 0x00,
+    0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x1d, 0x50, 0x00, 0x00, 0x00, 0x00, 0x7c, 0x00,
+    0x00, 0x00, 0x1d, 0xfb, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xfb, 0x00, 0x00, 0x3e, 0xf5, 0x44, 0x43,
+    0x33, 0x33, 0x32, 0x23, 0xed, 0x20, 0x8f, 0xf5, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xff,
+    0x69, 0xff, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3f, 0xf7, 0x04, 0xed, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x0d, 0xd2, 0x00, 0x01, 0xdf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xc1, 0x00,
+    0x00, 0x01, 0xd4, 0x00, 0x00, 0x00, 0x00, 0x06, 0xc0, 0x00, 0x00, 0x00, 0x01, 0x30, 0x00, 0x00,
+    0x00, 0x00, 0x31, 0x00, 0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_value_35_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -6359,13 +6457,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_value_35_es_glyphs[] = {
     {.bitmap_index = 46752, .adv_w = 224, .box_w = 13, .box_h = 12, .ofs_x = 0, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 46830, .adv_w = 262, .box_w = 13, .box_h = 12, .ofs_x = 2, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 46908, .adv_w = 252, .box_w = 13, .box_h = 12, .ofs_x = 1, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 46986, .adv_w = 560, .box_w = 21, .box_h = 9, .ofs_x = 7, .ofs_y = 1}, /* U+2190 */
+    {.bitmap_index = 47081, .adv_w = 280, .box_w = 9, .box_h = 22, .ofs_x = 4, .ofs_y = -2}, /* U+2191 */
+    {.bitmap_index = 47180, .adv_w = 560, .box_w = 21, .box_h = 9, .ofs_x = 7, .ofs_y = 1}, /* U+2192 */
+    {.bitmap_index = 47275, .adv_w = 280, .box_w = 9, .box_h = 22, .ofs_x = 4, .ofs_y = -2}, /* U+2193 */
+    {.bitmap_index = 47374, .adv_w = 560, .box_w = 21, .box_h = 9, .ofs_x = 7, .ofs_y = 1}, /* U+2194 */
+    {.bitmap_index = 47469, .adv_w = 280, .box_w = 9, .box_h = 22, .ofs_x = 4, .ofs_y = -2}, /* U+2195 */
+    {.bitmap_index = 47568, .adv_w = 280, .box_w = 9, .box_h = 24, .ofs_x = 4, .ofs_y = -4}, /* U+21A8 */
+    {.bitmap_index = 47676, .adv_w = 560, .box_w = 21, .box_h = 10, .ofs_x = 7, .ofs_y = 4}, /* U+21D4 */
 };
-static const uint16_t meshcore_value_35_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_value_35_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_value_35_es_list, .glyph_id_ofs_list = NULL, .list_length = 190, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_value_35_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_value_35_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_value_35_es_list, .glyph_id_ofs_list = NULL, .list_length = 198, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_value_35_es_dsc = {.glyph_bitmap = meshcore_value_35_es_bitmap, .glyph_dsc = meshcore_value_35_es_glyphs, .cmaps = &meshcore_value_35_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_value_35_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 40, .base_line = 8, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_value_35_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_display_32: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/oxanium/Oxanium-SemiBold.ttf at 32 px. */
+/* meshcore_display_32: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/oxanium/Oxanium-SemiBold.ttf at 32 px. */
 static const uint8_t meshcore_display_32_es_bitmap[] = {
     0xbf, 0xff, 0x7b, 0xff, 0xf7, 0xbf, 0xff, 0x7b, 0xff, 0xf7, 0x23, 0x33, 0x10, 0x00, 0x00, 0x00,
     0x00, 0x0a, 0xff, 0xf4, 0xaf, 0xff, 0x4a, 0xff, 0xf4, 0xaf, 0xff, 0x4a, 0xff, 0xf4, 0xaf, 0xff,
@@ -8651,7 +8757,49 @@ static const uint8_t meshcore_display_32_es_bitmap[] = {
     0xa2, 0x00, 0x08, 0xff, 0xfc, 0xcf, 0xff, 0x50, 0x1f, 0xff, 0x30, 0x03, 0xff, 0xe0, 0x4f, 0xfd,
     0x00, 0x00, 0xbf, 0xf5, 0x2f, 0xff, 0x20, 0x01, 0xef, 0xf8, 0x09, 0xff, 0xfb, 0xbf, 0xff, 0xf8,
     0x00, 0x5c, 0xef, 0xd8, 0x9f, 0xf7, 0x00, 0x00, 0x00, 0x00, 0xcf, 0xf4, 0x09, 0xbd, 0x20, 0x06,
-    0xff, 0xd0, 0x06, 0xff, 0xfc, 0xdf, 0xfe, 0x30, 0x00, 0x4a, 0xef, 0xfd, 0x81, 0x00,
+    0xff, 0xd0, 0x06, 0xff, 0xfc, 0xdf, 0xfe, 0x30, 0x00, 0x4a, 0xef, 0xfd, 0x81, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8c, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x08, 0xf4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xbf, 0x90, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfa,
+    0x06, 0xff, 0xa5, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x53, 0x00, 0x2d, 0xe1, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xd9, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x16, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x50, 0x00, 0x00, 0x6f, 0xe1, 0x00,
+    0x04, 0xff, 0xfc, 0x00, 0x3f, 0xdf, 0xdf, 0xb0, 0xe9, 0x0e, 0x73, 0xc8, 0x10, 0x0e, 0x70, 0x01,
+    0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00,
+    0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00,
+    0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00,
+    0x00, 0x0d, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x5e, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0c,
+    0xd2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xfe, 0x50, 0x3f, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xf8, 0x15, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x56, 0xff, 0xb1,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0xf7, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x2f, 0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x34, 0x00, 0x00, 0x00, 0x0e,
+    0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e,
+    0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e,
+    0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e,
+    0x70, 0x00, 0x20, 0x0e, 0x70, 0x02, 0xe9, 0x1e, 0x74, 0xd7, 0x3e, 0xef, 0xdf, 0xa0, 0x03, 0xff,
+    0xfb, 0x00, 0x00, 0x6f, 0xe1, 0x00, 0x00, 0x0b, 0x50, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8c, 0x00, 0x00, 0x00, 0x00, 0x5e, 0x10, 0x00, 0x00, 0x08,
+    0xf4, 0x00, 0x00, 0x00, 0x00, 0x0c, 0xd2, 0x00, 0x01, 0xbf, 0x90, 0x00, 0x00, 0x00, 0x00, 0x03,
+    0xfe, 0x50, 0x2f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xf8, 0x06, 0xff, 0xa5, 0x55,
+    0x55, 0x55, 0x55, 0x56, 0xff, 0xb1, 0x00, 0x2d, 0xe1, 0x00, 0x00, 0x00, 0x00, 0x09, 0xf7, 0x00,
+    0x00, 0x01, 0xd9, 0x00, 0x00, 0x00, 0x00, 0x2f, 0x50, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00,
+    0x00, 0x34, 0x00, 0x00, 0x00, 0x0c, 0x50, 0x00, 0x00, 0x6f, 0xe1, 0x00, 0x04, 0xff, 0xfc, 0x00,
+    0x3f, 0xdf, 0xdf, 0xb0, 0xe9, 0x0e, 0x73, 0xc8, 0x10, 0x0e, 0x70, 0x01, 0x00, 0x0e, 0x70, 0x00,
+    0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00,
+    0x00, 0x0e, 0x70, 0x00, 0x00, 0x0e, 0x70, 0x00, 0x20, 0x0e, 0x70, 0x02, 0xe9, 0x1e, 0x74, 0xd7,
+    0x3e, 0xef, 0xdf, 0xa0, 0x03, 0xff, 0xfb, 0x00, 0x00, 0x6f, 0xe1, 0x00, 0x00, 0x0b, 0x50, 0x00,
+    0x00, 0x0a, 0x50, 0x00, 0x00, 0x5f, 0xe1, 0x00, 0x02, 0xff, 0xfb, 0x00, 0x2e, 0xef, 0xef, 0xa0,
+    0xda, 0x1d, 0x84, 0xd8, 0x20, 0x0d, 0x80, 0x02, 0x00, 0x0d, 0x80, 0x00, 0x00, 0x0d, 0x80, 0x00,
+    0x00, 0x0d, 0x80, 0x00, 0x00, 0x0d, 0x80, 0x00, 0x00, 0x0d, 0x80, 0x00, 0x00, 0x0d, 0x80, 0x00,
+    0x00, 0x0d, 0x80, 0x00, 0x10, 0x0d, 0x80, 0x01, 0xd8, 0x0d, 0x82, 0xb8, 0x3f, 0xde, 0xdf, 0xc1,
+    0x03, 0xff, 0xfd, 0x00, 0x00, 0x6f, 0xf2, 0x00, 0x00, 0x0c, 0x60, 0x00, 0x44, 0x44, 0x44, 0x42,
+    0xef, 0xff, 0xff, 0xf8, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x99, 0x00, 0x00, 0x00, 0x00, 0x3d, 0x10, 0x00, 0x00, 0x09, 0xfc, 0xbb, 0xbb, 0xbb, 0xbb, 0xbe,
+    0xe2, 0x00, 0x01, 0xbf, 0x62, 0x22, 0x22, 0x11, 0x11, 0x11, 0xbf, 0x50, 0x2f, 0xf8, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x0e, 0xf9, 0x06, 0xed, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6f, 0xa1,
+    0x00, 0x2d, 0xca, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xf6, 0x00, 0x00, 0x01, 0xc8, 0x33, 0x33, 0x33,
+    0x33, 0x4e, 0x50, 0x00, 0x00, 0x00, 0x15, 0x00, 0x00, 0x00, 0x00, 0x34, 0x00, 0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_display_32_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -8846,13 +8994,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_display_32_es_glyphs[] = {
     {.bitmap_index = 36360, .adv_w = 205, .box_w = 12, .box_h = 11, .ofs_x = 0, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 36426, .adv_w = 240, .box_w = 12, .box_h = 11, .ofs_x = 2, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 36492, .adv_w = 230, .box_w = 12, .box_h = 11, .ofs_x = 1, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 36558, .adv_w = 512, .box_w = 20, .box_h = 9, .ofs_x = 6, .ofs_y = 1}, /* U+2190 */
+    {.bitmap_index = 36648, .adv_w = 256, .box_w = 8, .box_h = 19, .ofs_x = 4, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 36724, .adv_w = 512, .box_w = 20, .box_h = 9, .ofs_x = 6, .ofs_y = 1}, /* U+2192 */
+    {.bitmap_index = 36814, .adv_w = 256, .box_w = 8, .box_h = 19, .ofs_x = 4, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 36890, .adv_w = 512, .box_w = 20, .box_h = 9, .ofs_x = 6, .ofs_y = 1}, /* U+2194 */
+    {.bitmap_index = 36980, .adv_w = 256, .box_w = 8, .box_h = 19, .ofs_x = 4, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 37056, .adv_w = 256, .box_w = 8, .box_h = 21, .ofs_x = 4, .ofs_y = -3}, /* U+21A8 */
+    {.bitmap_index = 37140, .adv_w = 512, .box_w = 20, .box_h = 9, .ofs_x = 6, .ofs_y = 4}, /* U+21D4 */
 };
-static const uint16_t meshcore_display_32_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_display_32_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_display_32_es_list, .glyph_id_ofs_list = NULL, .list_length = 191, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_display_32_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_display_32_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_display_32_es_list, .glyph_id_ofs_list = NULL, .list_length = 199, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_display_32_es_dsc = {.glyph_bitmap = meshcore_display_32_es_bitmap, .glyph_dsc = meshcore_display_32_es_glyphs, .cmaps = &meshcore_display_32_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_display_32_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 37, .base_line = 7, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_display_32_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_display_24: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/oxanium/Oxanium-SemiBold.ttf at 24 px. */
+/* meshcore_display_24: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/oxanium/Oxanium-SemiBold.ttf at 24 px. */
 static const uint8_t meshcore_display_24_es_bitmap[] = {
     0x4f, 0xfd, 0x4f, 0xfd, 0x4f, 0xfd, 0x13, 0x32, 0x00, 0x00, 0x2b, 0xb8, 0x3f, 0xfb, 0x3f, 0xfb,
     0x3f, 0xfb, 0x3f, 0xfb, 0x3f, 0xfb, 0x3f, 0xfb, 0x3f, 0xfb, 0x3f, 0xfb, 0x3f, 0xfb, 0x3f, 0xfb,
@@ -10205,7 +10361,33 @@ static const uint8_t meshcore_display_24_es_bitmap[] = {
     0xaf, 0xc4, 0xff, 0x83, 0x5e, 0xf8, 0x04, 0xbe, 0xfe, 0xc6, 0x00, 0x03, 0xbe, 0xfd, 0x80, 0x04,
     0xff, 0x96, 0xdf, 0xa0, 0xaf, 0xb0, 0x02, 0xff, 0x2a, 0xfa, 0x00, 0x0f, 0xf5, 0x6f, 0xf4, 0x19,
     0xff, 0x60, 0x9f, 0xff, 0xce, 0xf5, 0x00, 0x13, 0x21, 0xff, 0x13, 0xff, 0x87, 0xdf, 0x90, 0x05,
-    0xcf, 0xfd, 0x60, 0x00,
+    0xcf, 0xfd, 0x60, 0x00, 0x00, 0x01, 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1e, 0x50, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x05, 0xed, 0x44, 0x44, 0x44, 0x44, 0x44, 0x40, 0x0c, 0xfe, 0xbb, 0xbb,
+    0xbb, 0xbb, 0xbb, 0xb1, 0x00, 0x8f, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0xa0, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00,
+    0x00, 0xe7, 0x00, 0x00, 0xaf, 0xf3, 0x00, 0xad, 0xdb, 0xf3, 0x07, 0x0b, 0x42, 0x50, 0x00, 0xb4,
+    0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00,
+    0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0a, 0x40,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xe2,
+    0x00, 0x04, 0x44, 0x44, 0x44, 0x44, 0x44, 0xde, 0x50, 0x1b, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xef,
+    0xd0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xe8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x80,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x10, 0x00, 0x00, 0xb4, 0x00,
+    0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b,
+    0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00,
+    0xc3, 0xb4, 0x78, 0x05, 0xfe, 0xec, 0x10, 0x06, 0xfe, 0x10, 0x00, 0x0a, 0x40, 0x00, 0x00, 0x01,
+    0x70, 0x00, 0x00, 0x06, 0x20, 0x00, 0x00, 0x1e, 0x50, 0x00, 0x00, 0x04, 0xe2, 0x00, 0x05, 0xed,
+    0x44, 0x44, 0x44, 0x44, 0xde, 0x50, 0x0c, 0xfe, 0xbb, 0xbb, 0xbb, 0xbb, 0xef, 0xd0, 0x00, 0x8f,
+    0x10, 0x00, 0x00, 0x01, 0xe8, 0x00, 0x00, 0x07, 0xa0, 0x00, 0x00, 0x09, 0x80, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0xe7, 0x00, 0x00, 0xaf, 0xf3,
+    0x00, 0xad, 0xdb, 0xf3, 0x07, 0x0b, 0x42, 0x50, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00,
+    0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0xc3, 0xb4, 0x78,
+    0x05, 0xfe, 0xec, 0x10, 0x06, 0xfe, 0x10, 0x00, 0x0a, 0x40, 0x00, 0x00, 0x53, 0x00, 0x01, 0xfd,
+    0x00, 0x1d, 0xff, 0xa0, 0xc9, 0xa8, 0xb9, 0x10, 0x96, 0x01, 0x00, 0x96, 0x00, 0x00, 0x96, 0x00,
+    0x00, 0x96, 0x00, 0x00, 0x96, 0x00, 0x00, 0x96, 0x00, 0x30, 0x96, 0x02, 0xba, 0xa8, 0xc8, 0x0c,
+    0xff, 0x90, 0x01, 0xec, 0x00, 0x00, 0x42, 0x00, 0xdf, 0xff, 0xfa, 0x00, 0x05, 0x80, 0x00, 0x00,
+    0x07, 0x50, 0x00, 0x00, 0x6e, 0xba, 0xaa, 0xaa, 0x99, 0xd6, 0x00, 0x0b, 0xf3, 0x00, 0x00, 0x00,
+    0x00, 0x2e, 0xb0, 0x08, 0xf3, 0x00, 0x00, 0x00, 0x00, 0x3f, 0x80, 0x00, 0x3e, 0xaa, 0xaa, 0xaa,
+    0xaa, 0xd3, 0x00, 0x00, 0x03, 0x60, 0x00, 0x00, 0x06, 0x30, 0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_display_24_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -10400,13 +10582,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_display_24_es_glyphs[] = {
     {.bitmap_index = 21497, .adv_w = 154, .box_w = 9, .box_h = 9, .ofs_x = 0, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 21538, .adv_w = 180, .box_w = 9, .box_h = 9, .ofs_x = 1, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 21579, .adv_w = 173, .box_w = 9, .box_h = 9, .ofs_x = 1, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 21620, .adv_w = 384, .box_w = 16, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2190 */
+    {.bitmap_index = 21676, .adv_w = 192, .box_w = 7, .box_h = 15, .ofs_x = 2, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 21729, .adv_w = 384, .box_w = 16, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2192 */
+    {.bitmap_index = 21785, .adv_w = 192, .box_w = 7, .box_h = 15, .ofs_x = 2, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 21838, .adv_w = 384, .box_w = 16, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2194 */
+    {.bitmap_index = 21894, .adv_w = 192, .box_w = 7, .box_h = 15, .ofs_x = 2, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 21947, .adv_w = 192, .box_w = 6, .box_h = 16, .ofs_x = 3, .ofs_y = -2}, /* U+21A8 */
+    {.bitmap_index = 21995, .adv_w = 384, .box_w = 16, .box_h = 6, .ofs_x = 4, .ofs_y = 3}, /* U+21D4 */
 };
-static const uint16_t meshcore_display_24_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_display_24_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_display_24_es_list, .glyph_id_ofs_list = NULL, .list_length = 191, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_display_24_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_display_24_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_display_24_es_list, .glyph_id_ofs_list = NULL, .list_length = 199, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_display_24_es_dsc = {.glyph_bitmap = meshcore_display_24_es_bitmap, .glyph_dsc = meshcore_display_24_es_glyphs, .cmaps = &meshcore_display_24_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_display_24_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 29, .base_line = 5, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_display_24_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_text_24: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/rajdhani/Rajdhani-Regular.ttf at 24 px. */
+/* meshcore_text_24: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/rajdhani/Rajdhani-Regular.ttf at 24 px. */
 static const uint8_t meshcore_text_24_es_bitmap[] = {
     0xc7, 0xc7, 0xc7, 0x42, 0x10, 0x94, 0xa5, 0xb6, 0xc6, 0xc7, 0xd8, 0xd8, 0xd8, 0xd8, 0xd8, 0x00,
     0x00, 0x25, 0x00, 0x00, 0x00, 0x05, 0xc0, 0x00, 0x00, 0x00, 0x5c, 0x00, 0x00, 0x2b, 0xef, 0xff,
@@ -11385,7 +11575,33 @@ static const uint8_t meshcore_text_24_es_bitmap[] = {
     0x83, 0x5e, 0xf8, 0x04, 0xbe, 0xfe, 0xc6, 0x00, 0x03, 0xbe, 0xfd, 0x80, 0x04, 0xff, 0x96, 0xdf,
     0xa0, 0xaf, 0xb0, 0x02, 0xff, 0x2a, 0xfa, 0x00, 0x0f, 0xf5, 0x6f, 0xf4, 0x19, 0xff, 0x60, 0x9f,
     0xff, 0xce, 0xf5, 0x00, 0x13, 0x21, 0xff, 0x13, 0xff, 0x87, 0xdf, 0x90, 0x05, 0xcf, 0xfd, 0x60,
-    0x00,
+    0x00, 0x00, 0x01, 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1e, 0x50, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x05, 0xed, 0x44, 0x44, 0x44, 0x44, 0x44, 0x40, 0x0c, 0xfe, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb,
+    0xb1, 0x00, 0x8f, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0xa0, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0xe7, 0x00,
+    0x00, 0xaf, 0xf3, 0x00, 0xad, 0xdb, 0xf3, 0x07, 0x0b, 0x42, 0x50, 0x00, 0xb4, 0x00, 0x00, 0x0b,
+    0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00,
+    0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0a, 0x40, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x06, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xe2, 0x00, 0x04, 0x44,
+    0x44, 0x44, 0x44, 0x44, 0xde, 0x50, 0x1b, 0xbb, 0xbb, 0xbb, 0xbb, 0xbb, 0xef, 0xd0, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x01, 0xe8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x80, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x10, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40,
+    0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00,
+    0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0xc3, 0xb4, 0x78,
+    0x05, 0xfe, 0xec, 0x10, 0x06, 0xfe, 0x10, 0x00, 0x0a, 0x40, 0x00, 0x00, 0x01, 0x70, 0x00, 0x00,
+    0x06, 0x20, 0x00, 0x00, 0x1e, 0x50, 0x00, 0x00, 0x04, 0xe2, 0x00, 0x05, 0xed, 0x44, 0x44, 0x44,
+    0x44, 0xde, 0x50, 0x0c, 0xfe, 0xbb, 0xbb, 0xbb, 0xbb, 0xef, 0xd0, 0x00, 0x8f, 0x10, 0x00, 0x00,
+    0x01, 0xe8, 0x00, 0x00, 0x07, 0xa0, 0x00, 0x00, 0x09, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0xe7, 0x00, 0x00, 0xaf, 0xf3, 0x00, 0xad, 0xdb,
+    0xf3, 0x07, 0x0b, 0x42, 0x50, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00,
+    0x0b, 0x40, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x0b, 0x40, 0x00, 0xc3, 0xb4, 0x78, 0x05, 0xfe, 0xec,
+    0x10, 0x06, 0xfe, 0x10, 0x00, 0x0a, 0x40, 0x00, 0x00, 0x53, 0x00, 0x01, 0xfd, 0x00, 0x1d, 0xff,
+    0xa0, 0xc9, 0xa8, 0xb9, 0x10, 0x96, 0x01, 0x00, 0x96, 0x00, 0x00, 0x96, 0x00, 0x00, 0x96, 0x00,
+    0x00, 0x96, 0x00, 0x00, 0x96, 0x00, 0x30, 0x96, 0x02, 0xba, 0xa8, 0xc8, 0x0c, 0xff, 0x90, 0x01,
+    0xec, 0x00, 0x00, 0x42, 0x00, 0xdf, 0xff, 0xfa, 0x00, 0x05, 0x80, 0x00, 0x00, 0x07, 0x50, 0x00,
+    0x00, 0x6e, 0xba, 0xaa, 0xaa, 0x99, 0xd6, 0x00, 0x0b, 0xf3, 0x00, 0x00, 0x00, 0x00, 0x2e, 0xb0,
+    0x08, 0xf3, 0x00, 0x00, 0x00, 0x00, 0x3f, 0x80, 0x00, 0x3e, 0xaa, 0xaa, 0xaa, 0xaa, 0xd3, 0x00,
+    0x00, 0x03, 0x60, 0x00, 0x00, 0x06, 0x30, 0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_text_24_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -11580,13 +11796,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_text_24_es_glyphs[] = {
     {.bitmap_index = 15510, .adv_w = 154, .box_w = 9, .box_h = 9, .ofs_x = 0, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 15551, .adv_w = 180, .box_w = 9, .box_h = 9, .ofs_x = 1, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 15592, .adv_w = 173, .box_w = 9, .box_h = 9, .ofs_x = 1, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 15633, .adv_w = 384, .box_w = 16, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2190 */
+    {.bitmap_index = 15689, .adv_w = 192, .box_w = 7, .box_h = 15, .ofs_x = 2, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 15742, .adv_w = 384, .box_w = 16, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2192 */
+    {.bitmap_index = 15798, .adv_w = 192, .box_w = 7, .box_h = 15, .ofs_x = 2, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 15851, .adv_w = 384, .box_w = 16, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2194 */
+    {.bitmap_index = 15907, .adv_w = 192, .box_w = 7, .box_h = 15, .ofs_x = 2, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 15960, .adv_w = 192, .box_w = 6, .box_h = 16, .ofs_x = 3, .ofs_y = -2}, /* U+21A8 */
+    {.bitmap_index = 16008, .adv_w = 384, .box_w = 16, .box_h = 6, .ofs_x = 4, .ofs_y = 3}, /* U+21D4 */
 };
-static const uint16_t meshcore_text_24_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_text_24_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_text_24_es_list, .glyph_id_ofs_list = NULL, .list_length = 191, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_text_24_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_text_24_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_text_24_es_list, .glyph_id_ofs_list = NULL, .list_length = 199, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_text_24_es_dsc = {.glyph_bitmap = meshcore_text_24_es_bitmap, .glyph_dsc = meshcore_text_24_es_glyphs, .cmaps = &meshcore_text_24_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_text_24_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 24, .base_line = 4, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_text_24_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_menu_22: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/rajdhani/Rajdhani-Medium.ttf at 22 px. */
+/* meshcore_menu_22: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/rajdhani/Rajdhani-Medium.ttf at 22 px. */
 static const uint8_t meshcore_menu_22_es_bitmap[] = {
     0x2f, 0x63, 0xf7, 0x3f, 0x70, 0x31, 0x03, 0x00, 0xf3, 0x1f, 0x42, 0xf5, 0x3f, 0x63, 0xf7, 0x4f,
     0x74, 0xf7, 0x4f, 0x84, 0xf7, 0x00, 0x00, 0xf5, 0x00, 0x00, 0x00, 0xf5, 0x00, 0x06, 0xdf, 0xff,
@@ -12422,7 +12646,31 @@ static const uint8_t meshcore_menu_22_es_bitmap[] = {
     0xe2, 0x1b, 0xf9, 0x3f, 0xe1, 0x0a, 0xf8, 0x05, 0xef, 0xff, 0x90, 0x3f, 0xd4, 0x3a, 0xf8, 0x9f,
     0x90, 0x03, 0xfe, 0x5f, 0xd3, 0x19, 0xfb, 0x06, 0xce, 0xfd, 0x90, 0x07, 0xdf, 0xeb, 0x20, 0x8f,
     0xc4, 0x6f, 0xe1, 0xcf, 0x50, 0x0a, 0xf7, 0x9f, 0xa0, 0x2d, 0xf9, 0x1c, 0xff, 0xec, 0xf9, 0x00,
-    0x11, 0x0a, 0xf6, 0x5f, 0xc4, 0x7f, 0xe1, 0x08, 0xdf, 0xea, 0x20,
+    0x11, 0x0a, 0xf6, 0x5f, 0xc4, 0x7f, 0xe1, 0x08, 0xdf, 0xea, 0x20, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x79, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0xe1, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x9f, 0xfe, 0xee, 0xee, 0xee, 0xee, 0xe4, 0x07, 0xe1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6a,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+    0x02, 0xe2, 0x00, 0x00, 0xcf, 0xc0, 0x00, 0xc9, 0xf9, 0xc0, 0x03, 0x0f, 0x03, 0x00, 0x00, 0xf0,
+    0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00,
+    0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xd0, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xd2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x7e, 0x40, 0xae, 0xee, 0xee, 0xee, 0xee, 0xef, 0xf2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7d, 0x30,
+    0x00, 0x00, 0x00, 0x00, 0x01, 0xc1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
+    0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00,
+    0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xf0,
+    0x00, 0x07, 0x0f, 0x07, 0x00, 0x8d, 0xfd, 0x80, 0x00, 0xaf, 0xa0, 0x00, 0x00, 0xb0, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x79, 0x00, 0x00, 0x01, 0xd2, 0x00, 0x08, 0xe1, 0x00,
+    0x00, 0x00, 0x7e, 0x40, 0x9f, 0xfe, 0xee, 0xee, 0xee, 0xef, 0xf2, 0x07, 0xe1, 0x00, 0x00, 0x00,
+    0x7d, 0x30, 0x00, 0x6a, 0x00, 0x00, 0x01, 0xc1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x02, 0xe2, 0x00, 0x00, 0xcf, 0xc0, 0x00, 0xc9, 0xf9, 0xc0, 0x03, 0x0f,
+    0x03, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00,
+    0x00, 0xf0, 0x00, 0x07, 0x0f, 0x07, 0x00, 0x8d, 0xfd, 0x80, 0x00, 0xaf, 0xa0, 0x00, 0x00, 0xb0,
+    0x00, 0x00, 0x03, 0x00, 0x00, 0x04, 0xf4, 0x00, 0x02, 0xef, 0xe2, 0x00, 0xd6, 0xf6, 0xd0, 0x00,
+    0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x0f, 0x00,
+    0x00, 0x00, 0xf0, 0x00, 0x0b, 0x2f, 0x2b, 0x00, 0x5f, 0xff, 0x50, 0x00, 0x7f, 0x70, 0x00, 0x00,
+    0x80, 0x00, 0x1d, 0xdd, 0xdd, 0x10, 0x00, 0x58, 0x00, 0x00, 0x01, 0xb1, 0x00, 0x07, 0xe9, 0x99,
+    0x99, 0x88, 0x9d, 0x30, 0x8f, 0x40, 0x00, 0x00, 0x00, 0x09, 0xf2, 0x05, 0xd9, 0x99, 0x99, 0x99,
+    0x9c, 0x20, 0x00, 0x37, 0x00, 0x00, 0x01, 0x90, 0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_menu_22_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -12617,13 +12865,21 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_menu_22_es_glyphs[] = {
     {.bitmap_index = 13259, .adv_w = 141, .box_w = 8, .box_h = 8, .ofs_x = 0, .ofs_y = -1}, /* U+2087 */
     {.bitmap_index = 13291, .adv_w = 165, .box_w = 8, .box_h = 8, .ofs_x = 1, .ofs_y = -1}, /* U+2088 */
     {.bitmap_index = 13323, .adv_w = 158, .box_w = 8, .box_h = 8, .ofs_x = 1, .ofs_y = -1}, /* U+2089 */
+    {.bitmap_index = 13355, .adv_w = 352, .box_w = 14, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2190 */
+    {.bitmap_index = 13404, .adv_w = 176, .box_w = 7, .box_h = 14, .ofs_x = 2, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 13453, .adv_w = 352, .box_w = 14, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2192 */
+    {.bitmap_index = 13502, .adv_w = 176, .box_w = 7, .box_h = 14, .ofs_x = 2, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 13551, .adv_w = 352, .box_w = 14, .box_h = 7, .ofs_x = 4, .ofs_y = 0}, /* U+2194 */
+    {.bitmap_index = 13600, .adv_w = 176, .box_w = 7, .box_h = 14, .ofs_x = 2, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 13649, .adv_w = 176, .box_w = 7, .box_h = 15, .ofs_x = 2, .ofs_y = -2}, /* U+21A8 */
+    {.bitmap_index = 13702, .adv_w = 352, .box_w = 14, .box_h = 5, .ofs_x = 4, .ofs_y = 3}, /* U+21D4 */
 };
-static const uint16_t meshcore_menu_22_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_menu_22_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_menu_22_es_list, .glyph_id_ofs_list = NULL, .list_length = 191, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_menu_22_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_menu_22_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_menu_22_es_list, .glyph_id_ofs_list = NULL, .list_length = 199, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_menu_22_es_dsc = {.glyph_bitmap = meshcore_menu_22_es_bitmap, .glyph_dsc = meshcore_menu_22_es_glyphs, .cmaps = &meshcore_menu_22_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_menu_22_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 22, .base_line = 4, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_menu_22_es_dsc, .fallback = NULL, .user_data = NULL};
 
-/* meshcore_menu_14: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 from assets/fonts/rajdhani/Rajdhani-Medium.ttf at 14 px. */
+/* meshcore_menu_14: U+00A1 U+00A2 U+00A3 U+00A4 U+00A5 U+00A6 U+00A8 U+00A9 U+00AA U+00AC U+00AE U+00AF U+00B2 U+00B3 U+00B4 U+00B5 U+00B6 U+00B8 U+00B9 U+00BA U+00BC U+00BD U+00BE U+00BF U+00C3 U+00C5 U+00CC U+00D0 U+00D1 U+00D2 U+00D5 U+00D7 U+00D8 U+00DD U+00DE U+00DF U+00E3 U+00E5 U+00EC U+00F0 U+00F1 U+00F2 U+00F5 U+00F7 U+00F8 U+00FD U+00FE U+0100 U+0101 U+0102 U+0103 U+0104 U+0105 U+0106 U+0107 U+0108 U+0109 U+010A U+010B U+010C U+010D U+010E U+010F U+0110 U+0111 U+0112 U+0113 U+0114 U+0115 U+0116 U+0117 U+0118 U+0119 U+011A U+011B U+011C U+011D U+011E U+011F U+0120 U+0121 U+0122 U+0123 U+0124 U+0125 U+0126 U+0127 U+0128 U+0129 U+012A U+012B U+012C U+012D U+012E U+012F U+0130 U+0131 U+0132 U+0133 U+0134 U+0135 U+0136 U+0137 U+0139 U+013A U+013B U+013C U+013D U+013E U+013F U+0140 U+0141 U+0142 U+0143 U+0144 U+0145 U+0146 U+0147 U+0148 U+014A U+014B U+014C U+014D U+014E U+014F U+0150 U+0151 U+0154 U+0155 U+0156 U+0157 U+0158 U+0159 U+015A U+015B U+015C U+015D U+015E U+015F U+0160 U+0161 U+0162 U+0163 U+0164 U+0165 U+0166 U+0167 U+0168 U+0169 U+016A U+016B U+016C U+016D U+016E U+016F U+0170 U+0171 U+0172 U+0173 U+0174 U+0175 U+0176 U+0177 U+0179 U+017A U+017B U+017C U+017D U+017E U+0218 U+0219 U+021A U+021B U+2070 U+2074 U+2075 U+2076 U+2077 U+2078 U+2079 U+207F U+2080 U+2081 U+2082 U+2083 U+2084 U+2085 U+2086 U+2087 U+2088 U+2089 U+2190 U+2191 U+2192 U+2193 U+2194 U+2195 U+21A8 U+21D4 from assets/fonts/rajdhani/Rajdhani-Medium.ttf at 14 px. */
 static const uint8_t meshcore_menu_14_es_bitmap[] = {
     0xd2, 0xd3, 0x00, 0xa0, 0xd1, 0xd2, 0xe3, 0xe3, 0xe3, 0x00, 0x06, 0x00, 0x00, 0x0d, 0x00, 0x07,
     0xee, 0xe4, 0x1e, 0x10, 0x00, 0x2d, 0x00, 0x00, 0x2d, 0x00, 0x00, 0x2d, 0x00, 0x00, 0x1e, 0x10,
@@ -12995,7 +13251,18 @@ static const uint8_t meshcore_menu_14_es_bitmap[] = {
     0xb2, 0x0f, 0xcd, 0xb2, 0x06, 0x10, 0xd9, 0x09, 0xdc, 0xc2, 0x06, 0xdc, 0xb1, 0x1f, 0xbb, 0xa1,
     0x1f, 0x50, 0xe8, 0x07, 0xdc, 0xc2, 0x7c, 0xcd, 0xf0, 0x02, 0xd4, 0x01, 0xe5, 0x00, 0x8e, 0x00,
     0x0a, 0xca, 0xd4, 0x07, 0xec, 0xe2, 0x0f, 0x50, 0xca, 0x09, 0xca, 0xd4, 0x1c, 0xcb, 0xb0, 0x0a,
-    0xc9, 0xe6, 0x05, 0x11, 0xf6, 0x09, 0xdd, 0xa0,
+    0xc9, 0xe6, 0x05, 0x11, 0xf6, 0x09, 0xdd, 0xa0, 0x00, 0xa0, 0x00, 0x00, 0x00, 0x0d, 0xc9, 0x99,
+    0x99, 0x91, 0x03, 0xa0, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0xb0, 0x00, 0xad,
+    0xa0, 0x01, 0x91, 0x00, 0x09, 0x00, 0x00, 0x90, 0x00, 0x09, 0x00, 0x00, 0x90, 0x00, 0x09, 0x00,
+    0x00, 0x30, 0x00, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x19, 0x99, 0x99, 0x9c, 0xd0, 0x00, 0x00, 0x00,
+    0x0a, 0x30, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x90, 0x00, 0x09, 0x00, 0x00, 0x90, 0x00, 0x09,
+    0x00, 0x00, 0x90, 0x00, 0x09, 0x00, 0x19, 0xb9, 0x10, 0x3f, 0x30, 0x00, 0x20, 0x00, 0x00, 0xa0,
+    0x00, 0x0a, 0x00, 0x0d, 0xc9, 0x99, 0x9c, 0xd0, 0x03, 0xa0, 0x00, 0x0a, 0x30, 0x00, 0x20, 0x00,
+    0x02, 0x00, 0x00, 0xb0, 0x00, 0xad, 0xa0, 0x01, 0x91, 0x00, 0x09, 0x00, 0x00, 0x90, 0x00, 0x09,
+    0x00, 0x19, 0xb9, 0x10, 0x3f, 0x30, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x1d, 0x10, 0x0a, 0xca,
+    0x00, 0x09, 0x00, 0x00, 0x90, 0x00, 0x09, 0x00, 0x00, 0x90, 0x00, 0xac, 0xa0, 0x02, 0xe2, 0x01,
+    0x89, 0x81, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x01, 0x00, 0x02, 0xb6, 0x65, 0x5a, 0x20, 0x0d,
+    0x20, 0x00, 0x02, 0xd0, 0x01, 0xa6, 0x66, 0x6a, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 static const lv_font_fmt_txt_glyph_dsc_t meshcore_menu_14_es_glyphs[] = {
     {.bitmap_index = 0, .adv_w = 0, .box_w = 0, .box_h = 0, .ofs_x = 0, .ofs_y = 0},
@@ -13190,8 +13457,16 @@ static const lv_font_fmt_txt_glyph_dsc_t meshcore_menu_14_es_glyphs[] = {
     {.bitmap_index = 5894, .adv_w = 90, .box_w = 5, .box_h = 4, .ofs_x = 0, .ofs_y = 0}, /* U+2087 */
     {.bitmap_index = 5904, .adv_w = 105, .box_w = 6, .box_h = 4, .ofs_x = 0, .ofs_y = 0}, /* U+2088 */
     {.bitmap_index = 5916, .adv_w = 101, .box_w = 6, .box_h = 4, .ofs_x = 0, .ofs_y = 0}, /* U+2089 */
+    {.bitmap_index = 5928, .adv_w = 224, .box_w = 10, .box_h = 4, .ofs_x = 2, .ofs_y = 0}, /* U+2190 */
+    {.bitmap_index = 5948, .adv_w = 112, .box_w = 5, .box_h = 9, .ofs_x = 1, .ofs_y = -1}, /* U+2191 */
+    {.bitmap_index = 5971, .adv_w = 224, .box_w = 10, .box_h = 4, .ofs_x = 2, .ofs_y = 0}, /* U+2192 */
+    {.bitmap_index = 5991, .adv_w = 112, .box_w = 5, .box_h = 9, .ofs_x = 1, .ofs_y = -1}, /* U+2193 */
+    {.bitmap_index = 6014, .adv_w = 224, .box_w = 10, .box_h = 4, .ofs_x = 2, .ofs_y = 0}, /* U+2194 */
+    {.bitmap_index = 6034, .adv_w = 112, .box_w = 5, .box_h = 9, .ofs_x = 1, .ofs_y = -1}, /* U+2195 */
+    {.bitmap_index = 6057, .adv_w = 112, .box_w = 5, .box_h = 11, .ofs_x = 1, .ofs_y = -2}, /* U+21A8 */
+    {.bitmap_index = 6085, .adv_w = 224, .box_w = 10, .box_h = 5, .ofs_x = 2, .ofs_y = 1}, /* U+21D4 */
 };
-static const uint16_t meshcore_menu_14_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168};
-static const lv_font_fmt_txt_cmap_t meshcore_menu_14_es_cmap = {.range_start = 161, .range_length = 8169, .glyph_id_start = 1, .unicode_list = meshcore_menu_14_es_list, .glyph_id_ofs_list = NULL, .list_length = 191, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
+static const uint16_t meshcore_menu_14_es_list[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 14, 17, 18, 19, 20, 21, 23, 24, 25, 27, 28, 29, 30, 34, 36, 43, 47, 48, 49, 52, 54, 55, 60, 61, 62, 66, 68, 75, 79, 80, 81, 84, 86, 87, 92, 93, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 169, 170, 171, 172, 173, 174, 175, 176, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 216, 217, 218, 219, 220, 221, 375, 376, 377, 378, 8143, 8147, 8148, 8149, 8150, 8151, 8152, 8158, 8159, 8160, 8161, 8162, 8163, 8164, 8165, 8166, 8167, 8168, 8431, 8432, 8433, 8434, 8435, 8436, 8455, 8499};
+static const lv_font_fmt_txt_cmap_t meshcore_menu_14_es_cmap = {.range_start = 161, .range_length = 8500, .glyph_id_start = 1, .unicode_list = meshcore_menu_14_es_list, .glyph_id_ofs_list = NULL, .list_length = 199, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY};
 static const lv_font_fmt_txt_dsc_t meshcore_menu_14_es_dsc = {.glyph_bitmap = meshcore_menu_14_es_bitmap, .glyph_dsc = meshcore_menu_14_es_glyphs, .cmaps = &meshcore_menu_14_es_cmap, .kern_dsc = NULL, .kern_scale = 0, .cmap_num = 1, .bpp = 4, .kern_classes = 0, .bitmap_format = 0};
 const lv_font_t meshcore_menu_14_es = {.get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt, .line_height = 15, .base_line = 3, .subpx = LV_FONT_SUBPX_NONE, .static_bitmap = 1, .dsc = &meshcore_menu_14_es_dsc, .fallback = NULL, .user_data = NULL};

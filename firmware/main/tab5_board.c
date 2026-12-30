@@ -26,6 +26,7 @@
 #include "freertos/task.h"
 #include "sd_pwr_ctrl_by_on_chip_ldo.h"
 #include "sdmmc_cmd.h"
+#include "app/meshcore_storage_repair.h"
 
 #include "tab5_init_ili9881c.h"
 #include "tab5_init_st7121.h"
@@ -486,6 +487,8 @@ esp_err_t tab5_board_touch(esp_lcd_touch_handle_t *touch)
     return esp_lcd_touch_new_i2c_st7123(io, &config, touch);
 }
 
+static void repair_if_lost(const char *mount_point);
+
 esp_err_t tab5_board_internal_storage(const char *mount_point)
 {
     static wl_handle_t wl = WL_INVALID_HANDLE;
@@ -498,6 +501,7 @@ esp_err_t tab5_board_internal_storage(const char *mount_point)
     };
     esp_err_t err = esp_vfs_fat_spiflash_mount_rw_wl(mount_point, "storage", &mount, &wl);
     if (err == ESP_OK) {
+        repair_if_lost(mount_point); /* 1.0.3: first mount, before any file is open */
         uint64_t total = 0, free_bytes = 0;
         (void)esp_vfs_fat_info(mount_point, &total, &free_bytes);
         ESP_LOGI(TAG, "internal storage: %llu KB, %llu KB free", (unsigned long long)(total / 1024),
@@ -512,6 +516,62 @@ esp_err_t tab5_board_internal_storage(const char *mount_point)
  * started with (0.9.12: pulled out and put back while running). */
 static sdmmc_card_t *card;
 static const char *card_point;
+
+/* 1.0.3 (issue #6, ArtGateOne's 1.0.2 log: 2964 KB used, 576 KB in files):
+ * clusters no file uses, left by the forced restarts of 0.9.52 while
+ * nodes.txt was rewritten. FatFs has no check-disk, so when more than 1 MB
+ * and a quarter of the volume is lost, the files (map tiles aside) are kept
+ * in PSRAM, copied to the microSD when there is one, the volume formatted
+ * (a quick format: the FAT and the root) and the files written back. Run
+ * once, at the first mount, before anything opens a file there. */
+#define REPAIR_LOST_MIN (1024U * 1024U)
+#define REPAIR_KEEP_MAX (2U * 1024U * 1024U)
+
+static void repair_yield(void) { vTaskDelay(1); } /* the idle tasks, the watchdog */
+
+static void repair_if_lost(const char *mount_point)
+{
+    uint64_t total = 0, free_bytes = 0;
+    if (esp_vfs_fat_info(mount_point, &total, &free_bytes) != ESP_OK || total == 0 || free_bytes > total)
+        return;
+    uint64_t used = total - free_bytes, in_files = meshcore_repair_disk_use(mount_point);
+    uint64_t lost = used > in_files ? used - in_files : 0;
+    if (lost < REPAIR_LOST_MIN || lost * 4U < total)
+        return;
+    ESP_LOGW(TAG, "internal storage: %llu KB used, %llu KB in files, %llu KB in no file: repair", (unsigned long long)(used / 1024),
+             (unsigned long long)(in_files / 1024), (unsigned long long)(lost / 1024));
+    meshcore_repair_t *repair = meshcore_repair_new(REPAIR_KEEP_MAX);
+    if (repair == NULL) {
+        ESP_LOGW(TAG, "internal storage: repair not done: no memory to keep the files");
+        return;
+    }
+    if (!meshcore_repair_collect(repair, mount_point, repair_yield)) {
+        ESP_LOGW(TAG, "internal storage: repair not done: the files do not fit in memory (%u kept, %u KB)",
+                 (unsigned)meshcore_repair_files(repair), (unsigned)(meshcore_repair_bytes(repair) / 1024));
+        meshcore_repair_free(repair);
+        return;
+    }
+    if (card_point != NULL) {
+        char copy[96];
+        snprintf(copy, sizeof(copy), "%s/core5/backup/internal-repair", card_point);
+        bool copied = meshcore_repair_write(repair, copy, repair_yield);
+        ESP_LOGI(TAG, "internal storage: files copied to the microSD first (core5/backup/internal-repair)%s",
+                 copied ? "" : ", not all");
+    }
+    esp_err_t err = esp_vfs_fat_spiflash_format_rw_wl(mount_point, "storage");
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "internal storage: format failed (%s), files left as they were", esp_err_to_name(err));
+        meshcore_repair_free(repair);
+        return;
+    }
+    bool all = meshcore_repair_write(repair, mount_point, repair_yield);
+    (void)esp_vfs_fat_info(mount_point, &total, &free_bytes);
+    ESP_LOGW(TAG, "internal storage repaired: %llu KB given back; %u file(s) put back (%u KB)%s; %u unreadable left out",
+             (unsigned long long)(lost / 1024), (unsigned)meshcore_repair_files(repair),
+             (unsigned)(meshcore_repair_bytes(repair) / 1024), all ? "" : ", not all written",
+             (unsigned)meshcore_repair_unreadable(repair));
+    meshcore_repair_free(repair);
+}
 
 static esp_err_t mount_sdcard(const char *mount_point, bool quiet)
 {

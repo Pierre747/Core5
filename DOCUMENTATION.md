@@ -1113,6 +1113,14 @@ than half full, the serial log details at start what takes it, folder by
 folder, even with a microSD card in (from 1.0.2): `internal storage: …` lines, and the
 space no file takes. Attach that log to a report.
 
+Since 1.0.3, CORE5 repairs it by itself at start when more than 1 MB is taken
+by pieces no file uses (left by power cuts during a write): it keeps the files
+in memory, copies them to the microSD card first when there is one
+(`core5/backup/internal-repair`), formats the internal memory and puts the
+files back. Map tiles kept there are not put back: they come back from the
+Internet. The log says so (`internal storage repaired: …`). Without a microSD
+card, the repair happens too.
+
 **The language did not change.** It applies after **RESTART**. If the page
 says the pack is older than the firmware, press **UPDATE**.
 
@@ -1256,7 +1264,7 @@ The simulator uses invented mesh data; the Tab5 never does.
 
 ### Tests
 
-75 tests: model and companion protocol, history, storage, maps, paths,
+76 tests: model and companion protocol, history, storage, maps, paths,
 Bluetooth, each screen at 1280 × 720 and 320 × 480. AddressSanitizer and
 UndefinedBehaviorSanitizer run in a separate build folder:
 
