@@ -1151,9 +1151,10 @@ arriver dehors ou près d'une fenêtre.
 CORE5 ne sait encore dessiner (étoile, lettre décorative, alphabet non latin).
 Depuis la 1.0.1, le journal série le dit, chaque caractère une fois :
 `text: no glyph for 2605 1D4D0` (codes Unicode en hexadécimal). Joins ce
-journal à un signalement pour qu'on l'ajoute. Un rectangle vide vient d'un nom
-aux octets abîmés par l'appareil qui l'a envoyé : depuis la 1.0.2, le journal
-le note `FFFD`.
+journal à un signalement pour qu'on l'ajoute. Le trou peut se voir comme un
+rectangle vide. Un nom aux octets abîmés par l'appareil qui l'a envoyé
+s'affiche aussi avec un rectangle : depuis la 1.0.2, le journal le note
+`FFFD`.
 
 **La mémoire interne de la Tab5 est presque pleine.** Depuis la 1.0.1, quand
 elle l'est à plus de moitié, le journal série détaille au démarrage ce qui la

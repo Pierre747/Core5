@@ -1104,9 +1104,9 @@ when the GPS is heard. Then let the first fix come outdoors or near a window.
 **A contact name shows a gap.** It is a character no CORE5 font can draw yet
 (a star, a decorative letter, a non-Latin script). Since 1.0.1, the serial
 log says so, each character once: `text: no glyph for 2605 1D4D0` (Unicode
-codes in hexadecimal). Attach that log to a report so it can be added. An
-empty box comes from a name whose bytes were damaged by the device that sent
-it: since 1.0.2, the log notes it as `FFFD`.
+codes in hexadecimal). Attach that log to a report so it can be added. The gap
+can show as an empty box. A name whose bytes were damaged by the device that
+sent it shows a box too: since 1.0.2, the log notes it as `FFFD`.
 
 **The Tab5's internal memory is almost full.** Since 1.0.1, when it is more
 than half full, the serial log details at start what takes it, folder by
