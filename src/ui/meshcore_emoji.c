@@ -285,7 +285,13 @@ static bool invisible(uint32_t code)
 
 static void note_missing(uint32_t code)
 {
-    if (code == 0 || invisible(code))
+    /* 1.0.2: LVGL reads broken UTF-8 (a byte that starts nothing, a cut
+     * sequence) as 0 and draws a box: noted as FFFD, the replacement
+     * character (ArtGateOne's photo: a box in a repeater's name, nothing in
+     * the log). */
+    if (code == 0)
+        code = 0xFFFDU;
+    if (invisible(code))
         return;
     for (size_t i = 0; i < MISSING; ++i) {
         uint32_t seen = __atomic_load_n(&missing[i], __ATOMIC_RELAXED);

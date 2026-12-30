@@ -772,7 +772,6 @@ void app_main(void)
      * Without it, the internal store keeps everything but the map tiles. */
     if (store_root != NULL)
         meshcore_storage_set_free_hook(card_free);
-    tell_internal_use(); /* 1.0.1: with a microSD too (issue #6 log: 1 MB free) */
     meshcore_map_set_internal_storage(store_internal ? FLASH_MOUNT : NULL);
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);
@@ -781,6 +780,10 @@ void app_main(void)
      * Tab5's own memory, card or not (mounted here also with a card). */
     meshcore_device_set_internal_storage(store_internal || tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK ? FLASH_MOUNT
                                                                                                               : NULL);
+    /* 1.0.1: with a microSD too (issue #6 log: 1 MB free). 1.0.2: here, once
+     * the internal store is mounted: with a card it is mounted just above,
+     * and 1.0.1 asked too early and said nothing (ArtGateOne's 1.0.1 log). */
+    tell_internal_use();
     tab5_wifi_set_store(store_root, store_internal);
     /* Language (0.9.9): before anything shows text, the Wi-Fi notes
      * included; English unless core5/lang/<code>.lang says otherwise. */

@@ -99,6 +99,15 @@ int main(void)
         lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x200D, 0);
         lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0xFE0F, 0);
         CHECK(meshcore_emoji_missing(NULL, 0) == n);
+        /* 1.0.2: superscript digits of a name in ArtGateOne's 1.0.1 log are drawn */
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2076, 0) && gm.box_w > 0);
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2078, 0) && gm.box_w > 0);
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2085, 0) && gm.box_w > 0);
+        CHECK(meshcore_emoji_missing(NULL, 0) == n);
+        /* 1.0.2: broken UTF-8 (read as 0 by LVGL) is noted as FFFD */
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0, 0);
+        n = meshcore_emoji_missing(codes_missing, 40);
+        CHECK(codes_missing[n - 1] == 0xFFFD);
     }
     for (size_t i = 0; i < meshcore_emoji_count(); ++i) {
         const lv_image_dsc_t *img = meshcore_emoji_image(first_code(meshcore_emoji_text(i)));

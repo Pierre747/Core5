@@ -37,8 +37,12 @@ LATIN1 = "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD)
 # and Maltese users; ĸ ŉ ſ (obsolete) aside, Romanian's Ș ș Ț ț added.
 EXTENDED_A = "".join(chr(c) for c in range(0x100, 0x180) if c not in (0x138, 0x149, 0x17F))
 EXTENDED_A += "ȘșȚț"  # Romanian (comma below, Latin Extended-B)
+# 1.0.2 (issue #5 log, 1.0.1: "no glyph for 2076 2078 2075" in a contact's
+# name): superscript and subscript digits and signs; covered() keeps those a
+# font or its stand-in holds (Liberation has ⁴-⁹ ⁿ ₀-₉, not ⁰).
+SUPERSCRIPTS = "".join(chr(c) for c in [0x2070] + list(range(0x2074, 0x208F)))
 _CHARSET = set((Path(__file__).resolve().parent / "charset.txt").read_text(encoding="utf-8"))
-CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A) - _CHARSET, key=ord))  # sorted by code point
+CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A + SUPERSCRIPTS) - _CHARSET, key=ord))  # sorted by code point
 
 
 def covered(path, chars):

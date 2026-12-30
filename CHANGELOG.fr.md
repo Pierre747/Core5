@@ -13,10 +13,18 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
 
 ## Prochaine version (en préparation)
 
+### Majeur
+- Chiffres en exposant et en indice dans les noms et les messages (⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁿ, ₀ à ₉) :
+  ils manquaient dans un nom du réseau de Cracovie (issue #5). Sans microSD.
+
 ### Mineur
 - Journal : un saut de ligne, un joint d'émoji ou un sélecteur de variante
   n'est plus signalé comme `text: no glyph for …` (seuls comptent les
-  caractères qui devraient se voir).
+  caractères qui devraient se voir). Un nom aux octets abîmés (UTF-8 cassé),
+  affiché avec un rectangle, est maintenant signalé comme `FFFD`.
+- Journal : le détail de la mémoire interne (`internal storage: …`) s'affiche
+  vraiment avec une microSD ; en 1.0.1, il était demandé trop tôt et ne
+  disait rien.
 
 ## 1.0.1 — 30/12/2026
 

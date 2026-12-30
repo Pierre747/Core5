@@ -13,10 +13,17 @@ detailed technical notes (in French) are in
 
 ## Next version (in preparation)
 
+### Major
+- Superscript and subscript digits in names and messages (⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁿ, ₀ to ₉):
+  they were missing in a name on the Kraków mesh (issue #5). No microSD needed.
+
 ### Minor
 - Log: a line break, an emoji joiner or a variation selector is no longer
   reported as `text: no glyph for …` (only characters meant to be seen
-  count).
+  count). A name with damaged bytes (broken UTF-8), shown with a box, is now
+  reported as `FFFD`.
+- Log: the internal memory details (`internal storage: …`) really show with a
+  microSD card in; 1.0.1 asked too early and said nothing.
 
 ## 1.0.1 — 2026-12-30
 

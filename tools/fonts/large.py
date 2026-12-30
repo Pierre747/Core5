@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from generate import HASHES  # noqa: E402  (same sources, same checksums)
-from supplement import EXTENDED_A, LATIN1, POLISH, covered, glyph, pack, source_for  # noqa: E402
+from supplement import EXTENDED_A, LATIN1, POLISH, SUPERSCRIPTS, covered, glyph, pack, source_for  # noqa: E402
 
 # name, source, size, the generated font of the family whose metrics are scaled
 LARGE = (
@@ -36,7 +36,7 @@ SPANISH = "¡¿Ññ"
 
 def characters(path=None):
     charset = (HERE / "charset.txt").read_text(encoding="utf-8").rstrip("\n")
-    chars = {chr(c) for c in range(0x20, 0x7F)} | set(charset) | set(SPANISH) | set(POLISH) | set(LATIN1) | set(EXTENDED_A)  # 0.9.53, 0.9.54
+    chars = {chr(c) for c in range(0x20, 0x7F)} | set(charset) | set(SPANISH) | set(POLISH) | set(LATIN1) | set(EXTENDED_A) | set(SUPERSCRIPTS)  # 0.9.53, 0.9.54, 1.0.2
     ordered = "".join(sorted(chars, key=ord))
     return list(covered(path, ordered)) if path is not None else list(ordered)
 
