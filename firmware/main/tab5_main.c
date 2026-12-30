@@ -21,6 +21,7 @@
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
 #include "app/meshcore_storage_usage.h"
+#include "ui/meshcore_emoji.h"
 #include "tab5_romlog.h"
 #include "tab5_ota.h"
 #include "tab5_camera.h"
@@ -58,6 +59,8 @@
 #include "lvgl/lvgl.h"
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <dirent.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -404,7 +407,35 @@ static uint64_t card_free(const char *path)
 }
 
 /* 0.9.53 (issue #6): the Tab5's memory more than half full: what takes it,
- * in the log (a 4 MB volume: a quick walk). */
+ * in the log (a 4 MB volume: a quick walk); 1.0.1: with or without a
+ * microSD, and the files at its root too. */
+/* 1.0.1: what a file or folder takes on the Tab5's FAT (4 KB blocks,
+ * one per folder), recursively, 6 levels at most. */
+static void disk_use(const char *path, int depth, uint64_t *bytes, unsigned *files)
+{
+    struct stat st;
+    if (stat(path, &st) != 0)
+        return;
+    if (!S_ISDIR(st.st_mode)) {
+        *bytes += ((uint64_t)st.st_size + 4095U) / 4096U * 4096U;
+        ++*files;
+        return;
+    }
+    *bytes += 4096U;
+    DIR *d = depth < 6 ? opendir(path) : NULL;
+    if (d == NULL)
+        return;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.')
+            continue;
+        char sub[256];
+        if ((size_t)snprintf(sub, sizeof(sub), "%.150s/%.100s", path, e->d_name) < sizeof(sub))
+            disk_use(sub, depth + 1, bytes, files);
+    }
+    closedir(d);
+}
+
 static void tell_internal_use(void)
 {
     uint64_t total = 0, free_bytes = 0;
@@ -427,6 +458,34 @@ static void tell_internal_use(void)
     }
     ESP_LOGW(TAG, "internal storage over half full: %s; %llu KB in nothing CORE5 lists", n ? line : "no files",
              (unsigned long long)((total - free_bytes - known) / 1024));
+    /* 1.0.1: what each entry of the root and of core5/ takes, files counted
+     * as the FAT holds them (4 KB at least); the rest is lost clusters. */
+    static const char *const roots[] = {FLASH_MOUNT, FLASH_MOUNT "/core5"};
+    uint64_t seen = 0;
+    for (size_t r = 0; r < sizeof(roots) / sizeof(roots[0]); ++r) {
+        DIR *d = opendir(roots[r]);
+        if (d == NULL)
+            continue;
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            if (e->d_name[0] == '.' || (r == 0 && strcmp(e->d_name, "core5") == 0))
+                continue;
+            char path[160];
+            if ((size_t)snprintf(path, sizeof(path), "%s/%.100s", roots[r], e->d_name) >= sizeof(path))
+                continue;
+            uint64_t bytes = 0;
+            unsigned files = 0;
+            disk_use(path, 0, &bytes, &files);
+            seen += bytes;
+            ESP_LOGW(TAG, "internal storage: %s %llu KB on disk (%u file(s))", path + strlen(FLASH_MOUNT) + 1,
+                     (unsigned long long)(bytes / 1024), files);
+        }
+        closedir(d);
+    }
+    uint64_t used = total - free_bytes;
+    ESP_LOGW(TAG, "internal storage: %llu KB used, %llu KB in files, %llu KB in no file (lost clusters?)",
+             (unsigned long long)(used / 1024), (unsigned long long)(seen / 1024),
+             (unsigned long long)(used > seen ? (used - seen) / 1024 : 0));
 }
 
 /* Options › Diagnostic › Memory (0.9.15): the heaps and both FAT volumes.
@@ -713,8 +772,7 @@ void app_main(void)
      * Without it, the internal store keeps everything but the map tiles. */
     if (store_root != NULL)
         meshcore_storage_set_free_hook(card_free);
-    if (store_internal)
-        tell_internal_use();
+    tell_internal_use(); /* 1.0.1: with a microSD too (issue #6 log: 1 MB free) */
     meshcore_map_set_internal_storage(store_internal ? FLASH_MOUNT : NULL);
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);
@@ -954,6 +1012,19 @@ void app_main(void)
                      (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
                      (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
                      (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+            /* 1.0.1 (issue #5: "gaps in some usernames"): characters no
+             * font could draw, told when new ones appear. */
+            static size_t missing_told;
+            uint32_t missing[32];
+            size_t missing_n = meshcore_emoji_missing(missing, 32);
+            if (missing_n > missing_told) {
+                char codes[32 * 9 + 1];
+                size_t at = 0;
+                for (size_t k = 0; k < missing_n && k < 32 && at < sizeof(codes); ++k)
+                    at += (size_t)snprintf(codes + at, sizeof(codes) - at, " %04lX", (unsigned long)missing[k]);
+                ESP_LOGW(TAG, "text: no glyph for%s%s", codes, missing_n >= 32 ? " (32 first)" : "");
+                missing_told = missing_n;
+            }
             uint32_t polls = st.int_polls - before.int_polls;
             if (polls > 0)
                 ESP_LOGI(TAG, "touch INT: low in %u %% of polls; polls with a finger: %u with INT low, %u with INT high",

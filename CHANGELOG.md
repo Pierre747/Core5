@@ -11,6 +11,20 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Minor
+- Wear of the Tab5's memory (issue #6): what CORE5 learns about nodes and the
+  list of nodes already announced are written at most every **10 minutes**
+  (instead of 30 s), and before each restart. A power cut loses at most 10
+  minutes of it, which the next adverts bring back. No microSD needed.
+- Serial log: the characters no font can draw are listed, each once
+  (`text: no glyph for …`), to complete the fonts from the names really
+  received (issue #5).
+- Serial log: the Tab5's memory more than half full is detailed at start even
+  with a microSD, folder by folder, with the room no file takes (issue #6:
+  1 MB free out of 4).
+
 ## 1.0.0 — 2026-12-29 (stable)
 
 CORE5's first complete version. It brings together everything versions

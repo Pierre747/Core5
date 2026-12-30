@@ -83,6 +83,18 @@ int main(void)
     CHECK(meshcore_emoji_flag(0x1F1F5, 0x1F1F1) != 0 && meshcore_emoji_image(meshcore_emoji_flag(0x1F1F5, 0x1F1F1)) != NULL);
     CHECK(meshcore_emoji_flag(0x1F1F5, 'L') == 0 && meshcore_emoji_image(meshcore_emoji_flag(0x1F1FD, 0x1F1FD)) == NULL);
     CHECK(meshcore_emoji_invisible(0x20E3) && meshcore_emoji_invisible(0xE0067)); /* keycap mark, tag */
+    /* 1.0.1: a character no font draws is noted once, for the log. */
+    {
+        size_t before = meshcore_emoji_missing(NULL, 0);
+        lv_font_glyph_dsc_t gm;
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x0416, 0); /* Ж: Cyrillic, not drawn */
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x0416, 0);
+        uint32_t codes_missing[40];
+        size_t n = meshcore_emoji_missing(codes_missing, 40);
+        CHECK(n == before + 1 && codes_missing[n - 1] == 0x0416);
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x1F333, 0); /* drawn: not noted */
+        CHECK(meshcore_emoji_missing(NULL, 0) == n);
+    }
     for (size_t i = 0; i < meshcore_emoji_count(); ++i) {
         const lv_image_dsc_t *img = meshcore_emoji_image(first_code(meshcore_emoji_text(i)));
         CHECK(img != NULL && img->header.w == 24 && img->header.h == 24 && img->data_size == 24U * 24U * 4U);

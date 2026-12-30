@@ -11,6 +11,21 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Mineur
+- Usure de la mémoire de la Tab5 (issue #6) : ce que CORE5 apprend des
+  nœuds et la liste des nœuds déjà annoncés sont écrits au plus toutes les
+  **10 minutes** (au lieu de 30 s), et avant chaque redémarrage. Une coupure
+  de courant en perd au plus 10 minutes, que les annonces suivantes
+  rapportent. Sans microSD.
+- Journal série : les caractères qu'aucune police ne sait dessiner sont
+  listés une fois chacun (`text: no glyph for …`), pour compléter les polices
+  d'après les vrais noms reçus (issue #5).
+- Journal série : la mémoire de la Tab5 remplie à plus de moitié est
+  détaillée au démarrage même avec une microSD, dossier par dossier, avec la
+  place qu'aucun fichier n'occupe (issue #6 : 1 Mo libre sur 4).
+
 ## 1.0.0 — 29/12/2026 (stable)
 
 La première version complète de CORE5. Elle reprend tout ce qu'ont apporté
