@@ -11,7 +11,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Next version (in preparation)
+## 1.0.2 — 2026-12-30
 
 ### Major
 - Superscript and subscript digits in names and messages (⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁿ, ₀ to ₉):
