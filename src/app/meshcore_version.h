@@ -5,8 +5,8 @@
  * "v<major>.<minor>.<patch>"). Raise it with each release. */
 #define MESHCORE_CORE5_VERSION_MAJOR 1
 #define MESHCORE_CORE5_VERSION_MINOR 0
-#define MESHCORE_CORE5_VERSION_PATCH 6
-#define MESHCORE_CORE5_VERSION "1.0.6"
+#define MESHCORE_CORE5_VERSION_PATCH 7
+#define MESHCORE_CORE5_VERSION "1.0.7"
 /* The last version whose texts changed (0.9.17): a language pack made for
  * an older one misses some of them; raised only when texts are added. */
 #define MESHCORE_CORE5_TEXTS_VERSION "1.0.7"

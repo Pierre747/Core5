@@ -521,8 +521,9 @@ Au tout premier démarrage, un **assistant** s'affiche. Chaque écran a
 
 <p align="center"><img src="docs/images/fr/setup.webp" alt="L'assistant d'accueil, écran par écran" width="760"></p>
 
-1. **Langue et horloge** : anglais, français ou espagnol (intégrés, sans
-   microSD ni Wi-Fi) et l'heure sur **24 H** ou **12 H**.
+1. **Langue et horloge** : anglais, français, espagnol, allemand ou chinois
+   (intégrés, sans microSD ni Wi-Fi ; allemand et chinois depuis la 1.0.7) et
+   l'heure sur **24 H** ou **12 H**.
 2. **Ta radio MeshCore** : AUTOMATIQUE, COMPAGNON USB, COMPAGNON BLUETOOTH
    (recherche et PIN sur place) ou UNIT C6L (GROVE), avec ce qui répond, en
    direct.
@@ -573,6 +574,11 @@ nœuds à portée (appui long : en flood, par les répéteurs).
   de carte microSD**, ni d'Internet. Un émoji composé de plusieurs autres
   (une famille, un métier) montre ses parties côte à côte, et 1️⃣ s'affiche
   comme 1.
+- **Caractères chinois (à partir de la 1.0.7)** : ceux de l'interface en
+  chinois (environ 700, en 13 et 20 px, et les titres en grand), dans le
+  firmware, sans microSD. Un nom ou un message reçu en chinois montre ces
+  caractères-là ; un caractère plus rare reste une case vide pour l'instant
+  (une police complète, sur la carte, est prévue).
 
 L'**accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW), le
 **nuage de points** des nœuds entendus le plus récemment, à leur vrai cap
@@ -865,8 +871,15 @@ de codage.
 
 ![Options › Écran et verrouillage](docs/images/fr/options-screen.webp)
 
-- **Thème** : VIOLET ou VISION NOCTURNE (tout en rouge, pour garder ta vision
-  de nuit).
+- **Thème (à partir de la 1.0.7)** : les couleurs des écrans, **VIOLET** (celles
+  d'origine), **AMBRE** (ambre sur noir chaud, façon terminal radio),
+  **GLACIER** (bleu glacier et menthe sur bleu nuit) ou **JOUR** (clair, texte
+  sombre, pour lire en plein soleil). Les écrans prennent leurs couleurs en
+  se construisant : un nouveau thème s'applique après **REDÉMARRER**. Sans
+  microSD.
+- **Vision nocturne** : NORMAL ou VISION NOCTURNE, un filtre rouge sur tout
+  l'écran pour garder ta vision de nuit, par-dessus n'importe quel thème ; il
+  s'applique tout de suite.
 - **Taille du texte** : NORMAL ou GRAND, dessinés nets à leur taille ;
   s'applique après **REDÉMARRER**.
 - **Animations** (activées par défaut) : l'écran s'allume en fondu au
@@ -1517,8 +1530,11 @@ nouvelle n'atteint pas les écrans).
 
 Chaque texte du code est en anglais américain, par `_("…")` (ou `N_("…")`
 dans une table). Un pack, `lang/<code>.lang`, a un en-tête (`@code`,
-`@name`, `@decimal`, `@date`, `@version`) et des paires `msgid` / `msgstr` ;
-les conversions printf doivent rester les mêmes, dans le même ordre.
+`@name`, `@decimal`, `@date`, `@version`, et `@plural none` pour une langue
+sans « s » du pluriel, le chinois) et des paires `msgid` / `msgstr` ;
+les conversions printf doivent rester les mêmes, dans le même ordre. Les
+packs français, espagnol, allemand et chinois sont aussi dans le firmware
+(`tools/i18n/embed.py`).
 `python3 tools/i18n/check.py` liste ce qui manque à chaque pack. Quand une
 version ajoute des textes, relève `MESHCORE_CORE5_TEXTS_VERSION` dans
 `src/app/meshcore_version.h`.
@@ -1526,7 +1542,10 @@ version ajoute des textes, relève `MESHCORE_CORE5_TEXTS_VERSION` dans
 Les polices se choisissent dans `src/ui/meshcore_typography.c` seulement ;
 `src/ui/fonts/` est généré par les outils de `tools/fonts/` (`generate.py`,
 `supplement.py` pour les lettres accentuées, `large.py` pour le grand
-texte), jamais modifié à la main ; les émojis viennent de
+texte, `cjk.py` pour les caractères chinois de `lang/zh.lang`), jamais modifié
+à la main. Les couleurs passent toutes par `src/ui/meshcore_theme.c` : chaque
+fichier de `src/ui` qui écrit `lv_color_hex()` inclut `meshcore_theme.h`
+(le test `meshcore_theme_everywhere` le vérifie) ; les émojis viennent de
 `tools/emoji/generate.py` ([sources et licences](assets/fonts/README.md)).
 
 ### Cette documentation

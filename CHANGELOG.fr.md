@@ -11,6 +11,31 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.7 — 01/01/2027
+
+### Majeur
+- **Thèmes** : Options › Écran et verrouillage › Thème, au choix **VIOLET**
+  (les couleurs d'origine), **AMBRE** (ambre sur noir chaud), **GLACIER**
+  (bleu glacier et menthe) ou **JOUR** (clair, pour lire en plein soleil).
+  Le nouveau thème s'applique après REDÉMARRER. La vision nocturne devient un
+  réglage à part (NORMAL / VISION NOCTURNE), par-dessus n'importe quel thème.
+  Sans microSD.
+- **Allemand** : toute l'interface en allemand, intégrée au firmware (choix
+  dans l'assistant d'accueil ou Options › Clavier et langue). Sans microSD.
+- **Chinois** : toute l'interface en chinois simplifié, avec ses caractères
+  (police Noto Sans CJK SC réduite à ceux de l'interface), intégrée au
+  firmware. Sans microSD. Un nom ou message reçu en chinois n'affiche pour
+  l'instant que ces caractères-là.
+
+### Mineur
+- Les couleurs de tous les écrans passent par un seul endroit
+  (`meshcore_theme.c`), vérifié par un test.
+- Un pack de langue peut dire `@plural none` : plus de « s » du pluriel
+  anglais collé à un mot (chinois).
+- Options › Stockage : « 2 points d’accès Wi-Fi » au lieu de « 2 réseaux
+  Wi-Fi » en français, et plus de « networkx » en anglais.
+- Firmware : environ 0,95 Mo libres sur 6 (15 %).
+
 ## 1.0.6 — 31/12/2026
 
 ### Majeur

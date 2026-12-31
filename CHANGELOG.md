@@ -11,6 +11,31 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.7 — 2027-01-01
+
+### Major
+- **Themes**: Options › Screen and lock › Theme, a choice of **VIOLET** (the
+  original colours), **AMBER** (amber on warm black), **GLACIER** (glacier
+  blue and mint) or **DAY** (light, to read in full sun). The new theme
+  applies after RESTART. Night vision becomes a setting of its own (NORMAL /
+  NIGHT VISION), over any theme. No microSD needed.
+- **German**: the whole interface in German, built into the firmware (chosen
+  in the welcome assistant or Options › Keyboard and language). No microSD
+  needed.
+- **Chinese**: the whole interface in Simplified Chinese, with its
+  characters (Noto Sans CJK SC reduced to those of the interface), built into
+  the firmware. No microSD needed. A name or message received in Chinese
+  shows only those characters for now.
+
+### Minor
+- The colours of every screen go through one place (`meshcore_theme.c`),
+  checked by a test.
+- A language pack can say `@plural none`: no English plural "s" stuck to a
+  word any more (Chinese).
+- Options › Storage: no more "networkx" in English; French now says "points
+  d’accès Wi-Fi".
+- Firmware: about 0.95 MB free out of 6 (15 %).
+
 ## 1.0.6 — 2026-12-31
 
 ### Major
