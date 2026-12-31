@@ -11,7 +11,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Next version (in preparation)
+## 1.0.5 — 2026-12-31
 
 ### Major
 - **QR reader fixed**: it stayed black. The camera was found, but no room was
