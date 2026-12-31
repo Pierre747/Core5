@@ -11,6 +11,14 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Major
+- **Reply** to a message (issue #7): a long press on a message received in a
+  channel or a room offers **Reply**, which puts the sender's `@[name]` at the
+  start of the message and opens the keyboard, as the MeshCore apps do. No
+  microSD needed.
+
 ## 1.0.3 — 2026-12-30
 
 ### Major

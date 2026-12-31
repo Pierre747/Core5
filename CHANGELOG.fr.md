@@ -11,6 +11,14 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Majeur
+- **Répondre** à un message (issue #7) : un appui long sur un message reçu dans
+  un canal ou un salon propose **Répondre**, qui met `@[nom]` de l'expéditeur
+  au début du message et ouvre le clavier, comme les applications MeshCore.
+  Sans microSD.
+
 ## 1.0.3 — 30/12/2026
 
 ### Majeur

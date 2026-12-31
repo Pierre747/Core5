@@ -603,6 +603,11 @@ efface.
   redémarrage.
 - **Appui long sur un message** : ses **Infos**, le renvoyer, le supprimer
   de cette Tab5, ou voir son **chemin sur la carte**.
+- **Répondre** (appui long sur un message reçu dans un canal ou un salon) :
+  CORE5 met `@[nom]` de l'expéditeur au début de ta réponse, comme les
+  applications MeshCore, qui l'affichent comme une mention. Dans une
+  conversation privée, tout ce que tu écris va déjà à ce contact. Marche sans
+  microSD.
 - **Appui long sur une conversation** : supprimer son historique, ou retirer
   le canal.
 - **10 conversations** au plus en tout. Le compteur à côté du champ dit

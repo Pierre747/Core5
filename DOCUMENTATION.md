@@ -583,6 +583,10 @@ counts the unread messages. **ALL READ** clears them.
   MESSAGES** at the top adds 50. They come back after a restart.
 - **Long press on a message**: its **Info**, resend it, delete it from this
   Tab5, or see its **path on the map**.
+- **Reply** (long press on a message received in a channel or a room): CORE5
+  puts the sender's `@[name]` at the start of your answer, as the MeshCore
+  apps do, which show it as a mention. In a private conversation, everything
+  you write already goes to that contact. No microSD needed.
 - **Long press on a conversation**: delete its history, or remove the
   channel.
 - **10 conversations** at most in all. The counter next to the field says how

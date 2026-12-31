@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.0.0
+@version 1.0.4
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -3991,4 +3991,7 @@ msgstr "  Effacer"
 
 msgid "  RENAME"
 msgstr "  RENOMMER"
+
+msgid "  Reply"
+msgstr "  Répondre"
 
