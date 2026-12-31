@@ -11,7 +11,7 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Prochaine version (en préparation)
+## 1.0.4 — 31/12/2026
 
 ### Majeur
 - **Répondre** à un message (issue #7) : un appui long sur un message reçu dans

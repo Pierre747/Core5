@@ -11,7 +11,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
-## Next version (in preparation)
+## 1.0.4 — 2026-12-31
 
 ### Major
 - **Reply** to a message (issue #7): a long press on a message received in a
