@@ -13,7 +13,16 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
 
 ## Prochaine version (en préparation)
 
+### Majeur
+- **Lecteur QR réparé** : il restait noir. La caméra était bien trouvée, mais
+  il ne restait plus de place pour l'enregistrer parmi les systèmes de
+  fichiers de la Tab5 (8 places, toutes prises avec la microSD, la mémoire
+  interne, les liaisons série et le réseau). CORE5 en prévoit maintenant 16.
+  Sans microSD.
+
 ### Mineur
+- Journal : si la caméra ne démarre pas faute de place, le journal le dit et
+  liste les systèmes de fichiers enregistrés.
 - `core5_log.py` sous Linux et macOS : ouvrir le port ne redémarre plus la
   Tab5 avec `--no-reset` (la ligne DTR baissait avant RTS, ce qui commande un
   redémarrage ; un essai de 4 heures sur batterie a été coupé ainsi).

@@ -13,7 +13,15 @@ detailed technical notes (in French) are in
 
 ## Next version (in preparation)
 
+### Major
+- **QR reader fixed**: it stayed black. The camera was found, but no room was
+  left to register it among the Tab5's file systems (8 slots, all taken with
+  the microSD, the internal storage, the serial links and the network). CORE5
+  now allows 16. No microSD needed.
+
 ### Minor
+- Log: when the camera cannot start for lack of room, the log says so and
+  lists the registered file systems.
 - `core5_log.py` on Linux and macOS: opening the port no longer restarts the
   Tab5 with `--no-reset` (DTR went low before RTS, which asks for a restart;
   a 4-hour run on battery was cut that way).

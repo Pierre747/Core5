@@ -34,6 +34,12 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768
 CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_MAX_LFN=255
 CONFIG_FATFS_VFS_FSTAT_BLKSIZE=4096
+# 1.0.5: room for every virtual file system. 8 by default: with the UART,
+# the USB serial, the console, /dev/null, the microSD, the internal storage
+# and the network, the camera's video0 found no free slot (31/12, 1.0.4:
+# esp_video "Failed to register video VFS", ESP_ERR_NO_MEM), the QR reader
+# stayed black. 16 leaves room to spare.
+CONFIG_VFS_MAX_COUNT=16
 
 # LVGL from ../lv_conf.h (lv_conf_tab5.h), not from menuconfig.
 CONFIG_LV_CONF_SKIP=n

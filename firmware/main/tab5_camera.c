@@ -6,6 +6,7 @@
 #include "app/meshcore_storage.h"
 #include "esp_cache.h"
 #include "esp_cam_sensor_xclk.h"
+#include "esp_vfs.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -122,7 +123,12 @@ static bool video_setup(void)
     const esp_video_init_config_t config = {.csi = &csi};
     esp_err_t err = esp_video_init(&config);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "esp_video_init: %s (sensor not found?)", esp_err_to_name(err));
+        /* 1.0.5: ESP_ERR_NO_MEM with the sensor found was no free VFS slot
+         * for video0 (CONFIG_VFS_MAX_COUNT), not the sensor. */
+        ESP_LOGE(TAG, "esp_video_init: %s (%s)", esp_err_to_name(err),
+                 err == ESP_ERR_NO_MEM ? "no memory, or no free file-system slot for video0" : "sensor not found?");
+        if (err == ESP_ERR_NO_MEM)
+            esp_vfs_dump_registered_paths(stdout); /* which file systems hold the slots */
         return false;
     }
     cam.fd = open(ESP_VIDEO_MIPI_CSI_DEVICE_NAME, O_RDONLY);
