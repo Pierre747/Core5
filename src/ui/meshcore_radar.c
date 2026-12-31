@@ -5,6 +5,7 @@
 #include <string.h>
 #include <math.h>
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     uint32_t bearing_ms;

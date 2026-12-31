@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.0.5
+@version 1.0.7
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -551,6 +551,9 @@ msgstr "TOUS"
 msgid "ALL READ"
 msgstr "TOUT LU"
 
+msgid "AMBER"
+msgstr "AMBRE"
+
 msgid "API KEYS"
 msgstr "CLÉS API"
 
@@ -652,6 +655,12 @@ msgstr "Déjà dans tes contacts : nom et type seront mis à jour."
 
 msgid "Already in your list"
 msgstr "Déjà dans ta liste"
+
+msgid "Amber"
+msgstr "Ambre"
+
+msgid "Amber, glacier or day: the same screens in other colours. Day is light, to read in full sun. Applies after a restart."
+msgstr "Ambre, glacier ou jour : les mêmes écrans dans d’autres couleurs. Jour est clair, pour lire en plein soleil. S’applique après un redémarrage."
 
 msgid "An addition is already running, try again in a moment."
 msgstr "Un ajout est déjà en cours, réessaie dans un instant."
@@ -1109,6 +1118,9 @@ msgstr "Créer un canal privé"
 msgid "Current setting, not a preset: %s"
 msgstr "Réglage actuel, hors préréglages : %s"
 
+msgid "DAY"
+msgstr "JOUR"
+
 msgid "DECEMBER"
 msgstr "DÉCEMBRE"
 
@@ -1147,6 +1159,9 @@ msgstr "Zone de danger"
 
 msgid "Date and time"
 msgstr "Date et heure"
+
+msgid "Day"
+msgstr "Jour"
 
 msgid "Delete contacts inactive for"
 msgstr "Supprimer les contacts inactifs depuis"
@@ -1367,6 +1382,9 @@ msgstr "Depuis ici"
 msgid "GET %s"
 msgstr "OBTENIR %s"
 
+msgid "GLACIER"
+msgstr "GLACIER"
+
 msgid "GPS"
 msgstr "GPS"
 
@@ -1429,6 +1447,9 @@ msgstr "Donne un nom au canal (31 octets au plus)."
 
 msgid "Give the node a name (31 bytes at most)."
 msgstr "Donne un nom au nœud (31 octets au plus)."
+
+msgid "Glacier"
+msgstr "Glacier"
 
 msgid "Grove port: no answer yet. Plug a Unit C6L into it, or a MeshCore companion (USB firmware) into the USB-A port."
 msgstr "Port Grove : pas encore de réponse. Branche-y un Unit C6L, ou un compagnon MeshCore (firmware USB) sur le port USB-A."
@@ -3130,6 +3151,12 @@ msgstr "Le nom est vu par les autres nœuds (31 octets au plus). Tous les nœuds
 
 msgid "The name the other nodes see in your adverts (CMD_SET_ADVERT_NAME)."
 msgstr "Le nom que les autres nœuds voient dans tes annonces (CMD_SET_ADVERT_NAME)."
+
+msgid "The new colours apply after a restart."
+msgstr "Les nouvelles couleurs s’appliquent après un redémarrage."
+
+msgid "The new colours apply when CORE5 starts again."
+msgstr "Les nouvelles couleurs s’appliqueront au prochain démarrage de CORE5."
 
 msgid "The new text size applies after a restart."
 msgstr "La nouvelle taille du texte s’applique après un redémarrage."

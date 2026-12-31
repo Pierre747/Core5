@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define ROWS 4U
 /* Network panel: owned by its info panel object, freed with it. */

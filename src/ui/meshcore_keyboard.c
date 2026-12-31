@@ -4,6 +4,7 @@
 #include "meshcore_typography.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* Keys with an action. LVGL symbols come from the fallback font. */
 #define KEY_SHIFT LV_SYMBOL_UP

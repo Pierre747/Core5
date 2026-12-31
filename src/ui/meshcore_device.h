@@ -58,6 +58,9 @@ bool meshcore_device_apply_language(void);
  * start, before anything shows text; false once fonts are in use (the
  * change then waits for a restart). */
 bool meshcore_device_apply_text_size(void);
+/* 1.0.7: the palette of Options for the screens built from now on (at
+ * start, before any screen); a new choice waits for a restart. */
+void meshcore_device_apply_palette(void);
 /* Free and total memory (0.9.15, Options › Diagnostic), in bytes; a total
  * of 0: absent or unknown. The Tab5 sets the hook (heap_caps, FAT); without
  * one (simulator, tests): the LVGL pool as the RAM, nothing as the PSRAM

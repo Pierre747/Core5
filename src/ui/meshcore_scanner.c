@@ -5,6 +5,7 @@
 #include "meshcore_ui_common.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define FRAME_MS 40U          /* scan line, while aiming */
 #define SWEEP_PERIOD_MS 1800U /* one way down and up */

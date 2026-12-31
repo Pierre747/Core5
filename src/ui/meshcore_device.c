@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define TICK_MS 250U
 #define DOUBLE_TOUCH_MS 450U
@@ -277,6 +278,15 @@ bool meshcore_device_apply_text_size(void)
     meshcore_logbook_add("options", !ok ? "text size: fonts already in use, the new size waits for a restart"
                                     : dev.prefs.text_large ? "text size: large" : "text size: normal");
     return ok;
+}
+
+void meshcore_device_apply_palette(void)
+{
+    ensure();
+    meshcore_theme_use(dev.prefs.palette);
+    char line[64];
+    snprintf(line, sizeof(line), "palette: %s", meshcore_prefs_palette_name(dev.prefs.palette));
+    meshcore_logbook_add("options", line);
 }
 
 const char *meshcore_device_storage(void) { return dev.root; }

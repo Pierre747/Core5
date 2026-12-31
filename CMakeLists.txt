@@ -202,7 +202,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_library(meshcore_ui STATIC
     src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
-    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_map_nodes.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_night.c src/ui/meshcore_screensaver.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c src/ui/meshcore_mesh_options.c
+    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_map_nodes.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_night.c src/ui/meshcore_theme.c src/ui/meshcore_screensaver.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c src/ui/meshcore_mesh_options.c
     src/ui/meshcore_pinpad.c src/ui/meshcore_battery_view.c src/ui/meshcore_memory_view.c src/ui/meshcore_boot_screen.c src/ui/meshcore_storage_view.c src/ui/meshcore_wipe_sheet.c src/ui/meshcore_setup.c src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_message_info.c src/ui/meshcore_text_prompt.c src/ui/meshcore_quick_replies_view.c src/ui/meshcore_contacts.c
     src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c src/ui/meshcore_draw_guard.c src/ui/meshcore_ble_panel.c src/ui/meshcore_radio_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
@@ -407,6 +407,15 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_night PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_night PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_night COMMAND test_meshcore_night)
+    # 1.0.7: the palettes, and every colour of src/ui through them.
+    add_executable(test_meshcore_theme tests/test_meshcore_theme.c)
+    target_link_libraries(test_meshcore_theme PRIVATE meshcore_ui m)
+    set_target_properties(test_meshcore_theme PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_theme PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_theme COMMAND test_meshcore_theme)
+    add_test(NAME meshcore_theme_everywhere COMMAND sh -c
+             "missing=$(grep -l lv_color_hex src/ui/*.c | grep -v meshcore_theme.c | xargs grep -L '#include \"meshcore_theme.h\"'); [ -z \"$missing\" ] || { echo \"lv_color_hex without meshcore_theme.h: $missing\"; exit 1; }"
+             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     add_executable(test_meshcore_usb_serial tests/test_meshcore_usb_serial.c)
     target_link_libraries(test_meshcore_usb_serial PRIVATE meshcore_app)
     set_target_properties(test_meshcore_usb_serial PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

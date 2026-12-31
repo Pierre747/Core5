@@ -12,6 +12,7 @@
  * Each create() adds a holder (a transparent column) to column and returns
  * it; everything is freed with it. UI thread only. */
 #include "lvgl/lvgl.h"
+#include "app/meshcore_prefs.h"
 #include "app/meshcore_http.h"
 #include "app/meshcore_model.h"
 
@@ -51,6 +52,7 @@ void meshcore_device_settings_update(lv_obj_t *holder);
 
 typedef struct {
     /* display */
+    lv_obj_t *palette[MESHCORE_PALETTE_COUNT], *palette_note, *palette_restart; /* 1.0.7 */
     lv_obj_t *theme[2], *sound, *volume, *touch_sound, *sound_test, *layout[3], *clock_24h, *zone_less, *zone_more,
         *time_auto, *hour_less, *hour_more, *minute_less, *minute_more, *set_time, *backlight, *sleep_less, *sleep_more,
         *lock_less, *lock_more, *saver, *off_less, *off_more, *animations; /* animations: 0.9.42 */

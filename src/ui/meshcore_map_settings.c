@@ -12,6 +12,7 @@
 #include "meshcore_workspace.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define GEOAPIFY_TILES_PER_DAY 12000U /* 3000 free credits, 0.25 a tile */
 #define REVEAL_MS 10000U   /* a key shown in full hides itself again */

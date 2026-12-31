@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* LVGL's image cache API (src/misc/cache/instance/lv_image_cache.h), not
  * exported by lvgl.h in this version. */

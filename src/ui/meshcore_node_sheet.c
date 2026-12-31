@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     lv_obj_t *scrim, *card, *title, *facts, *details, *answer, *status, *request, *request_label, *close;

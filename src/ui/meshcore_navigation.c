@@ -23,6 +23,7 @@
 #include "app/meshcore_names.h"
 #include "app/meshcore_nodes_file.h"
 #include "app/meshcore_seen.h"
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];

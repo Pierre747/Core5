@@ -11,6 +11,7 @@
 #include "meshcore_workspace.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define CHOICES 5 /* Public, #hashtag, join, create, then scan (shown first) */
 #define SCAN 4

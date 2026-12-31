@@ -145,6 +145,8 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
         return;
     if ((unsigned int)p->theme >= MESHCORE_THEME_COUNT)
         p->theme = MESHCORE_THEME_VIOLET;
+    if ((unsigned int)p->palette >= MESHCORE_PALETTE_COUNT)
+        p->palette = MESHCORE_PALETTE_VIOLET;
     if (p->radio_link >= MESHCORE_RADIO_LINK_MODES)
         p->radio_link = MESHCORE_RADIO_LINK_AUTO;
     if ((unsigned int)p->layout >= MESHCORE_LAYOUT_COUNT)
@@ -245,11 +247,17 @@ const meshcore_timezone_t *meshcore_prefs_timezone(size_t i)
 static const char *const layouts[] = {"AZERTY", "QWERTY", "QWERTZ"};
 static const char *const themes[] = {N_("Violet"), N_("Night vision")};
 static const char *const theme_ids[] = {"violet", "night"};
+static const char *const palettes[] = {N_("Violet"), N_("Amber"), N_("Glacier"), N_("Day")};
+static const char *const palette_ids[] = {"violet", "amber", "glacier", "day"};
 static const char *const layout_ids[] = {"azerty", "qwerty", "qwertz"};
 static const char *const position_ids[] = {"none", "approx", "exact"};
 
 const char *meshcore_prefs_layout_name(meshcore_layout_t l) { return (unsigned int)l < 3 ? layouts[l] : "?"; }
 const char *meshcore_prefs_theme_name(meshcore_theme_t t) { return (unsigned int)t < 2 ? _(themes[t]) : "?"; }
+const char *meshcore_prefs_palette_name(meshcore_palette_t p)
+{
+    return (unsigned int)p < MESHCORE_PALETTE_COUNT ? _(palettes[p]) : "?";
+}
 
 /* 0.9.40: "AA:BB:CC:DD:EE:FF,type,name". */
 static bool other(const char *v, meshcore_prefs_t *p, size_t k)
@@ -338,12 +346,12 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
     meshcore_prefs_sanitize(&c);
     const meshcore_timezone_t *z = meshcore_prefs_timezone(c.timezone);
     int n = snprintf(out, size,
-                     "theme=%s\nsound=%d\nvolume=%u\ntouch_sound=%d\nkeyboard=%s\nlanguage=%s\nclock_24h=%d\n"
+                     "theme=%s\npalette=%s\nsound=%d\nvolume=%u\ntouch_sound=%d\nkeyboard=%s\nlanguage=%s\nclock_24h=%d\n"
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
                      "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n"
                      "radio_link=%s\ntext_large=%d\nble_address=%s\nble_type=%u\nble_name=%s\nanimations=%d\n",
-                     theme_ids[c.theme], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
+                     theme_ids[c.theme], palette_ids[c.palette], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
@@ -419,6 +427,8 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                 bool b, ok = true;
                 if (strcmp(k, "theme") == 0 && (i = pick(v, theme_ids, 2)) >= 0)
                     p->theme = (meshcore_theme_t)i;
+                else if (strcmp(k, "palette") == 0 && (i = pick(v, palette_ids, MESHCORE_PALETTE_COUNT)) >= 0)
+                    p->palette = (meshcore_palette_t)i;
                 else if (strcmp(k, "keyboard") == 0 && (i = pick(v, layout_ids, 3)) >= 0)
                     p->layout = (meshcore_layout_t)i;
                 else if (strcmp(k, "language") == 0 && language_valid(v)) {

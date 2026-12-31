@@ -15,6 +15,7 @@
 #include "app/meshcore_lang.h"
 #include "app/meshcore_i18n.h"
 #include "ui/meshcore_device.h"
+#include "ui/meshcore_theme.h"
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_gps_link.h"
 #include "ui/meshcore_input.h"
@@ -614,6 +615,9 @@ static void test_language(lv_obj_t *holder)
     CHECK(strcmp(p->language, "en") == 0 && meshcore_device_settings_snapshot(holder, &d));
 }
 
+static unsigned int palette_restarts; /* 1.0.7 */
+static void palette_restart(void) { ++palette_restarts; }
+
 static void test_display(bool compact)
 {
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_SCREEN));
@@ -654,6 +658,30 @@ static void test_display(bool compact)
     CHECK(!meshcore_typography_large()); /* the fonts in use stay */
     click(d.text_size[0]);
     CHECK(!p->text_large && meshcore_device_settings_snapshot(holder, &d) && strstr(d.text_note, "Grand") != NULL);
+
+    /* 1.0.7, palette: VIOLET by default; another waits for a restart (the
+     * screens take their colours when built), night vision over any. */
+    CHECK(p->palette == MESHCORE_PALETTE_VIOLET && lv_obj_has_state(d.palette[0], LV_STATE_CHECKED));
+    CHECK(lv_obj_is_hidden(d.palette_restart) && strstr(lv_label_get_text(d.palette_note), "Ambre") != NULL);
+    click(d.palette[MESHCORE_PALETTE_DAY]);
+    CHECK(p->palette == MESHCORE_PALETTE_DAY && lv_obj_has_state(d.palette[MESHCORE_PALETTE_DAY], LV_STATE_CHECKED) &&
+          !lv_obj_has_state(d.palette[0], LV_STATE_CHECKED));
+    CHECK(meshcore_theme_used() == MESHCORE_PALETTE_VIOLET); /* the screens in use stay */
+    CHECK(strstr(lv_label_get_text(d.palette_note), "prochain démarrage") != NULL && lv_obj_is_hidden(d.palette_restart));
+    click(d.theme[1]);
+    CHECK(p->theme == MESHCORE_THEME_NIGHT && p->palette == MESHCORE_PALETTE_DAY);
+    click(d.theme[0]);
+    CHECK(p->theme == MESHCORE_THEME_VIOLET && p->palette == MESHCORE_PALETTE_DAY);
+    /* Where CORE5 can restart, RESTART is offered and restarts. */
+    palette_restarts = 0;
+    meshcore_device_set_restart_hook(palette_restart);
+    click(d.palette[MESHCORE_PALETTE_AMBER]);
+    CHECK(p->palette == MESHCORE_PALETTE_AMBER && !lv_obj_is_hidden(d.palette_restart));
+    click(d.palette_restart);
+    CHECK(palette_restarts == 1);
+    meshcore_device_set_restart_hook(NULL);
+    click(d.palette[MESHCORE_PALETTE_VIOLET]);
+    CHECK(p->palette == MESHCORE_PALETTE_VIOLET && lv_obj_is_hidden(d.palette_restart));
 
     /* Backlight: without hardware, a black veil (none at 100 %). */
     slide(d.backlight, 10);
@@ -836,6 +864,12 @@ static void test_display(bool compact)
     CHECK(p->theme == MESHCORE_THEME_NIGHT);
     click(d.theme[0]);
     CHECK(file_has(path, "theme=violet"));
+    click(d.palette[MESHCORE_PALETTE_GLACIER]); /* 1.0.7 */
+    CHECK(file_has(path, "palette=glacier"));
+    meshcore_device_set_storage(card);
+    CHECK(p->palette == MESHCORE_PALETTE_GLACIER);
+    click(d.palette[MESHCORE_PALETTE_VIOLET]);
+    CHECK(file_has(path, "palette=violet"));
 }
 
 /* ---- Système: radio and contacts ---------------------------------------------------------- */

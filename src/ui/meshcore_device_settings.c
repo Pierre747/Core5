@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define CONFIRM_MS 4000U
 /* The update check (0.8.1): one for the program, its thread outlives the
@@ -57,6 +58,7 @@ typedef struct {
     lv_timer_t *timer;
     meshcore_model_t *model; /* borrowed (tools) */
     /* display */
+    lv_obj_t *palette[MESHCORE_PALETTE_COUNT], *palette_note, *palette_restart; /* 1.0.7: colours, at start */
     lv_obj_t *theme[2], *sound, *volume, *volume_text, *touch_sound, *sound_test, *layout[3], *language_note,
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
@@ -342,6 +344,17 @@ static void refresh_display(holder_t *h)
     const meshcore_prefs_t *p = meshcore_device_prefs();
     char t[96];
     meshcore_form_choose(h->theme, 2, p->theme);
+    meshcore_form_choose(h->palette, MESHCORE_PALETTE_COUNT, p->palette);
+    {
+        /* 1.0.7: the screens are coloured when built: a new palette waits for a restart. */
+        bool pending = p->palette != meshcore_theme_used();
+        meshcore_form_set(h->palette_note,
+                          pending ? (meshcore_device_can_restart() ? _("The new colours apply after a restart.")
+                                                                   : _("The new colours apply when CORE5 starts again."))
+                                  : _("Amber, glacier or day: the same screens in other colours. Day is light, to read in "
+                                      "full sun. Applies after a restart."));
+        lv_obj_set_hidden(h->palette_restart, !pending || !meshcore_device_can_restart());
+    }
     meshcore_form_choose(h->text_size, 2, p->text_large ? 1 : 0);
     {
         /* The fonts are chosen at start: a new size waits for a restart. */
@@ -532,6 +545,13 @@ static void display_clicked(lv_event_t *e)
         if (t == h->theme[i])
             p.theme = (meshcore_theme_t)i;
     }
+    for (unsigned int i = 0; i < MESHCORE_PALETTE_COUNT; ++i)
+        if (t == h->palette[i])
+            p.palette = (meshcore_palette_t)i;
+    if (t == h->palette_restart) {
+        meshcore_device_restart("RESTART, theme");
+        return;
+    }
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
             p.layout = (meshcore_layout_t)i;
@@ -612,8 +632,15 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     bool c = compact;
     lv_obj_t *sec, *row;
     /* Thème */
-    if ((sec = meshcore_form_section(h->holder, _("Theme"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->theme[0] = meshcore_form_button(row, _("VIOLET"), false, c, display_clicked, h)) == NULL ||
+    static const char *const palettes[MESHCORE_PALETTE_COUNT] = {N_("VIOLET"), N_("AMBER"), N_("GLACIER"), N_("DAY")};
+    if ((sec = meshcore_form_section(h->holder, _("Theme"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL)
+        return fail(h, "Theme");
+    for (unsigned int i = 0; i < MESHCORE_PALETTE_COUNT; ++i)
+        if ((h->palette[i] = meshcore_form_button(row, _(palettes[i]), false, c, display_clicked, h)) == NULL)
+            return fail(h, "Theme");
+    if ((h->palette_restart = meshcore_form_button(row, _("RESTART"), true, c, display_clicked, h)) == NULL ||
+        (h->palette_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->theme[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||
         (h->theme[1] = meshcore_form_button(row, _("NIGHT VISION"), false, c, display_clicked, h)) == NULL ||
         meshcore_form_text(sec, _("Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."), true,
                            0x81758E, true, c) == NULL)
@@ -1764,6 +1791,9 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
     switch (h->kind) {
     case DISPLAY:
         memcpy(out->theme, h->theme, sizeof(out->theme));
+        memcpy(out->palette, h->palette, sizeof(out->palette));
+        out->palette_note = h->palette_note;
+        out->palette_restart = h->palette_restart;
         out->sound = h->sound;
         out->volume = h->volume;
         out->touch_sound = h->touch_sound;

@@ -143,6 +143,7 @@ int main(int argc, char **argv)
     meshcore_device_set_storage(sd != NULL && sd[0] != '\0' ? sd : "sdcard");
     meshcore_device_apply_language(); /* English, or the pack of the card */
     meshcore_device_apply_text_size(); /* 0.9.26: normal or large */
+    meshcore_device_apply_palette(); /* 1.0.7: the colours, before any screen */
     meshcore_device_attach(display);
   }
   /* API keys of the simulator: RAM only, never on disk nor in a log,

@@ -29,6 +29,7 @@
 #include "ui/meshcore_notify.h"
 #include "ui/meshcore_message_info.h"
 #include "ui/meshcore_text_prompt.h"
+#include "ui/meshcore_theme.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_i18n.h"
@@ -195,6 +196,12 @@ int main(int argc, char **argv)
     display = meshcore_simulator_create(1);
     CHECK(display);
     lv_tick_set_cb(clock_now);
+    /* 1.0.7: CORE5_PALETTE=amber|glacier|day, the pictures of a theme. */
+    const char *palette = getenv("CORE5_PALETTE");
+    static const char *const palettes[] = {"violet", "amber", "glacier", "day"};
+    for (unsigned int i = 0; palette != NULL && i < MESHCORE_PALETTE_COUNT; ++i)
+        if (strcmp(palette, palettes[i]) == 0)
+            meshcore_theme_use((meshcore_palette_t)i);
     lv_obj_t *nav = meshcore_navigation_create(lv_display_get_screen_active(display));
     CHECK(nav);
     static meshcore_model_t model;

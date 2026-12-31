@@ -1,5 +1,6 @@
 #include "meshcore_ui_common.h"
 #include "meshcore_motion.h"
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 void meshcore_ui_surface(lv_obj_t * object)
 {

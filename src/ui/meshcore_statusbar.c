@@ -2,6 +2,7 @@
 #include "meshcore_typography.h"
 #include "meshcore_options_icons.h"
 #include <stdio.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define LIT 0xD9B8FFU
 #define DIM 0x4A3D5EU

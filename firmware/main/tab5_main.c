@@ -789,6 +789,7 @@ void app_main(void)
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
     meshcore_device_apply_text_size(); /* 0.9.26: normal or large, before any text */
+    meshcore_device_apply_palette(); /* 1.0.7: the colours, before any screen */
     meshcore_device_set_restart_hook(restart_now);
     tab5_ota_attach(display); /* 0.9.20: Options > Device > Update > INSTALL */
     meshcore_device_set_wipe_hook(wipe_prepare);

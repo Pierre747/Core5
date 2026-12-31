@@ -7,6 +7,7 @@
 #include "meshcore_ui_common.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define REFRESH_MS 30000U
 #define GAP_S (15 * 60) /* readings further apart: the line breaks */

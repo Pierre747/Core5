@@ -53,6 +53,7 @@ static void test_prefs(void)
     CHECK(strcmp(t, "2 min") == 0);
     /* Round trip. */
     p.theme = MESHCORE_THEME_NIGHT;
+    p.palette = MESHCORE_PALETTE_DAY; /* 1.0.7 */
     p.layout = MESHCORE_LAYOUT_QWERTZ;
     snprintf(p.language, sizeof(p.language), "fr");
     p.clock_24h = true;
@@ -77,7 +78,7 @@ static void test_prefs(void)
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 32); /* 0.9.36: + ble_address, ble_type, ble_name */
+    CHECK(meshcore_prefs_read(&q, text) == 33); /* 0.9.36: + ble_address, ble_type, ble_name; 1.0.7: + palette */
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL);
     /* 0.9.26: automatic link and normal text by default; a bad value is
@@ -128,6 +129,19 @@ static void test_prefs(void)
     CHECK(meshcore_prefs_read(&q, longline) == 0);
     CHECK(strcmp(meshcore_prefs_layout_name(MESHCORE_LAYOUT_QWERTY), "QWERTY") == 0);
     CHECK(strcmp(meshcore_prefs_theme_name(MESHCORE_THEME_NIGHT), "Vision nocturne") == 0);
+    /* 1.0.7: the palette, violet by default and for a file without it (an
+     * older one), night vision on top of any; an unknown one ignored. */
+    meshcore_prefs_defaults(&q);
+    CHECK(q.palette == MESHCORE_PALETTE_VIOLET);
+    CHECK(meshcore_prefs_read(&q, "theme=night\n") == 1 && q.palette == MESHCORE_PALETTE_VIOLET && q.theme == MESHCORE_THEME_NIGHT);
+    CHECK(meshcore_prefs_read(&q, "palette=glacier\n") == 1 && q.palette == MESHCORE_PALETTE_GLACIER && q.theme == MESHCORE_THEME_NIGHT);
+    CHECK(meshcore_prefs_read(&q, "palette=pink\npalette=../day\npalette=\n") == 0 && q.palette == MESHCORE_PALETTE_GLACIER);
+    q.palette = (meshcore_palette_t)9;
+    meshcore_prefs_sanitize(&q);
+    CHECK(q.palette == MESHCORE_PALETTE_VIOLET);
+    CHECK(strcmp(meshcore_prefs_palette_name(MESHCORE_PALETTE_AMBER), "Ambre") == 0 &&
+          strcmp(meshcore_prefs_palette_name(MESHCORE_PALETTE_DAY), "Jour") == 0 &&
+          strcmp(meshcore_prefs_palette_name(MESHCORE_PALETTE_COUNT), "?") == 0);
     /* 0.9.8: scheduled Ne pas déranger, 22:00 to 07:00 by default, off;
      * across midnight, the same day, or never (from = to). */
     meshcore_prefs_defaults(&q);

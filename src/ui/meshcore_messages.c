@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* Card order on the Messages page: CHANNELS, DM, ROOMS. */
 static const meshcore_conversation_type_t card_types[3] = {
