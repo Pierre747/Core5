@@ -11,6 +11,13 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Minor
+- `core5_log.py` on Linux and macOS: opening the port no longer restarts the
+  Tab5 with `--no-reset` (DTR went low before RTS, which asks for a restart;
+  a 4-hour run on battery was cut that way).
+
 ## 1.0.4 — 2026-12-31
 
 ### Major

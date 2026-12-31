@@ -11,6 +11,13 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Mineur
+- `core5_log.py` sous Linux et macOS : ouvrir le port ne redémarre plus la
+  Tab5 avec `--no-reset` (la ligne DTR baissait avant RTS, ce qui commande un
+  redémarrage ; un essai de 4 heures sur batterie a été coupé ainsi).
+
 ## 1.0.4 — 31/12/2026
 
 ### Majeur
