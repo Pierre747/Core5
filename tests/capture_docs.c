@@ -227,7 +227,7 @@ int main(int argc, char **argv)
     }
     {
         meshcore_prefs_t p = *meshcore_device_prefs();
-        snprintf(p.language, sizeof(p.language), "%s", english ? "en" : "fr");
+        snprintf(p.language, sizeof(p.language), "%s", english ? "en" : lang != NULL && strlen(lang) == 2 ? lang : "fr");
         p.clock_24h = !english;
         meshcore_device_set_prefs(&p);
     }
