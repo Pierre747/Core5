@@ -1,0 +1,8 @@
+Noto Sans CJK SC Regular 2.004 (Source Han Sans by Adobe, with Google)
+Project: https://github.com/notofonts/noto-cjk
+Taken from the local fonts-noto-cjk package (NotoSansCJK-Regular.ttc, face 2, SC)
+and subset with fontTools by tools/fonts/cjk.py --subset (1.0.7): only the
+characters of the Chinese interface of CORE5 (lang/zh.lang) and the usual
+Chinese punctuation, no hinting. A modified version under the same licence;
+it does not use the Reserved Font Name "Source".
+Copyright and complete SIL Open Font License 1.1: OFL.txt

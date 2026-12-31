@@ -53,6 +53,9 @@ void meshcore_i18n_reset(void);
 const char *meshcore_i18n_code(void);
 const char *meshcore_i18n_name(void);
 char meshcore_i18n_decimal(void);
+/* 1.0.7: the English plural "s" after a count ("%u node%s"): "s" when many,
+ * "" otherwise, and always "" for a pack with "@plural none" (Chinese). */
+const char *meshcore_i18n_plural_s(bool many);
 /* "@version 0.9.16" of the pack in use: the CORE5 version it was made for
  * (0.9.16); "" for English or a pack without one. */
 #define MESHCORE_I18N_VERSION_SIZE 16U

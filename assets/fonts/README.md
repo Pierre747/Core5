@@ -20,6 +20,13 @@ Versions figées par les commits ci-dessus et SHA-256 dans
 `tools/fonts/generate.py`. Les noms et graisses ont également été inspectés
 dans les tables TTF avec FontTools 4.68.0 lors de l’intégration.
 
+- **Noto Sans CJK SC Regular** 2.004 (1.0.7, l’interface en chinois) : paquet
+  `fonts-noto-cjk` (`NotoSansCJK-Regular.ttc`, face 2), réduit par
+  `tools/fonts/cjk.py --subset` aux seuls caractères de `lang/zh.lang` et à la
+  ponctuation chinoise : `noto-cjk/NotoSansSC-CORE5.otf` (130 Ko). Copyright
+  2014-2021 Adobe, nom réservé « Source ». Rendu en 13 et 20 px dans
+  `src/ui/fonts/meshcore_cjk.c`, chaîné en dernier recours après chaque police.
+
 Les deux familles sont sous **SIL Open Font License 1.1**. Les fichiers `OFL.txt`
 complets et les copyrights sont conservés dans les sous-dossiers respectifs.
 Distribuer ces licences avec les ressources dérivées, y compris dans un futur

@@ -927,13 +927,13 @@ static void refresh_card_secrets(holder_t *h)
         else if (c.keys == 0)
             snprintf(keys, sizeof(keys), "%s", _("no API key"));
         else
-            snprintf(keys, sizeof(keys), _("%u API key%s"), c.keys, c.keys > 1 ? "s" : "");
+            snprintf(keys, sizeof(keys), _("%u API key%s"), c.keys, meshcore_i18n_plural_s(c.keys > 1));
         if (!c.wifi_known)
             snprintf(wifi, sizeof(wifi), "%s", _("Wi-Fi not started yet"));
         else if (!c.wifi_readable)
             snprintf(wifi, sizeof(wifi), "%s", _("Wi-Fi passwords unreadable (another Tab5 or a damaged file)"));
         else
-            snprintf(wifi, sizeof(wifi), _("%u Wi-Fi network%s"), c.wifi_networks, c.wifi_networks > 1 ? "x" : "");
+            snprintf(wifi, sizeof(wifi), _("%u Wi-Fi network%s"), c.wifi_networks, meshcore_i18n_plural_s(c.wifi_networks > 1));
         snprintf(line, sizeof(line),
                  meshcore_device_storage_internal() ? _("In the Tab5 memory (no microSD): %s, %s.%s%s")
                                                     : _("On the microSD: %s, %s.%s%s"),

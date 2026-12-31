@@ -9,7 +9,7 @@
 /* Packs kept in the CORE5 repository (lang/<code>.lang). */
 static const struct {
     const char *code, *name;
-} known[] = {{"fr", "Français"}, {"es", "Español"}, {"de", "Deutsch"}}; /* de: 1.0.7 */
+} known[] = {{"fr", "Français"}, {"es", "Español"}, {"de", "Deutsch"}, {"zh", "中文"}}; /* de, zh: 1.0.7 */
 #define KNOWN_COUNT (sizeof(known) / sizeof(known[0]))
 
 bool meshcore_lang_code_valid(const char *code)

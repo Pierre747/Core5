@@ -52,14 +52,28 @@ LV_FONT_DECLARE(meshcore_mono_11_es)
 LV_FONT_DECLARE(meshcore_mono_15_es)
 LV_FONT_DECLARE(meshcore_mono_9_es)
 LV_FONT_DECLARE(meshcore_value_35_es)
+/* 1.0.7: the Chinese of the interface, after every text font (tools/fonts/cjk.py). */
+LV_FONT_DECLARE(meshcore_cjk_small)
+LV_FONT_DECLARE(meshcore_cjk)
+LV_FONT_DECLARE(meshcore_cjk_title)
 
 /* Generated fonts are const: fallbacks go on copies, made once on the UI
- * thread. Every text font is followed by its Spanish supplement, then by
- * what the use needs (colour emoji, LVGL symbols, nothing). */
+ * thread. Every text font is followed by its Spanish supplement, by the
+ * Chinese characters (1.0.7), then by what the use needs (colour emoji,
+ * LVGL symbols, nothing). */
 typedef struct {
-    lv_font_t font, extra;
+    lv_font_t font, extra, cjk, cjk_more;
     bool ready;
 } chain_t;
+
+/* The Chinese size for a font: 13 px up to 16 px of line height, 40 px (the
+ * page titles only, then 20 px) from 50 px, else 20 px. */
+const lv_font_t * meshcore_typography_cjk_for(const lv_font_t * base)
+{
+    if(base == NULL)
+        return &meshcore_cjk;
+    return base->line_height <= 16 ? &meshcore_cjk_small : base->line_height >= 50 ? &meshcore_cjk_title : &meshcore_cjk;
+}
 
 static const lv_font_t * supplement_of(const lv_font_t * base)
 {
@@ -79,20 +93,27 @@ static const lv_font_t * supplement_of(const lv_font_t * base)
     return NULL;
 }
 
-/* base, its Spanish letters, then after (may be NULL). */
+/* base, its Spanish letters, the Chinese characters, then after (may be NULL). */
 static const lv_font_t * chain(chain_t * c, const lv_font_t * base, const lv_font_t * after)
 {
     handed_out = true;
     if(!c->ready) {
         const lv_font_t * extra = supplement_of(base);
         c->font = *base;
+        c->cjk = *meshcore_typography_cjk_for(base);
+        c->cjk.fallback = after;
+        if(c->cjk.dsc == meshcore_cjk_title.dsc) { /* the titles' few characters, then the 20 px ones */
+            c->cjk_more = meshcore_cjk;
+            c->cjk_more.fallback = after;
+            c->cjk.fallback = &c->cjk_more;
+        }
         if(extra != NULL) {
             c->extra = *extra;
-            c->extra.fallback = after;
+            c->extra.fallback = &c->cjk;
             c->font.fallback = &c->extra;
         }
         else {
-            c->font.fallback = after;
+            c->font.fallback = &c->cjk;
         }
         c->ready = true;
     }

@@ -16,6 +16,7 @@ static struct {
     char code[MESHCORE_I18N_CODE_SIZE], name[MESHCORE_I18N_NAME_SIZE], date[64];
     char version[MESHCORE_I18N_VERSION_SIZE]; /* CORE5 version the pack was made for (0.9.16), "" none */
     char decimal;
+    bool no_plural_s; /* 1.0.7, "@plural none": no English plural "s" (Chinese) */
 } lang = {.code = "en", .name = "English", .date = "{weekday} {mm}/{dd}/{year}", .decimal = '.'};
 
 static uint32_t fnv(const char *s)
@@ -55,6 +56,7 @@ void meshcore_i18n_reset(void)
 const char *meshcore_i18n_code(void) { return lang.code; }
 const char *meshcore_i18n_name(void) { return lang.name; }
 char meshcore_i18n_decimal(void) { return lang.decimal; }
+const char *meshcore_i18n_plural_s(bool many) { return many && !lang.no_plural_s ? "s" : ""; }
 const char *meshcore_i18n_version(void) { return lang.version; }
 
 int meshcore_i18n_version_compare(const char *a, const char *b)
@@ -238,10 +240,10 @@ static bool version_valid(const char *v)
     return true;
 }
 
-/* Header lines only: code, name, decimal, date, version. */
+/* Header lines only: code, name, decimal, date, version, plural. */
 static bool read_header(const char *text, size_t size, char code[MESHCORE_I18N_CODE_SIZE],
                         char name[MESHCORE_I18N_NAME_SIZE], char *decimal, char date[64],
-                        char version[MESHCORE_I18N_VERSION_SIZE])
+                        char version[MESHCORE_I18N_VERSION_SIZE], bool *no_plural_s)
 {
     code[0] = name[0] = '\0';
     if (version != NULL)
@@ -261,6 +263,8 @@ static bool read_header(const char *text, size_t size, char code[MESHCORE_I18N_C
             copy(date, 64, tmp);
         else if (version != NULL && header(p, le, "@version", tmp, MESHCORE_I18N_VERSION_SIZE) && version_valid(tmp))
             copy(version, MESHCORE_I18N_VERSION_SIZE, tmp);
+        else if (no_plural_s != NULL && header(p, le, "@plural", tmp, 8))
+            *no_plural_s = strcmp(tmp, "none") == 0;
         p = eol != NULL ? eol + 1 : end;
     }
     if (!code_valid(code))
@@ -275,7 +279,7 @@ bool meshcore_i18n_peek(const char *text, size_t size, char code[MESHCORE_I18N_C
 {
     if (text == NULL || code == NULL || name == NULL)
         return false;
-    return read_header(text, size, code, name, NULL, NULL, NULL);
+    return read_header(text, size, code, name, NULL, NULL, NULL, NULL);
 }
 
 /* Reads a pack; installs it when install is true, else only counts. */
@@ -284,9 +288,10 @@ static bool parse(const char *text, size_t size, meshcore_i18n_stats_t *stats, b
     meshcore_i18n_stats_t st = {0, 0, 0};
     char code[MESHCORE_I18N_CODE_SIZE], name[MESHCORE_I18N_NAME_SIZE], date[64] = "{weekday} {dd}/{mm}/{year}";
     char decimal = '.', version[MESHCORE_I18N_VERSION_SIZE];
+    bool no_plural_s = false;
     if (stats != NULL)
         *stats = st;
-    if (text == NULL || !read_header(text, size, code, name, &decimal, date, version))
+    if (text == NULL || !read_header(text, size, code, name, &decimal, date, version, &no_plural_s))
         return false;
     /* Upper bound of the pairs: one per "msgid" line. */
     size_t pairs = 0;
@@ -360,6 +365,7 @@ static bool parse(const char *text, size_t size, meshcore_i18n_stats_t *stats, b
     snprintf(lang.date, sizeof(lang.date), "%s", date);
     snprintf(lang.version, sizeof(lang.version), "%s", version);
     lang.decimal = decimal;
+    lang.no_plural_s = no_plural_s;
     return true;
 }
 

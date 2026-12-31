@@ -357,7 +357,7 @@ msgid "%u KB"
 msgstr "%u Ko"
 
 msgid "%u Wi-Fi network%s"
-msgstr "%u réseau%s Wi-Fi"
+msgstr "%u point%s d’accès Wi-Fi"
 
 msgid "%u contact inactive for that long, without a conversation."
 msgstr "%u contact inactif depuis ce délai, sans conversation."

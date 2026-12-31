@@ -211,7 +211,7 @@ add_library(meshcore_ui STATIC
     src/ui/fonts/meshcore_mono_11.c src/ui/fonts/meshcore_mono_15.c
     src/ui/fonts/meshcore_mono_9.c src/ui/fonts/meshcore_value_35.c
     src/ui/fonts/meshcore_clock_220.c src/ui/fonts/meshcore_clock_96.c
-    src/ui/fonts/meshcore_supplement.c src/ui/fonts/meshcore_large.c)
+    src/ui/fonts/meshcore_supplement.c src/ui/fonts/meshcore_large.c src/ui/fonts/meshcore_cjk.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl meshcore_app)
 # 0.9.34: labels drawn from a copy of their text (src/ui/meshcore_draw_guard.h).
 target_link_options(meshcore_ui INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters" "-Wl,-u,__wrap_lv_draw_label_iterate_characters")

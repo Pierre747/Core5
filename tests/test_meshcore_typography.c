@@ -89,10 +89,24 @@ int main(int argc, char ** argv)
     CHECK(meshcore_typography_navigation(639) == meshcore_typography_navigation(320));
     /* Names and typed text show emoji: the message field, contacts, node name. */
     CHECK(meshcore_typography_navigation(1280)->fallback != NULL && meshcore_typography_mono()->fallback != NULL);
-    /* Every text font is followed by its Spanish letters (0.9.9); titles and
-     * values by nothing else. */
-    CHECK(meshcore_typography_title()->fallback != NULL && meshcore_typography_title()->fallback->fallback == NULL);
-    CHECK(meshcore_typography_value(false)->fallback != NULL && meshcore_typography_value(false)->fallback->fallback == NULL);
+    /* Every text font is followed by its Spanish letters (0.9.9), then the
+     * Chinese characters (1.0.7); titles and values by nothing else. */
+    CHECK(meshcore_typography_title()->fallback != NULL && meshcore_typography_title()->fallback->fallback != NULL &&
+          meshcore_typography_title()->fallback->fallback->fallback == NULL);
+    CHECK(meshcore_typography_value(false)->fallback != NULL && meshcore_typography_value(false)->fallback->fallback != NULL &&
+          meshcore_typography_value(false)->fallback->fallback->fallback == NULL);
+    /* 1.0.7: the Chinese of the interface in every text font, 13 px under
+     * the small fonts, 20 px under the others. */
+    for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f) {
+        lv_font_glyph_dsc_t g;
+        bool title = fonts[f]->line_height >= 50; /* the 52 px titles: their few characters at 40 px, then 20 px */
+        CHECK(lv_font_get_glyph_dsc(fonts[f], &g, 0x4E3B, 0) && g.box_w > 0 && g.box_h > 0 && g.adv_w > 0); /* 主 */
+        CHECK(g.resolved_font != NULL && g.resolved_font->line_height == meshcore_typography_cjk_for(fonts[f])->line_height);
+        CHECK(lv_font_get_glyph_dsc(fonts[f], &g, 0x4E2D, 0) && g.box_w > 0 && g.box_h > 0 && g.adv_w > 0); /* 中 */
+        CHECK(g.resolved_font != NULL &&
+              g.resolved_font->line_height == (title ? 25 : meshcore_typography_cjk_for(fonts[f])->line_height));
+        CHECK(lv_font_get_glyph_dsc(fonts[f], &g, 0xFF1A, 0) && g.adv_w > 0); /* ：the Chinese colon */
+    }
     static const uint32_t spanish[] = {0xF1, 0xD1, 0xBF, 0xA1}; /* ñ Ñ ¿ ¡ */
     for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f)
         for(size_t k = 0; k < sizeof(spanish) / sizeof(spanish[0]); ++k) {
@@ -129,13 +143,18 @@ int main(int argc, char ** argv)
     for(size_t f = 0; f < sizeof(fonts) / sizeof(fonts[0]); ++f) {
         CHECK(fonts[f] != NULL && fonts[f]->static_bitmap);
         /* Text glyphs all come from the font itself (check_glyph), then its
-         * Spanish letters (0.9.9); the only other fallback allowed is the
+         * Spanish letters (0.9.9), the Chinese characters (1.0.7); the only other fallback allowed is the
          * colour emoji, and nothing after it: 24 px for body text and large
          * menus, 16 px for monospaced text and compact menus. Titles and
          * figures have none. */
         bool own = own_spanish(fonts[f], big);
-        CHECK(fonts[f]->fallback != NULL || own);
-        const lv_font_t * after = own ? fonts[f]->fallback : fonts[f]->fallback->fallback;
+        CHECK(fonts[f]->fallback != NULL);
+        /* 1.0.7: the Chinese characters come between them. */
+        const lv_font_t * cjk = own ? fonts[f]->fallback : fonts[f]->fallback->fallback;
+        CHECK(cjk != NULL && cjk->line_height == meshcore_typography_cjk_for(fonts[f])->line_height);
+        if(cjk->line_height >= 50) /* the titles' characters, then the 20 px ones */
+            CHECK((cjk = cjk->fallback) != NULL && cjk->line_height == 25);
+        const lv_font_t * after = cjk->fallback;
         if(after != NULL) {
             lv_font_glyph_dsc_t emoji;
             bool large = fonts[f] == meshcore_typography_body() || fonts[f] == meshcore_typography_navigation(1280);

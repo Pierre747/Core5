@@ -570,7 +570,7 @@ static void test_language(lv_obj_t *holder)
 {
     meshcore_device_settings_snapshot_t d;
     const meshcore_prefs_t *p = meshcore_device_prefs();
-    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.language_count == 4); /* + Deutsch, 1.0.7 */
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.language_count == 5); /* + Deutsch, 中文, 1.0.7 */
     int en = language_index(&d, "en"), fr = language_index(&d, "fr"), es = language_index(&d, "es"), de = language_index(&d, "de");
     CHECK(en == 0 && fr > 0 && es > 0 && de > 0);
     CHECK(!lv_obj_is_hidden(d.language[de])); /* built in: chosen with no card pack */
@@ -1515,11 +1515,11 @@ static void test_tools(void)
     meshcore_device_set_card_secrets_hooks(secrets_describe, secrets_recover);
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.card_recover, LV_STATE_DISABLED));
-    CHECK(strcmp(t.card_status, "Sur la microSD : 1 clé API, 2 réseaux Wi-Fi.") == 0);
+    CHECK(strcmp(t.card_status, "Sur la microSD : 1 clé API, 2 points d’accès Wi-Fi.") == 0);
     secrets_fake.keys = 2;
     click(t.card_recover);
     CHECK(recovered == 1 && meshcore_device_settings_snapshot(holder, &t));
-    CHECK(strcmp(t.card_status, "Sur la microSD : 2 clés API, 2 réseaux Wi-Fi. Relu à l’instant.") == 0);
+    CHECK(strcmp(t.card_status, "Sur la microSD : 2 clés API, 2 points d’accès Wi-Fi. Relu à l’instant.") == 0);
     /* Another Tab5's files, the Wi-Fi not started yet. */
     secrets_fake.keys_readable = false;
     secrets_fake.wifi_known = false;
@@ -2344,9 +2344,10 @@ static void test_setup(void)
     CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 6") != NULL);
     CHECK(find_text(sheet, "Langue et horloge") != NULL && shown(w.skip) && shown(w.skip_all));
     /* 0.9.26: French and Spanish are built in, offered with or without a pack. */
-    CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] != NULL); /* 1.0.7: German too */
+    CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] != NULL && w.languages[4] != NULL &&
+          w.languages[5] == NULL); /* 1.0.7: German and Chinese too */
     CHECK(find_text(w.languages[1], "Français") != NULL && find_text(w.languages[2], "Español") != NULL &&
-          find_text(w.languages[3], "Deutsch") != NULL);
+          find_text(w.languages[3], "Deutsch") != NULL && find_text(w.languages[4], "中文") != NULL);
     /* 0.9.41: the clock, kept at once. */
     CHECK(lv_obj_has_state(w.clock[0], LV_STATE_CHECKED) && !lv_obj_has_state(w.clock[1], LV_STATE_CHECKED));
     click(w.clock[1]);

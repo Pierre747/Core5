@@ -35,5 +35,9 @@ const lv_font_t * meshcore_typography_controls(void);
 const lv_font_t * meshcore_typography_emoji_keys(void);
 /* Mono 11 then Montserrat 12 for LV_SYMBOL_OK in message status lines. */
 const lv_font_t * meshcore_typography_status(void);
+/* 1.0.7: the Chinese characters chained after base: 13 px for the small
+ * fonts (up to 16 px of line height), 40 px for the page titles (from 50 px,
+ * those few characters, then 20 px), 20 px for the others. */
+const lv_font_t * meshcore_typography_cjk_for(const lv_font_t * base);
 
 #endif

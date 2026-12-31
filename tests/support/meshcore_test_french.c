@@ -13,12 +13,14 @@ __attribute__((constructor)) static void meshcore_test_french(void)
     const char *lang = getenv("CORE5_TEST_LANG");
     if (lang != NULL && lang[0] == 'e' && lang[1] == 'n' && lang[2] == '\0')
         return;
-    /* 1.0.7: CORE5_TEST_LANG=de or es, that pack instead (the screenshots). */
+    /* 1.0.7: CORE5_TEST_LANG=de, es or zh, that pack instead (the screenshots). */
     const char *path = MESHCORE_SOURCE_DIR "/lang/fr.lang";
     if (lang != NULL && lang[0] == 'd' && lang[1] == 'e' && lang[2] == '\0')
         path = MESHCORE_SOURCE_DIR "/lang/de.lang";
     else if (lang != NULL && lang[0] == 'e' && lang[1] == 's' && lang[2] == '\0')
         path = MESHCORE_SOURCE_DIR "/lang/es.lang";
+    else if (lang != NULL && lang[0] == 'z' && lang[1] == 'h' && lang[2] == '\0')
+        path = MESHCORE_SOURCE_DIR "/lang/zh.lang";
     FILE *f = fopen(path, "rb");
     if (f == NULL) {
         fprintf(stderr, "test: lang/fr.lang missing\n");

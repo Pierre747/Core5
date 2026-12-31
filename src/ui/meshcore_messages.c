@@ -178,7 +178,7 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • direct"), when);
         else
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • %u hop%s"), when, (unsigned int)msg->hops,
-                     msg->hops > 1 ? "s" : "");
+                     meshcore_i18n_plural_s(msg->hops > 1));
         break;
     case MESHCORE_MESSAGE_PENDING:
         /* 0.9.14: a DM sent again by itself after a timeout; the last try

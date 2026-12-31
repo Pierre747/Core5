@@ -99,7 +99,7 @@ void meshcore_home_network_texts(const meshcore_model_t *m, char out[4][MESHCORE
         snprintf(out[0], MESHCORE_HOME_TEXT_SIZE, "%u", (unsigned int)heard);
     else
         snprintf(out[0], MESHCORE_HOME_TEXT_SIZE, _("%u including %u repeater%s"), (unsigned int)heard,
-                 (unsigned int)repeaters, repeaters > 1 ? "s" : "");
+                 (unsigned int)repeaters, meshcore_i18n_plural_s(repeaters > 1));
     /* Last packet received with signal data: RSSI, SNR and its age. */
     const meshcore_node_t *last = meshcore_model_last_signal(m);
     if (last != NULL) {

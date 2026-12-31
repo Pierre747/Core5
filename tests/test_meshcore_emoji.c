@@ -125,10 +125,10 @@ int main(void)
     const lv_font_t *body = meshcore_typography_body();
     CHECK(lv_font_get_glyph_dsc(body, &gd, 0x1F4BB, 0)); /* 💻: from the emoji */
     CHECK(lv_font_get_glyph_dsc(body, &gd, 'A', 0));     /* in the font: not counted */
-    (void)lv_font_get_glyph_dsc(body, &gd, 0x4E2D, 0);   /* 中: in neither */
+    (void)lv_font_get_glyph_dsc(body, &gd, 0xD55C, 0);   /* 한: in neither (中 is, since 1.0.7) */
     CHECK(meshcore_emoji_trace(codes, 40, &after, &line) >= 2 && after == before + 2 && line == body->line_height);
     size_t n = meshcore_emoji_trace(codes, 40, NULL, NULL);
-    CHECK(n <= 32 && codes[n - 2] == 0x1F4BB && codes[n - 1] == 0x4E2D);
+    CHECK(n <= 32 && codes[n - 2] == 0x1F4BB && codes[n - 1] == 0xD55C);
     for (int i = 0; i < 40; ++i)
         (void)lv_font_get_glyph_dsc(body, &gd, 0x1F600 + (uint32_t)i, 0);
     CHECK(meshcore_emoji_trace(codes, 40, &after, NULL) == 32 && after == before + 42 && codes[31] == 0x1F600 + 39 &&

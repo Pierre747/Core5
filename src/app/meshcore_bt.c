@@ -223,7 +223,7 @@ bool meshcore_bt_advance(meshcore_bt_t *bt, uint32_t now_ms)
         bt->sim_next = 0;
         char text[96];
         snprintf(text, sizeof(text), bt->found_count ? _("Search done: %u device%s.") : _("Search done: nothing found."),
-                 (unsigned int)bt->found_count, bt->found_count > 1 ? "s" : "");
+                 (unsigned int)bt->found_count, meshcore_i18n_plural_s(bt->found_count > 1));
         say(bt, text);
         changed = true;
     }
