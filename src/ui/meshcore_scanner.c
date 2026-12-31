@@ -508,8 +508,12 @@ bool meshcore_scanner_feed(lv_obj_t *scanner, const char *text)
         return false;
     meshcore_share_link_t link;
     if (!meshcore_share_parse(text, &link)) {
-        set_status(s, strncmp(text, "meshcore://", 11) == 0 ? _("MeshCore QR code unreadable or incomplete.")
-                                                             : _("This QR code is not a MeshCore link."),
+        /* 1.0.5: anything but a contact or channel link is said invalid,
+         * and the scanner keeps aiming; an empty text is a code read whole
+         * but refused by the reader (binary, control characters, too long). */
+        set_status(s, strncmp(text, "meshcore://", 11) == 0
+                          ? _("Invalid QR code: MeshCore link unreadable or incomplete.")
+                          : _("Invalid QR code: not a MeshCore contact or channel."),
                    true);
         return false;
     }

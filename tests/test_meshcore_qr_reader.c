@@ -84,16 +84,16 @@ int main(void)
     /* Text longer than the caller's room: refused, not cut. */
     img = meshcore_qr_reader_picture(&r);
     draw(img, contact, 40, 40, 6, false, false);
-    CHECK(!meshcore_qr_reader_decode(&r, text, 32) && text[0] == '\0');
+    CHECK(!meshcore_qr_reader_decode(&r, text, 32) && text[0] == '\0' && r.look.rejected == 1);
     /* A control character in the payload: refused. */
     img = meshcore_qr_reader_picture(&r);
     draw(img, "meshcore://x\x01y", 60, 60, 8, false, false);
-    CHECK(!meshcore_qr_reader_decode(&r, text, sizeof(text)));
+    CHECK(!meshcore_qr_reader_decode(&r, text, sizeof(text)) && r.look.rejected == 1);
     /* Blank picture: nothing. */
     img = meshcore_qr_reader_picture(&r);
     memset(img, 220, W * H);
     CHECK(!meshcore_qr_reader_decode(&r, text, sizeof(text)));
-    CHECK(r.look.located == 0 && r.look.error == 0 && r.look.low == 220 && r.look.mean == 220 && r.look.high == 220);
+    CHECK(r.look.located == 0 && r.look.error == 0 && r.look.rejected == 0 && r.look.low == 220 && r.look.mean == 220 && r.look.high == 220);
     /* What the decoder sees, as a BMP (0.8.0). */
     static uint8_t bmp[14 + 40 + 1024 + 8 * 3];
     const uint8_t pic[6 * 3] = {0, 50, 100, 150, 200, 250, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};

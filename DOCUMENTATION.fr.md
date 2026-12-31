@@ -699,7 +699,10 @@ demande le mot de passe la première fois.
   **ROOMS** ; les capteurs ont leur propre marque.
 - **Recherche** par nom ou par début de clé (par exemple `C005`).
 - **MON QR** montre ton contact en QR code ; **SCANNER** lit celui d'un autre
-  avec la caméra.
+  avec la caméra. Le lecteur n'accepte que les QR codes MeshCore d'un contact
+  ou d'un canal (`meshcore://contact/add` et `meshcore://channel/add`) ; pour
+  tout autre code, il affiche **QR code invalide** et continue de viser. Rien
+  n'est ajouté ni rejoint avant que tu confirmes. Marche sans microSD.
 - Jusqu'à 500 nœuds sont gardés ; la liste en montre 40 à la fois.
 
 <p align="center"><img src="docs/images/fr/discover.webp" alt="DISCOVER : les nœuds à portée répondent un à un" width="760"></p>

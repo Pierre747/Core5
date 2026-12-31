@@ -12,8 +12,10 @@
  * meshcore_scanner_feed(). Without a camera the viewfinder says so; the
  * simulator presents demo codes with F3.
  *
- * A code that is not a MeshCore link, our own code or a full list is said in
- * place and the scanner keeps aiming. After a confirmation the scanner waits
+ * A code that is not a MeshCore link ("Invalid QR code", 1.0.5: also a code
+ * the camera read but refused, fed as ""), our own code or a full list is
+ * said in place and the scanner keeps aiming. Nothing is added or joined
+ * before the user confirms. After a confirmation the scanner waits
  * for the radio, shows a failure in place, and on success closes by itself.
  *
  * UI thread only. The model is borrowed: bind NULL before it goes away.

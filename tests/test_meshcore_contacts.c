@@ -269,7 +269,19 @@ static void test_screen(int32_t width, int32_t height)
     run(200); /* the scan line moves */
     CHECK(!meshcore_scanner_feed(snap.scanner, "https://example.com"));
     CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_AIMING);
-    CHECK(strcmp(scan.error, "Ce QR code n’est pas un lien MeshCore.") == 0);
+    CHECK(strcmp(scan.error, "QR code invalide : ce n’est pas un contact ou un canal MeshCore.") == 0);
+    /* 1.0.5: whatever is not a contact or channel link is "invalid", and
+     * the scanner keeps aiming: the word OK, a code read but refused by the
+     * camera (""), a name with a line break, a parameter twice. */
+    static const char *const invalid[] = {
+        "OK", "",
+        "meshcore://contact/add?name=a%0Ab&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://channel/add?name=X&name=Y&secret=8b3387e9c5cdea6ac9e5edbaa115cd72", NULL};
+    for (size_t i = 0; invalid[i] != NULL; ++i) {
+        CHECK(!meshcore_scanner_feed(snap.scanner, invalid[i]));
+        CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && scan.phase == MESHCORE_SCANNER_AIMING);
+        CHECK(strncmp(scan.error, "QR code invalide : ", strlen("QR code invalide : ")) == 0);
+    }
     CHECK(!meshcore_scanner_feed(snap.scanner, url)); /* our own code */
     CHECK(meshcore_scanner_snapshot(snap.scanner, &scan) && strcmp(scan.error, "C’est ton propre QR code.") == 0);
     /* A new contact: AJOUTER, the radio stores it, the card closes. */

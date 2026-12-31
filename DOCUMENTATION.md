@@ -675,7 +675,10 @@ the first time.
   sensors have their own mark.
 - **Search** by name or by the start of a key (for example `C005`).
 - **MY QR** shows your contact as a QR code; **SCAN** reads someone else's
-  with the camera.
+  with the camera. The reader only accepts the MeshCore QR codes of a contact
+  or a channel (`meshcore://contact/add` and `meshcore://channel/add`); for
+  any other code it shows **Invalid QR code** and keeps aiming. Nothing is
+  added or joined before you confirm. No microSD needed.
 - Up to 500 nodes are kept; the list shows 40 at a time.
 
 <p align="center"><img src="docs/images/en/discover.webp" alt="DISCOVER: the nodes in range answer one by one" width="760"></p>

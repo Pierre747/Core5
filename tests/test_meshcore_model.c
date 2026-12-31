@@ -1095,7 +1095,18 @@ static void test_channel_helpers(void)
         "meshcore://contact/add?name=a%00b&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
         "meshcore://channel/add?name=Public&secret=00000000000000000000000000000000",
         "meshcore://channel/add?name=Un+nom+beaucoup+trop+long+pour+la+radio&secret=8b3387e9c5cdea6ac9e5edbaa115cd72",
-        "meshcore://channel/add?secret=8b3387e9c5cdea6ac9e5edbaa115cd72", NULL};
+        "meshcore://channel/add?secret=8b3387e9c5cdea6ac9e5edbaa115cd72",
+        /* 1.0.5: control characters in a name, a parameter twice */
+        "meshcore://contact/add?name=a%0Ab&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://contact/add?name=a%1B%5B2Jb&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://channel/add?name=a%7Fb&secret=8b3387e9c5cdea6ac9e5edbaa115cd72",
+        "meshcore://contact/add?name=X&name=Y&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://contact/add?name=X&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1"
+        "&public_key=1cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        "meshcore://contact/add?name=X&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1&type=1&type=2",
+        "meshcore://channel/add?name=X&secret=8b3387e9c5cdea6ac9e5edbaa115cd72&secret=8b3387e9c5cdea6ac9e5edbaa115cd73",
+        "MESHCORE://contact/add?name=X&public_key=9cd8fcf22a47333b591d96a2b848b73f457b1bb1a3ea2453a885f9e5787765b1",
+        " meshcore://channel/add?name=X&secret=8b3387e9c5cdea6ac9e5edbaa115cd72", "OK", "", NULL};
     for (size_t i = 0; refused[i] != NULL; ++i)
         CHECK(!meshcore_share_parse(refused[i], &link) && link.kind == MESHCORE_SHARE_NONE);
     CHECK(!meshcore_share_parse(NULL, &link) && !meshcore_share_parse("meshcore://contact/add?", NULL));

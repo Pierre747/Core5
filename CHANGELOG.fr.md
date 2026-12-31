@@ -11,6 +11,24 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Prochaine version (en préparation)
+
+### Majeur
+- **Lecteur QR : plus de redémarrage à la lecture d'un code.** Décoder un QR
+  code demande environ 9 Ko de pile, et la tâche de la caméra n'en avait que
+  8 : le premier code lu la faisait déborder (écran cyan, puis redémarrage).
+  Elle en a maintenant 24, prises dans la PSRAM.
+- **QR code invalide** : le lecteur n'accepte que les liens MeshCore d'un
+  contact ou d'un canal ; pour tout autre code (texte, site web, code
+  illisible, contenu binaire ou trop long), il affiche « QR code invalide »
+  et continue de viser. Rien n'est ajouté avant ta confirmation. Sans microSD.
+
+### Mineur
+- Liens MeshCore plus stricts : un nom avec un caractère de contrôle (saut de
+  ligne, échappement) ou un paramètre donné deux fois sont refusés.
+- Journal : le contenu d'un QR code n'y est jamais écrit, seulement « contact »,
+  « canal » ou « invalide », une fois toutes les 5 secondes au plus.
+
 ## 1.0.5 — 31/12/2026
 
 ### Majeur

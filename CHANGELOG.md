@@ -11,6 +11,24 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## Next version (in preparation)
+
+### Major
+- **QR reader: no more restart when a code is read.** Decoding a QR code
+  takes about 9 KB of stack, and the camera task had only 8: the first code
+  read overflowed it (cyan screen, then a restart). It now has 24, taken from
+  the PSRAM.
+- **Invalid QR code**: the reader only accepts the MeshCore links of a
+  contact or a channel; for any other code (text, website, unreadable code,
+  binary or too long content) it shows "Invalid QR code" and keeps aiming.
+  Nothing is added before you confirm. No microSD needed.
+
+### Minor
+- Stricter MeshCore links: a name with a control character (line break,
+  escape) or a parameter given twice is refused.
+- Log: a QR code's content is never written there, only "contact",
+  "channel" or "invalid", at most once every 5 seconds.
+
 ## 1.0.5 — 2026-12-31
 
 ### Major

@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.0.4
+@version 1.0.5
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -1547,6 +1547,12 @@ msgstr "Internet sin comprobar"
 msgid "Invalid"
 msgstr "No válida"
 
+msgid "Invalid QR code: MeshCore link unreadable or incomplete."
+msgstr "Código QR no válido: enlace MeshCore ilegible o incompleto."
+
+msgid "Invalid QR code: not a MeshCore contact or channel."
+msgstr "Código QR no válido: no es un contacto ni un canal MeshCore."
+
 msgid "Invalid key: it takes 32 characters, from 0 to 9 and from a to f."
 msgstr "Clave no válida: hacen falta 32 caracteres, de 0 a 9 y de a a f."
 
@@ -1840,9 +1846,6 @@ msgstr "Memoria"
 
 msgid "Memory, logs"
 msgstr "Memoria, registros"
-
-msgid "MeshCore QR code unreadable or incomplete."
-msgstr "Código QR MeshCore ilegible o incompleto."
 
 msgid "Message history"
 msgstr "Historial de mensajes"
@@ -3175,9 +3178,6 @@ msgstr "Tema"
 
 msgid "Then screen off after"
 msgstr "Luego apagar la pantalla tras"
-
-msgid "This QR code is not a MeshCore link."
-msgstr "Este código QR no es un enlace MeshCore."
 
 msgid "This Tab5 cannot install by itself yet: flash version 0.9.20 or later once over USB."
 msgstr "Esta Tab5 aún no puede instalar sola: flashea una vez por USB la versión 0.9.20 o posterior."

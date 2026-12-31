@@ -383,7 +383,11 @@ static void camera_task(void *arg)
                     ++saves;
                     atomic_store(&cam.snapshot_ready, true);
                 }
-                if (found) {
+                /* 1.0.5: a code read but refused goes to the scanner as "",
+                 * which says "Invalid QR code" instead of nothing. */
+                if (!found && look.rejected > 0)
+                    text[0] = '\0';
+                if (found || look.rejected > 0) {
                     portENTER_CRITICAL(&cam.lock);
                     memcpy(cam.code, text, sizeof(cam.code));
                     cam.code_waiting = true;
@@ -398,8 +402,11 @@ static void hook_start(void)
 {
     atomic_store(&cam.wanted, true);
     if (cam.task == NULL) {
-        /* PSRAM stack: the task does no flash writes and no ISR-safe work. */
-        if (xTaskCreatePinnedToCoreWithCaps(camera_task, "camera", 8192, NULL, 3, &cam.task, 1,
+        /* PSRAM stack: the task does no flash writes and no ISR-safe work.
+         * 1.0.5: 24 KB. quirc_decode() keeps a 9 KB datastream on the stack:
+         * at 8 KB the first code read overflowed it (31/12, a QR code "OK":
+         * "Stack protection fault" in task camera, then a restart). */
+        if (xTaskCreatePinnedToCoreWithCaps(camera_task, "camera", 24576, NULL, 3, &cam.task, 1,
                                             MALLOC_CAP_SPIRAM) != pdPASS) {
             cam.task = NULL;
             atomic_store(&cam.status, -1);
@@ -459,9 +466,26 @@ static void camera_poll(lv_timer_t *t)
     cam.code_waiting = false;
     portEXIT_CRITICAL(&cam.lock);
     if (waiting && meshcore_scanner_active() != NULL) {
-        bool taken = meshcore_scanner_feed(meshcore_scanner_active(), text);
-        ESP_LOGI(TAG, "QR code read (%u characters): %s", (unsigned)strlen(text),
-                 taken ? "MeshCore link" : "not a usable MeshCore link");
+        (void)meshcore_scanner_feed(meshcore_scanner_active(), text);
+        meshcore_share_link_t link;
+        bool valid = meshcore_share_parse(text, &link);
+        /* Never the content: a code can hold anything (1.0.5). The same code
+         * comes back ten times a second while aimed at: said once, then
+         * again after 5 s. */
+        static char said[sizeof(cam.code)];
+        static int64_t said_at;
+        int64_t now = esp_timer_get_time();
+        bool again = strcmp(said, text) == 0 && now - said_at < 5000000;
+        snprintf(said, sizeof(said), "%s", text);
+        if (!again) {
+            said_at = now;
+            if (text[0] == '\0')
+                ESP_LOGI(TAG, "QR code read but refused (not text, control characters or too long): invalid");
+            else
+                ESP_LOGI(TAG, "QR code read (%u characters): %s", (unsigned)strlen(text),
+                         valid ? (link.kind == MESHCORE_SHARE_CONTACT ? "MeshCore contact" : "MeshCore channel")
+                               : "invalid, not a MeshCore contact or channel");
+        }
     }
 }
 

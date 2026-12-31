@@ -195,7 +195,9 @@ static bool unescape(const char *p, size_t length, char *out, size_t size)
             c = hi << 4 | lo;
             i += 2;
         }
-        if (c == 0 || o + 1 >= size)
+        /* 1.0.5: no control character (a line break would cut the line a
+         * name is kept on in core5/ files, an escape could reach a log). */
+        if (c < 0x20 || c == 0x7F || o + 1 >= size)
             return false;
         out[o++] = (char)c;
     }
@@ -236,7 +238,7 @@ bool meshcore_share_parse(const char *url, meshcore_share_link_t *out)
         p += sizeof(channel) - 1;
     } else
         return false;
-    bool has_name = false, has_key = false, has_secret = false;
+    bool has_name = false, has_key = false, has_secret = false, has_type = false;
     meshcore_share_link_t link;
     memset(&link, 0, sizeof(link));
     link.type = MESHCORE_NODE_CHAT;
@@ -247,22 +249,29 @@ bool meshcore_share_parse(const char *url, meshcore_share_link_t *out)
         if (eq != NULL) {
             size_t klen = (size_t)(eq - p), vlen = length - klen - 1;
             const char *v = eq + 1;
+            /* 1.0.5: a parameter given twice is refused (which one would be
+             * meant?). */
             if (klen == 4 && strncmp(p, "name", 4) == 0) {
-                if (!unescape(v, vlen, link.name, sizeof(link.name)))
+                if (has_name || !unescape(v, vlen, link.name, sizeof(link.name)))
                     return false;
                 has_name = true;
             } else if (klen == 10 && strncmp(p, "public_key", 10) == 0) {
+                if (has_key)
+                    return false;
                 has_key = parse_hex(v, vlen, link.key, sizeof(link.key));
                 if (!has_key)
                     return false;
             } else if (klen == 6 && strncmp(p, "secret", 6) == 0) {
+                if (has_secret)
+                    return false;
                 has_secret = parse_hex(v, vlen, link.secret, sizeof(link.secret));
                 if (!has_secret)
                     return false;
             } else if (klen == 4 && strncmp(p, "type", 4) == 0) {
-                if (vlen != 1 || v[0] < '1' || v[0] > '4')
+                if (has_type || vlen != 1 || v[0] < '1' || v[0] > '4')
                     return false;
                 link.type = (meshcore_node_type_t)(v[0] - '0');
+                has_type = true;
             }
         }
         p += length;
