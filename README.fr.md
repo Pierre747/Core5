@@ -132,6 +132,21 @@ le lit dans ton navigateur et ne garde que ce qui aide à corriger.
 > sont masqués, et rien ne quitte ton navigateur tant que tu ne l'envoies pas
 > toi-même. [Comment ça marche](DOCUMENTATION.fr.md#signaler-un-problème).
 
+## 🙏 Remerciements
+
+<table>
+  <tr>
+    <td align="center" width="140">
+      <a href="https://github.com/ArtGateOne"><img src="https://github.com/ArtGateOne.png?size=200" width="88" alt="ArtGateOne" style="border-radius:50%"><br><b>ArtGateOne</b></a>
+    </td>
+    <td>
+      <b>Premier testeur de CORE5.</b> Presque chaque version essayée sur sa Tab5 (écran ST7123, compagnon USB), des dizaines de journaux détaillés, et les issues
+      <a href="https://github.com/Pierre747/Core5/issues/2">#2</a> à <a href="https://github.com/Pierre747/Core5/issues/9">#9</a> :
+      le port USB-A, le GPS, les polices, la mémoire interne, les réponses, le fuseau horaire, la vision nocturne et l’alimentation. Beaucoup de correctifs de la 1.0 et de la 1.1 viennent de ses rapports. Merci !
+    </td>
+  </tr>
+</table>
+
 ## ❤️ Crédits
 
 - 📡 [MeshCore](https://github.com/meshcore-dev/MeshCore), le maillage LoRa ouvert avec lequel CORE5 dialogue.
