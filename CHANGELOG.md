@@ -11,6 +11,27 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.1 — 2027-01-01 (beta)
+
+Power fixes for a Tab5 without its battery (issue #9).
+
+### Major
+- **Quick charge stays off until a real battery is seen.** Without a
+  battery, the Tab5's charger keeps looking for one, and the quick-charge
+  handshake with a USB-A adapter could make the supply drop: the Tab5
+  restarted on brown-outs, after a theme change or an update. Quick charge is
+  now allowed only once a battery has been present for a minute without a
+  break, off again as soon as it goes, and off for the whole run after a
+  brown-out. The battery still charges, at the plain 5 V rate until then.
+
+### Minor
+- The "Power too weak" banner after a brown-out no longer beeps (the
+  speaker's current peak made a weak supply drop once more); the "Safe start"
+  note is silent too when the failed starts were brown-outs.
+- Serial log: `quick charge allowed (a pack for a minute)`, `quick charge off
+  (no pack)`, `quick charge off for this run: it began after a brown-out`.
+- Documentation: a troubleshooting entry for "Power too weak".
+
 ## 1.1.0 — 2027-01-01 (stable)
 
 The second stable version. It brings together everything 1.0.1 to 1.0.12

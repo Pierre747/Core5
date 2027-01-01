@@ -1185,6 +1185,15 @@ Wi-Fi: flash the Release version by USB.
 screens: the Tab5 went back to the previous one, as planned. The serial log
 says so; attach it to a report.
 
+**The Tab5 restarts by itself and says "Power too weak".** Its supply
+dropped (a brown-out): the log says `start: BROWN-OUT`. It happens most
+without the battery, on a computer's USB port or a small USB-A adapter,
+when Wi-Fi, the USB radio and the screen all draw at once. Use a 5 V 3 A
+supply on USB-C, or put the battery in. Since 1.1.1, quick charge stays off
+until a real battery has been seen for a minute (`quick charge allowed` in the
+log), and the banner after a brown-out no longer beeps: both ask less of a weak
+supply. This works without a microSD card.
+
 **Something else.** [Report it](#report-a-problem): it takes two minutes, and
 the report says what went wrong.
 

@@ -238,6 +238,12 @@ int tab5_board_wifi_power_level(void)
     return (levels & PIN_WLAN_PWR) != 0;
 }
 
+esp_err_t tab5_board_quick_charge(bool allow)
+{
+    ESP_RETURN_ON_ERROR(expander2_ready(), TAG, "I/O expander 0x44");
+    return esp_io_expander_set_level(expander2, PIN_QC_EN_N, allow ? 0 : 1); /* active low */
+}
+
 esp_err_t tab5_board_power_init(void)
 {
     ESP_RETURN_ON_FALSE(i2c != NULL, ESP_ERR_INVALID_STATE, TAG, "board not initialised");
@@ -248,17 +254,20 @@ esp_err_t tab5_board_power_init(void)
         esp_err_t err = ESP_OK;
         err |= esp_io_expander_set_pullupdown(expander2, PIN_USB_C_DET, IO_EXPANDER_PULL_DOWN);
         err |= esp_io_expander_set_dir(expander2, PIN_USB_C_DET, IO_EXPANDER_INPUT);
-        /* As M5Stack's own firmware: quick charge allowed, charging on. The
-         * IP2326 manages the pack itself (trickle, current, end of charge). */
+        /* Charging on, as M5Stack's own firmware; the IP2326 manages the
+         * pack itself (trickle, current, end of charge). 1.1.1 (issue #9):
+         * quick charge off at start (M5Stack allows it); tab5_power.c
+         * allows it once a real pack is seen (meshcore_quick_charge.h). A
+         * software restart keeps the expander: written explicitly. */
         err |= esp_io_expander_set_dir(expander2, PIN_QC_EN_N, IO_EXPANDER_OUTPUT);
         err |= esp_io_expander_set_output_mode(expander2, PIN_QC_EN_N, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
-        err |= esp_io_expander_set_level(expander2, PIN_QC_EN_N, 0);
+        err |= esp_io_expander_set_level(expander2, PIN_QC_EN_N, 1);
         vTaskDelay(pdMS_TO_TICKS(50));
         err |= esp_io_expander_set_dir(expander2, PIN_CHG_EN, IO_EXPANDER_OUTPUT);
         err |= esp_io_expander_set_output_mode(expander2, PIN_CHG_EN, IO_EXPANDER_OUTPUT_MODE_PUSH_PULL);
         err |= esp_io_expander_set_level(expander2, PIN_CHG_EN, 1);
         ESP_RETURN_ON_ERROR(err, TAG, "charge control");
-        ESP_LOGI(TAG, "battery charging enabled (quick charge allowed)");
+        ESP_LOGI(TAG, "battery charging enabled (quick charge off until a pack is seen)");
     }
     if (ina226 == NULL) {
         const i2c_device_config_t dev = {

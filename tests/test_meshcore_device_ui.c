@@ -257,6 +257,14 @@ static bool hear(meshcore_sound_t sound, unsigned int volume)
         ++clicks_heard;
     return true;
 }
+static unsigned int notes_heard; /* 1.1.1: banner sounds */
+static bool hear_notes(meshcore_sound_t sound, unsigned int volume)
+{
+    (void)volume;
+    if (sound != MESHCORE_SOUND_CLICK)
+        ++notes_heard;
+    return true;
+}
 static void nothing(lv_event_t *e) { (void)e; }
 static void device_tap(void) { (void)meshcore_device_tap(); }
 static unsigned int presses_seen;
@@ -2158,6 +2166,26 @@ static void test_update(void)
     CHECK(meshcore_notify_snapshot(notify, &ns) && strcmp(ns.title, "Démarrage sécurisé") == 0);
     lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible && lv_tabview_get_tab_active(nav) == MESHCORE_TAB_HOME);
+    /* 1.1.1 (issue #9): after a brown-out, the same note without its sound. */
+    const meshcore_prefs_t before_sound = p;
+    p.dnd = false;
+    p.sound = true;
+    p.volume = 50;
+    meshcore_device_set_prefs(&p);
+    notes_heard = 0;
+    meshcore_device_set_sound_hook(hear_notes);
+    meshcore_notify_show_system_silent(notify, "Alimentation trop faible", "redémarré");
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && strcmp(ns.title, "Alimentation trop faible") == 0);
+    CHECK(notes_heard == 0);
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    meshcore_notify_show_system(notify, "Démarrage sécurisé", "réglages remis");
+    CHECK(notes_heard == 1); /* the plain one still rings */
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    meshcore_notify_show_system_silent(NULL, "x", "y");
+    meshcore_notify_show_system_silent(notify, NULL, "y");
+    meshcore_device_set_sound_hook(NULL);
+    p.sound = before_sound.sound;
+    p.volume = before_sound.volume;
     meshcore_radio_link_publish(NULL);
     run(1200);
     p.dnd = false;

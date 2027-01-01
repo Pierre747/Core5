@@ -555,21 +555,25 @@ static lv_obj_t *guard_notify; /* the navigation's banner */
 static void tell_restored(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
+    /* 1.1.1: silent too when the starts failed on brown-outs (issue #9). */
+    void (*show)(lv_obj_t *, const char *, const char *) =
+        esp_reset_reason() == ESP_RST_BROWNOUT ? meshcore_notify_show_system_silent : meshcore_notify_show_system;
     if (guard_notify != NULL)
-        meshcore_notify_show_system(guard_notify, _("Safe start"),
-                                    _("CORE5 did not finish starting twice in a row: the settings of the last good "
-                                      "start are back (the others are kept in core5/config/prefs.bad.txt)."));
+        show(guard_notify, _("Safe start"),
+             _("CORE5 did not finish starting twice in a row: the settings of the last good "
+               "start are back (the others are kept in core5/config/prefs.bad.txt)."));
 }
 /* 1.0.9: the last run ended on a brown-out (the supply dropped): said on
  * screen, since it looks like a crash of CORE5 from the outside (issue #8:
- * a Tab5 with no battery on a computer's USB port). */
+ * a Tab5 with no battery on a computer's USB port). 1.1.1 (issue #9): with
+ * no sound, the speaker's peak made a weak supply drop once more. */
 static void tell_brownout(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
     if (guard_notify != NULL)
-        meshcore_notify_show_system(guard_notify, _("Power too weak"),
-                                    _("The Tab5 restarted because its power supply dropped. Without the battery, a "
-                                      "computer's USB port may not be enough: use a wall charger or the battery."));
+        meshcore_notify_show_system_silent(guard_notify, _("Power too weak"),
+                                           _("The Tab5 restarted because its power supply dropped. Without the battery, a "
+                                             "computer's USB port may not be enough: use a wall charger or the battery."));
 }
 /* 0.9.42: the first light fades in from black once (the start-up screen);
  * without the light animations, or later, it just comes on. */

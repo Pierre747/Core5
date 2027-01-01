@@ -11,6 +11,29 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.1 — 01/01/2027 (bêta)
+
+Correctifs d'alimentation pour une Tab5 sans sa batterie (issue #9).
+
+### Majeur
+- **La charge rapide reste coupée tant qu'aucune vraie batterie n'est vue.**
+  Sans batterie, le chargeur de la Tab5 en cherche une sans arrêt, et la
+  négociation de charge rapide avec un adaptateur USB-A pouvait faire chuter
+  l'alimentation : la Tab5 redémarrait sur des chutes de tension, après un
+  changement de thème ou une mise à jour. La charge rapide n'est maintenant
+  permise qu'après une minute de batterie présente sans interruption, coupée
+  dès qu'elle disparaît, et coupée pour toute la session après une chute de
+  tension. La batterie se charge quand même, au régime 5 V simple en attendant.
+
+### Mineur
+- Le bandeau « Alimentation trop faible » après une chute de tension ne sonne
+  plus (le pic de courant du haut-parleur refaisait chuter une alimentation
+  faible) ; la note « Démarrage sécurisé » est muette aussi quand les
+  démarrages ratés étaient des chutes de tension.
+- Journal série : `quick charge allowed (a pack for a minute)`, `quick charge
+  off (no pack)`, `quick charge off for this run: it began after a brown-out`.
+- Documentation : une entrée de dépannage pour « Alimentation trop faible ».
+
 ## 1.1.0 — 01/01/2027 (stable)
 
 La deuxième version stable. Elle reprend tout ce qu'ont apporté les versions

@@ -1237,6 +1237,16 @@ par USB.
 écrans : la Tab5 est revenue à la précédente, comme prévu. Le journal série le
 dit ; joins-le à un signalement.
 
+**La Tab5 redémarre toute seule et affiche « Alimentation trop faible ».**
+Son alimentation a chuté (une chute de tension) : le journal indique
+`start: BROWN-OUT`. Ça arrive surtout sans la batterie, sur le port USB d'un
+ordinateur ou un petit adaptateur USB-A, quand le Wi-Fi, la radio USB et
+l'écran tirent en même temps. Utilise une alimentation 5 V 3 A sur l'USB-C, ou
+mets la batterie. Depuis la 1.1.1, la charge rapide reste coupée tant qu'une
+vraie batterie n'a pas été vue pendant une minute (`quick charge allowed` dans
+le journal), et le bandeau après une chute de tension ne sonne plus : les deux
+demandent moins à une alimentation faible. Ça marche sans carte microSD.
+
 **Autre chose.** [Signale-le](#signaler-un-problème) : ça prend deux minutes,
 et le rapport dit ce qui s'est mal passé.
 

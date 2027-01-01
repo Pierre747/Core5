@@ -60,6 +60,9 @@ void meshcore_notify_show_ble(lv_obj_t *notify, bool back, const char *name);
 /* 0.9.31: a note from the system (the safe start): shown as the warnings,
  * a tap only closes it. */
 void meshcore_notify_show_system(lv_obj_t *notify, const char *title, const char *text);
+/* 1.1.1 (issue #9): the same, without its sound. After a brown-out the
+ * supply is weak: the speaker's current peak could make it drop again. */
+void meshcore_notify_show_system_silent(lv_obj_t *notify, const char *title, const char *text);
 
 typedef struct {
     bool visible;
