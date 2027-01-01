@@ -130,6 +130,21 @@ browser and keeps only what helps fix the problem.
 > and MAC addresses, keys and passwords are masked, and nothing leaves your
 > browser until you send it yourself. [How it works](DOCUMENTATION.md#report-a-problem).
 
+## 🙏 Thanks
+
+<table>
+  <tr>
+    <td align="center" width="140">
+      <a href="https://github.com/ArtGateOne"><img src="https://github.com/ArtGateOne.png?size=200" width="88" alt="ArtGateOne" style="border-radius:50%"><br><b>ArtGateOne</b></a>
+    </td>
+    <td>
+      <b>First tester of CORE5.</b> Almost every version tried on his Tab5 (ST7123 screen, USB companion), dozens of detailed logs, and issues
+      <a href="https://github.com/Pierre747/Core5/issues/2">#2</a> to <a href="https://github.com/Pierre747/Core5/issues/9">#9</a>:
+      the USB-A port, GPS, fonts, the internal memory, replies, the time zone, night vision and the power supply. Many fixes of 1.0 and 1.1 come from his reports. Thank you!
+    </td>
+  </tr>
+</table>
+
 ## ❤️ Credits
 
 - 📡 [MeshCore](https://github.com/meshcore-dev/MeshCore), the open LoRa mesh CORE5 talks to.
