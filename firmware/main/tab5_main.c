@@ -10,6 +10,7 @@
  * Everything LVGL runs in this task (app_main), the C6L link included; the
  * GPS task only feeds the receiver, read by the screens through
  * meshcore_gps_link. */
+#include "hal/usb_serial_jtag_ll.h" /* 1.1.7: is the USB log read */
 #include "tab5_board.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_attr.h"
@@ -406,6 +407,14 @@ static unsigned int light_level(unsigned int wanted)
 }
 
 static void backlight(unsigned int percent) { tab5_board_backlight(light_level(percent)); }
+
+/* 1.1.7: the backlight test sets the frequency and the level itself. */
+static bool backlight_test(unsigned int hz, unsigned int percent)
+{
+    bool set = tab5_board_backlight_frequency(hz) == ESP_OK;
+    tab5_board_backlight(percent);
+    return set;
+}
 
 /* AFTER_RADIO: Wi-Fi once the radio is ready, or after a while. */
 static meshcore_model_t *wifi_model;
@@ -859,6 +868,7 @@ void app_main(void)
     meshcore_device_set_wipe_hook(wipe_prepare);
     meshcore_device_set_memory_hook(read_memory);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
+    meshcore_device_set_backlight_test_hook(backlight_test);
     /* Speaker (0.9.0): notification chimes; without it, silent banners. */
     bool speaker = tab5_audio_init() == ESP_OK;
     if (speaker)
@@ -1090,6 +1100,16 @@ void app_main(void)
                 ESP_LOGW(TAG, "display underruns: %u in 10 s (%u since start)", underruns - underruns_before,
                          underruns);
             underruns_before = underruns;
+            /* 1.1.7: is the computer still reading the USB log? The cyan
+             * flashes Pierre sees on the clock screensaver come only after
+             * SEND OVER USB; this tells, in the logbook, when the USB log
+             * stopped being read (its FIFO stays full) and when it came back. */
+            static int usb_read_before = -1;
+            int usb_read = usb_serial_jtag_ll_txfifo_writable() ? 1 : 0;
+            if (usb_read != usb_read_before && usb_read_before >= 0)
+                meshcore_logbook_add("usb", usb_read ? "USB log read again by the computer"
+                                                     : "USB log no longer read (cable to a computer, nothing reading)");
+            usb_read_before = usb_read;
             char power[96];
             tab5_power_describe(power, sizeof(power));
             static uint32_t mesh_before;

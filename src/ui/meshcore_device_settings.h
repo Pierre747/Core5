@@ -86,6 +86,8 @@ typedef struct {
     /* tools */
     lv_obj_t *reset, *export_backup, *restore, *logs, *card_recover;
     char info[160], backup_status[200], logs_status[200], card_status[320];
+    lv_obj_t *light_test, *light_sheet; /* 1.1.7: TEST THE BACKLIGHT, its sheet while it runs */
+    char light_status[200], light_big[32];
     /* update */
     lv_obj_t *check, *auto_check, *beta;
     char update_status[160];

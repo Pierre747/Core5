@@ -11,6 +11,25 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.7 — 01/01/2027 (bêta, diagnostic)
+
+### Majeur
+- **Test du rétroéclairage** dans Options › Diagnostic : un écran clair à
+  pleine luminosité, puis 1 % avec la PWM du rétroéclairage à 200 Hz, 1 kHz,
+  5 kHz (l'habituelle) et 20 kHz, 6 s chacune, pour trouver la fréquence que
+  l'écran suit vraiment (ST7121 de Pierre : 1 % à peine plus sombre que
+  100 %). Un appui l'arrête. Sans microSD.
+
+### Mineur
+- Les sous-alimentations de l'écran (le flash bleu-cyan) vont dans le journal
+  de bord avec l'heure, plus seulement dans le journal USB : Pierre ne voit le
+  flash sur l'écran de veille horloge qu'après ENVOYER PAR USB, quand plus
+  rien ne lit le journal USB.
+- Le journal de bord note quand l'ordinateur arrête de lire le journal USB,
+  et quand il le relit.
+- Packs de langue 1.1.7 (le test du rétroéclairage).
+- Images de la documentation mises à jour.
+
 ## 1.1.6 — 01/01/2027 (bêta)
 
 ### Majeur

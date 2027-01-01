@@ -11,6 +11,24 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.7 — 2027-01-01 (beta, diagnostic)
+
+### Major
+- **Backlight test** in Options › Diagnostics: a light screen at full
+  brightness, then 1 % with the backlight PWM at 200 Hz, 1 kHz, 5 kHz (the
+  usual one) and 20 kHz, 6 s each, to find the frequency the screen really
+  follows (Pierre's ST7121: 1 % looks barely darker than 100 %). A touch
+  stops it. No microSD needed.
+
+### Minor
+- Display underruns (the blue-cyan flash) go into the logbook with the time,
+  not only into the USB log: Pierre sees the flash on the clock screensaver
+  only after SEND OVER USB, when nothing reads the USB log any more.
+- The logbook notes when the computer stops reading the USB log, and when it
+  reads it again.
+- Language packs 1.1.7 (the backlight test).
+- Documentation pictures updated.
+
 ## 1.1.6 — 2027-01-01 (beta)
 
 ### Major

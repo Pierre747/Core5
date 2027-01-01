@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.1.3
+@version 1.1.7
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -515,6 +515,9 @@ msgstr "Ya hay una descarga en curso."
 msgid "A flood is relayed by the repeaters and takes more airtime."
 msgstr "Una difusión (flood) la repiten los repetidores y ocupa más tiempo en el aire."
 
+msgid "A light screen at full brightness, then at %u %%, with the PWM at 200 Hz, 1 kHz, 5 kHz (the usual one) and 20 kHz, 6 s each: note which one really darkens the screen. A touch stops the test."
+msgstr "Una pantalla clara con el brillo al máximo, luego al %u %%, con la PWM a 200 Hz, 1 kHz, 5 kHz (la habitual) y 20 kHz, 6 s cada una: anota cuál oscurece de verdad la pantalla. Un toque detiene la prueba."
+
 msgid "A name change is already running, try again in a moment."
 msgstr "Ya hay un cambio de nombre en curso, vuelve a intentarlo en un momento."
 
@@ -772,6 +775,9 @@ msgstr "De vuelta al nombre que anuncia."
 
 msgid "Backlight"
 msgstr "Retroiluminación"
+
+msgid "Backlight test"
+msgstr "Prueba de la retroiluminación"
 
 msgid "Backup failed: storage missing, full or write-protected."
 msgstr "Copia fallida: falta el almacenamiento, está lleno o protegido contra escritura."
@@ -3095,6 +3101,9 @@ msgstr "OBJETIVO ADQUIRIDO"
 msgid "TEMPORARY CACHE"
 msgstr "CACHÉ TEMPORAL"
 
+msgid "TEST THE BACKLIGHT"
+msgstr "PROBAR LA RETROILUMINACIÓN"
+
 msgid "THURSDAY"
 msgstr "JUEVES"
 
@@ -3139,6 +3148,12 @@ msgstr "Respuesta de prueba"
 
 msgid "Test mode: VERIFY returns the test answer chosen above, marked “simulated test”. A key is never declared valid without an answer from the provider."
 msgstr "Modo de prueba: VERIFICAR devuelve la respuesta de prueba elegida arriba, marcada «prueba simulada». Una clave nunca se declara válida sin respuesta del proveedor."
+
+msgid "Test over: which frequency really darkened the screen at %u %%? The steps are in the logs, with the time."
+msgstr "Prueba terminada: ¿qué frecuencia oscureció de verdad la pantalla al %u %%? Los pasos están en los registros, con la hora."
+
+msgid "Test stopped: the usual backlight is back."
+msgstr "Prueba detenida: vuelve la retroiluminación habitual."
 
 msgid "Text size"
 msgstr "Tamaño del texto"

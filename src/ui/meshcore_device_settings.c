@@ -6,6 +6,7 @@
 #include "app/meshcore_cjk_file.h"
 #include "meshcore_cjk_font.h"
 #include "app/meshcore_backup.h"
+#include "app/meshcore_backlight_test.h"
 #include "app/meshcore_log_export.h"
 #include "app/meshcore_logbook.h"
 #include "app/meshcore_storage.h"
@@ -103,6 +104,11 @@ typedef struct {
     uint32_t logs_erase_at;
     char card_note[96]; /* the last RÉCUPÉRER, shown under the summary */
     uint32_t reset_at, restore_at;
+    /* 1.1.7: the backlight test (a light sheet on the top layer, its steps) */
+    lv_obj_t *light_test, *light_status, *light_sheet, *light_big, *light_small;
+    lv_timer_t *light_timer;
+    uint32_t light_from;
+    int light_step; /* shown now, -1 none */
     /* What needs the microSD or a heap walk is read when the section comes
      * into view, after an action, and the memory line every 10 s: on the
      * Tab5 each read blocks the interface (0.3.7: Options sluggish). */
@@ -148,6 +154,12 @@ static void holder_deleted(lv_event_t *e)
         lv_timer_delete(h->timer);
     if (h->pin_sheet != NULL) /* on the top layer: it goes with its holder */
         lv_obj_delete(h->pin_sheet);
+    if (h->light_timer != NULL) /* 1.1.7: a test under way ends with the page */
+        lv_timer_delete(h->light_timer);
+    if (h->light_sheet != NULL) {
+        lv_obj_delete(h->light_sheet);
+        (void)meshcore_device_backlight_test(0, 0);
+    }
     memset(h->pin_first, 0, sizeof(h->pin_first));
     if (the_update == h)
         the_update = NULL;
@@ -1278,6 +1290,90 @@ static void logs_now(holder_t *h)
     meshcore_form_set(h->logs_status, line);
 }
 
+/* ---- 1.1.7: backlight test ------------------------------------------------------------------ */
+
+static void light_end(holder_t *h, bool stopped)
+{
+    if (h->light_timer != NULL)
+        lv_timer_delete(h->light_timer);
+    h->light_timer = NULL;
+    if (h->light_sheet != NULL)
+        lv_obj_delete(h->light_sheet);
+    h->light_sheet = h->light_big = h->light_small = NULL;
+    h->light_step = -1;
+    (void)meshcore_device_backlight_test(0, 0);
+    char over[240];
+    snprintf(over, sizeof(over), _("Test over: which frequency really darkened the screen at %u %%? The steps are in the logs, with the time."), 1U);
+    meshcore_form_set(h->light_status, stopped ? _("Test stopped: the usual backlight is back.") : over);
+}
+
+static void light_tick(lv_timer_t *timer)
+{
+    holder_t *h = lv_timer_get_user_data(timer);
+    int step = meshcore_backlight_test_at(lv_tick_elaps(h->light_from));
+    if (step < 0) {
+        light_end(h, false);
+        return;
+    }
+    if (step == h->light_step)
+        return;
+    h->light_step = step;
+    const meshcore_backlight_step_t *s = meshcore_backlight_test_step((unsigned int)step);
+    (void)meshcore_device_backlight_test(s->hz, s->percent);
+    char big[32], small[16];
+    if (s->hz >= 1000U)
+        snprintf(big, sizeof(big), "%u kHz · %u %%", s->hz / 1000U, s->percent);
+    else
+        snprintf(big, sizeof(big), "%u Hz · %u %%", s->hz, s->percent);
+    snprintf(small, sizeof(small), "%d/%u", step + 1, MESHCORE_BACKLIGHT_TEST_STEPS);
+    lv_label_set_text(h->light_big, big);
+    lv_label_set_text(h->light_small, small);
+    lv_display_trigger_activity(NULL); /* the screen does not go to sleep during the test */
+}
+
+static void light_touched(lv_event_t *e)
+{
+    holder_t *h = lv_event_get_user_data(e);
+    if (h->light_sheet != NULL)
+        light_end(h, true);
+}
+
+static void light_start(holder_t *h)
+{
+    if (h->light_sheet != NULL)
+        return;
+    /* A light grey sheet over everything: the brightness is easy to judge,
+     * and the texts need no language (frequency, level, step). */
+    lv_obj_t *sheet = lv_obj_create(lv_layer_top());
+    if (sheet == NULL)
+        return;
+    meshcore_ui_surface(sheet);
+    lv_obj_set_size(sheet, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(sheet, lv_color_hex(0xDADADA), 0);
+    lv_obj_set_style_bg_opa(sheet, LV_OPA_COVER, 0);
+    lv_obj_set_clickable(sheet, true);
+    lv_obj_set_flex_flow(sheet, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(sheet, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(sheet, h->compact ? 6 : 16, 0);
+    lv_obj_t *big = lv_label_create(sheet), *small = big != NULL ? lv_label_create(sheet) : NULL;
+    if (small == NULL || lv_obj_add_event_cb(sheet, light_touched, LV_EVENT_CLICKED, h) == NULL ||
+        (h->light_timer = lv_timer_create(light_tick, 100, h)) == NULL) {
+        lv_obj_delete(sheet);
+        return;
+    }
+    lv_obj_set_style_text_font(big, meshcore_typography_title(), 0);
+    lv_obj_set_style_text_color(big, lv_color_hex(0x16101F), 0);
+    lv_obj_set_style_text_font(small, meshcore_typography_body(), 0);
+    lv_obj_set_style_text_color(small, lv_color_hex(0x3A2C58), 0);
+    h->light_sheet = sheet;
+    h->light_big = big;
+    h->light_small = small;
+    h->light_from = lv_tick_get();
+    h->light_step = -1;
+    meshcore_form_set(h->light_status, "");
+    light_tick(h->light_timer);
+}
+
 static void tools_clicked(lv_event_t *e)
 {
     holder_t *h = lv_event_get_user_data(e);
@@ -1303,6 +1399,8 @@ static void tools_clicked(lv_event_t *e)
         backup_now(h);
     } else if (t == h->logs) {
         logs_now(h);
+    } else if (t == h->light_test) { /* 1.1.7 */
+        light_start(h);
     } else if (t == h->backup_usb) { /* 0.9.51 */
         if (!log_export_ready)
             log_export_ready = meshcore_log_export_init(&log_export);
@@ -1420,6 +1518,19 @@ lv_obj_t *meshcore_tools_settings_create(lv_obj_t *column, bool compact)
         (h->logs_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
         !report_row(h, sec) || (h->timer = lv_timer_create(tick, 1000, h)) == NULL)
         return fail(h, "Logs");
+    /* 1.1.7: is the screen's LED driver following the PWM? */
+    h->light_step = -1;
+    char light_note[320];
+    snprintf(light_note, sizeof(light_note),
+             _("A light screen at full brightness, then at %u %%, with the PWM at 200 Hz, 1 kHz, 5 kHz (the usual one) and 20 "
+               "kHz, 6 s each: note which one really darkens the screen. A touch stops the test."),
+             1U);
+    if ((sec = meshcore_form_section(h->holder, _("Backlight test"), c)) == NULL ||
+        meshcore_form_text(sec, light_note, true, 0x81758E, true, c) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->light_test = meshcore_form_button(row, _("TEST THE BACKLIGHT"), true, c, tools_clicked, h)) == NULL ||
+        (h->light_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL)
+        return fail(h, "Backlight test");
     remember_sections(h);
     refresh_tools(h);
     return h->holder;
@@ -2071,6 +2182,10 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->backup_usb = h->backup_usb;
         out->report_qr = h->report_qr;
         out->logs_erase = h->logs_erase;
+        out->light_test = h->light_test;
+        out->light_sheet = h->light_sheet;
+        snprintf(out->light_status, sizeof(out->light_status), "%s", lv_label_get_text(h->light_status));
+        snprintf(out->light_big, sizeof(out->light_big), "%s", h->light_big != NULL ? lv_label_get_text(h->light_big) : "");
         out->card_recover = h->card_recover;
         snprintf(out->card_status, sizeof(out->card_status), "%s", lv_label_get_text(h->card_status));
         snprintf(out->info, sizeof(out->info), "%s", lv_label_get_text(h->info));

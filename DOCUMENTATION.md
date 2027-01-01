@@ -923,6 +923,17 @@ from here.
 The battery curve, the memory of the Tab5 and of the microSD, the device, the
 logs, and **Report a problem** with the report page's QR code.
 
+**Backlight test** (1.1.7): **TEST THE BACKLIGHT** shows a light grey screen
+at full brightness, then at 1 % with the backlight PWM at 200 Hz, 1 kHz,
+5 kHz (the usual frequency) and 20 kHz, 6 s each; the frequency and the level
+show in the middle. Note the one that really darkens the screen: some screens
+(ST7121) do not follow the usual frequency well at low levels. A touch stops
+the test; the usual backlight comes back either way. The steps go into the
+logs, with the time. No microSD needed.
+
+Since 1.1.7, the logs also keep **display underruns** (the blue-cyan flash,
+with the time) and when the computer stopped reading the USB log.
+
 ## Your data and privacy
 
 Everything CORE5 keeps is in the `core5/` folder of the microSD, or in the

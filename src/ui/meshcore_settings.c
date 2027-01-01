@@ -957,10 +957,10 @@ static bool build_parts(settings_t *s)
      * Données de la microSD, Journaux); the reset goes to a danger zone. */
     if ((s->tools = meshcore_tools_settings_create(col[MESHCORE_OPTIONS_STORAGE], c)) == NULL)
         return false;
-    lv_obj_t *tools = child(s->tools, 0), *logs = child(s->tools, 3);
+    lv_obj_t *tools = child(s->tools, 0), *logs = child(s->tools, 3), *light = child(s->tools, 4); /* 1.1.7 */
     meshcore_device_settings_snapshot_t ds;
     if (!meshcore_device_settings_snapshot(s->tools, &ds) || ds.reset == NULL || !move(tools, col[MESHCORE_OPTIONS_DIAGNOSTIC]) ||
-        !move(logs, col[MESHCORE_OPTIONS_DIAGNOSTIC]))
+        !move(logs, col[MESHCORE_OPTIONS_DIAGNOSTIC]) || !move(light, col[MESHCORE_OPTIONS_DIAGNOSTIC]))
         return false;
     retitle(tools, _("Device"));
     /* Batterie (0.9.8): the curve first in Diagnostic. */

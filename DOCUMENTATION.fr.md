@@ -955,6 +955,19 @@ La courbe de batterie, la mémoire de la Tab5 et de la microSD, l'appareil, les
 journaux, et **Signaler un problème** avec le QR code de la page de
 signalement.
 
+**Test du rétroéclairage** (1.1.7) : **TESTER LE RÉTROÉCLAIRAGE** affiche un
+écran gris clair à pleine luminosité, puis à 1 % avec la PWM du
+rétroéclairage à 200 Hz, 1 kHz, 5 kHz (la fréquence habituelle) et 20 kHz,
+6 s chacune ; la fréquence et le niveau s'affichent au milieu. Note celle qui
+assombrit vraiment l'écran : certains écrans (ST7121) ne suivent pas bien la
+fréquence habituelle à bas niveau. Un appui arrête le test ; le rétroéclairage
+habituel revient dans tous les cas. Les étapes vont dans les journaux, avec
+l'heure. Sans microSD.
+
+Depuis la 1.1.7, les journaux gardent aussi les **sous-alimentations de
+l'écran** (le flash bleu-cyan, avec l'heure) et le moment où le journal USB
+n'est plus lu par l'ordinateur.
+
 ## Tes données et ta vie privée
 
 Tout ce que garde CORE5 est dans le dossier `core5/` de la microSD, ou dans

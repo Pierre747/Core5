@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.1.3
+@version 1.1.7
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -515,6 +515,9 @@ msgstr "Un téléchargement est déjà en cours."
 msgid "A flood is relayed by the repeaters and takes more airtime."
 msgstr "Le flood est relayé par les répéteurs et occupe davantage le canal."
 
+msgid "A light screen at full brightness, then at %u %%, with the PWM at 200 Hz, 1 kHz, 5 kHz (the usual one) and 20 kHz, 6 s each: note which one really darkens the screen. A touch stops the test."
+msgstr "Un écran clair à pleine luminosité, puis à %u %%, avec la PWM à 200 Hz, 1 kHz, 5 kHz (l’habituelle) et 20 kHz, 6 s chacune : note celle qui assombrit vraiment l’écran. Un appui arrête le test."
+
 msgid "A name change is already running, try again in a moment."
 msgstr "Un changement de nom est déjà en cours, réessaie dans un instant."
 
@@ -772,6 +775,9 @@ msgstr "Retour au nom qu’il annonce."
 
 msgid "Backlight"
 msgstr "Rétroéclairage"
+
+msgid "Backlight test"
+msgstr "Test du rétroéclairage"
 
 msgid "Backup failed: storage missing, full or write-protected."
 msgstr "Échec de la sauvegarde : stockage absent, plein ou protégé en écriture."
@@ -3095,6 +3101,9 @@ msgstr "CIBLE ACQUISE"
 msgid "TEMPORARY CACHE"
 msgstr "CACHE TEMPORAIRE"
 
+msgid "TEST THE BACKLIGHT"
+msgstr "TESTER LE RÉTROÉCLAIRAGE"
+
 msgid "THURSDAY"
 msgstr "JEUDI"
 
@@ -3139,6 +3148,12 @@ msgstr "Réponse de test"
 
 msgid "Test mode: VERIFY returns the test answer chosen above, marked “simulated test”. A key is never declared valid without an answer from the provider."
 msgstr "Mode test : VÉRIFIER renvoie la réponse de test choisie ci-dessus, marquée « test simulé ». Une clé n’est jamais déclarée valide sans réponse du fournisseur."
+
+msgid "Test over: which frequency really darkened the screen at %u %%? The steps are in the logs, with the time."
+msgstr "Test terminé : quelle fréquence a vraiment assombri l’écran à %u %% ? Les étapes sont dans les journaux, avec l’heure."
+
+msgid "Test stopped: the usual backlight is back."
+msgstr "Test arrêté : le rétroéclairage habituel est revenu."
 
 msgid "Text size"
 msgstr "Taille du texte"

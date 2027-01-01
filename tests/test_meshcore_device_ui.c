@@ -1,4 +1,5 @@
 #define _GNU_SOURCE /* memmem */
+#include "app/meshcore_backlight_test.h"
 #include "ui/meshcore_typography.h"
 /* Options, the screens of phase 1a: Affichage et verrouillage (theme, night
  * filter, backlight veil and hook, keyboard letters, 12/24 h, time zone,
@@ -1529,6 +1530,58 @@ static void h_internal_check(lv_obj_t *holder, meshcore_device_settings_snapshot
     CHECK(meshcore_storage_remove_tree(dir));
 }
 
+/* 1.1.7: TEST THE BACKLIGHT (Options › Diagnostic): the reference at
+ * 100 %, then 1 % at 200 Hz, 1 kHz, 5 kHz and 20 kHz, then the usual
+ * frequency and the settings' level again; a touch on the sheet stops it. */
+static unsigned int light_hz[16], light_pct[16], light_calls;
+static bool light_test_hook(unsigned int hz, unsigned int percent)
+{
+    if (light_calls < 16U) {
+        light_hz[light_calls] = hz;
+        light_pct[light_calls] = percent;
+    }
+    ++light_calls;
+    return true;
+}
+
+static void test_backlight_test(void)
+{
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_DIAGNOSTIC)); /* with the logs */
+    lv_obj_t *holder = part(MESHCORE_SETTINGS_TOOLS);
+    meshcore_device_set_backlight_test_hook(light_test_hook);
+    light_calls = 0;
+    meshcore_device_settings_snapshot_t t;
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && t.light_test != NULL && t.light_sheet == NULL);
+    click(t.light_test);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && t.light_sheet != NULL);
+    CHECK(strcmp(t.light_big, "5 kHz · 100 %") == 0);
+    CHECK(light_calls == 1U && light_hz[0] == 5000U && light_pct[0] == 100U);
+    run_quiet(3100);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strcmp(t.light_big, "200 Hz · 1 %") == 0);
+    CHECK(light_calls == 2U && light_hz[1] == 200U && light_pct[1] == 1U);
+    run_quiet(6000);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strcmp(t.light_big, "1 kHz · 1 %") == 0);
+    run_quiet(12000);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && strcmp(t.light_big, "20 kHz · 1 %") == 0);
+    CHECK(light_calls == 5U && light_hz[3] == 5000U && light_pct[3] == 1U && light_hz[4] == 20000U);
+    run_quiet(6000);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && t.light_sheet == NULL && t.light_status[0] != '\0');
+    CHECK(light_calls == 6U && light_hz[5] == MESHCORE_BACKLIGHT_NORMAL_HZ);
+    CHECK(light_pct[5] == meshcore_device_prefs()->backlight);
+    /* A touch stops it, the usual backlight back at once. */
+    char over[200];
+    snprintf(over, sizeof(over), "%s", t.light_status);
+    click(t.light_test);
+    run_quiet(3100);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && t.light_sheet != NULL);
+    click(t.light_sheet);
+    CHECK(meshcore_device_settings_snapshot(holder, &t) && t.light_sheet == NULL && strcmp(t.light_status, over) != 0);
+    CHECK(light_calls == 9U && light_hz[8] == MESHCORE_BACKLIGHT_NORMAL_HZ);
+    run_quiet(30000); /* nothing runs on */
+    CHECK(light_calls == 9U);
+    meshcore_device_set_backlight_test_hook(NULL);
+}
+
 static void test_tools(void)
 {
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_STORAGE));
@@ -2929,6 +2982,7 @@ static void test_screen(int32_t width, int32_t height)
     test_mesh();
     test_bluetooth();
     test_tools();
+    test_backlight_test();
     test_gps();
     test_update();
     test_v098();
