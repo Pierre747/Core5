@@ -520,6 +520,18 @@ static void nav_event(lv_event_t *e)
                code == LV_EVENT_SIZE_CHANGED)
         sync_pages(nav);
 }
+/* 1.0.12: Options touched in the rail while one of its pages is open: back
+ * to the tiles, as ‹ OPTIONS does (it did nothing: the tab was the active
+ * one). */
+static void settings_tab_clicked(lv_event_t *e)
+{
+    lv_obj_t *nav = lv_event_get_user_data(e);
+    navigation_t *s = nav != NULL ? lv_obj_get_user_data(nav) : NULL;
+    if (s == NULL || s->settings == NULL || lv_tabview_get_tab_active(nav) != MESHCORE_TAB_SETTINGS)
+        return;
+    if (meshcore_settings_opened(s->settings) >= 0)
+        meshcore_settings_open(s->settings, -1);
+}
 static void content_event(lv_event_t *e)
 {
     if (lv_event_get_target(e) != lv_event_get_current_target(e))
@@ -714,6 +726,8 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         }
         lv_obj_t *button = lv_tabview_get_tab_button(nav, (int32_t)i);
         if (!button)
+            goto fail;
+        if (i == MESHCORE_TAB_SETTINGS && lv_obj_add_event_cb(button, settings_tab_clicked, LV_EVENT_CLICKED, nav) == NULL)
             goto fail;
         surface(button);
         lv_obj_set_flex_grow(button, 0);

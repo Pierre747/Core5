@@ -1065,8 +1065,14 @@ static void test_tiles(void)
         CHECK(lv_obj_get_child_count(snap.columns[c]) > 0);
         check_page_shown(MESHCORE_TAB_SETTINGS);
         check_nav_still(MESHCORE_TAB_SETTINGS);
-        click(snap.back);
+        /* 1.0.12: every other page closes with ‹ OPTIONS, the others with
+         * Options in the rail (it did nothing while Options was shown). */
+        if (c % 2 == 0)
+            click(snap.back);
+        else
+            select_tab(MESHCORE_TAB_SETTINGS);
         CHECK(meshcore_settings_snapshot(settings, &snap) && snap.open == -1 && !lv_obj_is_hidden(snap.landing));
+        check_nav_still(MESHCORE_TAB_SETTINGS);
         nothing_left_open();
     }
     /* Quick settings: Ne pas déranger and Vision nocturne flip and flip back. */
@@ -1087,8 +1093,9 @@ static void test_tiles(void)
     CHECK(meshcore_map_config()->offline_only == offline);
     /* Another tab and back: Options starts again from its tiles (0.8.2). */
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_RADIO));
-    select_tab(MESHCORE_TAB_SETTINGS); /* staying on the tab keeps the page */
-    CHECK(meshcore_settings_opened(settings) == MESHCORE_OPTIONS_RADIO);
+    select_tab(MESHCORE_TAB_SETTINGS); /* 1.0.12: Options in the rail, back to the tiles */
+    CHECK(meshcore_settings_opened(settings) == -1);
+    CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_RADIO));
     select_tab(MESHCORE_TAB_HOME);
     select_tab(MESHCORE_TAB_SETTINGS);
     CHECK(meshcore_settings_opened(settings) == -1);

@@ -52,6 +52,10 @@ int main(void)
     CHECK(red(meshcore_night_pixel(rgb(0x1799B0))) >= 26 && red(meshcore_night_pixel(rgb(0xBD790A))) >= 26 &&
           red(meshcore_night_pixel(rgb(0x5ECA14))) >= 24);
     CHECK(red(meshcore_night_pixel(rgb(0x414A62))) <= 26); /* a grey subtitle: not lifted by colour */
+    /* 1.0.12 (photo of the 01/01, QWERTY chosen): a chosen button's blue
+     * fill well under its text, the blue accent ink still bright. */
+    CHECK(red(meshcore_night_pixel(rgb(0x4162BE))) <= 12 && red(meshcore_night_pixel(rgb(0x4062BF))) <= 12);
+    CHECK(red(meshcore_night_pixel(rgb(0x000617))) == 31 && red(meshcore_night_pixel(rgb(0x1F46B3))) >= 20);
     uint16_t light_band[2] = {0x0000, 0xFFFF};
     meshcore_night_rgb565((uint8_t *)light_band, 2, 1, sizeof(light_band));
     CHECK(light_band[0] == 0xF800 && light_band[1] == 0);

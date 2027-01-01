@@ -1,4 +1,5 @@
 #include "meshcore_night.h"
+#include <stdbool.h>
 
 /* Brightness to red with a curve (gamma 1.6): the dark backgrounds stay
  * black (the eyes keep their night adaptation), the bright stays bright. */
@@ -24,7 +25,14 @@ uint16_t meshcore_night_pixel(uint16_t p)
          * of middle lightness: turned over they went dim (the Options icons,
          * the radar). Their colourfulness counts as ink: a grey gets nothing. */
         unsigned int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-        unsigned int v = 31U - (y > 31U ? 31U : y) + (mx - mn > 4U ? (mx - mn - 4U) * 5U / 8U : 0U);
+        /* 1.0.12: not the blues. The DAY theme's violet fills (a chosen
+         * button, QWERTY or Français; primary buttons) are middle blues:
+         * lifted, they went as bright as their text (photo of the 01/01).
+         * Its blue inks are dark enough to be bright without it. */
+        bool blue = b >= r && b >= g && g * 4U < b * 3U;
+        unsigned int v = 31U - (y > 31U ? 31U : y) + (!blue && mx - mn > 4U ? (mx - mn - 4U) * 5U / 8U : 0U);
+        if (blue && v < 21U) /* a blue fill or surface: dim, as in the dark themes (11 there) */
+            v = v * 2U / 3U;
         return (uint16_t)(LIGHT[v > 31U ? 31U : v] << 11);
     }
     unsigned int v = r > g ? r : g;
