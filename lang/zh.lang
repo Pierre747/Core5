@@ -6,7 +6,7 @@
 @name 中文
 @decimal .
 @date {year}年{mm}月{dd}日 {weekday}
-@version 1.1.3
+@version 1.2.0
 @plural none
 
 msgid "\n%u. %s"
@@ -248,6 +248,9 @@ msgstr "%s • %s • %d 颗卫星"
 
 msgid "%s • %s • GPS SEARCHING"
 msgstr "%s • %s • GPS 搜索中"
+
+msgid "%s • %s • SNR %s%ld%c%ld dB"
+msgstr "%s • %s • SNR %s%ld%c%ld dB"
 
 msgid "%s • %s %s"
 msgstr "%s • %s %s"
@@ -507,6 +510,9 @@ msgstr "已在检查中，请稍后再试。"
 msgid "A chime for every new message or new contact, through the Tab5 speaker. Silent in Do Not Disturb and in the open conversation. The click, a short dry sound on every key and button, is silent in Do Not Disturb too. The simulator stays silent."
 msgstr "每条新消息或新联系人都会通过 Tab5 扬声器提示音。勿扰模式下和打开的对话中静音。按键音（每次按键和按钮的短促声）在勿扰模式下也静音。模拟器保持静音。"
 
+msgid "A command is running: wait for its answer."
+msgstr "有命令正在执行：请等待其回复。"
+
 msgid "A contact addition is already running, try again in a moment."
 msgstr "已在添加联系人，请稍后再试。"
 
@@ -518,6 +524,9 @@ msgstr "泛洪由中继转发，占用更多通话时间。"
 
 msgid "A name change is already running, try again in a moment."
 msgstr "已在更改名称，请稍后再试。"
+
+msgid "A password is remembered for this repeater, encrypted for this Tab5."
+msgstr "已为此中继器保存密码，并针对此 Tab5 加密。"
 
 msgid "A request is already running, try again in a moment."
 msgstr "已有请求在进行中，请稍后再试。"
@@ -555,8 +564,20 @@ msgstr "加入收藏"
 msgid "ADDED"
 msgstr "已添加"
 
+msgid "ADMIN"
+msgstr "管理"
+
+msgid "ADMIN PASSWORD"
+msgstr "管理员密码"
+
+msgid "ADMINISTRATION"
+msgstr "管理"
+
 msgid "ADVERT"
 msgstr "通告"
+
+msgid "ADVERT INTERVAL"
+msgstr "广播间隔"
 
 msgid "ADVERTISED"
 msgstr "已通告"
@@ -936,6 +957,9 @@ msgstr "伴侣设备"
 msgid "CONFIRM"
 msgstr "确认"
 
+msgid "CONFIRM REBOOT"
+msgstr "确认重启"
+
 msgid "CONFIRM THE CODE"
 msgstr "确认密码"
 
@@ -947,6 +971,9 @@ msgstr "正在连接…"
 
 msgid "CONNECTION"
 msgstr "连接"
+
+msgid "CONSOLE"
+msgstr "控制台"
 
 msgid "CONTACT • %s"
 msgstr "联系人 • %s"
@@ -1103,6 +1130,12 @@ msgstr "密码已保存：开机和解锁时询问。"
 
 msgid "Coming"
 msgstr "即将推出"
+
+msgid "Command sent, waiting for the answer…"
+msgstr "命令已发送，正在等待回复…"
+
+msgid "Commands and answers appear here. Try ver, get radio, neighbors or help."
+msgstr "命令及其回复显示在这里。试试 ver、get radio、neighbors 或 help。"
 
 msgid "Companion"
 msgstr "伴侣设备"
@@ -1512,6 +1545,9 @@ msgstr "访客登录：已接受\n"
 msgid "Guest login: refused (a password is set): no status nor neighbours\n"
 msgstr "访客登录：被拒绝（已设置密码）：没有状态和邻居\n"
 
+msgid "Guest rights only with this password: administration needs the admin password."
+msgstr "此密码只有访客权限：管理需要管理员密码。"
+
 msgid "HIDDEN"
 msgstr "已隐藏"
 
@@ -1557,6 +1593,9 @@ msgstr "主页"
 msgid "Hops at most"
 msgstr "最多跳数"
 
+msgid "Hours between two flood adverts of the repeater, 3 to 48 (set flood.advert.interval)."
+msgstr "中继器两次全网广播之间的小时数，3 到 48（set flood.advert.interval）。"
+
 msgid "Humidity %s %%\n"
 msgstr "湿度 %s %%\n"
 
@@ -1571,6 +1610,9 @@ msgstr "安装 %s"
 
 msgid "INSTALLING…"
 msgstr "正在安装…"
+
+msgid "In dBm (set tx), within what the repeater’s radio allows. Too much power does not go further in a crowded mesh."
+msgstr "单位 dBm（set tx），不超过中继器无线电允许的范围。在繁忙的网络中，功率过大并不会传得更远。"
 
 msgid "In direct range: no repeater on the way to trace."
 msgstr "在直接范围内：路径上没有可追踪的中继。"
@@ -1752,6 +1794,9 @@ msgstr "已锁定"
 msgid "LOG IN"
 msgstr "登录"
 
+msgid "LOG OUT"
+msgstr "退出登录"
+
 msgid "LORA RADIO • MESHCORE PRESETS"
 msgstr "LORA 电台 • MESHCORE 预设"
 
@@ -1827,8 +1872,23 @@ msgstr "锁定时间"
 msgid "Log failed: microSD missing, full or write-protected."
 msgstr "日志失败：microSD 缺失、已满或写保护。"
 
+msgid "Log in first."
+msgstr "请先登录。"
+
 msgid "Log written: %s (%u lines)."
 msgstr "日志已写入：%s（%u 行）。"
+
+msgid "Logged in as admin."
+msgstr "已以管理员身份登录。"
+
+msgid "Logged in as admin. Password not remembered: the storage could not be written."
+msgstr "已以管理员身份登录。密码未保存：无法写入存储。"
+
+msgid "Logged out on this Tab5."
+msgstr "已在此 Tab5 上退出登录。"
+
+msgid "Logging in as admin…"
+msgstr "正在以管理员身份登录…"
 
 msgid "Logging in to the room…"
 msgstr "正在登录房间…"
@@ -1964,6 +2024,9 @@ msgstr "名称"
 
 msgid "NEARBY"
 msgstr "附近"
+
+msgid "NEIGHBOURS"
+msgstr "邻居"
 
 msgid "NETWORK"
 msgstr "网络"
@@ -2103,6 +2166,12 @@ msgstr "节点未及时应答：超出范围或消息丢失。请重试。"
 msgid "No answer from the node."
 msgstr "节点无应答。"
 
+msgid "No answer from the repeater in time: out of range, or message lost. Try again."
+msgstr "中继器未及时回复：超出范围或消息丢失。请重试。"
+
+msgid "No answer."
+msgstr "无回复。"
+
 msgid "No backup to send: EXPORT first."
 msgstr "没有可发送的备份：请先导出。"
 
@@ -2165,6 +2234,9 @@ msgstr "无 microSD。"
 
 msgid "No more banner or sound when a message arrives: they wait for you, unread, in Messages. The key click goes quiet too."
 msgstr "消息到达时不再显示横幅或发出声音：它们作为未读消息在“消息”中等你。按键音也会静音。"
+
+msgid "No neighbour heard yet."
+msgstr "尚未听到邻居。"
 
 msgid "No network connection on this device."
 msgstr "本设备没有网络连接。"
@@ -2268,14 +2340,32 @@ msgstr "无：你的通告不带位置，电台会忘记原有位置。"
 msgid "Not connected"
 msgstr "未连接"
 
+msgid "Not enough memory to open the administration."
+msgstr "内存不足，无法打开管理。"
+
 msgid "Not enough memory to open the keyboard."
 msgstr "内存不足，无法打开键盘。"
 
 msgid "Not enough room on the microSD for this area."
 msgstr "microSD 空间不足，无法存放此区域。"
 
+msgid "Not forgotten: the storage could not be written."
+msgstr "未能忘记：无法写入存储。"
+
 msgid "Not kept: 128 names given already, or characters not allowed."
 msgstr "未保留：已命名 128 个，或包含不允许的字符。"
+
+msgid "Not sent: 3 to 48 hours are expected."
+msgstr "未发送：需要 3 到 48 小时。"
+
+msgid "Not sent: a power from −9 to 30 dBm is expected."
+msgstr "未发送：功率需在 −9 到 30 dBm 之间。"
+
+msgid "Not sent: one line of 1 to 127 characters."
+msgstr "未发送：需为 1 到 127 个字符的一行。"
+
+msgid "Not sent: the password has 1 to 15 characters."
+msgstr "未发送：密码需 1 到 15 个字符。"
 
 msgid "Nothing to delete, or a deletion is already running."
 msgstr "没有可删除的内容，或删除已在进行中。"
@@ -2499,11 +2589,20 @@ msgstr "巴黎、布鲁塞尔、柏林（CET/CEST）"
 msgid "Password (empty: guest access)"
 msgstr "密码（留空：访客访问）"
 
+msgid "Password forgotten for this repeater."
+msgstr "已忘记此中继器的密码。"
+
 msgid "Password of 8 to 63 characters."
 msgstr "密码为 8 到 63 个字符。"
 
 msgid "Password refused"
 msgstr "密码被拒绝"
+
+msgid "Password refused by the repeater."
+msgstr "中继器拒绝了密码。"
+
+msgid "Password refused by the repeater: the remembered one is forgotten."
+msgstr "中继器拒绝了密码：已忘记保存的密码。"
 
 msgid "Passwords kept in RAM in this beta, never on the microSD or in the logs: to be entered again after a restart."
 msgstr "此测试版中密码保存在 RAM 中，绝不写入 microSD 或日志：重启后需重新输入。"
@@ -2592,17 +2691,29 @@ msgstr "RAM"
 msgid "READINGS"
 msgstr "读数"
 
+msgid "REBOOT"
+msgstr "重启"
+
 msgid "RECOVER"
 msgstr "恢复"
 
 msgid "REFUSED"
 msgstr "已拒绝"
 
+msgid "REMEMBER"
+msgstr "记住"
+
 msgid "REMOVE"
 msgstr "移除"
 
 msgid "REMOVE FROM FAVORITES"
 msgstr "移出收藏"
+
+msgid "RENAME"
+msgstr "重命名"
+
+msgid "RENAME THE REPEATER"
+msgstr "重命名中继器"
 
 msgid "REPEATER"
 msgstr "中继"
@@ -2642,6 +2753,9 @@ msgstr "电台错误"
 
 msgid "Radio module"
 msgstr "电台模块"
+
+msgid "Radio module lost: log in again once it is back."
+msgstr "无线电模块已断开：恢复后请重新登录。"
 
 msgid "Radio ready"
 msgstr "电台就绪"
@@ -2703,6 +2817,12 @@ msgstr "已拒绝：此镜像不是 CORE5。未作任何更改。"
 msgid "Refused: this image is not signed with the CORE5 key, or it is damaged. Nothing changed."
 msgstr "已拒绝：此镜像未用 CORE5 密钥签名，或已损坏。未作任何更改。"
 
+msgid "Remembered for this repeater only, encrypted for this Tab5."
+msgstr "仅为此中继器保存，并针对此 Tab5 加密。"
+
+msgid "Remembered until the next restart only: no storage for it."
+msgstr "仅保存到下次重启：没有可用存储。"
+
 msgid "Remove the contact?"
 msgstr "移除联系人？"
 
@@ -2741,6 +2861,9 @@ msgstr "救援队"
 
 msgid "Resets all CORE5 settings. Messages, the radio contacts and the microSD data stay."
 msgstr "重置 CORE5 的所有设置。消息、电台联系人和 microSD 上的数据保留。"
+
+msgid "Restarting: no answer expected."
+msgstr "正在重启：不会有回复。"
 
 msgid "Restore failed: no readable CORE5 backup on the microSD."
 msgstr "还原失败：microSD 上没有可读取的 CORE5 备份。"
@@ -2831,6 +2954,9 @@ msgstr "设置"
 
 msgid "SET A PIN CODE"
 msgstr "设置 PIN 码"
+
+msgid "SET CLOCK"
+msgstr "校准时钟"
 
 msgid "SET POSITION HERE"
 msgstr "将位置设在此处"
@@ -2979,6 +3105,9 @@ msgstr "传感器"
 msgid "Sent"
 msgstr "已发送"
 
+msgid "Sent to the repeater (set name): it advertises this name from then on, to everyone."
+msgstr "发送到中继器（set name）：此后它会向所有人广播这个名称。"
+
 msgid "Sent to the whole mesh (flood), the first one two minutes after the radio starts. An advert sent by hand pushes back the next one."
 msgstr "发送到整个网状网络（泛洪），第一次在电台启动两分钟后。手动发送通告会推迟下一次。"
 
@@ -3119,6 +3248,9 @@ msgstr "试听"
 
 msgid "TUESDAY"
 msgstr "星期二"
+
+msgid "TX POWER"
+msgstr "发射功率"
 
 msgid "Tab5 memory"
 msgstr "Tab5 内存"
@@ -3270,6 +3402,9 @@ msgstr "电台不提供此设置（固件早于 1.14）。"
 msgid "The radio refused the position: new try in a moment."
 msgstr "电台拒绝了位置：稍后重试。"
 
+msgid "The repeater restarts: log in again in a moment."
+msgstr "中继器正在重启：稍后请重新登录。"
+
 msgid "The sender is not among the nodes heard: no trace-route to it yet."
 msgstr "发送者不在收到的节点中：尚无到它的路由追踪。"
 
@@ -3311,6 +3446,9 @@ msgstr "此节点不在电台联系人中：请先添加。"
 
 msgid "This node is not in the radio contacts: it cannot be a favorite."
 msgstr "此节点不在电台联系人中：无法收藏。"
+
+msgid "This repeater is not in the radio contacts: add it first."
+msgstr "此中继器不在无线电联系人中：请先添加。"
 
 msgid "This room asks for a login to read and write. Enter its password, or leave it empty for guest access."
 msgstr "此房间需要登录才能读写。输入其密码，或留空以访客身份访问。"
@@ -3357,6 +3495,9 @@ msgstr "点“确认”将这些设置发送到电台模块。"
 msgid "Touch a line to change it. Everything stays in Options."
 msgstr "点按一行可修改。所有设置都保留在“设置”中。"
 
+msgid "Touch again to restart the repeater."
+msgstr "再点一次以重启中继器。"
+
 msgid "Touch for details; it is installed over USB with the flash package."
 msgstr "点按查看详情；需通过 USB 使用刷机包安装。"
 
@@ -3389,6 +3530,9 @@ msgstr "插入了两个电台：使用 USB 上的 %s；Grove 接口上的电台�
 
 msgid "Two radios: %s by Bluetooth is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
 msgstr "两个电台：使用通过蓝牙连接的 %s；Grove 接口上的电台保持开启但不再跟踪（其消息不会在此显示）。请拔下它。"
+
+msgid "Type the admin password."
+msgstr "请输入管理员密码。"
 
 msgid "Type the password of the network, then CONNECT. It stays on this Tab5 only."
 msgstr "输入网络密码，然后点“连接”。密码只保存在这台 Tab5 上。"
@@ -3461,6 +3605,9 @@ msgstr "验证"
 
 msgid "VERIFY asks the provider for a real tile; the key is only declared valid after its answer."
 msgstr "“验证”会向服务商请求一个真实图块；只有收到应答后才会判定密钥有效。"
+
+msgid "VERSION"
+msgstr "版本"
 
 msgid "VIOLET"
 msgstr "紫罗兰"
@@ -3662,6 +3809,9 @@ msgstr "正在检查互联网…"
 
 msgid "chosen"
 msgstr "已选择"
+
+msgid "command, e.g. get radio"
+msgstr "命令，例如 get radio"
 
 msgid "connected"
 msgstr "已连接"
@@ -3978,6 +4128,9 @@ msgstr "USB 电台"
 msgid "the microSD and the cache are enough offline."
 msgstr "离线时 microSD 和缓存就够了。"
 
+msgid "the repeater’s admin password"
+msgstr "中继器的管理员密码"
+
 msgid "the sender's clock is not on time"
 msgstr "发送者的时钟不准"
 
@@ -4010,6 +4163,9 @@ msgstr "直到下次重启"
 
 msgid "version %s"
 msgstr "版本 %s"
+
+msgid "waiting for the answer…"
+msgstr "正在等待回复…"
 
 msgid "yesterday "
 msgstr "昨天 "
@@ -4056,6 +4212,9 @@ msgstr "  信息"
 msgid "  Message info"
 msgstr "  消息信息"
 
+msgid "  REMEMBER"
+msgstr "  记住"
+
 msgid "  Delete"
 msgstr "  删除"
 
@@ -4070,6 +4229,9 @@ msgstr "  移除联系人"
 
 msgid "  Remove the room"
 msgstr "  移除房间"
+
+msgid "  ADMINISTRATION"
+msgstr "  管理"
 
 msgid "  Resend"
 msgstr "  重新发送"

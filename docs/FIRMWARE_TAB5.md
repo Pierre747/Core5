@@ -391,7 +391,7 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   2) le crochet `wipe_prepare` de `tab5_main.c` coupe l'écriture de
   l'historique (même au redémarrage) et monte la mémoire interne si la
   microSD est utilisée ; `meshcore_wipe` supprime, dans un fil, `history/`,
-  `cache/`, `logs/`, `backup/`, `keys.bin`, `wifi.bin` et
+  `cache/`, `logs/`, `backup/`, `keys.bin`, `wifi.bin`, `admin.bin` (1.2.0) et
   `config/seen_nodes.txt` des deux racines ; 3) redémarrage 2 s après.
   Restent : `config/prefs.txt`, `pin.txt`, `map.txt`, `lang/`, `maps/`,
   `battery.txt`, et les canaux du C6L.
@@ -1195,3 +1195,33 @@ MeshCore (Unit C6L, firmware 1.19) ou ne concerne que la Tab5.
 - Écrite à chaque heure GPS ou NTP, et à chaque réglage à la main, seulement
   si elle est décalée de 2 s ou plus : STOP, heure, VLF effacé, source, reprise.
   Aucun autre registre n'est touché (ni charge, ni sortie FOUT).
+
+## Administration des répéteurs (1.2.0)
+
+- **Connexion admin** : `CMD_SEND_LOGIN` (26) avec le mot de passe, comme la
+  connexion invité ; l'octet 1 de `PUSH_LOGIN_SUCCESS` est `is_admin`
+  (le répéteur l'envoie dans sa réponse, le compagnon le recopie). À 0 : droits
+  invité seulement, signalés comme tels (`MESHCORE_ADMIN_FAIL_NOT_ADMIN`).
+  La session est gardée comme pour les statuts (`c->logged`).
+- **Commande** : `CMD_SEND_TXT_MSG` de type `TXT_TYPE_CLI_DATA` (1), l'heure
+  de la radio et le préfixe de clé ; `RESP_SENT` donne l'attente (bornée de
+  4 à 30 s, plus la marge). Le répéteur ne répond qu'à un client admin ; sa
+  réponse arrive comme un message direct de type 1, ramassée par
+  `SYNC_NEXT_MESSAGE`, et va dans la console (`meshcore_model_admin_reply`),
+  jamais dans une conversation. `reboot` ne répond jamais : son délai écoulé
+  compte comme fait, la session est perdue.
+- **Modèle** : `meshcore_admin_t` (un répéteur à la fois), 16 lignes
+  commande / réponse en anneau ; le mot de passe ne reste dans le modèle que
+  jusqu'à son envoi (effacé par `meshcore_model_take_admin`).
+- **Mots de passe retenus** : `src/app/meshcore_admin_file.c`,
+  `core5/admin.bin` : « C5AD », version 1, 16 fiches (préfixe de 6 octets,
+  ordre d'usage, mot de passe de 15 caractères ASCII imprimables au plus)
+  scellées en AES-256-GCM avec `tab5_secrets_cipher("C5AD")`. Fichier
+  refusé (autre Tab5, abîmé) : laissé tel quel jusqu'au prochain
+  enregistrement. Sans stockage ni clé : mémoire vive. Tests :
+  `test_meshcore_admin_file`, `test_meshcore_companion` (`test_admin`),
+  `test_meshcore_contacts`.
+- **Interface** : `src/ui/meshcore_admin_sheet.c`, construite à la première
+  ouverture depuis la fiche d'un répéteur. Le simulateur a une console de
+  répéteur (`meshcore_sim.c`, `sim_admin`) : « wrong » est refusé,
+  « guest » ne donne que les droits invité.

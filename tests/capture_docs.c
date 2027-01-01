@@ -19,6 +19,7 @@
 #include "ui/meshcore_connectivity.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_admin_sheet.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_radio_sheet.h"
 #include "ui/meshcore_setup.h"
@@ -537,6 +538,38 @@ int main(int argc, char **argv)
     }
     advance(now + 400);
     save("node-sheet");
+    /* 1.2.0: the repeater's administration: the login, then the console. */
+    {
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.admin != NULL);
+        lv_obj_send_event(ns.admin, LV_EVENT_CLICKED, NULL);
+        advance(now + 100);
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns));
+        meshcore_admin_sheet_snapshot_t as;
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.shown);
+        lv_textarea_set_text(as.password, "root42");
+        advance(now + 300);
+        save("admin-login");
+        tap(as.connect);
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ADMIN_MS + 50U);
+        advance(now + 200);
+        for (int k = 0; k < 3; ++k) {
+            tap(as.quick[k == 2 ? 2 : k]);
+            meshcore_sim_advance(&sim, MESHCORE_SIM_ADMIN_MS + 50U);
+            advance(now + 200);
+        }
+        lv_textarea_set_text(as.input, "get radio");
+        tap(as.send);
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ADMIN_MS + 50U);
+        advance(now + 200);
+        lv_textarea_set_text(as.input, "set advert.interval 240");
+        advance(now + 300);
+        save("admin-console");
+        lv_textarea_set_text(as.input, "");
+        tap(as.quick[9]); /* LOG OUT */
+        tap(as.close);
+        advance(now + 300);
+    }
     meshcore_contacts_dismiss(contacts);
     advance(now + 300);
     /* 0.9.44: a repeater renamed on this Tab5 only. */

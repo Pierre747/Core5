@@ -21,6 +21,7 @@
 #include "tab5_wifi.h"
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
+#include "app/meshcore_admin_file.h"
 #include "app/meshcore_storage_usage.h"
 #include "ui/meshcore_cjk_font.h"
 #include "ui/meshcore_emoji.h"
@@ -45,6 +46,7 @@
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_gps_link.h"
+#include "ui/meshcore_admin_sheet.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_motion.h"
 #include "ui/meshcore_navigation.h"
@@ -209,6 +211,41 @@ static meshcore_key_backend_t map_keys_backend(void)
     return b;
 }
 
+/* 1.2.0: admin passwords of repeaters, per repeater (core5/admin.bin),
+ * sealed like the map keys; RAM only without storage or sealing key. */
+static meshcore_admin_file_t admin_file;
+
+static void admin_passwords_init(void)
+{
+    bool kept = store_root != NULL && tab5_secrets_ready();
+    if (!kept) {
+        (void)meshcore_admin_file_open(&admin_file, NULL, NULL);
+        ESP_LOGW(TAG, "admin passwords: %s, kept in RAM until restart",
+                 store_root != NULL ? "no sealing key" : "no microSD and no internal storage");
+    } else {
+        const meshcore_wifi_cipher_t cipher = tab5_secrets_cipher("C5AD");
+        char path[64];
+        snprintf(path, sizeof(path), "%s/core5/admin.bin", store_root);
+        switch (meshcore_admin_file_open(&admin_file, path, &cipher)) {
+        case MESHCORE_ADMIN_FILE_READ:
+            ESP_LOGI(TAG, "admin passwords: %u repeater(s) read from %s", meshcore_admin_file_count(&admin_file),
+                     store_name());
+            if (tab5_secrets_legacy_opened())
+                (void)meshcore_admin_file_resave(&admin_file);
+            break;
+        case MESHCORE_ADMIN_FILE_REFUSED:
+            ESP_LOGW(TAG, "admin passwords: core5/admin.bin not readable with this Tab5's key (another Tab5, or "
+                          "damaged); kept until a password is saved");
+            break;
+        default:
+            ESP_LOGI(TAG, "admin passwords: in %s (core5/admin.bin), none yet", store_name());
+            break;
+        }
+    }
+    meshcore_admin_store_t store = meshcore_admin_file_store(&admin_file);
+    meshcore_admin_sheet_set_store(&store);
+}
+
 /* Options > Outils > Données de la microSD. */
 static bool card_secrets(meshcore_card_secrets_t *out)
 {
@@ -234,6 +271,8 @@ static bool card_recover(meshcore_card_secrets_t *out)
         meshcore_keys_init(&map_keys, &b, false);
         meshcore_map_keys_changed();
     }
+    if (keys_on_card)
+        admin_passwords_init(); /* 1.2.0 */
     bool wifi = tab5_wifi_card_reload();
     ESP_LOGI(TAG, "microSD secrets read again: %u map key(s), Wi-Fi %s", meshcore_keys_file_count(&key_file),
              wifi ? "read" : "not read");
@@ -902,6 +941,7 @@ void app_main(void)
     meshcore_key_backend_t key_backend = map_keys_backend();
     meshcore_keys_init(&map_keys, &key_backend, false);
     meshcore_map_set_keys(&map_keys);
+    admin_passwords_init(); /* 1.2.0 */
     meshcore_device_set_card_secrets_hooks(card_secrets, card_recover);
     boot_step(step_keys, store_root != NULL ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
               card ? _("on the microSD") : store_internal ? _("in the Tab5 memory") : _("until the next restart"));

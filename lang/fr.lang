@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.1.3
+@version 1.2.0
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -247,6 +247,9 @@ msgstr "%s • %s • %d SAT."
 
 msgid "%s • %s • GPS SEARCHING"
 msgstr "%s • %s • GPS EN RECHERCHE"
+
+msgid "%s • %s • SNR %s%ld%c%ld dB"
+msgstr "%s • %s • SNR %s%ld%c%ld dB"
 
 msgid "%s • %s %s"
 msgstr "%s • %s %s"
@@ -506,6 +509,9 @@ msgstr "Une vérification est déjà en cours, réessaie dans un instant."
 msgid "A chime for every new message or new contact, through the Tab5 speaker. Silent in Do Not Disturb and in the open conversation. The click, a short dry sound on every key and button, is silent in Do Not Disturb too. The simulator stays silent."
 msgstr "Un carillon à chaque nouveau message ou nouveau contact, par le haut-parleur de la Tab5. Muet en Ne pas déranger et dans la conversation ouverte. Le clic, un petit son sec à chaque touche du clavier et à chaque bouton, reste audible en Ne pas déranger. Le simulateur reste muet."
 
+msgid "A command is running: wait for its answer."
+msgstr "Une commande est en cours : attends sa réponse."
+
 msgid "A contact addition is already running, try again in a moment."
 msgstr "Un ajout de contact est déjà en cours, réessaie dans un instant."
 
@@ -517,6 +523,9 @@ msgstr "Le flood est relayé par les répéteurs et occupe davantage le canal."
 
 msgid "A name change is already running, try again in a moment."
 msgstr "Un changement de nom est déjà en cours, réessaie dans un instant."
+
+msgid "A password is remembered for this repeater, encrypted for this Tab5."
+msgstr "Un mot de passe est retenu pour ce répéteur, chiffré pour cette Tab5."
 
 msgid "A request is already running, try again in a moment."
 msgstr "Une demande est déjà en cours, réessaie dans un instant."
@@ -554,8 +563,20 @@ msgstr "AJOUTER AUX FAVORIS"
 msgid "ADDED"
 msgstr "AJOUTÉ"
 
+msgid "ADMIN"
+msgstr "ADMIN"
+
+msgid "ADMIN PASSWORD"
+msgstr "MOT DE PASSE ADMIN"
+
+msgid "ADMINISTRATION"
+msgstr "ADMINISTRATION"
+
 msgid "ADVERT"
 msgstr "ANNONCE"
+
+msgid "ADVERT INTERVAL"
+msgstr "INTERVALLE D'ANNONCE"
 
 msgid "ADVERTISED"
 msgstr "ANNONCÉ"
@@ -935,6 +956,9 @@ msgstr "COMPAGNON"
 msgid "CONFIRM"
 msgstr "CONFIRMER"
 
+msgid "CONFIRM REBOOT"
+msgstr "CONFIRMER LE REDÉMARRAGE"
+
 msgid "CONFIRM THE CODE"
 msgstr "CONFIRME LE CODE"
 
@@ -946,6 +970,9 @@ msgstr "CONNEXION EN COURS…"
 
 msgid "CONNECTION"
 msgstr "CONNEXION"
+
+msgid "CONSOLE"
+msgstr "CONSOLE"
 
 msgid "CONTACT • %s"
 msgstr "CONTACT • %s"
@@ -1102,6 +1129,12 @@ msgstr "Code enregistré : demandé au démarrage et pour déverrouiller."
 
 msgid "Coming"
 msgstr "J'arrive"
+
+msgid "Command sent, waiting for the answer…"
+msgstr "Commande envoyée, en attente de la réponse…"
+
+msgid "Commands and answers appear here. Try ver, get radio, neighbors or help."
+msgstr "Les commandes et leurs réponses s'affichent ici. Essaie ver, get radio, neighbors ou help."
 
 msgid "Companion"
 msgstr "Compagnon"
@@ -1511,6 +1544,9 @@ msgstr "Connexion invité : acceptée\n"
 msgid "Guest login: refused (a password is set): no status nor neighbours\n"
 msgstr "Connexion invité : refusée (un mot de passe est réglé) : ni état ni voisins\n"
 
+msgid "Guest rights only with this password: administration needs the admin password."
+msgstr "Ce mot de passe ne donne que les droits invité : l'administration demande le mot de passe admin."
+
 msgid "HIDDEN"
 msgstr "AUCUNE"
 
@@ -1556,6 +1592,9 @@ msgstr "Accueil"
 msgid "Hops at most"
 msgstr "Sauts au plus"
 
+msgid "Hours between two flood adverts of the repeater, 3 to 48 (set flood.advert.interval)."
+msgstr "Heures entre deux annonces du répéteur sur tout le réseau, de 3 à 48 (set flood.advert.interval)."
+
 msgid "Humidity %s %%\n"
 msgstr "Humidité %s %%\n"
 
@@ -1570,6 +1609,9 @@ msgstr "INSTALLER %s"
 
 msgid "INSTALLING…"
 msgstr "INSTALLATION…"
+
+msgid "In dBm (set tx), within what the repeater’s radio allows. Too much power does not go further in a crowded mesh."
+msgstr "En dBm (set tx), dans la limite de ce que permet la radio du répéteur. Trop de puissance ne porte pas plus loin dans un réseau chargé."
 
 msgid "In direct range: no repeater on the way to trace."
 msgstr "À portée directe : aucun répéteur à tracer sur le trajet."
@@ -1751,6 +1793,9 @@ msgstr "VERROUILLÉ"
 msgid "LOG IN"
 msgstr "CONNEXION"
 
+msgid "LOG OUT"
+msgstr "SE DÉCONNECTER"
+
 msgid "LORA RADIO • MESHCORE PRESETS"
 msgstr "RADIO LORA • PRÉRÉGLAGES MESHCORE"
 
@@ -1826,8 +1871,23 @@ msgstr "Verrouillage après"
 msgid "Log failed: microSD missing, full or write-protected."
 msgstr "Journal impossible : microSD absente, pleine ou protégée."
 
+msgid "Log in first."
+msgstr "Connecte-toi d'abord."
+
 msgid "Log written: %s (%u lines)."
 msgstr "Journal écrit : %s (%u lignes)."
+
+msgid "Logged in as admin."
+msgstr "Connecté en administrateur."
+
+msgid "Logged in as admin. Password not remembered: the storage could not be written."
+msgstr "Connecté en administrateur. Mot de passe non retenu : le stockage n'a pas pu être écrit."
+
+msgid "Logged out on this Tab5."
+msgstr "Déconnecté sur cette Tab5."
+
+msgid "Logging in as admin…"
+msgstr "Connexion en administrateur…"
 
 msgid "Logging in to the room…"
 msgstr "Connexion au salon…"
@@ -1963,6 +2023,9 @@ msgstr "NOM"
 
 msgid "NEARBY"
 msgstr "À PROXIMITÉ"
+
+msgid "NEIGHBOURS"
+msgstr "VOISINS"
 
 msgid "NETWORK"
 msgstr "RÉSEAU"
@@ -2102,6 +2165,12 @@ msgstr "Pas de réponse du nœud dans le délai : hors de portée, ou message pe
 msgid "No answer from the node."
 msgstr "Pas de réponse du nœud."
 
+msgid "No answer from the repeater in time: out of range, or message lost. Try again."
+msgstr "Pas de réponse du répéteur à temps : hors de portée, ou message perdu. Réessaie."
+
+msgid "No answer."
+msgstr "Pas de réponse."
+
 msgid "No backup to send: EXPORT first."
 msgstr "Aucune sauvegarde à envoyer : EXPORTER d'abord."
 
@@ -2164,6 +2233,9 @@ msgstr "microSD absente."
 
 msgid "No more banner or sound when a message arrives: they wait for you, unread, in Messages. The key click goes quiet too."
 msgstr "Plus de bannière ni de son à l’arrivée d’un message : ils t’attendent, non lus, dans Messages. Le clic des touches se tait aussi."
+
+msgid "No neighbour heard yet."
+msgstr "Aucun voisin entendu pour l'instant."
 
 msgid "No network connection on this device."
 msgstr "Pas de connexion réseau sur cet appareil."
@@ -2267,14 +2339,32 @@ msgstr "Aucune : tes annonces ne portent pas de position, la radio oublie celle 
 msgid "Not connected"
 msgstr "Non connecté"
 
+msgid "Not enough memory to open the administration."
+msgstr "Pas assez de mémoire pour ouvrir l'administration."
+
 msgid "Not enough memory to open the keyboard."
 msgstr "Pas assez de mémoire pour ouvrir le clavier."
 
 msgid "Not enough room on the microSD for this area."
 msgstr "Place insuffisante sur la microSD pour cette zone."
 
+msgid "Not forgotten: the storage could not be written."
+msgstr "Non oublié : le stockage n'a pas pu être écrit."
+
 msgid "Not kept: 128 names given already, or characters not allowed."
 msgstr "Non gardé : 128 noms déjà donnés, ou caractères non permis."
+
+msgid "Not sent: 3 to 48 hours are expected."
+msgstr "Non envoyé : il faut de 3 à 48 heures."
+
+msgid "Not sent: a power from −9 to 30 dBm is expected."
+msgstr "Non envoyé : il faut une puissance de −9 à 30 dBm."
+
+msgid "Not sent: one line of 1 to 127 characters."
+msgstr "Non envoyé : une seule ligne de 1 à 127 caractères."
+
+msgid "Not sent: the password has 1 to 15 characters."
+msgstr "Non envoyé : le mot de passe a de 1 à 15 caractères."
 
 msgid "Nothing to delete, or a deletion is already running."
 msgstr "Rien à supprimer, ou une suppression est déjà en cours."
@@ -2498,11 +2588,20 @@ msgstr "Paris, Bruxelles, Berlin (CET/CEST)"
 msgid "Password (empty: guest access)"
 msgstr "Mot de passe (vide : accès invité)"
 
+msgid "Password forgotten for this repeater."
+msgstr "Mot de passe oublié pour ce répéteur."
+
 msgid "Password of 8 to 63 characters."
 msgstr "Mot de passe de 8 à 63 caractères."
 
 msgid "Password refused"
 msgstr "Mot de passe refusé"
+
+msgid "Password refused by the repeater."
+msgstr "Mot de passe refusé par le répéteur."
+
+msgid "Password refused by the repeater: the remembered one is forgotten."
+msgstr "Mot de passe refusé par le répéteur : celui qui était retenu est oublié."
 
 msgid "Passwords kept in RAM in this beta, never on the microSD or in the logs: to be entered again after a restart."
 msgstr "Mots de passe gardés en mémoire vive dans cette bêta, jamais sur la microSD ni dans les journaux : à ressaisir après un redémarrage."
@@ -2591,17 +2690,29 @@ msgstr "mémoire vive"
 msgid "READINGS"
 msgstr "MESURES"
 
+msgid "REBOOT"
+msgstr "REDÉMARRER"
+
 msgid "RECOVER"
 msgstr "RÉCUPÉRER"
 
 msgid "REFUSED"
 msgstr "REFUSÉE"
 
+msgid "REMEMBER"
+msgstr "RETENIR"
+
 msgid "REMOVE"
 msgstr "RETIRER"
 
 msgid "REMOVE FROM FAVORITES"
 msgstr "RETIRER DES FAVORIS"
+
+msgid "RENAME"
+msgstr "RENOMMER"
+
+msgid "RENAME THE REPEATER"
+msgstr "RENOMMER LE RÉPÉTEUR"
 
 msgid "REPEATER"
 msgstr "RÉPÉTEUR"
@@ -2641,6 +2752,9 @@ msgstr "Radio en erreur"
 
 msgid "Radio module"
 msgstr "Module radio"
+
+msgid "Radio module lost: log in again once it is back."
+msgstr "Module radio perdu : reconnecte-toi quand il sera revenu."
 
 msgid "Radio ready"
 msgstr "Radio prête"
@@ -2702,6 +2816,12 @@ msgstr "Refusée : cette image n’est pas CORE5. Rien n’a changé."
 msgid "Refused: this image is not signed with the CORE5 key, or it is damaged. Nothing changed."
 msgstr "Refusée : cette image n’est pas signée avec la clé de CORE5, ou elle est abîmée. Rien n’a changé."
 
+msgid "Remembered for this repeater only, encrypted for this Tab5."
+msgstr "Retenu pour ce répéteur seulement, chiffré pour cette Tab5."
+
+msgid "Remembered until the next restart only: no storage for it."
+msgstr "Retenu jusqu'au prochain redémarrage seulement : pas de stockage pour lui."
+
 msgid "Remove the contact?"
 msgstr "Retirer le contact ?"
 
@@ -2740,6 +2860,9 @@ msgstr "Équipe secours"
 
 msgid "Resets all CORE5 settings. Messages, the radio contacts and the microSD data stay."
 msgstr "Remet tous les réglages de CORE5 à zéro. Les messages, les contacts de la radio et les données de la microSD restent."
+
+msgid "Restarting: no answer expected."
+msgstr "Redémarrage : pas de réponse attendue."
 
 msgid "Restore failed: no readable CORE5 backup on the microSD."
 msgstr "Restauration impossible : aucune sauvegarde CORE5 lisible sur la microSD."
@@ -2830,6 +2953,9 @@ msgstr "RÉGLER"
 
 msgid "SET A PIN CODE"
 msgstr "CHOISIR UN CODE PIN"
+
+msgid "SET CLOCK"
+msgstr "METTRE À L'HEURE"
 
 msgid "SET POSITION HERE"
 msgstr "POSITIONNER ICI"
@@ -2978,6 +3104,9 @@ msgstr "Capteur"
 msgid "Sent"
 msgstr "Envoyé"
 
+msgid "Sent to the repeater (set name): it advertises this name from then on, to everyone."
+msgstr "Envoyé au répéteur (set name) : il annonce ce nom dès lors, à tout le monde."
+
 msgid "Sent to the whole mesh (flood), the first one two minutes after the radio starts. An advert sent by hand pushes back the next one."
 msgstr "Diffusée à tout le réseau (flood), la première deux minutes après le démarrage de la radio. Une annonce envoyée à la main repousse la suivante."
 
@@ -3118,6 +3247,9 @@ msgstr "ESSAYER"
 
 msgid "TUESDAY"
 msgstr "MARDI"
+
+msgid "TX POWER"
+msgstr "PUISSANCE TX"
 
 msgid "Tab5 memory"
 msgstr "mémoire de la Tab5"
@@ -3269,6 +3401,9 @@ msgstr "La radio ne donne pas ce réglage (firmware avant 1.14)."
 msgid "The radio refused the position: new try in a moment."
 msgstr "La radio a refusé la position : nouvel essai dans un instant."
 
+msgid "The repeater restarts: log in again in a moment."
+msgstr "Le répéteur redémarre : reconnecte-toi dans un instant."
+
 msgid "The sender is not among the nodes heard: no trace-route to it yet."
 msgstr "L'expéditeur ne fait pas partie des nœuds entendus : pas encore de trace-route vers lui."
 
@@ -3310,6 +3445,9 @@ msgstr "Ce nœud n'est pas dans les contacts de la radio : ajoute-le d'abord."
 
 msgid "This node is not in the radio contacts: it cannot be a favorite."
 msgstr "Ce nœud n'est pas dans les contacts de la radio : pas de favori possible."
+
+msgid "This repeater is not in the radio contacts: add it first."
+msgstr "Ce répéteur n'est pas dans les contacts de la radio : ajoute-le d'abord."
 
 msgid "This room asks for a login to read and write. Enter its password, or leave it empty for guest access."
 msgstr "Ce salon demande une connexion pour lire et écrire. Saisis son mot de passe, ou laisse vide pour l’accès invité."
@@ -3356,6 +3494,9 @@ msgstr "Touche CONFIRMER pour envoyer ces réglages au module radio."
 msgid "Touch a line to change it. Everything stays in Options."
 msgstr "Touche une ligne pour la modifier. Tout reste réglable dans Options."
 
+msgid "Touch again to restart the repeater."
+msgstr "Touche à nouveau pour redémarrer le répéteur."
+
 msgid "Touch for details; it is installed over USB with the flash package."
 msgstr "Touche pour les détails ; elle s’installe par USB avec le paquet de flash."
 
@@ -3388,6 +3529,9 @@ msgstr "Deux radios branchées : %s, par USB, est utilisée ; la radio du port G
 
 msgid "Two radios: %s by Bluetooth is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
 msgstr "Deux radios : %s, par Bluetooth, est utilisée ; la radio du port Grove reste allumée mais n’est plus suivie (ses messages ne s’affichent pas ici). Débranche-la."
+
+msgid "Type the admin password."
+msgstr "Tape le mot de passe admin."
 
 msgid "Type the password of the network, then CONNECT. It stays on this Tab5 only."
 msgstr "Tape le mot de passe du réseau, puis CONNECTER. Il reste sur cette Tab5 uniquement."
@@ -3460,6 +3604,9 @@ msgstr "VÉRIFIER"
 
 msgid "VERIFY asks the provider for a real tile; the key is only declared valid after its answer."
 msgstr "VÉRIFIER demande une vraie tuile au fournisseur ; la clé n’est déclarée valide qu’après sa réponse."
+
+msgid "VERSION"
+msgstr "VERSION"
 
 msgid "VIOLET"
 msgstr "VIOLET"
@@ -3661,6 +3808,9 @@ msgstr "vérification d’Internet…"
 
 msgid "chosen"
 msgstr "choisis"
+
+msgid "command, e.g. get radio"
+msgstr "commande, par ex. get radio"
 
 msgid "connected"
 msgstr "connecté"
@@ -3977,6 +4127,9 @@ msgstr "la radio USB"
 msgid "the microSD and the cache are enough offline."
 msgstr "la microSD et le cache suffisent hors ligne."
 
+msgid "the repeater’s admin password"
+msgstr "le mot de passe admin du répéteur"
+
 msgid "the sender's clock is not on time"
 msgstr "l'horloge de l'expéditeur n'est pas à l'heure"
 
@@ -4009,6 +4162,9 @@ msgstr "jusqu’au prochain redémarrage"
 
 msgid "version %s"
 msgstr "version %s"
+
+msgid "waiting for the answer…"
+msgstr "en attente de la réponse…"
 
 msgid "yesterday "
 msgstr "hier "
@@ -4055,6 +4211,9 @@ msgstr "  Info"
 msgid "  Message info"
 msgstr "  Infos du message"
 
+msgid "  REMEMBER"
+msgstr "  RETENIR"
+
 msgid "  Delete"
 msgstr "  Supprimer"
 
@@ -4069,6 +4228,9 @@ msgstr "  Retirer le contact"
 
 msgid "  Remove the room"
 msgstr "  Retirer la room"
+
+msgid "  ADMINISTRATION"
+msgstr "  ADMINISTRATION"
 
 msgid "  Resend"
 msgstr "  Renvoyer"

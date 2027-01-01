@@ -11,6 +11,32 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.2.0 — 01/01/2027 (bêta)
+
+### Majeur
+- **Administration des répéteurs à distance** : fiche d'un répéteur ›
+  **ADMINISTRATION**. Connexion avec son mot de passe admin, puis en un
+  appui : version, voisins (avec leur nom, depuis quand et leur SNR),
+  horloge et mise à l'heure, annonce, nom, puissance d'émission, intervalle
+  d'annonce, redémarrage (deux appuis) et déconnexion. Sans microSD.
+- **Console** : n'importe quelle commande du répéteur MeshCore, les 16
+  dernières avec leurs réponses, et ↑ pour rappeler les précédentes.
+- **Mots de passe admin retenus par répéteur**, chiffrés pour cette Tab5
+  comme les mots de passe Wi-Fi (`core5/admin.bin`, microSD ou mémoire de la
+  Tab5), 16 répéteurs au plus ; **OUBLIER** l'efface, un mot de passe refusé
+  est oublié tout seul.
+
+### Mineur
+- Un mot de passe qui ne donne que les droits invité est signalé comme tel
+  (la radio dit si la connexion est admin).
+- Les réponses de la console ne vont jamais dans les conversations.
+- L'effacement d'urgence supprime aussi `core5/admin.bin`.
+- La fenêtre d'administration n'est construite qu'à sa première ouverture
+  (mémoire).
+- Packs de langue 1.2.0 ; le simulateur a une console de répéteur pour les
+  essais.
+- Images de la documentation : connexion et console d'administration.
+
 ## 1.1.8 — 01/01/2027 (bêta)
 
 ### Majeur

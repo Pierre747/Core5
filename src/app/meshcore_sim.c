@@ -392,6 +392,81 @@ static void transition(meshcore_sim_t *s)
 
 /* ---- Advert and discovery asked by the user ----------------------------- */
 
+/* 1.2.0: a repeater's console, as the MeshCore repeater firmware answers
+ * (CommonCLI): "get x" gives "> value", a setting "OK", "neighbors" one
+ * "prefix:seconds:snr×4" line each, "reboot" nothing at all. */
+static void sim_admin(meshcore_sim_t *s)
+{
+    s->admin_pending = false;
+    const meshcore_node_t *n = meshcore_model_find_node(s->model, s->admin_key);
+    if (s->admin_login) {
+        meshcore_admin_failure_t why = !connected(s)                             ? MESHCORE_ADMIN_FAIL_NO_RADIO
+                                       : n == NULL                               ? MESHCORE_ADMIN_FAIL_NOT_CONTACT
+                                       : strcmp(s->admin_password, "wrong") == 0 ? MESHCORE_ADMIN_FAIL_REFUSED
+                                       : strcmp(s->admin_password, "guest") == 0 ? MESHCORE_ADMIN_FAIL_NOT_ADMIN
+                                                                                 : MESHCORE_ADMIN_FAIL_NONE;
+        memset(s->admin_password, 0, sizeof(s->admin_password));
+        if (why == MESHCORE_ADMIN_FAIL_NONE && n != NULL && s->admin_name[0] == '\0')
+            snprintf(s->admin_name, sizeof(s->admin_name), "%s", n->name);
+        meshcore_model_admin_login_result(s->model, why);
+        return;
+    }
+    if (!connected(s)) {
+        meshcore_model_admin_failed(s->model, MESHCORE_ADMIN_FAIL_NO_RADIO);
+        return;
+    }
+    const char *c = s->admin_command;
+    char reply[MESHCORE_MODEL_ADMIN_REPLY_SIZE];
+    uint32_t epoch = meshcore_model_wall_epoch(s->model, s->clock_ms);
+    uint32_t day = (epoch != 0 ? epoch : 1798814400U + s->clock_ms / 1000U) % 86400U; /* no wall clock: 1 Jan. 2027, noon */
+    if (strcmp(c, "reboot") == 0) {
+        meshcore_model_admin_failed(s->model, MESHCORE_ADMIN_FAIL_NO_ANSWER); /* it restarts, silent */
+        return;
+    }
+    if (strcmp(c, "ver") == 0)
+        snprintf(reply, sizeof(reply), "v1.11.0-sim (Build: 1-Jan-2027)");
+    else if (strcmp(c, "clock") == 0 || strcmp(c, "clock sync") == 0)
+        snprintf(reply, sizeof(reply), "%s%02u:%02u - 1/1/2027 UTC", c[5] != '\0' ? "OK - clock set: " : "",
+                 (unsigned)(day / 3600U), (unsigned)(day / 60U % 60U));
+    else if (strcmp(c, "get name") == 0)
+        snprintf(reply, sizeof(reply), "> %s", s->admin_name);
+    else if (strncmp(c, "set name ", 9) == 0) {
+        snprintf(s->admin_name, sizeof(s->admin_name), "%s", c + 9);
+        snprintf(reply, sizeof(reply), "OK");
+    } else if (strcmp(c, "get radio") == 0)
+        snprintf(reply, sizeof(reply), "> 869.525,250.0,11,5");
+    else if (strcmp(c, "get tx") == 0)
+        snprintf(reply, sizeof(reply), "> 22");
+    else if (strcmp(c, "get advert.interval") == 0)
+        snprintf(reply, sizeof(reply), "> 0");
+    else if (strcmp(c, "get flood.advert.interval") == 0)
+        snprintf(reply, sizeof(reply), "> 12");
+    else if (strncmp(c, "set ", 4) == 0)
+        snprintf(reply, sizeof(reply), "OK");
+    else if (strcmp(c, "advert") == 0)
+        snprintf(reply, sizeof(reply), "OK - Advert sent");
+    else if (strcmp(c, "neighbors") == 0) {
+        size_t used = 0, shown = 0;
+        reply[0] = '\0';
+        for (size_t i = 0; i < meshcore_model_node_count(s->model) && shown < 4; ++i) {
+            const meshcore_node_t *o = meshcore_model_node(s->model, i);
+            if (o == NULL || o == n || o->type != MESHCORE_NODE_REPEATER)
+                continue;
+            int w = snprintf(reply + used, sizeof(reply) - used, "%s%02X%02X%02X%02X:%u:%d", shown > 0 ? "\n" : "",
+                             o->key[0], o->key[1], o->key[2], o->key[3], (unsigned)(60U + 97U * shown),
+                             (int)spread(s, 24 - 14 * (int32_t)shown, 10));
+            if (w < 0 || (size_t)w >= sizeof(reply) - used)
+                break;
+            used += (size_t)w;
+            ++shown;
+        }
+        if (shown == 0)
+            snprintf(reply, sizeof(reply), "-none-");
+    } else
+        snprintf(reply, sizeof(reply), "Unknown command");
+    meshcore_model_admin_reply(s->model, s->admin_key, reply, s->clock_ms);
+}
+
 static void take_actions(meshcore_sim_t *s)
 {
     meshcore_advert_scope_t scope;
@@ -413,6 +488,11 @@ static void take_actions(meshcore_sim_t *s)
     if (!s->login_pending && meshcore_model_take_login(s->model, NULL, NULL)) {
         s->login_pending = true;
         s->login_due_ms = s->clock_ms + MESHCORE_SIM_LOGIN_MS;
+    }
+    if (!s->admin_pending && meshcore_model_take_admin(s->model, s->admin_key, &s->admin_login, s->admin_password,
+                                                       s->admin_command)) {
+        s->admin_pending = true;
+        s->admin_due_ms = s->clock_ms + MESHCORE_SIM_ADMIN_MS;
     }
     if (!s->remove_pending && meshcore_model_take_remove(s->model, NULL, NULL, NULL)) {
         s->remove_pending = true;
@@ -544,6 +624,8 @@ static void process_actions(meshcore_sim_t *s)
         s->login_pending = false;
         meshcore_model_login_result(s->model, connected(s));
     }
+    if (s->admin_pending && due(s->clock_ms, s->admin_due_ms))
+        sim_admin(s);
     if (s->remove_pending && due(s->clock_ms, s->remove_due_ms)) {
         s->remove_pending = false;
         meshcore_model_remove_result(s->model, connected(s));
@@ -885,6 +967,8 @@ void meshcore_sim_advance(meshcore_sim_t *s, uint32_t elapsed)
             step = SIM_MIN(step, until(s->clock_ms, s->status_due_ms));
         if (s->login_pending)
             step = SIM_MIN(step, until(s->clock_ms, s->login_due_ms));
+        if (s->admin_pending)
+            step = SIM_MIN(step, until(s->clock_ms, s->admin_due_ms));
         if (s->stranger_advert)
             step = SIM_MIN(step, until(s->clock_ms, s->stranger_advert_ms));
         if (s->discovery_running) {

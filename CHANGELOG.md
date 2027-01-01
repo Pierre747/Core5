@@ -11,6 +11,30 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.2.0 — 2027-01-01 (beta)
+
+### Major
+- **Remote administration of repeaters**: a repeater's sheet ›
+  **ADMINISTRATION**. Log in with its admin password, then in one touch:
+  version, neighbours (by name, how long ago and their SNR), clock and
+  clock sync, advert, name, transmit power, advert interval, reboot (two
+  touches) and log out. No microSD needed.
+- **Console**: any command of the MeshCore repeater, the last 16 with their
+  answers, and ↑ to recall the earlier ones.
+- **Admin passwords remembered per repeater**, encrypted for this Tab5 like
+  the Wi-Fi passwords (`core5/admin.bin`, microSD or Tab5 memory), 16
+  repeaters at most; **FORGET** erases one, a refused password is forgotten
+  by itself.
+
+### Minor
+- A password giving guest rights only is reported as such (the radio says
+  whether the login is an admin's).
+- Console answers never go to the conversations.
+- The emergency wipe also removes `core5/admin.bin`.
+- The administration sheet is built only when first opened (memory).
+- Language packs 1.2.0; the simulator has a repeater console for testing.
+- Documentation pictures: administration login and console.
+
 ## 1.1.8 — 2027-01-01 (beta)
 
 ### Major

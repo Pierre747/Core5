@@ -45,6 +45,8 @@ typedef struct {
     bool tracing;     /* trace-route sent, answer awaited */
     char route[512];  /* last trace of this node, "" before one */
     char details[1024]; /* 0.9.49: what its inquiry and adverts taught, "" when nothing */
+    lv_obj_t *admin;       /* 1.2.0: ADMINISTRATION (repeaters), NULL when hidden */
+    lv_obj_t *admin_sheet; /* its sheet (meshcore_admin_sheet.h) */
 } meshcore_node_sheet_snapshot_t;
 bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_t *output);
 

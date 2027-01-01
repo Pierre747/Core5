@@ -741,10 +741,56 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
   carte, jusqu'au nœud lui-même s'il annonce sa position.
 - **DEMANDER LE STATUT** (répéteur : batterie, bruit, paquets, temps
   d'antenne) ou **DEMANDER LES MESURES** (capteur).
+- **ADMINISTRATION** (répéteur, à partir de la 1.2.0) : le gérer à distance
+  avec son mot de passe admin (voir ci-dessous).
 
 <p align="center"><img src="docs/images/fr/trace.webp" alt="Un trace-route : envoyé, puis la réponse saut par saut" width="760"></p>
 
 <p align="center"><img src="docs/images/fr/route.webp" alt="SUR LA CARTE : la route d'un contact dessinée sur la carte" width="760"></p>
+
+### Administrer un répéteur à distance (à partir de la 1.2.0)
+
+Si tu as le **mot de passe admin** d'un répéteur, tu le gères depuis la Tab5,
+par la radio, sans t'en approcher : fiche du répéteur › **ADMINISTRATION**.
+
+![Se connecter en administrateur](docs/images/fr/admin-login.webp)
+
+1. Tape le mot de passe admin, laisse **RETENIR** coché, puis **CONNECTER**.
+   Le répéteur répond en quelques secondes (jusqu'à 30 s loin dans le
+   réseau).
+2. Une fois connecté, un appui suffit pour :
+   - **VERSION** : son firmware (`ver`) ;
+   - **VOISINS** : les nœuds qu'il entend, avec leur nom quand la Tab5 les
+     connaît, depuis quand et leur SNR (`neighbors`) ;
+   - **HORLOGE** : son heure (`clock`) ; **METTRE À L'HEURE** la règle sur
+     celle de ta radio (`clock sync`) ;
+   - **ANNONCE** : il s'annonce tout de suite (`advert`) ;
+   - **RENOMMER** : son nom, pour tout le monde cette fois (`set name`) ;
+   - **PUISSANCE TX** : sa puissance d'émission en dBm (`set tx`) ;
+   - **INTERVALLE D'ANNONCE** : les heures entre deux annonces sur tout le
+     réseau, de 3 à 48 (`set flood.advert.interval`) ;
+   - **REDÉMARRER** : deux appuis, pour ne pas le faire par erreur. Il ne
+     répond pas (il redémarre) : reconnecte-toi un peu plus tard ;
+   - **SE DÉCONNECTER**.
+3. La **CONSOLE** accepte toutes les commandes du répéteur MeshCore
+   (`get radio`, `set advert.interval 240`, `help`…). Elle garde les 16
+   dernières commandes avec leurs réponses ; **↑** rappelle les précédentes.
+
+![La console d'administration](docs/images/fr/admin-console.webp)
+
+> [!NOTE]
+> Le mot de passe retenu l'est **pour ce répéteur seulement**, chiffré
+> (AES-256-GCM) avec la clé de cette Tab5 dans `core5/admin.bin`, comme les
+> mots de passe Wi-Fi : sur la microSD, ou dans la **mémoire de la Tab5**
+> sans carte. **Pas besoin de microSD.** 16 répéteurs au plus (celui utilisé
+> il y a le plus longtemps sort d'abord). **OUBLIER** l'efface ; un mot de
+> passe que le répéteur refuse est oublié tout seul. Il n'apparaît jamais
+> dans les journaux, et l'effacement d'urgence le supprime.
+
+> [!TIP]
+> Un mot de passe qui ne donne que les droits **invité** ne suffit pas : la
+> fiche le dit. Une commande à la fois ; sans réponse à temps (répéteur hors
+> de portée, message perdu), la ligne le dit et tu peux la renvoyer.
 
 ### Renommer un contact ou un répéteur
 
@@ -972,7 +1018,7 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 | --- | --- |
 | `core5/config/` | réglages (`prefs.txt`, `map.txt`), empreinte du code PIN, nœuds déjà annoncés, noms donnés aux nœuds (`names.txt`), réponses rapides (`quick_replies.txt`) |
 | `core5/history/` | historique des messages, un fichier chiffré par conversation |
-| `core5/keys.bin`, `core5/wifi.bin` | clés API et mots de passe Wi-Fi, chiffrés |
+| `core5/keys.bin`, `core5/wifi.bin`, `core5/admin.bin` | clés API, mots de passe Wi-Fi et mots de passe admin des répéteurs (1.2.0), chiffrés |
 | `core5/lang/` | packs de langue |
 | `core5/backup/` | réglages exportés (jamais une clé, un mot de passe ou une clé de canal) |
 | `core5/logs/` | journaux écrits à la demande pour un signalement |
@@ -1000,7 +1046,7 @@ le Wi-Fi ne l'effacent jamais.
 | --- | --- | --- |
 | Réglages, code PIN, langue, packs de langue | ✅ mémoire de la Tab5 | ✅ |
 | Historique des messages (chiffré), nœuds déjà vus | ✅ mémoire de la Tab5 (3,9 Mo partagés) | ✅ |
-| Mots de passe Wi-Fi, clés API des cartes | ✅ mémoire de la Tab5 | ✅ |
+| Mots de passe Wi-Fi, clés API des cartes, mots de passe admin des répéteurs | ✅ mémoire de la Tab5 | ✅ |
 | Noms donnés aux nœuds, réponses rapides | ✅ mémoire de la Tab5 | ✅ |
 | Ce que DISCOVER apprend des répéteurs (positions, propriétaires…) | ✅ mémoire de la Tab5 | ✅ mémoire de la Tab5 aussi |
 | Courbe de batterie | ✅ mémoire de la Tab5 | ✅ |
@@ -1080,7 +1126,7 @@ long), puis **EFFACER**. D'un coup, CORE5 :
 
 1. retire tous les contacts et répéteurs gardés par **ta radio** ;
 2. efface l'historique des messages, les positions entendues, les mots de
-   passe Wi-Fi, les clés de carte, les noms donnés aux nœuds, les réponses
+   passe Wi-Fi, les mots de passe admin des répéteurs, les clés de carte, les noms donnés aux nœuds, les réponses
    rapides, les sauvegardes, les journaux et le cache de carte, sur la
    microSD **et** dans la mémoire de la Tab5 ;
 3. redémarre.

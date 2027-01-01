@@ -88,6 +88,7 @@
 #define PATH_MAX_BYTES 64U
 #define CONTACT_FRAME (1U + PUB_KEY + 3U + PATH_MAX_BYTES + 32U + 16U) /* 148 */
 #define TXT_TYPE_PLAIN 0
+#define TXT_TYPE_CLI_DATA 1 /* 1.2.0: a console command to a node, and its answer */
 #define TXT_TYPE_SIGNED 2
 #define DISCOVER_REQ 0x80U
 #define DISCOVER_RESP 0x90U
@@ -133,6 +134,7 @@ enum {
     KIND_STATS,      /* CMD_GET_STATS, radio */
     KIND_LOGIN,  /* CMD_SEND_LOGIN: RESP_SENT, then PUSH_LOGIN_SUCCESS / FAIL */
     KIND_REQUEST, /* CMD_SEND_STATUS_REQ / TELEMETRY_REQ: RESP_SENT, then the answer push */
+    KIND_ADMIN,   /* 1.2.0: CMD_SEND_TXT_MSG of type CLI: RESP_SENT, then its answer as a CLI text */
     KIND_RESET_PATH, /* CMD_RESET_PATH before a DM's last send (0.9.14), then KIND_MESSAGE */
     KIND_TRACE_READ, /* CMD_GET_CONTACT_BY_KEY: the route as the radio has it now, then KIND_TRACE */
     KIND_TRACE,      /* CMD_SEND_TRACE_PATH: RESP_SENT, then PUSH_CODE_TRACE_DATA */
@@ -145,7 +147,8 @@ enum { INQ_NONE, INQ_READ, INQ_PATH, INQ_OWNER, INQ_CLOCK, INQ_LOGIN, INQ_STATUS
 enum { PH_DUE, PH_SENT, PH_WAIT };
 
 /* Stages of a request to a node (c->req.stage). */
-enum { REQ_NONE, REQ_LOGIN_SENT, REQ_LOGIN_WAIT, REQ_STATUS_DUE, REQ_STATUS_SENT, REQ_STATUS_WAIT };
+enum { REQ_NONE, REQ_LOGIN_SENT, REQ_LOGIN_WAIT, REQ_STATUS_DUE, REQ_STATUS_SENT, REQ_STATUS_WAIT, REQ_ADMIN_SENT,
+       REQ_ADMIN_WAIT };
 static void req_end(meshcore_companion_t *c, const meshcore_node_status_t *st, meshcore_status_failure_t why);
 static void inq_reset(meshcore_companion_t *c);
 static uint32_t random32(meshcore_companion_t *c);
@@ -683,6 +686,35 @@ static int hops_of(uint8_t path_len) { return path_len == 0xFF ? -1 : (int)(path
 static uint32_t payload_hash(const uint8_t *p, size_t n);
 static void message_packet(meshcore_companion_t *c, uint32_t id, uint32_t hash, const uint8_t *sender_key);
 
+/* 1.2.0: a console answer (a CLI text from a node): cleaned line by line,
+ * the line breaks kept; it answers the command waiting for it. */
+static void admin_answer(meshcore_companion_t *c, const uint8_t *prefix, const uint8_t *raw, size_t n)
+{
+    char text[MESHCORE_MODEL_ADMIN_REPLY_SIZE], piece[MESHCORE_MODEL_ADMIN_REPLY_SIZE];
+    size_t used = 0, start = 0;
+    text[0] = '\0';
+    for (size_t k = 0; k <= n; ++k) {
+        if (k < n && raw[k] != '\n')
+            continue;
+        size_t len = k - start;
+        if (len > 0 && raw[start + len - 1U] == '\r')
+            --len;
+        meshcore_companion_clean_text(raw + start, len, piece, sizeof(piece) - 1U);
+        if (piece[0] != '\0' && used + strlen(piece) + 2U < sizeof(text))
+            used += (size_t)snprintf(text + used, sizeof(text) - used, "%s%s", used > 0 ? "\n" : "", piece);
+        start = k + 1U;
+    }
+    bool awaited = (c->req.stage == REQ_ADMIN_SENT || c->req.stage == REQ_ADMIN_WAIT) &&
+                   memcmp(c->req.key, prefix, MESHCORE_MODEL_KEY_PREFIX) == 0;
+    if (awaited) {
+        c->req.stage = REQ_NONE;
+        c->req.admin = false;
+    }
+    logf_(c, "MeshCore: admin answer from %02X%02X%02X (%u bytes)%s", prefix[0], prefix[1], prefix[2],
+          (unsigned)used, awaited ? "" : ", not awaited");
+    (void)meshcore_model_admin_reply(c->model, prefix, text, c->now_ms);
+}
+
 static void message_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
 {
     size_t i = 1;
@@ -742,6 +774,10 @@ static void message_frame(meshcore_companion_t *c, const uint8_t *f, size_t n)
     uint8_t txt_type = f[i + 7];
     rx.sent_epoch = le32(f + i + 8);
     i += 12;
+    if (txt_type == TXT_TYPE_CLI_DATA) { /* 1.2.0: a console answer, never a conversation */
+        admin_answer(c, prefix, f + i, n > i ? n - i : 0U);
+        return;
+    }
     if (txt_type == TXT_TYPE_SIGNED) /* room post: 4 bytes of the author's key first */
         i += 4;
     else if (txt_type != TXT_TYPE_PLAIN)
@@ -1024,8 +1060,41 @@ static void set_logged(meshcore_companion_t *c, const uint8_t *prefix, bool on)
 static const char *const why_text[] = {"answer received", "no answer in time", "guest login refused",
                                        "not in the radio's contacts", "no radio"};
 
+/* 1.2.0: the end of an admin login or of a console command. */
+static void admin_end(meshcore_companion_t *c, meshcore_admin_failure_t why)
+{
+    bool login = c->req.stage == REQ_LOGIN_SENT || c->req.stage == REQ_LOGIN_WAIT;
+    static const char *const text[] = {"done", "no answer in time", "password refused", "guest rights only",
+                                       "not in the radio's contacts", "no radio"};
+    c->req.stage = REQ_NONE;
+    c->req.admin = false;
+    logf_(c, "MeshCore: admin %s %02X%02X%02X: %s", login ? "login to" : "command to", c->req.key[0], c->req.key[1],
+          c->req.key[2], text[why]);
+    if (why == MESHCORE_ADMIN_FAIL_REFUSED || (login && why == MESHCORE_ADMIN_FAIL_NO_ANSWER))
+        set_logged(c, c->req.key, false);
+    if (login)
+        meshcore_model_admin_login_result(c->model, why);
+    else if (why != MESHCORE_ADMIN_FAIL_NONE)
+        meshcore_model_admin_failed(c->model, why);
+}
+
+static meshcore_admin_failure_t admin_why(meshcore_status_failure_t why)
+{
+    switch (why) {
+    case MESHCORE_STATUS_FAIL_NONE: return MESHCORE_ADMIN_FAIL_NONE;
+    case MESHCORE_STATUS_FAIL_LOGIN_REFUSED: return MESHCORE_ADMIN_FAIL_REFUSED;
+    case MESHCORE_STATUS_FAIL_NOT_CONTACT: return MESHCORE_ADMIN_FAIL_NOT_CONTACT;
+    case MESHCORE_STATUS_FAIL_NO_RADIO: return MESHCORE_ADMIN_FAIL_NO_RADIO;
+    default: return MESHCORE_ADMIN_FAIL_NO_ANSWER;
+    }
+}
+
 static void req_end(meshcore_companion_t *c, const meshcore_node_status_t *st, meshcore_status_failure_t why)
 {
+    if (c->req.admin) {
+        admin_end(c, admin_why(why));
+        return;
+    }
     bool room = c->req.room;
     c->req.stage = REQ_NONE;
     logf_(c, "MeshCore: %s %02X%02X%02X: %s", room ? "room login" : "request to", c->req.key[0], c->req.key[1],
@@ -1054,6 +1123,26 @@ static bool send_login(meshcore_companion_t *c, const char *password)
     if (ok)
         c->req.stage = REQ_LOGIN_SENT;
     return ok;
+}
+
+/* 1.2.0: a console line, as the MeshCore apps send it (CMD_SEND_TXT_MSG,
+ * type CLI, first attempt, the radio's time, the node's key prefix). */
+static bool send_admin(meshcore_companion_t *c, const char *command)
+{
+    size_t len = strnlen(command, MESHCORE_MODEL_ADMIN_COMMAND_SIZE - 1U);
+    uint8_t f[13U + MESHCORE_MODEL_ADMIN_COMMAND_SIZE];
+    if (len == 0 || 13U + len > MESHCORE_COMPANION_FRAME_MAX)
+        return false;
+    f[0] = CMD_SEND_TXT_MSG;
+    f[1] = TXT_TYPE_CLI_DATA;
+    f[2] = 0;
+    put32(f + 3, epoch_now(c));
+    memcpy(f + 7, c->req.key, MESHCORE_MODEL_KEY_PREFIX);
+    memcpy(f + 13, command, len);
+    if (!send(c, f, 13U + len, KIND_ADMIN))
+        return false;
+    c->req.stage = REQ_ADMIN_SENT;
+    return true;
 }
 
 static bool send_request(meshcore_companion_t *c)
@@ -1496,9 +1585,11 @@ static void req_sent(meshcore_companion_t *c, const uint8_t *f, size_t n, bool l
     if (wait > MESHCORE_COMPANION_REQ_MAX_MS)
         wait = MESHCORE_COMPANION_REQ_MAX_MS;
     c->req.deadline_ms = c->now_ms + wait + MESHCORE_COMPANION_ACK_MARGIN_MS;
-    c->req.stage = login ? REQ_LOGIN_WAIT : REQ_STATUS_WAIT;
+    c->req.stage = login ? REQ_LOGIN_WAIT : c->req.admin ? REQ_ADMIN_WAIT : REQ_STATUS_WAIT;
     logf_(c, "MeshCore: %s %02X%02X%02X sent (%s), answer awaited within %u s",
-          login ? (c->req.room ? "room login to" : "guest login to") : "request to", c->req.key[0], c->req.key[1],
+          login ? (c->req.admin ? "admin login to" : c->req.room ? "room login to" : "guest login to")
+                : c->req.admin ? "admin command to" : "request to",
+          c->req.key[0], c->req.key[1],
           c->req.key[2], f[1] ? "flood" : "direct", (unsigned)((wait + MESHCORE_COMPANION_ACK_MARGIN_MS) / 1000U));
 }
 
@@ -1516,6 +1607,10 @@ static void login_push(meshcore_companion_t *c, const uint8_t *f, size_t n, bool
         return;
     }
     set_logged(c, c->req.key, true);
+    if (c->req.admin) { /* byte 1: the rights are an admin's (MyMesh: is_admin) */
+        admin_end(c, n >= 2 && f[1] != 0 ? MESHCORE_ADMIN_FAIL_NONE : MESHCORE_ADMIN_FAIL_NOT_ADMIN);
+        return;
+    }
     if (c->req.room)
         req_end(c, NULL, MESHCORE_STATUS_FAIL_NONE);
     else
@@ -1793,6 +1888,7 @@ static void action_reply(meshcore_companion_t *c, const uint8_t *f, size_t n)
         break;
     case KIND_LOGIN:
     case KIND_REQUEST:
+    case KIND_ADMIN:
         req_sent(c, f, n, kind == KIND_LOGIN);
         break;
     case KIND_PURGE:
@@ -2400,6 +2496,22 @@ static void take_action(meshcore_companion_t *c)
             meshcore_keys_wipe(password, sizeof(password));
             return;
         }
+        char command[MESHCORE_MODEL_ADMIN_COMMAND_SIZE];
+        bool login = false;
+        if (meshcore_model_take_admin(m, prefix, &login, password, command)) { /* 1.2.0 */
+            const uint8_t *full = full_key(c, prefix);
+            c->req.room = false;
+            c->req.admin = true;
+            c->req.type = MESHCORE_NODE_REPEATER;
+            memcpy(c->req.key, full != NULL ? full : prefix, full != NULL ? PUB_KEY : MESHCORE_MODEL_KEY_PREFIX);
+            c->req.stage = login ? REQ_LOGIN_SENT : REQ_ADMIN_SENT;
+            if (full == NULL)
+                admin_end(c, MESHCORE_ADMIN_FAIL_NOT_CONTACT);
+            else if (login ? !send_login(c, password) : !send_admin(c, command))
+                admin_end(c, MESHCORE_ADMIN_FAIL_NO_ANSWER);
+            meshcore_keys_wipe(password, sizeof(password));
+            return;
+        }
     }
     while (c->name_read_count > 0) { /* 0.9.44: after the user's actions */
         uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
@@ -2457,6 +2569,13 @@ static void refuse_actions(meshcore_companion_t *c)
         meshcore_model_status_failed(m, MESHCORE_STATUS_FAIL_NO_RADIO);
     if (meshcore_model_take_login(m, NULL, NULL))
         meshcore_model_login_result(m, false);
+    bool admin_login = false;
+    if (meshcore_model_take_admin(m, NULL, &admin_login, NULL, NULL)) { /* 1.2.0 */
+        if (admin_login)
+            meshcore_model_admin_login_result(m, MESHCORE_ADMIN_FAIL_NO_RADIO);
+        else
+            meshcore_model_admin_failed(m, MESHCORE_ADMIN_FAIL_NO_RADIO);
+    }
     if (meshcore_model_take_trace(m, NULL))
         meshcore_model_trace_result(m, NULL, MESHCORE_TRACE_FAIL_NO_RADIO, c->now_ms);
     /* The auto-add setting stays queued: it is sent once the radio is back. */
@@ -2479,7 +2598,8 @@ void meshcore_companion_tick(meshcore_companion_t *c, uint32_t now_ms)
             meshcore_companion_start(c, now_ms);
         return;
     }
-    if (c->state == MESHCORE_COMPANION_READY && (c->req.stage == REQ_LOGIN_WAIT || c->req.stage == REQ_STATUS_WAIT) &&
+    if (c->state == MESHCORE_COMPANION_READY &&
+        (c->req.stage == REQ_LOGIN_WAIT || c->req.stage == REQ_STATUS_WAIT || c->req.stage == REQ_ADMIN_WAIT) &&
         due(now_ms, c->req.deadline_ms))
         req_end(c, NULL, MESHCORE_STATUS_FAIL_NO_ANSWER); /* the node never answered */
     if (c->pending != 0 && due(now_ms, c->pending_ms + MESHCORE_COMPANION_REPLY_MS)) {

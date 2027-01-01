@@ -715,10 +715,56 @@ a contact opens its conversation).
   map, up to the node itself if it advertises its position.
 - **ASK FOR STATUS** (repeater: battery, noise, packets, airtime) or **ASK
   FOR READINGS** (sensor).
+- **ADMINISTRATION** (repeater, from 1.2.0): manage it remotely with its
+  admin password (see below).
 
 <p align="center"><img src="docs/images/en/trace.webp" alt="A trace-route: sent, then the answer hop by hop" width="760"></p>
 
 <p align="center"><img src="docs/images/en/route.webp" alt="ON THE MAP: a contact's route drawn on the map" width="760"></p>
+
+### Administer a repeater remotely (from 1.2.0)
+
+If you have a repeater's **admin password**, you manage it from the Tab5,
+over the radio, without going near it: the repeater's sheet ›
+**ADMINISTRATION**.
+
+![Logging in as admin](docs/images/en/admin-login.webp)
+
+1. Type the admin password, leave **REMEMBER** checked, then **CONNECT**.
+   The repeater answers within a few seconds (up to 30 s far in the mesh).
+2. Once logged in, one touch is enough for:
+   - **VERSION**: its firmware (`ver`);
+   - **NEIGHBOURS**: the nodes it hears, by name when the Tab5 knows them,
+     how long ago and their SNR (`neighbors`);
+   - **CLOCK**: its time (`clock`); **SET CLOCK** sets it from your radio's
+     (`clock sync`);
+   - **ADVERT**: it advertises at once (`advert`);
+   - **RENAME**: its name, for everyone this time (`set name`);
+   - **TX POWER**: its transmit power in dBm (`set tx`);
+   - **ADVERT INTERVAL**: hours between two flood adverts, 3 to 48
+     (`set flood.advert.interval`);
+   - **REBOOT**: two touches, so it is never done by mistake. It does not
+     answer (it restarts): log in again a little later;
+   - **LOG OUT**.
+3. The **CONSOLE** takes any command of the MeshCore repeater (`get radio`,
+   `set advert.interval 240`, `help`…). It keeps the last 16 commands with
+   their answers; **↑** recalls the earlier ones.
+
+![The administration console](docs/images/en/admin-console.webp)
+
+> [!NOTE]
+> A remembered password is kept **for that repeater only**, encrypted
+> (AES-256-GCM) with this Tab5's key in `core5/admin.bin`, like the Wi-Fi
+> passwords: on the microSD, or in the **Tab5's memory** without a card.
+> **No microSD needed.** 16 repeaters at most (the one used longest ago
+> leaves first). **FORGET** erases it; a password the repeater refuses is
+> forgotten by itself. It never appears in the logs, and the emergency wipe
+> removes it.
+
+> [!TIP]
+> A password giving **guest** rights only is not enough: the sheet says so.
+> One command at a time; with no answer in time (repeater out of range,
+> message lost), the line says so and you can send it again.
 
 ### Rename a contact or a repeater
 
@@ -938,7 +984,7 @@ Tab5's memory when it started without a card:
 | --- | --- |
 | `core5/config/` | settings (`prefs.txt`, `map.txt`), PIN hash, nodes already announced, names given to nodes (`names.txt`), quick replies (`quick_replies.txt`) |
 | `core5/history/` | message history, one encrypted file per conversation |
-| `core5/keys.bin`, `core5/wifi.bin` | API keys and Wi-Fi passwords, encrypted |
+| `core5/keys.bin`, `core5/wifi.bin`, `core5/admin.bin` | API keys, Wi-Fi passwords and repeater admin passwords (1.2.0), encrypted |
 | `core5/lang/` | language packs |
 | `core5/backup/` | exported settings (never a key, a password or a channel key) |
 | `core5/logs/` | logs written on demand for a report |
@@ -962,7 +1008,7 @@ when it starts without a card. Updates over Wi-Fi never erase it.
 | --- | --- | --- |
 | Settings, PIN, language, language packs | ✅ Tab5 memory | ✅ |
 | Message history (encrypted), nodes already seen | ✅ Tab5 memory (3.9 MB shared) | ✅ |
-| Wi-Fi passwords, map API keys | ✅ Tab5 memory | ✅ |
+| Wi-Fi passwords, map API keys, repeater admin passwords | ✅ Tab5 memory | ✅ |
 | Names given to nodes, quick replies | ✅ Tab5 memory | ✅ |
 | What DISCOVER learns of repeaters (positions, owners…) | ✅ Tab5 memory | ✅ Tab5 memory too |
 | Battery curve | ✅ Tab5 memory | ✅ |
@@ -1039,7 +1085,7 @@ Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), the
 
 1. removes every contact and repeater kept by **your radio**;
 2. erases the message history, the positions heard, the Wi-Fi passwords, the
-   map keys, the names given to nodes, the quick replies, the backups, the
+   repeater admin passwords, the map keys, the names given to nodes, the quick replies, the backups, the
    logs and the map cache, on the microSD **and** in the Tab5's memory;
 3. restarts.
 

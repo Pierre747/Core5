@@ -2541,3 +2541,172 @@ bool meshcore_model_inquiry(const meshcore_model_t *m, size_t *done, size_t *tot
         *total = m->inquiry_total;
     return true;
 }
+
+/* ---- 1.2.0: remote administration -------------------------------------------------------- */
+
+static bool admin_key_zero(const uint8_t *key)
+{
+    for (size_t i = 0; i < MESHCORE_MODEL_KEY_PREFIX; ++i)
+        if (key[i] != 0)
+            return false;
+    return true;
+}
+
+static void admin_wipe_password(meshcore_admin_t *a)
+{
+    volatile char *p = a->password;
+    for (size_t i = 0; i < sizeof(a->password); ++i)
+        p[i] = 0;
+}
+
+/* A new line at the end; the oldest leaves when full. */
+static meshcore_admin_line_t *admin_line(meshcore_admin_t *a)
+{
+    if (a->line_count == MESHCORE_MODEL_ADMIN_LINES) {
+        memmove(&a->lines[0], &a->lines[1], (MESHCORE_MODEL_ADMIN_LINES - 1U) * sizeof(a->lines[0]));
+        --a->line_count;
+    }
+    meshcore_admin_line_t *l = &a->lines[a->line_count++];
+    memset(l, 0, sizeof(*l));
+    return l;
+}
+
+bool meshcore_model_admin_login(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                const char *password)
+{
+    const meshcore_node_t *n = key ? meshcore_model_find_node(m, key) : NULL;
+    if (!writable(m) || busy(m->admin.state) || n == NULL || password == NULL ||
+        strlen(password) >= MESHCORE_MODEL_PASSWORD_SIZE ||
+        (n->type != MESHCORE_NODE_REPEATER && n->type != MESHCORE_NODE_ROOM))
+        return false;
+    meshcore_admin_t *a = &m->admin;
+    if (memcmp(a->key, key, sizeof(a->key)) != 0) { /* another node: a new console */
+        memset(a, 0, sizeof(*a));
+        memcpy(a->key, key, sizeof(a->key));
+    }
+    a->logged_in = false;
+    a->login = true;
+    memcpy(a->password, password, strlen(password) + 1U);
+    a->failure = MESHCORE_ADMIN_FAIL_NONE;
+    a->state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_admin_command(meshcore_model_t *m, const char *command)
+{
+    if (!writable(m) || busy(m->admin.state) || !m->admin.logged_in || command == NULL)
+        return false;
+    while (*command == ' ' || *command == '\t')
+        ++command;
+    size_t n = strlen(command);
+    while (n > 0 && (command[n - 1] == ' ' || command[n - 1] == '\t'))
+        --n;
+    if (n == 0 || n >= MESHCORE_MODEL_ADMIN_COMMAND_SIZE || memchr(command, '\n', n) != NULL ||
+        memchr(command, '\r', n) != NULL)
+        return false;
+    meshcore_admin_t *a = &m->admin;
+    meshcore_admin_line_t *l = admin_line(a);
+    memcpy(l->command, command, n);
+    l->command[n] = '\0';
+    l->sent_ms = m->now_ms;
+    a->login = false;
+    a->failure = MESHCORE_ADMIN_FAIL_NONE;
+    a->state = MESHCORE_ACTION_QUEUED;
+    notify(m);
+    return true;
+}
+
+void meshcore_model_admin_logout(meshcore_model_t *m)
+{
+    if (!writable(m))
+        return;
+    admin_wipe_password(&m->admin);
+    memset(&m->admin, 0, sizeof(m->admin));
+    notify(m);
+}
+
+const meshcore_admin_t *meshcore_model_admin(const meshcore_model_t *m) { return m ? &m->admin : NULL; }
+
+bool meshcore_model_take_admin(meshcore_model_t *m, uint8_t key[MESHCORE_MODEL_KEY_PREFIX], bool *login,
+                               char password[MESHCORE_MODEL_PASSWORD_SIZE],
+                               char command[MESHCORE_MODEL_ADMIN_COMMAND_SIZE])
+{
+    if (!writable(m) || m->admin.state != MESHCORE_ACTION_QUEUED)
+        return false;
+    meshcore_admin_t *a = &m->admin;
+    a->state = MESHCORE_ACTION_RUNNING;
+    if (key != NULL)
+        memcpy(key, a->key, MESHCORE_MODEL_KEY_PREFIX);
+    if (login != NULL)
+        *login = a->login;
+    if (password != NULL)
+        memcpy(password, a->login ? a->password : "", a->login ? MESHCORE_MODEL_PASSWORD_SIZE : 1U);
+    if (command != NULL) {
+        command[0] = '\0';
+        if (!a->login && a->line_count > 0)
+            memcpy(command, a->lines[a->line_count - 1U].command, MESHCORE_MODEL_ADMIN_COMMAND_SIZE);
+    }
+    admin_wipe_password(a); /* not kept once sent */
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_admin_login_result(meshcore_model_t *m, meshcore_admin_failure_t failure)
+{
+    if (!writable(m) || m->admin.state != MESHCORE_ACTION_RUNNING || !m->admin.login)
+        return false;
+    m->admin.logged_in = failure == MESHCORE_ADMIN_FAIL_NONE;
+    m->admin.failure = failure;
+    m->admin.state = failure == MESHCORE_ADMIN_FAIL_NONE ? MESHCORE_ACTION_IDLE : MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_admin_reply(meshcore_model_t *m, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX], const char *text,
+                                uint32_t now_ms)
+{
+    meshcore_admin_t *a = m ? &m->admin : NULL;
+    if (!writable(m) || key == NULL || text == NULL || admin_key_zero(a->key) ||
+        memcmp(a->key, key, sizeof(a->key)) != 0)
+        return false;
+    meshcore_admin_line_t *l = NULL;
+    if (a->state == MESHCORE_ACTION_RUNNING && !a->login && a->line_count > 0) {
+        l = &a->lines[a->line_count - 1U];
+        a->state = MESHCORE_ACTION_IDLE;
+        a->failure = MESHCORE_ADMIN_FAIL_NONE;
+    } else {
+        l = admin_line(a); /* an answer that came late, or unasked */
+    }
+    snprintf(l->reply, sizeof(l->reply), "%s", text);
+    l->answered = true;
+    l->failed = false;
+    l->answered_ms = now_ms;
+    notify(m);
+    return true;
+}
+
+bool meshcore_model_admin_failed(meshcore_model_t *m, meshcore_admin_failure_t failure)
+{
+    if (!writable(m) || m->admin.state != MESHCORE_ACTION_RUNNING || m->admin.login)
+        return false;
+    meshcore_admin_t *a = &m->admin;
+    meshcore_admin_line_t *l = a->line_count > 0 ? &a->lines[a->line_count - 1U] : NULL;
+    if (l != NULL && failure == MESHCORE_ADMIN_FAIL_NO_ANSWER && strcmp(l->command, "reboot") == 0) {
+        l->answered = true; /* a node that restarts never answers: done, its session gone */
+        l->answered_ms = m->now_ms;
+        a->logged_in = false;
+        a->failure = MESHCORE_ADMIN_FAIL_NONE;
+        a->state = MESHCORE_ACTION_IDLE;
+        notify(m);
+        return true;
+    }
+    if (l != NULL)
+        l->failed = true;
+    a->failure = failure == MESHCORE_ADMIN_FAIL_NONE ? MESHCORE_ADMIN_FAIL_NO_ANSWER : failure;
+    if (failure == MESHCORE_ADMIN_FAIL_NO_RADIO)
+        a->logged_in = false; /* the radio restarts: its sessions with it */
+    a->state = MESHCORE_ACTION_FAILED;
+    notify(m);
+    return true;
+}

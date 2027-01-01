@@ -43,6 +43,8 @@ typedef enum {
 #define MESHCORE_SIM_TRACE_MS 1200U    /* until a trace-route comes back (0.9.14) */
 #define MESHCORE_SIM_STATUS_MS 700U     /* until a repeater or sensor answers its status request */
 #define MESHCORE_SIM_LOGIN_MS 400U      /* until a room server answers a login */
+#define MESHCORE_SIM_ADMIN_MS 700U      /* 1.2.0: until a repeater answers an admin login or command;
+                                         * the password "wrong" is refused, "guest" gives guest rights */
 #define MESHCORE_SIM_STRANGER_ADVERT_MS 4000U /* after a discovery, the advert of the unknown repeater */
 
 typedef struct {
@@ -83,6 +85,12 @@ typedef struct {
     uint8_t trace_key[MESHCORE_MODEL_KEY_PREFIX];
     uint32_t status_due_ms, login_due_ms;
     meshcore_node_type_t status_type;
+    bool admin_pending, admin_login; /* 1.2.0: admin login or console command */
+    uint32_t admin_due_ms;
+    uint8_t admin_key[MESHCORE_MODEL_KEY_PREFIX];
+    char admin_password[MESHCORE_MODEL_PASSWORD_SIZE];
+    char admin_command[MESHCORE_MODEL_ADMIN_COMMAND_SIZE];
+    char admin_name[MESHCORE_MODEL_NAME_SIZE]; /* the repeater's name after "set name" */
 } meshcore_sim_t;
 
 /* Clears the model (listeners kept) and loads the scenario at clock 0, with
