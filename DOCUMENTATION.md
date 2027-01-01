@@ -860,6 +860,9 @@ spreading factor and coding rate.
   **GLACIER** (glacier blue and mint on night blue) or **DAY** (light, dark
   text, to read in full sun). The screens take their colours as they are
   built: a new theme applies after **RESTART**. No microSD needed.
+- **Backlight**: from **1 %** to 100 % (from 1.1.4; 10 % before), by 1 % under
+  10 % and by 5 % above: the lowest values save the most power, useful without
+  the battery. No microSD needed.
 - **Night vision**: NORMAL or NIGHT VISION, a red filter over the whole
   screen to keep your eyes adapted to the dark, over any theme; it applies at
   once. With the **DAY** theme (1.0.9), the filter first turns the brightness

@@ -131,7 +131,7 @@ static void apply(void)
     if (dev.backlight != NULL)
         dev.backlight(level);
     if (dev.veil != NULL) {
-        /* No hardware: a black veil, 0 at 100 %, 200 at 10 %. */
+        /* No hardware: a black veil, 0 at 100 %, 200 at 10 %, 220 at 1 % (1.1.4). */
         unsigned int opa = dev.backlight != NULL ? 0U : (100U - dev.prefs.backlight) * 200U / 90U;
         lv_obj_set_style_bg_opa(dev.veil, (lv_opa_t)opa, 0);
         lv_obj_set_hidden(dev.veil, opa == 0);

@@ -11,6 +11,17 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.4 — 2027-01-01 (beta)
+
+### Major
+- **Backlight down to 1 %** (issue #8): Options › Screen and lock, by 1 %
+  under 10 % and by 5 % above (10 % was the lowest before). The lowest values
+  save the most power, useful without the battery; the screensaver stays at
+  10 %, or lower when the setting is lower.
+
+### Minor
+- README: thanks to ArtGateOne, the first tester of CORE5.
+
 ## 1.1.3 — 2027-01-01 (beta)
 
 A careful start after a brown-out (issues #8 and #9).

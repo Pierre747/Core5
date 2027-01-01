@@ -11,6 +11,18 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.4 — 01/01/2027 (bêta)
+
+### Majeur
+- **Rétroéclairage jusqu'à 1 %** (issue #8) : Options › Écran et
+  verrouillage, par pas de 1 % sous 10 % et de 5 % au-dessus (10 % était le
+  minimum avant). Les valeurs les plus basses économisent le plus, utile sans
+  la batterie ; l'écran de veille reste à 10 %, ou moins si le réglage est
+  plus bas.
+
+### Mineur
+- README : remerciements à ArtGateOne, le premier testeur de CORE5.
+
 ## 1.1.3 — 01/01/2027 (bêta)
 
 Un démarrage économe après une chute de tension (issues #8 et #9).

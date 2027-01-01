@@ -225,11 +225,13 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
     p->volume = (p->volume + 5) / 10 * 10;
     if (p->timezone >= sizeof(zones) / sizeof(zones[0]))
         p->timezone = 0;
-    if (p->backlight < 10)
-        p->backlight = 10;
+    /* 1.1.4 (issue #8): down to 1 %, by 1 % under 10, by 5 from 10 up. */
+    if (p->backlight < MESHCORE_PREFS_BACKLIGHT_MIN)
+        p->backlight = MESHCORE_PREFS_BACKLIGHT_MIN;
     if (p->backlight > 100)
         p->backlight = 100;
-    p->backlight = (p->backlight + 2) / 5 * 5;
+    if (p->backlight >= 10)
+        p->backlight = (p->backlight + 2) / 5 * 5;
     p->sleep_s = meshcore_prefs_sleep_step(p->sleep_s, 0);
     p->lock_s = meshcore_prefs_lock_step(p->lock_s, 0);
     p->screen_off_s = meshcore_prefs_screen_off_step(p->screen_off_s, 0);

@@ -15,6 +15,8 @@
 #define MESHCORE_PREFS_BLE_OTHERS 3U /* 0.9.40: with the one used, the 4 bonds kept */
 
 /* Night vision on (NIGHT) or off (VIOLET, the name of 0.6). */
+#define MESHCORE_PREFS_BACKLIGHT_MIN 1U /* 1.1.4 (issue #8); 10 before */
+
 typedef enum { MESHCORE_THEME_VIOLET = 0, MESHCORE_THEME_NIGHT, MESHCORE_THEME_COUNT } meshcore_theme_t;
 /* 1.0.7: the colours of the screens, taken at start (night vision is a
  * filter over any of them): violet, amber, glacier blue, day (light). */
@@ -70,7 +72,7 @@ typedef struct {
     bool clock_24h;
     unsigned int timezone;   /* index in meshcore_prefs_timezone() */
     bool time_auto;          /* time from the network (NTP) or the mesh */
-    unsigned int backlight;  /* 10..100 % in steps of 5 */
+    unsigned int backlight;  /* 1..100 %: by 1 under 10, by 5 from 10 (1.1.4; 10..100 before) */
     unsigned int sleep_s;    /* screen off after that long untouched, 0 never */
     unsigned int lock_s;     /* lock screen after that long untouched, 0 never */
     bool bluetooth;

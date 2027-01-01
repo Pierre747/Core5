@@ -760,6 +760,14 @@ static void test_display(bool compact)
     slide(d.backlight, 10);
     CHECK(p->backlight == 10 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "10 %") == 0);
     CHECK(meshcore_device_snapshot(&dev) && dev.veil == 200);
+    /* 1.1.4 (issue #8): down to 1 %, by 1 under 10, by 5 from 10. */
+    slide(d.backlight, 1);
+    CHECK(p->backlight == 1 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "1 %") == 0);
+    CHECK(meshcore_device_snapshot(&dev) && dev.veil == 220);
+    slide(d.backlight, 7);
+    CHECK(p->backlight == 7 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "7 %") == 0);
+    slide(d.backlight, 12);
+    CHECK(p->backlight == 10);
     slide(d.backlight, 55);
     CHECK(meshcore_device_snapshot(&dev) && dev.veil == 100);
     slide(d.backlight, 100);

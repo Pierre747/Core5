@@ -829,7 +829,7 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     /* Affichage */
     if ((sec = meshcore_form_section(h->holder, _("Display"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
         meshcore_form_text(row, _("Backlight"), true, 0xE6DCF7, false, c) == NULL ||
-        (h->backlight = meshcore_form_slider(row, 10, 100, c, display_changed, h)) == NULL ||
+        (h->backlight = meshcore_form_slider(row, MESHCORE_PREFS_BACKLIGHT_MIN, 100, c, display_changed, h)) == NULL ||
         (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL || meshcore_form_text(row, _("Text size"), true, 0xE6DCF7, false, c) == NULL ||
         (h->text_size[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||

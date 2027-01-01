@@ -890,6 +890,9 @@ de codage.
   sombre, pour lire en plein soleil). Les écrans prennent leurs couleurs en
   se construisant : un nouveau thème s'applique après **REDÉMARRER**. Sans
   microSD.
+- **Rétroéclairage** : de **1 %** à 100 % (depuis la 1.1.4 ; 10 % avant), par
+  pas de 1 % sous 10 % et de 5 % au-dessus : les valeurs les plus basses
+  économisent le plus, utile sans la batterie. Sans microSD.
 - **Vision nocturne** : NORMAL ou VISION NOCTURNE, un filtre rouge sur tout
   l'écran pour garder ta vision de nuit, par-dessus n'importe quel thème ; il
   s'applique tout de suite. Avec le thème **JOUR** (1.0.9), le filtre inverse
