@@ -11,6 +11,32 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.6 — 01/01/2027 (bêta)
+
+### Majeur
+- **Un port d'ordinateur qui lâche la liaison USB à chaque démarrage ne fait
+  plus tourner la Tab5 en rond** (issue #9) : dans le journal 1.1.5
+  d'ArtGateOne, avec un compagnon sur le port USB-A, la Tab5 redémarrait par
+  l'USB environ 9 s après chaque démarrage, sans une seule chute de tension,
+  donc la 1.1.5 ne comptait aucune coupure : quatre démarrages « ratés »,
+  retour à la 1.1.3, et ainsi de suite. Un redémarrage USB qui interrompt un
+  démarrage avant qu'il soit bon (ses 30 premières secondes) compte
+  maintenant comme une coupure d'alimentation : le démarrage suivant attend
+  la radio avant le Wi-Fi, celui d'après garde le Wi-Fi coupé, et les
+  réglages comme le programme restent. Un redémarrage USB quand la Tab5
+  tourne bien (l'outil de journal) ne change rien.
+- **Page Mise à jour plus pratique** : Options › Mise à jour et à propos
+  affiche la version à gauche et **RECHERCHER** et **INSTALLER** côte à côte à
+  droite, hauts de 56 px (ils étaient l'un sous l'autre sous le texte, juste
+  au-dessus des interrupteurs). **Rechercher les mises à jour
+  automatiquement** et **Proposer aussi les versions bêta** sont plus bas,
+  après un trait, et plus espacés : le doigt qui vise INSTALLER ne tombe plus
+  sur un interrupteur. Sur un écran 320×480, les boutons passent sous le
+  texte.
+
+### Mineur
+- Images de la documentation mises à jour.
+
 ## 1.1.5 — 01/01/2027 (bêta)
 
 ### Majeur

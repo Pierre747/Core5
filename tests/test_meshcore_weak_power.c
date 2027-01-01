@@ -69,7 +69,7 @@ static void test_usb_resets(void)
     uint32_t failed = 1, brownouts = 0; /* one unfinished start before, as in his log */
     uint32_t expected[] = {0, 1, 2, 3, 4, 5, 6};
     for (unsigned i = 0; i < sizeof(seq) / sizeof(seq[0]); ++i) {
-        bool power = meshcore_boot_guard_power_reset(seq[i] == BROWNOUT, seq[i] == USB, brownouts);
+        bool power = meshcore_boot_guard_power_reset(seq[i] == BROWNOUT, seq[i] == USB, brownouts, failed);
         uint32_t own = meshcore_boot_guard_own_failures(failed, power);
         brownouts = meshcore_boot_guard_brownouts(brownouts, power);
         CHECK(brownouts == expected[i]);
@@ -79,14 +79,40 @@ static void test_usb_resets(void)
         failed = own + 1U;
     }
     /* The log tool restarting a Tab5 that runs well: not a power failure. */
-    CHECK(!meshcore_boot_guard_power_reset(false, true, 0));
-    CHECK(meshcore_boot_guard_power_reset(true, false, 0));
-    CHECK(!meshcore_boot_guard_power_reset(false, false, 3)); /* a crash: not power */
+    CHECK(!meshcore_boot_guard_power_reset(false, true, 0, 0));
+    CHECK(meshcore_boot_guard_power_reset(true, false, 0, 0));
+    CHECK(!meshcore_boot_guard_power_reset(false, false, 3, 2)); /* a crash: not power */
+    CHECK(meshcore_boot_guard_power_reset(false, true, 0, 1)); /* 1.1.6: before the start was good */
+}
+
+/* 1.1.6: ArtGateOne's 1.1.5 log: a Xiao S3 companion on the USB-A port, the
+ * computer's port drops the USB link about 9 s into every start (rst 0x17),
+ * never a brown-out. Before: 4 "failed" starts, back to 1.1.3, then around
+ * forever. Now the first USB reset starts the count, the next start waits
+ * for the radio before Wi-Fi, the one after keeps Wi-Fi off, and no older
+ * program comes back. */
+static void test_usb_resets_alone(void)
+{
+    uint32_t failed = 1, brownouts = 0; /* the first start of his log had not finished */
+    for (unsigned i = 0; i < 10; ++i) {
+        bool power = meshcore_boot_guard_power_reset(false, true, brownouts, failed);
+        CHECK(power);
+        uint32_t own = meshcore_boot_guard_own_failures(failed, power);
+        brownouts = meshcore_boot_guard_brownouts(brownouts, power);
+        CHECK(brownouts == i + 1U);
+        CHECK(meshcore_boot_guard_decide(own, true, false) == MESHCORE_BOOT_GUARD_NOTHING);
+        CHECK(meshcore_weak_power_plan(brownouts).wifi ==
+              (i == 0 ? MESHCORE_WEAK_WIFI_AFTER_RADIO : MESHCORE_WEAK_WIFI_HELD));
+        failed = own + 1U;
+    }
+    /* Once a start is good, a USB reset (the log tool) is nothing again. */
+    CHECK(!meshcore_boot_guard_power_reset(false, true, 0, 0));
 }
 
 int main(void)
 {
     test_usb_resets();
+    test_usb_resets_alone();
     test_plan();
     test_guard();
     if (failures == 0)

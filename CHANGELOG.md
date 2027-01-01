@@ -11,6 +11,29 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.6 — 2027-01-01 (beta)
+
+### Major
+- **A computer port that drops the USB link at every start no longer sends
+  the Tab5 round in circles** (issue #9): in ArtGateOne's 1.1.5 log, with a
+  companion on the USB-A port, the Tab5 restarted through USB about 9 s into
+  each start, without a single brown-out, so 1.1.5 counted no power drop:
+  four "failed" starts, back to 1.1.3, then again and again. A USB restart
+  that ends a start before it was good (its first 30 s) now counts as a
+  power drop: the next start waits for the radio before Wi-Fi, the one
+  after keeps Wi-Fi off, and the settings and the program stay. A USB
+  restart once the Tab5 runs well (the log tool) changes nothing.
+- **Update page easier to use**: Options › Update and about shows the
+  version on the left and **SEARCH** and **INSTALL** side by side on the
+  right, 56 px tall (they were stacked under the text, right above the
+  switches). **Check for updates automatically** and **Offer beta versions
+  too** sit further down, after a line, with more room between them, so a
+  finger reaching for INSTALL no longer lands on a switch. On a 320×480
+  screen the buttons go under the text.
+
+### Minor
+- Documentation pictures updated.
+
 ## 1.1.5 — 2027-01-01 (beta)
 
 ### Major

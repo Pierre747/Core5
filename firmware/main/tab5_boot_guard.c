@@ -152,11 +152,14 @@ void tab5_boot_guard_begin(const char *root)
         nvs_close(h);
     }
     /* 1.1.3 (issue #9): the run a brown-out ended did not fail by itself.
-     * 1.1.5: nor one a USB reset ended during brown-outs (the weak port). */
+     * 1.1.5: nor one a USB reset ended during brown-outs (the weak port);
+     * 1.1.6: nor one a USB reset ended before the start was good. */
     esp_reset_reason_t why = esp_reset_reason();
-    bool after_brownout = meshcore_boot_guard_power_reset(why == ESP_RST_BROWNOUT, why == ESP_RST_USB, brownouts_before);
+    bool after_brownout =
+        meshcore_boot_guard_power_reset(why == ESP_RST_BROWNOUT, why == ESP_RST_USB, brownouts_before, failed);
     if (after_brownout && why == ESP_RST_USB)
-        ESP_LOGW(TAG, "USB reset during brown-outs: counted as one more (the supply dropped the USB link first)");
+        ESP_LOGW(TAG, "USB reset before the start was good or during brown-outs: counted as a power drop (the supply "
+                      "dropped the USB link first)");
     failed = meshcore_boot_guard_own_failures(failed, after_brownout);
     brownouts = meshcore_boot_guard_brownouts(brownouts_before, after_brownout);
     if (brownouts > 0)

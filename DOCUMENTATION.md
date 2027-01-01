@@ -428,6 +428,10 @@ are offered). When a new version is out: a banner, and until it is installed,
 an **update icon with a pink dot** next to the clock and a **pink dot on
 Options**. A touch opens the page.
 
+Since 1.1.6, **SEARCH** and **INSTALL** sit side by side to the right of the
+version, large enough for a finger; the two switches are further down, after a
+line, so they are not touched by mistake. No microSD needed.
+
 Press **INSTALL**, then **CONFIRM**:
 
 1. the Tab5 downloads the new version over Wi-Fi (the screen stays on until
@@ -1199,7 +1203,8 @@ log), and the banner after a brown-out no longer beeps: both ask less of a weak
 supply. Since 1.1.3, the session after a brown-out starts gently: screen at
 most at 30 % (moving the brightness lifts it) and Wi-Fi once the radio is
 ready; after two brown-outs in a row (from 1.1.5, a restart through USB
-during brown-outs counts: a weak computer port drops the USB link first),
+during brown-outs counts: a weak computer port drops the USB link first;
+from 1.1.6, a restart through USB in the first 30 seconds too),
 Wi-Fi stays off until you switch it on
 in Options (a Bluetooth companion, which goes through the Wi-Fi chip, waits
 with it). Brown-outs no longer put your settings back or the previous

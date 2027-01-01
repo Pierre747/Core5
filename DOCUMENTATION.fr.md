@@ -439,6 +439,11 @@ nouvelle version sort : un bandeau, et jusqu'à son installation, une **icône d
 mise à jour avec une pastille rose** à côté de l'heure et une **pastille rose
 sur Options**. Un appui ouvre la page.
 
+Depuis la 1.1.6, **RECHERCHER** et **INSTALLER** sont côte à côte à droite de
+la version, assez grands pour le doigt ; les deux interrupteurs sont plus bas,
+après un trait, pour ne pas les toucher par erreur. Ça marche sans carte
+microSD.
+
 Touche **INSTALLER**, puis **CONFIRMER** :
 
 1. la Tab5 télécharge la nouvelle version par le Wi-Fi (l'écran reste allumé
@@ -1253,7 +1258,8 @@ demandent moins à une alimentation faible. Depuis la 1.1.3, la session qui
 suit une chute de tension démarre en douceur : écran au plus à 30 % (bouger
 la luminosité lève la limite) et Wi-Fi une fois la radio prête ; après deux
 chutes de suite (depuis la 1.1.5, un redémarrage par l'USB pendant les chutes
-compte : un port d'ordinateur trop faible lâche la liaison USB d'abord), le
+compte : un port d'ordinateur trop faible lâche la liaison USB d'abord ; depuis
+la 1.1.6, aussi un redémarrage par l'USB dans les 30 premières secondes), le
 Wi-Fi reste coupé jusqu'à ce que tu l'allumes dans les
 Options (un compagnon Bluetooth, qui passe par la puce Wi-Fi, attend avec
 lui). Les chutes de tension ne remettent plus tes réglages ni le programme
