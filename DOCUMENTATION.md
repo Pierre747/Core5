@@ -842,6 +842,8 @@ spreading factor and coding rate.
 
 ![Options › Screen and lock](docs/images/en/options-screen.webp)
 
+![The four themes: violet, amber, glacier and day](docs/images/en/themes.webp)
+
 - **Theme (from 1.0.7)**: the colours of the screens, **VIOLET** (the
   original ones), **AMBER** (amber on warm black, like a radio terminal),
   **GLACIER** (glacier blue and mint on night blue) or **DAY** (light, dark

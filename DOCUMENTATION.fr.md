@@ -871,6 +871,8 @@ de codage.
 
 ![Options › Écran et verrouillage](docs/images/fr/options-screen.webp)
 
+![Les quatre thèmes : violet, ambre, glacier et jour](docs/images/fr/themes.webp)
+
 - **Thème (à partir de la 1.0.7)** : les couleurs des écrans, **VIOLET** (celles
   d'origine), **AMBRE** (ambre sur noir chaud, façon terminal radio),
   **GLACIER** (bleu glacier et menthe sur bleu nuit) ou **JOUR** (clair, texte
