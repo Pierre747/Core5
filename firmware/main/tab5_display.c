@@ -39,6 +39,7 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "app/meshcore_touch.h"
+#include "app/meshcore_ppa_area.h"
 #include "ui/meshcore_input.h"
 #include "ui/meshcore_device.h"
 #include "tab5_audio.h"
@@ -260,18 +261,6 @@ static esp_err_t ppa_open(ppa_client_handle_t *out)
     return err;
 }
 
-/* 0.9.26: the last unit of a turned area, as the PPA's DIG-734 workaround
- * measures it (components/esp_driver_ppa: 64-pixel output rows, 16-line
- * macro blocks on the Tab5's v1.3 chip, 16-bit pixels, a 1536-bit FIFO).
- * Small ones never ended before 0.9.26: every first loss in the logs up to
- * 0.9.25 had one. Logged with a loss, to tell a new cause from that one. */
-static bool small_last_unit(int32_t panel_w, int32_t panel_h)
-{
-    uint32_t w_out = (uint32_t)panel_w, h_in = (uint32_t)panel_h; /* the turned block */
-    uint32_t w_left = w_out % 64U ? w_out % 64U : 64U, h_left = h_in % 16U ? h_in % 16U : 16U;
-    return (w_out > 64U || h_in > 16U) && w_left * h_left * 16U <= 12U * 128U;
-}
-
 /* LVGL waits here, instead of spinning, for the pending transfer. */
 static void flush_wait(lv_display_t *display)
 {
@@ -284,7 +273,7 @@ static void flush_wait(lv_display_t *display)
     int32_t lw = lv_area_get_width(&glue.last), lh = lv_area_get_height(&glue.last);
     ESP_LOGE(TAG, "transfer lost: no end after %d ms (%s, panel area %d,%d %dx%d%s); the CPU turns the areas for now",
              FLUSH_TIMEOUT_MS, glue.ppa != NULL ? "PPA" : "DMA2D copy", (int)glue.last.x1, (int)glue.last.y1, (int)lw, (int)lh,
-             glue.ppa != NULL && small_last_unit(lw, lh) ? ", small last unit (DIG-734)" : "");
+             glue.ppa != NULL && meshcore_ppa_small_last_unit(lw, lh) ? ", small last unit (DIG-734)" : "");
     if (glue.ppa != NULL)
         glue.ppa_saved = glue.ppa;
     glue.ppa = NULL;
@@ -343,6 +332,16 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     }
     if (glue.direct || glue.paused) {
         cpu_turn(pixels, w, h, w_stride, &a, cf);
+        stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
+        lv_display_flush_ready(display);
+        return;
+    }
+    /* 1.0.8: thin strips and DIG-734 small last units never go to the PPA
+     * (the transfers it lost on the ST7121 and the ST7123): the CPU turns
+     * them, a few thousand pixels. */
+    if (glue.ppa != NULL && !meshcore_ppa_area_safe(lv_area_get_width(&a), lv_area_get_height(&a))) {
+        cpu_turn(pixels, w, h, w_stride, &a, cf);
+        ++stats.cpu_areas;
         stats.flush_us += (uint32_t)(esp_timer_get_time() - t0);
         lv_display_flush_ready(display);
         return;

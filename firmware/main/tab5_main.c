@@ -989,6 +989,9 @@ void app_main(void)
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
                      (unsigned)st.lost);
+            if (st.cpu_areas != before.cpu_areas) /* 1.0.8: kept from the PPA */
+                ESP_LOGI(TAG, "display: %u thin area(s) turned by the CPU, not the PPA",
+                         (unsigned)(st.cpu_areas - before.cpu_areas));
             if (st.night_us != before.night_us) /* 0.9.44: what the night vision costs */
                 ESP_LOGI(TAG, "night vision: %u ms/s in the flush",
                          (unsigned)((st.night_us - before.night_us) / span));
