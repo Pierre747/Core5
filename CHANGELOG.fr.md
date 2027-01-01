@@ -11,6 +11,42 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.9 — 01/01/2027
+
+### Majeur
+- **Caractères chinois complets** : Options › Clavier et langue › OBTENIR LES
+  CARACTÈRES CHINOIS télécharge les 3 000 caractères courants qui manquaient
+  (environ 0,9 Mo, dans `core5/fonts`), pour les noms et messages reçus en
+  chinois ; utilisés après un redémarrage. Wi-Fi nécessaire, pas de microSD
+  (sans carte, le fichier va dans la mémoire de la Tab5).
+- **Écran de veille, deux styles de plus** : RADAR (un balayage lent au-dessus
+  des nœuds entendus) et TABLEAU DE GARDE (l'heure et un court relevé :
+  messages, nœuds, le dernier entendu, radio, batterie), à côté de HORLOGE,
+  dans Options › Écran et verrouillage. Sans microSD.
+- **Cartes claires** : CARTO Positron et Geoapify Positron, les versions
+  claires de Dark Matter. Avec le thème JOUR, la carte par défaut s'affiche
+  en clair (un fond choisi reste tel quel).
+- **Vision nocturne avec le thème JOUR** : le filtre inverse d'abord la
+  luminosité, le fond clair devient noir et le texte rouge vif, au lieu d'un
+  grand aplat rouge éblouissant (retour d'ArtGateOne, issue #8). Sans microSD.
+- **Carte plus fluide** : pendant qu'un doigt déplace ou pince la carte, les
+  fondus des bords et la séquence d'acquisition attendent ; ils reviennent dès
+  que le doigt se lève.
+
+### Mineur
+- Bouton de mise à jour des langues grisé et « À JOUR » quand le pack utilisé
+  a déjà les textes de cette version ; actif seulement quand il y a quelque
+  chose à télécharger.
+- **Alimentation trop faible** : après un redémarrage dû à une baisse de
+  tension (sans batterie, sur le port USB d'un ordinateur), un bandeau le dit
+  et conseille un chargeur secteur ou la batterie.
+- Chiffres en exposant (⁰, ⁴ à ⁹) dans les noms de nœuds, au lieu d'une case
+  vide (journal d'ArtGateOne, issue #8) : sous-ensemble de Source Sans 3
+  (OFL) dans `assets/fonts/source-sans-3/`.
+- Thème JOUR : les noms des nœuds du radar de l'accueil gardent toute leur
+  encre (ceux sans position étaient trop pâles).
+- Journal de la carte : le nombre de passes dessinées sans les fondus.
+
 ## 1.0.8 — 01/01/2027
 
 ### Majeur

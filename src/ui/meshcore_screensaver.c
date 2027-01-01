@@ -110,10 +110,11 @@ static lv_obj_t *circle(lv_obj_t *parent, int32_t size, uint32_t border, int32_t
 static void place_sweep(saver_t *s)
 {
     float a = (float)s->sweep_degrees * 3.14159265f / 180.0f, r = (float)(s->radius - 3);
-    s->sweep_points[0].x = s->sweep_points[0].y = (lv_value_precise_t)s->radius;
-    s->sweep_points[1].x = (lv_value_precise_t)((float)s->radius + r * sinf(a));
-    s->sweep_points[1].y = (lv_value_precise_t)((float)s->radius - r * cosf(a));
-    lv_line_set_points_mutable(s->sweep, s->sweep_points, 2);
+    lv_point_precise_t *pts = &s->sweep_points[0];
+    pts[0].x = pts[0].y = (lv_value_precise_t)s->radius;
+    pts[1].x = (lv_value_precise_t)((float)s->radius + r * sinf(a));
+    pts[1].y = (lv_value_precise_t)((float)s->radius - r * cosf(a));
+    lv_line_set_points(s->sweep, pts, 2);
 }
 
 static void sweep_tick(lv_timer_t *timer)

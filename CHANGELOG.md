@@ -11,6 +11,40 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.9 — 2027-01-01
+
+### Major
+- **Full Chinese characters**: Options › Keyboard and language › GET CHINESE
+  CHARACTERS downloads the 3,000 common characters that were missing (about
+  0.9 MB, in `core5/fonts`), for names and messages received in Chinese;
+  used after a restart. Wi-Fi needed, no microSD (without a card, the file
+  goes to the Tab5's memory).
+- **Screensaver, two more styles**: RADAR (a slow sweep over the nodes
+  heard) and WATCH BOARD (the time and a short log: messages, nodes, the last
+  one heard, radio, battery), next to CLOCK, in Options › Screen and lock. No
+  microSD needed.
+- **Light maps**: CARTO Positron and Geoapify Positron, the light versions of
+  Dark Matter. With the DAY theme, the default map shows light (a chosen
+  basemap stays as chosen).
+- **Night vision with the DAY theme**: the filter first turns the brightness
+  over, the light ground goes black and the text bright red, instead of a
+  large glaring red area (ArtGateOne's feedback, issue #8). No microSD needed.
+- **Smoother map**: while a finger drags or pinches the map, the edge fades
+  and the acquisition sequence wait; they come back as soon as it lifts.
+
+### Minor
+- Language update button greyed and "UP TO DATE" when the pack in use already
+  has this version's texts; active only when there is something to fetch.
+- **Power too weak**: after a restart caused by a voltage drop (no battery,
+  on a computer's USB port), a banner says so and suggests a wall charger or
+  the battery.
+- Superscript digits (⁰, ⁴ to ⁹) in node names instead of an empty box
+  (ArtGateOne's log, issue #8): a subset of Source Sans 3 (OFL) in
+  `assets/fonts/source-sans-3/`.
+- DAY theme: the names of the nodes on the Home radar keep their full ink
+  (those without a position were too pale).
+- Map log: the number of passes drawn without the fades.
+
 ## 1.0.8 — 2027-01-01
 
 ### Major

@@ -560,8 +560,11 @@ you are there (long press: flood, through the repeaters).
 - **Chinese characters (from 1.0.7)**: those of the Chinese interface
   (about 700, at 13 and 20 px, and the titles large), in the firmware, no
   microSD needed. A name or message received in Chinese shows those
-  characters; a rarer one stays an empty box for now (a complete font, on
-  the card, is planned).
+  characters. **From 1.0.9**, Options › Keyboard and language › **GET
+  CHINESE CHARACTERS** downloads the 3,000 common characters still missing
+  (about 0.9 MB, in `core5/fonts`), used after a restart: it needs Wi-Fi,
+  **no microSD** (without a card, the file goes to the Tab5's memory). The
+  superscript digits (⁰, ⁴ to ⁹) of node names show too since 1.0.9.
 
 **Home** shows the LoRa settings in use (frequency, SF, CR, BW), the **cloud
 of dots** of the nodes heard most recently, at their real bearing (north up)
@@ -770,7 +773,10 @@ first). People's positions are not kept. The emergency wipe erases it.
 ![The map, with a message's path](docs/images/en/map-path.webp)
 
 - Without any key, the basemap is **OpenStreetMap dark** (or light). With
-  your own key, **CARTO Dark Matter** or **Geoapify**; your own tiles can go
+  your own key, **CARTO Dark Matter** or **Geoapify**, and since 1.0.9 their
+  light versions **CARTO Positron** and **Geoapify Positron**. With the
+  **DAY** theme, the default map (no basemap chosen) shows light; a basemap
+  chosen in Options › Map stays as chosen. Your own tiles can go
   on the microSD in `core5/maps` ([notes on the maps](docs/MAPS.md)).
 - Drag to move, **pinch** to zoom, **+** and **−**, the arrow to come back to
   your position. A long press gives the point's coordinates.
@@ -851,12 +857,19 @@ spreading factor and coding rate.
   built: a new theme applies after **RESTART**. No microSD needed.
 - **Night vision**: NORMAL or NIGHT VISION, a red filter over the whole
   screen to keep your eyes adapted to the dark, over any theme; it applies at
-  once.
+  once. With the **DAY** theme (1.0.9), the filter first turns the brightness
+  over: the light ground goes black and the text bright red, as with the dark
+  themes.
 - **Text size**: NORMAL or LARGE, drawn sharp at their size; applies after
   **RESTART**.
 - **Animations** (on by default): the screen fades in at start-up, a fade to
   black on closing, banners slide in. The fades are done by the backlight: they
   cost the drawing nothing.
+- **Screensaver (1.0.9)**: three styles, **CLOCK** (the time, the date and
+  three pills), **RADAR** (a slow sweep over the nodes heard, placed as on
+  Home, the time below) and **WATCH BOARD** (the time and a short log: unread
+  messages, nodes heard, the last one heard, the radio, the battery). No
+  microSD needed.
 - **Sleep and lock**: screensaver (time and summary), screen off, lock, and
   the **PIN code** (4 to 6 digits; after 5 mistakes, a wait that doubles each
   time, 5 minutes at most).

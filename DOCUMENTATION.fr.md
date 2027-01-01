@@ -577,8 +577,12 @@ nœuds à portée (appui long : en flood, par les répéteurs).
 - **Caractères chinois (à partir de la 1.0.7)** : ceux de l'interface en
   chinois (environ 700, en 13 et 20 px, et les titres en grand), dans le
   firmware, sans microSD. Un nom ou un message reçu en chinois montre ces
-  caractères-là ; un caractère plus rare reste une case vide pour l'instant
-  (une police complète, sur la carte, est prévue).
+  caractères-là. **À partir de la 1.0.9**, Options › Clavier et langue ›
+  **OBTENIR LES CARACTÈRES CHINOIS** télécharge les 3 000 caractères courants
+  qui manquent (environ 0,9 Mo, dans `core5/fonts`), utilisés après un
+  redémarrage : il faut le Wi-Fi, **pas de microSD** (sans carte, le fichier
+  va dans la mémoire de la Tab5). Les chiffres en exposant (⁰, ⁴ à ⁹) des noms
+  de nœuds s'affichent aussi depuis la 1.0.9.
 
 L'**accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW), le
 **nuage de points** des nœuds entendus le plus récemment, à leur vrai cap
@@ -796,7 +800,10 @@ L'effacement d'urgence les efface.
 ![La carte, avec le chemin d'un message](docs/images/fr/map-path.webp)
 
 - Sans aucune clé, le fond est **OpenStreetMap sombre** (ou clair). Avec ta
-  propre clé, **CARTO Dark Matter** ou **Geoapify** ; tes propres tuiles
+  propre clé, **CARTO Dark Matter** ou **Geoapify**, et depuis la 1.0.9 leurs
+  versions claires **CARTO Positron** et **Geoapify Positron**. Avec le thème
+  **JOUR**, la carte par défaut (aucun fond choisi) s'affiche en clair ; un
+  fond choisi dans Options › Carte reste tel quel. Tes propres tuiles
   peuvent aller sur la microSD dans `core5/maps` ([notes sur les
   cartes](docs/MAPS.md)).
 - Glisse pour déplacer, **pince** pour zoomer, **+** et **−**, la flèche pour
@@ -881,12 +888,19 @@ de codage.
   microSD.
 - **Vision nocturne** : NORMAL ou VISION NOCTURNE, un filtre rouge sur tout
   l'écran pour garder ta vision de nuit, par-dessus n'importe quel thème ; il
-  s'applique tout de suite.
+  s'applique tout de suite. Avec le thème **JOUR** (1.0.9), le filtre inverse
+  d'abord la luminosité : le fond clair devient noir et le texte rouge vif,
+  comme avec les thèmes sombres.
 - **Taille du texte** : NORMAL ou GRAND, dessinés nets à leur taille ;
   s'applique après **REDÉMARRER**.
 - **Animations** (activées par défaut) : l'écran s'allume en fondu au
   démarrage, un fondu au noir à la fermeture, les bandeaux glissent. Les
   fondus sont faits par le rétroéclairage : ils ne coûtent rien au dessin.
+- **Écran de veille (1.0.9)** : trois styles, **HORLOGE** (l'heure, la date et
+  trois pastilles), **RADAR** (un balayage lent au-dessus des nœuds entendus,
+  placés comme sur l'accueil, l'heure dessous) et **TABLEAU DE GARDE** (l'heure
+  et un court relevé : messages non lus, nœuds entendus, le dernier entendu,
+  la radio, la batterie). Sans microSD.
 - **Veille et verrouillage** : écran de veille (heure et résumé), extinction,
   verrouillage, et le **code PIN** (4 à 6 chiffres ; après 5 erreurs, une
   attente qui double à chaque fois, 5 minutes au plus).
