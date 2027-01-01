@@ -775,8 +775,9 @@ first). People's positions are not kept. The emergency wipe erases it.
 - Without any key, the basemap is **OpenStreetMap dark** (or light). With
   your own key, **CARTO Dark Matter** or **Geoapify**, and since 1.0.9 their
   light versions **CARTO Positron** and **Geoapify Positron**. With the
-  **DAY** theme, the default map (no basemap chosen) shows light; a basemap
-  chosen in Options › Map stays as chosen. Your own tiles can go
+  **DAY** theme, a dark map shows as its light version, chosen or by default
+  (1.0.10); your own maps and permanent zones stay as they are. Your own
+  tiles can go
   on the microSD in `core5/maps` ([notes on the maps](docs/MAPS.md)).
 - Drag to move, **pinch** to zoom, **+** and **−**, the arrow to come back to
   your position. A long press gives the point's coordinates.
@@ -859,7 +860,8 @@ spreading factor and coding rate.
   screen to keep your eyes adapted to the dark, over any theme; it applies at
   once. With the **DAY** theme (1.0.9), the filter first turns the brightness
   over: the light ground goes black and the text bright red, as with the dark
-  themes.
+  themes; since 1.0.10 the grey subtitles, borders and accents are as
+  readable there as on a dark theme.
 - **Text size**: NORMAL or LARGE, drawn sharp at their size; applies after
   **RESTART**.
 - **Animations** (on by default): the screen fades in at start-up, a fade to

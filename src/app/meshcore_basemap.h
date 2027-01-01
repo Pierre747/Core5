@@ -90,7 +90,7 @@ const meshcore_basemap_t *meshcore_basemap_default(const meshcore_basemap_list_t
 /* 1.0.9: the light style of a dark online basemap ("osm/sombre" ->
  * "osm/standard", "carto/dark_all" -> "carto/light_all", Geoapify Dark
  * Matter -> "geoapify/positron"); NULL when it has none. With the DAY
- * theme, the map shown by default (none chosen) is the light one. */
+ * theme, the map shows the light one, chosen or by default (1.0.10). */
 const char *meshcore_basemap_light_twin(const char *id);
 
 /* Parses a layer.json held in memory into base (fields not in the file are

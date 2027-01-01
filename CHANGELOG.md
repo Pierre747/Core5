@@ -11,6 +11,19 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.10 — 2027-01-01
+
+### Major
+- **Night vision with the DAY theme, readable**: the brightness used is the
+  one the eye sees, and a curve of its own lifts the middle tones. The grey
+  subtitles, card borders and accents (blue in DAY) no longer fade out; it
+  now looks like a dark theme in night vision (photos of the 01/01). No
+  microSD needed.
+- **Map in the DAY theme**: a chosen dark map (CARTO Dark Matter, Geoapify
+  Dark Matter, OpenStreetMap dark) shows as its light version. In night
+  vision this gives a dark map with red lines instead of a large orange area.
+  Your choice stays saved for the dark themes.
+
 ## 1.0.9 — 2027-01-01
 
 ### Major

@@ -802,8 +802,9 @@ L'effacement d'urgence les efface.
 - Sans aucune clé, le fond est **OpenStreetMap sombre** (ou clair). Avec ta
   propre clé, **CARTO Dark Matter** ou **Geoapify**, et depuis la 1.0.9 leurs
   versions claires **CARTO Positron** et **Geoapify Positron**. Avec le thème
-  **JOUR**, la carte par défaut (aucun fond choisi) s'affiche en clair ; un
-  fond choisi dans Options › Carte reste tel quel. Tes propres tuiles
+  **JOUR**, une carte sombre s'affiche dans sa version claire, choisie ou par
+  défaut (1.0.10) ; tes cartes à toi et les zones permanentes restent telles
+  quelles. Tes propres tuiles
   peuvent aller sur la microSD dans `core5/maps` ([notes sur les
   cartes](docs/MAPS.md)).
 - Glisse pour déplacer, **pince** pour zoomer, **+** et **−**, la flèche pour
@@ -890,7 +891,8 @@ de codage.
   l'écran pour garder ta vision de nuit, par-dessus n'importe quel thème ; il
   s'applique tout de suite. Avec le thème **JOUR** (1.0.9), le filtre inverse
   d'abord la luminosité : le fond clair devient noir et le texte rouge vif,
-  comme avec les thèmes sombres.
+  comme avec les thèmes sombres ; depuis la 1.0.10, les sous-titres gris, les
+  bordures et les accents y sont aussi lisibles que sur un thème sombre.
 - **Taille du texte** : NORMAL ou GRAND, dessinés nets à leur taille ;
   s'applique après **REDÉMARRER**.
 - **Animations** (activées par défaut) : l'écran s'allume en fondu au

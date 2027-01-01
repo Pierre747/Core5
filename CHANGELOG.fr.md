@@ -11,6 +11,19 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.10 — 01/01/2027
+
+### Majeur
+- **Vision nocturne avec le thème JOUR, bien lisible** : la luminosité prise
+  en compte est celle que perçoit l'œil, et une courbe à part remonte les tons
+  moyens. Les sous-titres gris, les bordures des cartes et les accents (bleus
+  en thème JOUR) ne s'éteignent plus ; le rendu rejoint celui d'un thème sombre
+  en vision nocturne (photos du 01/01). Sans microSD.
+- **Carte en thème JOUR** : une carte sombre choisie (CARTO Dark Matter,
+  Geoapify Dark Matter, OpenStreetMap sombre) s'affiche dans sa version claire.
+  En vision nocturne, on obtient une carte sombre aux traits rouges au lieu
+  d'un grand aplat orange. Ton choix reste enregistré pour les thèmes sombres.
+
 ## 1.0.9 — 01/01/2027
 
 ### Majeur

@@ -283,21 +283,7 @@ static void save_config(void)
 
 /* No basemap chosen yet: tiles on the card first, then the provider whose key
  * is entered (a CARTO key alone gives CARTO, not a Geoapify map without key). */
-static const meshcore_basemap_t *default_basemap_dark(void);
-/* 1.0.9: with the DAY theme, the light twin of the default (a map chosen in
- * Options › Map stays as chosen). */
 static const meshcore_basemap_t *default_basemap(void)
-{
-    const meshcore_basemap_t *d = default_basemap_dark();
-    if (d != NULL && meshcore_theme_used() == MESHCORE_PALETTE_DAY) {
-        const meshcore_basemap_t *l = meshcore_basemap_find(&shared.basemaps, meshcore_basemap_light_twin(d->id));
-        if (l != NULL && l->usable)
-            return l;
-    }
-    return d;
-}
-
-static const meshcore_basemap_t *default_basemap_dark(void)
 {
     const meshcore_basemap_t *d = meshcore_basemap_default(&shared.basemaps);
     if (d != NULL && d->local)
@@ -351,6 +337,15 @@ static void select_basemap(void)
     const meshcore_basemap_t *b = meshcore_basemap_find(&shared.basemaps, shared.config.basemap);
     if (b == NULL || !b->usable)
         b = default_basemap();
+    /* 1.0.9, the DAY theme: a dark online basemap shows as its light twin,
+     * chosen or not (1.0.10: chosen too, so that night vision, which turns
+     * the DAY theme over, gives a dark map and not a glaring one). Maps
+     * without a twin (the user's, permanent zones) stay as they are. */
+    if (b != NULL && meshcore_theme_used() == MESHCORE_PALETTE_DAY) {
+        const meshcore_basemap_t *l = meshcore_basemap_find(&shared.basemaps, meshcore_basemap_light_twin(b->id));
+        if (l != NULL && l->usable)
+            b = l;
+    }
     shared.has_current = b != NULL;
     if (b != NULL)
         shared.current = *b;

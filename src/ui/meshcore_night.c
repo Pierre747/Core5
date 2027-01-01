@@ -5,16 +5,25 @@
 static const uint8_t CURVE[32] = {0, 0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 25, 26, 28, 29, 31};
 
 static bool light;
+/* 1.0.10: the DAY theme turned over. Its inks are dark and often blue (the
+ * violet accents become a deep blue): their brightness is their luminance,
+ * not their strongest channel, turned over, then this curve, which keeps the
+ * ground black but lifts the middle tones (grey subtitles, card borders) to
+ * about what the dark themes give in night vision (photos of the 01/01). */
+static const uint8_t LIGHT[32] = {0, 0, 0, 1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11,
+                                  12, 14, 15, 16, 18, 18, 19, 22, 26, 28, 30, 31, 31, 31, 31, 31};
 void meshcore_night_set_light(bool on) { light = on; }
 bool meshcore_night_light(void) { return light; }
 
 uint16_t meshcore_night_pixel(uint16_t p)
 {
     unsigned int r = (p >> 11) & 0x1FU, g = (p >> 6) & 0x1FU, b = p & 0x1FU; /* green on 5 bits too */
+    if (light) { /* 1.0.9: the light ground black, the dark ink bright */
+        unsigned int y = (r * 77U + g * 150U + b * 29U) >> 8; /* 0..31 */
+        return (uint16_t)(LIGHT[31U - (y > 31U ? 31U : y)] << 11);
+    }
     unsigned int v = r > g ? r : g;
     v = v > b ? v : b;
-    if (light) /* 1.0.9: the light ground black, the dark ink bright */
-        v = 31U - v;
     return (uint16_t)(CURVE[v] << 11);
 }
 

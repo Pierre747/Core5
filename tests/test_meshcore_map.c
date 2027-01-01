@@ -2,6 +2,7 @@
  * fallback, notes, pan, zoom, recentre, compact layout and lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_map.h"
+#include "ui/meshcore_theme.h"
 #include "ui/meshcore_input.h"
 #include "app/meshcore_storage.h"
 #include "ui/meshcore_map_nodes.h"
@@ -1112,6 +1113,15 @@ static void test_saved_settings(void)
     meshcore_map_set_storage(card);
     CHECK(strcmp(meshcore_map_config()->basemap, "geoapify/dark-matter-purple-roads") == 0);
     CHECK(!meshcore_map_config()->fixed_set);
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0);
+    /* 1.0.10, the DAY theme: the chosen dark map shows as its light twin
+     * (night vision turns DAY over: a dark map then, not a glaring one). */
+    meshcore_theme_use(MESHCORE_PALETTE_DAY);
+    meshcore_map_set_storage(card);
+    CHECK(strcmp(meshcore_map_config()->basemap, "geoapify/dark-matter-purple-roads") == 0); /* the choice kept */
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/positron") == 0);
+    meshcore_theme_use(MESHCORE_PALETTE_VIOLET);
+    meshcore_map_set_storage(card);
     CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0);
     /* An unknown basemap in the file: the default, nothing else changed. */
     static const char odd[] = MESHCORE_MAP_CONFIG_MAGIC "\nbasemap=custom/nowhere\ncache_mib=1024\nbad line\n";
