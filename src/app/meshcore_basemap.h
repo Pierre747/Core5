@@ -87,6 +87,11 @@ const meshcore_basemap_t *meshcore_basemap_find(const meshcore_basemap_list_t *l
  * card (permanent maps first), else Geoapify Dark Matter. (The map picks
  * CARTO or OpenStreetMap sombre instead when the keys say so.) */
 const meshcore_basemap_t *meshcore_basemap_default(const meshcore_basemap_list_t *list);
+/* 1.0.9: the light style of a dark online basemap ("osm/sombre" ->
+ * "osm/standard", "carto/dark_all" -> "carto/light_all", Geoapify Dark
+ * Matter -> "geoapify/positron"); NULL when it has none. With the DAY
+ * theme, the map shown by default (none chosen) is the light one. */
+const char *meshcore_basemap_light_twin(const char *id);
 
 /* Parses a layer.json held in memory into base (fields not in the file are
  * left as they are). False with a reason in base->problem when refused. */

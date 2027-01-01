@@ -5,6 +5,7 @@
  * connection, quota, bad key, full card). PNG files are made with zlib. */
 #define _POSIX_C_SOURCE 200809L
 #include "app/meshcore_basemap.h"
+#include "app/meshcore_http.h"
 #include "app/meshcore_clock.h"
 #include "app/meshcore_map_config.h"
 #include "app/meshcore_png.h"
@@ -385,7 +386,7 @@ static void test_darken(void)
 static void test_catalogue(void)
 {
     meshcore_basemap_list_t list;
-    CHECK(meshcore_basemap_scan(NULL, &list) == 6); /* built-ins, no folders */
+    CHECK(meshcore_basemap_scan(NULL, &list) == 8); /* built-ins, no folders; 1.0.9: + 2 Positron */
     /* OpenStreetMap (0.9.4): no key, no zone, no prefetch; "sombre" made dark. */
     const meshcore_basemap_t *osm = meshcore_basemap_find(&list, "osm/sombre");
     CHECK(osm && osm->online && osm->keyless && osm->darken && !osm->permanent_allowed && !osm->prefetch_allowed);
@@ -396,6 +397,17 @@ static void test_catalogue(void)
     CHECK(carto && carto->online && !carto->permanent_allowed && !carto->prefetch_allowed && carto->cache_strict &&
           carto->cache_days == 30 && carto->cache[0] == '\0');
     CHECK(strcmp(meshcore_basemap_default(&list)->id, "geoapify/dark-matter") == 0);
+    /* 1.0.9: the light twins, for the DAY theme. */
+    const meshcore_basemap_t *positron = meshcore_basemap_find(&list, "geoapify/positron");
+    const meshcore_basemap_t *light_all = meshcore_basemap_find(&list, "carto/light_all");
+    CHECK(positron && positron->permanent_allowed && !positron->darken && light_all && light_all->cache_strict);
+    CHECK(strcmp(meshcore_basemap_light_twin("osm/sombre"), "osm/standard") == 0 &&
+          strcmp(meshcore_basemap_light_twin("carto/dark_all"), "carto/light_all") == 0 &&
+          strcmp(meshcore_basemap_light_twin("geoapify/dark-matter-purple-roads"), "geoapify/positron") == 0);
+    CHECK(meshcore_basemap_light_twin("osm/standard") == NULL && meshcore_basemap_light_twin("custom/x") == NULL &&
+          meshcore_basemap_light_twin(NULL) == NULL);
+    meshcore_http_request_t tr;
+    CHECK(meshcore_http_tile_request(light_all, NULL, 3, 4, 5, &tr) && strcmp(tr.path, "/rastertiles/light_all/3/4/5.png") == 0);
 
     /* 0.9.51, no microSD: the same built-ins, a cache in the Tab5's memory,
      * never a permanent map nor an area download there. */
@@ -403,7 +415,7 @@ static void test_catalogue(void)
         char internal[300];
         snprintf(internal, sizeof(internal), "%s/flash", card);
         CHECK(meshcore_storage_make_dirs(internal));
-        CHECK(meshcore_basemap_scan_internal(internal, &list) == 6);
+        CHECK(meshcore_basemap_scan_internal(internal, &list) == 8); /* 1.0.9: + 2 Positron */
         for (size_t i = 0; i < list.count; ++i) {
             const meshcore_basemap_t *b = &list.items[i];
             char want[340];
@@ -440,8 +452,8 @@ static void test_catalogue(void)
             snprintf(folder, sizeof(folder), "%s/4", oi->cache);
             CHECK(!meshcore_storage_is_dir(folder) && meshcore_storage_is_dir(oi->cache));
         }
-        CHECK(meshcore_basemap_scan_internal(NULL, &list) == 6 && list.items[0].cache[0] == '\0');
-        CHECK(meshcore_basemap_scan_internal("/nonexistent-core5", &list) == 6 && list.items[0].cache[0] == '\0');
+        CHECK(meshcore_basemap_scan_internal(NULL, &list) == 8 && list.items[0].cache[0] == '\0');
+        CHECK(meshcore_basemap_scan_internal("/nonexistent-core5", &list) == 8 && list.items[0].cache[0] == '\0');
         CHECK(meshcore_basemap_scan_internal(internal, NULL) == 0);
         CHECK(MESHCORE_BASEMAP_INTERNAL_CACHE_BYTES <= 2ULL * 1024 * 1024); /* the store is 3.9 MB, shared */
     }
@@ -462,7 +474,7 @@ static void test_catalogue(void)
     path_of(path, sizeof(path), dir, 12, 2074, 1409, "bin");
     write_file(path, bin, sizeof(bin));
 
-    CHECK(meshcore_basemap_scan(card, &list) == 9);
+    CHECK(meshcore_basemap_scan(card, &list) == 11); /* 1.0.9: + 2 Positron */
     const meshcore_basemap_t *g = meshcore_basemap_find(&list, "geoapify/dark-matter");
     CHECK(g && g->local && g->permanent_allowed && g->prefetch_allowed && !g->cache_strict && strstr(g->cache, "core5/cache/geoapify/dark-matter"));
     const meshcore_basemap_t *broken = meshcore_basemap_find(&list, "custom/aa-broken");
@@ -470,7 +482,7 @@ static void test_catalogue(void)
     const meshcore_basemap_t *relief = meshcore_basemap_find(&list, "custom/zz-relief");
     CHECK(relief && relief->usable && relief->local && relief->min_zoom == 6 && relief->cache[0] == '\0' &&
           strcmp(relief->name, "Test png") == 0 && !relief->online);
-    CHECK(list.items[6].id[0] == 'c' && strcmp(list.items[6].id, "custom/aa-broken") == 0); /* sorted, after the 6 built-ins */
+    CHECK(list.items[8].id[0] == 'c' && strcmp(list.items[8].id, "custom/aa-broken") == 0); /* sorted, after the 8 built-ins */
     const meshcore_basemap_t *legacy = meshcore_basemap_find(&list, "legacy");
     CHECK(legacy && legacy->format == MESHCORE_TILE_FORMAT_BIN && legacy->local);
     CHECK(meshcore_basemap_default(&list) == g); /* first with tiles on the card */

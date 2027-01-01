@@ -329,19 +329,19 @@ static void test_map_section(lv_obj_t *nav, lv_obj_t *settings, lv_obj_t *worksp
     CHECK(meshcore_storage_write_atomic(path, "0123456789", 10));
     lv_obj_send_event(ms.configure, LV_EVENT_CLICKED, NULL);
     lv_obj_update_layout(nav);
-    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.open && ms.rows == 8 && ms.permanent_rows == 1);
+    CHECK(meshcore_map_settings_snapshot(section, &ms) && ms.open && ms.rows == 10 && ms.permanent_rows == 1);
     CHECK(strcmp(ms.basemap, "custom/relief") == 0); /* the map with tiles on the card */
     CHECK(strcmp(ms.used, "Utilisé : 10 o. Les cartes permanentes (core5/maps) ne sont jamais effacées seules.") == 0);
     check_inside(ms.sheet, workspace);
     check_tree(ms.sheet);
-    CHECK(lv_obj_has_state(ms.row[6], LV_STATE_DISABLED)); /* custom/broken: no layer.json */
-    CHECK(lv_obj_has_state(ms.row[7], LV_STATE_CHECKED));
+    CHECK(lv_obj_has_state(ms.row[8], LV_STATE_DISABLED)); /* custom/broken: no layer.json */
+    CHECK(lv_obj_has_state(ms.row[9], LV_STATE_CHECKED));
     CHECK(strcmp(ms.download_reason, "Carte locale : à préparer sur un ordinateur (docs/MAPS.md).") == 0);
     CHECK(lv_obj_has_state(ms.download, LV_STATE_DISABLED) && lv_obj_has_state(ms.pause, LV_STATE_DISABLED));
     /* CARTO: neither prefetch nor permanent zones. */
     lv_obj_send_event(ms.row[3], LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_map_settings_snapshot(section, &ms) && strcmp(ms.basemap, "carto/dark_all") == 0);
-    CHECK(lv_obj_has_state(ms.row[3], LV_STATE_CHECKED) && !lv_obj_has_state(ms.row[7], LV_STATE_CHECKED));
+    CHECK(lv_obj_has_state(ms.row[3], LV_STATE_CHECKED) && !lv_obj_has_state(ms.row[9], LV_STATE_CHECKED));
     CHECK(lv_obj_has_state(ms.prefetch, LV_STATE_DISABLED));
     CHECK(strcmp(ms.prefetch_reason, "CARTO n’autorise pas le préchargement.") == 0);
     CHECK(strcmp(ms.download_reason, "CARTO n’autorise ni le stockage permanent ni le téléchargement massif.") == 0);

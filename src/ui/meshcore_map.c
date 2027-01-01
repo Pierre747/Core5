@@ -282,7 +282,21 @@ static void save_config(void)
 
 /* No basemap chosen yet: tiles on the card first, then the provider whose key
  * is entered (a CARTO key alone gives CARTO, not a Geoapify map without key). */
+static const meshcore_basemap_t *default_basemap_dark(void);
+/* 1.0.9: with the DAY theme, the light twin of the default (a map chosen in
+ * Options › Map stays as chosen). */
 static const meshcore_basemap_t *default_basemap(void)
+{
+    const meshcore_basemap_t *d = default_basemap_dark();
+    if (d != NULL && meshcore_theme_used() == MESHCORE_PALETTE_DAY) {
+        const meshcore_basemap_t *l = meshcore_basemap_find(&shared.basemaps, meshcore_basemap_light_twin(d->id));
+        if (l != NULL && l->usable)
+            return l;
+    }
+    return d;
+}
+
+static const meshcore_basemap_t *default_basemap_dark(void)
 {
     const meshcore_basemap_t *d = meshcore_basemap_default(&shared.basemaps);
     if (d != NULL && d->local)
