@@ -93,13 +93,20 @@ typedef struct {
     pthread_mutex_t lock;
     pthread_t thread;
     bool ready, started, running;
+    bool font; /* 1.0.9: the Chinese characters file, not a pack */
     meshcore_lang_result_t result;
 } meshcore_lang_download_t;
+
+/* 1.0.9: the code of meshcore_lang_result_t for the Chinese characters. */
+#define MESHCORE_LANG_FONT_CODE "zh-font"
 
 bool meshcore_lang_download_init(meshcore_lang_download_t *d, const meshcore_http_transport_t *transport,
                                  const char *repository);
 /* Starts downloading <code> to <root>/core5/lang; false while one runs. */
 bool meshcore_lang_download_start(meshcore_lang_download_t *d, const char *root, const char *code);
+/* 1.0.9: starts downloading fonts/zh-common.font to <root>/core5/fonts
+ * (meshcore_cjk_file.h); DONE gives in taken the characters of the file. */
+bool meshcore_lang_download_font_start(meshcore_lang_download_t *d, const char *root);
 meshcore_lang_result_t meshcore_lang_download_result(meshcore_lang_download_t *d);
 void meshcore_lang_download_deinit(meshcore_lang_download_t *d);
 #endif

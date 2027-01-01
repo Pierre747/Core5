@@ -59,6 +59,7 @@ typedef struct {
     char zone[64], time[16], backlight_text[16], sleep[24], lock[24], off[24];
     /* 0.9.9: languages (English, then the packs), their GET buttons, RESTART */
     lv_obj_t *language[8], *language_get[8], *restart;
+    lv_obj_t *cjk_get; /* 1.0.9: GET CHINESE CHARACTERS */
     char language_code[8][9];
     unsigned int language_count;
     char language_note[640];

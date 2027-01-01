@@ -381,6 +381,9 @@ msgstr "%u 个已知网络"
 msgid "%u message(s) back"
 msgstr "恢复了 %u 条消息"
 
+msgid "%u more Chinese characters in use, for names and messages."
+msgstr "另有 %u 个汉字已启用，用于名称和消息。"
+
 msgid "%u new messages • %s"
 msgstr "%u 条新消息 • %s"
 
@@ -879,6 +882,12 @@ msgstr "频道 • 公开"
 msgid "CHANNELS"
 msgstr "频道"
 
+msgid "CHINESE CHARACTERS DOWNLOADED"
+msgstr "汉字已下载"
+
+msgid "CHINESE CHARACTERS INSTALLED"
+msgstr "汉字已安装"
+
 msgid "CHOSEN"
 msgstr "已选择"
 
@@ -1028,6 +1037,12 @@ msgstr "正在检查签名和镜像…"
 
 msgid "Checking…"
 msgstr "正在检查…"
+
+msgid "Chinese characters downloaded: %u characters. Restart to use them."
+msgstr "汉字已下载：%u 个。重启后即可使用。"
+
+msgid "Chinese names and messages: GET CHINESE CHARACTERS adds the 3,000 most common ones (about 0.9 MB, on the microSD or in the Tab5's memory), used after a restart."
+msgstr "中文名称和消息：「获取完整汉字」会添加 3000 个常用汉字（约 0.9 MB，存于 microSD 或 Tab5 内存），重启后生效。"
 
 msgid "Choose the MeshCore preset of your mesh: all nodes that hear each other have the same frequency, the same bandwidth, the same SF and the same CR. The power is up to you."
 msgstr "选择你所在网状网络的 MeshCore 预设：能互相收到的所有节点必须使用相同的频率、带宽、SF 和 CR。功率由你决定。"
@@ -1230,6 +1245,9 @@ msgstr "下载失败：没有 microSD，或无法写入。"
 msgid "Download failed: this pack is not in the CORE5 repository."
 msgstr "下载失败：CORE5 仓库中没有此语言包。"
 
+msgid "Download refused: the file is not a CORE5 font."
+msgstr "下载被拒绝：该文件不是 CORE5 字体。"
+
 msgid "Download refused: the file is not a valid pack of this language."
 msgstr "下载被拒绝：该文件不是此语言的有效语言包。"
 
@@ -1385,6 +1403,9 @@ msgstr "从这里"
 
 msgid "GET %s"
 msgstr "获取 %s"
+
+msgid "GET CHINESE CHARACTERS"
+msgstr "获取完整汉字"
 
 msgid "GLACIER"
 msgstr "冰川"
@@ -2475,6 +2496,9 @@ msgstr "位置与地图"
 msgid "Position in adverts"
 msgstr "通告中的位置"
 
+msgid "Power too weak"
+msgstr "电源不足"
+
 msgid "Prefetch"
 msgstr "预加载"
 
@@ -3101,6 +3125,9 @@ msgstr "ESP32-C6 Wi-Fi 模块无应答。重启 Tab5 以重试。"
 
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "Tab5 会下载新版本、检查其签名，然后以新版本重启。点“确认”。"
+
+msgid "The Tab5 restarted because its power supply dropped. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
+msgstr "Tab5 因供电电压下降而重启。没有电池时，电脑的 USB 口可能不够：请使用墙插充电器或电池。"
 
 msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater), for example on flasher.meshcore.io."
 msgstr "USB-A 接口上的板子（%s）没有以 MeshCore 伴侣设备身份应答：请为其刷入 USB 版伴侣固件（不是蓝牙版，也不是中继版），例如在 flasher.meshcore.io 上。"

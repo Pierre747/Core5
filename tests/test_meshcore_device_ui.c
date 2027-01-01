@@ -626,6 +626,18 @@ static void test_language(lv_obj_t *holder)
     meshcore_lang_test_outdated(false);
     click(d.language[en]);
     CHECK(meshcore_device_settings_snapshot(holder, &d) && lv_obj_has_state(d.language_get[fr], LV_STATE_DISABLED));
+    /* 1.0.9: the full set of Chinese characters, for the next start. */
+    char font_path[400];
+    snprintf(font_path, sizeof(font_path), "%s/core5/fonts/zh-common.font", card);
+    CHECK(d.cjk_get != NULL && !lv_obj_is_hidden(d.cjk_get));
+    if (!meshcore_storage_is_file(font_path)) {
+        CHECK(find_text(d.cjk_get, "OBTENIR LES CARACTÈRES CHINOIS") && strstr(d.language_note, "3 000 plus courants"));
+        click(d.cjk_get);
+        wait_language(holder, &d, "Caractères chinois téléchargés : ");
+        CHECK(meshcore_storage_is_file(font_path) && strstr(d.language_note, "Redémarre pour les utiliser."));
+    }
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && lv_obj_has_state(d.cjk_get, LV_STATE_DISABLED) &&
+          find_text(d.cjk_get, "CARACTÈRES CHINOIS TÉLÉCHARGÉS"));
 }
 
 static unsigned int palette_restarts; /* 1.0.7 */
@@ -1689,9 +1701,16 @@ static meshcore_http_outcome_t releases_get(void *context, const meshcore_http_r
     (void)context, (void)cancel, (void)user;
     rs->status = 200;
     if (strcmp(rq->host, "raw.githubusercontent.com") == 0) { /* language packs (0.9.9) */
-        CHECK(strstr(rq->path, "/Pierre747/Core5/refs/heads/dev/core5/lang/") == rq->path);
+        CHECK(strstr(rq->path, "/Pierre747/Core5/refs/heads/dev/core5/lang/") == rq->path ||
+              strcmp(rq->path, "/Pierre747/Core5/refs/heads/dev/core5/fonts/zh-common.font") == 0);
         size_t n = 0;
-        if (strstr(rq->path, "/fr.lang") != NULL) { /* the real pack */
+        if (strstr(rq->path, "/fonts/") != NULL) { /* 1.0.9: the real file */
+            FILE *f = fopen(MESHCORE_SOURCE_DIR "/fonts/zh-common.font", "rb");
+            CHECK(f != NULL);
+            n = f != NULL ? fread(rs->body, 1, rs->capacity, f) : 0;
+            if (f != NULL)
+                fclose(f);
+        } else if (strstr(rq->path, "/fr.lang") != NULL) { /* the real pack */
             FILE *f = fopen(MESHCORE_SOURCE_DIR "/lang/fr.lang", "rb");
             CHECK(f != NULL);
             n = fread(rs->body, 1, rs->capacity, f);

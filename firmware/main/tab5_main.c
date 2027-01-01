@@ -21,6 +21,7 @@
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
 #include "app/meshcore_storage_usage.h"
+#include "ui/meshcore_cjk_font.h"
 #include "ui/meshcore_emoji.h"
 #include "tab5_romlog.h"
 #include "tab5_ota.h"
@@ -559,6 +560,17 @@ static void tell_restored(lv_timer_t *timer)
                                     _("CORE5 did not finish starting twice in a row: the settings of the last good "
                                       "start are back (the others are kept in core5/config/prefs.bad.txt)."));
 }
+/* 1.0.9: the last run ended on a brown-out (the supply dropped): said on
+ * screen, since it looks like a crash of CORE5 from the outside (issue #8:
+ * a Tab5 with no battery on a computer's USB port). */
+static void tell_brownout(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    if (guard_notify != NULL)
+        meshcore_notify_show_system(guard_notify, _("Power too weak"),
+                                    _("The Tab5 restarted because its power supply dropped. Without the battery, a "
+                                      "computer's USB port may not be enough: use a wall charger or the battery."));
+}
 /* 0.9.42: the first light fades in from black once (the start-up screen);
  * without the light animations, or later, it just comes on. */
 static bool lit;
@@ -789,6 +801,9 @@ void app_main(void)
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
     meshcore_device_apply_text_size(); /* 0.9.26: normal or large, before any text */
+    /* 1.0.9: the full set of Chinese characters, when it was downloaded. */
+    if (meshcore_cjk_font_load(store_root))
+        ESP_LOGI(TAG, "Chinese characters: %u more from core5/fonts", (unsigned)meshcore_cjk_font_chars());
     meshcore_device_apply_palette(); /* 1.0.7: the colours, before any screen */
     meshcore_device_set_restart_hook(restart_now);
     tab5_ota_attach(display); /* 0.9.20: Options > Device > Update > INSTALL */
@@ -937,6 +952,12 @@ void app_main(void)
     if (tab5_boot_guard_restored()) {
         guard_notify = meshcore_navigation_get_notify(navigation);
         (void)lv_timer_create(tell_restored, 2500, NULL); /* once the start-up screen is gone */
+    }
+    if (esp_reset_reason() == ESP_RST_BROWNOUT) {
+        guard_notify = meshcore_navigation_get_notify(navigation);
+        meshcore_logbook_add("power", "the last run ended on a brown-out: the supply dropped");
+        /* After the safe-start note when both show (a banner at a time). */
+        (void)lv_timer_create(tell_brownout, tab5_boot_guard_restored() ? 2500 + MESHCORE_NOTIFY_WARN_MS + 500 : 2500, NULL);
     }
     if (tab5_ota_on_trial()) {
         ESP_LOGI(TAG, "first start of this program after an update: kept in 30 s if all goes well");

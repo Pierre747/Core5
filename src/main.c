@@ -26,6 +26,7 @@
 #include "hal/hal.h"
 #include "simulator.h"
 #include "simulator_keys.h"
+#include "ui/meshcore_cjk_font.h"
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_setup.h"
@@ -146,6 +147,7 @@ int main(int argc, char **argv)
     meshcore_device_set_storage(sd != NULL && sd[0] != '\0' ? sd : "sdcard");
     meshcore_device_apply_language(); /* English, or the pack of the card */
     meshcore_device_apply_text_size(); /* 0.9.26: normal or large */
+    (void)meshcore_cjk_font_load(meshcore_device_storage()); /* 1.0.9 */
     meshcore_device_apply_palette(); /* 1.0.7: the colours, before any screen */
     meshcore_device_attach(display);
   }

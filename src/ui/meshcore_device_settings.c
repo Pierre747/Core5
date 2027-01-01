@@ -3,6 +3,8 @@
 #include "app/meshcore_quick_replies.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
+#include "app/meshcore_cjk_file.h"
+#include "meshcore_cjk_font.h"
 #include "app/meshcore_backup.h"
 #include "app/meshcore_log_export.h"
 #include "app/meshcore_logbook.h"
@@ -72,6 +74,8 @@ typedef struct {
     bool lang_waiting; /* a download asked from here is running */
     bool lang_reload;  /* the pack in use was updated (0.9.16): a restart applies it */
     char lang_message[160];
+    lv_obj_t *cjk_get; /* 1.0.9: the full set of Chinese characters */
+    bool cjk_stored;   /* its file is on the storage (in use, or at the next start) */
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
     lv_obj_t *wipe, *wipe_note; /* 0.9.21: emergency wipe, a long press */
@@ -204,6 +208,12 @@ static const char *download_text(meshcore_lang_state_t s)
     }
 }
 
+static bool cjk_file_stored(void)
+{
+    char path[MESHCORE_STORAGE_PATH_SIZE + 48];
+    return meshcore_cjk_file_path(meshcore_device_storage(), path, sizeof(path)) && meshcore_storage_is_file(path);
+}
+
 static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
 {
     unsigned int chosen = 0;
@@ -251,6 +261,24 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
                                 _("The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."),
                                 meshcore_i18n_name(), MESHCORE_CORE5_VERSION);
     }
+    /* 1.0.9: the full set of Chinese characters, read at start. */
+    uint32_t cjk_in_use = meshcore_cjk_font_chars();
+    meshcore_form_set_button(h->cjk_get, cjk_in_use > 0 ? _("CHINESE CHARACTERS INSTALLED")
+                                         : h->cjk_stored ? _("CHINESE CHARACTERS DOWNLOADED")
+                                                         : _("GET CHINESE CHARACTERS"));
+    lv_obj_set_state(h->cjk_get, LV_STATE_DISABLED, cjk_in_use > 0 || h->cjk_stored || h->lang_waiting ||
+                                                        !lang_download_ready || meshcore_device_storage()[0] == '\0');
+    if (n > 0 && (size_t)n < sizeof(note)) {
+        if (cjk_in_use > 0)
+            n += snprintf(note + n, sizeof(note) - (size_t)n, "\n");
+        if (cjk_in_use > 0 && n > 0 && (size_t)n < sizeof(note))
+            n += snprintf(note + n, sizeof(note) - (size_t)n, _("%u more Chinese characters in use, for names and messages."),
+                          (unsigned)cjk_in_use);
+        else if (!h->cjk_stored)
+            n += snprintf(note + n, sizeof(note) - (size_t)n, "\n%s",
+                          _("Chinese names and messages: GET CHINESE CHARACTERS adds the 3,000 most common ones (about "
+                            "0.9 MB, on the microSD or in the Tab5's memory), used after a restart."));
+    }
     if (h->lang_message[0] != '\0' && n > 0 && (size_t)n < sizeof(note))
         snprintf(note + n, sizeof(note) - (size_t)n, "\n%s", h->lang_message);
     meshcore_form_set(h->language_note, note);
@@ -277,6 +305,11 @@ static bool language_section(holder_t *h, lv_obj_t *sec, lv_obj_t *row)
             (h->lang_get[i] = meshcore_form_button(get_row, label, false, c, language_clicked, h)) == NULL)
             return false;
     }
+    h->cjk_stored = cjk_file_stored();
+    lv_obj_t *cjk_row = meshcore_form_row(sec, c);
+    if (cjk_row == NULL ||
+        (h->cjk_get = meshcore_form_button(cjk_row, _("GET CHINESE CHARACTERS"), false, c, language_clicked, h)) == NULL)
+        return false;
     return (h->language_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) != NULL &&
            (h->restart = meshcore_form_button(sec, _("RESTART"), true, c, language_clicked, h)) != NULL;
 }
@@ -287,6 +320,16 @@ static void language_clicked(lv_event_t *e)
     lv_obj_t *t = lv_event_get_current_target(e);
     if (t == h->restart) {
         meshcore_device_restart("RESTART, Keyboard and language");
+        return;
+    }
+    if (t == h->cjk_get) {
+        if (!h->lang_waiting && meshcore_lang_download_font_start(&lang_download, meshcore_device_storage())) {
+            h->lang_waiting = true;
+            snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(MESHCORE_LANG_RUNNING));
+        } else if (!h->lang_waiting) {
+            snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(MESHCORE_LANG_FAILED));
+        }
+        refresh_display(h);
         return;
     }
     for (unsigned int i = 0; i < h->lang_count; ++i) {
@@ -317,6 +360,25 @@ static void display_tick(lv_timer_t *timer)
     if (r.state == MESHCORE_LANG_RUNNING)
         return;
     h->lang_waiting = false;
+    if (strcmp(r.code, MESHCORE_LANG_FONT_CODE) == 0) { /* 1.0.9 */
+        char line[96];
+        if (r.state == MESHCORE_LANG_DONE) {
+            h->cjk_stored = true;
+            h->lang_reload = true;
+            snprintf(h->lang_message, sizeof(h->lang_message),
+                     _("Chinese characters downloaded: %u characters. Restart to use them."), r.taken);
+            snprintf(line, sizeof(line), "Chinese characters downloaded: %u", r.taken);
+        } else {
+            snprintf(h->lang_message, sizeof(h->lang_message), "%s",
+                     r.state == MESHCORE_LANG_BAD_PACK ? _("Download refused: the file is not a CORE5 font.")
+                                                       : download_text(r.state));
+            snprintf(line, sizeof(line), "Chinese characters not downloaded (state %d, HTTP %d)", (int)r.state,
+                     r.http_status);
+        }
+        meshcore_logbook_add("options", line);
+        refresh_display(h);
+        return;
+    }
     if (r.state == MESHCORE_LANG_DONE) {
         bool had = false;
         for (unsigned int i = 0; i < h->lang_count; ++i)
@@ -1813,6 +1875,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         for (unsigned int i = 0; i < h->lang_count && i < 8U; ++i)
             snprintf(out->language_code[i], sizeof(out->language_code[i]), "%s", h->langs[i].code);
         out->restart = h->restart;
+        out->cjk_get = h->cjk_get;
         snprintf(out->language_note, sizeof(out->language_note), "%s", h->language_note ? lv_label_get_text(h->language_note) : "");
         out->clock_24h = h->clock_24h;
         out->zone_less = h->zone_less;

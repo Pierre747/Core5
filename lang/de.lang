@@ -380,6 +380,9 @@ msgstr "%u bekannte(s) Netzwerk(e)"
 msgid "%u message(s) back"
 msgstr "%u Nachricht(en) zurück"
 
+msgid "%u more Chinese characters in use, for names and messages."
+msgstr "%u weitere chinesische Zeichen aktiv, für Namen und Nachrichten."
+
 msgid "%u new messages • %s"
 msgstr "%u neue Nachrichten • %s"
 
@@ -878,6 +881,12 @@ msgstr "KANAL • ÖFFENTLICH"
 msgid "CHANNELS"
 msgstr "KANÄLE"
 
+msgid "CHINESE CHARACTERS DOWNLOADED"
+msgstr "CHINESISCHE ZEICHEN GELADEN"
+
+msgid "CHINESE CHARACTERS INSTALLED"
+msgstr "CHINESISCHE ZEICHEN INSTALLIERT"
+
 msgid "CHOSEN"
 msgstr "GEWÄHLT"
 
@@ -1027,6 +1036,12 @@ msgstr "Signatur und Abbild werden geprüft…"
 
 msgid "Checking…"
 msgstr "Wird geprüft…"
+
+msgid "Chinese characters downloaded: %u characters. Restart to use them."
+msgstr "Chinesische Zeichen geladen: %u Zeichen. Starte neu, um sie zu nutzen."
+
+msgid "Chinese names and messages: GET CHINESE CHARACTERS adds the 3,000 most common ones (about 0.9 MB, on the microSD or in the Tab5's memory), used after a restart."
+msgstr "Chinesische Namen und Nachrichten: CHINESISCHE ZEICHEN HOLEN fügt die 3.000 häufigsten hinzu (etwa 0,9 MB, auf der microSD oder im Speicher der Tab5), aktiv nach einem Neustart."
 
 msgid "Choose the MeshCore preset of your mesh: all nodes that hear each other have the same frequency, the same bandwidth, the same SF and the same CR. The power is up to you."
 msgstr "Wähle das MeshCore-Preset deines Mesh: alle Nodes, die sich hören, haben dieselbe Frequenz, dieselbe Bandbreite, denselben SF und dieselbe CR. Die Leistung entscheidest du."
@@ -1229,6 +1244,9 @@ msgstr "Download fehlgeschlagen: keine microSD, oder sie ist nicht beschreibbar.
 msgid "Download failed: this pack is not in the CORE5 repository."
 msgstr "Download fehlgeschlagen: dieses Paket ist nicht im CORE5-Repository."
 
+msgid "Download refused: the file is not a CORE5 font."
+msgstr "Download abgelehnt: Die Datei ist keine CORE5-Schrift."
+
 msgid "Download refused: the file is not a valid pack of this language."
 msgstr "Download abgelehnt: die Datei ist kein gültiges Paket dieser Sprache."
 
@@ -1384,6 +1402,9 @@ msgstr "Von hier"
 
 msgid "GET %s"
 msgstr "%s HOLEN"
+
+msgid "GET CHINESE CHARACTERS"
+msgstr "CHINESISCHE ZEICHEN HOLEN"
 
 msgid "GLACIER"
 msgstr "GLETSCHER"
@@ -2474,6 +2495,9 @@ msgstr "Position und Karte"
 msgid "Position in adverts"
 msgstr "Position in Adverts"
 
+msgid "Power too weak"
+msgstr "Stromversorgung zu schwach"
+
 msgid "Prefetch"
 msgstr "Vorladen"
 
@@ -3100,6 +3124,9 @@ msgstr "Das WLAN-Modul ESP32-C6 antwortet nicht. Starte die Tab5 neu, um es erne
 
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "Die Tab5 lädt die neue Version, prüft ihre Signatur und startet dann damit neu. Tippe auf BESTÄTIGEN."
+
+msgid "The Tab5 restarted because its power supply dropped. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
+msgstr "Die Tab5 hat neu gestartet, weil ihre Stromversorgung eingebrochen ist. Ohne Akku reicht der USB-Anschluss eines Computers oft nicht: nimm ein Netzteil oder den Akku."
 
 msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater), for example on flasher.meshcore.io."
 msgstr "Die Platine am USB-A-Anschluss (%s) antwortet nicht als MeshCore-Companion: flashe sie mit der Companion-Firmware für USB (nicht Bluetooth, nicht Repeater), zum Beispiel auf flasher.meshcore.io."

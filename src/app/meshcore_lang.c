@@ -1,4 +1,5 @@
 #include "meshcore_lang.h"
+#include "meshcore_cjk_file.h"
 #include "meshcore_storage.h"
 #include "meshcore_version.h"
 #include <dirent.h>
@@ -228,9 +229,59 @@ bool meshcore_lang_download_init(meshcore_lang_download_t *d, const meshcore_htt
     return d->ready;
 }
 
+/* 1.0.9: the Chinese characters file: checked whole, then written. */
+static void run_font(meshcore_lang_download_t *d, meshcore_lang_result_t *r)
+{
+    uint8_t *body = malloc(MESHCORE_CJK_FILE_MAX + 1U);
+    meshcore_http_request_t rq;
+    memset(&rq, 0, sizeof(rq));
+    snprintf(rq.host, sizeof(rq.host), "%s", MESHCORE_LANG_HOST);
+    snprintf(rq.path, sizeof(rq.path), "/%s/%s/fonts/%s", d->repository, MESHCORE_LANG_BRANCH, MESHCORE_CJK_FILE_NAME);
+    rq.port = 443;
+    rq.timeout_ms = 60000;
+    meshcore_http_response_t rs;
+    memset(&rs, 0, sizeof(rs));
+    rs.body = body;
+    rs.capacity = MESHCORE_CJK_FILE_MAX;
+    meshcore_http_outcome_t o = body != NULL ? d->transport.get(d->transport.context, &rq, &rs, NULL, NULL)
+                                             : MESHCORE_HTTP_ERR_CONNECT;
+    meshcore_http_release(&d->transport);
+    r->http_status = rs.status;
+    char path[MESHCORE_STORAGE_PATH_SIZE + 48], dir[MESHCORE_STORAGE_PATH_SIZE + 32];
+    meshcore_cjk_file_t file;
+    if (o == MESHCORE_HTTP_ERR_TOO_LARGE) {
+        r->state = MESHCORE_LANG_BAD_PACK;
+    } else if (o != MESHCORE_HTTP_DONE || (rs.status != 200 && rs.status != 404)) {
+        r->state = MESHCORE_LANG_FAILED;
+    } else if (rs.status == 404) {
+        r->state = MESHCORE_LANG_NOT_FOUND;
+    } else if (!meshcore_cjk_file_parse(body, rs.size, &file)) {
+        r->state = MESHCORE_LANG_BAD_PACK;
+    } else if (!meshcore_cjk_file_dir(d->root, dir, sizeof(dir)) || !meshcore_cjk_file_path(d->root, path, sizeof(path)) ||
+               !meshcore_storage_is_dir(d->root) || !meshcore_storage_make_dirs(dir) ||
+               !meshcore_storage_write_atomic(path, body, rs.size)) {
+        r->state = MESHCORE_LANG_NO_CARD;
+    } else {
+        r->state = MESHCORE_LANG_DONE;
+        r->taken = file.fonts[0].count;
+    }
+    free(body);
+}
+
 static void *run(void *arg)
 {
     meshcore_lang_download_t *d = arg;
+    if (d->font) {
+        meshcore_lang_result_t r;
+        memset(&r, 0, sizeof(r));
+        snprintf(r.code, sizeof(r.code), "%s", MESHCORE_LANG_FONT_CODE);
+        run_font(d, &r);
+        pthread_mutex_lock(&d->lock);
+        d->result = r;
+        d->running = false;
+        pthread_mutex_unlock(&d->lock);
+        return NULL;
+    }
     meshcore_lang_result_t r;
     memset(&r, 0, sizeof(r));
     snprintf(r.code, sizeof(r.code), "%s", d->code);
@@ -284,10 +335,9 @@ static void *run(void *arg)
     return NULL;
 }
 
-bool meshcore_lang_download_start(meshcore_lang_download_t *d, const char *root, const char *code)
+static bool start(meshcore_lang_download_t *d, const char *root, const char *code, bool font)
 {
-    if (d == NULL || !d->ready || !meshcore_lang_code_valid(code) || strcmp(code, "en") == 0 || root == NULL ||
-        strlen(root) >= sizeof(d->root))
+    if (d == NULL || !d->ready || root == NULL || strlen(root) >= sizeof(d->root))
         return false;
     pthread_mutex_lock(&d->lock);
     bool busy = d->running;
@@ -299,6 +349,7 @@ bool meshcore_lang_download_start(meshcore_lang_download_t *d, const char *root,
     d->started = false;
     snprintf(d->root, sizeof(d->root), "%s", root);
     snprintf(d->code, sizeof(d->code), "%s", code);
+    d->font = font;
     pthread_mutex_lock(&d->lock);
     d->running = true;
     memset(&d->result, 0, sizeof(d->result));
@@ -314,6 +365,18 @@ bool meshcore_lang_download_start(meshcore_lang_download_t *d, const char *root,
     }
     d->started = true;
     return true;
+}
+
+bool meshcore_lang_download_start(meshcore_lang_download_t *d, const char *root, const char *code)
+{
+    if (!meshcore_lang_code_valid(code) || strcmp(code, "en") == 0)
+        return false;
+    return start(d, root, code, false);
+}
+
+bool meshcore_lang_download_font_start(meshcore_lang_download_t *d, const char *root)
+{
+    return start(d, root, MESHCORE_LANG_FONT_CODE, true);
 }
 
 meshcore_lang_result_t meshcore_lang_download_result(meshcore_lang_download_t *d)

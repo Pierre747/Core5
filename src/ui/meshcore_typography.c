@@ -1,4 +1,5 @@
 #include "meshcore_typography.h"
+#include "meshcore_cjk_font.h"
 #include "meshcore_emoji.h"
 
 /* Generated symbols stay private to this module. No PC font lookup or loading. */
@@ -62,7 +63,7 @@ LV_FONT_DECLARE(meshcore_cjk_title)
  * Chinese characters (1.0.7), then by what the use needs (colour emoji,
  * LVGL symbols, nothing). */
 typedef struct {
-    lv_font_t font, extra, cjk, cjk_more;
+    lv_font_t font, extra, cjk, cjk_more, common;
     bool ready;
 } chain_t;
 
@@ -101,10 +102,19 @@ static const lv_font_t * chain(chain_t * c, const lv_font_t * base, const lv_fon
         const lv_font_t * extra = supplement_of(base);
         c->font = *base;
         c->cjk = *meshcore_typography_cjk_for(base);
-        c->cjk.fallback = after;
+        /* 1.0.9: the full set of common characters when it was downloaded
+         * (meshcore_cjk_font.c), after the firmware's at the same size. */
+        const lv_font_t * common = meshcore_cjk_font_common(c->cjk.dsc == meshcore_cjk_small.dsc ? 13U : 20U);
+        const lv_font_t * next = after;
+        if(common != NULL) {
+            c->common = *common;
+            c->common.fallback = after;
+            next = &c->common;
+        }
+        c->cjk.fallback = next;
         if(c->cjk.dsc == meshcore_cjk_title.dsc) { /* the titles' few characters, then the 20 px ones */
             c->cjk_more = meshcore_cjk;
-            c->cjk_more.fallback = after;
+            c->cjk_more.fallback = next;
             c->cjk.fallback = &c->cjk_more;
         }
         if(extra != NULL) {
