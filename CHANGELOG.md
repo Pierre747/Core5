@@ -11,6 +11,27 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.8 — 2027-01-01
+
+### Major
+- **Right time from the start (issue #8)**: the time zone only reached the
+  clock at the first change of a setting; until then the time shown was
+  UTC, an hour early in France or Poland in winter. It is now applied at
+  start and on every change, whether the time is automatic or set by hand.
+  No microSD needed.
+- **Safer drawing on the Map page**: very thin areas (under 16 pixels) and
+  those the PPA handles badly (DIG-734) are turned by the CPU, no longer by
+  the PPA. Those were the transfers lost on the ST7121 and ST7123 screens,
+  which then left the PPA stuck.
+
+### Minor
+- DAY theme: the small grey labels (Home, map) are darker, to read on the
+  light ground.
+- Log: "display: N thin area(s) turned by the CPU" when thin areas were
+  kept from the PPA.
+- Documentation: new pictures (Theme in Options › Screen and lock, the four
+  themes side by side), in French and English.
+
 ## 1.0.7 — 2027-01-01
 
 ### Major

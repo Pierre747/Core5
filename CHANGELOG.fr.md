@@ -11,6 +11,27 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.8 — 01/01/2027
+
+### Majeur
+- **Heure juste dès le démarrage (issue #8)** : le fuseau horaire n'était
+  appliqué à l'horloge qu'au premier changement d'un réglage ; jusque-là,
+  l'heure affichée était l'heure UTC, une heure trop tôt en France ou en
+  Pologne l'hiver. Il l'est maintenant au démarrage et à chaque changement,
+  que l'heure soit automatique ou réglée à la main. Sans microSD.
+- **Affichage plus sûr sur la page Carte** : les bandes très fines (moins de
+  16 pixels) et celles que le PPA gère mal (DIG-734) sont tournées par le
+  processeur, plus par le PPA. Ce sont elles qui se perdaient sur les écrans
+  ST7121 et ST7123 et bloquaient ensuite le PPA.
+
+### Mineur
+- Thème JOUR : les petits libellés gris (accueil, carte) sont plus sombres,
+  pour se lire sur fond clair.
+- Journal : « display: N thin area(s) turned by the CPU » quand des bandes
+  fines ont été gardées hors du PPA.
+- Documentation : nouvelles images (Thème dans Options › Écran et
+  verrouillage, les quatre thèmes côte à côte), en français et en anglais.
+
 ## 1.0.7 — 01/01/2027
 
 ### Majeur
