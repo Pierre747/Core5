@@ -11,6 +11,19 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.11 — 2027-01-01
+
+### Major
+- **Map in the DAY theme, sharp in night vision**: instead of switching to
+  Positron (whose white roads on a light ground vanished once turned over,
+  photo of the 01/01), the chosen dark map is lightened tile by tile: light
+  ground, dark roads and text. Night vision, which turns the DAY theme over,
+  gives back exactly the dark map in red. No microSD needed.
+- **Night vision in the DAY theme, icons and radar**: the DAY theme's
+  coloured inks (cyan, amber, green: the icons of Position, Wi-Fi, Date and
+  time, LoRa radio, and the radar) count their colour as ink and come out as
+  bright as on a dark theme; greys are left alone.
+
 ## 1.0.10 — 2027-01-01
 
 ### Major

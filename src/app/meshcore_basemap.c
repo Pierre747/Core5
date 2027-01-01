@@ -451,6 +451,7 @@ size_t meshcore_basemap_scan(const char *root, meshcore_basemap_list_t *list)
         b->cache_strict = !geoapify && !osm; /* CARTO: 30 days at most, proven by the clock */
         b->keyless = osm;
         b->darken = osm && strcmp(builtins[i].style, "sombre") == 0;
+        b->dark = b->darken || strncmp(builtins[i].style, "dark", 4) == 0; /* 1.0.11 */
         if (card) {
             const char *style = builtins[i].style;
             char cache_root[40];

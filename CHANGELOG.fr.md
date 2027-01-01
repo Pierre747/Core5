@@ -11,6 +11,19 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.11 — 01/01/2027
+
+### Majeur
+- **Carte en thème JOUR, nette en vision nocturne** : au lieu de passer à
+  Positron (dont les routes blanches sur fond clair disparaissaient une fois
+  inversées, photo du 01/01), la carte sombre choisie est éclaircie tuile par
+  tuile : fond clair, routes et textes sombres. La vision nocturne, qui inverse
+  le thème JOUR, redonne exactement la carte sombre en rouge. Sans microSD.
+- **Vision nocturne en thème JOUR, icônes et radar** : les encres colorées du
+  thème JOUR (cyan, ambre, vert : icônes de Position, Wi-Fi, Date et heure,
+  Radio LoRa, et le radar) comptent leur couleur comme de l'encre et sortent
+  aussi vives que sur un thème sombre ; les gris ne sont pas touchés.
+
 ## 1.0.10 — 01/01/2027
 
 ### Majeur

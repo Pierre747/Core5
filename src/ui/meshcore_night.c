@@ -20,7 +20,12 @@ uint16_t meshcore_night_pixel(uint16_t p)
     unsigned int r = (p >> 11) & 0x1FU, g = (p >> 6) & 0x1FU, b = p & 0x1FU; /* green on 5 bits too */
     if (light) { /* 1.0.9: the light ground black, the dark ink bright */
         unsigned int y = (r * 77U + g * 150U + b * 29U) >> 8; /* 0..31 */
-        return (uint16_t)(LIGHT[31U - (y > 31U ? 31U : y)] << 11);
+        /* 1.0.11: the DAY theme's coloured inks (cyan, amber, green) are
+         * of middle lightness: turned over they went dim (the Options icons,
+         * the radar). Their colourfulness counts as ink: a grey gets nothing. */
+        unsigned int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        unsigned int v = 31U - (y > 31U ? 31U : y) + (mx - mn > 4U ? (mx - mn - 4U) * 5U / 8U : 0U);
+        return (uint16_t)(LIGHT[v > 31U ? 31U : v] << 11);
     }
     unsigned int v = r > g ? r : g;
     v = v > b ? v : b;

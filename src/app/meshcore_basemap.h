@@ -60,6 +60,7 @@ typedef struct {
     bool cache_strict;      /* without a trusted clock, cached tiles are not shown */
     bool keyless;           /* no API key needed (OpenStreetMap, 0.9.4) */
     bool darken;            /* light tiles turned dark when decoded (meshcore_tiles_darken) */
+    bool dark;              /* 1.0.11: a dark map (Dark Matter, OpenStreetMap sombre): turned light with the DAY theme */
     bool small_cache;       /* 0.9.53: the cache is in the Tab5's memory (MESHCORE_CACHE_RESERVE_SMALL_BYTES) */
     /* Found on the card. */
     bool local;             /* the permanent folder holds tiles */
@@ -89,8 +90,8 @@ const meshcore_basemap_t *meshcore_basemap_find(const meshcore_basemap_list_t *l
 const meshcore_basemap_t *meshcore_basemap_default(const meshcore_basemap_list_t *list);
 /* 1.0.9: the light style of a dark online basemap ("osm/sombre" ->
  * "osm/standard", "carto/dark_all" -> "carto/light_all", Geoapify Dark
- * Matter -> "geoapify/positron"); NULL when it has none. With the DAY
- * theme, the map shows the light one, chosen or by default (1.0.10). */
+ * Matter -> "geoapify/positron"); NULL when it has none. (1.0.9 and 1.0.10
+ * showed it with the DAY theme; since 1.0.11 dark maps are lightened.) */
 const char *meshcore_basemap_light_twin(const char *id);
 
 /* Parses a layer.json held in memory into base (fields not in the file are

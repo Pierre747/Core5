@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_device.h"
 #include "meshcore_night.h"
+#include "app/meshcore_tiles.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
 #include "app/meshcore_attr.h"
@@ -289,6 +290,7 @@ void meshcore_device_apply_palette(void)
     ensure();
     meshcore_theme_use(dev.prefs.palette);
     meshcore_night_set_light(dev.prefs.palette == MESHCORE_PALETTE_DAY); /* 1.0.9 */
+    meshcore_tiles_set_light_theme(dev.prefs.palette == MESHCORE_PALETTE_DAY); /* 1.0.11 */
     char line[64];
     snprintf(line, sizeof(line), "palette: %s", meshcore_prefs_palette_name(dev.prefs.palette));
     meshcore_logbook_add("options", line);

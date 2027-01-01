@@ -114,6 +114,27 @@ static int dark_level(int y)
 
 static int clamp255(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 
+static bool light_theme;
+void meshcore_tiles_set_light_theme(bool light) { light_theme = light; }
+bool meshcore_tiles_light_theme(void) { return light_theme; }
+
+void meshcore_tiles_lighten(uint16_t *pixels, size_t count)
+{
+    for (size_t i = 0; pixels != NULL && i < count; ++i) {
+        uint16_t p = pixels[i];
+        int r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
+        r = (r << 3) | (r >> 2);
+        g = (g << 2) | (g >> 4);
+        b = (b << 3) | (b >> 2);
+        int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        int shift = 255 - mx - mn;
+        r = clamp255(r + shift);
+        g = clamp255(g + shift);
+        b = clamp255(b + shift);
+        pixels[i] = (uint16_t)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3));
+    }
+}
+
 void meshcore_tiles_darken(uint16_t *pixels, size_t count)
 {
     static uint8_t level[256];
@@ -504,6 +525,8 @@ static bool decode_for(meshcore_tiles_t *t, const job_t *job, size_t size, uint1
         return false;
     if (job->base.darken)
         meshcore_tiles_darken(pixels, MESHCORE_TILE_PIXELS);
+    if (light_theme && job->base.dark) /* 1.0.11: the DAY theme */
+        meshcore_tiles_lighten(pixels, MESHCORE_TILE_PIXELS);
     return true;
 }
 

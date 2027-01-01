@@ -775,9 +775,9 @@ first). People's positions are not kept. The emergency wipe erases it.
 - Without any key, the basemap is **OpenStreetMap dark** (or light). With
   your own key, **CARTO Dark Matter** or **Geoapify**, and since 1.0.9 their
   light versions **CARTO Positron** and **Geoapify Positron**. With the
-  **DAY** theme, a dark map shows as its light version, chosen or by default
-  (1.0.10); your own maps and permanent zones stay as they are. Your own
-  tiles can go
+  **DAY** theme, a dark map (Dark Matter, OpenStreetMap dark) is lightened
+  as it shows: light ground, dark roads and text (1.0.11). In night vision
+  the dark map comes back, in red. Your own tiles can go
   on the microSD in `core5/maps` ([notes on the maps](docs/MAPS.md)).
 - Drag to move, **pinch** to zoom, **+** and **−**, the arrow to come back to
   your position. A long press gives the point's coordinates.

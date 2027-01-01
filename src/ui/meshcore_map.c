@@ -337,15 +337,9 @@ static void select_basemap(void)
     const meshcore_basemap_t *b = meshcore_basemap_find(&shared.basemaps, shared.config.basemap);
     if (b == NULL || !b->usable)
         b = default_basemap();
-    /* 1.0.9, the DAY theme: a dark online basemap shows as its light twin,
-     * chosen or not (1.0.10: chosen too, so that night vision, which turns
-     * the DAY theme over, gives a dark map and not a glaring one). Maps
-     * without a twin (the user's, permanent zones) stay as they are. */
-    if (b != NULL && meshcore_theme_used() == MESHCORE_PALETTE_DAY) {
-        const meshcore_basemap_t *l = meshcore_basemap_find(&shared.basemaps, meshcore_basemap_light_twin(b->id));
-        if (l != NULL && l->usable)
-            b = l;
-    }
+    /* 1.0.11: no swap for the DAY theme any more (1.0.9 and 1.0.10 showed
+     * the light twin): a dark map is lightened tile by tile instead
+     * (meshcore_tiles_lighten), so night vision gives back the dark map. */
     shared.has_current = b != NULL;
     if (b != NULL)
         shared.current = *b;

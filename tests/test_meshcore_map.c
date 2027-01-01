@@ -1114,12 +1114,13 @@ static void test_saved_settings(void)
     CHECK(strcmp(meshcore_map_config()->basemap, "geoapify/dark-matter-purple-roads") == 0);
     CHECK(!meshcore_map_config()->fixed_set);
     CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0);
-    /* 1.0.10, the DAY theme: the chosen dark map shows as its light twin
-     * (night vision turns DAY over: a dark map then, not a glaring one). */
+    /* 1.0.11, the DAY theme: the chosen dark map stays (its tiles are
+     * lightened when decoded, meshcore_tiles_lighten). */
     meshcore_theme_use(MESHCORE_PALETTE_DAY);
     meshcore_map_set_storage(card);
     CHECK(strcmp(meshcore_map_config()->basemap, "geoapify/dark-matter-purple-roads") == 0); /* the choice kept */
-    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/positron") == 0);
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0 &&
+          meshcore_map_current_basemap()->dark);
     meshcore_theme_use(MESHCORE_PALETTE_VIOLET);
     meshcore_map_set_storage(card);
     CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0);

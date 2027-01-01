@@ -125,6 +125,15 @@ bool meshcore_tiles_decode(const uint8_t *data, size_t size, uint16_t pixels[MES
  * text light, colours (water, woods, main roads) dimmed but kept, a violet
  * cast. RGB565. */
 void meshcore_tiles_darken(uint16_t *pixels, size_t count);
+/* 1.0.11: the DAY theme. Each pixel's lightness turned over, hue and
+ * saturation kept (c + 255 - max - min per channel): a dark map becomes a
+ * light one with dark roads and text, and night vision, which turns the DAY
+ * theme over again, gives back the dark map in red. */
+void meshcore_tiles_lighten(uint16_t *pixels, size_t count);
+/* Whether the tiles of dark maps (meshcore_basemap_t.dark) are lightened
+ * when decoded: set at start with the palette (DAY). */
+void meshcore_tiles_set_light_theme(bool light);
+bool meshcore_tiles_light_theme(void);
 bool meshcore_tiles_decode_any(const uint8_t *data, size_t size, uint16_t *pixels, uint8_t *png_work,
                                size_t png_work_size, meshcore_tile_decoder_t jpeg);
 #endif

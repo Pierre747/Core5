@@ -381,6 +381,15 @@ static void test_darken(void)
     CHECK(land < 50 && road > land + 40 && text > 180 && casing > land + 20);
     CHECK(water < 120 && ((px[3] & 31) << 3) > ((px[3] >> 11) << 3)); /* water stays bluer than red */
     meshcore_tiles_darken(NULL, 3); /* nothing, no crash */
+    /* 1.0.11: lightness turned over, hue kept (the DAY theme's dark maps). */
+    uint16_t lt[4] = {0x0000, 0xFFFF, 0x2104 /* dark grey */, 0x001F /* blue */};
+    meshcore_tiles_lighten(lt, 4);
+    CHECK(lt[0] == 0xFFFF && lt[1] == 0x0000 && ((lt[2] >> 11) & 31) >= 26 && (lt[3] & 31) == 31 && (lt[3] >> 11) == 0);
+    meshcore_tiles_lighten(NULL, 2);
+    CHECK(!meshcore_tiles_light_theme());
+    meshcore_tiles_set_light_theme(true);
+    CHECK(meshcore_tiles_light_theme());
+    meshcore_tiles_set_light_theme(false);
 }
 
 static void test_catalogue(void)
@@ -392,7 +401,7 @@ static void test_catalogue(void)
     CHECK(osm && osm->online && osm->keyless && osm->darken && !osm->permanent_allowed && !osm->prefetch_allowed);
     CHECK(strcmp(osm->attribution, "© OpenStreetMap contributors") == 0);
     const meshcore_basemap_t *light = meshcore_basemap_find(&list, "osm/standard");
-    CHECK(light && light->keyless && !light->darken);
+    CHECK(light && light->keyless && !light->darken && !light->dark && osm->dark);
     const meshcore_basemap_t *carto = meshcore_basemap_find(&list, "carto/dark_all");
     CHECK(carto && carto->online && !carto->permanent_allowed && !carto->prefetch_allowed && carto->cache_strict &&
           carto->cache_days == 30 && carto->cache[0] == '\0');
@@ -401,6 +410,7 @@ static void test_catalogue(void)
     const meshcore_basemap_t *positron = meshcore_basemap_find(&list, "geoapify/positron");
     const meshcore_basemap_t *light_all = meshcore_basemap_find(&list, "carto/light_all");
     CHECK(positron && positron->permanent_allowed && !positron->darken && light_all && light_all->cache_strict);
+    CHECK(carto->dark && !positron->dark && !light_all->dark);
     CHECK(strcmp(meshcore_basemap_light_twin("osm/sombre"), "osm/standard") == 0 &&
           strcmp(meshcore_basemap_light_twin("carto/dark_all"), "carto/light_all") == 0 &&
           strcmp(meshcore_basemap_light_twin("geoapify/dark-matter-purple-roads"), "geoapify/positron") == 0);

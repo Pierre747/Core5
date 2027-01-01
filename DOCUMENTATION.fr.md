@@ -802,9 +802,9 @@ L'effacement d'urgence les efface.
 - Sans aucune clé, le fond est **OpenStreetMap sombre** (ou clair). Avec ta
   propre clé, **CARTO Dark Matter** ou **Geoapify**, et depuis la 1.0.9 leurs
   versions claires **CARTO Positron** et **Geoapify Positron**. Avec le thème
-  **JOUR**, une carte sombre s'affiche dans sa version claire, choisie ou par
-  défaut (1.0.10) ; tes cartes à toi et les zones permanentes restent telles
-  quelles. Tes propres tuiles
+  **JOUR**, une carte sombre (Dark Matter, OpenStreetMap sombre) est
+  éclaircie à l'affichage : fond clair, routes et textes sombres (1.0.11). En
+  vision nocturne, on retrouve la carte sombre en rouge. Tes propres tuiles
   peuvent aller sur la microSD dans `core5/maps` ([notes sur les
   cartes](docs/MAPS.md)).
 - Glisse pour déplacer, **pince** pour zoomer, **+** et **−**, la flèche pour
