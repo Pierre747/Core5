@@ -892,7 +892,8 @@ de codage.
   microSD.
 - **Rétroéclairage** : de **1 %** à 100 % (depuis la 1.1.4 ; 10 % avant), par
   pas de 1 % sous 10 % et de 5 % au-dessus : les valeurs les plus basses
-  économisent le plus, utile sans la batterie. Sans microSD.
+  économisent le plus, utile sans la batterie. Glisse le bouton, ou utilise
+  **−** et **+** pour des pas exacts (1.1.5). Sans microSD.
 - **Vision nocturne** : NORMAL ou VISION NOCTURNE, un filtre rouge sur tout
   l'écran pour garder ta vision de nuit, par-dessus n'importe quel thème ; il
   s'applique tout de suite. Avec le thème **JOUR** (1.0.9), le filtre inverse
@@ -1251,7 +1252,9 @@ le journal), et le bandeau après une chute de tension ne sonne plus : les deux
 demandent moins à une alimentation faible. Depuis la 1.1.3, la session qui
 suit une chute de tension démarre en douceur : écran au plus à 30 % (bouger
 la luminosité lève la limite) et Wi-Fi une fois la radio prête ; après deux
-chutes de suite, le Wi-Fi reste coupé jusqu'à ce que tu l'allumes dans les
+chutes de suite (depuis la 1.1.5, un redémarrage par l'USB pendant les chutes
+compte : un port d'ordinateur trop faible lâche la liaison USB d'abord), le
+Wi-Fi reste coupé jusqu'à ce que tu l'allumes dans les
 Options (un compagnon Bluetooth, qui passe par la puce Wi-Fi, attend avec
 lui). Les chutes de tension ne remettent plus tes réglages ni le programme
 précédent. Ça marche sans carte microSD.

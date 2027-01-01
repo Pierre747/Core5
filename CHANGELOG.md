@@ -11,6 +11,27 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.5 — 2027-01-01 (beta)
+
+### Major
+- **A weak computer port no longer sends the Tab5 into a loop** (issue #9):
+  when the port drops the USB link before the brown-out detector trips, the
+  chip restarts through USB. Such a restart during a run of brown-outs now
+  counts as one more brown-out: the next start keeps Wi-Fi off, the banner
+  says so, and these restarts no longer put the last good settings back or
+  go back to the previous program (ArtGateOne's 1.1.3 log: back to 1.1.2
+  after four). A USB restart after a good start (the log tool) changes
+  nothing.
+- **Backlight easier to set**: a longer slider with a 44 px knob and a wide
+  touch margin, **−** and **+** buttons for exact steps (1 % under 10 %,
+  5 % above), and more room around the row. The volume slider gets the same
+  knob.
+
+### Minor
+- The ESP32-C6 (Wi-Fi) is powered early only when no brown-out is being
+  counted (after the start guard, not before).
+- Documentation pictures updated.
+
 ## 1.1.4 — 2027-01-01 (beta)
 
 ### Major

@@ -583,7 +583,7 @@ static void tell_restored(lv_timer_t *timer)
     lv_timer_delete(timer);
     /* 1.1.1: silent too when the starts failed on brown-outs (issue #9). */
     void (*show)(lv_obj_t *, const char *, const char *) =
-        esp_reset_reason() == ESP_RST_BROWNOUT ? meshcore_notify_show_system_silent : meshcore_notify_show_system;
+        tab5_boot_guard_brownouts() > 0 ? meshcore_notify_show_system_silent : meshcore_notify_show_system;
     if (guard_notify != NULL)
         show(guard_notify, _("Safe start"),
              _("CORE5 did not finish starting twice in a row: the settings of the last good "
@@ -799,11 +799,6 @@ void app_main(void)
         ESP_LOGW(TAG, "touch: not started, the screen will not answer fingers");
         touch = NULL;
     }
-    /* The ESP32-C6 (Wi-Fi) powered from the start, as M5Stack's firmware
-     * does: it has booted long before ESP-Hosted looks for it. */
-    /* 1.1.3: not after a brown-out (the careful start powers it later, if at all). */
-    if (esp_reset_reason() != ESP_RST_BROWNOUT && tab5_board_wifi_power(true) != ESP_OK)
-        ESP_LOGW(TAG, "ESP32-C6 (Wi-Fi): could not be powered");
     bool card = tab5_board_sdcard(SD_MOUNT) == ESP_OK;
     /* No card (0.9.11): the settings go to the flash's own store. */
     store_internal = !card && tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK;
@@ -812,6 +807,12 @@ void app_main(void)
      * of the last good start; four, the previous program. Before anything
      * reads the settings. */
     tab5_boot_guard_begin(store_root);
+    /* The ESP32-C6 (Wi-Fi) powered early, as M5Stack's firmware does: it has
+     * booted long before ESP-Hosted looks for it. 1.1.3: not after a
+     * brown-out (the careful start powers it later, if at all); 1.1.5: after
+     * the guard, which knows a USB reset during brown-outs too. */
+    if (tab5_boot_guard_brownouts() == 0 && tab5_board_wifi_power(true) != ESP_OK)
+        ESP_LOGW(TAG, "ESP32-C6 (Wi-Fi): could not be powered");
 
     lv_init();
     lv_tick_set_cb(uptime_ms);
@@ -1015,7 +1016,7 @@ void app_main(void)
         guard_notify = meshcore_navigation_get_notify(navigation);
         (void)lv_timer_create(tell_restored, 2500, NULL); /* once the start-up screen is gone */
     }
-    if (esp_reset_reason() == ESP_RST_BROWNOUT) {
+    if (tab5_boot_guard_brownouts() > 0) { /* 1.1.5: a USB reset during brown-outs too */
         guard_notify = meshcore_navigation_get_notify(navigation);
         meshcore_logbook_add("power", "the last run ended on a brown-out: the supply dropped");
         /* After the safe-start note when both show (a banner at a time). */

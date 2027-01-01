@@ -59,8 +59,34 @@ static void test_guard(void)
     CHECK(meshcore_boot_guard_brownouts(UINT32_MAX, true) == UINT32_MAX);
 }
 
+/* 1.1.5: ArtGateOne's 1.1.3 log on a computer's port: a normal start, a
+ * brown-out, then USB resets (the port dropped the link first). Each one
+ * now counts: the second start after the brown-out keeps Wi-Fi off, and no
+ * older program comes back. */
+static void test_usb_resets(void)
+{
+    enum { NORMAL, BROWNOUT, USB } seq[] = {NORMAL, BROWNOUT, USB, USB, USB, USB, USB};
+    uint32_t failed = 1, brownouts = 0; /* one unfinished start before, as in his log */
+    uint32_t expected[] = {0, 1, 2, 3, 4, 5, 6};
+    for (unsigned i = 0; i < sizeof(seq) / sizeof(seq[0]); ++i) {
+        bool power = meshcore_boot_guard_power_reset(seq[i] == BROWNOUT, seq[i] == USB, brownouts);
+        uint32_t own = meshcore_boot_guard_own_failures(failed, power);
+        brownouts = meshcore_boot_guard_brownouts(brownouts, power);
+        CHECK(brownouts == expected[i]);
+        CHECK(meshcore_boot_guard_decide(own, true, false) != MESHCORE_BOOT_GUARD_PREVIOUS_VERSION);
+        if (i >= 2)
+            CHECK(meshcore_weak_power_plan(brownouts).wifi == MESHCORE_WEAK_WIFI_HELD);
+        failed = own + 1U;
+    }
+    /* The log tool restarting a Tab5 that runs well: not a power failure. */
+    CHECK(!meshcore_boot_guard_power_reset(false, true, 0));
+    CHECK(meshcore_boot_guard_power_reset(true, false, 0));
+    CHECK(!meshcore_boot_guard_power_reset(false, false, 3)); /* a crash: not power */
+}
+
 int main(void)
 {
+    test_usb_resets();
     test_plan();
     test_guard();
     if (failures == 0)

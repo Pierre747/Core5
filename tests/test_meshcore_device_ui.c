@@ -768,6 +768,16 @@ static void test_display(bool compact)
     CHECK(p->backlight == 7 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "7 %") == 0);
     slide(d.backlight, 12);
     CHECK(p->backlight == 10);
+    /* 1.1.5: − and +, by 1 under 10, by 5 above. */
+    CHECK(d.backlight_less != NULL && d.backlight_more != NULL);
+    click(d.backlight_less);
+    CHECK(p->backlight == 9 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "9 %") == 0);
+    click(d.backlight_more);
+    click(d.backlight_more);
+    CHECK(p->backlight == 15);
+    for (int i = 0; i < 30; ++i)
+        click(d.backlight_less);
+    CHECK(p->backlight == 1); /* never below 1 % */
     slide(d.backlight, 55);
     CHECK(meshcore_device_snapshot(&dev) && dev.veil == 100);
     slide(d.backlight, 100);

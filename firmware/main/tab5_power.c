@@ -2,6 +2,7 @@
 #include "app/meshcore_battery.h"
 #include "app/meshcore_quick_charge.h"
 #include "tab5_board.h"
+#include "tab5_boot_guard.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -66,7 +67,7 @@ esp_err_t tab5_power_start(meshcore_model_t *m)
         return ESP_ERR_INVALID_ARG;
     model = m;
     meshcore_battery_init(&battery);
-    meshcore_quick_charge_init(&quick, esp_reset_reason() == ESP_RST_BROWNOUT);
+    meshcore_quick_charge_init(&quick, tab5_boot_guard_brownouts() > 0); /* 1.1.5: USB resets during brown-outs too */
     if (quick.brownout)
         ESP_LOGI(TAG, "quick charge off for this run: it began after a brown-out");
     esp_err_t err = tab5_board_power_init();

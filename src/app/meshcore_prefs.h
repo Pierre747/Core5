@@ -153,6 +153,9 @@ bool meshcore_prefs_dnd_scheduled_at(const meshcore_prefs_t *prefs, unsigned int
 bool meshcore_prefs_night_hours_at(const meshcore_prefs_t *prefs, unsigned int minute);
 /* Next allowed time of the schedule, 30 min away, wrapping around midnight. */
 unsigned int meshcore_prefs_dnd_step(unsigned int minute, int dir);
+/* 1.1.5: the backlight one step lower (dir < 0) or higher: by 1 under 10 %,
+ * by 5 from 10 % (9 -> 10 -> 15, 15 -> 10 -> 9), kept within 1..100. */
+unsigned int meshcore_prefs_backlight_step(unsigned int percent, int dir);
 /* "22:00". */
 void meshcore_prefs_hour_text(unsigned int minute, char *out, size_t size);
 /* "jamais", "30 s", "2 min". */

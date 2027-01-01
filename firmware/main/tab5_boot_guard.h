@@ -17,6 +17,7 @@ void tab5_boot_guard_good(void);
 /* This start put back the settings of the last good start. */
 bool tab5_boot_guard_restored(void);
 /* 1.1.3: brown-outs in a row, this start included (0 after any other start;
- * kept in the flash, back to 0 once a start is good). */
+ * kept in the flash, back to 0 once a start is good). 1.1.5: a USB reset
+ * during brown-outs counts as one. Known after tab5_boot_guard_begin. */
 uint32_t tab5_boot_guard_brownouts(void);
 #endif

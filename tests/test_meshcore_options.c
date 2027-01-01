@@ -121,6 +121,13 @@ static void test_prefs(void)
     CHECK(meshcore_prefs_read(&bl, "backlight=9\n") == 1 && bl.backlight == 9);
     CHECK(meshcore_prefs_read(&bl, "backlight=12\n") == 1 && bl.backlight == 10);
     CHECK(meshcore_prefs_read(&bl, "backlight=13\n") == 1 && bl.backlight == 15);
+    /* 1.1.5: the − and + steps. */
+    CHECK(meshcore_prefs_backlight_step(1, -1) == 1 && meshcore_prefs_backlight_step(1, 1) == 2);
+    CHECK(meshcore_prefs_backlight_step(9, 1) == 10 && meshcore_prefs_backlight_step(10, 1) == 15);
+    CHECK(meshcore_prefs_backlight_step(15, -1) == 10 && meshcore_prefs_backlight_step(10, -1) == 9);
+    CHECK(meshcore_prefs_backlight_step(100, 1) == 100 && meshcore_prefs_backlight_step(100, -1) == 95);
+    CHECK(meshcore_prefs_backlight_step(12, 1) == 15 && meshcore_prefs_backlight_step(12, -1) == 10);
+    CHECK(meshcore_prefs_backlight_step(0, 0) == 1 && meshcore_prefs_backlight_step(500, 0) == 100);
     CHECK(strcmp(q.language, "en") == 0 && !q.bluetooth && q.volume == 60);
     meshcore_prefs_defaults(&q);
     CHECK(meshcore_prefs_read(&q, "screen_off=99999\nscreensaver=2\n") == 0 && q.screen_off_s == 600 && q.screensaver);

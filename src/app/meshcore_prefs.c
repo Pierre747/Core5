@@ -79,6 +79,21 @@ bool meshcore_prefs_night_hours_at(const meshcore_prefs_t *p, unsigned int minut
     return minute >= p->night_from || minute < p->night_to; /* across midnight */
 }
 
+unsigned int meshcore_prefs_backlight_step(unsigned int percent, int dir)
+{
+    if (percent < MESHCORE_PREFS_BACKLIGHT_MIN)
+        percent = MESHCORE_PREFS_BACKLIGHT_MIN;
+    if (percent > 100U)
+        percent = 100U;
+    if (dir > 0)
+        percent = percent < 10U ? percent + 1U : (percent / 5U + 1U) * 5U;
+    else if (dir < 0)
+        percent = percent <= 10U ? percent - 1U : (percent + 4U) / 5U * 5U - 5U;
+    if (percent < MESHCORE_PREFS_BACKLIGHT_MIN)
+        percent = MESHCORE_PREFS_BACKLIGHT_MIN;
+    return percent > 100U ? 100U : percent;
+}
+
 unsigned int meshcore_prefs_dnd_step(unsigned int minute, int dir)
 {
     unsigned int m = (minute % 1440U + 15U) / 30U * 30U % 1440U;

@@ -862,7 +862,8 @@ spreading factor and coding rate.
   built: a new theme applies after **RESTART**. No microSD needed.
 - **Backlight**: from **1 %** to 100 % (from 1.1.4; 10 % before), by 1 % under
   10 % and by 5 % above: the lowest values save the most power, useful without
-  the battery. No microSD needed.
+  the battery. Slide the knob, or use **−** and **+** for exact steps (1.1.5).
+  No microSD needed.
 - **Night vision**: NORMAL or NIGHT VISION, a red filter over the whole
   screen to keep your eyes adapted to the dark, over any theme; it applies at
   once. With the **DAY** theme (1.0.9), the filter first turns the brightness
@@ -1197,7 +1198,9 @@ until a real battery has been seen for a minute (`quick charge allowed` in the
 log), and the banner after a brown-out no longer beeps: both ask less of a weak
 supply. Since 1.1.3, the session after a brown-out starts gently: screen at
 most at 30 % (moving the brightness lifts it) and Wi-Fi once the radio is
-ready; after two brown-outs in a row, Wi-Fi stays off until you switch it on
+ready; after two brown-outs in a row (from 1.1.5, a restart through USB
+during brown-outs counts: a weak computer port drops the USB link first),
+Wi-Fi stays off until you switch it on
 in Options (a Bluetooth companion, which goes through the Wi-Fi chip, waits
 with it). Brown-outs no longer put your settings back or the previous
 program. This works without a microSD card.

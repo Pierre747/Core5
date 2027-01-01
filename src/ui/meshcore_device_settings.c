@@ -63,7 +63,7 @@ typedef struct {
     lv_obj_t *palette[MESHCORE_PALETTE_COUNT], *palette_note, *palette_restart; /* 1.0.7: colours, at start */
     lv_obj_t *theme[2], *sound, *volume, *volume_text, *touch_sound, *sound_test, *layout[3], *language_note,
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
-        *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
+        *minute_more, *time, *set_time, *backlight, *backlight_text, *backlight_less, *backlight_more, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     lv_obj_t *animations; /* 0.9.42 */
     lv_obj_t *saver_row, *saver_style[MESHCORE_SAVER_STYLES]; /* 1.0.9: CLOCK, RADAR, WATCH BOARD */
@@ -671,6 +671,8 @@ static void display_clicked(lv_event_t *e)
         meshcore_device_restart("RESTART, theme");
         return;
     }
+    if (t == h->backlight_less || t == h->backlight_more) /* 1.1.5 */
+        p.backlight = meshcore_prefs_backlight_step(p.backlight, t == h->backlight_more ? 1 : -1);
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
             p.layout = (meshcore_layout_t)i;
@@ -827,9 +829,12 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->set_time = meshcore_form_button(h->time_row, _("SET"), true, c, display_clicked, h)) == NULL)
         return fail(h, "Clock");
     /* Affichage */
+    /* 1.1.5: a roomier row, − and + for exact steps (1 % under 10). */
     if ((sec = meshcore_form_section(h->holder, _("Display"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
         meshcore_form_text(row, _("Backlight"), true, 0xE6DCF7, false, c) == NULL ||
+        (h->backlight_less = meshcore_form_button(row, LV_SYMBOL_MINUS, false, c, display_clicked, h)) == NULL ||
         (h->backlight = meshcore_form_slider(row, MESHCORE_PREFS_BACKLIGHT_MIN, 100, c, display_changed, h)) == NULL ||
+        (h->backlight_more = meshcore_form_button(row, LV_SYMBOL_PLUS, false, c, display_clicked, h)) == NULL ||
         (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL || meshcore_form_text(row, _("Text size"), true, 0xE6DCF7, false, c) == NULL ||
         (h->text_size[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||
@@ -840,6 +845,15 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         meshcore_form_text(sec, _("Start-up and closing fades, banners sliding in. Light: no full repaint."), true, 0x81758E,
                            true, c) == NULL)
         return fail(h, "Display");
+    /* 1.1.5: − and + as wide as a fingertip, and air above and below the row. */
+    lv_obj_set_size(h->backlight_less, c ? 40 : 64, c ? 32 : 48);
+    lv_obj_set_size(h->backlight_more, c ? 40 : 64, c ? 32 : 48);
+    lv_obj_t *backlight_row = lv_obj_get_parent(h->backlight);
+    lv_obj_set_style_pad_ver(backlight_row, c ? 6 : 14, 0);
+    if (lv_obj_get_child(h->backlight_less, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->backlight_less, 0));
+    if (lv_obj_get_child(h->backlight_more, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->backlight_more, 0));
     /* Veille et verrouillage */
     if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
         !stepper(h, sec, _("Sleep after"), &h->sleep_less, &h->sleep, &h->sleep_more) ||
@@ -1973,6 +1987,8 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->minute_more = h->minute_more;
         out->set_time = h->set_time;
         out->backlight = h->backlight;
+        out->backlight_less = h->backlight_less;
+        out->backlight_more = h->backlight_more;
         out->sleep_less = h->sleep_less;
         out->sleep_more = h->sleep_more;
         out->lock_less = h->lock_less;

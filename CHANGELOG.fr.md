@@ -11,6 +11,28 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.5 — 01/01/2027 (bêta)
+
+### Majeur
+- **Un port d'ordinateur trop faible ne fait plus boucler la Tab5**
+  (issue #9) : quand le port lâche la liaison USB avant que le détecteur de
+  chute de tension ne réagisse, la puce redémarre par l'USB. Un tel
+  redémarrage pendant une série de chutes compte maintenant comme une chute de
+  plus : le démarrage suivant garde le Wi-Fi coupé, le bandeau le dit, et ces
+  redémarrages ne remettent plus les derniers bons réglages ni le programme
+  précédent (journal 1.1.3 d'ArtGateOne : retour à la 1.1.2 au bout de
+  quatre). Un redémarrage USB après un bon démarrage (l'outil de journal) ne
+  change rien.
+- **Rétroéclairage plus facile à régler** : un curseur plus long avec un
+  bouton de 44 px et une large marge tactile, des boutons **−** et **+** pour
+  des pas exacts (1 % sous 10 %, 5 % au-dessus), et plus d'espace autour de
+  la ligne. Le curseur du volume a le même bouton.
+
+### Mineur
+- L'ESP32-C6 (Wi-Fi) n'est alimenté tôt que si aucune chute de tension n'est
+  en cours de comptage (après le garde-fou de démarrage, plus avant).
+- Images de la documentation mises à jour.
+
 ## 1.1.4 — 01/01/2027 (bêta)
 
 ### Majeur

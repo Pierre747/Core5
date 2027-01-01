@@ -20,3 +20,8 @@ uint32_t meshcore_boot_guard_brownouts(uint32_t before, bool after_brownout)
         return 0;
     return before < UINT32_MAX ? before + 1U : before;
 }
+
+bool meshcore_boot_guard_power_reset(bool brownout, bool usb_reset, uint32_t brownouts_before)
+{
+    return brownout || (usb_reset && brownouts_before > 0U);
+}
