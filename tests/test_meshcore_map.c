@@ -709,11 +709,11 @@ static void test_gestures(void)
      * still hidden; then all off. No tap, no card, no élan. */
     fake_fingers.count = 1;
     run(60);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.dragging);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.dragging && snap.moving); /* 1.0.9: no edge fades now */
     fake_fingers = (meshcore_input_fingers_t){0};
     finger_down = false;
     run(1000);
-    CHECK(meshcore_map_snapshot(map, &snap) && !snap.dragging && !snap.flinging && snap.flings == 0);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.dragging && !snap.moving && !snap.flinging && snap.flings == 0);
     CHECK(!snap.tap_pending && !snap.card_open && position_serial() == serial);
     CHECK(near(snap.centre, centre, 1e-9));
     /* The followed finger lifts first: the map waits for the other one,
