@@ -193,6 +193,11 @@ Sans Bold, dans les deux ressources D-DIN, sans fallback au rendu.
 Liberation Mono Regular et Liberation Sans Bold **2.1.5** proviennent de la
 distribution locale du projet [Liberation Fonts](https://github.com/liberationfonts/liberation-fonts).
 Les fichiers inchangés et leur notice OFL 1.1 sont conservés dans `liberation/`.
+
+1.0.9 : les chiffres en exposant (⁰, ⁴ à ⁹) et en indice, qu'aucune de ces polices
+n'a, viennent d'un sous-ensemble de **Source Sans 3 SemiBold** (Adobe, OFL 1.1),
+dans `source-sans-3/` avec sa licence et `SOURCE.txt` ; `tools/fonts/supplement.py`
+s'en sert en dernier recours.
 Copyright (c) 2010 Google Corporation ; Copyright (c) 2012 Red Hat, Inc.
 Tous les fichiers sources sont vérifiés par SHA-256 dans le générateur.
 

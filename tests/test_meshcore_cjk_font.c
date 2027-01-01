@@ -121,6 +121,7 @@ int main(void)
     /* Chained after the firmware's Chinese: a text font shows it now. */
     CHECK(shown(meshcore_typography_message(), rare));
     CHECK(shown(meshcore_typography_message(), 0x4E2D)); /* 中, the firmware's */
+    CHECK(shown(meshcore_typography_message(), 0x2070)); /* 1.0.9: "⁰" (a Polish node name, issue #8) */
     CHECK(shown(meshcore_typography_title(), rare));  /* the titles: 40 px, 20 px, then the file */
 
     /* A damaged file on the storage: refused, nothing loaded. */

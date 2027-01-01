@@ -1,0 +1,12 @@
+CORE5-Superscripts.ttf (CORE5 1.0.9)
+
+Source: Source Sans 3 (variable, wght axis), Adobe, SIL Open Font License 1.1
+(OFL.txt in this folder), from the Debian/Ubuntu google-fonts package
+(SourceSans3[wght].ttf). Made with fontTools: the variable font instanced at
+wght=600 (SemiBold), then subset to U+2070 and U+2074..U+208E (superscript and
+subscript digits and signs), no hinting, no layout features. Renamed "CORE5 Superscripts" (file and
+name table): a modified version must not use the Reserved Font Name "Source".
+
+Used by tools/fonts/supplement.py only for the characters that the CORE5 text
+fonts (Rajdhani, Oxanium, Liberation) lack: a node name such as "BUKQ⁰"
+(issue #8).

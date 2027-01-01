@@ -58,9 +58,16 @@ def covered(path, chars):
 # display font, as square) rather than left as boxes; 0.9.54: what neither
 # has (Ĉ Ĥ Ŋ Ŧ...) from Liberation Sans. D-DIN (the big home figure, the
 # logo) has no stand-in: it never shows message text.
-STAND_INS = {"Rajdhani-Regular.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
-             "Rajdhani-Medium.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
-             "Oxanium-SemiBold.ttf": ("liberation/LiberationSans-Bold.ttf",)}
+# 1.0.9: the superscript digits ⁰ ⁴..⁹ (issue #8, a Polish node name) that
+# none of them has, from a subset of Source Sans 3 SemiBold (SIL OFL 1.1).
+SUPERSCRIPT_STAND_IN = "source-sans-3/CORE5-Superscripts.ttf"
+STAND_INS = {"Rajdhani-Regular.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf",
+                                      SUPERSCRIPT_STAND_IN),
+             "Rajdhani-Medium.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf",
+                                     SUPERSCRIPT_STAND_IN),
+             "Oxanium-SemiBold.ttf": ("liberation/LiberationSans-Bold.ttf", SUPERSCRIPT_STAND_IN),
+             "LiberationMono-Regular.ttf": (SUPERSCRIPT_STAND_IN,),
+             "LiberationSans-Bold.ttf": (SUPERSCRIPT_STAND_IN,)}
 _CMAPS = {}
 
 
