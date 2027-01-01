@@ -42,6 +42,8 @@ STILLS = [
     "message-info", "quick-replies", "options-quick-replies", "rename", "contacts-renamed",
     # 1.0.12
     "options-keyboard", "saver-radar", "saver-board",
+    # 1.2.0
+    "admin-login", "admin-console",
 ]
 # (picture, how long it stays in ms); a short cross-fade joins two pictures.
 TOUR = [(f"boot-{i}", 260) for i in range(10)] + [

@@ -31,6 +31,9 @@ techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md)
   (la radio dit si la connexion est admin).
 - Les réponses de la console ne vont jamais dans les conversations.
 - L'effacement d'urgence supprime aussi `core5/admin.bin`.
+- Documentation : un câble à LED entre la Tab5 et un compagnon USB brouille
+  la radio (issue #9, merci ArtGateOne) ; prends un câble de données simple.
+  Nouvelle entrée du dépannage : « La radio ne reçoit presque plus rien ».
 - La fenêtre d'administration n'est construite qu'à sa première ouverture
   (mémoire).
 - Packs de langue 1.2.0 ; le simulateur a une console de répéteur pour les

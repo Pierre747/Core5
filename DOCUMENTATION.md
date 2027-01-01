@@ -194,6 +194,13 @@ in Options › **LoRa radio** › **Radio module**.
 > "connecting…"). A charge-only cable has no data wires: nothing is seen. The
 > cable that came with the board, or any ordinary data cable, short or long,
 > does the job.
+>
+> **An LED cable also jams the radio** (lesson learned, issue #9). On the
+> Tab5's USB-A port, the small circuit of an LED cable (charge light, power
+> display) can radiate a comb of lines up to 868 MHz, right next to the
+> companion's antenna: the radio hardly hears the mesh any more (one message
+> in two days). The same cable on a computer was fine; swapped for a plain
+> cable, everything was quiet.
 
 **Which boards?**
 - **Native USB**: nRF52840 (Heltec Mesh Node T096 checked, RAK4631, T-Echo,
@@ -1203,6 +1210,12 @@ Companion**), then bring it closer.
 **Nobody gets my messages.** Every node must have the same LoRa settings
 (Options › LoRa radio). Announce yourself (long press to flood) and look at
 the noise in the radio survey.
+
+**The radio hardly receives anything** (USB companion). Look at the noise
+floor in Options › LoRa radio › Radio survey: above −100 dBm, something is
+jamming. The first suspect is **the cable**: a cable with an LED or a display
+between the Tab5 and the companion can jam the radio (issue #9). Use a plain
+data cable, and move the antenna a little away from the Tab5.
 
 **No map.** Without Wi-Fi, only the tiles already in the cache or on the card
 show. The *Offline* quick setting blocks every Internet request.

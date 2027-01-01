@@ -199,6 +199,13 @@ radio**.
 > far`, et la radio reste sur « connexion… »). Un câble de charge seule n'a
 > pas de fils de données : rien n'est vu. Le câble livré avec la carte, ou
 > n'importe quel câble de données ordinaire, court ou long, fait l'affaire.
+>
+> **Le câble à LED brouille aussi la radio** (retour d'expérience, issue #9).
+> Sur le port USB-A de la Tab5, le petit circuit d'un câble à LED (témoin de
+> charge, afficheur de puissance) peut rayonner un peigne de raies jusqu'à
+> 868 MHz, juste à côté de l'antenne du compagnon : la radio n'entend presque
+> plus le réseau (un seul message reçu en deux jours). Le même câble sur un
+> ordinateur ne gênait pas ; remplacé par un câble simple, tout était calme.
 
 **Quelles cartes ?**
 - **USB natif** : nRF52840 (Heltec Mesh Node T096 vérifiée, RAK4631, T-Echo,
@@ -1252,6 +1259,12 @@ firmware (**Bluetooth Companion**), puis rapproche-le.
 **Personne ne reçoit mes messages.** Tous les nœuds doivent avoir les mêmes
 réglages LoRa (Options › Radio LoRa). Annonce-toi (appui long pour le flood)
 et regarde le bruit dans le relevé radio.
+
+**La radio ne reçoit presque plus rien** (compagnon USB). Regarde le bruit de
+fond dans Options › Radio LoRa › Relevé radio : au-dessus de −100 dBm, quelque
+chose brouille. Le premier suspect est **le câble** : un câble à LED ou à
+afficheur entre la Tab5 et le compagnon peut brouiller la radio (issue #9).
+Prends un câble de données simple, et éloigne un peu l'antenne de la Tab5.
 
 **Pas de carte.** Sans Wi-Fi, seules les tuiles déjà dans le cache ou sur la
 carte s'affichent. Le réglage rapide *Hors ligne* bloque toute requête

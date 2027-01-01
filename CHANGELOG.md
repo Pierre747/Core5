@@ -31,6 +31,9 @@ detailed technical notes (in French) are in
   whether the login is an admin's).
 - Console answers never go to the conversations.
 - The emergency wipe also removes `core5/admin.bin`.
+- Documentation: an LED cable between the Tab5 and a USB companion jams the
+  radio (issue #9, thanks ArtGateOne); use a plain data cable. New
+  troubleshooting entry: "The radio hardly receives anything".
 - The administration sheet is built only when first opened (memory).
 - Language packs 1.2.0; the simulator has a repeater console for testing.
 - Documentation pictures: administration login and console.
