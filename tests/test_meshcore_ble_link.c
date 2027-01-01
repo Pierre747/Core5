@@ -226,7 +226,7 @@ static void several(void)
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0 && strstr(text, "ble_other1=55:55:55:55:55:55,0,Wio\n") != NULL);
     meshcore_prefs_t q;
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 37); /* 1.0.7: + palette; 1.0.9: + saver_style */
+    CHECK(meshcore_prefs_read(&q, text) == 40); /* 1.0.7: + palette; 1.0.9: + saver_style; 1.0.12: + night_auto, night_from, night_to */
     CHECK(strcmp(q.ble_others[2].name, "Heltec") == 0 && strcmp(q.ble_name, "T-Deck") == 0);
     /* Bad lines: ignored. */
     meshcore_prefs_defaults(&q);

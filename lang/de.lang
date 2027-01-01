@@ -6,7 +6,7 @@
 @name Deutsch
 @decimal ,
 @date {weekday} {dd}.{mm}.{year}
-@version 1.0.9
+@version 1.0.12
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -730,6 +730,12 @@ msgstr "Gehörte Nodes automatisch hinzufügen"
 
 msgid "Automatic advert"
 msgstr "Automatisches Advert"
+
+msgid "Automatic night vision"
+msgstr "Automatische Nachtsicht"
+
+msgid "Automatic night vision off: only the buttons switch it."
+msgstr "Automatische Nachtsicht aus: nur die Schalter ändern sie."
 
 msgid "Automatic time (Internet or mesh)"
 msgstr "Automatische Zeit (Internet oder Mesh)"
@@ -1517,6 +1523,9 @@ msgstr "HALTEN, UM ALLES ZU LÖSCHEN"
 msgid "HOME"
 msgstr "START"
 
+msgid "HOURS"
+msgstr "ZEITEN"
+
 msgid "HTTPS • ONLINE"
 msgstr "HTTPS • ONLINE"
 
@@ -2063,6 +2072,12 @@ msgstr "Neue Version verfügbar: %s%s%s. Sie wird noch über USB installiert: Fl
 msgid "Night vision"
 msgstr "Nachtsicht"
 
+msgid "Night vision by itself from %s to %s; the quick button still switches it by hand until the next turn."
+msgstr "Nachtsicht von selbst von %s bis %s; der Schnellschalter ändert sie weiter von Hand bis zum nächsten Wechsel."
+
+msgid "Night vision by itself from sunset to sunrise, worked out from the Tab5's position and the date; the quick button still switches it by hand until the next turn."
+msgstr "Nachtsicht von selbst von Sonnenuntergang bis Sonnenaufgang, berechnet aus der Position der Tab5 und dem Datum; der Schnellschalter ändert sie weiter von Hand bis zum nächsten Wechsel."
+
 msgid "Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."
 msgstr "Nachtsicht: ein roter Filter über dem ganzen Bildschirm hält deine Augen an die Dunkelheit angepasst."
 
@@ -2272,6 +2287,9 @@ msgstr "Nouméa (UTC+11)"
 
 msgid "OCTOBER"
 msgstr "OKTOBER"
+
+msgid "OFF"
+msgstr "AUS"
 
 msgid "OFFLINE"
 msgstr "OFFLINE"
@@ -2858,6 +2876,9 @@ msgstr "STATUS"
 msgid "STRICT OFFLINE"
 msgstr "STRIKT OFFLINE"
 
+msgid "SUN"
+msgstr "SONNE"
+
 msgid "SUNDAY"
 msgstr "SONNTAG"
 
@@ -3061,6 +3082,9 @@ msgstr "Strikt offline: kein Vorladen."
 
 msgid "Summary"
 msgstr "Übersicht"
+
+msgid "Sunset and sunrise need a position (GPS, fixed or from the Internet): until there is one, from %s to %s."
+msgstr "Sonnenuntergang und -aufgang brauchen eine Position (GPS, fest oder aus dem Internet): bis dahin von %s bis %s."
 
 msgid "TAB5 POSITION UNKNOWN (GPS OR FIXED)"
 msgstr "TAB5-POSITION UNBEKANNT (GPS ODER FEST)"

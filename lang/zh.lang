@@ -6,7 +6,7 @@
 @name 中文
 @decimal .
 @date {year}年{mm}月{dd}日 {weekday}
-@version 1.0.9
+@version 1.0.12
 @plural none
 
 msgid "\n%u. %s"
@@ -731,6 +731,12 @@ msgstr "自动添加收到的节点"
 
 msgid "Automatic advert"
 msgstr "自动通告"
+
+msgid "Automatic night vision"
+msgstr "自动夜视"
+
+msgid "Automatic night vision off: only the buttons switch it."
+msgstr "自动夜视已关闭：只能用按钮切换。"
 
 msgid "Automatic time (Internet or mesh)"
 msgstr "自动时间（互联网或网状网络）"
@@ -1518,6 +1524,9 @@ msgstr "长按以清除全部"
 msgid "HOME"
 msgstr "主页"
 
+msgid "HOURS"
+msgstr "时段"
+
 msgid "HTTPS • ONLINE"
 msgstr "HTTPS • 在线"
 
@@ -2064,6 +2073,12 @@ msgstr "有新版本：%s%s%s。仍需通过 USB 安装：刷机包在 github.co
 msgid "Night vision"
 msgstr "夜视"
 
+msgid "Night vision by itself from %s to %s; the quick button still switches it by hand until the next turn."
+msgstr "%s 至 %s 自动开启夜视；快捷按钮仍可手动切换，直到下一次切换。"
+
+msgid "Night vision by itself from sunset to sunrise, worked out from the Tab5's position and the date; the quick button still switches it by hand until the next turn."
+msgstr "根据 Tab5 的位置和日期计算，从日落到日出自动开启夜视；快捷按钮仍可手动切换，直到下一次切换。"
+
 msgid "Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."
 msgstr "夜视：整个屏幕覆盖红色滤镜，让眼睛保持暗适应。"
 
@@ -2273,6 +2288,9 @@ msgstr "努美阿（UTC+11）"
 
 msgid "OCTOBER"
 msgstr "十月"
+
+msgid "OFF"
+msgstr "关闭"
 
 msgid "OFFLINE"
 msgstr "离线"
@@ -2859,6 +2877,9 @@ msgstr "状态"
 msgid "STRICT OFFLINE"
 msgstr "严格离线"
 
+msgid "SUN"
+msgstr "日落日出"
+
 msgid "SUNDAY"
 msgstr "星期日"
 
@@ -3062,6 +3083,9 @@ msgstr "严格离线：不预加载。"
 
 msgid "Summary"
 msgstr "摘要"
+
+msgid "Sunset and sunrise need a position (GPS, fixed or from the Internet): until there is one, from %s to %s."
+msgstr "日落和日出需要位置（GPS、固定位置或来自互联网）：在此之前，%s 至 %s。"
 
 msgid "TAB5 POSITION UNKNOWN (GPS OR FIXED)"
 msgstr "TAB5 位置未知（GPS 或固定）"

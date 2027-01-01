@@ -26,6 +26,15 @@ typedef enum {
     MESHCORE_SAVER_BOARD,
     MESHCORE_SAVER_STYLES
 } meshcore_saver_style_t;
+/* 1.0.12: night vision switched by itself ("night_auto="), never by
+ * default: at set hours (night_from..night_to, minutes of the local day),
+ * or from sunset to sunrise where the Tab5 is. */
+typedef enum {
+    MESHCORE_NIGHT_AUTO_OFF = 0,
+    MESHCORE_NIGHT_AUTO_HOURS,
+    MESHCORE_NIGHT_AUTO_SUN,
+    MESHCORE_NIGHT_AUTO_MODES
+} meshcore_night_auto_t;
 typedef enum {
     MESHCORE_PALETTE_VIOLET = 0,
     MESHCORE_PALETTE_AMBER,
@@ -77,6 +86,8 @@ typedef struct {
      * without it, asleep is the screen off at once. */
     bool screensaver;
     meshcore_saver_style_t saver_style; /* 1.0.9 */
+    meshcore_night_auto_t night_auto;   /* 1.0.12, off by default */
+    unsigned int night_from, night_to;  /* 1.0.12, minutes of the day, steps of 30 */
     unsigned int screen_off_s; /* 0, 60, 300, 600, 1800, 3600 */
     /* 0.9.8: Ne pas déranger every day from dnd_from to dnd_to (minutes of
      * the day, steps of 30; across midnight when from > to, never when
@@ -136,6 +147,8 @@ unsigned int meshcore_prefs_lock_step(unsigned int seconds, int dir);  /* 0, 60,
 unsigned int meshcore_prefs_screen_off_step(unsigned int seconds, int dir); /* 0, 60, 300, 600, 1800, 3600 */
 /* Whether the schedule covers that minute of the day (0..1439). */
 bool meshcore_prefs_dnd_scheduled_at(const meshcore_prefs_t *prefs, unsigned int minute);
+/* 1.0.12: minute (of the local day) inside night_from..night_to. */
+bool meshcore_prefs_night_hours_at(const meshcore_prefs_t *prefs, unsigned int minute);
 /* Next allowed time of the schedule, 30 min away, wrapping around midnight. */
 unsigned int meshcore_prefs_dnd_step(unsigned int minute, int dir);
 /* "22:00". */

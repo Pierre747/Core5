@@ -79,7 +79,7 @@ static void test_prefs(void)
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 34); /* 0.9.36: + ble_address, ble_type, ble_name; 1.0.7: + palette; 1.0.9: + saver_style */
+    CHECK(meshcore_prefs_read(&q, text) == 37); /* 0.9.36: + ble_address, ble_type, ble_name; 1.0.7: + palette; 1.0.9: + saver_style; 1.0.12: + night_auto, night_from, night_to */
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
     CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL && strstr(text, "saver_style=board\n") != NULL);
     /* 1.0.9: the clock by default; an unknown style is ignored. */

@@ -672,6 +672,46 @@ static void test_display(bool compact)
     CHECK(!meshcore_device_night() && meshcore_device_snapshot(&dev) && dev.night);
     click(d.theme[0]);
 
+    /* 1.0.12: automatic night vision, an option, OFF by default. HOURS
+     * around now switches it on by itself; a change by hand holds until the
+     * schedule's next turn. */
+    CHECK(p->night_auto == MESHCORE_NIGHT_AUTO_OFF && lv_obj_has_state(d.night_auto[0], LV_STATE_CHECKED));
+    {
+        int64_t now = meshcore_device_now();
+        CHECK(now > 0);
+        time_t tt = (time_t)now;
+        struct tm lt;
+        CHECK(localtime_r(&tt, &lt) != NULL);
+        unsigned int m = (unsigned int)(lt.tm_hour * 60 + lt.tm_min) / 30U * 30U;
+        meshcore_prefs_t q = *p;
+        q.night_auto = MESHCORE_NIGHT_AUTO_HOURS;
+        q.night_from = m;
+        q.night_to = (m + 60U) % 1440U;
+        q.theme = MESHCORE_THEME_VIOLET;
+        meshcore_device_set_prefs(&q);
+        run(600);
+        CHECK(p->theme == MESHCORE_THEME_NIGHT);
+        CHECK(meshcore_device_settings_snapshot(holder, &d));
+        CHECK(lv_obj_has_state(d.night_auto[1], LV_STATE_CHECKED) &&
+              strstr(d.night_note, "toute seule") != NULL);
+        click(d.theme[0]); /* by hand: off */
+        run(25000);
+        CHECK(p->theme == MESHCORE_THEME_VIOLET);
+        click(d.night_to_less); /* new hours (now outside): worked out again, stays off */
+        click(d.night_to_less);
+        run(600);
+        CHECK(p->night_to == m && p->theme == MESHCORE_THEME_VIOLET);
+        click(d.night_auto[2]); /* SUN: no position in the tests, the hours */
+        CHECK(p->night_auto == MESHCORE_NIGHT_AUTO_SUN && meshcore_device_settings_snapshot(holder, &d) &&
+              strstr(d.night_note, "position") != NULL);
+        click(d.night_auto[0]);
+        q = *p;
+        q.night_from = 21U * 60U;
+        q.night_to = 7U * 60U;
+        meshcore_device_set_prefs(&q);
+        CHECK(p->night_auto == MESHCORE_NIGHT_AUTO_OFF);
+    }
+
     /* 0.9.26, text size: NORMAL by default; LARGE waits for a restart (the
      * simulator cannot restart: no RESTART button, the note says when). */
     CHECK(lv_obj_has_state(d.text_size[0], LV_STATE_CHECKED) && !lv_obj_has_state(d.text_size[1], LV_STATE_CHECKED));

@@ -584,6 +584,8 @@ nœuds à portée (appui long : en flood, par les répéteurs).
   va dans la mémoire de la Tab5). Les chiffres en exposant (⁰, ⁴ à ⁹) des noms
   de nœuds s'affichent aussi depuis la 1.0.9.
 
+  ![Options › Clavier et langue : packs à jour, caractères chinois](docs/images/fr/options-keyboard.webp)
+
 L'**accueil** montre les réglages LoRa en service (fréquence, SF, CR, BW), le
 **nuage de points** des nœuds entendus le plus récemment, à leur vrai cap
 (nord en haut) et leur vraie distance depuis ta position, et le panneau
@@ -848,7 +850,8 @@ jamais dans un journal ([détails sur les clés](docs/MAPS.md#clés-api)).
 
 En haut, les **réglages rapides** d'un seul appui : Wi-Fi, GPS, Vision
 nocturne, Ne pas déranger et Hors ligne (plus aucune requête Internet).
-Dessous, une tuile par page :
+Dessous, une tuile par page. Pour revenir aux tuiles depuis une page :
+**‹ OPTIONS**, ou **Options** dans la barre de gauche (1.0.12).
 
 | Page | Ce qu'on y règle |
 | --- | --- |
@@ -893,6 +896,14 @@ de codage.
   d'abord la luminosité : le fond clair devient noir et le texte rouge vif,
   comme avec les thèmes sombres ; depuis la 1.0.10, les sous-titres gris, les
   bordures et les accents y sont aussi lisibles que sur un thème sombre.
+
+  ![Options en vision nocturne : thème violet et thème jour](docs/images/fr/night.webp)
+- **Vision nocturne automatique (1.0.12)**, une option, **ARRÊT** par défaut :
+  **HEURES** (de 21 h à 7 h au départ, réglables par demi-heure, comme le « Ne
+  pas déranger » programmé) ou **SOLEIL** (du coucher au lever du soleil,
+  calculés d'après la position de la Tab5 et la date ; sans position, les
+  heures). Le bouton rapide Vision nocturne la change toujours à la main
+  jusqu'au prochain passage. Sans microSD.
 - **Taille du texte** : NORMAL ou GRAND, dessinés nets à leur taille ;
   s'applique après **REDÉMARRER**.
 - **Animations** (activées par défaut) : l'écran s'allume en fondu au
@@ -903,6 +914,10 @@ de codage.
   placés comme sur l'accueil, l'heure dessous) et **TABLEAU DE GARDE** (l'heure
   et un court relevé : messages non lus, nœuds entendus, le dernier entendu,
   la radio, la batterie). Sans microSD.
+
+  ![Écran de veille RADAR](docs/images/fr/saver-radar.webp)
+
+  ![Écran de veille TABLEAU DE GARDE](docs/images/fr/saver-board.webp)
 - **Veille et verrouillage** : écran de veille (heure et résumé), extinction,
   verrouillage, et le **code PIN** (4 à 6 chiffres ; après 5 erreurs, une
   attente qui double à chaque fois, 5 minutes au plus).

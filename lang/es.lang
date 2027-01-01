@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.0.9
+@version 1.0.12
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -730,6 +730,12 @@ msgstr "Añadido automático de los nodos oídos"
 
 msgid "Automatic advert"
 msgstr "Anuncio automático"
+
+msgid "Automatic night vision"
+msgstr "Visión nocturna automática"
+
+msgid "Automatic night vision off: only the buttons switch it."
+msgstr "Visión nocturna automática apagada: solo los botones la cambian."
 
 msgid "Automatic time (Internet or mesh)"
 msgstr "Hora automática (Internet o mesh)"
@@ -1517,6 +1523,9 @@ msgstr "MANTENER PARA BORRAR TODO"
 msgid "HOME"
 msgstr "INICIO"
 
+msgid "HOURS"
+msgstr "HORAS"
+
 msgid "HTTPS • ONLINE"
 msgstr "HTTPS • EN LÍNEA"
 
@@ -2063,6 +2072,12 @@ msgstr "Nueva versión disponible: %s%s%s. Se sigue instalando por USB: paquete 
 msgid "Night vision"
 msgstr "Visión nocturna"
 
+msgid "Night vision by itself from %s to %s; the quick button still switches it by hand until the next turn."
+msgstr "Visión nocturna sola de %s a %s; el botón rápido aún la cambia a mano hasta el próximo paso."
+
+msgid "Night vision by itself from sunset to sunrise, worked out from the Tab5's position and the date; the quick button still switches it by hand until the next turn."
+msgstr "Visión nocturna sola del atardecer al amanecer, calculados con la posición de la Tab5 y la fecha; el botón rápido aún la cambia a mano hasta el próximo paso."
+
 msgid "Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."
 msgstr "Visión nocturna: un filtro rojo sobre toda la pantalla mantiene tus ojos adaptados a la oscuridad."
 
@@ -2272,6 +2287,9 @@ msgstr "Numea (UTC+11)"
 
 msgid "OCTOBER"
 msgstr "OCTUBRE"
+
+msgid "OFF"
+msgstr "APAGADO"
 
 msgid "OFFLINE"
 msgstr "SIN CONEXIÓN"
@@ -2858,6 +2876,9 @@ msgstr "ESTADO"
 msgid "STRICT OFFLINE"
 msgstr "SIN CONEXIÓN ESTRICTO"
 
+msgid "SUN"
+msgstr "SOL"
+
 msgid "SUNDAY"
 msgstr "DOMINGO"
 
@@ -3061,6 +3082,9 @@ msgstr "Sin conexión estricto: ninguna precarga."
 
 msgid "Summary"
 msgstr "Resumen"
+
+msgid "Sunset and sunrise need a position (GPS, fixed or from the Internet): until there is one, from %s to %s."
+msgstr "El atardecer y el amanecer necesitan una posición (GPS, fija o de Internet): mientras tanto, de %s a %s."
 
 msgid "TAB5 POSITION UNKNOWN (GPS OR FIXED)"
 msgstr "POSICIÓN DE LA TAB5 DESCONOCIDA (GPS O FIJA)"

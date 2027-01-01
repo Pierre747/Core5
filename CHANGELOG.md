@@ -11,6 +11,26 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.12 — 2027-01-01
+
+### Major
+- **Automatic night vision**, an option (OFF by default) in Options › Screen
+  and lock: HOURS (21:00 to 07:00 to begin with, set by the half hour) or SUN
+  (from sunset to sunrise, worked out from the Tab5's position and the date).
+  The quick button still switches it by hand until the next turn. No microSD
+  needed.
+- **Chosen buttons readable in night vision over the DAY theme**: the blue
+  fill of a chosen button (QWERTY, Français…) stays dark under its bright
+  text, instead of pink on red (photo of the 01/01).
+- **Options in the left rail** goes back to the tiles from any Options page,
+  as ‹ OPTIONS does.
+
+### Minor
+- RADAR screensaver: a name that would cover another is left out (its dot
+  stays).
+- Documentation: new pictures (RADAR and WATCH BOARD screensavers, Keyboard
+  and language, night vision in violet and in day), in French and English.
+
 ## 1.0.11 — 2027-01-01
 
 ### Major

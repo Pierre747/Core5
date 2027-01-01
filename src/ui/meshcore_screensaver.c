@@ -392,6 +392,8 @@ void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_in
     set(s->radar_info, t);
     size_t n = info != NULL ? (info->plot_count < BLIPS ? info->plot_count : BLIPS) : 0;
     int32_t dot = s->compact ? 6 : 10, reach = s->radius - dot;
+    lv_area_t taken[BLIPS]; /* 1.0.12: a name that would cover another is left out (its dot stays) */
+    size_t used = 0;
     for (size_t i = 0; i < BLIPS; ++i) {
         bool on = i < n;
         lv_obj_set_hidden(s->blip[i], !on);
@@ -403,6 +405,16 @@ void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_in
         lv_obj_set_pos(s->blip[i], x - dot / 2, y - dot / 2);
         lv_obj_set_pos(s->blip_name[i], x + dot, y - dot);
         set(s->blip_name[i], pl->name);
+        lv_point_t size;
+        lv_text_get_size(&size, pl->name, lv_obj_get_style_text_font(s->blip_name[i], 0),
+                         lv_obj_get_style_text_letter_space(s->blip_name[i], 0), 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_area_t box = {x + dot - 4, y - dot - 2, x + dot + size.x + 4, y - dot + size.y + 2};
+        bool clear = true;
+        for (size_t k = 0; k < used && clear; ++k)
+            clear = !(box.x1 <= taken[k].x2 && taken[k].x1 <= box.x2 && box.y1 <= taken[k].y2 && taken[k].y1 <= box.y2);
+        lv_obj_set_hidden(s->blip_name[i], !clear);
+        if (clear)
+            taken[used++] = box;
         /* Unknown position (on the edge): dimmer. */
         lv_obj_set_style_bg_opa(s->blip[i], pl->located ? LV_OPA_COVER : LV_OPA_40, 0);
     }

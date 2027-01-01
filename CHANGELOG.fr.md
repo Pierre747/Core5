@@ -11,6 +11,27 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.0.12 — 01/01/2027
+
+### Majeur
+- **Vision nocturne automatique**, une option (ARRÊT par défaut) dans
+  Options › Écran et verrouillage : HEURES (de 21 h à 7 h au départ, réglables
+  par demi-heure) ou SOLEIL (du coucher au lever du soleil, calculés d'après
+  la position de la Tab5 et la date). Le bouton rapide la change toujours à la
+  main jusqu'au prochain passage. Sans microSD.
+- **Boutons choisis lisibles en vision nocturne sur le thème JOUR** : le fond
+  bleu d'un bouton choisi (QWERTY, Français…) reste sombre sous son texte vif,
+  au lieu de rose sur rouge (photo du 01/01).
+- **Options dans la barre de gauche** ramène aux tuiles depuis n'importe quelle
+  page des options, comme ‹ OPTIONS.
+
+### Mineur
+- Écran de veille RADAR : un nom qui en couvrirait un autre est laissé de
+  côté (son point reste).
+- Documentation : nouvelles images (écrans de veille RADAR et TABLEAU DE GARDE,
+  Clavier et langue, vision nocturne en violet et en jour), en français et en
+  anglais.
+
 ## 1.0.11 — 01/01/2027
 
 ### Majeur

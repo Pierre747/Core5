@@ -67,6 +67,10 @@ typedef struct {
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     lv_obj_t *animations; /* 0.9.42 */
     lv_obj_t *saver_row, *saver_style[MESHCORE_SAVER_STYLES]; /* 1.0.9: CLOCK, RADAR, WATCH BOARD */
+    /* 1.0.12: automatic night vision (OFF, HOURS, SUN), its hours, a note. */
+    lv_obj_t *night_auto[MESHCORE_NIGHT_AUTO_MODES], *night_times, *night_from_less, *night_from, *night_from_more,
+        *night_to_less, *night_to, *night_to_more, *night_note;
+    uint32_t night_seen; /* theme and schedule shown: the schedule may switch night vision by itself */
     int hour, minute; /* time being set by hand */
     /* 0.9.9: languages, English then the packs (card, then repository). */
     meshcore_lang_entry_t langs[MESHCORE_LANG_MAX];
@@ -355,6 +359,14 @@ static void language_clicked(lv_event_t *e)
 static void display_tick(lv_timer_t *timer)
 {
     holder_t *h = lv_timer_get_user_data(timer);
+    /* 1.0.12: night vision switched by the schedule (or the quick button)
+     * while this page shows: NORMAL and NIGHT VISION follow. */
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    uint32_t seen = 1U | (uint32_t)p->theme << 1 | (uint32_t)p->night_auto << 3 | p->night_from << 6 | p->night_to << 17;
+    if (h->night_auto[0] != NULL && seen != h->night_seen) {
+        h->night_seen = seen;
+        refresh_display(h);
+    }
     if (!h->lang_waiting)
         return;
     meshcore_lang_result_t r = meshcore_lang_download_result(&lang_download);
@@ -415,6 +427,33 @@ static void refresh_display(holder_t *h)
     const meshcore_prefs_t *p = meshcore_device_prefs();
     char t[96];
     meshcore_form_choose(h->theme, 2, p->theme);
+    /* 1.0.12: automatic night vision. */
+    meshcore_form_choose(h->night_auto, MESHCORE_NIGHT_AUTO_MODES, p->night_auto);
+    lv_obj_set_hidden(h->night_times, p->night_auto == MESHCORE_NIGHT_AUTO_OFF);
+    {
+        char from[16], to[16], note[256];
+        meshcore_statusbar_hm_text(p->night_from / 60U, p->night_from % 60U, from, sizeof(from));
+        meshcore_statusbar_hm_text(p->night_to / 60U, p->night_to % 60U, to, sizeof(to));
+        meshcore_form_set(h->night_from, from);
+        meshcore_form_set(h->night_to, to);
+        meshcore_map_position_t pos;
+        meshcore_map_position(&pos);
+        if (p->night_auto == MESHCORE_NIGHT_AUTO_HOURS)
+            snprintf(note, sizeof(note), _("Night vision by itself from %s to %s; the quick button still switches it by hand "
+                                           "until the next turn."),
+                     from, to);
+        else if (p->night_auto == MESHCORE_NIGHT_AUTO_SUN && pos.source != MESHCORE_MAP_POSITION_NONE)
+            snprintf(note, sizeof(note), "%s",
+                     _("Night vision by itself from sunset to sunrise, worked out from the Tab5's position and the date; the "
+                       "quick button still switches it by hand until the next turn."));
+        else if (p->night_auto == MESHCORE_NIGHT_AUTO_SUN)
+            snprintf(note, sizeof(note), _("Sunset and sunrise need a position (GPS, fixed or from the Internet): until there "
+                                           "is one, from %s to %s."),
+                     from, to);
+        else
+            snprintf(note, sizeof(note), "%s", _("Automatic night vision off: only the buttons switch it."));
+        meshcore_form_set(h->night_note, note);
+    }
     meshcore_form_choose(h->palette, MESHCORE_PALETTE_COUNT, p->palette);
     {
         /* 1.0.7: the screens are coloured when built: a new palette waits for a restart. */
@@ -618,6 +657,13 @@ static void display_clicked(lv_event_t *e)
         if (t == h->theme[i])
             p.theme = (meshcore_theme_t)i;
     }
+    for (unsigned int i = 0; i < MESHCORE_NIGHT_AUTO_MODES; ++i) /* 1.0.12 */
+        if (t == h->night_auto[i])
+            p.night_auto = (meshcore_night_auto_t)i;
+    if (t == h->night_from_less || t == h->night_from_more)
+        p.night_from = meshcore_prefs_dnd_step(p.night_from, t == h->night_from_more ? 1 : -1);
+    if (t == h->night_to_less || t == h->night_to_more)
+        p.night_to = meshcore_prefs_dnd_step(p.night_to, t == h->night_to_more ? 1 : -1);
     for (unsigned int i = 0; i < MESHCORE_PALETTE_COUNT; ++i)
         if (t == h->palette[i])
             p.palette = (meshcore_palette_t)i;
@@ -720,6 +766,24 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->theme[1] = meshcore_form_button(row, _("NIGHT VISION"), false, c, display_clicked, h)) == NULL ||
         meshcore_form_text(sec, _("Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."), true,
                            0x81758E, true, c) == NULL)
+        return fail(h, "Theme");
+    /* 1.0.12: automatic night vision, an option (OFF by default). */
+    static const char *const autos[MESHCORE_NIGHT_AUTO_MODES] = {N_("OFF"), N_("HOURS"), N_("SUN")};
+    if (meshcore_form_text(sec, _("Automatic night vision"), true, 0xE6DCF7, false, c) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL)
+        return fail(h, "Theme");
+    for (unsigned int i = 0; i < MESHCORE_NIGHT_AUTO_MODES; ++i)
+        if ((h->night_auto[i] = meshcore_form_button(row, _(autos[i]), false, c, display_clicked, h)) == NULL)
+            return fail(h, "Theme");
+    if ((h->night_times = lv_obj_create(sec)) == NULL)
+        return fail(h, "Theme");
+    meshcore_ui_surface(h->night_times);
+    lv_obj_set_size(h->night_times, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(h->night_times, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_clickable(h->night_times, false);
+    if (!stepper(h, h->night_times, _("From"), &h->night_from_less, &h->night_from, &h->night_from_more) ||
+        !stepper(h, h->night_times, _("To"), &h->night_to_less, &h->night_to, &h->night_to_more) ||
+        (h->night_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
         return fail(h, "Theme");
     /* Son */
     if ((sec = meshcore_form_section(h->holder, _("Sound"), c)) == NULL ||
@@ -1915,6 +1979,10 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->lock_more = h->lock_more;
         out->saver = h->saver;
         memcpy(out->saver_style, h->saver_style, sizeof(out->saver_style));
+        memcpy(out->night_auto, h->night_auto, sizeof(out->night_auto));
+        out->night_from_more = h->night_from_more;
+        out->night_to_less = h->night_to_less;
+        snprintf(out->night_note, sizeof(out->night_note), "%s", lv_label_get_text(h->night_note));
         out->animations = h->animations;
         out->off_less = h->off_less;
         out->off_more = h->off_more;

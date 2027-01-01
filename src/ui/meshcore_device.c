@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_device.h"
 #include "meshcore_night.h"
+#include "meshcore_map.h"
+#include "app/meshcore_sun.h"
 #include "app/meshcore_tiles.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
@@ -61,6 +63,11 @@ static struct {
     int64_t (*now)(void);
     int64_t dnd_snooze_until; /* the schedule set aside until then (switched off in its window) */
     bool dnd_was;             /* for the logbook: a change of state */
+    /* 1.0.12, automatic night vision: what the schedule wanted last (-1
+     * unknown), for which settings, and when it was last worked out. A
+     * change by hand holds until the schedule's next turn. */
+    int night_auto_last;
+    uint32_t night_auto_key, night_auto_at;
     bool updating;            /* 0.9.22: an update downloads or waits for its restart */
     bool battery_loaded;      /* core5/battery.txt read (once the date is known) */
     bool pin_loaded, pin_has;
@@ -430,6 +437,52 @@ static bool local_minute(int64_t t, unsigned int *minute, unsigned int *second)
     *minute = (unsigned int)(local.tm_hour * 60 + local.tm_min) % 1440U;
     *second = (unsigned int)local.tm_sec % 60U;
     return true;
+}
+
+/* 1.0.12: 1 night vision wanted, 0 not, -1 unknown (no date yet). SUN
+ * without any position: the hours instead. */
+static int night_auto_wanted(void)
+{
+    int64_t t = meshcore_device_now();
+    unsigned int minute, second;
+    if (dev.prefs.night_auto == MESHCORE_NIGHT_AUTO_OFF || t == 0)
+        return -1;
+    if (dev.prefs.night_auto == MESHCORE_NIGHT_AUTO_SUN) {
+        meshcore_map_position_t pos;
+        meshcore_map_position(&pos);
+        bool down;
+        if (pos.source != MESHCORE_MAP_POSITION_NONE &&
+            meshcore_sun_down(pos.point.latitude, pos.point.longitude, (time_t)t, &down))
+            return down ? 1 : 0;
+    }
+    if (!local_minute(t, &minute, &second))
+        return -1;
+    return meshcore_prefs_night_hours_at(&dev.prefs, minute) ? 1 : 0;
+}
+
+#define NIGHT_AUTO_EVERY_MS 20000U
+static void night_auto_step(void)
+{
+    uint32_t key = (uint32_t)dev.prefs.night_auto << 24 | dev.prefs.night_from << 12 | dev.prefs.night_to;
+    if (key != dev.night_auto_key) { /* new settings: worked out again now */
+        dev.night_auto_key = key;
+        dev.night_auto_last = -1;
+    } else if (dev.night_auto_last >= 0 && lv_tick_elaps(dev.night_auto_at) < NIGHT_AUTO_EVERY_MS) {
+        return;
+    }
+    dev.night_auto_at = lv_tick_get();
+    int want = night_auto_wanted();
+    if (want < 0 || want == dev.night_auto_last)
+        return;
+    dev.night_auto_last = want;
+    bool night = dev.prefs.theme == MESHCORE_THEME_NIGHT;
+    if (night == (want == 1))
+        return;
+    meshcore_prefs_t p = dev.prefs;
+    p.theme = want == 1 ? MESHCORE_THEME_NIGHT : MESHCORE_THEME_VIOLET;
+    meshcore_logbook_add("options", want == 1 ? "night vision: on by itself" : "night vision: off by itself");
+    meshcore_device_set_prefs(&p);
+    dev.night_auto_key = key; /* set_prefs keeps the same settings */
 }
 
 /* The schedule covers now (the snooze aside). */
@@ -970,6 +1023,7 @@ static void tick(lv_timer_t *timer)
     (void)timer;
     if (dev.display == NULL)
         return;
+    night_auto_step(); /* 1.0.12 */
     bool dnd = meshcore_device_dnd();
     if (dnd != dev.dnd_was) {
         dev.dnd_was = dnd;

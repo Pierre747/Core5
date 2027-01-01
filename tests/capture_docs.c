@@ -30,6 +30,7 @@
 #include "ui/meshcore_message_info.h"
 #include "ui/meshcore_text_prompt.h"
 #include "ui/meshcore_theme.h"
+#include "ui/meshcore_night.h"
 #include "app/meshcore_sim.h"
 #include "app/meshcore_storage.h"
 #include "app/meshcore_i18n.h"
@@ -51,6 +52,31 @@ static void advance(uint32_t target)
         now += LV_MIN(8U, target - now);
         lv_timer_handler();
     }
+}
+
+/* 1.0.12: the same screen through the night vision filter, as the Tab5's
+ * flush draws it (with the DAY theme, turned over first). */
+static void save_night(const char *name)
+{
+    char path[512];
+    int n = snprintf(path, sizeof(path), "%s/%s.bmp", folder, name);
+    CHECK(n > 0 && (size_t)n < sizeof(path));
+    lv_refr_now(display);
+    lv_draw_buf_t *b = lv_display_get_buf_active(display);
+    CHECK(b && b->header.cf == LV_COLOR_FORMAT_RGB565);
+    size_t bytes = (size_t)b->header.stride * 720U;
+    uint8_t *copy = malloc(bytes);
+    CHECK(copy != NULL);
+    memcpy(copy, b->data, bytes);
+    meshcore_night_set_light(meshcore_theme_used() == MESHCORE_PALETTE_DAY);
+    meshcore_night_rgb565(copy, 1280, 720, b->header.stride);
+    meshcore_night_set_light(false);
+    SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom(copy, 1280, 720, 16, (int)b->header.stride,
+                                                              SDL_PIXELFORMAT_RGB565);
+    CHECK(surface);
+    CHECK(SDL_SaveBMP(surface, path) == 0);
+    SDL_FreeSurface(surface);
+    free(copy);
 }
 
 static void save(const char *name)
@@ -652,6 +678,7 @@ int main(int argc, char **argv)
     lv_obj_t *settings = meshcore_navigation_get_settings(nav);
     advance(now + 1400);
     save("options");
+    save_night("options-night"); /* 1.0.12 */
     static const struct {
         int category;
         const char *name;
@@ -707,6 +734,7 @@ int main(int argc, char **argv)
         /* 0.9.44: Keyboard and language, scrolled to the quick replies. */
         CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_KEYBOARD));
         advance(now + 800);
+        save("options-keyboard"); /* 1.0.12: the language packs, the Chinese characters */
         meshcore_settings_snapshot_t st;
         CHECK(meshcore_settings_snapshot(settings, &st) && st.quick_replies != NULL);
         lv_obj_scroll_to_view_recursive(st.quick_replies, LV_ANIM_OFF);
@@ -738,6 +766,25 @@ int main(int argc, char **argv)
     advance(now + 300);
     save("wipe");
     lv_obj_delete(wipe);
+    advance(now + 300);
+    /* 1.0.12: the screensavers B (radar) and C (watch board), asleep. */
+    CHECK(meshcore_device_attach(display));
+    static const struct {
+        meshcore_saver_style_t style;
+        const char *name;
+    } savers[] = {{MESHCORE_SAVER_RADAR, "saver-radar"}, {MESHCORE_SAVER_BOARD, "saver-board"}};
+    for (size_t i = 0; i < sizeof(savers) / sizeof(savers[0]); ++i) {
+        meshcore_prefs_t q = *meshcore_device_prefs();
+        q.saver_style = savers[i].style;
+        meshcore_device_set_prefs(&q);
+        meshcore_device_sleep_now();
+        advance(now + 1700);
+        save(savers[i].name);
+        meshcore_device_snapshot_t dv;
+        CHECK(meshcore_device_snapshot(&dv) && dv.sleep != NULL);
+        lv_obj_send_event(dv.sleep, LV_EVENT_PRESSED, NULL);
+        advance(now + 300);
+    }
     lv_obj_delete(nav);
     advance(now + 2000);
     lv_deinit();

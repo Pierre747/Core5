@@ -566,6 +566,8 @@ you are there (long press: flood, through the repeaters).
   **no microSD** (without a card, the file goes to the Tab5's memory). The
   superscript digits (⁰, ⁴ to ⁹) of node names show too since 1.0.9.
 
+  ![Options › Keyboard and language: packs up to date, Chinese characters](docs/images/en/options-keyboard.webp)
+
 **Home** shows the LoRa settings in use (frequency, SF, CR, BW), the **cloud
 of dots** of the nodes heard most recently, at their real bearing (north up)
 and real distance from your position, and the **network** panel: nodes heard
@@ -819,7 +821,9 @@ log ([more on the keys](docs/MAPS.md#api-keys)).
 ![Options](docs/images/en/options.webp)
 
 At the top, the one-touch **quick settings**: Wi-Fi, GPS, Night vision, Do not
-disturb and Offline (no Internet request at all). Below, one tile per page:
+disturb and Offline (no Internet request at all). Below, one tile per page.
+Back to the tiles from a page: **‹ OPTIONS**, or **Options** in the left
+rail (1.0.12).
 
 | Page | What it sets |
 | --- | --- |
@@ -862,6 +866,14 @@ spreading factor and coding rate.
   over: the light ground goes black and the text bright red, as with the dark
   themes; since 1.0.10 the grey subtitles, borders and accents are as
   readable there as on a dark theme.
+
+  ![Options in night vision: violet theme and day theme](docs/images/en/night.webp)
+- **Automatic night vision (1.0.12)**, an option, **OFF** by default: **HOURS**
+  (21:00 to 07:00 to begin with, set by the half hour, like the scheduled Do
+  Not Disturb) or **SUN** (from sunset to sunrise, worked out from the Tab5's
+  position and the date; without a position, the hours). The Night vision
+  quick button still switches it by hand until the next turn. No microSD
+  needed.
 - **Text size**: NORMAL or LARGE, drawn sharp at their size; applies after
   **RESTART**.
 - **Animations** (on by default): the screen fades in at start-up, a fade to
@@ -872,6 +884,10 @@ spreading factor and coding rate.
   Home, the time below) and **WATCH BOARD** (the time and a short log: unread
   messages, nodes heard, the last one heard, the radio, the battery). No
   microSD needed.
+
+  ![RADAR screensaver](docs/images/en/saver-radar.webp)
+
+  ![WATCH BOARD screensaver](docs/images/en/saver-board.webp)
 - **Sleep and lock**: screensaver (time and summary), screen off, lock, and
   the **PIN code** (4 to 6 digits; after 5 mistakes, a wait that doubles each
   time, 5 minutes at most).
