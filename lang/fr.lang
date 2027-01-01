@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.0.12
+@version 1.1.0
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"

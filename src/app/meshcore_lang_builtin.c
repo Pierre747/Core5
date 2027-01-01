@@ -16,7 +16,7 @@ static const char *const fr_lines[] = {
     "@name Français",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 1.0.12",
+    "@version 1.1.0",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -4127,7 +4127,7 @@ static const char *const es_lines[] = {
     "@name Español",
     "@decimal ,",
     "@date {weekday} {dd}/{mm}/{year}",
-    "@version 1.0.12",
+    "@version 1.1.0",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -8231,14 +8231,14 @@ static const char *const es_lines[] = {
 
 static const char *const de_lines[] = {
     "# CORE5 language pack: Deutsch",
-    "# Deutsch (du), aus dem Englischen von CORE5 übersetzt (1.0.7).",
+    "# Deutsch (du), aus dem Englischen von CORE5 übersetzt (1.1.0).",
     "# Format: docs/FIRMWARE_TAB5.md (Languages). msgid is the US English text of the",
     "# firmware, msgstr its translation; the printf conversions (%s, %u…) must stay the same.",
     "@code de",
     "@name Deutsch",
     "@decimal ,",
     "@date {weekday} {dd}.{mm}.{year}",
-    "@version 1.0.12",
+    "@version 1.1.0",
     "",
     "msgid \"\\n%u. %s\"",
     "msgstr \"\\n%u. %s\"",
@@ -12342,14 +12342,14 @@ static const char *const de_lines[] = {
 
 static const char *const zh_lines[] = {
     "# CORE5 language pack: 中文",
-    "# 简体中文，由 CORE5 英文界面翻译（1.0.7）。",
+    "# 简体中文，由 CORE5 英文界面翻译（1.1.0）。",
     "# Format: docs/FIRMWARE_TAB5.md (Languages). msgid is the US English text of the",
     "# firmware, msgstr its translation; the printf conversions (%s, %u…) must stay the same.",
     "@code zh",
     "@name 中文",
     "@decimal .",
     "@date {year}年{mm}月{dd}日 {weekday}",
-    "@version 1.0.12",
+    "@version 1.1.0",
     "@plural none",
     "",
     "msgid \"\\n%u. %s\"",
@@ -16457,10 +16457,10 @@ static const struct {
     const char *const *lines;
     size_t count, size;
 } packs[] = {
-    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 126962U},
-    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 125254U},
-    {"de", de_lines, sizeof(de_lines) / sizeof(de_lines[0]), 126017U},
-    {"zh", zh_lines, sizeof(zh_lines) / sizeof(zh_lines[0]), 119445U},
+    {"fr", fr_lines, sizeof(fr_lines) / sizeof(fr_lines[0]), 126961U},
+    {"es", es_lines, sizeof(es_lines) / sizeof(es_lines[0]), 125253U},
+    {"de", de_lines, sizeof(de_lines) / sizeof(de_lines[0]), 126016U},
+    {"zh", zh_lines, sizeof(zh_lines) / sizeof(zh_lines[0]), 119444U},
 };
 
 bool meshcore_lang_builtin_has(const char *code)

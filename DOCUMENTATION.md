@@ -5,7 +5,7 @@
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, your radio, installing, each screen, your data,
 troubleshooting and building from source. This page describes **CORE5
-1.0.0**, the stable version; what changed in each version is in the
+1.1.0**, the stable version; what changed in each version is in the
 [changelog](CHANGELOG.md). Button names are those of the English interface.
 
 > [!IMPORTANT]
@@ -379,7 +379,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-1.0.0   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-1.1.0   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -394,7 +394,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-1.0.0        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.1.0        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -403,7 +403,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-1.0.0        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.1.0        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```

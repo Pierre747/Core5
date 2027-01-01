@@ -11,6 +11,35 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.0 — 2027-01-01 (stable)
+
+The second stable version. It brings together everything 1.0.1 to 1.0.12
+added since the last stable version (1.0.0), with no change in behaviour from
+1.0.12.
+
+### Major
+- **Themes**: VIOLET, AMBER, GLACIER and DAY (light, for full sun), with a
+  light map in the DAY theme (1.0.7 to 1.0.11).
+- **Night vision** readable on every theme, and **automatic** as an option:
+  at set hours or from sunset to sunrise (1.0.9 to 1.0.12).
+- **Languages**: German and Chinese besides French, Spanish and English; the
+  3,000 common Chinese characters to download (1.0.7, 1.0.9).
+- **Screensavers**: CLOCK, RADAR and WATCH BOARD (1.0.9).
+- **Map**: smoother under the finger, no more PPA stalls on the ST7121 and
+  ST7123 screens (1.0.8, 1.0.9).
+- **Messages**: Reply to a channel or room message (issue #7, 1.0.4); QR code
+  reader repaired and safe (1.0.5, 1.0.6).
+- **Right time from the start** with the right time zone (issue #8, 1.0.8).
+- **Tab5 memory**: fewer writes, and repaired by itself when lost pieces fill
+  it (issue #6, 1.0.1, 1.0.3).
+- **Language packs 1.1.0** (French, Spanish, German, Chinese), complete and
+  built into the firmware.
+
+### Minor
+- Arrows, superscript and subscript digits in names (issue #5); a "Power too
+  weak" banner after a voltage drop; the language button greyed "UP TO DATE";
+  Options in the left rail goes back to the tiles.
+
 ## 1.0.12 — 2027-01-01
 
 ### Major

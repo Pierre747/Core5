@@ -1,12 +1,12 @@
 # CORE5 language pack: Deutsch
-# Deutsch (du), aus dem Englischen von CORE5 übersetzt (1.0.7).
+# Deutsch (du), aus dem Englischen von CORE5 übersetzt (1.1.0).
 # Format: docs/FIRMWARE_TAB5.md (Languages). msgid is the US English text of the
 # firmware, msgstr its translation; the printf conversions (%s, %u…) must stay the same.
 @code de
 @name Deutsch
 @decimal ,
 @date {weekday} {dd}.{mm}.{year}
-@version 1.0.12
+@version 1.1.0
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"

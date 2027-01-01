@@ -11,6 +11,38 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.0 — 01/01/2027 (stable)
+
+La deuxième version stable. Elle reprend tout ce qu'ont apporté les versions
+1.0.1 à 1.0.12 depuis la dernière stable (1.0.0), sans changement de
+fonctionnement par rapport à la 1.0.12.
+
+### Majeur
+- **Thèmes** : VIOLET, AMBRE, GLACIER et JOUR (clair, pour le plein soleil),
+  avec une carte claire en thème JOUR (1.0.7 à 1.0.11).
+- **Vision nocturne** lisible sur tous les thèmes, et **automatique** en
+  option : à heures choisies ou du coucher au lever du soleil (1.0.9 à
+  1.0.12).
+- **Langues** : allemand et chinois en plus du français, de l'espagnol et de
+  l'anglais ; les 3 000 caractères chinois courants à télécharger (1.0.7,
+  1.0.9).
+- **Écrans de veille** : HORLOGE, RADAR et TABLEAU DE GARDE (1.0.9).
+- **Carte** : plus fluide au doigt, plus de blocage du PPA sur les écrans
+  ST7121 et ST7123 (1.0.8, 1.0.9).
+- **Messages** : Répondre à un message d'un canal ou d'un salon (issue #7,
+  1.0.4) ; lecteur de QR code réparé et sûr (1.0.5, 1.0.6).
+- **Heure juste dès le démarrage** avec le bon fuseau horaire (issue #8,
+  1.0.8).
+- **Mémoire de la Tab5** : moins d'écritures et réparée toute seule quand elle
+  se remplit de morceaux perdus (issue #6, 1.0.1, 1.0.3).
+- **Packs de langue 1.1.0** (français, espagnol, allemand, chinois), complets
+  et intégrés au firmware.
+
+### Mineur
+- Flèches, chiffres en exposant et en indice dans les noms (issue #5) ; bandeau
+  « Alimentation trop faible » après une coupure de tension ; bouton des
+  langues grisé « À JOUR » ; Options dans la barre de gauche ramène aux tuiles.
+
 ## 1.0.12 — 01/01/2027
 
 ### Majeur
