@@ -111,15 +111,20 @@ uint32_t meshcore_theme_map(meshcore_palette_t palette, uint32_t rgb)
     else if (t->own >= 0.0f && within(h, t->own_from, t->own_to))
         h = t->own;
     if (palette == MESHCORE_PALETTE_DAY) {
-        /* Light ground, dark text: every lightness turned over. The light
-         * grounds lose most of their tint; the colours stay deep enough to
-         * be read on white, without going black. */
-        bool ground = grey || l < 0.25f;
+        /* Light ground, dark ink: every lightness turned over. The grounds
+         * (dark in the design) lose most of their tint; every ink (text,
+         * lines, marks) stays at most half light, so it reads on white
+         * (1.0.8: the dim labels of Home were a pale grey, issue #8), and a
+         * colour keeps enough depth not to go black. */
+        bool ground = l < 0.25f;
         l = 1.0f - l;
-        if (ground && l > 0.80f)
-            s *= 0.35f;
-        else if (!ground)
-            l = l < 0.28f ? 0.28f : l > 0.60f ? 0.60f : l;
+        if (ground) {
+            if (l > 0.80f)
+                s *= 0.35f;
+        } else {
+            float least = grey ? 0.0f : 0.28f;
+            l = l < least ? least : l > 0.50f ? 0.50f : l;
+        }
     }
     return from_hsl(h, s, l);
 }

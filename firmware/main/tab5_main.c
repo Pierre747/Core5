@@ -243,7 +243,7 @@ static void apply_time(bool automatic, const char *zone, int hour, int minute)
         setenv("TZ", zone, 1);
         tzset();
     }
-    if (!automatic) {
+    if (!automatic && hour >= 0 && minute >= 0) { /* hour < 0: the zone only (1.0.8) */
         time_t now = time(NULL);
         struct tm local;
         localtime_r(&now, &local);

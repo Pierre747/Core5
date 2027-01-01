@@ -128,8 +128,10 @@ static void apply(void)
     }
     meshcore_bt_t *bt = meshcore_device_bt();
     meshcore_bt_set_enabled(bt, dev.prefs.bluetooth, lv_tick_get());
-    if (dev.time != NULL && dev.prefs.time_auto)
-        dev.time(true, meshcore_prefs_timezone(dev.prefs.timezone)->posix, -1, -1);
+    /* The zone always, automatic time or not (1.0.8, issue #8: with the
+     * time set by hand, a new zone never reached the clock). */
+    if (dev.time != NULL)
+        dev.time(dev.prefs.time_auto, meshcore_prefs_timezone(dev.prefs.timezone)->posix, -1, -1);
 }
 
 const meshcore_prefs_t *meshcore_device_prefs(void)
@@ -324,7 +326,17 @@ void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent))
     apply();
 }
 
-void meshcore_device_set_time_hook(void (*hook)(bool, const char *, int, int)) { dev.time = hook; }
+void meshcore_device_set_time_hook(void (*hook)(bool, const char *, int, int))
+{
+    dev.time = hook;
+    /* 1.0.8 (issue #8): the settings are read before the hook is set (the
+     * storage comes first at start): their zone goes to the clock now, else
+     * the clock showed UTC until a setting changed. */
+    if (hook != NULL) {
+        ensure();
+        hook(dev.prefs.time_auto, meshcore_prefs_timezone(dev.prefs.timezone)->posix, -1, -1);
+    }
+}
 
 static bool (*sound_hook)(meshcore_sound_t, unsigned int);
 static unsigned int sounds;

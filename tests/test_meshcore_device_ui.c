@@ -769,7 +769,12 @@ static void test_display(bool compact)
 
     /* Time zone, automatic time, a time set by hand: on Date et heure. */
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_CLOCK));
+    int first = time_seen.calls;
     meshcore_device_set_time_hook(time_hook);
+    /* 1.0.8 (issue #8): the zone of the settings read at start reaches the
+     * clock as soon as the hook is set, not at the next change. */
+    CHECK(time_seen.calls == first + 1 && time_seen.hour < 0 && time_seen.automatic == p->time_auto &&
+          strcmp(time_seen.zone, meshcore_prefs_timezone(p->timezone)->posix) == 0);
     unsigned int zone = p->timezone;
     char before[64];
     snprintf(before, sizeof(before), "%s", d.zone);
@@ -795,6 +800,13 @@ static void test_display(bool compact)
     CHECK(p->time_auto && !shown(d.hour_more));
     flip(d.time_auto);
     CHECK(!p->time_auto && shown(d.hour_more) && shown(d.set_time));
+    /* 1.0.8 (issue #8): the time by hand, a new zone still reaches the clock. */
+    if (!p->timezone_auto) {
+        click(d.zone_more);
+        CHECK(time_seen.hour < 0 && !time_seen.automatic && strcmp(time_seen.zone, meshcore_prefs_timezone(p->timezone)->posix) == 0);
+        click(d.zone_less);
+        CHECK(p->timezone == zone && strcmp(time_seen.zone, meshcore_prefs_timezone(zone)->posix) == 0);
+    }
     click(d.hour_more);
     click(d.minute_less);
     CHECK(meshcore_device_settings_snapshot(holder, &d) && strcmp(d.time, "13:59") == 0);

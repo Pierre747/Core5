@@ -148,7 +148,8 @@ bool meshcore_device_night(void);
 void meshcore_device_detach(void);
 
 /* Platform hooks: backlight 0..100 % (NULL: veil); time: automatic (zone
- * POSIX string) or set by hand (hour, minute). */
+ * POSIX string) or set by hand (hour, minute); hour < 0: the zone only,
+ * given at once when the hook is set and at every change (1.0.8). */
 void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent));
 void meshcore_device_set_time_hook(void (*hook)(bool automatic, const char *posix_zone, int hour, int minute));
 /* Speaker (0.9.0): plays a sound at a volume 0..100; NULL (simulator): mute. */
