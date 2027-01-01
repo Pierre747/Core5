@@ -7,6 +7,7 @@
  * cyan (Options: Position, Wi-Fi, Date and time) went grey (photo of the
  * 18/12). Pure C, no LVGL: applied in the firmware's flush, on each band,
  * before the PPA turns it. */
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -14,4 +15,10 @@
 void meshcore_night_rgb565(uint8_t *pixels, int32_t w, int32_t h, uint32_t stride);
 /* One pixel (for tests). */
 uint16_t meshcore_night_pixel(uint16_t rgb565);
+/* 1.0.9 (issue #8, the DAY theme in night vision "in negative"): a light
+ * theme's brightness is turned over first, so its white ground goes black
+ * and its dark text bright red, as with the dark themes. Set at start with
+ * the palette (meshcore_device_apply_palette). */
+void meshcore_night_set_light(bool light);
+bool meshcore_night_light(void);
 #endif

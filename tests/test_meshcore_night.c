@@ -36,6 +36,17 @@ int main(void)
     for (int y = 0; y < 2; ++y)
         for (int x = 0; x < 6; ++x)
             band[y][x] = x < 4 ? rgb(0x4FD1E8) : 0x1234;
+    /* 1.0.9: a light theme (DAY) is turned over: white ground black, dark
+     * ink bright, black bright too. */
+    CHECK(!meshcore_night_light());
+    meshcore_night_set_light(true);
+    CHECK(meshcore_night_pixel(0xFFFF) == 0 && meshcore_night_pixel(0) == 0xF800);
+    CHECK(red(meshcore_night_pixel(rgb(0xF6F2F6))) == 0 && red(meshcore_night_pixel(rgb(0x2A2238))) >= 20);
+    uint16_t light_band[2] = {0x0000, 0xFFFF};
+    meshcore_night_rgb565((uint8_t *)light_band, 2, 1, sizeof(light_band));
+    CHECK(light_band[0] == 0xF800 && light_band[1] == 0);
+    meshcore_night_set_light(false);
+    CHECK(meshcore_night_pixel(0xFFFF) == 0xF800);
     meshcore_night_rgb565((uint8_t *)band, 4, 2, sizeof(band[0]));
     for (int y = 0; y < 2; ++y)
         for (int x = 0; x < 6; ++x)

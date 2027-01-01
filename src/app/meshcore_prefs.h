@@ -18,6 +18,14 @@
 typedef enum { MESHCORE_THEME_VIOLET = 0, MESHCORE_THEME_NIGHT, MESHCORE_THEME_COUNT } meshcore_theme_t;
 /* 1.0.7: the colours of the screens, taken at start (night vision is a
  * filter over any of them): violet, amber, glacier blue, day (light). */
+/* 1.0.9: what the screensaver shows ("saver_style="): the clock (A), a
+ * radar of the nodes heard (B), a watch board (C). */
+typedef enum {
+    MESHCORE_SAVER_CLOCK = 0,
+    MESHCORE_SAVER_RADAR,
+    MESHCORE_SAVER_BOARD,
+    MESHCORE_SAVER_STYLES
+} meshcore_saver_style_t;
 typedef enum {
     MESHCORE_PALETTE_VIOLET = 0,
     MESHCORE_PALETTE_AMBER,
@@ -68,6 +76,7 @@ typedef struct {
      * low backlight, then the screen off after screen_off_s more (0 never);
      * without it, asleep is the screen off at once. */
     bool screensaver;
+    meshcore_saver_style_t saver_style; /* 1.0.9 */
     unsigned int screen_off_s; /* 0, 60, 300, 600, 1800, 3600 */
     /* 0.9.8: Ne pas déranger every day from dnd_from to dnd_to (minutes of
      * the day, steps of 30; across midnight when from > to, never when

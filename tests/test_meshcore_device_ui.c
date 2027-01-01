@@ -725,6 +725,32 @@ static void test_display(bool compact)
     CHECK(backlight_seen == 10 && meshcore_device_snapshot(&dev) && dev.asleep && !dev.dark && shown(dev.sleep));
     CHECK(dev.saver != NULL && shown(dev.saver) && lv_obj_get_parent(dev.saver) == dev.sleep);
     check_saver(dev.saver);
+    /* 1.0.9: B, the radar (its beam turns), and C, the watch board. */
+    {
+        meshcore_screensaver_snapshot_t ss;
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.style == MESHCORE_SAVER_CLOCK);
+        CHECK(!lv_obj_is_hidden(d.saver_style[0]) && lv_obj_has_state(d.saver_style[0], LV_STATE_CHECKED));
+        click(d.saver_style[1]);
+        CHECK(p->saver_style == MESHCORE_SAVER_RADAR && meshcore_screensaver_snapshot(dev.saver, &ss) &&
+              ss.style == MESHCORE_SAVER_RADAR);
+        uint16_t before = ss.sweep_degrees;
+        run(2000);
+        CHECK(meshcore_device_snapshot(&dev) && dev.asleep && dev.saver != NULL);
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.sweep_degrees != before && ss.blips <= 12);
+        CHECK(strncmp(ss.radar_info, ss.heard, strlen(ss.heard)) == 0);
+        click(d.saver_style[2]);
+        CHECK(p->saver_style == MESHCORE_SAVER_BOARD);
+        run(1500);
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.style == MESHCORE_SAVER_BOARD);
+        before = ss.sweep_degrees;
+        run(1000);
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.sweep_degrees == before); /* the beam rests */
+        CHECK(strcmp(ss.board[0][1], ss.unread) == 0 && strcmp(ss.board[1][1], ss.heard) == 0 &&
+              strcmp(ss.board[3][1], ss.radio) == 0 && ss.board[2][1][0] != '\0' && ss.board[4][1][0] != '\0');
+        CHECK(strcmp(ss.board[0][0], "MESSAGES") == 0 && strcmp(ss.board[4][0], "BATTERIE") == 0);
+        click(d.saver_style[0]);
+        CHECK(p->saver_style == MESHCORE_SAVER_CLOCK);
+    }
     CHECK(!lv_obj_is_clickable(dev.saver)); /* the touch goes to the sleep screen */
     lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL); /* the touch only wakes */
     CHECK(backlight_seen == 40 && meshcore_device_snapshot(&dev) && !dev.asleep && !shown(dev.sleep) && dev.saver == NULL);
@@ -2775,7 +2801,7 @@ static void test_screen(int32_t width, int32_t height)
     unsigned int timers = timer_count();
     CHECK(meshcore_device_attach(display));
     CHECK(meshcore_device_attach(display)); /* again: nothing new */
-    CHECK(timer_count() == timers + 1);
+    CHECK(timer_count() == timers + 2); /* 1.0.9: + the screensaver beam (idle unless the radar shows) */
     nav = meshcore_navigation_create(lv_display_get_screen_active(display));
     settings = meshcore_navigation_get_settings(nav);
     CHECK(nav && settings);

@@ -131,6 +131,9 @@ msgstr " • ne répond pas encore"
 msgid "#HASHTAG CHANNEL"
 msgstr "CANAL #HASHTAG"
 
+msgid "%d %% • charging"
+msgstr "%d %% • en charge"
+
 msgid "%d backup(s) sent over USB: keep them on the computer."
 msgstr "%d sauvegarde(s) envoyée(s) par USB : garde-les sur l'ordinateur."
 
@@ -311,11 +314,20 @@ msgstr "%s, %u fichier"
 msgid "%s, %u files"
 msgstr "%s, %u fichiers"
 
+msgid "%s, %u h ago"
+msgstr "%s, il y a %u h"
+
+msgid "%s, %u min ago"
+msgstr "%s, il y a %u min"
+
 msgid "%s, %u min before it arrived"
 msgstr "%s, %u min avant son arrivée"
 
 msgid "%s, %u s before it arrived"
 msgstr "%s, %u s avant son arrivée"
+
+msgid "%s, just now"
+msgstr "%s, à l’instant"
 
 msgid "%s: %s"
 msgstr "%s : %s"
@@ -740,6 +752,9 @@ msgstr "BANDWIDTH"
 msgid "BASEMAP"
 msgstr "FOND DE CARTE"
 
+msgid "BATTERY"
+msgstr "BATTERIE"
+
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
 
@@ -898,6 +913,9 @@ msgstr "CLIENT"
 
 msgid "CLIENTS"
 msgstr "CLIENTS"
+
+msgid "CLOCK"
+msgstr "HORLOGE"
 
 msgid "CLOSE"
 msgstr "FERMER"
@@ -1706,6 +1724,9 @@ msgstr "GRAND"
 msgid "LAST ADVERT"
 msgstr "DERNIÈRE ANNONCE"
 
+msgid "LAST HEARD"
+msgstr "DERNIER ENTENDU"
+
 msgid "LAST SIGNAL"
 msgstr "DERNIER SIGNAL"
 
@@ -1972,6 +1993,9 @@ msgstr "NŒUD"
 
 msgid "NODE NAME"
 msgstr "NOM DU NŒUD"
+
+msgid "NODES"
+msgstr "NŒUDS"
 
 msgid "NODES HEARD · 1 H"
 msgstr "NŒUDS ENTENDUS · 1 H"
@@ -2533,6 +2557,9 @@ msgstr "Réponses rapides"
 
 msgid "Quota reached"
 msgstr "Quota atteint"
+
+msgid "RADAR"
+msgstr "RADAR"
 
 msgid "RADIO"
 msgstr "RADIO"
@@ -3418,6 +3445,9 @@ msgstr "Tension %u%c%02u V\n"
 
 msgid "Volume"
 msgstr "Volume"
+
+msgid "WATCH BOARD"
+msgstr "TABLEAU DE GARDE"
 
 msgid "WEDNESDAY"
 msgstr "MERCREDI"

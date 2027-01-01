@@ -66,6 +66,7 @@ typedef struct {
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     lv_obj_t *animations; /* 0.9.42 */
+    lv_obj_t *saver_row, *saver_style[MESHCORE_SAVER_STYLES]; /* 1.0.9: CLOCK, RADAR, WATCH BOARD */
     int hour, minute; /* time being set by hand */
     /* 0.9.9: languages, English then the packs (card, then repository). */
     meshcore_lang_entry_t langs[MESHCORE_LANG_MAX];
@@ -481,6 +482,8 @@ static void refresh_display(holder_t *h)
     lv_obj_set_state(h->saver, LV_STATE_CHECKED, p->screensaver);
     lv_obj_set_state(h->animations, LV_STATE_CHECKED, p->animations);
     lv_obj_set_hidden(h->off_row, !p->screensaver);
+    lv_obj_set_hidden(h->saver_row, !p->screensaver);
+    meshcore_form_choose(h->saver_style, MESHCORE_SAVER_STYLES, p->saver_style);
     meshcore_prefs_duration_text(p->screen_off_s, t, sizeof(t));
     meshcore_form_set(h->off, t);
     lv_obj_set_state(h->off_less, LV_STATE_DISABLED, p->screen_off_s == 0);
@@ -625,6 +628,9 @@ static void display_clicked(lv_event_t *e)
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
             p.layout = (meshcore_layout_t)i;
+    for (unsigned int i = 0; i < MESHCORE_SAVER_STYLES; ++i)
+        if (t == h->saver_style[i])
+            p.saver_style = (meshcore_saver_style_t)i;
     for (unsigned int i = 0; i < 2; ++i)
         if (t == h->text_size[i])
             p.text_large = i == 1;
@@ -774,7 +780,13 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
         !stepper(h, sec, _("Sleep after"), &h->sleep_less, &h->sleep, &h->sleep_more) ||
         (h->saver = meshcore_form_switch(sec, _("Screensaver: time and summary"), c, display_changed, h)) == NULL ||
-        (h->off_row = lv_obj_create(sec)) == NULL)
+        (h->saver_row = meshcore_form_row(sec, c)) == NULL)
+        return fail(h, "Sleep");
+    static const char *const styles[MESHCORE_SAVER_STYLES] = {N_("CLOCK"), N_("RADAR"), N_("WATCH BOARD")};
+    for (unsigned int i = 0; i < MESHCORE_SAVER_STYLES; ++i)
+        if ((h->saver_style[i] = meshcore_form_button(h->saver_row, _(styles[i]), false, c, display_clicked, h)) == NULL)
+            return fail(h, "Sleep");
+    if ((h->off_row = lv_obj_create(sec)) == NULL)
         return fail(h, "Sleep");
     meshcore_ui_surface(h->off_row);
     lv_obj_set_size(h->off_row, lv_pct(100), LV_SIZE_CONTENT);
@@ -1902,6 +1914,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->lock_less = h->lock_less;
         out->lock_more = h->lock_more;
         out->saver = h->saver;
+        memcpy(out->saver_style, h->saver_style, sizeof(out->saver_style));
         out->animations = h->animations;
         out->off_less = h->off_less;
         out->off_more = h->off_more;

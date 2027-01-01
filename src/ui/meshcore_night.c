@@ -4,11 +4,17 @@
  * black (the eyes keep their night adaptation), the bright stays bright. */
 static const uint8_t CURVE[32] = {0, 0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 22, 23, 25, 26, 28, 29, 31};
 
+static bool light;
+void meshcore_night_set_light(bool on) { light = on; }
+bool meshcore_night_light(void) { return light; }
+
 uint16_t meshcore_night_pixel(uint16_t p)
 {
     unsigned int r = (p >> 11) & 0x1FU, g = (p >> 6) & 0x1FU, b = p & 0x1FU; /* green on 5 bits too */
     unsigned int v = r > g ? r : g;
     v = v > b ? v : b;
+    if (light) /* 1.0.9: the light ground black, the dark ink bright */
+        v = 31U - v;
     return (uint16_t)(CURVE[v] << 11);
 }
 
@@ -20,7 +26,7 @@ void meshcore_night_rgb565(uint8_t *pixels, int32_t w, int32_t h, uint32_t strid
         uint16_t *row = (uint16_t *)(void *)(pixels + (size_t)y * stride);
         for (int32_t x = 0; x < w; ++x) {
             uint16_t p = row[x];
-            if (p != 0) /* black stays black, the most common case */
+            if (p != 0 || light) /* black stays black, the most common case (dark themes) */
                 row[x] = meshcore_night_pixel(p);
         }
     }

@@ -147,6 +147,8 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
         p->theme = MESHCORE_THEME_VIOLET;
     if ((unsigned int)p->palette >= MESHCORE_PALETTE_COUNT)
         p->palette = MESHCORE_PALETTE_VIOLET;
+    if ((unsigned int)p->saver_style >= MESHCORE_SAVER_STYLES)
+        p->saver_style = MESHCORE_SAVER_CLOCK;
     if (p->radio_link >= MESHCORE_RADIO_LINK_MODES)
         p->radio_link = MESHCORE_RADIO_LINK_AUTO;
     if ((unsigned int)p->layout >= MESHCORE_LAYOUT_COUNT)
@@ -249,6 +251,7 @@ static const char *const themes[] = {N_("Violet"), N_("Night vision")};
 static const char *const theme_ids[] = {"violet", "night"};
 static const char *const palettes[] = {N_("Violet"), N_("Amber"), N_("Glacier"), N_("Day")};
 static const char *const palette_ids[] = {"violet", "amber", "glacier", "day"};
+static const char *const saver_ids[] = {"clock", "radar", "board"};
 static const char *const layout_ids[] = {"azerty", "qwerty", "qwertz"};
 static const char *const position_ids[] = {"none", "approx", "exact"};
 
@@ -350,13 +353,13 @@ size_t meshcore_prefs_write(const meshcore_prefs_t *p, char *out, size_t size)
                      "timezone=%s\ntime_auto=%d\nbacklight=%u\nsleep=%u\nlock=%u\nbluetooth=%d\nupdate_check=%d\n"
                      "update_beta=%d\ndnd=%d\nadvert_every=%u\nadvert_position=%s\nnew_contact_alert=%d\nscreensaver=%d\n"
                      "screen_off=%u\ndnd_schedule=%d\ndnd_from=%u\ndnd_to=%u\ntimezone_auto=%d\nsetup_done=%d\n"
-                     "radio_link=%s\ntext_large=%d\nble_address=%s\nble_type=%u\nble_name=%s\nanimations=%d\n",
+                     "radio_link=%s\ntext_large=%d\nble_address=%s\nble_type=%u\nble_name=%s\nanimations=%d\nsaver_style=%s\n",
                      theme_ids[c.theme], palette_ids[c.palette], c.sound, c.volume, c.touch_sound, layout_ids[c.layout], c.language,
                      c.clock_24h, z->id, c.time_auto, c.backlight, c.sleep_s, c.lock_s, c.bluetooth, c.update_check,
                      c.update_beta, c.dnd, c.advert_every_min, position_ids[c.advert_position],
                      c.new_contact_alert, c.screensaver, c.screen_off_s, c.dnd_schedule, c.dnd_from, c.dnd_to,
                      c.timezone_auto, c.setup_done, meshcore_radio_link_mode_name((meshcore_radio_link_mode_t)c.radio_link),
-                     c.text_large, c.ble_address, c.ble_type, c.ble_name, c.animations);
+                     c.text_large, c.ble_address, c.ble_type, c.ble_name, c.animations, saver_ids[c.saver_style]);
     if (n < 0 || (size_t)n >= size) {
         out[0] = '\0';
         return 0;
@@ -429,6 +432,8 @@ unsigned int meshcore_prefs_read(meshcore_prefs_t *p, const char *text)
                     p->theme = (meshcore_theme_t)i;
                 else if (strcmp(k, "palette") == 0 && (i = pick(v, palette_ids, MESHCORE_PALETTE_COUNT)) >= 0)
                     p->palette = (meshcore_palette_t)i;
+                else if (strcmp(k, "saver_style") == 0 && (i = pick(v, saver_ids, MESHCORE_SAVER_STYLES)) >= 0)
+                    p->saver_style = (meshcore_saver_style_t)i; /* 1.0.9 */
                 else if (strcmp(k, "keyboard") == 0 && (i = pick(v, layout_ids, 3)) >= 0)
                     p->layout = (meshcore_layout_t)i;
                 else if (strcmp(k, "language") == 0 && language_valid(v)) {

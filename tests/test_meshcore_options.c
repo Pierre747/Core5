@@ -75,12 +75,21 @@ static void test_prefs(void)
     p.timezone_auto = false;
     p.radio_link = MESHCORE_RADIO_LINK_USB;
     p.text_large = true;
+    p.saver_style = MESHCORE_SAVER_BOARD; /* 1.0.9 */
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 33); /* 0.9.36: + ble_address, ble_type, ble_name; 1.0.7: + palette */
+    CHECK(meshcore_prefs_read(&q, text) == 34); /* 0.9.36: + ble_address, ble_type, ble_name; 1.0.7: + palette; 1.0.9: + saver_style */
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
-    CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL);
+    CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL && strstr(text, "saver_style=board\n") != NULL);
+    /* 1.0.9: the clock by default; an unknown style is ignored. */
+    meshcore_prefs_defaults(&q);
+    CHECK(q.saver_style == MESHCORE_SAVER_CLOCK && meshcore_prefs_read(&q, "saver_style=lava\n") == 0 &&
+          q.saver_style == MESHCORE_SAVER_CLOCK);
+    CHECK(meshcore_prefs_read(&q, "saver_style=radar\n") == 1 && q.saver_style == MESHCORE_SAVER_RADAR);
+    q.saver_style = 9;
+    meshcore_prefs_sanitize(&q);
+    CHECK(q.saver_style == MESHCORE_SAVER_CLOCK);
     /* 0.9.26: automatic link and normal text by default; a bad value is
      * ignored, an impossible one brought back to automatic. */
     meshcore_prefs_defaults(&q);

@@ -465,6 +465,27 @@ static bool saver_source(meshcore_screensaver_info_t *out, void *context)
     out->link = meshcore_model_link(s->model);
     const meshcore_radio_config_t *radio = meshcore_model_radio(s->model);
     out->frequency_hz = radio != NULL ? radio->frequency_hz : 0;
+    /* 1.0.9: the watch board's battery and last node heard; the radar's
+     * plots (as Home draws them), only for that style. */
+    const meshcore_device_status_t *dv = meshcore_model_device(s->model);
+    out->battery = dv != NULL && dv->has_battery ? (int)dv->battery_percent : -1;
+    out->charging = dv != NULL && dv->charging;
+    const meshcore_node_t *last = NULL;
+    for (size_t i = 0; i < meshcore_model_node_count(s->model); ++i) {
+        const meshcore_node_t *nd = meshcore_model_node(s->model, i);
+        if (nd != NULL && nd->last_heard_ms != 0 && (last == NULL || nd->last_heard_ms > last->last_heard_ms))
+            last = nd;
+    }
+    if (last != NULL && out->heard >= 0) {
+        snprintf(out->last_name, sizeof(out->last_name), "%s", meshcore_model_node_name(s->model, last));
+        out->last_age_s = now >= last->last_heard_ms ? (now - last->last_heard_ms) / 1000U : 0;
+    }
+    if (meshcore_device_prefs()->saver_style == MESHCORE_SAVER_RADAR) {
+        meshcore_map_position_t own;
+        char note[MESHCORE_RADAR_NOTE_SIZE];
+        meshcore_map_position(&own);
+        meshcore_home_plot(s->model, &own, out->plots, &out->plot_count, out->range, note);
+    }
     return true;
 }
 

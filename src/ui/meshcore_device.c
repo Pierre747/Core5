@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "meshcore_device.h"
+#include "meshcore_night.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
 #include "app/meshcore_attr.h"
@@ -107,6 +108,7 @@ static void save(void)
 static void apply(void)
 {
     meshcore_keyboard_set_letters(dev.prefs.layout);
+    meshcore_screensaver_set_style(dev.saver, dev.prefs.saver_style); /* 1.0.9 */
     meshcore_statusbar_set_24h(dev.prefs.clock_24h);
     bool night = dev.prefs.theme == MESHCORE_THEME_NIGHT;
     if (dev.night != NULL) /* 0.9.44: the firmware's flush does it, the overlay stays hidden */
@@ -286,6 +288,7 @@ void meshcore_device_apply_palette(void)
 {
     ensure();
     meshcore_theme_use(dev.prefs.palette);
+    meshcore_night_set_light(dev.prefs.palette == MESHCORE_PALETTE_DAY); /* 1.0.9 */
     char line[64];
     snprintf(line, sizeof(line), "palette: %s", meshcore_prefs_palette_name(dev.prefs.palette));
     meshcore_logbook_add("options", line);

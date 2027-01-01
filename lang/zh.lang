@@ -132,6 +132,9 @@ msgstr " • 尚未应答"
 msgid "#HASHTAG CHANNEL"
 msgstr "#话题频道"
 
+msgid "%d %% • charging"
+msgstr "%d %% • 充电中"
+
 msgid "%d backup(s) sent over USB: keep them on the computer."
 msgstr "已通过 USB 发送 %d 个备份：请保存在电脑上。"
 
@@ -312,11 +315,20 @@ msgstr "%s，%u 个文件"
 msgid "%s, %u files"
 msgstr "%s，%u 个文件"
 
+msgid "%s, %u h ago"
+msgstr "%s，%u 小时前"
+
+msgid "%s, %u min ago"
+msgstr "%s，%u 分钟前"
+
 msgid "%s, %u min before it arrived"
 msgstr "%s，到达前 %u 分钟"
 
 msgid "%s, %u s before it arrived"
 msgstr "%s，到达前 %u 秒"
+
+msgid "%s, just now"
+msgstr "%s，刚刚"
 
 msgid "%s: %s"
 msgstr "%s：%s"
@@ -741,6 +753,9 @@ msgstr "带宽"
 msgid "BASEMAP"
 msgstr "底图"
 
+msgid "BATTERY"
+msgstr "电池"
+
 msgid "BLUETOOTH"
 msgstr "蓝牙"
 
@@ -899,6 +914,9 @@ msgstr "客户端"
 
 msgid "CLIENTS"
 msgstr "客户端"
+
+msgid "CLOCK"
+msgstr "时钟"
 
 msgid "CLOSE"
 msgstr "关闭"
@@ -1707,6 +1725,9 @@ msgstr "大"
 msgid "LAST ADVERT"
 msgstr "最近通告"
 
+msgid "LAST HEARD"
+msgstr "最近收到"
+
 msgid "LAST SIGNAL"
 msgstr "最近信号"
 
@@ -1973,6 +1994,9 @@ msgstr "节点"
 
 msgid "NODE NAME"
 msgstr "节点名称"
+
+msgid "NODES"
+msgstr "节点"
 
 msgid "NODES HEARD · 1 H"
 msgstr "收到的节点 · 1 小时"
@@ -2534,6 +2558,9 @@ msgstr "快捷回复"
 
 msgid "Quota reached"
 msgstr "已达配额"
+
+msgid "RADAR"
+msgstr "雷达"
 
 msgid "RADIO"
 msgstr "电台"
@@ -3419,6 +3446,9 @@ msgstr "电压 %u%c%02u V\n"
 
 msgid "Volume"
 msgstr "音量"
+
+msgid "WATCH BOARD"
+msgstr "值班看板"
 
 msgid "WEDNESDAY"
 msgstr "星期三"
