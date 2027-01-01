@@ -282,6 +282,15 @@ bool meshcore_i18n_peek(const char *text, size_t size, char code[MESHCORE_I18N_C
     return read_header(text, size, code, name, NULL, NULL, NULL, NULL);
 }
 
+bool meshcore_i18n_peek_version(const char *text, size_t size, char version[MESHCORE_I18N_VERSION_SIZE])
+{
+    char code[MESHCORE_I18N_CODE_SIZE], name[MESHCORE_I18N_NAME_SIZE];
+    if (version == NULL)
+        return false;
+    version[0] = '\0';
+    return text != NULL && read_header(text, size, code, name, NULL, NULL, version, NULL);
+}
+
 /* Reads a pack; installs it when install is true, else only counts. */
 static bool parse(const char *text, size_t size, meshcore_i18n_stats_t *stats, bool install)
 {

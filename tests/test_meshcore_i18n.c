@@ -93,6 +93,8 @@ static void test_lang(void)
     CHECK(strcmp(list[2].code, "es") == 0 && strcmp(list[2].name, "Español") == 0 && !list[2].on_card && list[2].built_in);
     CHECK(strcmp(list[3].code, "de") == 0 && strcmp(list[3].name, "Deutsch") == 0 && !list[3].on_card && list[3].built_in);
     CHECK(strcmp(list[4].code, "zh") == 0 && strcmp(list[4].name, "中文") == 0 && !list[4].on_card && list[4].built_in);
+    /* 1.0.9: built-in packs are this CORE5's: nothing to update. */
+    CHECK(list[0].current && list[1].current && list[2].current && list[3].current && list[4].current);
     char dir[512];
     snprintf(dir, sizeof(dir), "%s/core5/lang", root);
     CHECK(meshcore_storage_make_dirs(dir));
@@ -122,6 +124,21 @@ static void test_lang(void)
                    strcmp(list[i].name, "Português") == 0;
     }
     CHECK(fr_seen && br_seen);
+    /* A pack with no @version is older than anything; with this CORE5's
+     * texts version it is up to date (1.0.9). */
+    for (size_t i = 0; i < n; ++i)
+        if (strcmp(list[i].code, "pt-br") == 0)
+            CHECK(!list[i].current);
+    const char br_new[] = "@code pt-br\n@name Português\n@version " MESHCORE_CORE5_TEXTS_VERSION "\nmsgid \"Off\"\nmsgstr \"Desligado\"\n";
+    CHECK(meshcore_storage_write_atomic(path, br_new, strlen(br_new)));
+    n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
+    for (size_t i = 0; i < n; ++i)
+        if (strcmp(list[i].code, "pt-br") == 0 || strcmp(list[i].code, "fr") == 0)
+            CHECK(list[i].current);
+    char version[MESHCORE_I18N_VERSION_SIZE];
+    CHECK(meshcore_i18n_peek_version(fr, strlen(fr), version) && strcmp(version, "99.0.0") == 0);
+    CHECK(meshcore_i18n_peek_version(liar, strlen(liar), version) && version[0] == '\0');
+    CHECK(!meshcore_i18n_peek_version("msgid \"x\"\n", 10, version) && !meshcore_i18n_peek_version(NULL, 0, version));
     CHECK(meshcore_lang_list(root, list, 1) == 1 && meshcore_lang_list(root, NULL, 4) == 0);
     /* Back to English. */
     CHECK(meshcore_lang_apply(root, "en", &st) && !meshcore_lang_from_builtin() && strcmp(_("Off"), "Off") == 0);

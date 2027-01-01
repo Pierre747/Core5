@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.0.7
+@version 1.0.9
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -202,6 +202,9 @@ msgstr "%s MHz • SF%u • %s kHz"
 
 msgid "%s MHz • SF%u • %s kHz • %d dBm"
 msgstr "%s MHz • SF%u • %s kHz • %d dBm"
+
+msgid "%s UP TO DATE"
+msgstr "%s À JOUR"
 
 msgid "%s answers again: messages go through it."
 msgstr "%s répond de nouveau : les messages passent par lui."

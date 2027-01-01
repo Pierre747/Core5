@@ -6,7 +6,7 @@
 @name 中文
 @decimal .
 @date {year}年{mm}月{dd}日 {weekday}
-@version 1.0.7
+@version 1.0.9
 @plural none
 
 msgid "\n%u. %s"
@@ -203,6 +203,9 @@ msgstr "%s MHz • SF%u • %s kHz"
 
 msgid "%s MHz • SF%u • %s kHz • %d dBm"
 msgstr "%s MHz • SF%u • %s kHz • %d dBm"
+
+msgid "%s UP TO DATE"
+msgstr "%s 已是最新"
 
 msgid "%s answers again: messages go through it."
 msgstr "%s 重新应答：消息经由它传递。"

@@ -216,9 +216,15 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
          * of the newer versions. */
         lv_obj_set_hidden(h->lang_get[i], !l->downloadable);
         char label[MESHCORE_I18N_NAME_SIZE + 24];
-        snprintf(label, sizeof(label), l->on_card || l->built_in ? _("UPDATE %s") : _("GET %s"), l->name);
+        /* 1.0.9: greyed while the pack in use already has this CORE5's
+         * texts; it lights up only when there is something to fetch. */
+        bool have = l->on_card || l->built_in, current = have && l->current && !meshcore_lang_test_outdated_on();
+        if (current)
+            snprintf(label, sizeof(label), _("%s UP TO DATE"), l->name);
+        else
+            snprintf(label, sizeof(label), have ? _("UPDATE %s") : _("GET %s"), l->name);
         meshcore_form_set_button(h->lang_get[i], label);
-        lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, h->lang_waiting || !lang_download_ready ||
+        lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, current || h->lang_waiting || !lang_download_ready ||
                                                                 meshcore_device_storage()[0] == '\0');
     }
     meshcore_form_choose(h->lang_pick, h->lang_count, chosen);
@@ -328,8 +334,10 @@ static void display_tick(lv_timer_t *timer)
         snprintf(line, sizeof(line), "language pack %s downloaded: %u texts, %u set aside", r.code, r.taken, r.refused);
         meshcore_logbook_add("options", line);
         for (unsigned int i = 0; i < h->lang_count; ++i) /* the same buttons: one more on the card */
-            if (strcmp(h->langs[i].code, r.code) == 0)
+            if (strcmp(h->langs[i].code, r.code) == 0) {
                 h->langs[i].on_card = true;
+                h->langs[i].current = meshcore_lang_current(meshcore_device_storage(), r.code); /* 1.0.9 */
+            }
     } else {
         snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(r.state));
         char line[96];

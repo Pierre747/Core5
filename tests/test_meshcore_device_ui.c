@@ -576,6 +576,15 @@ static void test_language(lv_obj_t *holder)
     CHECK(!lv_obj_is_hidden(d.language[de])); /* built in: chosen with no card pack */
     CHECK(strcmp(p->language, "en") == 0 && lv_obj_has_state(d.language[en], LV_STATE_CHECKED));
     CHECK(lv_obj_is_hidden(d.language_get[en]) && lv_obj_is_hidden(d.restart)); /* no restart hook here */
+    /* 1.0.9: the built-in packs are this CORE5's: their button is greyed,
+     * "À JOUR". The tests then make every pack count as older. */
+    CHECK(!lv_obj_is_hidden(d.language_get[fr]) && lv_obj_has_state(d.language_get[fr], LV_STATE_DISABLED) &&
+          find_text(d.language_get[fr], "Français À JOUR"));
+    CHECK(lv_obj_has_state(d.language_get[de], LV_STATE_DISABLED) && find_text(d.language_get[de], "Deutsch À JOUR"));
+    meshcore_lang_test_outdated(true);
+    click(d.language[en]); /* already chosen: only refreshes */
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && !lv_obj_has_state(d.language_get[fr], LV_STATE_DISABLED) &&
+          find_text(d.language_get[fr], "METTRE À JOUR Français"));
     char path[400];
     snprintf(path, sizeof(path), "%s/core5/lang/fr.lang", card);
     if (!meshcore_storage_is_file(path)) { /* first screen size: the pack is not there yet */
@@ -614,6 +623,9 @@ static void test_language(lv_obj_t *holder)
     CHECK(meshcore_i18n_version_compare(NULL, NULL) == 0);
     click(d.language[en]);
     CHECK(strcmp(p->language, "en") == 0 && meshcore_device_settings_snapshot(holder, &d));
+    meshcore_lang_test_outdated(false);
+    click(d.language[en]);
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && lv_obj_has_state(d.language_get[fr], LV_STATE_DISABLED));
 }
 
 static unsigned int palette_restarts; /* 1.0.7 */
