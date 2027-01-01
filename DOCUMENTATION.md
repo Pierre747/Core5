@@ -867,7 +867,10 @@ spreading factor and coding rate.
 - **Backlight**: from **1 %** to 100 % (from 1.1.4; 10 % before), by 1 % under
   10 % and by 5 % above: the lowest values save the most power, useful without
   the battery. Slide the knob, or use **−** and **+** for exact steps (1.1.5).
-  No microSD needed.
+  On some screens (ST7121) the light no longer drops below about 25 %: the
+  screen's LED driver keeps a minimum current, whatever the frequency
+  (checked at 200 Hz, 1 kHz, 5 kHz and 20 kHz). At night, use **night vision**
+  instead. No microSD needed.
 - **Night vision**: NORMAL or NIGHT VISION, a red filter over the whole
   screen to keep your eyes adapted to the dark, over any theme; it applies at
   once. With the **DAY** theme (1.0.9), the filter first turns the brightness
@@ -922,14 +925,6 @@ from here.
 
 The battery curve, the memory of the Tab5 and of the microSD, the device, the
 logs, and **Report a problem** with the report page's QR code.
-
-**Backlight test** (1.1.7): **TEST THE BACKLIGHT** shows a light grey screen
-at full brightness, then at 1 % with the backlight PWM at 200 Hz, 1 kHz,
-5 kHz (the usual frequency) and 20 kHz, 6 s each; the frequency and the level
-show in the middle. Note the one that really darkens the screen: some screens
-(ST7121) do not follow the usual frequency well at low levels. A touch stops
-the test; the usual backlight comes back either way. The steps go into the
-logs, with the time. No microSD needed.
 
 Since 1.1.7, the logs also keep **display underruns** (the blue-cyan flash,
 with the time) and when the computer stopped reading the USB log.

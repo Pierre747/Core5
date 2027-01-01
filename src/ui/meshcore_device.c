@@ -8,7 +8,6 @@
 #include "app/meshcore_lang.h"
 #include "app/meshcore_attr.h"
 #include "app/meshcore_logbook.h"
-#include "app/meshcore_backlight_test.h"
 #include "app/meshcore_random.h"
 #include "app/meshcore_seen.h"
 #include "app/meshcore_quick_replies.h"
@@ -55,7 +54,6 @@ static struct {
     void *saver_context;
     uint32_t last_touch;
     void (*backlight)(unsigned int);
-    bool (*backlight_test)(unsigned int, unsigned int); /* 1.1.7: frequency (Hz) and level */
     void (*time)(bool, const char *, int, int);
     bool (*secrets)(meshcore_card_secrets_t *);
     bool (*recover)(meshcore_card_secrets_t *);
@@ -114,14 +112,6 @@ static void save(void)
         LV_LOG_WARN("Options: settings not written to the microSD");
 }
 
-/* The backlight the settings and the sleep state ask for now. */
-static unsigned int light_now(void)
-{
-    return !dev.asleep ? dev.prefs.backlight
-           : dev.dark  ? 0U
-                       : (dev.prefs.backlight < SAVER_PERCENT ? dev.prefs.backlight : SAVER_PERCENT);
-}
-
 /* What the settings do on screen. */
 static void apply(void)
 {
@@ -135,7 +125,9 @@ static void apply(void)
         dev.night_drawn = night; /* everything again, in red or in colour */
         lv_obj_invalidate(lv_display_get_screen_active(dev.display));
     }
-    unsigned int level = light_now();
+    unsigned int level = !dev.asleep ? dev.prefs.backlight
+                         : dev.dark  ? 0U
+                                     : (dev.prefs.backlight < SAVER_PERCENT ? dev.prefs.backlight : SAVER_PERCENT);
     if (dev.backlight != NULL)
         dev.backlight(level);
     if (dev.veil != NULL) {
@@ -344,32 +336,6 @@ void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent))
 {
     dev.backlight = hook;
     apply();
-}
-
-void meshcore_device_set_backlight_test_hook(bool (*hook)(unsigned int hz, unsigned int percent))
-{
-    dev.backlight_test = hook;
-}
-
-bool meshcore_device_backlight_test(unsigned int hz, unsigned int percent)
-{
-    if (hz == 0U) { /* the test is over: the usual frequency, the settings' level */
-        bool done = dev.backlight_test == NULL || dev.backlight_test(MESHCORE_BACKLIGHT_NORMAL_HZ, light_now());
-        if (dev.backlight != NULL)
-            dev.backlight(light_now());
-        char line[96];
-        snprintf(line, sizeof(line), "backlight test over: %u Hz, %u %% again", MESHCORE_BACKLIGHT_NORMAL_HZ, light_now());
-        meshcore_logbook_add("options", line);
-        meshcore_notice("options", "%s", line);
-        return done;
-    }
-    bool set = dev.backlight_test != NULL && dev.backlight_test(hz, percent);
-    char line[96];
-    snprintf(line, sizeof(line), "backlight test: %u Hz at %u %%%s", hz, percent,
-             set ? "" : (dev.backlight_test != NULL ? " (frequency refused)" : " (no backlight here)"));
-    meshcore_logbook_add("options", line); /* with the time: compared with what was seen */
-    meshcore_notice("options", "%s", line);
-    return set;
 }
 
 void meshcore_device_set_time_hook(void (*hook)(bool, const char *, int, int))

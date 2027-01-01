@@ -343,30 +343,6 @@ esp_err_t tab5_board_backlight(unsigned int percent)
     return ledc_update_duty(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH);
 }
 
-esp_err_t tab5_board_backlight_frequency(unsigned int hz)
-{
-    if (hz < 100U || hz > 40000U)
-        return ESP_ERR_INVALID_ARG;
-    if (backlight_fades)
-        (void)ledc_fade_stop(LEDC_LOW_SPEED_MODE, BACKLIGHT_CH);
-    /* The whole timer again: the clock it picks fits the new frequency
-     * (10 bits at 20 kHz ask for more than 20 MHz). */
-    const ledc_timer_config_t timer = {
-        .speed_mode = LEDC_LOW_SPEED_MODE,
-        .duty_resolution = LEDC_TIMER_10_BIT,
-        .timer_num = LEDC_TIMER_0,
-        .freq_hz = hz,
-        .clk_cfg = LEDC_AUTO_CLK,
-    };
-    esp_err_t err = ledc_timer_config(&timer);
-    if (err != ESP_OK)
-        ESP_LOGW(TAG, "backlight: %u Hz refused (%s)", hz, esp_err_to_name(err));
-    else
-        ESP_LOGI(TAG, "backlight: PWM at %u Hz (%u Hz read back)", hz,
-                 (unsigned)ledc_get_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_0));
-    return err;
-}
-
 esp_err_t tab5_board_backlight_fade(unsigned int percent, unsigned int ms)
 {
     if (percent > 100)

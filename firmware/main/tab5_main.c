@@ -408,14 +408,6 @@ static unsigned int light_level(unsigned int wanted)
 
 static void backlight(unsigned int percent) { tab5_board_backlight(light_level(percent)); }
 
-/* 1.1.7: the backlight test sets the frequency and the level itself. */
-static bool backlight_test(unsigned int hz, unsigned int percent)
-{
-    bool set = tab5_board_backlight_frequency(hz) == ESP_OK;
-    tab5_board_backlight(percent);
-    return set;
-}
-
 /* AFTER_RADIO: Wi-Fi once the radio is ready, or after a while. */
 static meshcore_model_t *wifi_model;
 static uint32_t wifi_wait_from;
@@ -868,7 +860,6 @@ void app_main(void)
     meshcore_device_set_wipe_hook(wipe_prepare);
     meshcore_device_set_memory_hook(read_memory);
     meshcore_device_set_backlight_hook(backlight); /* before attach: no black veil */
-    meshcore_device_set_backlight_test_hook(backlight_test);
     /* Speaker (0.9.0): notification chimes; without it, silent banners. */
     bool speaker = tab5_audio_init() == ESP_OK;
     if (speaker)

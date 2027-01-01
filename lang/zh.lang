@@ -6,7 +6,7 @@
 @name 中文
 @decimal .
 @date {year}年{mm}月{dd}日 {weekday}
-@version 1.1.7
+@version 1.1.3
 @plural none
 
 msgid "\n%u. %s"
@@ -516,9 +516,6 @@ msgstr "已有下载在进行中。"
 msgid "A flood is relayed by the repeaters and takes more airtime."
 msgstr "泛洪由中继转发，占用更多通话时间。"
 
-msgid "A light screen at full brightness, then at %u %%, with the PWM at 200 Hz, 1 kHz, 5 kHz (the usual one) and 20 kHz, 6 s each: note which one really darkens the screen. A touch stops the test."
-msgstr "先以最高亮度显示浅色屏幕，然后以 %u %%，PWM 依次为 200 Hz、1 kHz、5 kHz（平时使用的）和 20 kHz，各 6 秒：记下哪一个真正让屏幕变暗。触摸屏幕可停止测试。"
-
 msgid "A name change is already running, try again in a moment."
 msgstr "已在更改名称，请稍后再试。"
 
@@ -776,9 +773,6 @@ msgstr "恢复为它通告的名称。"
 
 msgid "Backlight"
 msgstr "背光"
-
-msgid "Backlight test"
-msgstr "背光测试"
 
 msgid "Backup failed: storage missing, full or write-protected."
 msgstr "备份失败：存储缺失、已满或写保护。"
@@ -3102,9 +3096,6 @@ msgstr "目标已锁定"
 msgid "TEMPORARY CACHE"
 msgstr "临时缓存"
 
-msgid "TEST THE BACKLIGHT"
-msgstr "测试背光"
-
 msgid "THURSDAY"
 msgstr "星期四"
 
@@ -3149,12 +3140,6 @@ msgstr "测试应答"
 
 msgid "Test mode: VERIFY returns the test answer chosen above, marked “simulated test”. A key is never declared valid without an answer from the provider."
 msgstr "测试模式：“验证”返回上方选择的测试应答，并标记为“模拟测试”。没有服务商的应答，密钥绝不会被判为有效。"
-
-msgid "Test over: which frequency really darkened the screen at %u %%? The steps are in the logs, with the time."
-msgstr "测试结束：哪个频率真正让屏幕变暗（%u %%）？步骤及时间记录在日志中。"
-
-msgid "Test stopped: the usual backlight is back."
-msgstr "测试已停止：已恢复平时的背光。"
 
 msgid "Text size"
 msgstr "文字大小"

@@ -6,7 +6,7 @@
 @name Deutsch
 @decimal ,
 @date {weekday} {dd}.{mm}.{year}
-@version 1.1.7
+@version 1.1.3
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -515,9 +515,6 @@ msgstr "Ein Download läuft bereits."
 msgid "A flood is relayed by the repeaters and takes more airtime."
 msgstr "Ein Flood wird von den Repeatern weitergeleitet und braucht mehr Sendezeit."
 
-msgid "A light screen at full brightness, then at %u %%, with the PWM at 200 Hz, 1 kHz, 5 kHz (the usual one) and 20 kHz, 6 s each: note which one really darkens the screen. A touch stops the test."
-msgstr "Ein heller Bildschirm mit voller Helligkeit, dann mit %u %%, mit der PWM bei 200 Hz, 1 kHz, 5 kHz (die übliche) und 20 kHz, je 6 s: Merke dir, welche den Bildschirm wirklich dunkler macht. Eine Berührung beendet den Test."
-
 msgid "A name change is already running, try again in a moment."
 msgstr "Eine Namensänderung läuft bereits, versuche es gleich noch einmal."
 
@@ -775,9 +772,6 @@ msgstr "Zurück zu dem Namen, den er ankündigt."
 
 msgid "Backlight"
 msgstr "Hintergrundbeleuchtung"
-
-msgid "Backlight test"
-msgstr "Test der Hintergrundbeleuchtung"
 
 msgid "Backup failed: storage missing, full or write-protected."
 msgstr "Sicherung fehlgeschlagen: Speicher fehlt, ist voll oder schreibgeschützt."
@@ -3101,9 +3095,6 @@ msgstr "ZIEL ERFASST"
 msgid "TEMPORARY CACHE"
 msgstr "TEMPORÄRER CACHE"
 
-msgid "TEST THE BACKLIGHT"
-msgstr "HINTERGRUNDBELEUCHTUNG TESTEN"
-
 msgid "THURSDAY"
 msgstr "DONNERSTAG"
 
@@ -3148,12 +3139,6 @@ msgstr "Testantwort"
 
 msgid "Test mode: VERIFY returns the test answer chosen above, marked “simulated test”. A key is never declared valid without an answer from the provider."
 msgstr "Testmodus: PRÜFEN liefert die oben gewählte Testantwort, markiert als »simulierter Test«. Ein Key wird nie ohne Antwort des Anbieters für gültig erklärt."
-
-msgid "Test over: which frequency really darkened the screen at %u %%? The steps are in the logs, with the time."
-msgstr "Test beendet: Welche Frequenz hat den Bildschirm wirklich abgedunkelt (%u %%)? Die Schritte stehen mit Uhrzeit in den Protokollen."
-
-msgid "Test stopped: the usual backlight is back."
-msgstr "Test abgebrochen: Die übliche Hintergrundbeleuchtung ist zurück."
 
 msgid "Text size"
 msgstr "Textgröße"

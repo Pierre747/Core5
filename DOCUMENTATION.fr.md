@@ -898,7 +898,11 @@ de codage.
 - **Rétroéclairage** : de **1 %** à 100 % (depuis la 1.1.4 ; 10 % avant), par
   pas de 1 % sous 10 % et de 5 % au-dessus : les valeurs les plus basses
   économisent le plus, utile sans la batterie. Glisse le bouton, ou utilise
-  **−** et **+** pour des pas exacts (1.1.5). Sans microSD.
+  **−** et **+** pour des pas exacts (1.1.5). Sur certains écrans (ST7121),
+  la lumière ne baisse plus sous environ 25 % : c'est le circuit de l'écran,
+  qui garde un courant minimal, quelle que soit la fréquence (vérifié à
+  200 Hz, 1 kHz, 5 kHz et 20 kHz). Pour la nuit, utilise plutôt la **vision
+  nocturne**. Sans microSD.
 - **Vision nocturne** : NORMAL ou VISION NOCTURNE, un filtre rouge sur tout
   l'écran pour garder ta vision de nuit, par-dessus n'importe quel thème ; il
   s'applique tout de suite. Avec le thème **JOUR** (1.0.9), le filtre inverse
@@ -954,15 +958,6 @@ l'historique des messages et les réglages ne s'effacent jamais d'ici.
 La courbe de batterie, la mémoire de la Tab5 et de la microSD, l'appareil, les
 journaux, et **Signaler un problème** avec le QR code de la page de
 signalement.
-
-**Test du rétroéclairage** (1.1.7) : **TESTER LE RÉTROÉCLAIRAGE** affiche un
-écran gris clair à pleine luminosité, puis à 1 % avec la PWM du
-rétroéclairage à 200 Hz, 1 kHz, 5 kHz (la fréquence habituelle) et 20 kHz,
-6 s chacune ; la fréquence et le niveau s'affichent au milieu. Note celle qui
-assombrit vraiment l'écran : certains écrans (ST7121) ne suivent pas bien la
-fréquence habituelle à bas niveau. Un appui arrête le test ; le rétroéclairage
-habituel revient dans tous les cas. Les étapes vont dans les journaux, avec
-l'heure. Sans microSD.
 
 Depuis la 1.1.7, les journaux gardent aussi les **sous-alimentations de
 l'écran** (le flash bleu-cyan, avec l'heure) et le moment où le journal USB

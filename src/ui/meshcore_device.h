@@ -151,12 +151,6 @@ void meshcore_device_detach(void);
  * POSIX string) or set by hand (hour, minute); hour < 0: the zone only,
  * given at once when the hook is set and at every change (1.0.8). */
 void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent));
-/* 1.1.7: the backlight test of Options › Diagnostic sets the PWM frequency
- * and the level itself (the hook: false when the frequency could not be
- * set). hz 0: the test is over, the usual frequency and the level of the
- * settings come back. False without a hook (simulator). */
-void meshcore_device_set_backlight_test_hook(bool (*hook)(unsigned int hz, unsigned int percent));
-bool meshcore_device_backlight_test(unsigned int hz, unsigned int percent);
 void meshcore_device_set_time_hook(void (*hook)(bool automatic, const char *posix_zone, int hour, int minute));
 /* Speaker (0.9.0): plays a sound at a volume 0..100; NULL (simulator): mute. */
 void meshcore_device_set_sound_hook(bool (*hook)(meshcore_sound_t sound, unsigned int volume));

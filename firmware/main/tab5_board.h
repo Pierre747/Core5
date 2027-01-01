@@ -51,9 +51,6 @@ esp_err_t tab5_board_touch(esp_lcd_touch_handle_t *touch);
 int tab5_board_touch_int_level(void);
 /* Backlight 0..100 %. */
 esp_err_t tab5_board_backlight(unsigned int percent);
-/* 1.1.7: the PWM frequency of the backlight (5000 Hz at start-up), for the
- * backlight test of Options › Diagnostic. The level is set again after. */
-esp_err_t tab5_board_backlight_frequency(unsigned int hz);
 /* 0.9.42: towards percent in ms, by the LEDC hardware (returns at once;
  * the screen is not redrawn). A later tab5_board_backlight() stops it. */
 esp_err_t tab5_board_backlight_fade(unsigned int percent, unsigned int ms);

@@ -11,6 +11,22 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.8 — 2027-01-01 (beta)
+
+### Major
+- **Backlight test removed** from Options › Diagnostics: it gave its answer.
+  On Pierre's ST7121 the light stops dropping below about 25 %, at 200 Hz,
+  1 kHz, 5 kHz and 20 kHz alike: the screen's LED driver keeps a minimum
+  current. The PWM stays at 5 kHz (as M5Stack's BSP) and the slider at
+  1–100 % for the screens that follow it; the documentation says so, and
+  points to night vision for the night.
+
+### Minor
+- Kept from 1.1.7: display underruns (the blue-cyan flash) and the USB log
+  going unread in the logbook, with the time, until the cyan flash after
+  SEND OVER USB is understood.
+- Language packs back to the 1.1.3 texts (the test's texts gone).
+
 ## 1.1.7 — 2027-01-01 (beta, diagnostic)
 
 ### Major

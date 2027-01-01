@@ -11,6 +11,22 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.8 — 01/01/2027 (bêta)
+
+### Majeur
+- **Test du rétroéclairage retiré** d'Options › Diagnostic : il a donné sa
+  réponse. Sur le ST7121 de Pierre, la lumière ne baisse plus sous environ
+  25 %, à 200 Hz, 1 kHz, 5 kHz comme à 20 kHz : le circuit des LED de l'écran
+  garde un courant minimal. La PWM reste à 5 kHz (comme le BSP de M5Stack)
+  et le curseur de 1 à 100 % pour les écrans qui le suivent ; la
+  documentation le dit, et renvoie à la vision nocturne pour la nuit.
+
+### Mineur
+- Gardé de la 1.1.7 : les sous-alimentations de l'écran (le flash bleu-cyan)
+  et le journal USB non lu, dans le journal de bord avec l'heure, jusqu'à ce
+  qu'on comprenne le flash cyan après ENVOYER PAR USB.
+- Packs de langue revenus aux textes de la 1.1.3 (ceux du test retirés).
+
 ## 1.1.7 — 01/01/2027 (bêta, diagnostic)
 
 ### Majeur
