@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.1.0
+@version 1.1.3
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -3176,6 +3176,9 @@ msgstr "Le module Wi-Fi ESP32-C6 ne répond pas. Redémarre la Tab5 pour réessa
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "La Tab5 télécharge la nouvelle version, vérifie sa signature, puis redémarre dessus. Touche CONFIRMER."
 
+msgid "The Tab5 restarted because its power supply dropped. For this session: screen at %u %% and Wi-Fi after the radio. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
+msgstr "La Tab5 a redémarré parce que son alimentation a chuté. Pour cette session : écran à %u %% et Wi-Fi après la radio. Sans la batterie, le port USB d’un ordinateur peut ne pas suffire : utilise un chargeur secteur ou la batterie."
+
 msgid "The Tab5 restarted because its power supply dropped. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
 msgstr "La Tab5 a redémarré parce que son alimentation a faibli. Sans la batterie, le port USB d’un ordinateur peut ne pas suffire : utilise un chargeur secteur ou la batterie."
 
@@ -3247,6 +3250,9 @@ msgstr "La nouvelle taille du texte s’applique au prochain démarrage de CORE5
 
 msgid "The node refuses guest login: it asks for a password."
 msgstr "Le nœud refuse la connexion invité : il demande un mot de passe."
+
+msgid "The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, or the battery."
+msgstr "L’alimentation a chuté deux fois de suite. Pour cette session : écran à %u %% et Wi-Fi coupé. Sans la batterie, le port USB d’un ordinateur ne suffit pas : utilise un chargeur secteur d’au moins 2 A, ou la batterie."
 
 msgid "The radio advertises no position."
 msgstr "La radio n'annonce pas de position."
@@ -3536,8 +3542,14 @@ msgstr "Wi-Fi non démarré : mémoire insuffisante."
 msgid "Wi-Fi off"
 msgstr "Wi-Fi désactivé"
 
+msgid "Wi-Fi off for this session: the power supply dropped twice in a row. The Wi-Fi switch starts it."
+msgstr "Wi-Fi coupé pour cette session : l’alimentation a chuté deux fois de suite. L’interrupteur Wi-Fi le démarre."
+
 msgid "Wi-Fi passwords unreadable (another Tab5 or a damaged file)"
 msgstr "mots de passe Wi-Fi illisibles (autre Tab5 ou fichier abîmé)"
+
+msgid "Wi-Fi starts once the radio is ready (the power supply dropped)."
+msgstr "Le Wi-Fi démarre une fois la radio prête (l’alimentation a chuté)."
 
 msgid "Wi-Fi unavailable"
 msgstr "Wi-Fi indisponible"
@@ -3601,6 +3613,9 @@ msgstr "Zoom de"
 
 msgid "advert: %s • "
 msgstr "annonce : %s • "
+
+msgid "after the radio (power supply too weak)"
+msgstr "après la radio (alimentation trop faible)"
 
 msgid "all"
 msgstr "tous"
@@ -3844,6 +3859,9 @@ msgstr "maintenant"
 
 msgid "off"
 msgstr "coupé"
+
+msgid "off: power supply too weak"
+msgstr "coupé : alimentation trop faible"
 
 msgid "on"
 msgstr "activé"

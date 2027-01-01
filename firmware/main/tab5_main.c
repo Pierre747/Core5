@@ -39,6 +39,7 @@
 #include "ui/meshcore_notify.h"
 #include "app/meshcore_boot_guard.h"
 #include "tab5_boot_guard.h"
+#include "app/meshcore_weak_power.h"
 #include "tab5_rtc.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_memory_view.h"
@@ -395,7 +396,32 @@ static const char *wipe_prepare(void)
     return NULL;
 }
 
-static void backlight(unsigned int percent) { tab5_board_backlight(percent); }
+/* 1.1.3 (issues #8 and #9): the careful start after brown-outs. */
+static meshcore_weak_power_t weak = {100U, MESHCORE_WEAK_WIFI_NOW};
+static unsigned int light_pref_at_start;
+static unsigned int light_level(unsigned int wanted)
+{
+    bool moved = meshcore_device_prefs()->backlight != light_pref_at_start;
+    return meshcore_weak_power_light(&weak, wanted, moved);
+}
+
+static void backlight(unsigned int percent) { tab5_board_backlight(light_level(percent)); }
+
+/* AFTER_RADIO: Wi-Fi once the radio is ready, or after a while. */
+static meshcore_model_t *wifi_model;
+static uint32_t wifi_wait_from;
+static void wifi_later(lv_timer_t *timer)
+{
+    bool radio = wifi_model != NULL && meshcore_model_link(wifi_model) == MESHCORE_LINK_CONNECTED;
+    uint32_t waited = uptime_ms() - wifi_wait_from;
+    if (!meshcore_weak_power_wifi_may_start(&weak, radio, waited))
+        return;
+    lv_timer_delete(timer);
+    ESP_LOGI(TAG, "power: Wi-Fi started now (%s, %u s after start-up)", radio ? "the radio is ready" : "waited long enough",
+             (unsigned)(waited / 1000U));
+    if (wifi_model != NULL && tab5_wifi_start(wifi_model) != ESP_OK)
+        ESP_LOGW(TAG, "Wi-Fi: not started");
+}
 
 static bool play_sound(meshcore_sound_t sound, unsigned int volume) { return tab5_audio_play(sound, volume); }
 
@@ -570,17 +596,27 @@ static void tell_restored(lv_timer_t *timer)
 static void tell_brownout(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
-    if (guard_notify != NULL)
-        meshcore_notify_show_system_silent(guard_notify, _("Power too weak"),
-                                           _("The Tab5 restarted because its power supply dropped. Without the battery, a "
-                                             "computer's USB port may not be enough: use a wall charger or the battery."));
+    if (guard_notify == NULL)
+        return;
+    /* 1.1.3: what the careful start does, said. */
+    static char text[512];
+    snprintf(text, sizeof(text),
+             weak.wifi == MESHCORE_WEAK_WIFI_HELD
+                 ? _("The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. "
+                     "Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, "
+                     "or the battery.")
+                 : _("The Tab5 restarted because its power supply dropped. For this session: screen at %u %% and "
+                     "Wi-Fi after the radio. Without the battery, a computer's USB port may not be enough: use a wall "
+                     "charger or the battery."),
+             weak.light_max);
+    meshcore_notify_show_system_silent(guard_notify, _("Power too weak"), text);
 }
 /* 0.9.42: the first light fades in from black once (the start-up screen);
  * without the light animations, or later, it just comes on. */
 static bool lit;
 static void light_up(void)
 {
-    unsigned int level = meshcore_device_prefs()->backlight;
+    unsigned int level = light_level(meshcore_device_prefs()->backlight);
     if (!lit && meshcore_motion_light())
         tab5_board_backlight_fade(level, LIGHT_UP_MS);
     else if (!lit)
@@ -595,7 +631,7 @@ static void boot_reveal(lv_timer_t *timer)
     lv_timer_delete(timer);
     boot_done_now();
     lv_refr_now(NULL);
-    tab5_board_backlight_fade(meshcore_device_prefs()->backlight, REVEAL_IN_MS);
+    tab5_board_backlight_fade(light_level(meshcore_device_prefs()->backlight), REVEAL_IN_MS);
 }
 
 static void boot_done(lv_timer_t *timer)
@@ -765,7 +801,8 @@ void app_main(void)
     }
     /* The ESP32-C6 (Wi-Fi) powered from the start, as M5Stack's firmware
      * does: it has booted long before ESP-Hosted looks for it. */
-    if (tab5_board_wifi_power(true) != ESP_OK)
+    /* 1.1.3: not after a brown-out (the careful start powers it later, if at all). */
+    if (esp_reset_reason() != ESP_RST_BROWNOUT && tab5_board_wifi_power(true) != ESP_OK)
         ESP_LOGW(TAG, "ESP32-C6 (Wi-Fi): could not be powered");
     bool card = tab5_board_sdcard(SD_MOUNT) == ESP_OK;
     /* No card (0.9.11): the settings go to the flash's own store. */
@@ -792,6 +829,13 @@ void app_main(void)
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);
     meshcore_device_set_storage_internal(store_internal);
+    /* 1.1.3: the settings are read: the careful start's plan. */
+    weak = meshcore_weak_power_plan(tab5_boot_guard_brownouts());
+    light_pref_at_start = meshcore_device_prefs()->backlight;
+    if (weak.light_max < 100U)
+        ESP_LOGW(TAG, "power: careful start after %u brown-out(s) in a row: backlight at most %u %%, Wi-Fi %s",
+                 (unsigned)tab5_boot_guard_brownouts(), weak.light_max,
+                 weak.wifi == MESHCORE_WEAK_WIFI_HELD ? "off for this run" : "once the radio is ready");
     /* 0.9.49: what is learned of the repeaters (nodes.txt) stays in the
      * Tab5's own memory, card or not (mounted here also with a card). */
     meshcore_device_set_internal_storage(store_internal || tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK ? FLASH_MOUNT
@@ -877,11 +921,25 @@ void app_main(void)
      * about 2 s of waiting in its own task, building the screens about 4 s;
      * the Wi-Fi manager itself starts with the first LVGL loop. */
     meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
-    bool wifi = tab5_wifi_start(&model) == ESP_OK;
-    if (!wifi)
-        ESP_LOGW(TAG, "Wi-Fi: not started");
-    boot_step(step_wifi, wifi ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
-              wifi ? _("ESP32-C6 waking up, it goes on by itself") : _("not started"));
+    bool wifi;
+    if (weak.wifi == MESHCORE_WEAK_WIFI_NOW) {
+        wifi = tab5_wifi_start(&model) == ESP_OK;
+        if (!wifi)
+            ESP_LOGW(TAG, "Wi-Fi: not started");
+        boot_step(step_wifi, wifi ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
+                  wifi ? _("ESP32-C6 waking up, it goes on by itself") : _("not started"));
+    } else if (weak.wifi == MESHCORE_WEAK_WIFI_HELD) {
+        wifi = tab5_wifi_hold(&model, _("Wi-Fi off for this session: the power supply dropped twice in a row. "
+                                        "The Wi-Fi switch starts it.")) == ESP_OK;
+        boot_step(step_wifi, MESHCORE_BOOT_WARNING, _("off: power supply too weak"));
+    } else {
+        wifi = tab5_wifi_hold(&model, _("Wi-Fi starts once the radio is ready (the power supply dropped).")) == ESP_OK;
+        wifi_model = &model;
+        wifi_wait_from = uptime_ms();
+        if (lv_timer_create(wifi_later, 500, NULL) == NULL)
+            (void)tab5_wifi_start(&model); /* no timer: now rather than never */
+        boot_step(step_wifi, MESHCORE_BOOT_DONE, _("after the radio (power supply too weak)"));
+    }
     boot_step(step_screens, MESHCORE_BOOT_RUNNING, NULL);
 
     lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());

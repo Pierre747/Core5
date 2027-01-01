@@ -16,6 +16,10 @@
 #include "esp_err.h"
 
 esp_err_t tab5_wifi_start(meshcore_model_t *model);
+/* 1.1.3 (careful start after a brown-out): Wi-Fi not started yet, the C6
+ * left off; Options shows reason, and its Wi-Fi switch starts it. A later
+ * tab5_wifi_start() starts it too (once: a second start does nothing). */
+esp_err_t tab5_wifi_hold(meshcore_model_t *model, const char *reason);
 /* Where the sealed passwords live (core5/wifi.bin under root): the microSD,
  * or the internal store without a card (0.9.11); NULL: RAM only. Before
  * tab5_wifi_start. */

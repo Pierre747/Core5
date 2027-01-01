@@ -44,6 +44,7 @@
 #include "ui/meshcore_device.h"
 #include "tab5_audio.h"
 #include "app/meshcore_frame_watch.h"
+#include "app/meshcore_logbook.h"
 #include "soc/mipi_dsi_host_struct.h"
 #include <string.h>
 #include <time.h>
@@ -186,6 +187,15 @@ void tab5_display_watch(void)
         since_minute(near, sizeof(near), g.at_us);
         ESP_LOGW(TAG, "panel: no frame for %u ms (about %s, %u ms ago)%s", (unsigned)(g.gap_us / 1000U), when,
                  (unsigned)((esp_timer_get_time() - g.at_us) / 1000), near);
+        /* 1.1.3: in the logbook too (WRITE THE LOGS), the first 50 of a
+         * run: the flash may come only when no computer reads the serial
+         * log (Pierre, 1 January: after SEND OVER USB). */
+        static unsigned int gaps_kept;
+        if (gaps_kept++ < 50U) {
+            char line[128];
+            snprintf(line, sizeof(line), "no frame for %u ms, about %s%s", (unsigned)(g.gap_us / 1000U), when, near);
+            meshcore_logbook_add("display", line);
+        }
     }
     static int64_t checked, told;
     static uint32_t dropped_told, link_errors;
@@ -201,6 +211,11 @@ void tab5_display_watch(void)
             if (link_errors++ < 200) /* a broken link would fill the log: 200 seconds of it at most */
                 ESP_LOGW(TAG, "panel link (MIPI-DSI) errors in the last second, about %s: %s (st0 0x%08lx, st1 0x%08lx)%s",
                          when, what, (unsigned long)st0, (unsigned long)st1, near);
+            if (link_errors <= 20U) { /* 1.1.3: the logbook too */
+                char line[320];
+                snprintf(line, sizeof(line), "link errors about %s: %s%s", when, what, near);
+                meshcore_logbook_add("display", line);
+            }
         }
         if (frame_watch.dropped != dropped_told) {
             ESP_LOGW(TAG, "panel: %u more gap(s) not logged (too many at once)",

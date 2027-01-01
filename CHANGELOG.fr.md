@@ -11,6 +11,31 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.3 — 01/01/2027 (bêta)
+
+Un démarrage économe après une chute de tension (issues #8 et #9).
+
+### Majeur
+- **Après une chute de tension, CORE5 démarre en douceur** : pour cette
+  session, l'écran est au plus à 30 % (bouger la luminosité lève la limite)
+  et le Wi-Fi démarre une fois la radio prête, pas en même temps. Après deux
+  chutes de suite, le Wi-Fi reste coupé pour la session : l'interrupteur Wi-Fi
+  des Options le démarre. Le bandeau « Alimentation trop faible » dit lequel.
+  Un démarrage normal ne change rien.
+- **Les chutes de tension ne comptent plus comme des démarrages ratés** :
+  avant, deux chutes de suite remettaient les réglages du dernier bon
+  démarrage (le thème qu'on venait de choisir était perdu) et quatre
+  revenaient au programme précédent.
+
+### Mineur
+- Après une chute de tension, l'ESP32-C6 (Wi-Fi) n'est plus alimenté dès le
+  tout début.
+- Le journal de bord (ÉCRIRE LES JOURNAUX) garde aussi les images manquées de
+  l'écran et les erreurs de liaison, avec l'heure : l'éclair cyan ne vient
+  peut-être que quand aucun ordinateur ne lit le journal série.
+- Packs de langue 1.1.3 (français, espagnol, allemand, chinois) : les
+  nouveaux bandeaux.
+
 ## 1.1.2 — 01/01/2027 (bêta)
 
 Une version de diagnostic : rien ne change à l'usage.

@@ -33,4 +33,13 @@ typedef enum {
  * previous: the other slot holds a program that can start;
  * rolled_back: this guard already went back to it since the last good start. */
 meshcore_boot_guard_action_t meshcore_boot_guard_decide(uint32_t failed, bool previous, bool rolled_back);
+/* 1.1.3 (issue #9): a run ended by a brown-out did not fail by itself: the
+ * supply dropped. When this start follows a brown-out, that last run is
+ * taken off the count, so a Tab5 on a weak supply neither loses its
+ * settings (ArtGateOne's theme, put back after two brown-outs) nor goes
+ * back to the previous program. */
+uint32_t meshcore_boot_guard_own_failures(uint32_t failed, bool after_brownout);
+/* Brown-outs in a row, this start included: one more after a brown-out,
+ * back to 0 after any other start (the good start clears it too). */
+uint32_t meshcore_boot_guard_brownouts(uint32_t before, bool after_brownout);
 #endif

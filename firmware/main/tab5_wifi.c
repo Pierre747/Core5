@@ -357,10 +357,14 @@ static void wait_ready(lv_timer_t *t)
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
 }
 
+static bool launched; /* 1.1.3: a bring-up was started (start or retry) */
+
 esp_err_t tab5_wifi_start(meshcore_model_t *m)
 {
     if (m == NULL)
         return ESP_ERR_INVALID_ARG;
+    if (launched)
+        return ESP_OK; /* already on its way (the Options switch during a careful start) */
     model = m;
     esp_err_t err = nvs_ready();
     if (err != ESP_OK) {
@@ -370,9 +374,27 @@ esp_err_t tab5_wifi_start(meshcore_model_t *m)
     return launch(_("Starting the Wi-Fi (ESP32-C6)…"), false);
 }
 
+esp_err_t tab5_wifi_hold(meshcore_model_t *m, const char *reason)
+{
+    if (m == NULL || reason == NULL)
+        return ESP_ERR_INVALID_ARG;
+    model = m;
+    esp_err_t err = nvs_ready();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "NVS: %s", esp_err_to_name(err));
+        return err;
+    }
+    state = -1; /* not running: the Options switch may start it (retry) */
+    (void)tab5_board_wifi_power(false);
+    meshcore_connectivity_set_absent(reason, retry, NULL);
+    ESP_LOGI(TAG, "Wi-Fi held for now (careful start after a brown-out), the ESP32-C6 off");
+    return ESP_OK;
+}
+
 /* Starts one bring-up attempt (LVGL thread): task, then wait_ready. */
 static esp_err_t launch(const char *reason, bool cycle)
 {
+    launched = true;
     state = 0;
     started_ms = lv_tick_get();
     told_slow = false;

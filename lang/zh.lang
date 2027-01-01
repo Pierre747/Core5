@@ -6,7 +6,7 @@
 @name 中文
 @decimal .
 @date {year}年{mm}月{dd}日 {weekday}
-@version 1.1.0
+@version 1.1.3
 @plural none
 
 msgid "\n%u. %s"
@@ -3177,6 +3177,9 @@ msgstr "ESP32-C6 Wi-Fi 模块无应答。重启 Tab5 以重试。"
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "Tab5 会下载新版本、检查其签名，然后以新版本重启。点“确认”。"
 
+msgid "The Tab5 restarted because its power supply dropped. For this session: screen at %u %% and Wi-Fi after the radio. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
+msgstr "Tab5 因电源电压不足而重启。本次会话：屏幕亮度 %u %%，Wi-Fi 在电台之后启动。没有电池时，电脑的 USB 接口可能供电不够：请使用充电器或装上电池。"
+
 msgid "The Tab5 restarted because its power supply dropped. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
 msgstr "Tab5 因供电电压下降而重启。没有电池时，电脑的 USB 口可能不够：请使用墙插充电器或电池。"
 
@@ -3248,6 +3251,9 @@ msgstr "新的文字大小将在 CORE5 下次启动时生效。"
 
 msgid "The node refuses guest login: it asks for a password."
 msgstr "该节点拒绝访客登录：需要密码。"
+
+msgid "The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, or the battery."
+msgstr "电源连续两次电压不足。本次会话：屏幕亮度 %u %%，Wi-Fi 关闭。没有电池时，电脑的 USB 接口供电不够：请使用至少 2 A 的充电器，或装上电池。"
 
 msgid "The radio advertises no position."
 msgstr "电台没有通告位置。"
@@ -3537,8 +3543,14 @@ msgstr "Wi-Fi 未启动：内存不足。"
 msgid "Wi-Fi off"
 msgstr "Wi-Fi 已关闭"
 
+msgid "Wi-Fi off for this session: the power supply dropped twice in a row. The Wi-Fi switch starts it."
+msgstr "本次会话 Wi-Fi 已关闭：电源连续两次电压不足。打开 Wi-Fi 开关即可启动。"
+
 msgid "Wi-Fi passwords unreadable (another Tab5 or a damaged file)"
 msgstr "Wi-Fi 密码无法读取（另一台 Tab5 或文件损坏）"
+
+msgid "Wi-Fi starts once the radio is ready (the power supply dropped)."
+msgstr "电台就绪后启动 Wi-Fi（电源电压曾不足）。"
 
 msgid "Wi-Fi unavailable"
 msgstr "Wi-Fi 不可用"
@@ -3602,6 +3614,9 @@ msgstr "缩放起始"
 
 msgid "advert: %s • "
 msgstr "通告：%s • "
+
+msgid "after the radio (power supply too weak)"
+msgstr "在电台之后（电源太弱）"
 
 msgid "all"
 msgstr "全部"
@@ -3845,6 +3860,9 @@ msgstr "现在"
 
 msgid "off"
 msgstr "关"
+
+msgid "off: power supply too weak"
+msgstr "已关闭：电源太弱"
 
 msgid "on"
 msgstr "开"

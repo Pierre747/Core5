@@ -1192,7 +1192,12 @@ when Wi-Fi, the USB radio and the screen all draw at once. Use a 5 V 3 A
 supply on USB-C, or put the battery in. Since 1.1.1, quick charge stays off
 until a real battery has been seen for a minute (`quick charge allowed` in the
 log), and the banner after a brown-out no longer beeps: both ask less of a weak
-supply. This works without a microSD card.
+supply. Since 1.1.3, the session after a brown-out starts gently: screen at
+most at 30 % (moving the brightness lifts it) and Wi-Fi once the radio is
+ready; after two brown-outs in a row, Wi-Fi stays off until you switch it on
+in Options (a Bluetooth companion, which goes through the Wi-Fi chip, waits
+with it). Brown-outs no longer put your settings back or the previous
+program. This works without a microSD card.
 
 **The whole screen flashes cyan for a moment.** Since 1.1.2, the serial log
 notes what the screen and its link went through at that moment: `panel: no

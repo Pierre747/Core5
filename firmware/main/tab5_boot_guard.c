@@ -26,6 +26,7 @@ static char prefs_path[96], good_path[96], bad_path[96];
 static char *boot_prefs;      /* prefs.txt as read at this start: the settings in effect */
 static size_t boot_prefs_size;
 static bool restored;
+static uint32_t brownouts; /* 1.1.3: brown-outs in a row, this start included */
 static atomic_bool good;
 static atomic_uint_least32_t beat_ms;
 
@@ -64,6 +65,7 @@ static void save_count(uint32_t failed, uint8_t rolled)
         return;
     (void)nvs_set_u32(h, "failed", failed);
     (void)nvs_set_u8(h, "rolled", rolled);
+    (void)nvs_set_u32(h, "brownouts", brownouts);
     (void)nvs_commit(h);
     nvs_close(h);
 }
@@ -139,15 +141,22 @@ void tab5_boot_guard_begin(const char *root)
         snprintf(good_path, sizeof(good_path), "%s/core5/config/prefs.good.txt", root);
         snprintf(bad_path, sizeof(bad_path), "%s/core5/config/prefs.bad.txt", root);
     }
-    uint32_t failed = 0;
+    uint32_t failed = 0, brownouts_before = 0;
     uint8_t rolled = 0;
     esp_err_t err = nvs_flash_init(); /* ESP_OK when already done */
     nvs_handle_t h;
     if (err == ESP_OK && nvs_open(NVS_SPACE, NVS_READONLY, &h) == ESP_OK) {
         (void)nvs_get_u32(h, "failed", &failed);
         (void)nvs_get_u8(h, "rolled", &rolled);
+        (void)nvs_get_u32(h, "brownouts", &brownouts_before);
         nvs_close(h);
     }
+    /* 1.1.3 (issue #9): the run a brown-out ended did not fail by itself. */
+    bool after_brownout = esp_reset_reason() == ESP_RST_BROWNOUT;
+    failed = meshcore_boot_guard_own_failures(failed, after_brownout);
+    brownouts = meshcore_boot_guard_brownouts(brownouts_before, after_brownout);
+    if (brownouts > 0)
+        ESP_LOGW(TAG, "%u brown-out(s) in a row: not counted as starts that failed", (unsigned)brownouts);
     const esp_partition_t *previous = previous_program();
     meshcore_boot_guard_action_t action = meshcore_boot_guard_decide(failed, previous != NULL, rolled != 0);
     if (failed > 0)
@@ -181,6 +190,7 @@ void tab5_boot_guard_good(void)
 {
     if (atomic_exchange(&good, true))
         return;
+    brownouts = 0; /* 1.1.3: the supply held this time */
     save_count(0, 0);
     if (boot_prefs != NULL && boot_prefs_size > 0 && good_path[0] != '\0' &&
         !write_file(good_path, boot_prefs, boot_prefs_size))
@@ -191,3 +201,5 @@ void tab5_boot_guard_good(void)
 }
 
 bool tab5_boot_guard_restored(void) { return restored; }
+
+uint32_t tab5_boot_guard_brownouts(void) { return brownouts; }

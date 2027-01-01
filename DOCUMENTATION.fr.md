@@ -1245,7 +1245,13 @@ l'écran tirent en même temps. Utilise une alimentation 5 V 3 A sur l'USB-C, ou
 mets la batterie. Depuis la 1.1.1, la charge rapide reste coupée tant qu'une
 vraie batterie n'a pas été vue pendant une minute (`quick charge allowed` dans
 le journal), et le bandeau après une chute de tension ne sonne plus : les deux
-demandent moins à une alimentation faible. Ça marche sans carte microSD.
+demandent moins à une alimentation faible. Depuis la 1.1.3, la session qui
+suit une chute de tension démarre en douceur : écran au plus à 30 % (bouger
+la luminosité lève la limite) et Wi-Fi une fois la radio prête ; après deux
+chutes de suite, le Wi-Fi reste coupé jusqu'à ce que tu l'allumes dans les
+Options (un compagnon Bluetooth, qui passe par la puce Wi-Fi, attend avec
+lui). Les chutes de tension ne remettent plus tes réglages ni le programme
+précédent. Ça marche sans carte microSD.
 
 **Tout l'écran devient cyan un instant.** Depuis la 1.1.2, le journal série
 note ce que l'écran et sa liaison ont vécu à ce moment-là : `panel: no frame

@@ -11,6 +11,28 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.3 — 2027-01-01 (beta)
+
+A careful start after a brown-out (issues #8 and #9).
+
+### Major
+- **After a brown-out, CORE5 starts gently**: for that session the screen is
+  at most at 30 % (moving the brightness lifts the limit) and Wi-Fi starts
+  once the radio is ready, not at the same moment. After two brown-outs in a
+  row, Wi-Fi stays off for the session: the Wi-Fi switch in Options starts
+  it. The "Power too weak" banner says which. A normal start changes nothing.
+- **Brown-outs no longer count as failed starts**: before, two brown-outs in
+  a row put back the settings of the last good start (the theme just chosen
+  was lost) and four went back to the previous program.
+
+### Minor
+- After a brown-out, the ESP32-C6 (Wi-Fi) is no longer powered at the very
+  start.
+- The logbook (WRITE THE LOGS) keeps the panel's missing frames and link
+  errors too, with the time: the cyan flash may come only when no computer
+  reads the serial log.
+- Language packs 1.1.3 (French, Spanish, German, Chinese): the new banners.
+
 ## 1.1.2 — 2027-01-01 (beta)
 
 A diagnostic version: nothing changes in use.

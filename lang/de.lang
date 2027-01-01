@@ -6,7 +6,7 @@
 @name Deutsch
 @decimal ,
 @date {weekday} {dd}.{mm}.{year}
-@version 1.1.0
+@version 1.1.3
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -3176,6 +3176,9 @@ msgstr "Das WLAN-Modul ESP32-C6 antwortet nicht. Starte die Tab5 neu, um es erne
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "Die Tab5 lädt die neue Version, prüft ihre Signatur und startet dann damit neu. Tippe auf BESTÄTIGEN."
 
+msgid "The Tab5 restarted because its power supply dropped. For this session: screen at %u %% and Wi-Fi after the radio. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
+msgstr "Die Tab5 hat neu gestartet, weil ihre Stromversorgung eingebrochen ist. Für diese Sitzung: Bildschirm auf %u %% und WLAN nach dem Funkmodul. Ohne Akku reicht der USB-Anschluss eines Computers vielleicht nicht: nimm ein Netzteil oder den Akku."
+
 msgid "The Tab5 restarted because its power supply dropped. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
 msgstr "Die Tab5 hat neu gestartet, weil ihre Stromversorgung eingebrochen ist. Ohne Akku reicht der USB-Anschluss eines Computers oft nicht: nimm ein Netzteil oder den Akku."
 
@@ -3247,6 +3250,9 @@ msgstr "Die neue Textgröße gilt beim nächsten Start von CORE5."
 
 msgid "The node refuses guest login: it asks for a password."
 msgstr "Der Node lehnt Gast-Login ab: er verlangt ein Passwort."
+
+msgid "The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, or the battery."
+msgstr "Die Stromversorgung ist zweimal hintereinander eingebrochen. Für diese Sitzung: Bildschirm auf %u %% und WLAN aus. Ohne Akku reicht der USB-Anschluss eines Computers nicht: nimm ein Netzteil mit mindestens 2 A oder den Akku."
 
 msgid "The radio advertises no position."
 msgstr "Das Funkmodul kündigt keine Position an."
@@ -3536,8 +3542,14 @@ msgstr "WLAN nicht gestartet: nicht genug Speicher."
 msgid "Wi-Fi off"
 msgstr "WLAN aus"
 
+msgid "Wi-Fi off for this session: the power supply dropped twice in a row. The Wi-Fi switch starts it."
+msgstr "WLAN für diese Sitzung aus: Die Stromversorgung ist zweimal hintereinander eingebrochen. Der WLAN-Schalter startet es."
+
 msgid "Wi-Fi passwords unreadable (another Tab5 or a damaged file)"
 msgstr "WLAN-Passwörter unlesbar (andere Tab5 oder beschädigte Datei)"
+
+msgid "Wi-Fi starts once the radio is ready (the power supply dropped)."
+msgstr "WLAN startet, sobald das Funkmodul bereit ist (die Stromversorgung ist eingebrochen)."
 
 msgid "Wi-Fi unavailable"
 msgstr "WLAN nicht verfügbar"
@@ -3601,6 +3613,9 @@ msgstr "Zoom ab"
 
 msgid "advert: %s • "
 msgstr "Advert: %s • "
+
+msgid "after the radio (power supply too weak)"
+msgstr "nach dem Funkmodul (Stromversorgung zu schwach)"
 
 msgid "all"
 msgstr "alle"
@@ -3844,6 +3859,9 @@ msgstr "jetzt"
 
 msgid "off"
 msgstr "aus"
+
+msgid "off: power supply too weak"
+msgstr "aus: Stromversorgung zu schwach"
 
 msgid "on"
 msgstr "an"
