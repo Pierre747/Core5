@@ -1194,6 +1194,12 @@ until a real battery has been seen for a minute (`quick charge allowed` in the
 log), and the banner after a brown-out no longer beeps: both ask less of a weak
 supply. This works without a microSD card.
 
+**The whole screen flashes cyan for a moment.** Since 1.1.2, the serial log
+notes what the screen and its link went through at that moment: `panel: no
+frame for …`, `panel link (MIPI-DSI) errors …`, with the time of day. Record
+a log with `core5_log.py --no-reset` until it happens, note the time, and
+attach it to a report. This works without a microSD card.
+
 **Something else.** [Report it](#report-a-problem): it takes two minutes, and
 the report says what went wrong.
 

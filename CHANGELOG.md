@@ -11,6 +11,24 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.2 — 2027-01-01 (beta)
+
+A diagnostic version: nothing changes in use.
+
+### Minor
+- Serial log, to catch a rare half-second cyan flash of the whole screen
+  (Pierre's Tab5, ST7121, at the CLOCK screensaver's change of minute), which
+  left no trace in the log until now:
+  - `panel: no frame for N ms (about HH:MM:SS…)` when the panel goes more
+    than 50 ms without a frame (about 17 ms normally);
+  - `panel link (MIPI-DSI) errors …` when the link to the screen reports an
+    error (checked every second);
+  - `screensaver minute (about HH:MM:SS): drawn in N ms…` for each new minute
+    of the screensaver;
+  - `panel: N frames/s sent, longest interval N ms, link errors N` once a
+    minute.
+- Documentation: a troubleshooting entry for a cyan flash.
+
 ## 1.1.1 — 2027-01-01 (beta)
 
 Power fixes for a Tab5 without its battery (issue #9).

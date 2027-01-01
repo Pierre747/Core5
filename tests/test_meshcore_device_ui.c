@@ -798,6 +798,12 @@ static void test_display(bool compact)
         CHECK(strcmp(ss.board[0][0], "MESSAGES") == 0 && strcmp(ss.board[4][0], "BATTERIE") == 0);
         click(d.saver_style[0]);
         CHECK(p->saver_style == MESHCORE_SAVER_CLOCK);
+        /* 1.1.2: a new minute is counted once, the same minute again not. */
+        CHECK(meshcore_device_saver_minutes() >= 1); /* the first time drawn */
+        CHECK(meshcore_screensaver_refresh(dev.saver, NULL, true, 1798800000)); /* 14:40 UTC */
+        CHECK(!meshcore_screensaver_refresh(dev.saver, NULL, true, 1798800030));
+        CHECK(meshcore_screensaver_refresh(dev.saver, NULL, true, 1798800060));
+        CHECK(!meshcore_screensaver_refresh(NULL, NULL, true, 1798800060));
     }
     CHECK(!lv_obj_is_clickable(dev.saver)); /* the touch goes to the sleep screen */
     lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL); /* the touch only wakes */

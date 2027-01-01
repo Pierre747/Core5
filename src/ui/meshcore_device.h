@@ -244,6 +244,9 @@ bool meshcore_device_snapshot(meshcore_device_snapshot_t *out);
 /* False while the sleep screen or the lock hides the app: it is then left
  * out of the drawing (0.9.47). */
 bool meshcore_device_app_drawn(void);
+/* 1.1.2 (diagnostic): how many times the screensaver drew a new time; the
+ * display glue logs the refresh that follows a change. */
+uint32_t meshcore_device_saver_minutes(void);
 /* What the screensaver summarizes (the navigation, which has the model);
  * false: unknown. Cleared only by the same context. */
 void meshcore_device_set_saver_source(bool (*source)(meshcore_screensaver_info_t *out, void *context), void *context);

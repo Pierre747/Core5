@@ -983,6 +983,7 @@ void app_main(void)
     for (;;) {
         uint32_t t0 = uptime_ms();
         tab5_boot_guard_beat();
+        tab5_display_watch(); /* 1.1.2: late panel frames, MIPI-DSI errors (cyan-flash diagnostic) */
         /* microSD pulled out or put back (0.9.12): checked once a second with
          * a card in, every 5 s while the slot is empty. */
         if (t0 - card_check_at >= (card_gone ? 5000U : 1000U)) {

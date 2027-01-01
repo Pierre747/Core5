@@ -1247,6 +1247,12 @@ vraie batterie n'a pas été vue pendant une minute (`quick charge allowed` dans
 le journal), et le bandeau après une chute de tension ne sonne plus : les deux
 demandent moins à une alimentation faible. Ça marche sans carte microSD.
 
+**Tout l'écran devient cyan un instant.** Depuis la 1.1.2, le journal série
+note ce que l'écran et sa liaison ont vécu à ce moment-là : `panel: no frame
+for …`, `panel link (MIPI-DSI) errors …`, avec l'heure. Enregistre un journal
+avec `core5_log.py --no-reset` jusqu'à ce que ça arrive, note l'heure et
+joins-le à un signalement. Ça marche sans carte microSD.
+
 **Autre chose.** [Signale-le](#signaler-un-problème) : ça prend deux minutes,
 et le rapport dit ce qui s'est mal passé.
 

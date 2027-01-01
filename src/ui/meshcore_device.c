@@ -831,6 +831,9 @@ static void refresh_lock_time(void)
         lv_label_set_text(dev.lock_date, date);
 }
 
+/* 1.1.2 (cyan-flash diagnostic): minutes the screensaver drew. */
+static uint32_t saver_minutes;
+
 static void refresh_saver(void)
 {
     if (dev.saver == NULL || lv_obj_is_hidden(dev.saver))
@@ -838,8 +841,11 @@ static void refresh_saver(void)
     meshcore_screensaver_info_t info;
     memset(&info, 0, sizeof(info));
     bool known = dev.saver_source != NULL && dev.saver_source(&info, dev.saver_context);
-    meshcore_screensaver_refresh(dev.saver, known ? &info : NULL, dev.prefs.clock_24h, time(NULL));
+    if (meshcore_screensaver_refresh(dev.saver, known ? &info : NULL, dev.prefs.clock_24h, time(NULL)))
+        ++saver_minutes;
 }
+
+uint32_t meshcore_device_saver_minutes(void) { return saver_minutes; }
 
 /* Asleep, the screen off: the screensaver hidden, backlight 0. */
 static void set_dark(bool dark)

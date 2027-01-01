@@ -11,6 +11,24 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.2 — 01/01/2027 (bêta)
+
+Une version de diagnostic : rien ne change à l'usage.
+
+### Mineur
+- Journal série, pour attraper un rare éclair cyan d'une demi-seconde sur
+  tout l'écran (Tab5 de Pierre, ST7121, au changement de minute de l'écran de
+  veille HORLOGE), qui ne laissait jusqu'ici aucune trace dans le journal :
+  - `panel: no frame for N ms (about HH:MM:SS…)` quand l'écran reste plus de
+    50 ms sans image (environ 17 ms d'habitude) ;
+  - `panel link (MIPI-DSI) errors …` quand la liaison vers l'écran signale
+    une erreur (vérifiée chaque seconde) ;
+  - `screensaver minute (about HH:MM:SS): drawn in N ms…` à chaque nouvelle
+    minute de l'écran de veille ;
+  - `panel: N frames/s sent, longest interval N ms, link errors N` une fois
+    par minute.
+- Documentation : une entrée de dépannage pour un éclair cyan.
+
 ## 1.1.1 — 01/01/2027 (bêta)
 
 Correctifs d'alimentation pour une Tab5 sans sa batterie (issue #9).

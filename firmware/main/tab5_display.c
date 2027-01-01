@@ -43,7 +43,10 @@
 #include "ui/meshcore_input.h"
 #include "ui/meshcore_device.h"
 #include "tab5_audio.h"
+#include "app/meshcore_frame_watch.h"
+#include "soc/mipi_dsi_host_struct.h"
 #include <string.h>
+#include <time.h>
 
 static const char *TAG = "tab5-lvgl";
 
@@ -102,6 +105,17 @@ typedef struct {
 static glue_t glue;
 static tab5_display_stats_t stats;
 
+/* 1.1.2 (diagnostic, the cyan flash on Pierre's ST7121 at the CLOCK
+ * screensaver's minute): each frame the DMA sends to the panel is timed
+ * (57.8 per second on the ST7121, 17.3 ms); a gap of more than
+ * FRAME_GAP_US is logged with the time of day. The DSI host's error bits
+ * are read (and so cleared) once a second; any error is logged. The first
+ * refresh after a new minute of the screensaver is logged too. */
+#define FRAME_GAP_US 50000U
+#define PANEL_LINE_MS 60000U /* "panel: … frames/s" at most once a minute */
+static meshcore_frame_watch_t frame_watch;
+static int64_t saver_minute_at; /* esp_timer of the last screensaver minute drawn */
+
 /* 0.9.11 log: the PPA hung 120 ms after the QR reader's camera started
  * (MIPI-CSI frames into PSRAM, the frame buffer in PSRAM too) and never
  * came back that session. While the camera streams, the CPU turns the
@@ -131,6 +145,83 @@ static bool transfer_done(void)
     BaseType_t woken = pdFALSE;
     xSemaphoreGiveFromISR(glue.done, &woken);
     return woken == pdTRUE;
+}
+
+/* A whole frame sent to the panel (DMA interrupt). */
+static bool IRAM_ATTR frame_sent(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *user)
+{
+    (void)panel;
+    (void)data;
+    (void)user;
+    meshcore_frame_watch_frame(&frame_watch, esp_timer_get_time());
+    return false;
+}
+
+static void clock_text(char *out, size_t size)
+{
+    time_t now = time(NULL);
+    struct tm local;
+    if (now > 1700000000 && localtime_r(&now, &local) != NULL)
+        snprintf(out, size, "%02d:%02d:%02d", local.tm_hour, local.tm_min, local.tm_sec);
+    else
+        snprintf(out, size, "%s", "--:--:--");
+}
+
+/* How long ago the screensaver last drew a new minute, for the log. */
+static void since_minute(char *out, size_t size, int64_t at)
+{
+    if (saver_minute_at == 0 || at < saver_minute_at || at - saver_minute_at > 5000000)
+        snprintf(out, size, "%s", "");
+    else
+        snprintf(out, size, ", %u ms after the screensaver's new minute",
+                 (unsigned)((at - saver_minute_at) / 1000));
+}
+
+void tab5_display_watch(void)
+{
+    meshcore_frame_gap_t g;
+    char when[16], near[64];
+    while (meshcore_frame_watch_take(&frame_watch, &g)) {
+        clock_text(when, sizeof(when));
+        since_minute(near, sizeof(near), g.at_us);
+        ESP_LOGW(TAG, "panel: no frame for %u ms (about %s, %u ms ago)%s", (unsigned)(g.gap_us / 1000U), when,
+                 (unsigned)((esp_timer_get_time() - g.at_us) / 1000), near);
+    }
+    static int64_t checked, told;
+    static uint32_t dropped_told, link_errors;
+    int64_t now = esp_timer_get_time();
+    if (now - checked >= 1000000) {
+        checked = now;
+        uint32_t st0 = MIPI_DSI_HOST.int_st0.val, st1 = MIPI_DSI_HOST.int_st1.val; /* read clears them */
+        if (st0 != 0 || st1 != 0) {
+            char what[160];
+            meshcore_dsi_errors_text(st0, st1, what, sizeof(what));
+            clock_text(when, sizeof(when));
+            since_minute(near, sizeof(near), now);
+            if (link_errors++ < 200) /* a broken link would fill the log: 200 seconds of it at most */
+                ESP_LOGW(TAG, "panel link (MIPI-DSI) errors in the last second, about %s: %s (st0 0x%08lx, st1 0x%08lx)%s",
+                         when, what, (unsigned long)st0, (unsigned long)st1, near);
+        }
+        if (frame_watch.dropped != dropped_told) {
+            ESP_LOGW(TAG, "panel: %u more gap(s) not logged (too many at once)",
+                     (unsigned)(frame_watch.dropped - dropped_told));
+            dropped_told = frame_watch.dropped;
+        }
+    }
+    if (told == 0)
+        told = now;
+    if (now - told >= (int64_t)PANEL_LINE_MS * 1000) {
+        static uint32_t frames_before;
+        uint32_t frames = frame_watch.frames;
+        uint32_t span_ms = (uint32_t)((now - told) / 1000);
+        uint32_t longest = meshcore_frame_watch_longest(&frame_watch);
+        ESP_LOGI(TAG, "panel: %u.%u frames/s sent, longest interval %u.%u ms, link errors %u",
+                 (unsigned)((frames - frames_before) * 1000U / span_ms),
+                 (unsigned)((frames - frames_before) * 10000U / span_ms % 10U), (unsigned)(longest / 1000U),
+                 (unsigned)(longest / 100U % 10U), (unsigned)link_errors);
+        frames_before = frames;
+        told = now;
+    }
 }
 
 static bool copied(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *user)
@@ -212,6 +303,20 @@ static void refresh_event(lv_event_t *e)
         }
         if (stats.pixels != pixels_at_start) /* a refresh that drew something */
             ++stats.frames;
+        /* 1.1.2: the refresh after the screensaver's new minute. */
+        static uint32_t minutes_seen;
+        static uint32_t cpu_areas_before;
+        uint32_t minutes = meshcore_device_saver_minutes();
+        if (minutes != minutes_seen && stats.pixels != pixels_at_start) {
+            minutes_seen = minutes;
+            saver_minute_at = now;
+            char when[16];
+            clock_text(when, sizeof(when));
+            ESP_LOGI(TAG, "screensaver minute (about %s): drawn in %u ms, %u kpx, %u area(s) by the CPU, PPA %s",
+                     when, (unsigned)(took / 1000U), (unsigned)((stats.pixels - pixels_at_start) / 1000U),
+                     (unsigned)(stats.cpu_areas - cpu_areas_before), glue.ppa != NULL ? "on" : "off (CPU)");
+        }
+        cpu_areas_before = stats.cpu_areas;
     }
 }
 
@@ -682,7 +787,11 @@ lv_display_t *tab5_display_start(esp_lcd_panel_handle_t panel, esp_lcd_touch_han
         ESP_LOGW(TAG, "PPA unavailable (%s): rotation by the CPU (slower)", esp_err_to_name(ppa_err));
     }
 
-    const esp_lcd_dpi_panel_event_callbacks_t events = {.on_color_trans_done = copied};
+    meshcore_frame_watch_init(&frame_watch, FRAME_GAP_US);
+    (void)MIPI_DSI_HOST.int_st0.val; /* 1.1.2: the errors of the start (panel set-up) set aside */
+    (void)MIPI_DSI_HOST.int_st1.val;
+    const esp_lcd_dpi_panel_event_callbacks_t events = {.on_color_trans_done = copied,
+                                                        .on_frame_buf_complete = frame_sent};
     if (esp_lcd_dpi_panel_register_event_callbacks(panel, &events, display) != ESP_OK)
         ESP_LOGW(TAG, "no transfer event: flushes may stall");
     if (touch != NULL) {

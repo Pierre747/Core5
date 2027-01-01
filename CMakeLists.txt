@@ -176,6 +176,7 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_cjk_file.c
     src/app/meshcore_sun.c
     src/app/meshcore_quick_charge.c
+    src/app/meshcore_frame_watch.c
     src/app/meshcore_lang_builtin.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
     src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c
@@ -300,6 +301,11 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_quick_charge PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_quick_charge PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_quick_charge COMMAND test_meshcore_quick_charge)
+    add_executable(test_meshcore_frame_watch tests/test_meshcore_frame_watch.c) # 1.1.2
+    target_link_libraries(test_meshcore_frame_watch PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_frame_watch PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_frame_watch PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_frame_watch COMMAND test_meshcore_frame_watch)
     add_executable(test_meshcore_ppa_area tests/test_meshcore_ppa_area.c) # 1.0.8
     target_link_libraries(test_meshcore_ppa_area PRIVATE meshcore_app)
     set_target_properties(test_meshcore_ppa_area PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

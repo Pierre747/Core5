@@ -42,8 +42,9 @@ typedef struct {
 /* Full size in parent, transparent. NULL on failure (nothing left). */
 lv_obj_t *meshcore_screensaver_create(lv_obj_t *parent, bool compact);
 /* Texts and drift for that moment; info NULL: pills say "—". Labels are
- * only set when their text changes (no redraw otherwise). */
-void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_info_t *info, bool clock_24h,
+ * only set when their text changes (no redraw otherwise). 1.1.2: true
+ * when the time shown changed (a new minute drawn). */
+bool meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_info_t *info, bool clock_24h,
                                   time_t now);
 /* 1.0.9: which style shows (the others hidden); the beam turns only while
  * the radar is on screen. */
