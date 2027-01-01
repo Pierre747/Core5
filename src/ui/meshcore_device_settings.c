@@ -1662,7 +1662,7 @@ buttons:
     if (!armed)
         h->install_at = 0;
     bool shown = h->offered || h->installing || h->install_done;
-    show(lv_obj_get_parent(h->install), shown);
+    show(h->install, shown);
     show(h->install_status, shown && lv_label_get_text(h->install_status)[0] != '\0');
     char label[64];
     if (h->installing)
@@ -1872,15 +1872,35 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
     bool c = compact;
     char version[96];
     snprintf(version, sizeof(version), _("Installed version: CORE5 %s"), MESHCORE_CORE5_VERSION);
-    lv_obj_t *sec = meshcore_form_section(h->holder, _("Update"), c), *row;
-    if (sec == NULL || meshcore_form_text(sec, version, false, 0xF0E8FF, true, c) == NULL ||
-        (h->update_status = meshcore_form_text(sec, _("Last check: never."), true, 0xCBB8EA, true, c)) == NULL ||
-        (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->check = meshcore_form_button(row, _("SEARCH"), true, c, update_clicked, h)) == NULL ||
-        (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->install = meshcore_form_button(row, _("INSTALL"), true, c, install_clicked, h)) == NULL ||
+    /* 1.1.5 → 1.1.6 (Pierre: SEARCH and INSTALL sat one under the other,
+     * just above the switches, which a finger could catch by mistake): the
+     * version and its status on the left, the two buttons side by side on
+     * the right, larger; the switches further down, after a divider. */
+    lv_obj_t *sec = meshcore_form_section(h->holder, _("Update"), c), *row, *top = NULL, *words = NULL, *buttons = NULL,
+             *divider = NULL;
+    if (sec != NULL && (top = meshcore_form_row(sec, c)) != NULL && (words = lv_obj_create(top)) != NULL &&
+        (buttons = lv_obj_create(top)) != NULL) {
+        lv_obj_set_flex_flow(top, c ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, c ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_column(top, c ? 6 : 24, 0);
+        meshcore_ui_surface(words);
+        lv_obj_set_size(words, c ? lv_pct(100) : 0, LV_SIZE_CONTENT);
+        if (!c)
+            lv_obj_set_flex_grow(words, 1);
+        lv_obj_set_flex_flow(words, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(words, c ? 2 : 6, 0);
+        meshcore_ui_surface(buttons);
+        lv_obj_set_size(buttons, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_column(buttons, c ? 8 : 20, 0);
+    }
+    if (buttons == NULL || meshcore_form_text(words, version, false, 0xF0E8FF, true, c) == NULL ||
+        (h->update_status = meshcore_form_text(words, _("Last check: never."), true, 0xCBB8EA, true, c)) == NULL ||
+        (h->check = meshcore_form_button(buttons, _("SEARCH"), true, c, update_clicked, h)) == NULL ||
+        (h->install = meshcore_form_button(buttons, _("INSTALL"), true, c, install_clicked, h)) == NULL ||
         (h->install_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
-        (h->install_bar = lv_bar_create(sec)) == NULL ||
+        (h->install_bar = lv_bar_create(sec)) == NULL || (divider = lv_obj_create(sec)) == NULL ||
         (h->auto_check = meshcore_form_switch(sec, _("Check for updates automatically"), c, update_switched, h)) == NULL ||
         (h->beta = meshcore_form_switch(sec, _("Offer beta versions too"), c, update_switched, h)) == NULL ||
         meshcore_form_text(sec, _("SEARCH compares this version with the “Releases” published on GitHub ("
@@ -1891,6 +1911,28 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, 150, h)) == NULL)
         return fail(h, "Update");
+    (void)row;
+    /* Buttons a fingertip wide and tall; a line and some air before the switches. */
+    lv_obj_set_size(h->check, LV_SIZE_CONTENT, c ? 36 : 56);
+    lv_obj_set_size(h->install, LV_SIZE_CONTENT, c ? 36 : 56);
+    lv_obj_set_style_min_width(h->check, c ? 0 : 200, 0);
+    lv_obj_set_style_min_width(h->install, c ? 0 : 200, 0);
+    lv_obj_set_style_pad_hor(h->check, c ? 10 : 24, 0);
+    lv_obj_set_style_pad_hor(h->install, c ? 10 : 24, 0);
+    if (lv_obj_get_child(h->check, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->check, 0));
+    if (lv_obj_get_child(h->install, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->install, 0));
+    meshcore_ui_surface(divider);
+    lv_obj_set_size(divider, lv_pct(100), 1);
+    lv_obj_set_style_bg_color(divider, lv_color_hex(0x3A2C58), 0);
+    lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, 0);
+    lv_obj_set_style_margin_top(divider, c ? 10 : 28, 0);
+    lv_obj_set_style_margin_bottom(divider, c ? 6 : 14, 0);
+    lv_obj_set_clickable(divider, false);
+    /* The two switches a little apart from each other as well. */
+    lv_obj_set_style_pad_ver(lv_obj_get_parent(h->auto_check), c ? 4 : 10, 0);
+    lv_obj_set_style_pad_ver(lv_obj_get_parent(h->beta), c ? 4 : 10, 0);
     /* The bar (0.9.22): thin, violet, under the progress text. */
     lv_bar_set_range(h->install_bar, 0, 100);
     lv_obj_set_size(h->install_bar, lv_pct(100), c ? 8 : 14);
