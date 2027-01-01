@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define OUTLINE 0x0A0812
 #define STALE_OPA 120

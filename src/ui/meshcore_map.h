@@ -69,6 +69,7 @@ typedef struct {
     char status[192];          /* indicator, coordinates, zoom, GPS satellites */
     char note[192];            /* attribution or why nothing is shown */
     meshcore_tiles_t *tiles;   /* for tests: meshcore_tiles_stats */
+    bool moving;               /* 1.0.9: a finger drags or pinches: no edge fades drawn */
     lv_obj_t *zoom_in, *zoom_out, *recentre; /* for tests */
     /* Position and reticle. */
     int position;              /* meshcore_map_position_source_t shown by the reticle */

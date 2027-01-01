@@ -24,6 +24,7 @@ typedef struct {
     uint32_t int_polls, int_low;              /* polls, and those with the INT line low */
     uint32_t touch_int_low, touch_int_high;   /* polls with a finger, by INT level */
     uint32_t lost;         /* transfers whose end never came (given up) */
+    uint32_t cpu_areas;    /* 1.0.8: thin or odd areas the CPU turned instead of the PPA */
     bool pressed;
 } tab5_display_stats_t;
 void tab5_display_stats(tab5_display_stats_t *out);

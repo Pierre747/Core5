@@ -21,6 +21,8 @@
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
 #include "app/meshcore_storage_usage.h"
+#include "ui/meshcore_cjk_font.h"
+#include "ui/meshcore_emoji.h"
 #include "tab5_romlog.h"
 #include "tab5_ota.h"
 #include "tab5_camera.h"
@@ -58,6 +60,8 @@
 #include "lvgl/lvgl.h"
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <dirent.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -240,7 +244,7 @@ static void apply_time(bool automatic, const char *zone, int hour, int minute)
         setenv("TZ", zone, 1);
         tzset();
     }
-    if (!automatic) {
+    if (!automatic && hour >= 0 && minute >= 0) { /* hour < 0: the zone only (1.0.8) */
         time_t now = time(NULL);
         struct tm local;
         localtime_r(&now, &local);
@@ -404,7 +408,35 @@ static uint64_t card_free(const char *path)
 }
 
 /* 0.9.53 (issue #6): the Tab5's memory more than half full: what takes it,
- * in the log (a 4 MB volume: a quick walk). */
+ * in the log (a 4 MB volume: a quick walk); 1.0.1: with or without a
+ * microSD, and the files at its root too. */
+/* 1.0.1: what a file or folder takes on the Tab5's FAT (4 KB blocks,
+ * one per folder), recursively, 6 levels at most. */
+static void disk_use(const char *path, int depth, uint64_t *bytes, unsigned *files)
+{
+    struct stat st;
+    if (stat(path, &st) != 0)
+        return;
+    if (!S_ISDIR(st.st_mode)) {
+        *bytes += ((uint64_t)st.st_size + 4095U) / 4096U * 4096U;
+        ++*files;
+        return;
+    }
+    *bytes += 4096U;
+    DIR *d = depth < 6 ? opendir(path) : NULL;
+    if (d == NULL)
+        return;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.')
+            continue;
+        char sub[256];
+        if ((size_t)snprintf(sub, sizeof(sub), "%.150s/%.100s", path, e->d_name) < sizeof(sub))
+            disk_use(sub, depth + 1, bytes, files);
+    }
+    closedir(d);
+}
+
 static void tell_internal_use(void)
 {
     uint64_t total = 0, free_bytes = 0;
@@ -427,6 +459,34 @@ static void tell_internal_use(void)
     }
     ESP_LOGW(TAG, "internal storage over half full: %s; %llu KB in nothing CORE5 lists", n ? line : "no files",
              (unsigned long long)((total - free_bytes - known) / 1024));
+    /* 1.0.1: what each entry of the root and of core5/ takes, files counted
+     * as the FAT holds them (4 KB at least); the rest is lost clusters. */
+    static const char *const roots[] = {FLASH_MOUNT, FLASH_MOUNT "/core5"};
+    uint64_t seen = 0;
+    for (size_t r = 0; r < sizeof(roots) / sizeof(roots[0]); ++r) {
+        DIR *d = opendir(roots[r]);
+        if (d == NULL)
+            continue;
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            if (e->d_name[0] == '.' || (r == 0 && strcmp(e->d_name, "core5") == 0))
+                continue;
+            char path[160];
+            if ((size_t)snprintf(path, sizeof(path), "%s/%.100s", roots[r], e->d_name) >= sizeof(path))
+                continue;
+            uint64_t bytes = 0;
+            unsigned files = 0;
+            disk_use(path, 0, &bytes, &files);
+            seen += bytes;
+            ESP_LOGW(TAG, "internal storage: %s %llu KB on disk (%u file(s))", path + strlen(FLASH_MOUNT) + 1,
+                     (unsigned long long)(bytes / 1024), files);
+        }
+        closedir(d);
+    }
+    uint64_t used = total - free_bytes;
+    ESP_LOGW(TAG, "internal storage: %llu KB used, %llu KB in files, %llu KB in no file (lost clusters?)",
+             (unsigned long long)(used / 1024), (unsigned long long)(seen / 1024),
+             (unsigned long long)(used > seen ? (used - seen) / 1024 : 0));
 }
 
 /* Options › Diagnostic › Memory (0.9.15): the heaps and both FAT volumes.
@@ -499,6 +559,17 @@ static void tell_restored(lv_timer_t *timer)
         meshcore_notify_show_system(guard_notify, _("Safe start"),
                                     _("CORE5 did not finish starting twice in a row: the settings of the last good "
                                       "start are back (the others are kept in core5/config/prefs.bad.txt)."));
+}
+/* 1.0.9: the last run ended on a brown-out (the supply dropped): said on
+ * screen, since it looks like a crash of CORE5 from the outside (issue #8:
+ * a Tab5 with no battery on a computer's USB port). */
+static void tell_brownout(lv_timer_t *timer)
+{
+    lv_timer_delete(timer);
+    if (guard_notify != NULL)
+        meshcore_notify_show_system(guard_notify, _("Power too weak"),
+                                    _("The Tab5 restarted because its power supply dropped. Without the battery, a "
+                                      "computer's USB port may not be enough: use a wall charger or the battery."));
 }
 /* 0.9.42: the first light fades in from black once (the start-up screen);
  * without the light animations, or later, it just comes on. */
@@ -713,8 +784,6 @@ void app_main(void)
      * Without it, the internal store keeps everything but the map tiles. */
     if (store_root != NULL)
         meshcore_storage_set_free_hook(card_free);
-    if (store_internal)
-        tell_internal_use();
     meshcore_map_set_internal_storage(store_internal ? FLASH_MOUNT : NULL);
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);
@@ -723,11 +792,19 @@ void app_main(void)
      * Tab5's own memory, card or not (mounted here also with a card). */
     meshcore_device_set_internal_storage(store_internal || tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK ? FLASH_MOUNT
                                                                                                               : NULL);
+    /* 1.0.1: with a microSD too (issue #6 log: 1 MB free). 1.0.2: here, once
+     * the internal store is mounted: with a card it is mounted just above,
+     * and 1.0.1 asked too early and said nothing (ArtGateOne's 1.0.1 log). */
+    tell_internal_use();
     tab5_wifi_set_store(store_root, store_internal);
     /* Language (0.9.9): before anything shows text, the Wi-Fi notes
      * included; English unless core5/lang/<code>.lang says otherwise. */
     meshcore_device_apply_language();
     meshcore_device_apply_text_size(); /* 0.9.26: normal or large, before any text */
+    /* 1.0.9: the full set of Chinese characters, when it was downloaded. */
+    if (meshcore_cjk_font_load(store_root))
+        ESP_LOGI(TAG, "Chinese characters: %u more from core5/fonts", (unsigned)meshcore_cjk_font_chars());
+    meshcore_device_apply_palette(); /* 1.0.7: the colours, before any screen */
     meshcore_device_set_restart_hook(restart_now);
     tab5_ota_attach(display); /* 0.9.20: Options > Device > Update > INSTALL */
     meshcore_device_set_wipe_hook(wipe_prepare);
@@ -876,6 +953,12 @@ void app_main(void)
         guard_notify = meshcore_navigation_get_notify(navigation);
         (void)lv_timer_create(tell_restored, 2500, NULL); /* once the start-up screen is gone */
     }
+    if (esp_reset_reason() == ESP_RST_BROWNOUT) {
+        guard_notify = meshcore_navigation_get_notify(navigation);
+        meshcore_logbook_add("power", "the last run ended on a brown-out: the supply dropped");
+        /* After the safe-start note when both show (a banner at a time). */
+        (void)lv_timer_create(tell_brownout, tab5_boot_guard_restored() ? 2500 + MESHCORE_NOTIFY_WARN_MS + 500 : 2500, NULL);
+    }
     if (tab5_ota_on_trial()) {
         ESP_LOGI(TAG, "first start of this program after an update: kept in 30 s if all goes well");
         if (lv_timer_create(keep_new_program, 30000, NULL) == NULL)
@@ -927,6 +1010,9 @@ void app_main(void)
                      (unsigned)(frames ? (st.refresh_us - before.refresh_us) / 1000 / frames : 0),
                      (unsigned)st.presses, (unsigned)st.touch_errors, (unsigned)st.touch_stuck,
                      (unsigned)st.lost);
+            if (st.cpu_areas != before.cpu_areas) /* 1.0.8: kept from the PPA */
+                ESP_LOGI(TAG, "display: %u thin area(s) turned by the CPU, not the PPA",
+                         (unsigned)(st.cpu_areas - before.cpu_areas));
             if (st.night_us != before.night_us) /* 0.9.44: what the night vision costs */
                 ESP_LOGI(TAG, "night vision: %u ms/s in the flush",
                          (unsigned)((st.night_us - before.night_us) / span));
@@ -954,6 +1040,19 @@ void app_main(void)
                      (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024),
                      (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
                      (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+            /* 1.0.1 (issue #5: "gaps in some usernames"): characters no
+             * font could draw, told when new ones appear. */
+            static size_t missing_told;
+            uint32_t missing[32];
+            size_t missing_n = meshcore_emoji_missing(missing, 32);
+            if (missing_n > missing_told) {
+                char codes[32 * 9 + 1];
+                size_t at = 0;
+                for (size_t k = 0; k < missing_n && k < 32 && at < sizeof(codes); ++k)
+                    at += (size_t)snprintf(codes + at, sizeof(codes) - at, " %04lX", (unsigned long)missing[k]);
+                ESP_LOGW(TAG, "text: no glyph for%s%s", codes, missing_n >= 32 ? " (32 first)" : "");
+                missing_told = missing_n;
+            }
             uint32_t polls = st.int_polls - before.int_polls;
             if (polls > 0)
                 ESP_LOGI(TAG, "touch INT: low in %u %% of polls; polls with a finger: %u with INT low, %u with INT high",

@@ -80,5 +80,8 @@ size_t meshcore_emoji_count(void);
  * max) and returns how many; *count gets the total so far, *line the line
  * height of the text font of the last one. */
 size_t meshcore_emoji_trace(uint32_t *codes, size_t max, uint32_t *count, int32_t *line);
+/* 1.0.1, diagnosis: the characters no font could draw so far (each once, 32
+ * at most, in the order met): their number; up to max of them in codes. */
+size_t meshcore_emoji_missing(uint32_t *codes, size_t max);
 const char *meshcore_emoji_text(size_t index);
 #endif

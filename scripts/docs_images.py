@@ -13,6 +13,11 @@ the simulator's invented mesh). This script writes:
     docs/images/<lang>/tour.webp       animated: start, pages, closing (README)
     docs/images/<lang>/setup.webp      animated: the welcome assistant
     docs/images/<lang>/start.webp      animated: start-up and closing (backlight fades)
+    docs/images/<lang>/night.webp      1.0.12: Options in night vision, violet and
+                                       day side by side (<lang>-themes/day)
+    docs/images/<lang>/themes.webp     1.0.8: Home in the four themes, when
+                                       <lang>-themes/{amber,glacier,day} exist
+                                       (CORE5_PALETTE=<theme> capture_docs …)
     docs/images/<lang>/<feature>.webp  animated, from capture_docs' sequences:
         bluetooth (pairing with the PIN), banner, route (on the map),
         trace (trace-route), discover
@@ -35,6 +40,8 @@ STILLS = [
     "options-update", "options-storage", "options-diagnostic", "wipe",
     # 0.9.44
     "message-info", "quick-replies", "options-quick-replies", "rename", "contacts-renamed",
+    # 1.0.12
+    "options-keyboard", "saver-radar", "saver-board",
 ]
 # (picture, how long it stays in ms); a short cross-fade joins two pictures.
 TOUR = [(f"boot-{i}", 260) for i in range(10)] + [
@@ -127,6 +134,32 @@ def start(folder: Path, out: Path, size=(960, 540), quality: int = 82) -> None:
                    quality=quality, method=6)
 
 
+def themes(src: Path, folder: Path, out: Path) -> bool:
+    """Home in violet, amber, glacier and day, two by two (1.0.8)."""
+    names = [src] + [folder / t for t in ("amber", "glacier", "day")]
+    if not all((n / "home.bmp").is_file() for n in names[1:]):
+        return False
+    w, h = 640, 360
+    sheet = Image.new("RGB", (w * 2 + 8, h * 2 + 8), (40, 40, 48))
+    for i, n in enumerate(names):
+        sheet.paste(load(n, "home", (w, h)), ((i % 2) * (w + 8), (i // 2) * (h + 8)))
+    sheet.save(out, quality=88, method=6)
+    return True
+
+
+def night(src: Path, folder: Path, out: Path) -> bool:
+    """Options in night vision: a dark theme and DAY side by side (1.0.12)."""
+    day = folder / "day"
+    if not (src / "options-night.bmp").is_file() or not (day / "options-night.bmp").is_file():
+        return False
+    w, h = 640, 360
+    sheet = Image.new("RGB", (w * 2 + 8, h), (40, 40, 48))
+    sheet.paste(load(src, "options-night", (w, h)), (0, 0))
+    sheet.paste(load(day, "options-night", (w, h)), (w + 8, 0))
+    sheet.save(out, quality=88, method=6)
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("captures", type=Path, help="folder with fr/ and en/ from capture_docs")
@@ -146,6 +179,8 @@ def main() -> int:
         start(src, dst / "start.webp")
         for name, (out, box, size) in SEQUENCES.items():
             sequence(src, name, dst / f"{out}.webp", box, size)
+        themes(src, args.captures / f"{lang}-themes", dst / "themes.webp")
+        night(src, args.captures / f"{lang}-themes", dst / "night.webp")
         total = sum(p.stat().st_size for p in dst.glob("*.webp"))
         print(f"{lang}: {len(STILLS)} pictures and {3 + len(SEQUENCES)} animations, {total / 1024:.0f} KB in {dst}")
     return 0

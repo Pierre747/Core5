@@ -53,6 +53,7 @@ static void test_prefs(void)
     CHECK(strcmp(t, "2 min") == 0);
     /* Round trip. */
     p.theme = MESHCORE_THEME_NIGHT;
+    p.palette = MESHCORE_PALETTE_DAY; /* 1.0.7 */
     p.layout = MESHCORE_LAYOUT_QWERTZ;
     snprintf(p.language, sizeof(p.language), "fr");
     p.clock_24h = true;
@@ -74,12 +75,21 @@ static void test_prefs(void)
     p.timezone_auto = false;
     p.radio_link = MESHCORE_RADIO_LINK_USB;
     p.text_large = true;
+    p.saver_style = MESHCORE_SAVER_BOARD; /* 1.0.9 */
     char text[1024];
     CHECK(meshcore_prefs_write(&p, text, sizeof(text)) > 0);
     meshcore_prefs_defaults(&q);
-    CHECK(meshcore_prefs_read(&q, text) == 32); /* 0.9.36: + ble_address, ble_type, ble_name */
+    CHECK(meshcore_prefs_read(&q, text) == 37); /* 0.9.36: + ble_address, ble_type, ble_name; 1.0.7: + palette; 1.0.9: + saver_style; 1.0.12: + night_auto, night_from, night_to */
     CHECK(memcmp(&p, &q, sizeof(p)) == 0);
-    CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL);
+    CHECK(strstr(text, "radio_link=usb\ntext_large=1\n") != NULL && strstr(text, "saver_style=board\n") != NULL);
+    /* 1.0.9: the clock by default; an unknown style is ignored. */
+    meshcore_prefs_defaults(&q);
+    CHECK(q.saver_style == MESHCORE_SAVER_CLOCK && meshcore_prefs_read(&q, "saver_style=lava\n") == 0 &&
+          q.saver_style == MESHCORE_SAVER_CLOCK);
+    CHECK(meshcore_prefs_read(&q, "saver_style=radar\n") == 1 && q.saver_style == MESHCORE_SAVER_RADAR);
+    q.saver_style = 9;
+    meshcore_prefs_sanitize(&q);
+    CHECK(q.saver_style == MESHCORE_SAVER_CLOCK);
     /* 0.9.26: automatic link and normal text by default; a bad value is
      * ignored, an impossible one brought back to automatic. */
     meshcore_prefs_defaults(&q);
@@ -128,6 +138,19 @@ static void test_prefs(void)
     CHECK(meshcore_prefs_read(&q, longline) == 0);
     CHECK(strcmp(meshcore_prefs_layout_name(MESHCORE_LAYOUT_QWERTY), "QWERTY") == 0);
     CHECK(strcmp(meshcore_prefs_theme_name(MESHCORE_THEME_NIGHT), "Vision nocturne") == 0);
+    /* 1.0.7: the palette, violet by default and for a file without it (an
+     * older one), night vision on top of any; an unknown one ignored. */
+    meshcore_prefs_defaults(&q);
+    CHECK(q.palette == MESHCORE_PALETTE_VIOLET);
+    CHECK(meshcore_prefs_read(&q, "theme=night\n") == 1 && q.palette == MESHCORE_PALETTE_VIOLET && q.theme == MESHCORE_THEME_NIGHT);
+    CHECK(meshcore_prefs_read(&q, "palette=glacier\n") == 1 && q.palette == MESHCORE_PALETTE_GLACIER && q.theme == MESHCORE_THEME_NIGHT);
+    CHECK(meshcore_prefs_read(&q, "palette=pink\npalette=../day\npalette=\n") == 0 && q.palette == MESHCORE_PALETTE_GLACIER);
+    q.palette = (meshcore_palette_t)9;
+    meshcore_prefs_sanitize(&q);
+    CHECK(q.palette == MESHCORE_PALETTE_VIOLET);
+    CHECK(strcmp(meshcore_prefs_palette_name(MESHCORE_PALETTE_AMBER), "Ambre") == 0 &&
+          strcmp(meshcore_prefs_palette_name(MESHCORE_PALETTE_DAY), "Jour") == 0 &&
+          strcmp(meshcore_prefs_palette_name(MESHCORE_PALETTE_COUNT), "?") == 0);
     /* 0.9.8: scheduled Ne pas déranger, 22:00 to 07:00 by default, off;
      * across midnight, the same day, or never (from = to). */
     meshcore_prefs_defaults(&q);

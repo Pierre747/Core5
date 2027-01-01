@@ -493,6 +493,7 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(bubble != NULL);
     lv_obj_send_event(bubble, LV_EVENT_LONG_PRESSED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_message == got->id && !snap.menu_resend);
+    CHECK(snap.menu_reply == NULL); /* 1.0.4: a private conversation answers to that contact already */
     lv_obj_send_event(scrim, LV_EVENT_PRESSED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.menu);
 
@@ -912,6 +913,21 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     lv_obj_send_event(theirs, LV_EVENT_LONG_PRESSED, NULL);
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_info != NULL && snap.menu_path != NULL);
     CHECK(reaches(snap.menu_info) && reaches(snap.menu_path) && reaches(snap.menu_delete)); /* by a finger */
+    /* 1.0.4 (issue #7): Répondre puts the sender's mention at the start of the
+     * input, once, before what was typed, and opens the keyboard. */
+    CHECK(snap.menu_reply != NULL && reaches(snap.menu_reply) && snap.input != NULL);
+    CHECK(find_text(snap.menu_reply, LV_SYMBOL_EDIT "  Répondre") != NULL);
+    lv_textarea_set_text(snap.input, "salut");
+    lv_obj_send_event(snap.menu_reply, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.menu && snap.keyboard);
+    CHECK(strcmp(lv_textarea_get_text(snap.input), "@[Bob-Tab] salut") == 0);
+    lv_obj_send_event(theirs, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_reply != NULL && !snap.keyboard);
+    lv_obj_send_event(snap.menu_reply, LV_EVENT_CLICKED, NULL);
+    CHECK(strcmp(lv_textarea_get_text(snap.input), "@[Bob-Tab] salut") == 0); /* not twice */
+    lv_textarea_set_text(snap.input, "");
+    lv_obj_send_event(theirs, LV_EVENT_LONG_PRESSED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &snap) && snap.menu && snap.menu_info != NULL);
     lv_obj_send_event(snap.menu_info, LV_EVENT_CLICKED, NULL);
     meshcore_message_info_snapshot_t is;
     CHECK(meshcore_message_info_snapshot(meshcore_message_info_current(), &is) && is.shown && is.id == got);

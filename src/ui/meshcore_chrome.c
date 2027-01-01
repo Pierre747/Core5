@@ -3,6 +3,7 @@
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <stdint.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 static void line(lv_layer_t *layer, int32_t x, int32_t y, int32_t xx, int32_t yy, uint32_t color,
                  lv_opa_t opa)
 {

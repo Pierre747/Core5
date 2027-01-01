@@ -1,5 +1,6 @@
 #include "meshcore_map_draw.h"
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 uint32_t meshcore_draw_hash(uint32_t v)
 {

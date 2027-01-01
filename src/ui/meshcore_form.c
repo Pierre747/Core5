@@ -2,6 +2,7 @@
 #include "meshcore_typography.h"
 #include "meshcore_ui_common.h"
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 static const lv_font_t *note_font(bool compact) { return compact ? meshcore_typography_micro() : meshcore_typography_mono(); }
 

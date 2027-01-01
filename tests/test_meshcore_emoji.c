@@ -83,6 +83,34 @@ int main(void)
     CHECK(meshcore_emoji_flag(0x1F1F5, 0x1F1F1) != 0 && meshcore_emoji_image(meshcore_emoji_flag(0x1F1F5, 0x1F1F1)) != NULL);
     CHECK(meshcore_emoji_flag(0x1F1F5, 'L') == 0 && meshcore_emoji_image(meshcore_emoji_flag(0x1F1FD, 0x1F1FD)) == NULL);
     CHECK(meshcore_emoji_invisible(0x20E3) && meshcore_emoji_invisible(0xE0067)); /* keycap mark, tag */
+    /* 1.0.1: a character no font draws is noted once, for the log. */
+    {
+        size_t before = meshcore_emoji_missing(NULL, 0);
+        lv_font_glyph_dsc_t gm;
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x0416, 0); /* Ж: Cyrillic, not drawn */
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x0416, 0);
+        uint32_t codes_missing[40];
+        size_t n = meshcore_emoji_missing(codes_missing, 40);
+        CHECK(n == before + 1 && codes_missing[n - 1] == 0x0416);
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x1F333, 0); /* drawn: not noted */
+        CHECK(meshcore_emoji_missing(NULL, 0) == n);
+        /* 1.0.1: a line break, a joiner, a variation selector are drawn as nothing on purpose */
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x000A, 0);
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x200D, 0);
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0xFE0F, 0);
+        CHECK(meshcore_emoji_missing(NULL, 0) == n);
+        /* 1.0.2: superscript digits of a name in ArtGateOne's 1.0.1 log are drawn */
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2076, 0) && gm.box_w > 0);
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2078, 0) && gm.box_w > 0);
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2085, 0) && gm.box_w > 0);
+        /* 1.0.3: the arrow of ArtGateOne's 1.0.2 log */
+        CHECK(lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0x2192, 0) && gm.box_w > 0);
+        CHECK(meshcore_emoji_missing(NULL, 0) == n);
+        /* 1.0.2: broken UTF-8 (read as 0 by LVGL) is noted as FFFD */
+        lv_font_get_glyph_dsc(meshcore_typography_message(), &gm, 0, 0);
+        n = meshcore_emoji_missing(codes_missing, 40);
+        CHECK(codes_missing[n - 1] == 0xFFFD);
+    }
     for (size_t i = 0; i < meshcore_emoji_count(); ++i) {
         const lv_image_dsc_t *img = meshcore_emoji_image(first_code(meshcore_emoji_text(i)));
         CHECK(img != NULL && img->header.w == 24 && img->header.h == 24 && img->data_size == 24U * 24U * 4U);
@@ -97,10 +125,10 @@ int main(void)
     const lv_font_t *body = meshcore_typography_body();
     CHECK(lv_font_get_glyph_dsc(body, &gd, 0x1F4BB, 0)); /* 💻: from the emoji */
     CHECK(lv_font_get_glyph_dsc(body, &gd, 'A', 0));     /* in the font: not counted */
-    (void)lv_font_get_glyph_dsc(body, &gd, 0x4E2D, 0);   /* 中: in neither */
+    (void)lv_font_get_glyph_dsc(body, &gd, 0xD55C, 0);   /* 한: in neither (中 is, since 1.0.7) */
     CHECK(meshcore_emoji_trace(codes, 40, &after, &line) >= 2 && after == before + 2 && line == body->line_height);
     size_t n = meshcore_emoji_trace(codes, 40, NULL, NULL);
-    CHECK(n <= 32 && codes[n - 2] == 0x1F4BB && codes[n - 1] == 0x4E2D);
+    CHECK(n <= 32 && codes[n - 2] == 0x1F4BB && codes[n - 1] == 0xD55C);
     for (int i = 0; i < 40; ++i)
         (void)lv_font_get_glyph_dsc(body, &gd, 0x1F600 + (uint32_t)i, 0);
     CHECK(meshcore_emoji_trace(codes, 40, &after, NULL) == 32 && after == before + 42 && codes[31] == 0x1F600 + 39 &&

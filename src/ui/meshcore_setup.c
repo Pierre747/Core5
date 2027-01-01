@@ -17,6 +17,7 @@
 #include "meshcore_ui_common.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define TICK_MS 300U
 #define RESTART_AFTER_MS 1500U

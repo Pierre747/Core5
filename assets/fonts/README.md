@@ -20,6 +20,13 @@ Versions figées par les commits ci-dessus et SHA-256 dans
 `tools/fonts/generate.py`. Les noms et graisses ont également été inspectés
 dans les tables TTF avec FontTools 4.68.0 lors de l’intégration.
 
+- **Noto Sans CJK SC Regular** 2.004 (1.0.7, l’interface en chinois) : paquet
+  `fonts-noto-cjk` (`NotoSansCJK-Regular.ttc`, face 2), réduit par
+  `tools/fonts/cjk.py --subset` aux seuls caractères de `lang/zh.lang` et à la
+  ponctuation chinoise : `noto-cjk/NotoSansSC-CORE5.otf` (130 Ko). Copyright
+  2014-2021 Adobe, nom réservé « Source ». Rendu en 13 et 20 px dans
+  `src/ui/fonts/meshcore_cjk.c`, chaîné en dernier recours après chaque police.
+
 Les deux familles sont sous **SIL Open Font License 1.1**. Les fichiers `OFL.txt`
 complets et les copyrights sont conservés dans les sous-dossiers respectifs.
 Distribuer ces licences avec les ressources dérivées, y compris dans un futur
@@ -186,6 +193,11 @@ Sans Bold, dans les deux ressources D-DIN, sans fallback au rendu.
 Liberation Mono Regular et Liberation Sans Bold **2.1.5** proviennent de la
 distribution locale du projet [Liberation Fonts](https://github.com/liberationfonts/liberation-fonts).
 Les fichiers inchangés et leur notice OFL 1.1 sont conservés dans `liberation/`.
+
+1.0.9 : les chiffres en exposant (⁰, ⁴ à ⁹) et en indice, qu'aucune de ces polices
+n'a, viennent d'un sous-ensemble de **Source Sans 3 SemiBold** (Adobe, OFL 1.1),
+dans `source-sans-3/` avec sa licence et `SOURCE.txt` ; `tools/fonts/supplement.py`
+s'en sert en dernier recours.
 Copyright (c) 2010 Google Corporation ; Copyright (c) 2012 Red Hat, Inc.
 Tous les fichiers sources sont vérifiés par SHA-256 dans le générateur.
 

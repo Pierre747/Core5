@@ -173,6 +173,17 @@ dépendance, activation d’option ou préparation d’un paquet binaire.
   SIL Open Font License 1.1. Source: <https://github.com/liberationfonts/liberation-fonts>.
   TTF and complete license: `assets/fonts/liberation/`.
   U+2212 in the generated D-DIN resources also comes from Liberation Sans Bold.
+- Noto Sans CJK SC Regular 2.004 (1.0.7, the Chinese interface),
+  Copyright 2014-2021 Adobe, with Reserved Font Name 'Source'; Noto is a trademark of Google Inc.
+  SIL Open Font License 1.1. Source: <https://github.com/notofonts/noto-cjk>.
+  Subset (the characters of `lang/zh.lang`), licence and source record: `assets/fonts/noto-cjk/`;
+  generated resource `src/ui/fonts/meshcore_cjk.c` (`tools/fonts/cjk.py`).
+  1.0.9: the full set of common characters (GB 2312 level 1), drawn from the same font into
+  `fonts/zh-common.font` (`tools/fonts/cjk_common.py`), downloaded by CORE5 on request.
+- Source Sans 3 SemiBold (1.0.9, the superscript digits ⁰ ⁴..⁹ only), Copyright 2010-2020 Adobe,
+  with Reserved Font Name 'Source', SIL Open Font License 1.1.
+  Source: <https://github.com/adobe-fonts/source-sans>. Subset, licence and source record:
+  `assets/fonts/source-sans-3/`; glyphs in `src/ui/fonts/meshcore_supplement.c` (`tools/fonts/supplement.py`).
 
 Generated resources have distinct MeshCore names and retain their font copyrights.
 See `assets/fonts/README.md` for browser font inspection and substitution details.

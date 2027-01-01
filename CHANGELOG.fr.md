@@ -11,6 +11,252 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.0 — 01/01/2027 (stable)
+
+La deuxième version stable. Elle reprend tout ce qu'ont apporté les versions
+1.0.1 à 1.0.12 depuis la dernière stable (1.0.0), sans changement de
+fonctionnement par rapport à la 1.0.12.
+
+### Majeur
+- **Thèmes** : VIOLET, AMBRE, GLACIER et JOUR (clair, pour le plein soleil),
+  avec une carte claire en thème JOUR (1.0.7 à 1.0.11).
+- **Vision nocturne** lisible sur tous les thèmes, et **automatique** en
+  option : à heures choisies ou du coucher au lever du soleil (1.0.9 à
+  1.0.12).
+- **Langues** : allemand et chinois en plus du français, de l'espagnol et de
+  l'anglais ; les 3 000 caractères chinois courants à télécharger (1.0.7,
+  1.0.9).
+- **Écrans de veille** : HORLOGE, RADAR et TABLEAU DE GARDE (1.0.9).
+- **Carte** : plus fluide au doigt, plus de blocage du PPA sur les écrans
+  ST7121 et ST7123 (1.0.8, 1.0.9).
+- **Messages** : Répondre à un message d'un canal ou d'un salon (issue #7,
+  1.0.4) ; lecteur de QR code réparé et sûr (1.0.5, 1.0.6).
+- **Heure juste dès le démarrage** avec le bon fuseau horaire (issue #8,
+  1.0.8).
+- **Mémoire de la Tab5** : moins d'écritures et réparée toute seule quand elle
+  se remplit de morceaux perdus (issue #6, 1.0.1, 1.0.3).
+- **Packs de langue 1.1.0** (français, espagnol, allemand, chinois), complets
+  et intégrés au firmware.
+
+### Mineur
+- Flèches, chiffres en exposant et en indice dans les noms (issue #5) ; bandeau
+  « Alimentation trop faible » après une coupure de tension ; bouton des
+  langues grisé « À JOUR » ; Options dans la barre de gauche ramène aux tuiles.
+
+## 1.0.12 — 01/01/2027
+
+### Majeur
+- **Vision nocturne automatique**, une option (ARRÊT par défaut) dans
+  Options › Écran et verrouillage : HEURES (de 21 h à 7 h au départ, réglables
+  par demi-heure) ou SOLEIL (du coucher au lever du soleil, calculés d'après
+  la position de la Tab5 et la date). Le bouton rapide la change toujours à la
+  main jusqu'au prochain passage. Sans microSD.
+- **Boutons choisis lisibles en vision nocturne sur le thème JOUR** : le fond
+  bleu d'un bouton choisi (QWERTY, Français…) reste sombre sous son texte vif,
+  au lieu de rose sur rouge (photo du 01/01).
+- **Options dans la barre de gauche** ramène aux tuiles depuis n'importe quelle
+  page des options, comme ‹ OPTIONS.
+
+### Mineur
+- Écran de veille RADAR : un nom qui en couvrirait un autre est laissé de
+  côté (son point reste).
+- Documentation : nouvelles images (écrans de veille RADAR et TABLEAU DE GARDE,
+  Clavier et langue, vision nocturne en violet et en jour), en français et en
+  anglais.
+
+## 1.0.11 — 01/01/2027
+
+### Majeur
+- **Carte en thème JOUR, nette en vision nocturne** : au lieu de passer à
+  Positron (dont les routes blanches sur fond clair disparaissaient une fois
+  inversées, photo du 01/01), la carte sombre choisie est éclaircie tuile par
+  tuile : fond clair, routes et textes sombres. La vision nocturne, qui inverse
+  le thème JOUR, redonne exactement la carte sombre en rouge. Sans microSD.
+- **Vision nocturne en thème JOUR, icônes et radar** : les encres colorées du
+  thème JOUR (cyan, ambre, vert : icônes de Position, Wi-Fi, Date et heure,
+  Radio LoRa, et le radar) comptent leur couleur comme de l'encre et sortent
+  aussi vives que sur un thème sombre ; les gris ne sont pas touchés.
+
+## 1.0.10 — 01/01/2027
+
+### Majeur
+- **Vision nocturne avec le thème JOUR, bien lisible** : la luminosité prise
+  en compte est celle que perçoit l'œil, et une courbe à part remonte les tons
+  moyens. Les sous-titres gris, les bordures des cartes et les accents (bleus
+  en thème JOUR) ne s'éteignent plus ; le rendu rejoint celui d'un thème sombre
+  en vision nocturne (photos du 01/01). Sans microSD.
+- **Carte en thème JOUR** : une carte sombre choisie (CARTO Dark Matter,
+  Geoapify Dark Matter, OpenStreetMap sombre) s'affiche dans sa version claire.
+  En vision nocturne, on obtient une carte sombre aux traits rouges au lieu
+  d'un grand aplat orange. Ton choix reste enregistré pour les thèmes sombres.
+
+## 1.0.9 — 01/01/2027
+
+### Majeur
+- **Caractères chinois complets** : Options › Clavier et langue › OBTENIR LES
+  CARACTÈRES CHINOIS télécharge les 3 000 caractères courants qui manquaient
+  (environ 0,9 Mo, dans `core5/fonts`), pour les noms et messages reçus en
+  chinois ; utilisés après un redémarrage. Wi-Fi nécessaire, pas de microSD
+  (sans carte, le fichier va dans la mémoire de la Tab5).
+- **Écran de veille, deux styles de plus** : RADAR (un balayage lent au-dessus
+  des nœuds entendus) et TABLEAU DE GARDE (l'heure et un court relevé :
+  messages, nœuds, le dernier entendu, radio, batterie), à côté de HORLOGE,
+  dans Options › Écran et verrouillage. Sans microSD.
+- **Cartes claires** : CARTO Positron et Geoapify Positron, les versions
+  claires de Dark Matter. Avec le thème JOUR, la carte par défaut s'affiche
+  en clair (un fond choisi reste tel quel).
+- **Vision nocturne avec le thème JOUR** : le filtre inverse d'abord la
+  luminosité, le fond clair devient noir et le texte rouge vif, au lieu d'un
+  grand aplat rouge éblouissant (retour d'ArtGateOne, issue #8). Sans microSD.
+- **Carte plus fluide** : pendant qu'un doigt déplace ou pince la carte, les
+  fondus des bords et la séquence d'acquisition attendent ; ils reviennent dès
+  que le doigt se lève.
+
+### Mineur
+- Bouton de mise à jour des langues grisé et « À JOUR » quand le pack utilisé
+  a déjà les textes de cette version ; actif seulement quand il y a quelque
+  chose à télécharger.
+- **Alimentation trop faible** : après un redémarrage dû à une baisse de
+  tension (sans batterie, sur le port USB d'un ordinateur), un bandeau le dit
+  et conseille un chargeur secteur ou la batterie.
+- Chiffres en exposant (⁰, ⁴ à ⁹) dans les noms de nœuds, au lieu d'une case
+  vide (journal d'ArtGateOne, issue #8) : sous-ensemble de Source Sans 3
+  (OFL) dans `assets/fonts/source-sans-3/`.
+- Thème JOUR : les noms des nœuds du radar de l'accueil gardent toute leur
+  encre (ceux sans position étaient trop pâles).
+- Journal de la carte : le nombre de passes dessinées sans les fondus.
+
+## 1.0.8 — 01/01/2027
+
+### Majeur
+- **Heure juste dès le démarrage (issue #8)** : le fuseau horaire n'était
+  appliqué à l'horloge qu'au premier changement d'un réglage ; jusque-là,
+  l'heure affichée était l'heure UTC, une heure trop tôt en France ou en
+  Pologne l'hiver. Il l'est maintenant au démarrage et à chaque changement,
+  que l'heure soit automatique ou réglée à la main. Sans microSD.
+- **Affichage plus sûr sur la page Carte** : les bandes très fines (moins de
+  16 pixels) et celles que le PPA gère mal (DIG-734) sont tournées par le
+  processeur, plus par le PPA. Ce sont elles qui se perdaient sur les écrans
+  ST7121 et ST7123 et bloquaient ensuite le PPA.
+
+### Mineur
+- Thème JOUR : les petits libellés gris (accueil, carte) sont plus sombres,
+  pour se lire sur fond clair.
+- Journal : « display: N thin area(s) turned by the CPU » quand des bandes
+  fines ont été gardées hors du PPA.
+- Documentation : nouvelles images (Thème dans Options › Écran et
+  verrouillage, les quatre thèmes côte à côte), en français et en anglais.
+
+## 1.0.7 — 01/01/2027
+
+### Majeur
+- **Thèmes** : Options › Écran et verrouillage › Thème, au choix **VIOLET**
+  (les couleurs d'origine), **AMBRE** (ambre sur noir chaud), **GLACIER**
+  (bleu glacier et menthe) ou **JOUR** (clair, pour lire en plein soleil).
+  Le nouveau thème s'applique après REDÉMARRER. La vision nocturne devient un
+  réglage à part (NORMAL / VISION NOCTURNE), par-dessus n'importe quel thème.
+  Sans microSD.
+- **Allemand** : toute l'interface en allemand, intégrée au firmware (choix
+  dans l'assistant d'accueil ou Options › Clavier et langue). Sans microSD.
+- **Chinois** : toute l'interface en chinois simplifié, avec ses caractères
+  (police Noto Sans CJK SC réduite à ceux de l'interface), intégrée au
+  firmware. Sans microSD. Un nom ou message reçu en chinois n'affiche pour
+  l'instant que ces caractères-là.
+
+### Mineur
+- Les couleurs de tous les écrans passent par un seul endroit
+  (`meshcore_theme.c`), vérifié par un test.
+- Un pack de langue peut dire `@plural none` : plus de « s » du pluriel
+  anglais collé à un mot (chinois).
+- Options › Stockage : « 2 points d’accès Wi-Fi » au lieu de « 2 réseaux
+  Wi-Fi » en français, et plus de « networkx » en anglais.
+- Firmware : environ 0,95 Mo libres sur 6 (15 %).
+
+## 1.0.6 — 31/12/2026
+
+### Majeur
+- **Lecteur QR : plus de redémarrage à la lecture d'un code.** Décoder un QR
+  code demande environ 9 Ko de pile, et la tâche de la caméra n'en avait que
+  8 : le premier code lu la faisait déborder (écran cyan, puis redémarrage).
+  Elle en a maintenant 24, prises dans la PSRAM.
+- **QR code invalide** : le lecteur n'accepte que les liens MeshCore d'un
+  contact ou d'un canal ; pour tout autre code (texte, site web, code
+  illisible, contenu binaire ou trop long), il affiche « QR code invalide »
+  et continue de viser. Rien n'est ajouté avant ta confirmation. Sans microSD.
+
+### Mineur
+- Liens MeshCore plus stricts : un nom avec un caractère de contrôle (saut de
+  ligne, échappement) ou un paramètre donné deux fois sont refusés.
+- Journal : le contenu d'un QR code n'y est jamais écrit, seulement « contact »,
+  « canal » ou « invalide », une fois toutes les 5 secondes au plus.
+
+## 1.0.5 — 31/12/2026
+
+### Majeur
+- **Lecteur QR réparé** : il restait noir. La caméra était bien trouvée, mais
+  il ne restait plus de place pour l'enregistrer parmi les systèmes de
+  fichiers de la Tab5 (8 places, toutes prises avec la microSD, la mémoire
+  interne, les liaisons série et le réseau). CORE5 en prévoit maintenant 16.
+  Sans microSD.
+
+### Mineur
+- Journal : si la caméra ne démarre pas faute de place, le journal le dit et
+  liste les systèmes de fichiers enregistrés.
+- `core5_log.py` sous Linux et macOS : ouvrir le port ne redémarre plus la
+  Tab5 avec `--no-reset` (la ligne DTR baissait avant RTS, ce qui commande un
+  redémarrage ; un essai de 4 heures sur batterie a été coupé ainsi).
+
+## 1.0.4 — 31/12/2026
+
+### Majeur
+- **Répondre** à un message (issue #7) : un appui long sur un message reçu dans
+  un canal ou un salon propose **Répondre**, qui met `@[nom]` de l'expéditeur
+  au début du message et ouvre le clavier, comme les applications MeshCore.
+  Sans microSD.
+
+## 1.0.3 — 30/12/2026
+
+### Majeur
+- Mémoire interne de la Tab5 réparée toute seule (issue #6) : quand plus de
+  1 Mo y est pris par des morceaux qu'aucun fichier n'utilise (2,4 Mo chez
+  ArtGateOne, laissés par les redémarrages forcés de la 0.9.52), CORE5 garde
+  les fichiers en mémoire, les copie d'abord sur la microSD s'il y en a une
+  (`core5/backup/internal-repair`), reformate la mémoire interne et remet les
+  fichiers. Les tuiles de carte ne sont pas remises (elles reviennent
+  d'Internet). Marche aussi sans microSD.
+- Flèches dans les noms et les messages (← ↑ → ↓ ↔ ↕ ⇔) : `2192` manquait dans
+  le journal 1.0.2 d'ArtGateOne (issue #5). Sans microSD.
+
+## 1.0.2 — 30/12/2026
+
+### Majeur
+- Chiffres en exposant et en indice dans les noms et les messages (⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁿ, ₀ à ₉) :
+  ils manquaient dans un nom du réseau de Cracovie (issue #5). Sans microSD.
+
+### Mineur
+- Journal : un saut de ligne, un joint d'émoji ou un sélecteur de variante
+  n'est plus signalé comme `text: no glyph for …` (seuls comptent les
+  caractères qui devraient se voir). Un nom aux octets abîmés (UTF-8 cassé),
+  affiché avec un rectangle, est maintenant signalé comme `FFFD`.
+- Journal : le détail de la mémoire interne (`internal storage: …`) s'affiche
+  vraiment avec une microSD ; en 1.0.1, il était demandé trop tôt et ne
+  disait rien.
+
+## 1.0.1 — 30/12/2026
+
+### Mineur
+- Usure de la mémoire de la Tab5 (issue #6) : ce que CORE5 apprend des
+  nœuds et la liste des nœuds déjà annoncés sont écrits au plus toutes les
+  **10 minutes** (au lieu de 30 s), et avant chaque redémarrage. Une coupure
+  de courant en perd au plus 10 minutes, que les annonces suivantes
+  rapportent. Sans microSD.
+- Journal série : les caractères qu'aucune police ne sait dessiner sont
+  listés une fois chacun (`text: no glyph for …`), pour compléter les polices
+  d'après les vrais noms reçus (issue #5).
+- Journal série : la mémoire de la Tab5 remplie à plus de moitié est
+  détaillée au démarrage même avec une microSD, dossier par dossier, avec la
+  place qu'aucun fichier n'occupe (issue #6 : 1 Mo libre sur 4).
+
 ## 1.0.0 — 29/12/2026 (stable)
 
 La première version complète de CORE5. Elle reprend tout ce qu'ont apporté

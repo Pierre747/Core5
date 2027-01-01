@@ -28,6 +28,7 @@
 #include "meshcore_workspace.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define CATS MESHCORE_OPTIONS_CATEGORIES
 #define QUICKS MESHCORE_QUICK_COUNT
@@ -551,7 +552,9 @@ static void tile_text(const settings_t *s, unsigned int c, char *out, size_t siz
         snprintf(out, size, "%s", meshcore_map_card_present() ? _("microSD present") : _("no microSD"));
         break;
     case MESHCORE_OPTIONS_SCREEN:
-        snprintf(out, size, _("%s • %u %%"), meshcore_prefs_theme_name(p->theme), p->backlight);
+        snprintf(out, size, _("%s • %u %%"), /* 1.0.7: the palette, or night vision over it */
+                 p->theme == MESHCORE_THEME_NIGHT ? meshcore_prefs_theme_name(p->theme) : meshcore_prefs_palette_name(p->palette),
+                 p->backlight);
         break;
     case MESHCORE_OPTIONS_KEYBOARD:
         snprintf(out, size, _("%s • %s"), meshcore_prefs_layout_name(p->layout), meshcore_i18n_name());

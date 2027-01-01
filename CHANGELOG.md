@@ -11,6 +11,243 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.1.0 — 2027-01-01 (stable)
+
+The second stable version. It brings together everything 1.0.1 to 1.0.12
+added since the last stable version (1.0.0), with no change in behaviour from
+1.0.12.
+
+### Major
+- **Themes**: VIOLET, AMBER, GLACIER and DAY (light, for full sun), with a
+  light map in the DAY theme (1.0.7 to 1.0.11).
+- **Night vision** readable on every theme, and **automatic** as an option:
+  at set hours or from sunset to sunrise (1.0.9 to 1.0.12).
+- **Languages**: German and Chinese besides French, Spanish and English; the
+  3,000 common Chinese characters to download (1.0.7, 1.0.9).
+- **Screensavers**: CLOCK, RADAR and WATCH BOARD (1.0.9).
+- **Map**: smoother under the finger, no more PPA stalls on the ST7121 and
+  ST7123 screens (1.0.8, 1.0.9).
+- **Messages**: Reply to a channel or room message (issue #7, 1.0.4); QR code
+  reader repaired and safe (1.0.5, 1.0.6).
+- **Right time from the start** with the right time zone (issue #8, 1.0.8).
+- **Tab5 memory**: fewer writes, and repaired by itself when lost pieces fill
+  it (issue #6, 1.0.1, 1.0.3).
+- **Language packs 1.1.0** (French, Spanish, German, Chinese), complete and
+  built into the firmware.
+
+### Minor
+- Arrows, superscript and subscript digits in names (issue #5); a "Power too
+  weak" banner after a voltage drop; the language button greyed "UP TO DATE";
+  Options in the left rail goes back to the tiles.
+
+## 1.0.12 — 2027-01-01
+
+### Major
+- **Automatic night vision**, an option (OFF by default) in Options › Screen
+  and lock: HOURS (21:00 to 07:00 to begin with, set by the half hour) or SUN
+  (from sunset to sunrise, worked out from the Tab5's position and the date).
+  The quick button still switches it by hand until the next turn. No microSD
+  needed.
+- **Chosen buttons readable in night vision over the DAY theme**: the blue
+  fill of a chosen button (QWERTY, Français…) stays dark under its bright
+  text, instead of pink on red (photo of the 01/01).
+- **Options in the left rail** goes back to the tiles from any Options page,
+  as ‹ OPTIONS does.
+
+### Minor
+- RADAR screensaver: a name that would cover another is left out (its dot
+  stays).
+- Documentation: new pictures (RADAR and WATCH BOARD screensavers, Keyboard
+  and language, night vision in violet and in day), in French and English.
+
+## 1.0.11 — 2027-01-01
+
+### Major
+- **Map in the DAY theme, sharp in night vision**: instead of switching to
+  Positron (whose white roads on a light ground vanished once turned over,
+  photo of the 01/01), the chosen dark map is lightened tile by tile: light
+  ground, dark roads and text. Night vision, which turns the DAY theme over,
+  gives back exactly the dark map in red. No microSD needed.
+- **Night vision in the DAY theme, icons and radar**: the DAY theme's
+  coloured inks (cyan, amber, green: the icons of Position, Wi-Fi, Date and
+  time, LoRa radio, and the radar) count their colour as ink and come out as
+  bright as on a dark theme; greys are left alone.
+
+## 1.0.10 — 2027-01-01
+
+### Major
+- **Night vision with the DAY theme, readable**: the brightness used is the
+  one the eye sees, and a curve of its own lifts the middle tones. The grey
+  subtitles, card borders and accents (blue in DAY) no longer fade out; it
+  now looks like a dark theme in night vision (photos of the 01/01). No
+  microSD needed.
+- **Map in the DAY theme**: a chosen dark map (CARTO Dark Matter, Geoapify
+  Dark Matter, OpenStreetMap dark) shows as its light version. In night
+  vision this gives a dark map with red lines instead of a large orange area.
+  Your choice stays saved for the dark themes.
+
+## 1.0.9 — 2027-01-01
+
+### Major
+- **Full Chinese characters**: Options › Keyboard and language › GET CHINESE
+  CHARACTERS downloads the 3,000 common characters that were missing (about
+  0.9 MB, in `core5/fonts`), for names and messages received in Chinese;
+  used after a restart. Wi-Fi needed, no microSD (without a card, the file
+  goes to the Tab5's memory).
+- **Screensaver, two more styles**: RADAR (a slow sweep over the nodes
+  heard) and WATCH BOARD (the time and a short log: messages, nodes, the last
+  one heard, radio, battery), next to CLOCK, in Options › Screen and lock. No
+  microSD needed.
+- **Light maps**: CARTO Positron and Geoapify Positron, the light versions of
+  Dark Matter. With the DAY theme, the default map shows light (a chosen
+  basemap stays as chosen).
+- **Night vision with the DAY theme**: the filter first turns the brightness
+  over, the light ground goes black and the text bright red, instead of a
+  large glaring red area (ArtGateOne's feedback, issue #8). No microSD needed.
+- **Smoother map**: while a finger drags or pinches the map, the edge fades
+  and the acquisition sequence wait; they come back as soon as it lifts.
+
+### Minor
+- Language update button greyed and "UP TO DATE" when the pack in use already
+  has this version's texts; active only when there is something to fetch.
+- **Power too weak**: after a restart caused by a voltage drop (no battery,
+  on a computer's USB port), a banner says so and suggests a wall charger or
+  the battery.
+- Superscript digits (⁰, ⁴ to ⁹) in node names instead of an empty box
+  (ArtGateOne's log, issue #8): a subset of Source Sans 3 (OFL) in
+  `assets/fonts/source-sans-3/`.
+- DAY theme: the names of the nodes on the Home radar keep their full ink
+  (those without a position were too pale).
+- Map log: the number of passes drawn without the fades.
+
+## 1.0.8 — 2027-01-01
+
+### Major
+- **Right time from the start (issue #8)**: the time zone only reached the
+  clock at the first change of a setting; until then the time shown was
+  UTC, an hour early in France or Poland in winter. It is now applied at
+  start and on every change, whether the time is automatic or set by hand.
+  No microSD needed.
+- **Safer drawing on the Map page**: very thin areas (under 16 pixels) and
+  those the PPA handles badly (DIG-734) are turned by the CPU, no longer by
+  the PPA. Those were the transfers lost on the ST7121 and ST7123 screens,
+  which then left the PPA stuck.
+
+### Minor
+- DAY theme: the small grey labels (Home, map) are darker, to read on the
+  light ground.
+- Log: "display: N thin area(s) turned by the CPU" when thin areas were
+  kept from the PPA.
+- Documentation: new pictures (Theme in Options › Screen and lock, the four
+  themes side by side), in French and English.
+
+## 1.0.7 — 2027-01-01
+
+### Major
+- **Themes**: Options › Screen and lock › Theme, a choice of **VIOLET** (the
+  original colours), **AMBER** (amber on warm black), **GLACIER** (glacier
+  blue and mint) or **DAY** (light, to read in full sun). The new theme
+  applies after RESTART. Night vision becomes a setting of its own (NORMAL /
+  NIGHT VISION), over any theme. No microSD needed.
+- **German**: the whole interface in German, built into the firmware (chosen
+  in the welcome assistant or Options › Keyboard and language). No microSD
+  needed.
+- **Chinese**: the whole interface in Simplified Chinese, with its
+  characters (Noto Sans CJK SC reduced to those of the interface), built into
+  the firmware. No microSD needed. A name or message received in Chinese
+  shows only those characters for now.
+
+### Minor
+- The colours of every screen go through one place (`meshcore_theme.c`),
+  checked by a test.
+- A language pack can say `@plural none`: no English plural "s" stuck to a
+  word any more (Chinese).
+- Options › Storage: no more "networkx" in English; French now says "points
+  d’accès Wi-Fi".
+- Firmware: about 0.95 MB free out of 6 (15 %).
+
+## 1.0.6 — 2026-12-31
+
+### Major
+- **QR reader: no more restart when a code is read.** Decoding a QR code
+  takes about 9 KB of stack, and the camera task had only 8: the first code
+  read overflowed it (cyan screen, then a restart). It now has 24, taken from
+  the PSRAM.
+- **Invalid QR code**: the reader only accepts the MeshCore links of a
+  contact or a channel; for any other code (text, website, unreadable code,
+  binary or too long content) it shows "Invalid QR code" and keeps aiming.
+  Nothing is added before you confirm. No microSD needed.
+
+### Minor
+- Stricter MeshCore links: a name with a control character (line break,
+  escape) or a parameter given twice is refused.
+- Log: a QR code's content is never written there, only "contact",
+  "channel" or "invalid", at most once every 5 seconds.
+
+## 1.0.5 — 2026-12-31
+
+### Major
+- **QR reader fixed**: it stayed black. The camera was found, but no room was
+  left to register it among the Tab5's file systems (8 slots, all taken with
+  the microSD, the internal storage, the serial links and the network). CORE5
+  now allows 16. No microSD needed.
+
+### Minor
+- Log: when the camera cannot start for lack of room, the log says so and
+  lists the registered file systems.
+- `core5_log.py` on Linux and macOS: opening the port no longer restarts the
+  Tab5 with `--no-reset` (DTR went low before RTS, which asks for a restart;
+  a 4-hour run on battery was cut that way).
+
+## 1.0.4 — 2026-12-31
+
+### Major
+- **Reply** to a message (issue #7): a long press on a message received in a
+  channel or a room offers **Reply**, which puts the sender's `@[name]` at the
+  start of the message and opens the keyboard, as the MeshCore apps do. No
+  microSD needed.
+
+## 1.0.3 — 2026-12-30
+
+### Major
+- The Tab5's internal memory repaired by itself (issue #6): when more than
+  1 MB of it is taken by pieces no file uses (2.4 MB on ArtGateOne's Tab5,
+  left by the forced restarts of 0.9.52), CORE5 keeps the files in memory,
+  copies them to the microSD card first when there is one
+  (`core5/backup/internal-repair`), formats the internal memory and puts the
+  files back. Map tiles are not put back (they come back from the Internet).
+  Works without a microSD card too.
+- Arrows in names and messages (← ↑ → ↓ ↔ ↕ ⇔): `2192` was missing in
+  ArtGateOne's 1.0.2 log (issue #5). No microSD needed.
+
+## 1.0.2 — 2026-12-30
+
+### Major
+- Superscript and subscript digits in names and messages (⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁿ, ₀ to ₉):
+  they were missing in a name on the Kraków mesh (issue #5). No microSD needed.
+
+### Minor
+- Log: a line break, an emoji joiner or a variation selector is no longer
+  reported as `text: no glyph for …` (only characters meant to be seen
+  count). A name with damaged bytes (broken UTF-8), shown with a box, is now
+  reported as `FFFD`.
+- Log: the internal memory details (`internal storage: …`) really show with a
+  microSD card in; 1.0.1 asked too early and said nothing.
+
+## 1.0.1 — 2026-12-30
+
+### Minor
+- Wear of the Tab5's memory (issue #6): what CORE5 learns about nodes and the
+  list of nodes already announced are written at most every **10 minutes**
+  (instead of 30 s), and before each restart. A power cut loses at most 10
+  minutes of it, which the next adverts bring back. No microSD needed.
+- Serial log: the characters no font can draw are listed, each once
+  (`text: no glyph for …`), to complete the fonts from the names really
+  received (issue #5).
+- Serial log: the Tab5's memory more than half full is detailed at start even
+  with a microSD, folder by folder, with the room no file takes (issue #6:
+  1 MB free out of 4).
+
 ## 1.0.0 — 2026-12-29 (stable)
 
 CORE5's first complete version. It brings together everything versions

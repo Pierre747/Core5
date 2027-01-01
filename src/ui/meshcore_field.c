@@ -3,6 +3,7 @@
 #include "meshcore_clipboard.h"
 #include "meshcore_ui_common.h"
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     lv_obj_t *ta, *eye, *paste;

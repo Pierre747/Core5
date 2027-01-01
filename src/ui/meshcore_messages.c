@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* Card order on the Messages page: CHANNELS, DM, ROOMS. */
 static const meshcore_conversation_type_t card_types[3] = {
@@ -36,6 +37,7 @@ typedef struct {
     bool replies_open;
     lv_obj_t *menu_resend, *menu_delete, *menu_hint; /* the message menu's items */
     lv_obj_t *menu_path, *menu_info; /* 0.9.41: the path on the map */
+    lv_obj_t *menu_reply;            /* 1.0.4 (issue #7): @[sender] in the input */
     bool delete_armed;     /* Supprimer touched once ... */
     uint32_t delete_at;    /* ... at this time */
     /* Conversation menu over the list (long press on a row), in the body. */
@@ -176,7 +178,7 @@ void meshcore_messages_status_text(const meshcore_model_t *m, size_t conversatio
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • direct"), when);
         else
             snprintf(out, MESHCORE_MESSAGES_STATUS_SIZE, _("%s • %u hop%s"), when, (unsigned int)msg->hops,
-                     msg->hops > 1 ? "s" : "");
+                     meshcore_i18n_plural_s(msg->hops > 1));
         break;
     case MESHCORE_MESSAGE_PENDING:
         /* 0.9.14: a DM sent again by itself after a timeout; the last try
@@ -808,6 +810,12 @@ static void open_menu(messages_t *s, lv_obj_t *bubble, uint32_t id)
     lv_obj_set_hidden(s->menu_resend, !(failed || unrelayed));
     lv_obj_set_hidden(s->menu_path, msg->relay_paths == 0); /* 0.9.41: a relay heard: its path */
     lv_obj_set_hidden(s->menu_info, false); /* 0.9.44: every message */
+    /* 1.0.4 (issue #7): a received message of a channel or a room can be
+     * answered to its sender, as the MeshCore apps do; in a private
+     * conversation everything written already goes to that contact. */
+    const meshcore_conversation_t *conv = meshcore_model_conversation(s->model, index);
+    lv_obj_set_hidden(s->menu_reply, s->login || msg->status != MESHCORE_MESSAGE_RECEIVED || conv == NULL ||
+                                         conv->type == MESHCORE_CONVERSATION_DIRECT);
     lv_obj_set_hidden(s->menu_hint, !(failed || unrelayed));
     lv_label_set_text(s->menu_hint, unrelayed ? _("No repeater relayed this message.")
                                               : _("No delivery receipt from the recipient."));
@@ -1139,6 +1147,29 @@ static void path_clicked(lv_event_t *e)
 }
 
 /* 0.9.44: the message's Info. */
+/* 1.0.4 (issue #7): Répondre puts "@[name] " at the start of the input, the
+ * mention the MeshCore apps write and show; once, whatever was typed stays
+ * after it. */
+static void reply_to_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    uint32_t id = s->menu_id;
+    close_menu(s);
+    const meshcore_message_t *msg = s->model != NULL ? meshcore_model_find_message(s->model, id, NULL) : NULL;
+    if (msg == NULL || s->login || s->input == NULL)
+        return;
+    const char *name = msg->sender; /* its name on the mesh, not the one given here: others know that one */
+    char mention[MESHCORE_MODEL_NAME_SIZE + 8U];
+    if (name == NULL || name[0] == '\0' || snprintf(mention, sizeof(mention), "@[%s] ", name) >= (int)sizeof(mention))
+        return;
+    if (strncmp(lv_textarea_get_text(s->input), mention, strlen(mention)) != 0) {
+        lv_textarea_set_cursor_pos(s->input, 0);
+        lv_textarea_add_text(s->input, mention); /* the byte limit applies (input_event) */
+    }
+    lv_textarea_set_cursor_pos(s->input, LV_TEXTAREA_CURSOR_LAST);
+    show_keyboard(s, true);
+}
+
 static void info_clicked(lv_event_t *e)
 {
     messages_t *s = lv_event_get_user_data(e);
@@ -1489,7 +1520,11 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_t *info = button(s->menu, _(""
                                        LV_SYMBOL_LIST
                                        "  Info"), 0xE0CDFC, 0x120C1E, 0); /* 0.9.44 */
-    if (resend == NULL || hint == NULL || erase == NULL || path == NULL || info == NULL ||
+    lv_obj_t *answer = button(s->menu, _(""
+                                         LV_SYMBOL_EDIT
+                                         "  Reply"), 0xEFE6FF, 0x120C1E, 0); /* 1.0.4 */
+    if (resend == NULL || hint == NULL || erase == NULL || path == NULL || info == NULL || answer == NULL ||
+        lv_obj_add_event_cb(answer, reply_to_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(info, info_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(path, path_clicked, LV_EVENT_CLICKED, s) == NULL ||
         lv_obj_add_event_cb(resend, resend_clicked, LV_EVENT_CLICKED, s) == NULL ||
@@ -1500,11 +1535,14 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     s->menu_delete = erase;
     s->menu_path = path;
     s->menu_info = info;
+    s->menu_reply = answer;
     lv_obj_move_to_index(path, 0); /* first: above Resend */
     lv_obj_move_to_index(info, 0); /* 0.9.44: Info above all */
+    lv_obj_move_to_index(answer, 0); /* 1.0.4: Reply first, what is most used */
     lv_obj_set_hidden(path, true);
-    lv_obj_t *items[] = {resend, erase, path, info};
-    for (unsigned int i = 0; i < 4; ++i) {
+    lv_obj_set_hidden(answer, true);
+    lv_obj_t *items[] = {resend, erase, path, info, answer};
+    for (unsigned int i = 0; i < 5; ++i) {
         lv_obj_set_size(items[i], c ? 180 : 260, c ? 40 : 52);
         lv_obj_set_style_bg_color(items[i], lv_color_hex(0x3A2554), LV_STATE_PRESSED);
         lv_obj_set_style_radius(items[i], 8, 0);
@@ -1864,6 +1902,8 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->menu_delete = s->menu_id != 0 ? s->menu_delete : NULL;
     out->menu_path = s->menu_path != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_path) ? s->menu_path : NULL;
     out->menu_info = s->menu_info != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_info) ? s->menu_info : NULL;
+    out->menu_reply = s->menu_reply != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_reply) ? s->menu_reply : NULL;
+    out->input = s->input;
     out->quick = s->quick != NULL && !lv_obj_is_hidden(s->quick) ? s->quick : NULL;
     out->replies_open = s->replies_open;
     memcpy(out->reply_items, s->reply_items, sizeof(out->reply_items));

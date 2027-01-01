@@ -58,6 +58,9 @@ bool meshcore_device_apply_language(void);
  * start, before anything shows text; false once fonts are in use (the
  * change then waits for a restart). */
 bool meshcore_device_apply_text_size(void);
+/* 1.0.7: the palette of Options for the screens built from now on (at
+ * start, before any screen); a new choice waits for a restart. */
+void meshcore_device_apply_palette(void);
 /* Free and total memory (0.9.15, Options › Diagnostic), in bytes; a total
  * of 0: absent or unknown. The Tab5 sets the hook (heap_caps, FAT); without
  * one (simulator, tests): the LVGL pool as the RAM, nothing as the PSRAM
@@ -145,7 +148,8 @@ bool meshcore_device_night(void);
 void meshcore_device_detach(void);
 
 /* Platform hooks: backlight 0..100 % (NULL: veil); time: automatic (zone
- * POSIX string) or set by hand (hour, minute). */
+ * POSIX string) or set by hand (hour, minute); hour < 0: the zone only,
+ * given at once when the hook is set and at every change (1.0.8). */
 void meshcore_device_set_backlight_hook(void (*hook)(unsigned int percent));
 void meshcore_device_set_time_hook(void (*hook)(bool automatic, const char *posix_zone, int hour, int minute));
 /* Speaker (0.9.0): plays a sound at a volume 0..100; NULL (simulator): mute. */

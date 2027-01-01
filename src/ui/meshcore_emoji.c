@@ -1,4 +1,5 @@
 #include "meshcore_emoji.h"
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef ESP_PLATFORM
@@ -266,6 +267,59 @@ size_t meshcore_emoji_trace(uint32_t *codes, size_t max, uint32_t *count, int32_
     return n;
 }
 
+/* 1.0.1, diagnosis: the characters no font could draw (LVGL's box), each
+ * once, for the serial log (meshcore_emoji_missing). Filled from the draw
+ * threads: a slot is taken with an atomic compare-and-swap, no lock. */
+#define MISSING 32
+static uint32_t missing[MISSING];
+
+/* 1.0.1: characters drawn as nothing on purpose (line breaks, joiners,
+ * variation selectors, tags) are not missing glyphs: Pierre's log said
+ * "no glyph for 000A" for a line break. */
+static bool invisible(uint32_t code)
+{
+    return code < 0x20U || (code >= 0x7FU && code <= 0x9FU) || code == 0xADU || (code >= 0x200BU && code <= 0x200FU) ||
+           (code >= 0x2028U && code <= 0x202EU) || (code >= 0x2060U && code <= 0x206FU) ||
+           (code >= 0xFE00U && code <= 0xFE0FU) || code == 0xFEFFU || (code >= 0xE0000U && code <= 0xE01EFU);
+}
+
+static void note_missing(uint32_t code)
+{
+    /* 1.0.2: LVGL reads broken UTF-8 (a byte that starts nothing, a cut
+     * sequence) as 0 and draws a box: noted as FFFD, the replacement
+     * character (ArtGateOne's photo: a box in a repeater's name, nothing in
+     * the log). */
+    if (code == 0)
+        code = 0xFFFDU;
+    if (invisible(code))
+        return;
+    for (size_t i = 0; i < MISSING; ++i) {
+        uint32_t seen = __atomic_load_n(&missing[i], __ATOMIC_RELAXED);
+        if (seen == code)
+            return;
+        if (seen == 0) {
+            uint32_t expected = 0;
+            if (__atomic_compare_exchange_n(&missing[i], &expected, code, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED) ||
+                expected == code)
+                return;
+        }
+    }
+}
+
+size_t meshcore_emoji_missing(uint32_t *codes, size_t max)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < MISSING; ++i) {
+        uint32_t c = __atomic_load_n(&missing[i], __ATOMIC_RELAXED);
+        if (c == 0)
+            break;
+        if (codes != NULL && n < max)
+            codes[n] = c;
+        ++n;
+    }
+    return n;
+}
+
 /* Glyph images. LVGL puts a glyph's top at line top + (line height -
  * baseline) - height - ofs_y, with the text font's metrics: ofs_y centres
  * the emoji on the line. */
@@ -291,6 +345,8 @@ static const void *path_cb(const lv_font_t *font, uint32_t unicode, uint32_t uni
             return &blank;
     } else {
         img = meshcore_emoji_image_scaled(unicode, m->scale);
+        if (img == NULL)
+            note_missing(unicode);
     }
     if (img != NULL && text != NULL) {
         int32_t lh = text->line_height, h = (int32_t)img->header.h;

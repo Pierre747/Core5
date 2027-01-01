@@ -2,6 +2,7 @@
  * fallback, notes, pan, zoom, recentre, compact layout and lifetime. */
 #include "ui_test_helpers.h"
 #include "ui/meshcore_map.h"
+#include "ui/meshcore_theme.h"
 #include "ui/meshcore_input.h"
 #include "app/meshcore_storage.h"
 #include "ui/meshcore_map_nodes.h"
@@ -709,11 +710,11 @@ static void test_gestures(void)
      * still hidden; then all off. No tap, no card, no élan. */
     fake_fingers.count = 1;
     run(60);
-    CHECK(meshcore_map_snapshot(map, &snap) && snap.dragging);
+    CHECK(meshcore_map_snapshot(map, &snap) && snap.dragging && snap.moving); /* 1.0.9: no edge fades now */
     fake_fingers = (meshcore_input_fingers_t){0};
     finger_down = false;
     run(1000);
-    CHECK(meshcore_map_snapshot(map, &snap) && !snap.dragging && !snap.flinging && snap.flings == 0);
+    CHECK(meshcore_map_snapshot(map, &snap) && !snap.dragging && !snap.moving && !snap.flinging && snap.flings == 0);
     CHECK(!snap.tap_pending && !snap.card_open && position_serial() == serial);
     CHECK(near(snap.centre, centre, 1e-9));
     /* The followed finger lifts first: the map waits for the other one,
@@ -1112,6 +1113,16 @@ static void test_saved_settings(void)
     meshcore_map_set_storage(card);
     CHECK(strcmp(meshcore_map_config()->basemap, "geoapify/dark-matter-purple-roads") == 0);
     CHECK(!meshcore_map_config()->fixed_set);
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0);
+    /* 1.0.11, the DAY theme: the chosen dark map stays (its tiles are
+     * lightened when decoded, meshcore_tiles_lighten). */
+    meshcore_theme_use(MESHCORE_PALETTE_DAY);
+    meshcore_map_set_storage(card);
+    CHECK(strcmp(meshcore_map_config()->basemap, "geoapify/dark-matter-purple-roads") == 0); /* the choice kept */
+    CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0 &&
+          meshcore_map_current_basemap()->dark);
+    meshcore_theme_use(MESHCORE_PALETTE_VIOLET);
+    meshcore_map_set_storage(card);
     CHECK(strcmp(meshcore_map_current_basemap()->id, "geoapify/dark-matter-purple-roads") == 0);
     /* An unknown basemap in the file: the default, nothing else changed. */
     static const char odd[] = MESHCORE_MAP_CONFIG_MAGIC "\nbasemap=custom/nowhere\ncache_mib=1024\nbad line\n";

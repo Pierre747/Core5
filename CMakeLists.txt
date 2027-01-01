@@ -166,13 +166,15 @@ add_library(meshcore_app STATIC src/app/meshcore_model.c src/app/meshcore_sim.c 
     src/app/meshcore_sha256.c src/app/meshcore_random.c src/app/meshcore_geo.c src/app/meshcore_geo_filter.c src/app/meshcore_radio_presets.c src/app/meshcore_touch.c src/app/meshcore_packet.c src/app/meshcore_tiles.c
     src/app/meshcore_png.c src/app/meshcore_storage.c src/app/meshcore_seen.c src/app/meshcore_names.c src/app/meshcore_nodes_file.c src/app/meshcore_gps_hunt.c src/app/meshcore_rtc.c src/app/meshcore_quick_replies.c src/app/meshcore_sound.c src/app/meshcore_basemap.c src/app/meshcore_clock.c
     src/app/meshcore_tile_cache.c src/app/meshcore_tile_job.c src/app/meshcore_map_config.c src/app/meshcore_keys.c
-    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
+    src/app/meshcore_http.c src/app/meshcore_tile_fetch.c src/app/meshcore_wifi.c src/app/meshcore_wifi_file.c src/app/meshcore_keys_file.c src/app/meshcore_history.c src/app/meshcore_storage_usage.c src/app/meshcore_storage_repair.c src/app/meshcore_ppa_area.c src/app/meshcore_wipe.c src/app/meshcore_log_export.c src/app/meshcore_net_probe.c
     src/app/meshcore_tile_memory.c src/app/meshcore_trace.c src/app/meshcore_prefs.c src/app/meshcore_radio_link.c src/app/meshcore_usb_serial.c src/app/meshcore_ble_link.c src/app/meshcore_path.c src/app/meshcore_boot_guard.c src/app/meshcore_mesh_auto.c src/app/meshcore_update.c
     src/app/meshcore_iplocate.c
     src/app/meshcore_tzauto.c
     src/app/meshcore_battery_log.c
     src/app/meshcore_i18n.c
     src/app/meshcore_lang.c
+    src/app/meshcore_cjk_file.c
+    src/app/meshcore_sun.c
     src/app/meshcore_lang_builtin.c
     src/app/meshcore_bt.c src/app/meshcore_logbook.c src/app/meshcore_backup.c
     src/app/meshcore_nmea.c src/app/meshcore_gps.c src/app/meshcore_companion.c src/app/meshcore_battery.c
@@ -201,8 +203,8 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(meshcore_app PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_library(meshcore_ui STATIC
-    src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c
-    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_map_nodes.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_night.c src/ui/meshcore_screensaver.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c src/ui/meshcore_mesh_options.c
+    src/ui/meshcore_workspace.c src/ui/meshcore_chrome.c src/ui/meshcore_motion.c src/ui/meshcore_home.c src/ui/meshcore_navigation.c src/ui/meshcore_typography.c src/ui/meshcore_cjk_font.c
+    src/ui/meshcore_radar.c src/ui/meshcore_map.c src/ui/meshcore_tile_jpeg.c src/ui/meshcore_settings.c src/ui/meshcore_map_settings.c src/ui/meshcore_wifi_settings.c src/ui/meshcore_connectivity.c src/ui/meshcore_notify.c src/ui/meshcore_emoji.c src/ui/emoji/meshcore_emoji_data.c src/ui/meshcore_ui_common.c src/ui/meshcore_input.c src/ui/meshcore_overlay.c src/ui/meshcore_field.c src/ui/meshcore_clipboard.c src/ui/meshcore_map_acquire.c src/ui/meshcore_map_draw.c src/ui/meshcore_map_reticle.c src/ui/meshcore_map_nodes.c src/ui/meshcore_form.c src/ui/meshcore_options_icons.c src/ui/meshcore_gps_link.c src/ui/meshcore_device.c src/ui/meshcore_night.c src/ui/meshcore_theme.c src/ui/meshcore_screensaver.c src/ui/meshcore_device_settings.c src/ui/meshcore_mesh_settings.c src/ui/meshcore_mesh_options.c
     src/ui/meshcore_pinpad.c src/ui/meshcore_battery_view.c src/ui/meshcore_memory_view.c src/ui/meshcore_boot_screen.c src/ui/meshcore_storage_view.c src/ui/meshcore_wipe_sheet.c src/ui/meshcore_setup.c src/ui/meshcore_statusbar.c src/ui/meshcore_sim_driver.c src/ui/meshcore_messages.c src/ui/meshcore_message_info.c src/ui/meshcore_text_prompt.c src/ui/meshcore_quick_replies_view.c src/ui/meshcore_contacts.c
     src/ui/meshcore_keyboard.c src/ui/meshcore_share.c src/ui/meshcore_scanner.c src/ui/meshcore_node_sheet.c src/ui/meshcore_channel_sheet.c src/ui/meshcore_draw_guard.c src/ui/meshcore_ble_panel.c src/ui/meshcore_radio_sheet.c
     src/ui/fonts/meshcore_display_32.c src/ui/fonts/meshcore_display_24.c
@@ -211,7 +213,7 @@ add_library(meshcore_ui STATIC
     src/ui/fonts/meshcore_mono_11.c src/ui/fonts/meshcore_mono_15.c
     src/ui/fonts/meshcore_mono_9.c src/ui/fonts/meshcore_value_35.c
     src/ui/fonts/meshcore_clock_220.c src/ui/fonts/meshcore_clock_96.c
-    src/ui/fonts/meshcore_supplement.c src/ui/fonts/meshcore_large.c)
+    src/ui/fonts/meshcore_supplement.c src/ui/fonts/meshcore_large.c src/ui/fonts/meshcore_cjk.c)
 target_link_libraries(meshcore_ui PUBLIC lvgl meshcore_app)
 # 0.9.34: labels drawn from a copy of their text (src/ui/meshcore_draw_guard.h).
 target_link_options(meshcore_ui INTERFACE "-Wl,--wrap=lv_draw_label_iterate_characters" "-Wl,-u,__wrap_lv_draw_label_iterate_characters")
@@ -282,6 +284,21 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_storage_usage PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_storage_usage PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_storage_usage COMMAND test_meshcore_storage_usage)
+    add_executable(test_meshcore_storage_repair tests/test_meshcore_storage_repair.c)
+    target_link_libraries(test_meshcore_storage_repair PRIVATE meshcore_app pthread)
+    set_target_properties(test_meshcore_storage_repair PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_storage_repair PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_storage_repair COMMAND test_meshcore_storage_repair)
+    add_executable(test_meshcore_sun tests/test_meshcore_sun.c) # 1.0.12
+    target_link_libraries(test_meshcore_sun PRIVATE meshcore_app m)
+    set_target_properties(test_meshcore_sun PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_sun PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_sun COMMAND test_meshcore_sun)
+    add_executable(test_meshcore_ppa_area tests/test_meshcore_ppa_area.c) # 1.0.8
+    target_link_libraries(test_meshcore_ppa_area PRIVATE meshcore_app)
+    set_target_properties(test_meshcore_ppa_area PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_ppa_area PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_ppa_area COMMAND test_meshcore_ppa_area)
     add_executable(test_meshcore_wipe tests/test_meshcore_wipe.c)
     target_link_libraries(test_meshcore_wipe PRIVATE meshcore_app pthread)
     set_target_properties(test_meshcore_wipe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -402,6 +419,15 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_night PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     target_compile_options(test_meshcore_night PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME meshcore_night COMMAND test_meshcore_night)
+    # 1.0.7: the palettes, and every colour of src/ui through them.
+    add_executable(test_meshcore_theme tests/test_meshcore_theme.c)
+    target_link_libraries(test_meshcore_theme PRIVATE meshcore_ui m)
+    set_target_properties(test_meshcore_theme PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    target_compile_options(test_meshcore_theme PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME meshcore_theme COMMAND test_meshcore_theme)
+    add_test(NAME meshcore_theme_everywhere COMMAND sh -c
+             "missing=$(grep -l lv_color_hex src/ui/*.c | grep -v meshcore_theme.c | xargs grep -L '#include \"meshcore_theme.h\"'); [ -z \"$missing\" ] || { echo \"lv_color_hex without meshcore_theme.h: $missing\"; exit 1; }"
+             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
     add_executable(test_meshcore_usb_serial tests/test_meshcore_usb_serial.c)
     target_link_libraries(test_meshcore_usb_serial PRIVATE meshcore_app)
     set_target_properties(test_meshcore_usb_serial PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -543,6 +569,12 @@ if(BUILD_TESTING AND NOT USE_FREERTOS)
     set_target_properties(test_meshcore_radar PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME meshcore_radar COMMAND test_meshcore_radar)
     set_tests_properties(meshcore_radar PROPERTIES TIMEOUT 30)
+    add_executable(test_meshcore_cjk_font tests/test_meshcore_cjk_font.c) # 1.0.9
+    target_link_libraries(test_meshcore_cjk_font PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
+    target_compile_definitions(test_meshcore_cjk_font PRIVATE MESHCORE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    set_target_properties(test_meshcore_cjk_font PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME meshcore_cjk_font COMMAND test_meshcore_cjk_font)
+    set_tests_properties(meshcore_cjk_font PROPERTIES TIMEOUT 60)
     add_executable(test_meshcore_typography tests/test_meshcore_typography.c)
     target_link_libraries(test_meshcore_typography PRIVATE meshcore_ui ${SDL2_LIBRARIES} m pthread)
     set_target_properties(test_meshcore_typography PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")

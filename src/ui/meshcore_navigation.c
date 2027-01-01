@@ -23,6 +23,7 @@
 #include "app/meshcore_names.h"
 #include "app/meshcore_nodes_file.h"
 #include "app/meshcore_seen.h"
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     lv_obj_t *pages[MESHCORE_TAB_COUNT];
@@ -464,6 +465,27 @@ static bool saver_source(meshcore_screensaver_info_t *out, void *context)
     out->link = meshcore_model_link(s->model);
     const meshcore_radio_config_t *radio = meshcore_model_radio(s->model);
     out->frequency_hz = radio != NULL ? radio->frequency_hz : 0;
+    /* 1.0.9: the watch board's battery and last node heard; the radar's
+     * plots (as Home draws them), only for that style. */
+    const meshcore_device_status_t *dv = meshcore_model_device(s->model);
+    out->battery = dv != NULL && dv->has_battery ? (int)dv->battery_percent : -1;
+    out->charging = dv != NULL && dv->charging;
+    const meshcore_node_t *last = NULL;
+    for (size_t i = 0; i < meshcore_model_node_count(s->model); ++i) {
+        const meshcore_node_t *nd = meshcore_model_node(s->model, i);
+        if (nd != NULL && nd->last_heard_ms != 0 && (last == NULL || nd->last_heard_ms > last->last_heard_ms))
+            last = nd;
+    }
+    if (last != NULL && out->heard >= 0) {
+        snprintf(out->last_name, sizeof(out->last_name), "%s", meshcore_model_node_name(s->model, last));
+        out->last_age_s = now >= last->last_heard_ms ? (now - last->last_heard_ms) / 1000U : 0;
+    }
+    if (meshcore_device_prefs()->saver_style == MESHCORE_SAVER_RADAR) {
+        meshcore_map_position_t own;
+        char note[MESHCORE_RADAR_NOTE_SIZE];
+        meshcore_map_position(&own);
+        meshcore_home_plot(s->model, &own, out->plots, &out->plot_count, out->range, note);
+    }
     return true;
 }
 
@@ -497,6 +519,18 @@ static void nav_event(lv_event_t *e)
     } else if (code == LV_EVENT_VALUE_CHANGED || code == LV_EVENT_LAYOUT_CHANGED ||
                code == LV_EVENT_SIZE_CHANGED)
         sync_pages(nav);
+}
+/* 1.0.12: Options touched in the rail while one of its pages is open: back
+ * to the tiles, as ‹ OPTIONS does (it did nothing: the tab was the active
+ * one). */
+static void settings_tab_clicked(lv_event_t *e)
+{
+    lv_obj_t *nav = lv_event_get_user_data(e);
+    navigation_t *s = nav != NULL ? lv_obj_get_user_data(nav) : NULL;
+    if (s == NULL || s->settings == NULL || lv_tabview_get_tab_active(nav) != MESHCORE_TAB_SETTINGS)
+        return;
+    if (meshcore_settings_opened(s->settings) >= 0)
+        meshcore_settings_open(s->settings, -1);
 }
 static void content_event(lv_event_t *e)
 {
@@ -692,6 +726,8 @@ lv_obj_t *meshcore_navigation_create(lv_obj_t *parent)
         }
         lv_obj_t *button = lv_tabview_get_tab_button(nav, (int32_t)i);
         if (!button)
+            goto fail;
+        if (i == MESHCORE_TAB_SETTINGS && lv_obj_add_event_cb(button, settings_tab_clicked, LV_EVENT_CLICKED, nav) == NULL)
             goto fail;
         surface(button);
         lv_obj_set_flex_grow(button, 0);

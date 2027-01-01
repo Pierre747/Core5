@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* LVGL's image cache API (src/misc/cache/instance/lv_image_cache.h), not
  * exported by lvgl.h in this version. */
@@ -144,6 +145,7 @@ typedef struct {
     /* Drawing figures for the log (0.9.2). */
     uint32_t stats_since;
     unsigned int stat_calls, stat_tiles, stat_full, stat_partial;
+    unsigned int stat_light; /* 1.0.9: passes drawn without the edge fades (a finger on the map) */
 } map_t;
 
 /* Shared by the map and Options > Carte: the card, the settings, the
@@ -335,6 +337,9 @@ static void select_basemap(void)
     const meshcore_basemap_t *b = meshcore_basemap_find(&shared.basemaps, shared.config.basemap);
     if (b == NULL || !b->usable)
         b = default_basemap();
+    /* 1.0.11: no swap for the DAY theme any more (1.0.9 and 1.0.10 showed
+     * the light twin): a dark map is lightened tile by tile instead
+     * (meshcore_tiles_lighten), so night vision gives back the dark map. */
     shared.has_current = b != NULL;
     if (b != NULL)
         shared.current = *b;
@@ -1259,7 +1264,13 @@ static void draw_map(lv_event_t *e)
         }
     }
     graticule(s, layer, &a, left, top);
-    if (meshcore_motion_animated()) /* four gradient bands on every redraw: not on the Tab5 */
+    /* 1.0.9, smoother map: the four gradient bands (about half the map's
+     * pixels blended) and the acquisition sequence wait while a finger moves
+     * or pinches the map; the full frame drawn when it lifts brings them back. */
+    bool moving = s->dragging || s->pinching;
+    if (moving)
+        ++s->stat_light;
+    if (meshcore_motion_animated() && !moving)
         fade(s, layer, &a);
     node_marks(s, layer, &a);
     path_marks(s, layer, &a);
@@ -1283,7 +1294,7 @@ static void draw_map(lv_event_t *e)
                                    : shared.root[0] != '\0' && shared.card.present ? _("MICROSD")
                                                                                      : _("MEMORY"),
                                    sector};
-    if (meshcore_motion_animated()) { /* the acquisition sequence: none without animations */
+    if (meshcore_motion_animated() && !moving) { /* the acquisition sequence: none without animations */
         meshcore_acquire_update(&s->acquire, &in, lv_tick_get());
         meshcore_acquire_draw(&s->acquire, layer, &a, s->compact, lv_tick_get());
     }
@@ -1475,12 +1486,12 @@ static void map_stats(map_t *s, uint32_t now)
     if (lv_tick_diff(now, s->stats_since) < STATS_MS)
         return;
     if (s->stat_calls > 0)
-        meshcore_notice("map", "drawing in %u s: %u passes, %u tiles copied, %u full and %u partial redraws after a tile, %u "
-                                 "nodes, %u names",
-                        STATS_MS / 1000U, s->stat_calls, s->stat_tiles, s->stat_full, s->stat_partial, s->spot_count,
-                        s->name_count);
+        meshcore_notice("map", "drawing in %u s: %u passes (%u light, a finger on the map), %u tiles copied, %u full and %u "
+                                 "partial redraws after a tile, %u nodes, %u names",
+                        STATS_MS / 1000U, s->stat_calls, s->stat_light, s->stat_tiles, s->stat_full, s->stat_partial,
+                        s->spot_count, s->name_count);
     s->stats_since = now;
-    s->stat_calls = s->stat_tiles = s->stat_full = s->stat_partial = 0;
+    s->stat_calls = s->stat_tiles = s->stat_full = s->stat_partial = s->stat_light = 0;
 }
 
 /* Why no approximate position is asked now, NULL when it may be (0.9.4:
@@ -2546,6 +2557,7 @@ bool meshcore_map_snapshot(lv_obj_t *map, meshcore_map_snapshot_t *out)
     snprintf(out->status, sizeof(out->status), "%s", lv_label_get_text(s->status));
     snprintf(out->note, sizeof(out->note), "%s", lv_label_get_text(s->note));
     out->tiles = s->tiles;
+    out->moving = s->dragging || s->pinching;
     out->zoom_in = s->zoom_in;
     out->zoom_out = s->zoom_out;
     out->recentre = s->recentre;

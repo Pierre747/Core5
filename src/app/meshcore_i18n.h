@@ -53,6 +53,9 @@ void meshcore_i18n_reset(void);
 const char *meshcore_i18n_code(void);
 const char *meshcore_i18n_name(void);
 char meshcore_i18n_decimal(void);
+/* 1.0.7: the English plural "s" after a count ("%u node%s"): "s" when many,
+ * "" otherwise, and always "" for a pack with "@plural none" (Chinese). */
+const char *meshcore_i18n_plural_s(bool many);
 /* "@version 0.9.16" of the pack in use: the CORE5 version it was made for
  * (0.9.16); "" for English or a pack without one. */
 #define MESHCORE_I18N_VERSION_SIZE 16U
@@ -72,6 +75,9 @@ void meshcore_i18n_date_pattern(char *out, size_t size, const struct tm *tm, con
  * Options lists the packs of the card. */
 bool meshcore_i18n_peek(const char *text, size_t size, char code[MESHCORE_I18N_CODE_SIZE],
                         char name[MESHCORE_I18N_NAME_SIZE]);
+/* 1.0.9: the CORE5 version a pack was made for (its @version), "" without
+ * one; false when the header is not a pack's. */
+bool meshcore_i18n_peek_version(const char *text, size_t size, char version[MESHCORE_I18N_VERSION_SIZE]);
 /* Whether two printf formats take the same conversions in the same order
  * (exposed for the tests). */
 bool meshcore_i18n_same_format(const char *a, const char *b);

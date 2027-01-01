@@ -14,7 +14,34 @@
 
 #define MESHCORE_PREFS_BLE_OTHERS 3U /* 0.9.40: with the one used, the 4 bonds kept */
 
+/* Night vision on (NIGHT) or off (VIOLET, the name of 0.6). */
 typedef enum { MESHCORE_THEME_VIOLET = 0, MESHCORE_THEME_NIGHT, MESHCORE_THEME_COUNT } meshcore_theme_t;
+/* 1.0.7: the colours of the screens, taken at start (night vision is a
+ * filter over any of them): violet, amber, glacier blue, day (light). */
+/* 1.0.9: what the screensaver shows ("saver_style="): the clock (A), a
+ * radar of the nodes heard (B), a watch board (C). */
+typedef enum {
+    MESHCORE_SAVER_CLOCK = 0,
+    MESHCORE_SAVER_RADAR,
+    MESHCORE_SAVER_BOARD,
+    MESHCORE_SAVER_STYLES
+} meshcore_saver_style_t;
+/* 1.0.12: night vision switched by itself ("night_auto="), never by
+ * default: at set hours (night_from..night_to, minutes of the local day),
+ * or from sunset to sunrise where the Tab5 is. */
+typedef enum {
+    MESHCORE_NIGHT_AUTO_OFF = 0,
+    MESHCORE_NIGHT_AUTO_HOURS,
+    MESHCORE_NIGHT_AUTO_SUN,
+    MESHCORE_NIGHT_AUTO_MODES
+} meshcore_night_auto_t;
+typedef enum {
+    MESHCORE_PALETTE_VIOLET = 0,
+    MESHCORE_PALETTE_AMBER,
+    MESHCORE_PALETTE_GLACIER,
+    MESHCORE_PALETTE_DAY,
+    MESHCORE_PALETTE_COUNT
+} meshcore_palette_t;
 typedef enum {
     MESHCORE_LAYOUT_AZERTY = 0,
     MESHCORE_LAYOUT_QWERTY,
@@ -34,6 +61,7 @@ typedef enum {
 
 typedef struct {
     meshcore_theme_t theme;
+    meshcore_palette_t palette; /* 1.0.7, "palette=" */
     bool sound;              /* sounds on */
     unsigned int volume;     /* 0..100 in steps of 10 */
     bool touch_sound;        /* a click on each touch */
@@ -57,6 +85,9 @@ typedef struct {
      * low backlight, then the screen off after screen_off_s more (0 never);
      * without it, asleep is the screen off at once. */
     bool screensaver;
+    meshcore_saver_style_t saver_style; /* 1.0.9 */
+    meshcore_night_auto_t night_auto;   /* 1.0.12, off by default */
+    unsigned int night_from, night_to;  /* 1.0.12, minutes of the day, steps of 30 */
     unsigned int screen_off_s; /* 0, 60, 300, 600, 1800, 3600 */
     /* 0.9.8: Ne pas déranger every day from dnd_from to dnd_to (minutes of
      * the day, steps of 30; across midnight when from > to, never when
@@ -116,6 +147,8 @@ unsigned int meshcore_prefs_lock_step(unsigned int seconds, int dir);  /* 0, 60,
 unsigned int meshcore_prefs_screen_off_step(unsigned int seconds, int dir); /* 0, 60, 300, 600, 1800, 3600 */
 /* Whether the schedule covers that minute of the day (0..1439). */
 bool meshcore_prefs_dnd_scheduled_at(const meshcore_prefs_t *prefs, unsigned int minute);
+/* 1.0.12: minute (of the local day) inside night_from..night_to. */
+bool meshcore_prefs_night_hours_at(const meshcore_prefs_t *prefs, unsigned int minute);
 /* Next allowed time of the schedule, 30 min away, wrapping around midnight. */
 unsigned int meshcore_prefs_dnd_step(unsigned int minute, int dir);
 /* "22:00". */
@@ -133,6 +166,8 @@ const meshcore_timezone_t *meshcore_prefs_timezone(size_t index);
 /* "AZERTY", "QWERTY", "QWERTZ"; "Violet", "Night vision" (translated). */
 const char *meshcore_prefs_layout_name(meshcore_layout_t layout);
 const char *meshcore_prefs_theme_name(meshcore_theme_t theme);
+/* 1.0.7: "Violet", "Amber", "Glacier", "Day" (translated). */
+const char *meshcore_prefs_palette_name(meshcore_palette_t palette);
 
 /* "theme=violet\n..." into out; the length, or 0 when it does not fit. */
 size_t meshcore_prefs_write(const meshcore_prefs_t *prefs, char *out, size_t size);

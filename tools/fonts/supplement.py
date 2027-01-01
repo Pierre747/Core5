@@ -37,8 +37,15 @@ LATIN1 = "".join(chr(c) for c in range(0xA1, 0x100) if c != 0xAD)
 # and Maltese users; ĸ ŉ ſ (obsolete) aside, Romanian's Ș ș Ț ț added.
 EXTENDED_A = "".join(chr(c) for c in range(0x100, 0x180) if c not in (0x138, 0x149, 0x17F))
 EXTENDED_A += "ȘșȚț"  # Romanian (comma below, Latin Extended-B)
+# 1.0.2 (issue #5 log, 1.0.1: "no glyph for 2076 2078 2075" in a contact's
+# name): superscript and subscript digits and signs; covered() keeps those a
+# font or its stand-in holds (Liberation has ⁴-⁹ ⁿ ₀-₉, not ⁰).
+SUPERSCRIPTS = "".join(chr(c) for c in [0x2070] + list(range(0x2074, 0x208F)))
+# 1.0.3 (issue #5 log, 1.0.2: "no glyph for 2192"): the arrows; Liberation
+# has ← ↑ → ↓ ↔ ↕ ↨ ⇔.
+ARROWS = "".join(chr(c) for c in range(0x2190, 0x2200))
 _CHARSET = set((Path(__file__).resolve().parent / "charset.txt").read_text(encoding="utf-8"))
-CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A) - _CHARSET, key=ord))  # sorted by code point
+CHARS = "".join(sorted(set(SPANISH + POLISH + LATIN1 + EXTENDED_A + SUPERSCRIPTS + ARROWS) - _CHARSET, key=ord))  # sorted by code point
 
 
 def covered(path, chars):
@@ -51,9 +58,16 @@ def covered(path, chars):
 # display font, as square) rather than left as boxes; 0.9.54: what neither
 # has (Ĉ Ĥ Ŋ Ŧ...) from Liberation Sans. D-DIN (the big home figure, the
 # logo) has no stand-in: it never shows message text.
-STAND_INS = {"Rajdhani-Regular.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
-             "Rajdhani-Medium.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf"),
-             "Oxanium-SemiBold.ttf": ("liberation/LiberationSans-Bold.ttf",)}
+# 1.0.9: the superscript digits ⁰ ⁴..⁹ (issue #8, a Polish node name) that
+# none of them has, from a subset of Source Sans 3 SemiBold (SIL OFL 1.1).
+SUPERSCRIPT_STAND_IN = "source-sans-3/CORE5-Superscripts.ttf"
+STAND_INS = {"Rajdhani-Regular.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf",
+                                      SUPERSCRIPT_STAND_IN),
+             "Rajdhani-Medium.ttf": ("oxanium/Oxanium-SemiBold.ttf", "liberation/LiberationSans-Bold.ttf",
+                                     SUPERSCRIPT_STAND_IN),
+             "Oxanium-SemiBold.ttf": ("liberation/LiberationSans-Bold.ttf", SUPERSCRIPT_STAND_IN),
+             "LiberationMono-Regular.ttf": (SUPERSCRIPT_STAND_IN,),
+             "LiberationSans-Bold.ttf": (SUPERSCRIPT_STAND_IN,)}
 _CMAPS = {}
 
 

@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.0.0
+@version 1.1.0
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -131,6 +131,9 @@ msgstr " • aún no responde"
 msgid "#HASHTAG CHANNEL"
 msgstr "#CANAL HASHTAG"
 
+msgid "%d %% • charging"
+msgstr "%d %% • cargando"
+
 msgid "%d backup(s) sent over USB: keep them on the computer."
 msgstr "%d copia(s) de seguridad enviada(s) por USB: guárdalas en el ordenador."
 
@@ -202,6 +205,9 @@ msgstr "%s MHz • SF%u • %s kHz"
 
 msgid "%s MHz • SF%u • %s kHz • %d dBm"
 msgstr "%s MHz • SF%u • %s kHz • %d dBm"
+
+msgid "%s UP TO DATE"
+msgstr "%s AL DÍA"
 
 msgid "%s answers again: messages go through it."
 msgstr "%s responde de nuevo: los mensajes pasan por él."
@@ -308,11 +314,20 @@ msgstr "%s, %u archivo"
 msgid "%s, %u files"
 msgstr "%s, %u archivos"
 
+msgid "%s, %u h ago"
+msgstr "%s, hace %u h"
+
+msgid "%s, %u min ago"
+msgstr "%s, hace %u min"
+
 msgid "%s, %u min before it arrived"
 msgstr "%s, %u min antes de llegar"
 
 msgid "%s, %u s before it arrived"
 msgstr "%s, %u s antes de llegar"
+
+msgid "%s, just now"
+msgstr "%s, ahora mismo"
 
 msgid "%s: %s"
 msgstr "%s: %s"
@@ -376,6 +391,9 @@ msgstr "%u red(es) conocida(s)"
 
 msgid "%u message(s) back"
 msgstr "%u mensaje(s) recuperado(s)"
+
+msgid "%u more Chinese characters in use, for names and messages."
+msgstr "%u caracteres chinos más en uso, para nombres y mensajes."
 
 msgid "%u new messages • %s"
 msgstr "%u mensajes nuevos • %s"
@@ -551,6 +569,9 @@ msgstr "TODOS"
 msgid "ALL READ"
 msgstr "TODO LEÍDO"
 
+msgid "AMBER"
+msgstr "ÁMBAR"
+
 msgid "API KEYS"
 msgstr "CLAVES API"
 
@@ -653,6 +674,12 @@ msgstr "Ya está en tus contactos: se actualizarán el nombre y el tipo."
 msgid "Already in your list"
 msgstr "Ya está en tu lista"
 
+msgid "Amber"
+msgstr "Ámbar"
+
+msgid "Amber, glacier or day: the same screens in other colours. Day is light, to read in full sun. Applies after a restart."
+msgstr "Ámbar, glaciar o día: las mismas pantallas en otros colores. Día es claro, para leer a pleno sol. Se aplica tras un reinicio."
+
 msgid "An addition is already running, try again in a moment."
 msgstr "Ya hay una adición en curso, vuelve a intentarlo en un momento."
 
@@ -704,6 +731,12 @@ msgstr "Añadido automático de los nodos oídos"
 msgid "Automatic advert"
 msgstr "Anuncio automático"
 
+msgid "Automatic night vision"
+msgstr "Visión nocturna automática"
+
+msgid "Automatic night vision off: only the buttons switch it."
+msgstr "Visión nocturna automática apagada: solo los botones la cambian."
+
 msgid "Automatic time (Internet or mesh)"
 msgstr "Hora automática (Internet o mesh)"
 
@@ -724,6 +757,9 @@ msgstr "ANCHO DE BANDA"
 
 msgid "BASEMAP"
 msgstr "MAPA BASE"
+
+msgid "BATTERY"
+msgstr "BATERÍA"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
@@ -866,6 +902,12 @@ msgstr "CANAL • PÚBLICO"
 msgid "CHANNELS"
 msgstr "CANALES"
 
+msgid "CHINESE CHARACTERS DOWNLOADED"
+msgstr "CARACTERES CHINOS DESCARGADOS"
+
+msgid "CHINESE CHARACTERS INSTALLED"
+msgstr "CARACTERES CHINOS INSTALADOS"
+
 msgid "CHOSEN"
 msgstr "ELEGIDOS"
 
@@ -877,6 +919,9 @@ msgstr "CLIENTE"
 
 msgid "CLIENTS"
 msgstr "CLIENTES"
+
+msgid "CLOCK"
+msgstr "RELOJ"
 
 msgid "CLOSE"
 msgstr "CERRAR"
@@ -1016,6 +1061,12 @@ msgstr "Comprobando la firma y la imagen…"
 msgid "Checking…"
 msgstr "Comprobando…"
 
+msgid "Chinese characters downloaded: %u characters. Restart to use them."
+msgstr "Caracteres chinos descargados: %u caracteres. Reinicia para usarlos."
+
+msgid "Chinese names and messages: GET CHINESE CHARACTERS adds the 3,000 most common ones (about 0.9 MB, on the microSD or in the Tab5's memory), used after a restart."
+msgstr "Nombres y mensajes en chino: OBTENER CARACTERES CHINOS añade los 3.000 más comunes (unos 0,9 MB, en la microSD o en la memoria de la Tab5), usados tras un reinicio."
+
 msgid "Choose the MeshCore preset of your mesh: all nodes that hear each other have the same frequency, the same bandwidth, the same SF and the same CR. The power is up to you."
 msgstr "Elige el preajuste MeshCore de tu red: todos los nodos que se oyen tienen la misma frecuencia, el mismo ancho de banda, el mismo SF y el mismo CR. La potencia la decides tú."
 
@@ -1109,6 +1160,9 @@ msgstr "Crear un canal privado"
 msgid "Current setting, not a preset: %s"
 msgstr "Ajuste actual, no es un preajuste: %s"
 
+msgid "DAY"
+msgstr "DÍA"
+
 msgid "DECEMBER"
 msgstr "DICIEMBRE"
 
@@ -1147,6 +1201,9 @@ msgstr "Zona de peligro"
 
 msgid "Date and time"
 msgstr "Fecha y hora"
+
+msgid "Day"
+msgstr "Día"
 
 msgid "Delete contacts inactive for"
 msgstr "Eliminar los contactos inactivos desde hace"
@@ -1210,6 +1267,9 @@ msgstr "Descarga fallida: no hay microSD o no se puede escribir en ella."
 
 msgid "Download failed: this pack is not in the CORE5 repository."
 msgstr "Descarga fallida: este pack no está en el repositorio de CORE5."
+
+msgid "Download refused: the file is not a CORE5 font."
+msgstr "Descarga rechazada: el archivo no es una fuente de CORE5."
 
 msgid "Download refused: the file is not a valid pack of this language."
 msgstr "Descarga rechazada: el archivo no es un pack válido de este idioma."
@@ -1367,6 +1427,12 @@ msgstr "Desde aquí"
 msgid "GET %s"
 msgstr "OBTENER %s"
 
+msgid "GET CHINESE CHARACTERS"
+msgstr "OBTENER CARACTERES CHINOS"
+
+msgid "GLACIER"
+msgstr "GLACIAR"
+
 msgid "GPS"
 msgstr "GPS"
 
@@ -1430,6 +1496,9 @@ msgstr "Ponle un nombre al canal (31 bytes como máximo)."
 msgid "Give the node a name (31 bytes at most)."
 msgstr "Ponle un nombre al nodo (31 bytes como máximo)."
 
+msgid "Glacier"
+msgstr "Glaciar"
+
 msgid "Grove port: no answer yet. Plug a Unit C6L into it, or a MeshCore companion (USB firmware) into the USB-A port."
 msgstr "Puerto Grove: aún sin respuesta. Conecta un Unit C6L, o un compañero MeshCore (firmware USB) al puerto USB-A."
 
@@ -1453,6 +1522,9 @@ msgstr "MANTENER PARA BORRAR TODO"
 
 msgid "HOME"
 msgstr "INICIO"
+
+msgid "HOURS"
+msgstr "HORAS"
 
 msgid "HTTPS • ONLINE"
 msgstr "HTTPS • EN LÍNEA"
@@ -1546,6 +1618,12 @@ msgstr "Internet sin comprobar"
 
 msgid "Invalid"
 msgstr "No válida"
+
+msgid "Invalid QR code: MeshCore link unreadable or incomplete."
+msgstr "Código QR no válido: enlace MeshCore ilegible o incompleto."
+
+msgid "Invalid QR code: not a MeshCore contact or channel."
+msgstr "Código QR no válido: no es un contacto ni un canal MeshCore."
 
 msgid "Invalid key: it takes 32 characters, from 0 to 9 and from a to f."
 msgstr "Clave no válida: hacen falta 32 caracteres, de 0 a 9 y de a a f."
@@ -1654,6 +1732,9 @@ msgstr "GRANDE"
 
 msgid "LAST ADVERT"
 msgstr "ÚLTIMO ANUNCIO"
+
+msgid "LAST HEARD"
+msgstr "ÚLTIMO OÍDO"
 
 msgid "LAST SIGNAL"
 msgstr "ÚLTIMA SEÑAL"
@@ -1841,9 +1922,6 @@ msgstr "Memoria"
 msgid "Memory, logs"
 msgstr "Memoria, registros"
 
-msgid "MeshCore QR code unreadable or incomplete."
-msgstr "Código QR MeshCore ilegible o incompleto."
-
 msgid "Message history"
 msgstr "Historial de mensajes"
 
@@ -1925,6 +2003,9 @@ msgstr "NODO"
 msgid "NODE NAME"
 msgstr "NOMBRE DEL NODO"
 
+msgid "NODES"
+msgstr "NODOS"
+
 msgid "NODES HEARD · 1 H"
 msgstr "NODOS OÍDOS · 1 H"
 
@@ -1990,6 +2071,12 @@ msgstr "Nueva versión disponible: %s%s%s. Se sigue instalando por USB: paquete 
 
 msgid "Night vision"
 msgstr "Visión nocturna"
+
+msgid "Night vision by itself from %s to %s; the quick button still switches it by hand until the next turn."
+msgstr "Visión nocturna sola de %s a %s; el botón rápido aún la cambia a mano hasta el próximo paso."
+
+msgid "Night vision by itself from sunset to sunrise, worked out from the Tab5's position and the date; the quick button still switches it by hand until the next turn."
+msgstr "Visión nocturna sola del atardecer al amanecer, calculados con la posición de la Tab5 y la fecha; el botón rápido aún la cambia a mano hasta el próximo paso."
 
 msgid "Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."
 msgstr "Visión nocturna: un filtro rojo sobre toda la pantalla mantiene tus ojos adaptados a la oscuridad."
@@ -2200,6 +2287,9 @@ msgstr "Numea (UTC+11)"
 
 msgid "OCTOBER"
 msgstr "OCTUBRE"
+
+msgid "OFF"
+msgstr "APAGADO"
 
 msgid "OFFLINE"
 msgstr "SIN CONEXIÓN"
@@ -2447,6 +2537,9 @@ msgstr "Posición y mapa"
 msgid "Position in adverts"
 msgstr "Posición en los anuncios"
 
+msgid "Power too weak"
+msgstr "Alimentación demasiado débil"
+
 msgid "Prefetch"
 msgstr "Precarga"
 
@@ -2482,6 +2575,9 @@ msgstr "Respuestas rápidas"
 
 msgid "Quota reached"
 msgstr "Cuota alcanzada"
+
+msgid "RADAR"
+msgstr "RADAR"
 
 msgid "RADIO"
 msgstr "RADIO"
@@ -2780,6 +2876,9 @@ msgstr "ESTADO"
 msgid "STRICT OFFLINE"
 msgstr "SIN CONEXIÓN ESTRICTO"
 
+msgid "SUN"
+msgstr "SOL"
+
 msgid "SUNDAY"
 msgstr "DOMINGO"
 
@@ -2984,6 +3083,9 @@ msgstr "Sin conexión estricto: ninguna precarga."
 msgid "Summary"
 msgstr "Resumen"
 
+msgid "Sunset and sunrise need a position (GPS, fixed or from the Internet): until there is one, from %s to %s."
+msgstr "El atardecer y el amanecer necesitan una posición (GPS, fija o de Internet): mientras tanto, de %s a %s."
+
 msgid "TAB5 POSITION UNKNOWN (GPS OR FIXED)"
 msgstr "POSICIÓN DE LA TAB5 DESCONOCIDA (GPS O FIJA)"
 
@@ -3074,6 +3176,9 @@ msgstr "El módulo Wi-Fi ESP32-C6 no responde. Reinicia la Tab5 para volver a in
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "La Tab5 descarga la nueva versión, comprueba su firma y se reinicia con ella. Toca CONFIRMAR."
 
+msgid "The Tab5 restarted because its power supply dropped. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
+msgstr "La Tab5 se reinició porque su alimentación bajó. Sin la batería, el puerto USB de un ordenador puede no bastar: usa un cargador de pared o la batería."
+
 msgid "The board on the USB-A port (%s) does not answer as a MeshCore companion: flash it with the companion firmware for USB (not Bluetooth, not repeater), for example on flasher.meshcore.io."
 msgstr "La placa del puerto USB-A (%s) no responde como compañero MeshCore: grábale el firmware compañero para USB (ni Bluetooth, ni repetidor), por ejemplo en flasher.meshcore.io."
 
@@ -3128,6 +3233,12 @@ msgstr "Los demás nodos ven el nombre (31 bytes como máximo). Todos los nodos 
 msgid "The name the other nodes see in your adverts (CMD_SET_ADVERT_NAME)."
 msgstr "El nombre que ven los demás nodos en tus anuncios (CMD_SET_ADVERT_NAME)."
 
+msgid "The new colours apply after a restart."
+msgstr "Los nuevos colores se aplican tras un reinicio."
+
+msgid "The new colours apply when CORE5 starts again."
+msgstr "Los nuevos colores se aplicarán cuando CORE5 vuelva a arrancar."
+
 msgid "The new text size applies after a restart."
 msgstr "El nuevo tamaño del texto se aplica tras un reinicio."
 
@@ -3175,9 +3286,6 @@ msgstr "Tema"
 
 msgid "Then screen off after"
 msgstr "Luego apagar la pantalla tras"
-
-msgid "This QR code is not a MeshCore link."
-msgstr "Este código QR no es un enlace MeshCore."
 
 msgid "This Tab5 cannot install by itself yet: flash version 0.9.20 or later once over USB."
 msgstr "Esta Tab5 aún no puede instalar sola: flashea una vez por USB la versión 0.9.20 o posterior."
@@ -3361,6 +3469,9 @@ msgstr "Tensión %u%c%02u V\n"
 
 msgid "Volume"
 msgstr "Volumen"
+
+msgid "WATCH BOARD"
+msgstr "CUADRO DE GUARDIA"
 
 msgid "WEDNESDAY"
 msgstr "MIÉRCOLES"
@@ -3991,4 +4102,7 @@ msgstr "  Borrar"
 
 msgid "  RENAME"
 msgstr "  RENOMBRAR"
+
+msgid "  Reply"
+msgstr "  Responder"
 

@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define MAX_CARDS 4U
 #define STRIP_H 64    /* the cards under the title, wide layout: one line, finger-sized */

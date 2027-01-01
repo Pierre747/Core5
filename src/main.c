@@ -26,6 +26,7 @@
 #include "hal/hal.h"
 #include "simulator.h"
 #include "simulator_keys.h"
+#include "ui/meshcore_cjk_font.h"
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_setup.h"
@@ -82,8 +83,11 @@ static void apply_time(bool automatic, const char *zone, int hour, int minute)
     struct tm local;
     if(localtime_r(&now, &local) != NULL)
       meshcore_sim_set_wall_clock(time_sim, (uint16_t)(local.tm_hour * 60 + local.tm_min));
-  } else {
+  } else if(hour >= 0 && minute >= 0) {
     meshcore_sim_set_wall_clock(time_sim, (uint16_t)(hour * 60 + minute));
+  } else { /* hour < 0: the zone only (1.0.8) */
+    setenv("TZ", zone, 1);
+    tzset();
   }
 }
 
@@ -143,6 +147,8 @@ int main(int argc, char **argv)
     meshcore_device_set_storage(sd != NULL && sd[0] != '\0' ? sd : "sdcard");
     meshcore_device_apply_language(); /* English, or the pack of the card */
     meshcore_device_apply_text_size(); /* 0.9.26: normal or large */
+    (void)meshcore_cjk_font_load(meshcore_device_storage()); /* 1.0.9 */
+    meshcore_device_apply_palette(); /* 1.0.7: the colours, before any screen */
     meshcore_device_attach(display);
   }
   /* API keys of the simulator: RAM only, never on disk nor in a log,

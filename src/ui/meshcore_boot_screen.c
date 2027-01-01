@@ -4,6 +4,7 @@
 #include "meshcore_ui_common.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define BACKGROUND 0x080712
 #define MARK 0xAE72FD

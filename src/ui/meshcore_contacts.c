@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* Animation timing. */
 #define FRAME_MS 33U        /* while an action runs or flashes */
@@ -103,7 +104,7 @@ void meshcore_contacts_discovery_text(const meshcore_model_t *m, char out[MESHCO
     case MESHCORE_ACTION_QUEUED:
     case MESHCORE_ACTION_RUNNING:
         snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("Discovery running… %u answer%s"), (unsigned int)n,
-                 n > 1 ? "s" : "");
+                 meshcore_i18n_plural_s(n > 1));
         return;
     case MESHCORE_ACTION_FAILED:
         snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Discovery failed: check the radio module"));
@@ -114,16 +115,16 @@ void meshcore_contacts_discovery_text(const meshcore_model_t *m, char out[MESHCO
     size_t done = 0, total = 0;
     if (meshcore_model_inquiry(m, &done, &total)) { /* 0.9.49 */
         snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("%u node%s in direct range • asking them: %u/%u"), (unsigned int)n,
-                 n > 1 ? "s" : "", (unsigned int)(done + 1U > total ? total : done + 1U), (unsigned int)total);
+                 meshcore_i18n_plural_s(n > 1), (unsigned int)(done + 1U > total ? total : done + 1U), (unsigned int)total);
         return;
     }
     if (!meshcore_model_discovery_done(m, &started))
         snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, "%s", _("Discover: looks for nodes in direct range"));
     else if (age_of(m, started, age))
         snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("%u node%s in direct range • %s"), (unsigned int)n,
-                 n > 1 ? "s" : "", age);
+                 meshcore_i18n_plural_s(n > 1), age);
     else
-        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("%u node%s in direct range"), (unsigned int)n, n > 1 ? "s" : "");
+        snprintf(out, MESHCORE_CONTACTS_TEXT_SIZE, _("%u node%s in direct range"), (unsigned int)n, meshcore_i18n_plural_s(n > 1));
 }
 
 void meshcore_contacts_advert_text(const meshcore_model_t *m, char out[MESHCORE_CONTACTS_TEXT_SIZE])

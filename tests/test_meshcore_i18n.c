@@ -36,9 +36,14 @@ static char *read_all(const char *path, size_t *size)
 static void test_packs(void)
 {
     static const struct {
-        const char *code, *name, *off, *date;
-    } packs[] = {{"fr", "Français", "coupé", "SAMEDI 12 DÉCEMBRE"}, {"es", "Español", "desactivado", "SÁBADO 12 DE DICIEMBRE"}};
-    for (unsigned int i = 0; i < 2; ++i) {
+        const char *code, *name, *off, *date, *day;
+        char decimal;
+        const char *plural; /* 1.0.7: the English plural "s" after a count */
+    } packs[] = {{"fr", "Français", "coupé", "SAMEDI 12 DÉCEMBRE", "12/12/2026", ',', "s"},
+                 {"es", "Español", "desactivado", "SÁBADO 12 DE DICIEMBRE", "12/12/2026", ',', "s"},
+                 {"de", "Deutsch", "aus", "SAMSTAG, 12. DEZEMBER", "12.12.2026", ',', "s"},
+                 {"zh", "中文", "关", "十二月12日 星期六", "2026年12月12日 星期六", '.', ""}}; /* de, zh: 1.0.7 */
+    for (unsigned int i = 0; i < sizeof(packs) / sizeof(packs[0]); ++i) {
         char path[512];
         snprintf(path, sizeof(path), "%s/lang/%s.lang", MESHCORE_SOURCE_DIR, packs[i].code);
         size_t size = 0;
@@ -49,13 +54,14 @@ static void test_packs(void)
         CHECK(strcmp(meshcore_i18n_code(), "en") == 0); /* checking does not switch */
         CHECK(text != NULL && meshcore_i18n_load(text, size, &st) && st.refused == 0);
         CHECK(strcmp(meshcore_i18n_code(), packs[i].code) == 0 && strcmp(meshcore_i18n_name(), packs[i].name) == 0);
-        CHECK(meshcore_i18n_decimal() == ',' && strcmp(_("off"), packs[i].off) == 0);
+        CHECK(meshcore_i18n_decimal() == packs[i].decimal && strcmp(_("off"), packs[i].off) == 0);
+        CHECK(strcmp(meshcore_i18n_plural_s(true), packs[i].plural) == 0 && strcmp(meshcore_i18n_plural_s(false), "") == 0);
         struct tm tm = {.tm_year = 126, .tm_mon = 11, .tm_mday = 12, .tm_wday = 6};
         char date[64];
         meshcore_i18n_date_pattern(date, sizeof(date), &tm, _("{weekday}, {month} {day}"));
         CHECK(strcmp(date, packs[i].date) == 0);
         meshcore_i18n_date(date, sizeof(date), &tm);
-        CHECK(strstr(date, "12/12/2026") != NULL);
+        CHECK(strstr(date, packs[i].day) != NULL);
         meshcore_i18n_reset();
     }
 }
@@ -82,18 +88,22 @@ static void test_lang(void)
     /* Listed: English, then the repository's packs, built in. */
     meshcore_lang_entry_t list[MESHCORE_LANG_MAX];
     size_t n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
-    CHECK(n == 3 && strcmp(list[0].code, "en") == 0 && list[0].on_card && !list[0].downloadable);
+    CHECK(n == 5 && strcmp(list[0].code, "en") == 0 && list[0].on_card && !list[0].downloadable); /* + de, zh, 1.0.7 */
     CHECK(strcmp(list[1].code, "fr") == 0 && !list[1].on_card && list[1].downloadable && list[1].built_in);
     CHECK(strcmp(list[2].code, "es") == 0 && strcmp(list[2].name, "Español") == 0 && !list[2].on_card && list[2].built_in);
+    CHECK(strcmp(list[3].code, "de") == 0 && strcmp(list[3].name, "Deutsch") == 0 && !list[3].on_card && list[3].built_in);
+    CHECK(strcmp(list[4].code, "zh") == 0 && strcmp(list[4].name, "中文") == 0 && !list[4].on_card && list[4].built_in);
+    /* 1.0.9: built-in packs are this CORE5's: nothing to update. */
+    CHECK(list[0].current && list[1].current && list[2].current && list[3].current && list[4].current);
     char dir[512];
     snprintf(dir, sizeof(dir), "%s/core5/lang", root);
     CHECK(meshcore_storage_make_dirs(dir));
     /* A file named fr that says it is another language: refused. */
-    const char liar[] = "@code de\n@name Deutsch\nmsgid \"Off\"\nmsgstr \"Aus\"\n";
+    const char liar[] = "@code it\n@name Italiano\nmsgid \"Off\"\nmsgstr \"Spento\"\n";
     CHECK(meshcore_lang_path(root, "fr", path, sizeof(path)) && meshcore_storage_write_atomic(path, liar, strlen(liar)));
     CHECK(meshcore_lang_apply(root, "fr", &st) && meshcore_lang_from_builtin() && strcmp(_("Language"), "Langue") == 0);
     n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
-    CHECK(n == 3 && !list[1].on_card && !list[2].on_card); /* not listed as French */
+    CHECK(n == 5 && !list[1].on_card && !list[2].on_card && !list[3].on_card && !list[4].on_card); /* not listed as French */
     /* A pack older than the firmware's texts: the built-in one wins. */
     const char old[] = "@code fr\n@name Français\n@version 0.9.9\nmsgid \"Off\"\nmsgstr \"Arrêt\"\n";
     CHECK(meshcore_storage_write_atomic(path, old, strlen(old)));
@@ -105,7 +115,8 @@ static void test_lang(void)
     CHECK(meshcore_lang_path(root, "pt-br", path, sizeof(path)) && meshcore_storage_write_atomic(path, br, strlen(br)));
     CHECK(meshcore_lang_apply(root, "fr", &st) && !meshcore_lang_from_builtin() && st.taken == 1 && strcmp(_("Off"), "Arrêt") == 0);
     n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
-    CHECK(n == 4 && strcmp(list[0].code, "en") == 0 && strcmp(list[3].code, "es") == 0 && !list[3].on_card);
+    CHECK(n == 6 && strcmp(list[0].code, "en") == 0 && strcmp(list[3].code, "es") == 0 && !list[3].on_card &&
+          strcmp(list[4].code, "de") == 0 && !list[4].on_card && strcmp(list[5].code, "zh") == 0);
     bool fr_seen = false, br_seen = false;
     for (size_t i = 1; i < 3; ++i) {
         fr_seen |= strcmp(list[i].code, "fr") == 0 && list[i].on_card && list[i].downloadable;
@@ -113,12 +124,28 @@ static void test_lang(void)
                    strcmp(list[i].name, "Português") == 0;
     }
     CHECK(fr_seen && br_seen);
+    /* A pack with no @version is older than anything; with this CORE5's
+     * texts version it is up to date (1.0.9). */
+    for (size_t i = 0; i < n; ++i)
+        if (strcmp(list[i].code, "pt-br") == 0)
+            CHECK(!list[i].current);
+    const char br_new[] = "@code pt-br\n@name Português\n@version " MESHCORE_CORE5_TEXTS_VERSION "\nmsgid \"Off\"\nmsgstr \"Desligado\"\n";
+    CHECK(meshcore_storage_write_atomic(path, br_new, strlen(br_new)));
+    n = meshcore_lang_list(root, list, MESHCORE_LANG_MAX);
+    for (size_t i = 0; i < n; ++i)
+        if (strcmp(list[i].code, "pt-br") == 0 || strcmp(list[i].code, "fr") == 0)
+            CHECK(list[i].current);
+    char version[MESHCORE_I18N_VERSION_SIZE];
+    CHECK(meshcore_i18n_peek_version(fr, strlen(fr), version) && strcmp(version, "99.0.0") == 0);
+    CHECK(meshcore_i18n_peek_version(liar, strlen(liar), version) && version[0] == '\0');
+    CHECK(!meshcore_i18n_peek_version("msgid \"x\"\n", 10, version) && !meshcore_i18n_peek_version(NULL, 0, version));
     CHECK(meshcore_lang_list(root, list, 1) == 1 && meshcore_lang_list(root, NULL, 4) == 0);
     /* Back to English. */
     CHECK(meshcore_lang_apply(root, "en", &st) && !meshcore_lang_from_builtin() && strcmp(_("Off"), "Off") == 0);
     /* The built-in packs are the repository's, byte for byte. */
-    for (unsigned int i = 0; i < 2; ++i) {
-        const char *code = i == 0 ? "fr" : "es";
+    for (unsigned int i = 0; i < 4; ++i) {
+        static const char *const codes[] = {"fr", "es", "de", "zh"};
+        const char *code = codes[i];
         snprintf(path, sizeof(path), "%s/lang/%s.lang", MESHCORE_SOURCE_DIR, code);
         size_t file_size = 0, built_size = 0;
         const char *file = read_all(path, &file_size); /* its static buffer */
@@ -126,7 +153,8 @@ static void test_lang(void)
         CHECK(file != NULL && built != NULL && file_size == built_size && memcmp(file, built, file_size) == 0);
         free(built);
     }
-    CHECK(!meshcore_lang_builtin_has("de") && !meshcore_lang_builtin_has(NULL) && meshcore_lang_builtin("de", &(size_t){0}) == NULL);
+    CHECK(meshcore_lang_builtin_has("de") && !meshcore_lang_builtin_has("it") && !meshcore_lang_builtin_has(NULL) &&
+          meshcore_lang_builtin("it", &(size_t){0}) == NULL);
     CHECK(meshcore_storage_remove_tree(root));
 }
 

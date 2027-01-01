@@ -314,6 +314,10 @@ static const struct {
      N_("OSMF tile policy • ODbL")},
     {MESHCORE_PROVIDER_OSM, "standard", N_("OpenStreetMap light"), "© OpenStreetMap contributors",
      N_("OSMF tile policy • ODbL")},
+    /* 1.0.9: the light twins, for the DAY theme (meshcore_basemap_light_twin). */
+    {MESHCORE_PROVIDER_GEOAPIFY, "positron", "Geoapify Positron", GEOAPIFY_ATTRIBUTION, N_("Geoapify terms • ODbL")},
+    {MESHCORE_PROVIDER_CARTO, "light_all", "CARTO Positron", "© OpenStreetMap contributors • © CARTO",
+     N_("CARTO terms • ODbL")},
 };
 
 static const char *provider_dir(meshcore_provider_t p)
@@ -447,6 +451,7 @@ size_t meshcore_basemap_scan(const char *root, meshcore_basemap_list_t *list)
         b->cache_strict = !geoapify && !osm; /* CARTO: 30 days at most, proven by the clock */
         b->keyless = osm;
         b->darken = osm && strcmp(builtins[i].style, "sombre") == 0;
+        b->dark = b->darken || strncmp(builtins[i].style, "dark", 4) == 0; /* 1.0.11 */
         if (card) {
             const char *style = builtins[i].style;
             char cache_root[40];
@@ -527,6 +532,23 @@ const meshcore_basemap_t *meshcore_basemap_find(const meshcore_basemap_list_t *l
     for (size_t i = 0; list != NULL && id != NULL && i < list->count; ++i)
         if (strcmp(list->items[i].id, id) == 0)
             return &list->items[i];
+    return NULL;
+}
+
+const char *meshcore_basemap_light_twin(const char *id)
+{
+    static const struct {
+        const char *dark, *light;
+    } twins[] = {
+        {"osm/sombre", "osm/standard"},
+        {"carto/dark_all", "carto/light_all"},
+        {"geoapify/dark-matter", "geoapify/positron"},
+        {"geoapify/dark-matter-purple-roads", "geoapify/positron"},
+        {"geoapify/dark-matter-dark-grey", "geoapify/positron"},
+    };
+    for (size_t i = 0; id != NULL && i < sizeof(twins) / sizeof(twins[0]); ++i)
+        if (strcmp(id, twins[i].dark) == 0)
+            return twins[i].light;
     return NULL;
 }
 

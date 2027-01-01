@@ -61,7 +61,8 @@ typedef struct {
 /* meshcore://contact/add?name=..&public_key=<64 hex>[&type=1..4] or
  * meshcore://channel/add?name=..&secret=<32 hex>, parameters in any order,
  * unknown ones ignored, names percent-decoded ('+' is a space) and checked
- * (valid UTF-8; 31 bytes at most for a channel). False, with kind NONE, for
+ * (valid UTF-8, no control character; 31 bytes at most for a channel); a
+ * parameter given twice is refused (1.0.5). False, with kind NONE, for
  * anything else. */
 bool meshcore_share_parse(const char *url, meshcore_share_link_t *output);
 #endif

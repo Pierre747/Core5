@@ -18,7 +18,7 @@ static uint32_t clock_now(void) { return now; }
 
 /* Words that may hold French letters in English: place names, the names of
  * the languages themselves. */
-static const char *const allowed[] = {"Nouméa", "Réunion", "Français", "Español", "FRANÇAIS", "ESPAÑOL", NULL};
+static const char *const allowed[] = {"Nouméa", "Réunion", "Français", "Español", "FRANÇAIS", "ESPAÑOL", "Deutsch", "DEUTSCH", "中文", NULL};
 
 static unsigned int leaks;
 

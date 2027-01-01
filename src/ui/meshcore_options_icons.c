@@ -1,5 +1,6 @@
 #include "meshcore_options_icons.h"
 #include <math.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* Coordinates on the 40 × 40 design grid, centre at (20, 20). */
 typedef struct {

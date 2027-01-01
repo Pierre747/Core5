@@ -3,8 +3,11 @@
 
 /* Automatic MeshCore actions (advert position, automatic advert): checked this often. */
 #define MESHCORE_NAVIGATION_MESH_MS 1000U
-/* 0.9.53 (issue #6): nodes.txt and seen_nodes.txt, written at most this often. */
-#define MESHCORE_NAVIGATION_SAVE_MS 30000U
+/* 0.9.53 (issue #6): nodes.txt and seen_nodes.txt, written at most this often;
+ * 1.0.1 (issue #6, flash wear): every 10 min instead of 30 s, and before a
+ * restart. Lost on a power cut: at most 10 min of what the adverts told,
+ * which the next adverts tell again. */
+#define MESHCORE_NAVIGATION_SAVE_MS 600000U
 #include "lvgl/lvgl.h"
 #include "app/meshcore_model.h"
 

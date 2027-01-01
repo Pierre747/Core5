@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds src/app/meshcore_lang_builtin.c from lang/*.lang (0.9.26).
 
-The French and Spanish packs live in the firmware too, so the set-up
+The French, Spanish, German and Chinese packs live in the firmware too, so the set-up
 assistant offers them at the very first start, with no microSD pack and no
 Wi-Fi yet. One C string per line of the pack (each well under the 4095
 characters C99 guarantees), joined again by meshcore_lang_builtin().
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-LANGS = ("fr", "es")
+LANGS = ("fr", "es", "de", "zh")  # de, zh: 1.0.7
 TARGET = ROOT / "src/app/meshcore_lang_builtin.c"
 
 

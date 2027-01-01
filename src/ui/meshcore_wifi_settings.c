@@ -10,6 +10,7 @@
 #include "meshcore_workspace.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define ROWS MESHCORE_WIFI_SETTINGS_ROWS
 

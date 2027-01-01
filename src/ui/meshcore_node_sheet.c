@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     lv_obj_t *scrim, *card, *title, *facts, *details, *answer, *status, *request, *request_label, *close;
@@ -279,7 +280,7 @@ void meshcore_node_trace_text(const meshcore_model_t *m, const meshcore_trace_t 
         return;
     size_t used = 0;
     char who[MESHCORE_MODEL_NAME_SIZE + 16], snr[16];
-    append(out, size, &used, _("Trace-route: %u hop%s there and back"), (unsigned int)t->hops, t->hops == 1 ? "" : "s");
+    append(out, size, &used, _("Trace-route: %u hop%s there and back"), (unsigned int)t->hops, meshcore_i18n_plural_s(t->hops != 1));
     for (size_t i = 0; i < t->hops; ++i) {
         hop_name(m, t->hashes[i], t->hash_size, who, sizeof(who));
         snr_text(t->snr_quarter_db[i], snr, sizeof(snr));
@@ -357,7 +358,7 @@ static void fill(sheet_t *s)
             used += (size_t)snprintf(facts + used, sizeof(facts) - used, "%s", _("\nRoute: direct"));
         else
             used += (size_t)snprintf(facts + used, sizeof(facts) - used, _("\nRoute: %u hop%s"),
-                                     (unsigned int)n->path_hops, n->path_hops > 1 ? "s" : "");
+                                     (unsigned int)n->path_hops, meshcore_i18n_plural_s(n->path_hops > 1));
     }
     if (n->pending && used < sizeof(facts)) /* 0.8.2 */
         snprintf(facts + used, sizeof(facts) - used, "%s", _("\nNot in the radio contacts: forgotten on restart"));

@@ -7,6 +7,7 @@
 #include "meshcore_typography.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     meshcore_notify_ops_t ops;

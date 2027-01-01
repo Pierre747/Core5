@@ -92,9 +92,12 @@ bool meshcore_qr_reader_decode(meshcore_qr_reader_t *r, char *text, size_t size)
         }
         if (err != QUIRC_SUCCESS)
             r->look.error = (int)err;
-        if (err != QUIRC_SUCCESS || data.payload_len <= 0 || (size_t)data.payload_len >= size ||
-            !printable(data.payload, data.payload_len))
+        if (err != QUIRC_SUCCESS)
             continue;
+        if (data.payload_len <= 0 || (size_t)data.payload_len >= size || !printable(data.payload, data.payload_len)) {
+            ++r->look.rejected;
+            continue;
+        }
         memcpy(text, data.payload, (size_t)data.payload_len);
         text[data.payload_len] = '\0';
         return true;

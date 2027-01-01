@@ -5,6 +5,7 @@
 #include <string.h>
 #include <math.h>
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 typedef struct {
     uint32_t bearing_ms;
@@ -410,7 +411,9 @@ static void draw_plot(radar_state_t * state, lv_layer_t * layer, const lv_area_t
             lv_draw_line(layer, &l);
             t.font = big;
             t.color = lv_color_hex(pl->located ? 0xEFE6FF : 0xC9BDE0);
-            t.opa = opa;
+            /* 1.0.9: on the DAY theme's light ground, a half-transparent grey
+             * is too pale (video of 01/01): the names keep their full ink. */
+            t.opa = meshcore_theme_used() == MESHCORE_PALETTE_DAY ? state->opacity : opa;
             t.text = pl->name;
             t.letter_space = 1;
             t.flag = LV_TEXT_FLAG_EXPAND; /* one line each, never wrapped over the other */

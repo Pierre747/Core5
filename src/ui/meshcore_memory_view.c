@@ -6,6 +6,7 @@
 #include "meshcore_ui_common.h"
 #include <stdio.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define TICK_MS 500U      /* looks for the view shown, a card pulled out or put back */
 #define REFRESH_MS 10000U /* reads the memories again */

@@ -3,6 +3,8 @@
 #include "app/meshcore_quick_replies.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_lang.h"
+#include "app/meshcore_cjk_file.h"
+#include "meshcore_cjk_font.h"
 #include "app/meshcore_backup.h"
 #include "app/meshcore_log_export.h"
 #include "app/meshcore_logbook.h"
@@ -22,6 +24,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 #define CONFIRM_MS 4000U
 /* The update check (0.8.1): one for the program, its thread outlives the
@@ -57,11 +60,17 @@ typedef struct {
     lv_timer_t *timer;
     meshcore_model_t *model; /* borrowed (tools) */
     /* display */
+    lv_obj_t *palette[MESHCORE_PALETTE_COUNT], *palette_note, *palette_restart; /* 1.0.7: colours, at start */
     lv_obj_t *theme[2], *sound, *volume, *volume_text, *touch_sound, *sound_test, *layout[3], *language_note,
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
         *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     lv_obj_t *animations; /* 0.9.42 */
+    lv_obj_t *saver_row, *saver_style[MESHCORE_SAVER_STYLES]; /* 1.0.9: CLOCK, RADAR, WATCH BOARD */
+    /* 1.0.12: automatic night vision (OFF, HOURS, SUN), its hours, a note. */
+    lv_obj_t *night_auto[MESHCORE_NIGHT_AUTO_MODES], *night_times, *night_from_less, *night_from, *night_from_more,
+        *night_to_less, *night_to, *night_to_more, *night_note;
+    uint32_t night_seen; /* theme and schedule shown: the schedule may switch night vision by itself */
     int hour, minute; /* time being set by hand */
     /* 0.9.9: languages, English then the packs (card, then repository). */
     meshcore_lang_entry_t langs[MESHCORE_LANG_MAX];
@@ -70,6 +79,8 @@ typedef struct {
     bool lang_waiting; /* a download asked from here is running */
     bool lang_reload;  /* the pack in use was updated (0.9.16): a restart applies it */
     char lang_message[160];
+    lv_obj_t *cjk_get; /* 1.0.9: the full set of Chinese characters */
+    bool cjk_stored;   /* its file is on the storage (in use, or at the next start) */
     /* 0.9.8: automatic time zone; PIN code and its sheet. */
     lv_obj_t *tz_auto, *tz_note, *pin, *pin_change, *pin_note, *pin_sheet, *pin_pad;
     lv_obj_t *wipe, *wipe_note; /* 0.9.21: emergency wipe, a long press */
@@ -202,6 +213,12 @@ static const char *download_text(meshcore_lang_state_t s)
     }
 }
 
+static bool cjk_file_stored(void)
+{
+    char path[MESHCORE_STORAGE_PATH_SIZE + 48];
+    return meshcore_cjk_file_path(meshcore_device_storage(), path, sizeof(path)) && meshcore_storage_is_file(path);
+}
+
 static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
 {
     unsigned int chosen = 0;
@@ -214,9 +231,15 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
          * of the newer versions. */
         lv_obj_set_hidden(h->lang_get[i], !l->downloadable);
         char label[MESHCORE_I18N_NAME_SIZE + 24];
-        snprintf(label, sizeof(label), l->on_card || l->built_in ? _("UPDATE %s") : _("GET %s"), l->name);
+        /* 1.0.9: greyed while the pack in use already has this CORE5's
+         * texts; it lights up only when there is something to fetch. */
+        bool have = l->on_card || l->built_in, current = have && l->current && !meshcore_lang_test_outdated_on();
+        if (current)
+            snprintf(label, sizeof(label), _("%s UP TO DATE"), l->name);
+        else
+            snprintf(label, sizeof(label), have ? _("UPDATE %s") : _("GET %s"), l->name);
         meshcore_form_set_button(h->lang_get[i], label);
-        lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, h->lang_waiting || !lang_download_ready ||
+        lv_obj_set_state(h->lang_get[i], LV_STATE_DISABLED, current || h->lang_waiting || !lang_download_ready ||
                                                                 meshcore_device_storage()[0] == '\0');
     }
     meshcore_form_choose(h->lang_pick, h->lang_count, chosen);
@@ -242,6 +265,24 @@ static void refresh_language(holder_t *h, const meshcore_prefs_t *p)
                      : snprintf(note + n, sizeof(note) - (size_t)n,
                                 _("The %s pack is older than CORE5 %s: the newest texts stay in English. UPDATE fetches the current pack."),
                                 meshcore_i18n_name(), MESHCORE_CORE5_VERSION);
+    }
+    /* 1.0.9: the full set of Chinese characters, read at start. */
+    uint32_t cjk_in_use = meshcore_cjk_font_chars();
+    meshcore_form_set_button(h->cjk_get, cjk_in_use > 0 ? _("CHINESE CHARACTERS INSTALLED")
+                                         : h->cjk_stored ? _("CHINESE CHARACTERS DOWNLOADED")
+                                                         : _("GET CHINESE CHARACTERS"));
+    lv_obj_set_state(h->cjk_get, LV_STATE_DISABLED, cjk_in_use > 0 || h->cjk_stored || h->lang_waiting ||
+                                                        !lang_download_ready || meshcore_device_storage()[0] == '\0');
+    if (n > 0 && (size_t)n < sizeof(note)) {
+        if (cjk_in_use > 0)
+            n += snprintf(note + n, sizeof(note) - (size_t)n, "\n");
+        if (cjk_in_use > 0 && n > 0 && (size_t)n < sizeof(note))
+            n += snprintf(note + n, sizeof(note) - (size_t)n, _("%u more Chinese characters in use, for names and messages."),
+                          (unsigned)cjk_in_use);
+        else if (!h->cjk_stored)
+            n += snprintf(note + n, sizeof(note) - (size_t)n, "\n%s",
+                          _("Chinese names and messages: GET CHINESE CHARACTERS adds the 3,000 most common ones (about "
+                            "0.9 MB, on the microSD or in the Tab5's memory), used after a restart."));
     }
     if (h->lang_message[0] != '\0' && n > 0 && (size_t)n < sizeof(note))
         snprintf(note + n, sizeof(note) - (size_t)n, "\n%s", h->lang_message);
@@ -269,6 +310,11 @@ static bool language_section(holder_t *h, lv_obj_t *sec, lv_obj_t *row)
             (h->lang_get[i] = meshcore_form_button(get_row, label, false, c, language_clicked, h)) == NULL)
             return false;
     }
+    h->cjk_stored = cjk_file_stored();
+    lv_obj_t *cjk_row = meshcore_form_row(sec, c);
+    if (cjk_row == NULL ||
+        (h->cjk_get = meshcore_form_button(cjk_row, _("GET CHINESE CHARACTERS"), false, c, language_clicked, h)) == NULL)
+        return false;
     return (h->language_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) != NULL &&
            (h->restart = meshcore_form_button(sec, _("RESTART"), true, c, language_clicked, h)) != NULL;
 }
@@ -279,6 +325,16 @@ static void language_clicked(lv_event_t *e)
     lv_obj_t *t = lv_event_get_current_target(e);
     if (t == h->restart) {
         meshcore_device_restart("RESTART, Keyboard and language");
+        return;
+    }
+    if (t == h->cjk_get) {
+        if (!h->lang_waiting && meshcore_lang_download_font_start(&lang_download, meshcore_device_storage())) {
+            h->lang_waiting = true;
+            snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(MESHCORE_LANG_RUNNING));
+        } else if (!h->lang_waiting) {
+            snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(MESHCORE_LANG_FAILED));
+        }
+        refresh_display(h);
         return;
     }
     for (unsigned int i = 0; i < h->lang_count; ++i) {
@@ -303,12 +359,39 @@ static void language_clicked(lv_event_t *e)
 static void display_tick(lv_timer_t *timer)
 {
     holder_t *h = lv_timer_get_user_data(timer);
+    /* 1.0.12: night vision switched by the schedule (or the quick button)
+     * while this page shows: NORMAL and NIGHT VISION follow. */
+    const meshcore_prefs_t *p = meshcore_device_prefs();
+    uint32_t seen = 1U | (uint32_t)p->theme << 1 | (uint32_t)p->night_auto << 3 | p->night_from << 6 | p->night_to << 17;
+    if (h->night_auto[0] != NULL && seen != h->night_seen) {
+        h->night_seen = seen;
+        refresh_display(h);
+    }
     if (!h->lang_waiting)
         return;
     meshcore_lang_result_t r = meshcore_lang_download_result(&lang_download);
     if (r.state == MESHCORE_LANG_RUNNING)
         return;
     h->lang_waiting = false;
+    if (strcmp(r.code, MESHCORE_LANG_FONT_CODE) == 0) { /* 1.0.9 */
+        char line[96];
+        if (r.state == MESHCORE_LANG_DONE) {
+            h->cjk_stored = true;
+            h->lang_reload = true;
+            snprintf(h->lang_message, sizeof(h->lang_message),
+                     _("Chinese characters downloaded: %u characters. Restart to use them."), r.taken);
+            snprintf(line, sizeof(line), "Chinese characters downloaded: %u", r.taken);
+        } else {
+            snprintf(h->lang_message, sizeof(h->lang_message), "%s",
+                     r.state == MESHCORE_LANG_BAD_PACK ? _("Download refused: the file is not a CORE5 font.")
+                                                       : download_text(r.state));
+            snprintf(line, sizeof(line), "Chinese characters not downloaded (state %d, HTTP %d)", (int)r.state,
+                     r.http_status);
+        }
+        meshcore_logbook_add("options", line);
+        refresh_display(h);
+        return;
+    }
     if (r.state == MESHCORE_LANG_DONE) {
         bool had = false;
         for (unsigned int i = 0; i < h->lang_count; ++i)
@@ -326,8 +409,10 @@ static void display_tick(lv_timer_t *timer)
         snprintf(line, sizeof(line), "language pack %s downloaded: %u texts, %u set aside", r.code, r.taken, r.refused);
         meshcore_logbook_add("options", line);
         for (unsigned int i = 0; i < h->lang_count; ++i) /* the same buttons: one more on the card */
-            if (strcmp(h->langs[i].code, r.code) == 0)
+            if (strcmp(h->langs[i].code, r.code) == 0) {
                 h->langs[i].on_card = true;
+                h->langs[i].current = meshcore_lang_current(meshcore_device_storage(), r.code); /* 1.0.9 */
+            }
     } else {
         snprintf(h->lang_message, sizeof(h->lang_message), "%s", download_text(r.state));
         char line[96];
@@ -342,6 +427,44 @@ static void refresh_display(holder_t *h)
     const meshcore_prefs_t *p = meshcore_device_prefs();
     char t[96];
     meshcore_form_choose(h->theme, 2, p->theme);
+    /* 1.0.12: automatic night vision. */
+    meshcore_form_choose(h->night_auto, MESHCORE_NIGHT_AUTO_MODES, p->night_auto);
+    lv_obj_set_hidden(h->night_times, p->night_auto == MESHCORE_NIGHT_AUTO_OFF);
+    {
+        char from[16], to[16], note[256];
+        meshcore_statusbar_hm_text(p->night_from / 60U, p->night_from % 60U, from, sizeof(from));
+        meshcore_statusbar_hm_text(p->night_to / 60U, p->night_to % 60U, to, sizeof(to));
+        meshcore_form_set(h->night_from, from);
+        meshcore_form_set(h->night_to, to);
+        meshcore_map_position_t pos;
+        meshcore_map_position(&pos);
+        if (p->night_auto == MESHCORE_NIGHT_AUTO_HOURS)
+            snprintf(note, sizeof(note), _("Night vision by itself from %s to %s; the quick button still switches it by hand "
+                                           "until the next turn."),
+                     from, to);
+        else if (p->night_auto == MESHCORE_NIGHT_AUTO_SUN && pos.source != MESHCORE_MAP_POSITION_NONE)
+            snprintf(note, sizeof(note), "%s",
+                     _("Night vision by itself from sunset to sunrise, worked out from the Tab5's position and the date; the "
+                       "quick button still switches it by hand until the next turn."));
+        else if (p->night_auto == MESHCORE_NIGHT_AUTO_SUN)
+            snprintf(note, sizeof(note), _("Sunset and sunrise need a position (GPS, fixed or from the Internet): until there "
+                                           "is one, from %s to %s."),
+                     from, to);
+        else
+            snprintf(note, sizeof(note), "%s", _("Automatic night vision off: only the buttons switch it."));
+        meshcore_form_set(h->night_note, note);
+    }
+    meshcore_form_choose(h->palette, MESHCORE_PALETTE_COUNT, p->palette);
+    {
+        /* 1.0.7: the screens are coloured when built: a new palette waits for a restart. */
+        bool pending = p->palette != meshcore_theme_used();
+        meshcore_form_set(h->palette_note,
+                          pending ? (meshcore_device_can_restart() ? _("The new colours apply after a restart.")
+                                                                   : _("The new colours apply when CORE5 starts again."))
+                                  : _("Amber, glacier or day: the same screens in other colours. Day is light, to read in "
+                                      "full sun. Applies after a restart."));
+        lv_obj_set_hidden(h->palette_restart, !pending || !meshcore_device_can_restart());
+    }
     meshcore_form_choose(h->text_size, 2, p->text_large ? 1 : 0);
     {
         /* The fonts are chosen at start: a new size waits for a restart. */
@@ -398,6 +521,8 @@ static void refresh_display(holder_t *h)
     lv_obj_set_state(h->saver, LV_STATE_CHECKED, p->screensaver);
     lv_obj_set_state(h->animations, LV_STATE_CHECKED, p->animations);
     lv_obj_set_hidden(h->off_row, !p->screensaver);
+    lv_obj_set_hidden(h->saver_row, !p->screensaver);
+    meshcore_form_choose(h->saver_style, MESHCORE_SAVER_STYLES, p->saver_style);
     meshcore_prefs_duration_text(p->screen_off_s, t, sizeof(t));
     meshcore_form_set(h->off, t);
     lv_obj_set_state(h->off_less, LV_STATE_DISABLED, p->screen_off_s == 0);
@@ -532,9 +657,26 @@ static void display_clicked(lv_event_t *e)
         if (t == h->theme[i])
             p.theme = (meshcore_theme_t)i;
     }
+    for (unsigned int i = 0; i < MESHCORE_NIGHT_AUTO_MODES; ++i) /* 1.0.12 */
+        if (t == h->night_auto[i])
+            p.night_auto = (meshcore_night_auto_t)i;
+    if (t == h->night_from_less || t == h->night_from_more)
+        p.night_from = meshcore_prefs_dnd_step(p.night_from, t == h->night_from_more ? 1 : -1);
+    if (t == h->night_to_less || t == h->night_to_more)
+        p.night_to = meshcore_prefs_dnd_step(p.night_to, t == h->night_to_more ? 1 : -1);
+    for (unsigned int i = 0; i < MESHCORE_PALETTE_COUNT; ++i)
+        if (t == h->palette[i])
+            p.palette = (meshcore_palette_t)i;
+    if (t == h->palette_restart) {
+        meshcore_device_restart("RESTART, theme");
+        return;
+    }
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
             p.layout = (meshcore_layout_t)i;
+    for (unsigned int i = 0; i < MESHCORE_SAVER_STYLES; ++i)
+        if (t == h->saver_style[i])
+            p.saver_style = (meshcore_saver_style_t)i;
     for (unsigned int i = 0; i < 2; ++i)
         if (t == h->text_size[i])
             p.text_large = i == 1;
@@ -612,11 +754,36 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     bool c = compact;
     lv_obj_t *sec, *row;
     /* Thème */
-    if ((sec = meshcore_form_section(h->holder, _("Theme"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->theme[0] = meshcore_form_button(row, _("VIOLET"), false, c, display_clicked, h)) == NULL ||
+    static const char *const palettes[MESHCORE_PALETTE_COUNT] = {N_("VIOLET"), N_("AMBER"), N_("GLACIER"), N_("DAY")};
+    if ((sec = meshcore_form_section(h->holder, _("Theme"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL)
+        return fail(h, "Theme");
+    for (unsigned int i = 0; i < MESHCORE_PALETTE_COUNT; ++i)
+        if ((h->palette[i] = meshcore_form_button(row, _(palettes[i]), false, c, display_clicked, h)) == NULL)
+            return fail(h, "Theme");
+    if ((h->palette_restart = meshcore_form_button(row, _("RESTART"), true, c, display_clicked, h)) == NULL ||
+        (h->palette_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
+        (h->theme[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||
         (h->theme[1] = meshcore_form_button(row, _("NIGHT VISION"), false, c, display_clicked, h)) == NULL ||
         meshcore_form_text(sec, _("Night vision: a red filter over the whole screen keeps your eyes adapted to the dark."), true,
                            0x81758E, true, c) == NULL)
+        return fail(h, "Theme");
+    /* 1.0.12: automatic night vision, an option (OFF by default). */
+    static const char *const autos[MESHCORE_NIGHT_AUTO_MODES] = {N_("OFF"), N_("HOURS"), N_("SUN")};
+    if (meshcore_form_text(sec, _("Automatic night vision"), true, 0xE6DCF7, false, c) == NULL ||
+        (row = meshcore_form_row(sec, c)) == NULL)
+        return fail(h, "Theme");
+    for (unsigned int i = 0; i < MESHCORE_NIGHT_AUTO_MODES; ++i)
+        if ((h->night_auto[i] = meshcore_form_button(row, _(autos[i]), false, c, display_clicked, h)) == NULL)
+            return fail(h, "Theme");
+    if ((h->night_times = lv_obj_create(sec)) == NULL)
+        return fail(h, "Theme");
+    meshcore_ui_surface(h->night_times);
+    lv_obj_set_size(h->night_times, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(h->night_times, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_clickable(h->night_times, false);
+    if (!stepper(h, h->night_times, _("From"), &h->night_from_less, &h->night_from, &h->night_from_more) ||
+        !stepper(h, h->night_times, _("To"), &h->night_to_less, &h->night_to, &h->night_to_more) ||
+        (h->night_note = meshcore_form_text(sec, "", true, 0x81758E, true, c)) == NULL)
         return fail(h, "Theme");
     /* Son */
     if ((sec = meshcore_form_section(h->holder, _("Sound"), c)) == NULL ||
@@ -677,7 +844,13 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
     if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
         !stepper(h, sec, _("Sleep after"), &h->sleep_less, &h->sleep, &h->sleep_more) ||
         (h->saver = meshcore_form_switch(sec, _("Screensaver: time and summary"), c, display_changed, h)) == NULL ||
-        (h->off_row = lv_obj_create(sec)) == NULL)
+        (h->saver_row = meshcore_form_row(sec, c)) == NULL)
+        return fail(h, "Sleep");
+    static const char *const styles[MESHCORE_SAVER_STYLES] = {N_("CLOCK"), N_("RADAR"), N_("WATCH BOARD")};
+    for (unsigned int i = 0; i < MESHCORE_SAVER_STYLES; ++i)
+        if ((h->saver_style[i] = meshcore_form_button(h->saver_row, _(styles[i]), false, c, display_clicked, h)) == NULL)
+            return fail(h, "Sleep");
+    if ((h->off_row = lv_obj_create(sec)) == NULL)
         return fail(h, "Sleep");
     meshcore_ui_surface(h->off_row);
     lv_obj_set_size(h->off_row, lv_pct(100), LV_SIZE_CONTENT);
@@ -900,13 +1073,13 @@ static void refresh_card_secrets(holder_t *h)
         else if (c.keys == 0)
             snprintf(keys, sizeof(keys), "%s", _("no API key"));
         else
-            snprintf(keys, sizeof(keys), _("%u API key%s"), c.keys, c.keys > 1 ? "s" : "");
+            snprintf(keys, sizeof(keys), _("%u API key%s"), c.keys, meshcore_i18n_plural_s(c.keys > 1));
         if (!c.wifi_known)
             snprintf(wifi, sizeof(wifi), "%s", _("Wi-Fi not started yet"));
         else if (!c.wifi_readable)
             snprintf(wifi, sizeof(wifi), "%s", _("Wi-Fi passwords unreadable (another Tab5 or a damaged file)"));
         else
-            snprintf(wifi, sizeof(wifi), _("%u Wi-Fi network%s"), c.wifi_networks, c.wifi_networks > 1 ? "x" : "");
+            snprintf(wifi, sizeof(wifi), _("%u Wi-Fi network%s"), c.wifi_networks, meshcore_i18n_plural_s(c.wifi_networks > 1));
         snprintf(line, sizeof(line),
                  meshcore_device_storage_internal() ? _("In the Tab5 memory (no microSD): %s, %s.%s%s")
                                                     : _("On the microSD: %s, %s.%s%s"),
@@ -1764,6 +1937,9 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
     switch (h->kind) {
     case DISPLAY:
         memcpy(out->theme, h->theme, sizeof(out->theme));
+        memcpy(out->palette, h->palette, sizeof(out->palette));
+        out->palette_note = h->palette_note;
+        out->palette_restart = h->palette_restart;
         out->sound = h->sound;
         out->volume = h->volume;
         out->touch_sound = h->touch_sound;
@@ -1775,6 +1951,7 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         for (unsigned int i = 0; i < h->lang_count && i < 8U; ++i)
             snprintf(out->language_code[i], sizeof(out->language_code[i]), "%s", h->langs[i].code);
         out->restart = h->restart;
+        out->cjk_get = h->cjk_get;
         snprintf(out->language_note, sizeof(out->language_note), "%s", h->language_note ? lv_label_get_text(h->language_note) : "");
         out->clock_24h = h->clock_24h;
         out->zone_less = h->zone_less;
@@ -1801,6 +1978,11 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->lock_less = h->lock_less;
         out->lock_more = h->lock_more;
         out->saver = h->saver;
+        memcpy(out->saver_style, h->saver_style, sizeof(out->saver_style));
+        memcpy(out->night_auto, h->night_auto, sizeof(out->night_auto));
+        out->night_from_more = h->night_from_more;
+        out->night_to_less = h->night_to_less;
+        snprintf(out->night_note, sizeof(out->night_note), "%s", lv_label_get_text(h->night_note));
         out->animations = h->animations;
         out->off_less = h->off_less;
         out->off_more = h->off_more;

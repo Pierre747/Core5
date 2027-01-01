@@ -5,7 +5,7 @@
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, your radio, installing, each screen, your data,
 troubleshooting and building from source. This page describes **CORE5
-1.0.0**, the stable version; what changed in each version is in the
+1.1.0**, the stable version; what changed in each version is in the
 [changelog](CHANGELOG.md). Button names are those of the English interface.
 
 > [!IMPORTANT]
@@ -379,7 +379,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-1.0.0   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-1.1.0   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -394,7 +394,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-1.0.0        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.1.0        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -403,7 +403,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-1.0.0        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.1.0        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -507,8 +507,9 @@ back.
 
 <p align="center"><img src="docs/images/en/setup.webp" alt="The welcome assistant, screen by screen" width="760"></p>
 
-1. **Language and clock**: English, French or Spanish (built in, no microSD
-   or Wi-Fi needed) and the time in **24 H** or **12 H**.
+1. **Language and clock**: English, French, Spanish, German or Chinese
+   (built in, no microSD or Wi-Fi needed; German and Chinese since 1.0.7) and
+   the time in **24 H** or **12 H**.
 2. **Your MeshCore radio**: AUTOMATIC, USB COMPANION, BLUETOOTH COMPANION
    (search and PIN right there) or UNIT C6L (GROVE), with what answers, live.
 3. **Wi-Fi** (optional): the networks found, strongest first; the password
@@ -556,6 +557,16 @@ you are there (long press: flood, through the repeaters).
   firmware: **no microSD card needed**, and no Internet. An emoji made of
   several others (a family, a job) shows its parts side by side, and 1️⃣
   shows as 1.
+- **Chinese characters (from 1.0.7)**: those of the Chinese interface
+  (about 700, at 13 and 20 px, and the titles large), in the firmware, no
+  microSD needed. A name or message received in Chinese shows those
+  characters. **From 1.0.9**, Options › Keyboard and language › **GET
+  CHINESE CHARACTERS** downloads the 3,000 common characters still missing
+  (about 0.9 MB, in `core5/fonts`), used after a restart: it needs Wi-Fi,
+  **no microSD** (without a card, the file goes to the Tab5's memory). The
+  superscript digits (⁰, ⁴ to ⁹) of node names show too since 1.0.9.
+
+  ![Options › Keyboard and language: packs up to date, Chinese characters](docs/images/en/options-keyboard.webp)
 
 **Home** shows the LoRa settings in use (frequency, SF, CR, BW), the **cloud
 of dots** of the nodes heard most recently, at their real bearing (north up)
@@ -583,6 +594,10 @@ counts the unread messages. **ALL READ** clears them.
   MESSAGES** at the top adds 50. They come back after a restart.
 - **Long press on a message**: its **Info**, resend it, delete it from this
   Tab5, or see its **path on the map**.
+- **Reply** (long press on a message received in a channel or a room): CORE5
+  puts the sender's `@[name]` at the start of your answer, as the MeshCore
+  apps do, which show it as a mention. In a private conversation, everything
+  you write already goes to that contact. No microSD needed.
 - **Long press on a conversation**: delete its history, or remove the
   channel.
 - **10 conversations** at most in all. The counter next to the field says how
@@ -671,7 +686,10 @@ the first time.
   sensors have their own mark.
 - **Search** by name or by the start of a key (for example `C005`).
 - **MY QR** shows your contact as a QR code; **SCAN** reads someone else's
-  with the camera.
+  with the camera. The reader only accepts the MeshCore QR codes of a contact
+  or a channel (`meshcore://contact/add` and `meshcore://channel/add`); for
+  any other code it shows **Invalid QR code** and keeps aiming. Nothing is
+  added or joined before you confirm. No microSD needed.
 - Up to 500 nodes are kept; the list shows 40 at a time.
 
 <p align="center"><img src="docs/images/en/discover.webp" alt="DISCOVER: the nodes in range answer one by one" width="760"></p>
@@ -757,7 +775,11 @@ first). People's positions are not kept. The emergency wipe erases it.
 ![The map, with a message's path](docs/images/en/map-path.webp)
 
 - Without any key, the basemap is **OpenStreetMap dark** (or light). With
-  your own key, **CARTO Dark Matter** or **Geoapify**; your own tiles can go
+  your own key, **CARTO Dark Matter** or **Geoapify**, and since 1.0.9 their
+  light versions **CARTO Positron** and **Geoapify Positron**. With the
+  **DAY** theme, a dark map (Dark Matter, OpenStreetMap dark) is lightened
+  as it shows: light ground, dark roads and text (1.0.11). In night vision
+  the dark map comes back, in red. Your own tiles can go
   on the microSD in `core5/maps` ([notes on the maps](docs/MAPS.md)).
 - Drag to move, **pinch** to zoom, **+** and **−**, the arrow to come back to
   your position. A long press gives the point's coordinates.
@@ -799,7 +821,9 @@ log ([more on the keys](docs/MAPS.md#api-keys)).
 ![Options](docs/images/en/options.webp)
 
 At the top, the one-touch **quick settings**: Wi-Fi, GPS, Night vision, Do not
-disturb and Offline (no Internet request at all). Below, one tile per page:
+disturb and Offline (no Internet request at all). Below, one tile per page.
+Back to the tiles from a page: **‹ OPTIONS**, or **Options** in the left
+rail (1.0.12).
 
 | Page | What it sets |
 | --- | --- |
@@ -829,13 +853,41 @@ spreading factor and coding rate.
 
 ![Options › Screen and lock](docs/images/en/options-screen.webp)
 
-- **Theme**: VIOLET or NIGHT VISION (all in red, to keep your eyes adapted to
-  the dark).
+![The four themes: violet, amber, glacier and day](docs/images/en/themes.webp)
+
+- **Theme (from 1.0.7)**: the colours of the screens, **VIOLET** (the
+  original ones), **AMBER** (amber on warm black, like a radio terminal),
+  **GLACIER** (glacier blue and mint on night blue) or **DAY** (light, dark
+  text, to read in full sun). The screens take their colours as they are
+  built: a new theme applies after **RESTART**. No microSD needed.
+- **Night vision**: NORMAL or NIGHT VISION, a red filter over the whole
+  screen to keep your eyes adapted to the dark, over any theme; it applies at
+  once. With the **DAY** theme (1.0.9), the filter first turns the brightness
+  over: the light ground goes black and the text bright red, as with the dark
+  themes; since 1.0.10 the grey subtitles, borders and accents are as
+  readable there as on a dark theme.
+
+  ![Options in night vision: violet theme and day theme](docs/images/en/night.webp)
+- **Automatic night vision (1.0.12)**, an option, **OFF** by default: **HOURS**
+  (21:00 to 07:00 to begin with, set by the half hour, like the scheduled Do
+  Not Disturb) or **SUN** (from sunset to sunrise, worked out from the Tab5's
+  position and the date; without a position, the hours). The Night vision
+  quick button still switches it by hand until the next turn. No microSD
+  needed.
 - **Text size**: NORMAL or LARGE, drawn sharp at their size; applies after
   **RESTART**.
 - **Animations** (on by default): the screen fades in at start-up, a fade to
   black on closing, banners slide in. The fades are done by the backlight: they
   cost the drawing nothing.
+- **Screensaver (1.0.9)**: three styles, **CLOCK** (the time, the date and
+  three pills), **RADAR** (a slow sweep over the nodes heard, placed as on
+  Home, the time below) and **WATCH BOARD** (the time and a short log: unread
+  messages, nodes heard, the last one heard, the radio, the battery). No
+  microSD needed.
+
+  ![RADAR screensaver](docs/images/en/saver-radar.webp)
+
+  ![WATCH BOARD screensaver](docs/images/en/saver-board.webp)
 - **Sleep and lock**: screensaver (time and summary), screen off, lock, and
   the **PIN code** (4 to 6 digits; after 5 mistakes, a wait that doubles each
   time, 5 minutes at most).
@@ -1101,6 +1153,26 @@ port: the radio must not be in GROVE mode ([the Grove
 port](#other-m5stack-gps-from-0951)). The serial log says `GPS found on …`
 when the GPS is heard. Then let the first fix come outdoors or near a window.
 
+**A contact name shows a gap.** It is a character no CORE5 font can draw yet
+(a star, a decorative letter, a non-Latin script). Since 1.0.1, the serial
+log says so, each character once: `text: no glyph for 2605 1D4D0` (Unicode
+codes in hexadecimal). Attach that log to a report so it can be added. The gap
+can show as an empty box. A name whose bytes were damaged by the device that
+sent it shows a box too: since 1.0.2, the log notes it as `FFFD`.
+
+**The Tab5's internal memory is almost full.** Since 1.0.1, when it is more
+than half full, the serial log details at start what takes it, folder by
+folder, even with a microSD card in (from 1.0.2): `internal storage: …` lines, and the
+space no file takes. Attach that log to a report.
+
+Since 1.0.3, CORE5 repairs it by itself at start when more than 1 MB is taken
+by pieces no file uses (left by power cuts during a write): it keeps the files
+in memory, copies them to the microSD card first when there is one
+(`core5/backup/internal-repair`), formats the internal memory and puts the
+files back. Map tiles kept there are not put back: they come back from the
+Internet. The log says so (`internal storage repaired: …`). Without a microSD
+card, the repair happens too.
+
 **The language did not change.** It applies after **RESTART**. If the page
 says the pack is older than the firmware, press **UPDATE**.
 
@@ -1244,7 +1316,7 @@ The simulator uses invented mesh data; the Tab5 never does.
 
 ### Tests
 
-75 tests: model and companion protocol, history, storage, maps, paths,
+76 tests: model and companion protocol, history, storage, maps, paths,
 Bluetooth, each screen at 1280 × 720 and 320 × 480. AddressSanitizer and
 UndefinedBehaviorSanitizer run in a separate build folder:
 
@@ -1428,14 +1500,20 @@ not reach the screens).
 
 Every text in the code is in US English, through `_("…")` (or `N_("…")` in a
 table). A pack, `lang/<code>.lang`, has a header (`@code`, `@name`,
-`@decimal`, `@date`, `@version`) and `msgid` / `msgstr` pairs; printf
-conversions must stay the same, in the same order. `python3
+`@decimal`, `@date`, `@version`, and `@plural none` for a language without
+the plural "s", Chinese) and `msgid` / `msgstr` pairs; printf
+conversions must stay the same, in the same order. The French, Spanish,
+German and Chinese packs are in the firmware too (`tools/i18n/embed.py`). `python3
 tools/i18n/check.py` lists what each pack misses. When a version adds texts,
 raise `MESHCORE_CORE5_TEXTS_VERSION` in `src/app/meshcore_version.h`.
 
 Fonts are chosen in `src/ui/meshcore_typography.c` only; `src/ui/fonts/` is
 generated by the tools of `tools/fonts/` (`generate.py`, `supplement.py` for
-accented letters, `large.py` for large text), never edited by hand; the emoji
+accented letters, `large.py` for large text, `cjk.py` for the Chinese
+characters of `lang/zh.lang`), never edited by hand. Every colour goes
+through `src/ui/meshcore_theme.c`: each file of `src/ui` that writes
+`lv_color_hex()` includes `meshcore_theme.h` (the `meshcore_theme_everywhere`
+test checks it); the emoji
 come from `tools/emoji/generate.py`
 ([sources and licences](assets/fonts/README.md)).
 

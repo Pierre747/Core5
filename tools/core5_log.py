@@ -85,12 +85,28 @@ def open_port(port, wait=5.0):
             s.port = port
             s.baudrate = 115200
             s.timeout = 0.2
+            # 1.0.4: on Linux and macOS, the system raises both lines when the
+            # port opens, then pyserial lowers DTR before RTS: for a moment
+            # DTR is low with RTS still high, the Tab5's reset (31/12: a
+            # 4-hour run on battery restarted by a --no-reset capture). So
+            # there, DTR is left alone at opening (dsrdtr), RTS lowered
+            # first, DTR after.
+            posix = os.name == "posix"
             try:
                 s.dtr = False  # never hold the boot strap: a restart must run the firmware
                 s.rts = False  # never pull the reset line on opening
+                if posix:
+                    s.dsrdtr = True  # pyserial leaves DTR as it is when it opens
             except (serial.SerialException, OSError, ValueError):
                 pass  # not a USB serial port (a test): no control lines
             s.open()
+            if posix:
+                try:
+                    s.rts = False  # RTS low first...
+                    s.dsrdtr = False
+                    s.dtr = False  # ...then DTR: never DTR low with RTS high
+                except (serial.SerialException, OSError, ValueError):
+                    pass
             return s
         except (serial.SerialException, OSError) as e:
             if time.monotonic() > end:

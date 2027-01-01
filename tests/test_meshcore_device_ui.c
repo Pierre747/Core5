@@ -15,6 +15,7 @@
 #include "app/meshcore_lang.h"
 #include "app/meshcore_i18n.h"
 #include "ui/meshcore_device.h"
+#include "ui/meshcore_theme.h"
 #include "ui/meshcore_device_settings.h"
 #include "ui/meshcore_gps_link.h"
 #include "ui/meshcore_input.h"
@@ -569,11 +570,21 @@ static void test_language(lv_obj_t *holder)
 {
     meshcore_device_settings_snapshot_t d;
     const meshcore_prefs_t *p = meshcore_device_prefs();
-    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.language_count == 3);
-    int en = language_index(&d, "en"), fr = language_index(&d, "fr"), es = language_index(&d, "es");
-    CHECK(en == 0 && fr > 0 && es > 0);
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && d.language_count == 5); /* + Deutsch, 中文, 1.0.7 */
+    int en = language_index(&d, "en"), fr = language_index(&d, "fr"), es = language_index(&d, "es"), de = language_index(&d, "de");
+    CHECK(en == 0 && fr > 0 && es > 0 && de > 0);
+    CHECK(!lv_obj_is_hidden(d.language[de])); /* built in: chosen with no card pack */
     CHECK(strcmp(p->language, "en") == 0 && lv_obj_has_state(d.language[en], LV_STATE_CHECKED));
     CHECK(lv_obj_is_hidden(d.language_get[en]) && lv_obj_is_hidden(d.restart)); /* no restart hook here */
+    /* 1.0.9: the built-in packs are this CORE5's: their button is greyed,
+     * "À JOUR". The tests then make every pack count as older. */
+    CHECK(!lv_obj_is_hidden(d.language_get[fr]) && lv_obj_has_state(d.language_get[fr], LV_STATE_DISABLED) &&
+          find_text(d.language_get[fr], "Français À JOUR"));
+    CHECK(lv_obj_has_state(d.language_get[de], LV_STATE_DISABLED) && find_text(d.language_get[de], "Deutsch À JOUR"));
+    meshcore_lang_test_outdated(true);
+    click(d.language[en]); /* already chosen: only refreshes */
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && !lv_obj_has_state(d.language_get[fr], LV_STATE_DISABLED) &&
+          find_text(d.language_get[fr], "METTRE À JOUR Français"));
     char path[400];
     snprintf(path, sizeof(path), "%s/core5/lang/fr.lang", card);
     if (!meshcore_storage_is_file(path)) { /* first screen size: the pack is not there yet */
@@ -612,7 +623,25 @@ static void test_language(lv_obj_t *holder)
     CHECK(meshcore_i18n_version_compare(NULL, NULL) == 0);
     click(d.language[en]);
     CHECK(strcmp(p->language, "en") == 0 && meshcore_device_settings_snapshot(holder, &d));
+    meshcore_lang_test_outdated(false);
+    click(d.language[en]);
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && lv_obj_has_state(d.language_get[fr], LV_STATE_DISABLED));
+    /* 1.0.9: the full set of Chinese characters, for the next start. */
+    char font_path[400];
+    snprintf(font_path, sizeof(font_path), "%s/core5/fonts/zh-common.font", card);
+    CHECK(d.cjk_get != NULL && !lv_obj_is_hidden(d.cjk_get));
+    if (!meshcore_storage_is_file(font_path)) {
+        CHECK(find_text(d.cjk_get, "OBTENIR LES CARACTÈRES CHINOIS") && strstr(d.language_note, "3 000 plus courants"));
+        click(d.cjk_get);
+        wait_language(holder, &d, "Caractères chinois téléchargés : ");
+        CHECK(meshcore_storage_is_file(font_path) && strstr(d.language_note, "Redémarre pour les utiliser."));
+    }
+    CHECK(meshcore_device_settings_snapshot(holder, &d) && lv_obj_has_state(d.cjk_get, LV_STATE_DISABLED) &&
+          find_text(d.cjk_get, "CARACTÈRES CHINOIS TÉLÉCHARGÉS"));
 }
+
+static unsigned int palette_restarts; /* 1.0.7 */
+static void palette_restart(void) { ++palette_restarts; }
 
 static void test_display(bool compact)
 {
@@ -643,6 +672,46 @@ static void test_display(bool compact)
     CHECK(!meshcore_device_night() && meshcore_device_snapshot(&dev) && dev.night);
     click(d.theme[0]);
 
+    /* 1.0.12: automatic night vision, an option, OFF by default. HOURS
+     * around now switches it on by itself; a change by hand holds until the
+     * schedule's next turn. */
+    CHECK(p->night_auto == MESHCORE_NIGHT_AUTO_OFF && lv_obj_has_state(d.night_auto[0], LV_STATE_CHECKED));
+    {
+        int64_t now = meshcore_device_now();
+        CHECK(now > 0);
+        time_t tt = (time_t)now;
+        struct tm lt;
+        CHECK(localtime_r(&tt, &lt) != NULL);
+        unsigned int m = (unsigned int)(lt.tm_hour * 60 + lt.tm_min) / 30U * 30U;
+        meshcore_prefs_t q = *p;
+        q.night_auto = MESHCORE_NIGHT_AUTO_HOURS;
+        q.night_from = m;
+        q.night_to = (m + 60U) % 1440U;
+        q.theme = MESHCORE_THEME_VIOLET;
+        meshcore_device_set_prefs(&q);
+        run(600);
+        CHECK(p->theme == MESHCORE_THEME_NIGHT);
+        CHECK(meshcore_device_settings_snapshot(holder, &d));
+        CHECK(lv_obj_has_state(d.night_auto[1], LV_STATE_CHECKED) &&
+              strstr(d.night_note, "toute seule") != NULL);
+        click(d.theme[0]); /* by hand: off */
+        run(25000);
+        CHECK(p->theme == MESHCORE_THEME_VIOLET);
+        click(d.night_to_less); /* new hours (now outside): worked out again, stays off */
+        click(d.night_to_less);
+        run(600);
+        CHECK(p->night_to == m && p->theme == MESHCORE_THEME_VIOLET);
+        click(d.night_auto[2]); /* SUN: no position in the tests, the hours */
+        CHECK(p->night_auto == MESHCORE_NIGHT_AUTO_SUN && meshcore_device_settings_snapshot(holder, &d) &&
+              strstr(d.night_note, "position") != NULL);
+        click(d.night_auto[0]);
+        q = *p;
+        q.night_from = 21U * 60U;
+        q.night_to = 7U * 60U;
+        meshcore_device_set_prefs(&q);
+        CHECK(p->night_auto == MESHCORE_NIGHT_AUTO_OFF);
+    }
+
     /* 0.9.26, text size: NORMAL by default; LARGE waits for a restart (the
      * simulator cannot restart: no RESTART button, the note says when). */
     CHECK(lv_obj_has_state(d.text_size[0], LV_STATE_CHECKED) && !lv_obj_has_state(d.text_size[1], LV_STATE_CHECKED));
@@ -654,6 +723,30 @@ static void test_display(bool compact)
     CHECK(!meshcore_typography_large()); /* the fonts in use stay */
     click(d.text_size[0]);
     CHECK(!p->text_large && meshcore_device_settings_snapshot(holder, &d) && strstr(d.text_note, "Grand") != NULL);
+
+    /* 1.0.7, palette: VIOLET by default; another waits for a restart (the
+     * screens take their colours when built), night vision over any. */
+    CHECK(p->palette == MESHCORE_PALETTE_VIOLET && lv_obj_has_state(d.palette[0], LV_STATE_CHECKED));
+    CHECK(lv_obj_is_hidden(d.palette_restart) && strstr(lv_label_get_text(d.palette_note), "Ambre") != NULL);
+    click(d.palette[MESHCORE_PALETTE_DAY]);
+    CHECK(p->palette == MESHCORE_PALETTE_DAY && lv_obj_has_state(d.palette[MESHCORE_PALETTE_DAY], LV_STATE_CHECKED) &&
+          !lv_obj_has_state(d.palette[0], LV_STATE_CHECKED));
+    CHECK(meshcore_theme_used() == MESHCORE_PALETTE_VIOLET); /* the screens in use stay */
+    CHECK(strstr(lv_label_get_text(d.palette_note), "prochain démarrage") != NULL && lv_obj_is_hidden(d.palette_restart));
+    click(d.theme[1]);
+    CHECK(p->theme == MESHCORE_THEME_NIGHT && p->palette == MESHCORE_PALETTE_DAY);
+    click(d.theme[0]);
+    CHECK(p->theme == MESHCORE_THEME_VIOLET && p->palette == MESHCORE_PALETTE_DAY);
+    /* Where CORE5 can restart, RESTART is offered and restarts. */
+    palette_restarts = 0;
+    meshcore_device_set_restart_hook(palette_restart);
+    click(d.palette[MESHCORE_PALETTE_AMBER]);
+    CHECK(p->palette == MESHCORE_PALETTE_AMBER && !lv_obj_is_hidden(d.palette_restart));
+    click(d.palette_restart);
+    CHECK(palette_restarts == 1);
+    meshcore_device_set_restart_hook(NULL);
+    click(d.palette[MESHCORE_PALETTE_VIOLET]);
+    CHECK(p->palette == MESHCORE_PALETTE_VIOLET && lv_obj_is_hidden(d.palette_restart));
 
     /* Backlight: without hardware, a black veil (none at 100 %). */
     slide(d.backlight, 10);
@@ -672,6 +765,32 @@ static void test_display(bool compact)
     CHECK(backlight_seen == 10 && meshcore_device_snapshot(&dev) && dev.asleep && !dev.dark && shown(dev.sleep));
     CHECK(dev.saver != NULL && shown(dev.saver) && lv_obj_get_parent(dev.saver) == dev.sleep);
     check_saver(dev.saver);
+    /* 1.0.9: B, the radar (its beam turns), and C, the watch board. */
+    {
+        meshcore_screensaver_snapshot_t ss;
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.style == MESHCORE_SAVER_CLOCK);
+        CHECK(!lv_obj_is_hidden(d.saver_style[0]) && lv_obj_has_state(d.saver_style[0], LV_STATE_CHECKED));
+        click(d.saver_style[1]);
+        CHECK(p->saver_style == MESHCORE_SAVER_RADAR && meshcore_screensaver_snapshot(dev.saver, &ss) &&
+              ss.style == MESHCORE_SAVER_RADAR);
+        uint16_t before = ss.sweep_degrees;
+        run(2000);
+        CHECK(meshcore_device_snapshot(&dev) && dev.asleep && dev.saver != NULL);
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.sweep_degrees != before && ss.blips <= 12);
+        CHECK(strncmp(ss.radar_info, ss.heard, strlen(ss.heard)) == 0);
+        click(d.saver_style[2]);
+        CHECK(p->saver_style == MESHCORE_SAVER_BOARD);
+        run(1500);
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.style == MESHCORE_SAVER_BOARD);
+        before = ss.sweep_degrees;
+        run(1000);
+        CHECK(meshcore_screensaver_snapshot(dev.saver, &ss) && ss.sweep_degrees == before); /* the beam rests */
+        CHECK(strcmp(ss.board[0][1], ss.unread) == 0 && strcmp(ss.board[1][1], ss.heard) == 0 &&
+              strcmp(ss.board[3][1], ss.radio) == 0 && ss.board[2][1][0] != '\0' && ss.board[4][1][0] != '\0');
+        CHECK(strcmp(ss.board[0][0], "MESSAGES") == 0 && strcmp(ss.board[4][0], "BATTERIE") == 0);
+        click(d.saver_style[0]);
+        CHECK(p->saver_style == MESHCORE_SAVER_CLOCK);
+    }
     CHECK(!lv_obj_is_clickable(dev.saver)); /* the touch goes to the sleep screen */
     lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL); /* the touch only wakes */
     CHECK(backlight_seen == 40 && meshcore_device_snapshot(&dev) && !dev.asleep && !shown(dev.sleep) && dev.saver == NULL);
@@ -740,7 +859,12 @@ static void test_display(bool compact)
 
     /* Time zone, automatic time, a time set by hand: on Date et heure. */
     CHECK(meshcore_settings_open(settings, MESHCORE_OPTIONS_CLOCK));
+    int first = time_seen.calls;
     meshcore_device_set_time_hook(time_hook);
+    /* 1.0.8 (issue #8): the zone of the settings read at start reaches the
+     * clock as soon as the hook is set, not at the next change. */
+    CHECK(time_seen.calls == first + 1 && time_seen.hour < 0 && time_seen.automatic == p->time_auto &&
+          strcmp(time_seen.zone, meshcore_prefs_timezone(p->timezone)->posix) == 0);
     unsigned int zone = p->timezone;
     char before[64];
     snprintf(before, sizeof(before), "%s", d.zone);
@@ -766,6 +890,13 @@ static void test_display(bool compact)
     CHECK(p->time_auto && !shown(d.hour_more));
     flip(d.time_auto);
     CHECK(!p->time_auto && shown(d.hour_more) && shown(d.set_time));
+    /* 1.0.8 (issue #8): the time by hand, a new zone still reaches the clock. */
+    if (!p->timezone_auto) {
+        click(d.zone_more);
+        CHECK(time_seen.hour < 0 && !time_seen.automatic && strcmp(time_seen.zone, meshcore_prefs_timezone(p->timezone)->posix) == 0);
+        click(d.zone_less);
+        CHECK(p->timezone == zone && strcmp(time_seen.zone, meshcore_prefs_timezone(zone)->posix) == 0);
+    }
     click(d.hour_more);
     click(d.minute_less);
     CHECK(meshcore_device_settings_snapshot(holder, &d) && strcmp(d.time, "13:59") == 0);
@@ -836,6 +967,12 @@ static void test_display(bool compact)
     CHECK(p->theme == MESHCORE_THEME_NIGHT);
     click(d.theme[0]);
     CHECK(file_has(path, "theme=violet"));
+    click(d.palette[MESHCORE_PALETTE_GLACIER]); /* 1.0.7 */
+    CHECK(file_has(path, "palette=glacier"));
+    meshcore_device_set_storage(card);
+    CHECK(p->palette == MESHCORE_PALETTE_GLACIER);
+    click(d.palette[MESHCORE_PALETTE_VIOLET]);
+    CHECK(file_has(path, "palette=violet"));
 }
 
 /* ---- Système: radio and contacts ---------------------------------------------------------- */
@@ -1480,11 +1617,11 @@ static void test_tools(void)
     meshcore_device_set_card_secrets_hooks(secrets_describe, secrets_recover);
     meshcore_settings_update(settings);
     CHECK(meshcore_device_settings_snapshot(holder, &t) && !lv_obj_has_state(t.card_recover, LV_STATE_DISABLED));
-    CHECK(strcmp(t.card_status, "Sur la microSD : 1 clé API, 2 réseaux Wi-Fi.") == 0);
+    CHECK(strcmp(t.card_status, "Sur la microSD : 1 clé API, 2 points d’accès Wi-Fi.") == 0);
     secrets_fake.keys = 2;
     click(t.card_recover);
     CHECK(recovered == 1 && meshcore_device_settings_snapshot(holder, &t));
-    CHECK(strcmp(t.card_status, "Sur la microSD : 2 clés API, 2 réseaux Wi-Fi. Relu à l’instant.") == 0);
+    CHECK(strcmp(t.card_status, "Sur la microSD : 2 clés API, 2 points d’accès Wi-Fi. Relu à l’instant.") == 0);
     /* Another Tab5's files, the Wi-Fi not started yet. */
     secrets_fake.keys_readable = false;
     secrets_fake.wifi_known = false;
@@ -1630,9 +1767,16 @@ static meshcore_http_outcome_t releases_get(void *context, const meshcore_http_r
     (void)context, (void)cancel, (void)user;
     rs->status = 200;
     if (strcmp(rq->host, "raw.githubusercontent.com") == 0) { /* language packs (0.9.9) */
-        CHECK(strstr(rq->path, "/Pierre747/Core5/refs/heads/dev/core5/lang/") == rq->path);
+        CHECK(strstr(rq->path, "/Pierre747/Core5/refs/heads/dev/core5/lang/") == rq->path ||
+              strcmp(rq->path, "/Pierre747/Core5/refs/heads/dev/core5/fonts/zh-common.font") == 0);
         size_t n = 0;
-        if (strstr(rq->path, "/fr.lang") != NULL) { /* the real pack */
+        if (strstr(rq->path, "/fonts/") != NULL) { /* 1.0.9: the real file */
+            FILE *f = fopen(MESHCORE_SOURCE_DIR "/fonts/zh-common.font", "rb");
+            CHECK(f != NULL);
+            n = f != NULL ? fread(rs->body, 1, rs->capacity, f) : 0;
+            if (f != NULL)
+                fclose(f);
+        } else if (strstr(rq->path, "/fr.lang") != NULL) { /* the real pack */
             FILE *f = fopen(MESHCORE_SOURCE_DIR "/lang/fr.lang", "rb");
             CHECK(f != NULL);
             n = fread(rs->body, 1, rs->capacity, f);
@@ -2309,8 +2453,10 @@ static void test_setup(void)
     CHECK(find_text(sheet, "BIENVENUE DANS CORE5") != NULL && find_text(sheet, "Étape 1 sur 6") != NULL);
     CHECK(find_text(sheet, "Langue et horloge") != NULL && shown(w.skip) && shown(w.skip_all));
     /* 0.9.26: French and Spanish are built in, offered with or without a pack. */
-    CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] == NULL);
-    CHECK(find_text(w.languages[1], "Français") != NULL && find_text(w.languages[2], "Español") != NULL);
+    CHECK(w.languages[1] != NULL && w.languages[2] != NULL && w.languages[3] != NULL && w.languages[4] != NULL &&
+          w.languages[5] == NULL); /* 1.0.7: German and Chinese too */
+    CHECK(find_text(w.languages[1], "Français") != NULL && find_text(w.languages[2], "Español") != NULL &&
+          find_text(w.languages[3], "Deutsch") != NULL && find_text(w.languages[4], "中文") != NULL);
     /* 0.9.41: the clock, kept at once. */
     CHECK(lv_obj_has_state(w.clock[0], LV_STATE_CHECKED) && !lv_obj_has_state(w.clock[1], LV_STATE_CHECKED));
     click(w.clock[1]);
@@ -2695,7 +2841,7 @@ static void test_screen(int32_t width, int32_t height)
     unsigned int timers = timer_count();
     CHECK(meshcore_device_attach(display));
     CHECK(meshcore_device_attach(display)); /* again: nothing new */
-    CHECK(timer_count() == timers + 1);
+    CHECK(timer_count() == timers + 2); /* 1.0.9: + the screensaver beam (idle unless the radar shows) */
     nav = meshcore_navigation_create(lv_display_get_screen_active(display));
     settings = meshcore_navigation_get_settings(nav);
     CHECK(nav && settings);

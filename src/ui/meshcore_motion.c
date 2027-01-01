@@ -4,6 +4,7 @@
 #include "lvgl/src/misc/cache/instance/lv_image_cache.h"
 #include <math.h>
 #include <string.h>
+#include "meshcore_theme.h" /* 1.0.7: lv_color_hex() through the palette */
 
 /* A reusable A8 field halves the background resolution while retaining the
  * native dot spacing. Two image tasks replace ~2600 per-dot draw tasks. */
