@@ -498,6 +498,35 @@ int main(int argc, char **argv)
         lv_obj_send_event(ms.reply_items[2], LV_EVENT_CLICKED, NULL);
         advance(now + 300);
         save("quick-reply-chosen");
+        /* 1.2.2: a position received (SUR LA CARTE under it), mine put into
+         * the field with the 📍 key, then the received one on the map. */
+        lv_textarea_set_text(find_class(stage, &lv_textarea_class), "");
+        {
+            size_t team = conversation_named(&model, "Équipe secours");
+            meshcore_reception_t prx = {.has_snr = true, .snr_quarter_db = 18, .sent_epoch = 0};
+            uint32_t pos_id = 0;
+            CHECK(meshcore_model_receive_message_with(&model, team, "Portable Bravo",
+                                                      english ? "I'm at the car park: 45.00612 N, 4.99538 E"
+                                                              : "Je suis au parking : 45.00612 N, 4.99538 E",
+                                                      2, &prx, meshcore_sim_clock(&sim), &pos_id));
+            advance(now + 400);
+            meshcore_geo_point_t spot = {45.00214, 5.00431};
+            CHECK(meshcore_map_point_at(spot));
+            CHECK(meshcore_messages_snapshot(messages, &ms) && ms.where != NULL);
+            lv_textarea_set_text(find_class(stage, &lv_textarea_class), english ? "Coming, I'm here:" : "J'arrive, je suis ici :");
+            lv_obj_send_event(ms.where, LV_EVENT_CLICKED, NULL);
+            advance(now + 400);
+            save("position-share");
+            lv_textarea_set_text(find_class(stage, &lv_textarea_class), "");
+            CHECK(meshcore_messages_snapshot(messages, &ms) && ms.position_chip != NULL);
+            lv_obj_send_event(ms.position_chip, LV_EVENT_CLICKED, NULL);
+            advance(now + 1600);
+            save("position-map");
+            meshcore_map_clear_path();
+            meshcore_map_forget_pointed();
+            CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+            advance(now + 300);
+        }
         meshcore_messages_close(messages);
         advance(now + 300);
     }

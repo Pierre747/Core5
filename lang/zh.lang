@@ -6,7 +6,7 @@
 @name 中文
 @decimal .
 @date {year}年{mm}月{dd}日 {weekday}
-@version 1.2.1
+@version 1.2.2
 @plural none
 
 msgid "\n%u. %s"
@@ -2280,6 +2280,9 @@ msgstr "没有此类型的节点 • "
 msgid "No permanent map on the microSD (folder core5/maps)."
 msgstr "microSD 上没有永久地图（文件夹 core5/maps）。"
 
+msgid "No position to share: no GPS fix, no fixed position (Options › Position and map), no point touched on the map."
+msgstr "没有可分享的位置：无 GPS 定位、无固定位置（选项 › 位置与地图）、地图上也没有点选的点。"
+
 msgid "No radio"
 msgstr "无电台"
 
@@ -2475,6 +2478,9 @@ msgstr "仅在本设备：房间服务器保留其历史。"
 msgid "One area at a time; only the missing tiles are requested."
 msgstr "一次一个区域；只请求缺少的图块。"
 
+msgid "Only an approximate position (Internet address): not sent. Wait for a GPS fix, set a fixed position (Options › Position and map) or touch a point on the map."
+msgstr "只有大致位置（互联网地址）：不发送。请等待 GPS 定位、设置固定位置（选项 › 位置与地图）或在地图上点选一个点。"
+
 msgid "Only keyboards and mice are supported."
 msgstr "只支持键盘和鼠标。"
 
@@ -2666,6 +2672,9 @@ msgstr "位置与地图"
 
 msgid "Position in adverts"
 msgstr "通告中的位置"
+
+msgid "Position sent by %s"
+msgstr "%s 发送的位置"
 
 msgid "Power too weak"
 msgstr "电源不足"
@@ -3420,6 +3429,9 @@ msgstr "新的文字大小将在 CORE5 下次启动时生效。"
 msgid "The node refuses guest login: it asks for a password."
 msgstr "该节点拒绝访客登录：需要密码。"
 
+msgid "The point touched on the map, added to the message."
+msgstr "地图上点选的点已加入消息。"
+
 msgid "The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, or the battery."
 msgstr "电源连续两次电压不足。本次会话：屏幕亮度 %u %%，Wi-Fi 关闭。没有电池时，电脑的 USB 接口供电不够：请使用至少 2 A 的充电器，或装上电池。"
 
@@ -3786,11 +3798,17 @@ msgstr "你（%s）"
 msgid "You: %s"
 msgstr "你：%s"
 
+msgid "Your GPS position, added to the message."
+msgstr "你的 GPS 位置已加入消息。"
+
 msgid "Your MeshCore radio"
 msgstr "你的 MeshCore 电台"
 
 msgid "Your current key: the eye shows it, fix the wrong character then SAVE."
 msgstr "你当前的密钥：点眼睛图标可显示，修改错误的字符后点“保存”。"
+
+msgid "Your fixed position, added to the message."
+msgstr "你的固定位置已加入消息。"
 
 msgid "Your node"
 msgstr "你的节点"
@@ -4220,6 +4238,9 @@ msgstr "昨天 "
 
 msgid "yesterday %s"
 msgstr "昨天 %s"
+
+msgid "you"
+msgstr "你"
 
 msgid "zooms beyond 19"
 msgstr "缩放超过 19"

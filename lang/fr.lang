@@ -6,7 +6,7 @@
 @name Français
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.2.1
+@version 1.2.2
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -2279,6 +2279,9 @@ msgstr "Aucun nœud de ce type • "
 msgid "No permanent map on the microSD (folder core5/maps)."
 msgstr "Aucune carte permanente sur la microSD (dossier core5/maps)."
 
+msgid "No position to share: no GPS fix, no fixed position (Options › Position and map), no point touched on the map."
+msgstr "Aucune position à partager : pas de fix GPS, pas de position fixe (Options › Position et carte), aucun point touché sur la carte."
+
 msgid "No radio"
 msgstr "Radio absente"
 
@@ -2474,6 +2477,9 @@ msgstr "Sur cet appareil uniquement : le serveur du salon garde son historique."
 msgid "One area at a time; only the missing tiles are requested."
 msgstr "Une seule zone à la fois ; seules les tuiles manquantes sont demandées."
 
+msgid "Only an approximate position (Internet address): not sent. Wait for a GPS fix, set a fixed position (Options › Position and map) or touch a point on the map."
+msgstr "Seulement une position approximative (adresse Internet) : pas envoyée. Attends un fix GPS, règle une position fixe (Options › Position et carte) ou touche un point sur la carte."
+
 msgid "Only keyboards and mice are supported."
 msgstr "Seuls les claviers et les souris sont pris en charge."
 
@@ -2665,6 +2671,9 @@ msgstr "Position et carte"
 
 msgid "Position in adverts"
 msgstr "Position dans les annonces"
+
+msgid "Position sent by %s"
+msgstr "Position envoyée par %s"
 
 msgid "Power too weak"
 msgstr "Alimentation trop faible"
@@ -3419,6 +3428,9 @@ msgstr "La nouvelle taille du texte s’applique au prochain démarrage de CORE5
 msgid "The node refuses guest login: it asks for a password."
 msgstr "Le nœud refuse la connexion invité : il demande un mot de passe."
 
+msgid "The point touched on the map, added to the message."
+msgstr "Le point touché sur la carte, ajouté au message."
+
 msgid "The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, or the battery."
 msgstr "L’alimentation a chuté deux fois de suite. Pour cette session : écran à %u %% et Wi-Fi coupé. Sans la batterie, le port USB d’un ordinateur ne suffit pas : utilise un chargeur secteur d’au moins 2 A, ou la batterie."
 
@@ -3785,11 +3797,17 @@ msgstr "Vous (%s)"
 msgid "You: %s"
 msgstr "Vous : %s"
 
+msgid "Your GPS position, added to the message."
+msgstr "Ta position GPS, ajoutée au message."
+
 msgid "Your MeshCore radio"
 msgstr "Ta radio MeshCore"
 
 msgid "Your current key: the eye shows it, fix the wrong character then SAVE."
 msgstr "Ta clé actuelle : l’œil l’affiche, corrige le caractère fautif puis ENREGISTRER."
+
+msgid "Your fixed position, added to the message."
+msgstr "Ta position fixe, ajoutée au message."
 
 msgid "Your node"
 msgstr "Ton nœud"
@@ -4219,6 +4237,9 @@ msgstr "hier "
 
 msgid "yesterday %s"
 msgstr "hier %s"
+
+msgid "you"
+msgstr "toi"
 
 msgid "zooms beyond 19"
 msgstr "zooms au-delà de 19"

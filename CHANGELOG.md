@@ -11,6 +11,22 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.2.2 — 2027-01-02 (beta)
+
+### Major
+- **Share a position**: a **📍** key beside the message field puts your
+  position into the message (`44.49850 N, 0.16600 E`): the GPS fix, the
+  fixed position or the point touched on the map, never the approximate
+  Internet one. No microSD needed.
+- **ON THE MAP** under every message with coordinates in it (decimal degrees,
+  from CORE5 or any MeshCore app): one touch shows the point on the
+  map, with the sender's name, a line from you and the distance.
+
+### Minor
+- Map: opening a path or a position while the keyboard was up could land on
+  a wrong page; the keyboard now closes first.
+- Language packs 1.2.2, documentation pictures: position sharing.
+
 ## 1.2.1 — 2027-01-02 (beta)
 
 ### Major

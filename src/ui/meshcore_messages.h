@@ -69,6 +69,10 @@ typedef struct {
     lv_obj_t *menu_reply;      /* 1.0.4: Répondre (channel or room, received), NULL when hidden */
     lv_obj_t *input;           /* the message input box */
     lv_obj_t *quick;           /* 0.9.44: quick replies button, NULL when hidden (room login) */
+    lv_obj_t *where;           /* 1.2.2: my position into the input, NULL when hidden (room login) */
+    char note[200];            /* 1.2.2: the note over the composer, "" when hidden */
+    unsigned int positions;    /* 1.2.2: messages with ON THE MAP */
+    lv_obj_t *position_chip;   /* ... the last one's button */
     bool replies_open;         /* ... its list shown */
     lv_obj_t *reply_items[10]; /* ... its sentences (MESHCORE_QUICK_REPLIES_MAX) */
     size_t text_limit;         /* bytes allowed in the input box */

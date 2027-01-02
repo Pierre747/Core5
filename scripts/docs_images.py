@@ -46,6 +46,8 @@ STILLS = [
     "admin-login", "admin-console",
     # 1.2.1
     "pointing",
+    # 1.2.2
+    "position-share", "position-map",
 ]
 # (picture, how long it stays in ms); a short cross-fade joins two pictures.
 TOUR = [(f"boot-{i}", 260) for i in range(10)] + [

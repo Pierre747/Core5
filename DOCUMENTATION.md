@@ -653,6 +653,31 @@ microSD, and in backups.
 
 ![Options › Keyboard and language › Quick replies](docs/images/en/options-quick-replies.webp)
 
+### Share a position (from 1.2.2)
+
+The **📍** button beside the field puts **your position** into the message,
+written as `44.49850 N, 0.16600 E` (the way **COPY** writes it on the map),
+after what is already typed. It takes, in this order: the **GPS fix**, the
+**fixed position** (Options › Position and map) or the **point you touched
+on the map**. Never the approximate position (Internet address), which is not
+where you are: the button then says so and adds nothing. A line above the
+field says which position went in. You can still change or remove it before
+**SEND**.
+
+![The 📍 key and a received position](docs/images/en/position-share.webp)
+
+Every message with coordinates in decimal degrees in it (yours, or from any
+MeshCore app: `44.4985, 0.166`, `44.49850 N, 0.16600 E`) shows
+**📍 ON THE MAP** under its text. Degrees and minutes (`44° 29.910'`) are not
+recognised; numbers with too few decimals are not taken for a position
+either. One touch opens the map on that point, with the sender's name, a
+line from your position and how far it is.
+
+![A received position on the map](docs/images/en/position-map.webp)
+
+No microSD needed (the map tiles, if you want a background, are on the
+microSD or downloaded: see Map).
+
 ### Channels
 
 Broadcasts, without a delivery receipt. **+ CHANNEL** offers the **Public**

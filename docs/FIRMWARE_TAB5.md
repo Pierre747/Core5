@@ -1226,6 +1226,30 @@ MeshCore (Unit C6L, firmware 1.19) ou ne concerne que la Tab5.
   répéteur (`meshcore_sim.c`, `sim_admin`) : « wrong » est refusé,
   « guest » ne donne que les droits invité.
 
+## Partage de position (1.2.2)
+
+- `meshcore_geo_find` (`src/app/meshcore_geo.c`) : cherche des coordonnées en
+  degrés décimaux dans un texte libre. Chaque début possible (chiffre, signe,
+  N/S), la plus longue sous-chaîne d'abord (71 octets au plus), jamais coupée
+  au milieu d'un mot ou d'un nombre, puis `meshcore_geo_parse`. Il faut au
+  moins deux nombres à 3 décimales et un à 4 : une heure, un prix, un SNR ne
+  sont pas pris pour une position.
+- `src/ui/meshcore_messages.c` : touche 📍 du composeur (`where_clicked`),
+  d'après `meshcore_map_position` ; GPS, position fixe ou pointée seulement
+  (jamais l'approximative), écrite par `meshcore_geo_format_copy` comme
+  COPIER. Une ligne au-dessus du champ (6 s) dit laquelle. Cachée pendant la
+  connexion à un salon (le champ est un mot de passe).
+- Bulles : **SUR LA CARTE** quand `meshcore_geo_find` trouve ; la touche
+  (`position_clicked`) ferme le clavier puis `meshcore_map_show_path` avec un
+  chemin à 0 saut qui finit sur le point (nom de l'expéditeur, « toi » pour
+  les miens). La carte ajoute la distance sous le titre quand ta position est
+  connue.
+- Corrigé au passage : ouvrir la carte depuis les messages avec le clavier
+  ouvert faisait calculer au tabview un onglet 5 (hors limites) ; le clavier
+  se ferme d'abord (aussi pour « Chemin sur la carte »).
+- Tests : `test_meshcore_geo`, `test_meshcore_messages` (1280×720 et
+  320×480), `capture_docs` (position-share, position-map).
+
 ## Pointage d'antenne (1.2.1)
 
 - `src/app/meshcore_pointing.c` : une mesure = `meshcore_model_request_trace`

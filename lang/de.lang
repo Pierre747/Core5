@@ -6,7 +6,7 @@
 @name Deutsch
 @decimal ,
 @date {weekday} {dd}.{mm}.{year}
-@version 1.2.1
+@version 1.2.2
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -2279,6 +2279,9 @@ msgstr "Kein Node dieses Typs • "
 msgid "No permanent map on the microSD (folder core5/maps)."
 msgstr "Keine dauerhafte Karte auf der microSD (Ordner core5/maps)."
 
+msgid "No position to share: no GPS fix, no fixed position (Options › Position and map), no point touched on the map."
+msgstr "Keine Position zum Teilen: kein GPS-Fix, keine feste Position (Optionen › Position und Karte), kein Punkt auf der Karte angetippt."
+
 msgid "No radio"
 msgstr "Kein Funkmodul"
 
@@ -2474,6 +2477,9 @@ msgstr "Nur auf diesem Gerät: der Room-Server behält seinen Verlauf."
 msgid "One area at a time; only the missing tiles are requested."
 msgstr "Ein Gebiet nach dem anderen; nur die fehlenden Kacheln werden angefragt."
 
+msgid "Only an approximate position (Internet address): not sent. Wait for a GPS fix, set a fixed position (Options › Position and map) or touch a point on the map."
+msgstr "Nur eine ungefähre Position (Internetadresse): nicht gesendet. Warte auf einen GPS-Fix, lege eine feste Position fest (Optionen › Position und Karte) oder tippe einen Punkt auf der Karte an."
+
 msgid "Only keyboards and mice are supported."
 msgstr "Nur Tastaturen und Mäuse werden unterstützt."
 
@@ -2665,6 +2671,9 @@ msgstr "Position und Karte"
 
 msgid "Position in adverts"
 msgstr "Position in Adverts"
+
+msgid "Position sent by %s"
+msgstr "Position gesendet von %s"
 
 msgid "Power too weak"
 msgstr "Stromversorgung zu schwach"
@@ -3419,6 +3428,9 @@ msgstr "Die neue Textgröße gilt beim nächsten Start von CORE5."
 msgid "The node refuses guest login: it asks for a password."
 msgstr "Der Node lehnt Gast-Login ab: er verlangt ein Passwort."
 
+msgid "The point touched on the map, added to the message."
+msgstr "Der auf der Karte angetippte Punkt, zur Nachricht hinzugefügt."
+
 msgid "The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, or the battery."
 msgstr "Die Stromversorgung ist zweimal hintereinander eingebrochen. Für diese Sitzung: Bildschirm auf %u %% und WLAN aus. Ohne Akku reicht der USB-Anschluss eines Computers nicht: nimm ein Netzteil mit mindestens 2 A oder den Akku."
 
@@ -3785,11 +3797,17 @@ msgstr "Du (%s)"
 msgid "You: %s"
 msgstr "Du: %s"
 
+msgid "Your GPS position, added to the message."
+msgstr "Deine GPS-Position, zur Nachricht hinzugefügt."
+
 msgid "Your MeshCore radio"
 msgstr "Dein MeshCore-Funkmodul"
 
 msgid "Your current key: the eye shows it, fix the wrong character then SAVE."
 msgstr "Dein aktueller Key: das Auge zeigt ihn, korrigiere das falsche Zeichen, dann SPEICHERN."
+
+msgid "Your fixed position, added to the message."
+msgstr "Deine feste Position, zur Nachricht hinzugefügt."
 
 msgid "Your node"
 msgstr "Dein Node"
@@ -4219,6 +4237,9 @@ msgstr "gestern "
 
 msgid "yesterday %s"
 msgstr "gestern %s"
+
+msgid "you"
+msgstr "dir"
 
 msgid "zooms beyond 19"
 msgstr "Zoom über 19"

@@ -11,6 +11,23 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.2.2 — 02/01/2027 (bêta)
+
+### Majeur
+- **Partager une position** : une touche **📍** à côté du champ de message
+  met ta position dans le message (`44.49850 N, 0.16600 E`) : le fix GPS, la
+  position fixe ou le point touché sur la carte, jamais la position
+  approximative par Internet. Sans microSD.
+- **SUR LA CARTE** sous chaque message qui contient des coordonnées (en degrés
+  décimaux, de CORE5 ou de n'importe quelle appli MeshCore) :
+  une touche montre le point sur la carte, avec le nom de l'expéditeur, un
+  trait depuis toi et la distance.
+
+### Mineur
+- Carte : ouvrir un chemin ou une position avec le clavier ouvert pouvait
+  tomber sur une mauvaise page ; le clavier se ferme d'abord.
+- Packs de langue 1.2.2, images de la documentation : partage de position.
+
 ## 1.2.1 — 02/01/2027 (bêta)
 
 ### Majeur

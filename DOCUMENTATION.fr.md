@@ -677,6 +677,32 @@ avec ou sans microSD, et comprises dans les sauvegardes.
 
 ![Options › Clavier et langue › Réponses rapides](docs/images/fr/options-quick-replies.webp)
 
+### Partager une position (à partir de la 1.2.2)
+
+Le bouton **📍** à côté du champ met **ta position** dans le message, écrite
+`44.49850 N, 0.16600 E` (comme **COPIER** l'écrit sur la carte), après ce qui
+est déjà tapé. Il prend, dans l'ordre : le **fix GPS**, la **position fixe**
+(Options › Position et carte) ou le **point que tu as touché sur la carte**.
+Jamais la position approximative (adresse Internet), qui n'est pas là où tu
+es : le bouton le dit alors et n'ajoute rien. Une ligne au-dessus du champ
+dit quelle position a été mise. Tu peux encore la changer ou l'effacer avant
+**ENVOYER**.
+
+![La touche 📍 et une position reçue](docs/images/fr/position-share.webp)
+
+Chaque message qui contient des coordonnées en degrés décimaux (les tiens,
+ou venus de n'importe quelle appli MeshCore : `44.4985, 0.166`,
+`44.49850 N, 0.16600 E`) affiche **📍 SUR LA CARTE** sous son texte. Les
+degrés-minutes (`44° 29.910'`) ne sont pas reconnus ; des nombres avec trop
+peu de décimales ne sont pas pris pour une position non plus. Une
+touche ouvre la carte sur ce point, avec le nom de l'expéditeur, un trait
+depuis ta position et la distance.
+
+![Une position reçue sur la carte](docs/images/fr/position-map.webp)
+
+Sans microSD (les tuiles de carte, si tu veux un fond, sont sur la microSD
+ou téléchargées : voir Carte).
+
 ### Canaux
 
 Des diffusions, sans accusé de réception. **+ CANAL** propose le canal
