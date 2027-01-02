@@ -1411,8 +1411,10 @@ et le rapport dit ce qui s'est mal passé.
 - Le module Wi-Fi ESP32-C6 de la Tab5 n'est jamais mis à jour par CORE5 : le
   journal série affiche au démarrage un avertissement de version
   (`major version mismatch`), attendu.
-- Les claviers et souris Bluetooth ne sont pas disponibles (pas de pilote sur
-  la Tab5).
+- Le **Tab5 Keyboard** de M5Stack (A164), qui se clipse sur le port latéral
+  Ext.Port1, n'est pas encore pris en charge : prévu dès qu'il pourra être
+  essayé sur une vraie Tab5. Les autres claviers et souris (USB ou
+  Bluetooth) ne sont pas prévus.
 - Une Tab5 en version antérieure à la 0.9.20 s'installe une fois par USB
   (image complète) : la mémoire a été réorganisée.
 - Construit pour les ESP32-P4 de révision 1.x (`esptool` l'affiche) ; une

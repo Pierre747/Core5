@@ -1349,7 +1349,9 @@ the report says what went wrong.
   radio's channels.
 - The Tab5's ESP32-C6 Wi-Fi module is never updated by CORE5: the serial log
   shows a version warning at start-up (`major version mismatch`), expected.
-- Bluetooth keyboards and mice are not available (no driver on the Tab5).
+- M5Stack's **Tab5 Keyboard** (A164), which clips onto the side port
+  Ext.Port1, is not supported yet: planned once it can be tried on a real
+  Tab5. Other keyboards and mice (USB or Bluetooth) are not planned.
 - A Tab5 on a version older than 0.9.20 is installed once by USB (full
   image): the memory was reorganised.
 - Built for ESP32-P4 revision 1.x (`esptool` shows it); a revision 3.x chip
