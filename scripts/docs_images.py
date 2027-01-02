@@ -51,9 +51,9 @@ STILLS = [
 ]
 # (picture, how long it stays in ms); a short cross-fade joins two pictures.
 TOUR = [(f"boot-{i}", 260) for i in range(10)] + [
-    ("home", 2600), ("radio-sheet", 2000), ("messages", 2000), ("conversation", 2000), ("keyboard", 2000),
-    ("contacts", 2000), ("node-sheet", 2400), ("map-path", 2600), ("options", 2000), ("options-screen", 2000),
-    ("farewell", 1600),
+    ("home", 2600), ("radio-sheet", 2000), ("messages", 2000), ("conversation", 2000), ("position-map", 2400),
+    ("contacts", 2000), ("node-sheet", 2400), ("admin-console", 2600), ("pointing", 2600), ("map-path", 2600),
+    ("options", 2000), ("farewell", 1600),
 ]
 SETUP = [("setup-1", 1800), ("setup-2", 2200), ("setup-3", 1800), ("setup-4", 1600), ("setup-5", 1600),
          ("setup-6", 2600)]

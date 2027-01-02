@@ -316,19 +316,35 @@ TEMPLATE = """<!DOCTYPE html>
 
     // Highlight the section being read in the menu.
     (function () {
+      // a.hash is percent-encoded (#partager-une-position-%C3%A0-...) while
+      // the heading ids keep their accents: decode, or every French heading
+      // with an accent is skipped and the one before it lights up.
+      function idOf(a) { try { return decodeURIComponent(a.hash.slice(1)); } catch (e) { return a.hash.slice(1); } }
       var links = {};
-      document.querySelectorAll(".doc-toc a").forEach(function (a) { links[a.hash.slice(1)] = a; });
+      document.querySelectorAll(".doc-toc a").forEach(function (a) { links[idOf(a)] = a; });
       var heads = Array.prototype.filter.call(document.querySelectorAll(".doc h2[id], .doc h3[id]"), function (h) { return links[h.id]; });
       var top = document.querySelector(".doc-top");
+      // The entry clicked stays lit while its heading is on screen, even
+      // near the end of the page where it cannot reach the top.
+      var clicked = null;
+      document.querySelectorAll(".doc-toc a").forEach(function (a) {
+        a.addEventListener("click", function () { clicked = document.getElementById(idOf(a)); setTimeout(update, 0); });
+      });
+      function light(h) {
+        document.querySelectorAll(".doc-toc a.active").forEach(function (a) { a.classList.remove("active"); });
+        if (!h) return;
+        var a = links[h.id]; a.classList.add("active");
+        var parent = a.closest("ul").parentElement.querySelector(":scope > a");
+        if (parent && parent !== a) parent.classList.add("active");
+      }
       function update() {
         var cur = null;
-        for (var i = 0; i < heads.length; i++) { if (heads[i].getBoundingClientRect().top < 120) cur = heads[i]; else break; }
-        document.querySelectorAll(".doc-toc a.active").forEach(function (a) { a.classList.remove("active"); });
-        if (cur) {
-          var a = links[cur.id]; a.classList.add("active");
-          var parent = a.closest("ul").parentElement.querySelector(":scope > a");
-          if (parent && parent !== a) parent.classList.add("active");
+        if (clicked) {
+          var r = clicked.getBoundingClientRect();
+          if (r.top >= -8 && r.top < innerHeight - 40) cur = clicked; else clicked = null;
         }
+        if (!cur) for (var i = 0; i < heads.length; i++) { if (heads[i].getBoundingClientRect().top < 120) cur = heads[i]; else break; }
+        light(cur);
         top.classList.toggle("show", scrollY > 600);
       }
       addEventListener("scroll", update, { passive: true }); update();
