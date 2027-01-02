@@ -748,8 +748,10 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
   carte, jusqu'au nœud lui-même s'il annonce sa position.
 - **DEMANDER LE STATUT** (répéteur : batterie, bruit, paquets, temps
   d'antenne) ou **DEMANDER LES MESURES** (capteur).
-- **ADMINISTRATION** (répéteur, à partir de la 1.2.0) : le gérer à distance
-  avec son mot de passe admin (voir ci-dessous).
+- **ADMIN** (répéteur, à partir de la 1.2.0) : le gérer à distance avec son
+  mot de passe admin (voir ci-dessous).
+- **POINTER** (répéteur, à partir de la 1.2.1) : orienter ton antenne vers
+  lui, mesure après mesure (voir ci-dessous).
 
 <p align="center"><img src="docs/images/fr/trace.webp" alt="Un trace-route : envoyé, puis la réponse saut par saut" width="760"></p>
 
@@ -758,7 +760,7 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
 ### Administrer un répéteur à distance (à partir de la 1.2.0)
 
 Si tu as le **mot de passe admin** d'un répéteur, tu le gères depuis la Tab5,
-par la radio, sans t'en approcher : fiche du répéteur › **ADMINISTRATION**.
+par la radio, sans t'en approcher : fiche du répéteur › **ADMIN**.
 
 ![Se connecter en administrateur](docs/images/fr/admin-login.webp)
 
@@ -798,6 +800,32 @@ par la radio, sans t'en approcher : fiche du répéteur › **ADMINISTRATION**.
 > Un mot de passe qui ne donne que les droits **invité** ne suffit pas : la
 > fiche le dit. Une commande à la fois ; sans réponse à temps (répéteur hors
 > de portée, message perdu), la ligne le dit et tu peux la renvoyer.
+
+### Pointer ton antenne vers un répéteur (à partir de la 1.2.1)
+
+Pour une antenne directive (Yagi, patch) ou simplement pour trouver le
+meilleur endroit : fiche du répéteur › **POINTER**. La Tab5 mesure la liaison
+encore et encore, une mesure toutes les 3 à 5 s (un trace-route à chaque
+fois).
+
+![Pointage d'antenne](docs/images/fr/pointing.webp)
+
+- **IL T'ENTEND** : le SNR avec lequel le répéteur a reçu ta radio (le sens
+  montant) ; **TU L'ENTENDS** : celui avec lequel ta radio a reçu sa réponse.
+  En couleur, du rose (faible) au vert (fort), avec le **meilleur** de chaque
+  sens depuis l'ouverture.
+- **Signal de la réponse** : son RSSI en dBm, et le nombre de mesures
+  envoyées et répondues.
+- Les **barres** : les 40 dernières mesures, le sens le plus faible de
+  chacune ; une barre grise basse, une mesure sans réponse.
+- **BIP** : un bip par mesure, plus aigu quand la liaison s'améliore (le sens
+  le plus faible compte). Il sonne même en Ne pas déranger, tant que le volume
+  n'est pas à 0. **RECOMMENCER** efface l'historique et les meilleurs.
+- Tourne l'antenne doucement, un peu à la fois, et attends une mesure avant
+  de tourner encore. Les mesures s'arrêtent dès que tu fermes la fenêtre.
+
+Sans microSD. Un SNR au-dessus de 0 dB est confortable ; en dessous de
+−7 dB environ (SF8), les messages passent mal.
 
 ### Renommer un contact ou un répéteur
 

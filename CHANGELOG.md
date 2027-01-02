@@ -11,6 +11,23 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.2.1 — 2027-01-02 (beta)
+
+### Major
+- **Antenna pointing**: a repeater's sheet › **AIM**. One measure every 3
+  to 5 s (trace-route): the SNR it hears you with and the one you hear it
+  with, big and coloured, the best of each direction, the RSSI of the answer,
+  the last 40 measures as bars, and a beep per measure, higher as the link
+  gets better (BEEP turns it off). No microSD needed.
+
+### Minor
+- Administration: in NEIGHBOURS, a neighbour "heard" more than a month ago
+  shows "long ago (or its clock changed)" instead of a false "46 days ago"
+  (the repeater's clock set afterwards skews its age).
+- Repeater sheet: short **ADMIN** and **AIM** buttons, so they fit on two
+  lines even 1024 px wide.
+- Language packs 1.2.1, documentation picture: antenna pointing.
+
 ## 1.2.0 — 2027-01-01 (beta)
 
 ### Major

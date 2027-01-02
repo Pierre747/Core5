@@ -6,7 +6,7 @@
 @name Deutsch
 @decimal ,
 @date {weekday} {dd}.{mm}.{year}
-@version 1.2.0
+@version 1.2.1
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -584,6 +584,9 @@ msgstr "ANGEKÜNDIGT"
 msgid "ADVERTISED NAME"
 msgstr "ANGEKÜNDIGTER NAME"
 
+msgid "AIM"
+msgstr "AUSRICHTEN"
+
 msgid "ALL"
 msgstr "ALLE"
 
@@ -781,6 +784,9 @@ msgstr "GRUNDKARTE"
 
 msgid "BATTERY"
 msgstr "AKKU"
+
+msgid "BEEP"
+msgstr "PIEPTON"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
@@ -1610,6 +1616,9 @@ msgstr "%s INSTALLIEREN"
 msgid "INSTALLING…"
 msgstr "INSTALLIERE…"
 
+msgid "IT HEARS YOU"
+msgstr "ER HÖRT DICH"
+
 msgid "In dBm (set tx), within what the repeater’s radio allows. Too much power does not go further in a crowded mesh."
 msgstr "In dBm (set tx), im Rahmen dessen, was das Funkmodul des Repeaters erlaubt. Mehr Leistung reicht in einem vollen Netz nicht weiter."
 
@@ -1976,6 +1985,9 @@ msgstr "Solange wird der Grove-Anschluss verwendet."
 msgid "Meanwhile, the radio of the Grove port is used."
 msgstr "Solange wird das Funkmodul am Grove-Anschluss verwendet."
 
+msgid "Measuring…"
+msgstr "Messung läuft…"
+
 msgid "Memory"
 msgstr "Speicher"
 
@@ -2132,6 +2144,9 @@ msgstr "Neue Version verfügbar: %s%s%s. Sie wird über USB installiert: Flash-P
 msgid "New version available: %s%s%s. It is still installed over USB: flash package on github.com/Pierre747/Core5/releases.%s"
 msgstr "Neue Version verfügbar: %s%s%s. Sie wird noch über USB installiert: Flash-Paket auf github.com/Pierre747/Core5/releases.%s"
 
+msgid "Next measure in a moment: turn the antenna a little."
+msgstr "Nächste Messung gleich: dreh die Antenne ein wenig."
+
 msgid "Night vision"
 msgstr "Nachtsicht"
 
@@ -2167,6 +2182,9 @@ msgstr "Keine Antwort des Node."
 
 msgid "No answer from the repeater in time: out of range, or message lost. Try again."
 msgstr "Keine rechtzeitige Antwort vom Repeater: außer Reichweite oder Nachricht verloren. Versuch es noch einmal."
+
+msgid "No answer this time: turn back a little, or wait for the next measure."
+msgstr "Diesmal keine Antwort: dreh ein wenig zurück oder warte auf die nächste Messung."
 
 msgid "No answer."
 msgstr "Keine Antwort."
@@ -2300,6 +2318,9 @@ msgstr "Kein Repeater hat diese Nachricht weitergeleitet."
 msgid "No route to this node yet: send it a message or wait for its next advert, then try again."
 msgstr "Noch keine Route zu diesem Node: sende ihm eine Nachricht oder warte auf sein nächstes Advert, dann versuche es erneut."
 
+msgid "No route to this repeater yet: wait for its advert (or send yours), then it starts again."
+msgstr "Noch keine Route zu diesem Repeater: warte auf seine Ankündigung (oder sende deine), dann geht es weiter."
+
 msgid "No unread messages"
 msgstr "Keine ungelesenen Nachrichten"
 
@@ -2336,11 +2357,17 @@ msgstr "Noch keine: füge welche unter Optionen > Tastatur und Sprache hinzu."
 msgid "None: your adverts carry no position, the radio forgets the one it had."
 msgstr "Keine: deine Adverts tragen keine Position, das Funkmodul vergisst die, die es hatte."
 
+msgid "Not a repeater: nothing to measure."
+msgstr "Kein Repeater: nichts zu messen."
+
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
 msgid "Not enough memory to open the administration."
 msgstr "Nicht genug Speicher, um die Verwaltung zu öffnen."
+
+msgid "Not enough memory to open the antenna pointing."
+msgstr "Nicht genug Speicher, um die Antennenausrichtung zu öffnen."
 
 msgid "Not enough memory to open the keyboard."
 msgstr "Nicht genug Speicher, um die Tastatur zu öffnen."
@@ -2524,6 +2551,9 @@ msgstr "PIN von %s: standardmäßig 123456, oder die auf seinem Bildschirm angez
 
 msgid "POINT COORDINATES • WGS84"
 msgstr "PUNKTKOORDINATEN • WGS84"
+
+msgid "POINT THE ANTENNA"
+msgstr "ANTENNE AUSRICHTEN"
 
 msgid "POINTED POSITION"
 msgstr "ANGETIPPTE POSITION"
@@ -2993,6 +3023,9 @@ msgstr "SPREIZFAKTOR"
 msgid "START"
 msgstr "START"
 
+msgid "START AGAIN"
+msgstr "NEU BEGINNEN"
+
 msgid "START restarts CORE5 in %s. Touch a line to change it."
 msgstr "START startet CORE5 in %s neu. Tippe eine Zeile an, um sie zu ändern."
 
@@ -3136,6 +3169,9 @@ msgstr "Einstellungen abgelehnt: Frequenz 150 bis 960 MHz, SF 5 bis 12, CR 4/5 b
 
 msgid "Signal"
 msgstr "Signal"
+
+msgid "Signal of the answer: %s • measures: %u sent, %u answered"
+msgstr "Signal der Antwort: %s • Messungen: %u gesendet, %u beantwortet"
 
 msgid "Simulator: kept in RAM, forgotten on close."
 msgstr "Simulator: im RAM gehalten, beim Schließen vergessen."
@@ -3521,6 +3557,9 @@ msgstr "WLAN wird erneut versucht (ESP32-C6)…"
 msgid "Turn on the Wi-Fi to see the networks."
 msgstr "Schalte das WLAN ein, um die Netze zu sehen."
 
+msgid "Turn the antenna slowly, a little at a time, and wait for the next measure (every 3 to 5 s). The higher the beep, the better the link."
+msgstr "Dreh die Antenne langsam, Stück für Stück, und warte auf die nächste Messung (alle 3 bis 5 s). Je höher der Piepton, desto besser die Verbindung."
+
 msgid "Two radios plugged in"
 msgstr "Zwei Funkmodule angeschlossen"
 
@@ -3734,6 +3773,9 @@ msgstr "Schreiben in den Speicher fehlgeschlagen. Nichts geändert: versuche es 
 msgid "Wrong code"
 msgstr "Falscher Code"
 
+msgid "YOU HEAR IT"
+msgstr "DU HÖRST IHN"
+
 msgid "You"
 msgstr "Du"
 
@@ -3790,6 +3832,9 @@ msgstr "Sicherungen, microSD-Daten, Zurücksetzen"
 
 msgid "battery %u %%"
 msgstr "Batterie %u %%"
+
+msgid "best %s"
+msgstr "bester %s"
 
 msgid "broadcast"
 msgstr "gesendet"
@@ -3895,6 +3940,9 @@ msgstr "Lizenz nicht angegeben"
 
 msgid "listening"
 msgstr "hört zu"
+
+msgid "long ago (or its clock changed)"
+msgstr "vor langer Zeit (oder Uhr verstellt)"
 
 msgid "looking for the Unit C6L, it goes on by itself"
 msgstr "suche das Unit C6L, es geht von selbst weiter"
@@ -4211,6 +4259,9 @@ msgstr "  Info"
 msgid "  Message info"
 msgstr "  Nachrichteninfo"
 
+msgid "  BEEP"
+msgstr "  PIEPTON"
+
 msgid "  REMEMBER"
 msgstr "  MERKEN"
 
@@ -4228,9 +4279,6 @@ msgstr "  Kontakt entfernen"
 
 msgid "  Remove the room"
 msgstr "  Room entfernen"
-
-msgid "  ADMINISTRATION"
-msgstr "  VERWALTUNG"
 
 msgid "  Resend"
 msgstr "  Erneut senden"

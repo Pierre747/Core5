@@ -6,7 +6,7 @@
 @name Español
 @decimal ,
 @date {weekday} {dd}/{mm}/{year}
-@version 1.2.0
+@version 1.2.1
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -584,6 +584,9 @@ msgstr "ANUNCIADO"
 msgid "ADVERTISED NAME"
 msgstr "NOMBRE ANUNCIADO"
 
+msgid "AIM"
+msgstr "APUNTAR"
+
 msgid "ALL"
 msgstr "TODOS"
 
@@ -781,6 +784,9 @@ msgstr "MAPA BASE"
 
 msgid "BATTERY"
 msgstr "BATERÍA"
+
+msgid "BEEP"
+msgstr "PITIDO"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
@@ -1610,6 +1616,9 @@ msgstr "INSTALAR %s"
 msgid "INSTALLING…"
 msgstr "INSTALANDO…"
 
+msgid "IT HEARS YOU"
+msgstr "TE OYE"
+
 msgid "In dBm (set tx), within what the repeater’s radio allows. Too much power does not go further in a crowded mesh."
 msgstr "En dBm (set tx), dentro de lo que permite la radio del repetidor. Más potencia no llega más lejos en una red cargada."
 
@@ -1976,6 +1985,9 @@ msgstr "Mientras tanto, se usa el puerto Grove."
 msgid "Meanwhile, the radio of the Grove port is used."
 msgstr "Mientras tanto, se usa la radio del puerto Grove."
 
+msgid "Measuring…"
+msgstr "Midiendo…"
+
 msgid "Memory"
 msgstr "Memoria"
 
@@ -2132,6 +2144,9 @@ msgstr "Nueva versión disponible: %s%s%s. Se instala por USB: paquete de flashe
 msgid "New version available: %s%s%s. It is still installed over USB: flash package on github.com/Pierre747/Core5/releases.%s"
 msgstr "Nueva versión disponible: %s%s%s. Se sigue instalando por USB: paquete de flasheo en github.com/Pierre747/Core5/releases.%s"
 
+msgid "Next measure in a moment: turn the antenna a little."
+msgstr "Próxima medida en un momento: gira un poco la antena."
+
 msgid "Night vision"
 msgstr "Visión nocturna"
 
@@ -2167,6 +2182,9 @@ msgstr "El nodo no respondió."
 
 msgid "No answer from the repeater in time: out of range, or message lost. Try again."
 msgstr "Sin respuesta del repetidor a tiempo: fuera de alcance o mensaje perdido. Inténtalo de nuevo."
+
+msgid "No answer this time: turn back a little, or wait for the next measure."
+msgstr "Sin respuesta esta vez: vuelve un poco atrás o espera la próxima medida."
 
 msgid "No answer."
 msgstr "Sin respuesta."
@@ -2300,6 +2318,9 @@ msgstr "Ningún repetidor ha retransmitido este mensaje."
 msgid "No route to this node yet: send it a message or wait for its next advert, then try again."
 msgstr "Aún no hay ruta hacia este nodo: envíale un mensaje o espera su próximo anuncio y vuelve a intentarlo."
 
+msgid "No route to this repeater yet: wait for its advert (or send yours), then it starts again."
+msgstr "Aún no hay ruta a este repetidor: espera su anuncio (o envía el tuyo) y se reanuda."
+
 msgid "No unread messages"
 msgstr "No hay mensajes sin leer"
 
@@ -2336,11 +2357,17 @@ msgstr "Ninguna todavía: añade algunas en Opciones > Teclado e idioma."
 msgid "None: your adverts carry no position, the radio forgets the one it had."
 msgstr "Ninguna: tus anuncios no llevan posición, la radio olvida la que tenía."
 
+msgid "Not a repeater: nothing to measure."
+msgstr "No es un repetidor: nada que medir."
+
 msgid "Not connected"
 msgstr "No conectado"
 
 msgid "Not enough memory to open the administration."
 msgstr "No hay memoria suficiente para abrir la administración."
+
+msgid "Not enough memory to open the antenna pointing."
+msgstr "No hay memoria suficiente para abrir la orientación de la antena."
 
 msgid "Not enough memory to open the keyboard."
 msgstr "No hay memoria suficiente para abrir el teclado."
@@ -2524,6 +2551,9 @@ msgstr "PIN de %s: 123456 por defecto, o el que aparece en su pantalla."
 
 msgid "POINT COORDINATES • WGS84"
 msgstr "COORDENADAS DEL PUNTO • WGS84"
+
+msgid "POINT THE ANTENNA"
+msgstr "ORIENTAR LA ANTENA"
 
 msgid "POINTED POSITION"
 msgstr "POSICIÓN SEÑALADA"
@@ -2993,6 +3023,9 @@ msgstr "FACTOR DE DISPERSIÓN"
 msgid "START"
 msgstr "EMPEZAR"
 
+msgid "START AGAIN"
+msgstr "EMPEZAR DE NUEVO"
+
 msgid "START restarts CORE5 in %s. Touch a line to change it."
 msgstr "EMPEZAR reinicia CORE5 en %s. Toca una línea para cambiarla."
 
@@ -3136,6 +3169,9 @@ msgstr "Ajustes rechazados: frecuencia de 150 a 960 MHz, SF de 5 a 12, CR de 4/5
 
 msgid "Signal"
 msgstr "Señal"
+
+msgid "Signal of the answer: %s • measures: %u sent, %u answered"
+msgstr "Señal de la respuesta: %s • medidas: %u enviadas, %u respondidas"
 
 msgid "Simulator: kept in RAM, forgotten on close."
 msgstr "Simulador: guardado en RAM, olvidado al cerrar."
@@ -3521,6 +3557,9 @@ msgstr "Reintentando el Wi-Fi (ESP32-C6)…"
 msgid "Turn on the Wi-Fi to see the networks."
 msgstr "Activa el Wi-Fi para ver las redes."
 
+msgid "Turn the antenna slowly, a little at a time, and wait for the next measure (every 3 to 5 s). The higher the beep, the better the link."
+msgstr "Gira la antena despacio, poco a poco, y espera la próxima medida (cada 3 a 5 s). Cuanto más agudo el pitido, mejor el enlace."
+
 msgid "Two radios plugged in"
 msgstr "Dos radios conectadas"
 
@@ -3734,6 +3773,9 @@ msgstr "La escritura en la memoria falló. No cambió nada: inténtalo de nuevo.
 msgid "Wrong code"
 msgstr "Código incorrecto"
 
+msgid "YOU HEAR IT"
+msgstr "LO OYES"
+
 msgid "You"
 msgstr "Usted"
 
@@ -3790,6 +3832,9 @@ msgstr "copias, datos de la microSD, restablecer"
 
 msgid "battery %u %%"
 msgstr "batería %u %%"
+
+msgid "best %s"
+msgstr "mejor %s"
 
 msgid "broadcast"
 msgstr "difusión"
@@ -3895,6 +3940,9 @@ msgstr "licencia no indicada"
 
 msgid "listening"
 msgstr "escuchando"
+
+msgid "long ago (or its clock changed)"
+msgstr "hace mucho (o cambió su reloj)"
 
 msgid "looking for the Unit C6L, it goes on by itself"
 msgstr "buscando el Unit C6L, sigue solo"
@@ -4211,6 +4259,9 @@ msgstr "  Info"
 msgid "  Message info"
 msgstr "  Información del mensaje"
 
+msgid "  BEEP"
+msgstr "  PITIDO"
+
 msgid "  REMEMBER"
 msgstr "  RECORDAR"
 
@@ -4228,9 +4279,6 @@ msgstr "  Quitar el contacto"
 
 msgid "  Remove the room"
 msgstr "  Quitar la sala"
-
-msgid "  ADMINISTRATION"
-msgstr "  ADMINISTRACIÓN"
 
 msgid "  Resend"
 msgstr "  Reenviar"

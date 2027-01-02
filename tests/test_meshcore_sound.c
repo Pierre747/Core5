@@ -20,6 +20,8 @@ int main(void)
     CHECK(meshcore_sound_frames(MESHCORE_SOUND_MESSAGE, rate) == 450U * 24U); /* 110 + 340 ms */
     CHECK(meshcore_sound_frames(MESHCORE_SOUND_CONTACT, rate) == 480U * 24U);
     CHECK(meshcore_sound_frames(MESHCORE_SOUND_UPDATE, rate) == 380U * 24U);
+    for (int s = MESHCORE_SOUND_POINT_0; s <= MESHCORE_SOUND_POINT_4; ++s) /* 1.2.1: pointing beeps */
+        CHECK(meshcore_sound_frames((meshcore_sound_t)s, rate) == 90U * 24U);
     CHECK(meshcore_sound_frames(MESHCORE_SOUND_COUNT, rate) == 0 && meshcore_sound_frames(MESHCORE_SOUND_MESSAGE, 0) == 0);
     for (int s = 0; s < MESHCORE_SOUND_COUNT; ++s) {
         size_t total = meshcore_sound_frames((meshcore_sound_t)s, rate);

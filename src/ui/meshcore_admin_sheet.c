@@ -20,6 +20,7 @@
 #define PROGRESS_COLOR 0xC9A8FF
 #define REBOOT_WINDOW_MS 4000U
 #define LINES MESHCORE_MODEL_ADMIN_LINES
+#define NEIGHBOUR_AGE_MAX_S (30UL * 24UL * 3600UL) /* past this, the age shown would mislead */
 
 enum { Q_VERSION, Q_NEIGHBOURS, Q_CLOCK, Q_CLOCK_SYNC, Q_ADVERT, Q_RENAME, Q_TX, Q_INTERVAL, Q_REBOOT, Q_LOGOUT };
 enum { PROMPT_NONE, PROMPT_NAME, PROMPT_TX, PROMPT_INTERVAL };
@@ -128,7 +129,13 @@ void meshcore_admin_reply_text(const meshcore_model_t *m, const char *command, c
                 const char *alias = n ? meshcore_model_alias(m, n->key) : NULL;
                 const char *name = alias ? alias : n && n->name[0] != '\0' ? n->name : line;
                 char age[MESHCORE_HOME_TEXT_SIZE];
-                meshcore_home_format_age(secs > 4000000UL ? 4000000000U : (uint32_t)secs * 1000U, age);
+                /* The repeater counts from its own clock: an age past a month is
+                 * nearly always a clock set after the neighbour was heard (seen
+                 * on a real repeater: every neighbour "46 days", the old cap). */
+                if (secs > NEIGHBOUR_AGE_MAX_S)
+                    snprintf(age, sizeof(age), "%s", _("long ago (or its clock changed)"));
+                else
+                    meshcore_home_format_age((uint32_t)secs * 1000U, age);
                 long a = (snr < 0 ? -snr : snr) * 10 / 4;
                 snprintf(shown, sizeof(shown), _("%s • %s • SNR %s%ld%c%ld dB"), name, age, snr < 0 ? "−" : "", a / 10,
                          meshcore_i18n_decimal(), a % 10);

@@ -17,6 +17,13 @@ typedef enum {
      * made in code (no recorded sound). Peaks at about a third of full
      * scale: quieter than the chimes at the same volume. */
     MESHCORE_SOUND_CLICK,
+    /* 1.2.1: the antenna pointing beep, one short note a measure, higher as
+     * the signal gets better (level 0 .. 4, meshcore_pointing_level). */
+    MESHCORE_SOUND_POINT_0,
+    MESHCORE_SOUND_POINT_1,
+    MESHCORE_SOUND_POINT_2,
+    MESHCORE_SOUND_POINT_3,
+    MESHCORE_SOUND_POINT_4,
     MESHCORE_SOUND_COUNT
 } meshcore_sound_t;
 

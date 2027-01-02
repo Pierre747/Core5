@@ -1225,3 +1225,23 @@ MeshCore (Unit C6L, firmware 1.19) ou ne concerne que la Tab5.
   ouverture depuis la fiche d'un répéteur. Le simulateur a une console de
   répéteur (`meshcore_sim.c`, `sim_admin`) : « wrong » est refusé,
   « guest » ne donne que les droits invité.
+
+## Pointage d'antenne (1.2.1)
+
+- `src/app/meshcore_pointing.c` : une mesure = `meshcore_model_request_trace`
+  vers le répéteur ; à la réponse, `snr_quarter_db[0]` (le premier répéteur
+  a entendu notre radio : sens montant) et `snr_quarter_db[hops]` (notre radio
+  a entendu le retour : sens descendant), puis `CMD_GET_STATS` (relevé radio)
+  pour le RSSI du dernier paquet reçu, la réponse en principe. Une mesure à
+  la fois, la suivante 2,5 s après la fin de la précédente ; un trace déjà en
+  cours (fiche d'un nœud) : nouvel essai 0,5 s plus tard. 40 mesures gardées.
+- Niveau du bip (0 à 4) sur le sens le plus faible : −7,5 / −2,5 / +2,5 /
+  +7,5 dB ; notes `MESHCORE_SOUND_POINT_0..4` (mi5, la5, do#6, mi6, la6, 90 ms),
+  jouées avec `force` (entendues en Ne pas déranger, pas à volume 0).
+- `src/ui/meshcore_pointing_sheet.c`, construite à la première ouverture ;
+  minuterie LVGL de 250 ms, en pause quand la fenêtre est fermée.
+- Voisins de l'administration : au-delà de 30 jours, l'âge renvoyé par le
+  répéteur (compté sur sa propre horloge) n'est plus affiché (vu sur un vrai
+  répéteur : tous les voisins à « 46 jours », l'ancien plafond).
+- Tests : `test_meshcore_pointing`, `test_meshcore_sound`,
+  `test_meshcore_contacts`.

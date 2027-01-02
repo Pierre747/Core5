@@ -11,6 +11,25 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.2.1 — 02/01/2027 (bêta)
+
+### Majeur
+- **Pointage d'antenne** : fiche d'un répéteur › **POINTER**. Une mesure
+  toutes les 3 à 5 s (trace-route) : le SNR avec lequel il t'entend et celui
+  avec lequel tu l'entends, en gros et en couleur, le meilleur de chaque
+  sens, le RSSI de la réponse, les 40 dernières mesures en barres, et un bip
+  par mesure, plus aigu quand la liaison s'améliore (BIP le coupe). Sans
+  microSD.
+
+### Mineur
+- Administration : dans les VOISINS, un voisin « entendu » il y a plus d'un
+  mois s'affiche « il y a longtemps (ou horloge changée) » au lieu d'un faux
+  « il y a 46 jours » (l'horloge du répéteur réglée après coup fausse son
+  âge).
+- Fiche d'un répéteur : boutons courts **ADMIN** et **POINTER**, pour tenir
+  sur deux lignes même en 1024 px de large.
+- Packs de langue 1.2.1, image de la documentation : pointage d'antenne.
+
 ## 1.2.0 — 01/01/2027 (bêta)
 
 ### Majeur

@@ -44,6 +44,8 @@ STILLS = [
     "options-keyboard", "saver-radar", "saver-board",
     # 1.2.0
     "admin-login", "admin-console",
+    # 1.2.1
+    "pointing",
 ]
 # (picture, how long it stays in ms); a short cross-fade joins two pictures.
 TOUR = [(f"boot-{i}", 260) for i in range(10)] + [

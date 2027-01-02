@@ -6,7 +6,7 @@
 @name 中文
 @decimal .
 @date {year}年{mm}月{dd}日 {weekday}
-@version 1.2.0
+@version 1.2.1
 @plural none
 
 msgid "\n%u. %s"
@@ -585,6 +585,9 @@ msgstr "已通告"
 msgid "ADVERTISED NAME"
 msgstr "通告名称"
 
+msgid "AIM"
+msgstr "对准"
+
 msgid "ALL"
 msgstr "全部"
 
@@ -782,6 +785,9 @@ msgstr "底图"
 
 msgid "BATTERY"
 msgstr "电池"
+
+msgid "BEEP"
+msgstr "提示音"
 
 msgid "BLUETOOTH"
 msgstr "蓝牙"
@@ -1611,6 +1617,9 @@ msgstr "安装 %s"
 msgid "INSTALLING…"
 msgstr "正在安装…"
 
+msgid "IT HEARS YOU"
+msgstr "它听到你"
+
 msgid "In dBm (set tx), within what the repeater’s radio allows. Too much power does not go further in a crowded mesh."
 msgstr "单位 dBm（set tx），不超过中继器无线电允许的范围。在繁忙的网络中，功率过大并不会传得更远。"
 
@@ -1977,6 +1986,9 @@ msgstr "暂时使用 Grove 接口。"
 msgid "Meanwhile, the radio of the Grove port is used."
 msgstr "暂时使用 Grove 接口上的电台。"
 
+msgid "Measuring…"
+msgstr "测量中…"
+
 msgid "Memory"
 msgstr "内存"
 
@@ -2133,6 +2145,9 @@ msgstr "有新版本：%s%s%s。需通过 USB 安装：刷机包在 github.com/P
 msgid "New version available: %s%s%s. It is still installed over USB: flash package on github.com/Pierre747/Core5/releases.%s"
 msgstr "有新版本：%s%s%s。仍需通过 USB 安装：刷机包在 github.com/Pierre747/Core5/releases。%s"
 
+msgid "Next measure in a moment: turn the antenna a little."
+msgstr "稍后进行下一次测量：稍微转动天线。"
+
 msgid "Night vision"
 msgstr "夜视"
 
@@ -2168,6 +2183,9 @@ msgstr "节点无应答。"
 
 msgid "No answer from the repeater in time: out of range, or message lost. Try again."
 msgstr "中继器未及时回复：超出范围或消息丢失。请重试。"
+
+msgid "No answer this time: turn back a little, or wait for the next measure."
+msgstr "这次没有回复：稍微转回去，或等待下一次测量。"
 
 msgid "No answer."
 msgstr "无回复。"
@@ -2301,6 +2319,9 @@ msgstr "没有中继转发这条消息。"
 msgid "No route to this node yet: send it a message or wait for its next advert, then try again."
 msgstr "尚无到此节点的路由：给它发一条消息或等待它的下次通告，然后重试。"
 
+msgid "No route to this repeater yet: wait for its advert (or send yours), then it starts again."
+msgstr "尚无到此中继器的路由：等待它的广播（或发送你的），然后会重新开始。"
+
 msgid "No unread messages"
 msgstr "没有未读消息"
 
@@ -2337,11 +2358,17 @@ msgstr "还没有：可在 设置 > 键盘与语言 中添加。"
 msgid "None: your adverts carry no position, the radio forgets the one it had."
 msgstr "无：你的通告不带位置，电台会忘记原有位置。"
 
+msgid "Not a repeater: nothing to measure."
+msgstr "不是中继器：无可测量。"
+
 msgid "Not connected"
 msgstr "未连接"
 
 msgid "Not enough memory to open the administration."
 msgstr "内存不足，无法打开管理。"
+
+msgid "Not enough memory to open the antenna pointing."
+msgstr "内存不足，无法打开天线对准。"
 
 msgid "Not enough memory to open the keyboard."
 msgstr "内存不足，无法打开键盘。"
@@ -2525,6 +2552,9 @@ msgstr "%s 的 PIN：默认 123456，或其屏幕上显示的 PIN。"
 
 msgid "POINT COORDINATES • WGS84"
 msgstr "点坐标 • WGS84"
+
+msgid "POINT THE ANTENNA"
+msgstr "天线对准"
 
 msgid "POINTED POSITION"
 msgstr "指定位置"
@@ -2994,6 +3024,9 @@ msgstr "扩频因子"
 msgid "START"
 msgstr "开始"
 
+msgid "START AGAIN"
+msgstr "重新开始"
+
 msgid "START restarts CORE5 in %s. Touch a line to change it."
 msgstr "“开始”将在 %s 后重启 CORE5。点按一行可修改。"
 
@@ -3137,6 +3170,9 @@ msgstr "设置被拒绝：频率 150 到 960 MHz，SF 5 到 12，CR 4/5 到 4/8�
 
 msgid "Signal"
 msgstr "信号"
+
+msgid "Signal of the answer: %s • measures: %u sent, %u answered"
+msgstr "回复信号：%s • 测量：已发送 %u，已回复 %u"
 
 msgid "Simulator: kept in RAM, forgotten on close."
 msgstr "模拟器：保存在 RAM 中，关闭时忘记。"
@@ -3522,6 +3558,9 @@ msgstr "正在重试 Wi-Fi（ESP32-C6）…"
 msgid "Turn on the Wi-Fi to see the networks."
 msgstr "打开 Wi-Fi 以查看网络。"
 
+msgid "Turn the antenna slowly, a little at a time, and wait for the next measure (every 3 to 5 s). The higher the beep, the better the link."
+msgstr "慢慢地、一点一点地转动天线，并等待下一次测量（每 3 到 5 秒）。提示音越高，链路越好。"
+
 msgid "Two radios plugged in"
 msgstr "插入了两个电台"
 
@@ -3735,6 +3774,9 @@ msgstr "写入内存失败。未作任何更改：请重试。"
 msgid "Wrong code"
 msgstr "密码错误"
 
+msgid "YOU HEAR IT"
+msgstr "你听到它"
+
 msgid "You"
 msgstr "你"
 
@@ -3791,6 +3833,9 @@ msgstr "备份、microSD 数据、重置"
 
 msgid "battery %u %%"
 msgstr "电量 %u %%"
+
+msgid "best %s"
+msgstr "最佳 %s"
 
 msgid "broadcast"
 msgstr "广播"
@@ -3896,6 +3941,9 @@ msgstr "未提供许可"
 
 msgid "listening"
 msgstr "监听中"
+
+msgid "long ago (or its clock changed)"
+msgstr "很久以前（或时钟已更改）"
 
 msgid "looking for the Unit C6L, it goes on by itself"
 msgstr "正在查找 Unit C6L，会自动继续"
@@ -4212,6 +4260,9 @@ msgstr "  信息"
 msgid "  Message info"
 msgstr "  消息信息"
 
+msgid "  BEEP"
+msgstr "  提示音"
+
 msgid "  REMEMBER"
 msgstr "  记住"
 
@@ -4229,9 +4280,6 @@ msgstr "  移除联系人"
 
 msgid "  Remove the room"
 msgstr "  移除房间"
-
-msgid "  ADMINISTRATION"
-msgstr "  管理"
 
 msgid "  Resend"
 msgstr "  重新发送"

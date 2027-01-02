@@ -47,6 +47,8 @@ typedef struct {
     char details[1024]; /* 0.9.49: what its inquiry and adverts taught, "" when nothing */
     lv_obj_t *admin;       /* 1.2.0: ADMINISTRATION (repeaters), NULL when hidden */
     lv_obj_t *admin_sheet; /* its sheet (meshcore_admin_sheet.h) */
+    lv_obj_t *point;       /* 1.2.1: POINT THE ANTENNA (repeaters), NULL when hidden */
+    lv_obj_t *point_sheet; /* its sheet (meshcore_pointing_sheet.h), made at the first use */
 } meshcore_node_sheet_snapshot_t;
 bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_t *output);
 

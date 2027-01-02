@@ -5,6 +5,7 @@
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_node_sheet.h"
 #include "ui/meshcore_admin_sheet.h"
+#include "ui/meshcore_pointing_sheet.h"
 #include "ui/meshcore_text_prompt.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_messages.h"
@@ -460,6 +461,16 @@ static void test_screen(int32_t width, int32_t height)
         lv_obj_send_event(as.quick[1], LV_EVENT_CLICKED, NULL);
         run(MESHCORE_SIM_ADMIN_MS + 50U);
         CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as));
+        { /* 1.2.0: past a month, the repeater's clock is the likely story (seen: "46 days" everywhere) */
+            char text[320];
+            meshcore_admin_reply_text(&model, "neighbors", "C7C8C9CA:50000000:48\nB0B1B2B3:120:-14", text, sizeof(text));
+            CHECK(strcmp(text, "C7C8C9CA • il y a longtemps (ou horloge changée) • SNR 12,0 dB\n"
+                               "B0B1B2B3 • il y a 2 min • SNR −3,5 dB") == 0);
+            meshcore_admin_reply_text(&model, "neighbors", "-none-", text, sizeof(text));
+            CHECK(strcmp(text, "Aucun voisin entendu pour l'instant.") == 0);
+            meshcore_admin_reply_text(&model, "ver", "v1.11.0", text, sizeof(text));
+            CHECK(strcmp(text, "v1.11.0") == 0);
+        }
         CHECK(strstr(as.console, "$ neighbors\n") != NULL && strstr(as.console, " • SNR ") != NULL &&
               strstr(as.console, "il y a 1 min") != NULL);
         /* The console: a typed command, then recalled. */
@@ -548,6 +559,49 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(ns.route, "\nRevenu ici à ") != NULL);
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
+    /* 1.2.1: antenna pointing on the repeater, over its sheet. */
+    {
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.point != NULL && ns.point_sheet == NULL);
+        check_inside(ns.point, workspace);
+        lv_obj_send_event(ns.point, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.point_sheet != NULL);
+        meshcore_pointing_sheet_snapshot_t ps;
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.shown && ps.beep);
+        CHECK(strcmp(ps.title, "POINTAGE D'ANTENNE · Relais Crête") == 0 && strcmp(ps.up, "— dB") == 0);
+        CHECK(strcmp(ps.status, "Mesure en cours…") == 0 && ps.pointing->sent == 1);
+        lv_obj_update_layout(nav);
+        check_tree(ns.point_sheet);
+        check_inside(ps.again, workspace);
+        /* A measure comes back: both SNR, the best, a bar, a beep. */
+        run(MESHCORE_SIM_TRACE_MS + 300U);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.pointing->answered == 1);
+        CHECK(strstr(ps.up, " dB") != NULL && strcmp(ps.up, "— dB") != 0 && strstr(ps.down, " dB") != NULL);
+        CHECK(strncmp(ps.best, "meilleur ", 9) == 0 && ps.bars == 1 && ps.beeps == 1);
+        CHECK(strstr(ps.rssi, "mesures : 1 envoyées, 1 répondues") != NULL);
+        /* The next one after a pause, again and again. */
+        run(MESHCORE_POINTING_PAUSE_MS + MESHCORE_SIM_TRACE_MS + 600U);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.pointing->answered == 2 && ps.bars == 2 &&
+              ps.beeps == 2);
+        lv_obj_update_layout(nav);
+        check_tree(ns.point_sheet);
+        /* BEEP off: measures go on, silent. */
+        lv_obj_send_event(ps.beep_button, LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_POINTING_PAUSE_MS + MESHCORE_SIM_TRACE_MS + 600U);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && !ps.beep && ps.pointing->answered == 3 &&
+              ps.beeps == 2);
+        /* START AGAIN: history and best cleared. */
+        lv_obj_send_event(ps.again, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.bars == 0 && strcmp(ps.up, "— dB") == 0 &&
+              strcmp(ps.best, " | ") == 0);
+        /* Closed: nothing more asked. */
+        lv_obj_send_event(ps.close, LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_SIM_TRACE_MS + 300U);
+        unsigned int sent = ps.pointing->sent;
+        run(3U * (MESHCORE_POINTING_PAUSE_MS + MESHCORE_SIM_TRACE_MS));
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && !ps.shown && ps.pointing->sent == sent &&
+              !ps.pointing->waiting);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown);
+    }
     /* 0.9.44: RENAME. Kept by CORE5 only: the user's name first
      * everywhere, the advertised one in small, both found by the search. */
     CHECK(ns.rename != NULL && !lv_obj_is_hidden(ns.rename));

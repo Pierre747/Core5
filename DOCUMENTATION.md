@@ -722,8 +722,10 @@ a contact opens its conversation).
   map, up to the node itself if it advertises its position.
 - **ASK FOR STATUS** (repeater: battery, noise, packets, airtime) or **ASK
   FOR READINGS** (sensor).
-- **ADMINISTRATION** (repeater, from 1.2.0): manage it remotely with its
-  admin password (see below).
+- **ADMIN** (repeater, from 1.2.0): manage it remotely with its admin
+  password (see below).
+- **AIM** (repeater, from 1.2.1): point your antenna at it, measure after
+  measure (see below).
 
 <p align="center"><img src="docs/images/en/trace.webp" alt="A trace-route: sent, then the answer hop by hop" width="760"></p>
 
@@ -732,8 +734,7 @@ a contact opens its conversation).
 ### Administer a repeater remotely (from 1.2.0)
 
 If you have a repeater's **admin password**, you manage it from the Tab5,
-over the radio, without going near it: the repeater's sheet ›
-**ADMINISTRATION**.
+over the radio, without going near it: the repeater's sheet › **ADMIN**.
 
 ![Logging in as admin](docs/images/en/admin-login.webp)
 
@@ -772,6 +773,31 @@ over the radio, without going near it: the repeater's sheet ›
 > A password giving **guest** rights only is not enough: the sheet says so.
 > One command at a time; with no answer in time (repeater out of range,
 > message lost), the line says so and you can send it again.
+
+### Point your antenna at a repeater (from 1.2.1)
+
+For a directional antenna (Yagi, patch) or just to find the best spot: the
+repeater's sheet › **AIM**. The Tab5 measures the link again and again, one
+measure every 3 to 5 s (a trace-route each time).
+
+![Antenna pointing](docs/images/en/pointing.webp)
+
+- **IT HEARS YOU**: the SNR the repeater received your radio with (uplink);
+  **YOU HEAR IT**: the one your radio received its answer with. Coloured from
+  pink (weak) to green (strong), with the **best** of each direction since
+  it opened.
+- **Signal of the answer**: its RSSI in dBm, and how many measures were sent
+  and answered.
+- The **bars**: the last 40 measures, the weaker direction of each; a low
+  grey bar is a measure with no answer.
+- **BEEP**: one beep a measure, higher as the link gets better (the weaker
+  direction counts). It sounds even in Do not disturb, as long as the volume
+  is above 0. **START AGAIN** clears the history and the best.
+- Turn the antenna slowly, a little at a time, and wait for a measure before
+  turning again. Measures stop as soon as you close the window.
+
+No microSD needed. An SNR above 0 dB is comfortable; below about −7 dB (SF8),
+messages get through poorly.
 
 ### Rename a contact or a repeater
 

@@ -20,6 +20,7 @@
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_node_sheet.h"
 #include "ui/meshcore_admin_sheet.h"
+#include "ui/meshcore_pointing_sheet.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_radio_sheet.h"
 #include "ui/meshcore_setup.h"
@@ -568,6 +569,25 @@ int main(int argc, char **argv)
         lv_textarea_set_text(as.input, "");
         tap(as.quick[9]); /* LOG OUT */
         tap(as.close);
+        advance(now + 300);
+    }
+    /* 1.2.1: antenna pointing, a few measures in. */
+    {
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.point != NULL);
+        lv_obj_send_event(ns.point, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.point_sheet != NULL);
+        for (int k = 0; k < 7; ++k) {
+            meshcore_sim_advance(&sim, MESHCORE_SIM_TRACE_MS + 100U);
+            meshcore_pointing_sheet_update(ns.point_sheet, lv_tick_get() + (uint32_t)k * 4000U);
+            meshcore_sim_advance(&sim, MESHCORE_POINTING_PAUSE_MS + 100U);
+            meshcore_pointing_sheet_update(ns.point_sheet, lv_tick_get() + (uint32_t)k * 4000U + 3000U);
+        }
+        advance(now + 300);
+        save("pointing");
+        meshcore_pointing_sheet_snapshot_t ps;
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps));
+        tap(ps.close);
         advance(now + 300);
     }
     meshcore_contacts_dismiss(contacts);
