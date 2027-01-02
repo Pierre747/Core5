@@ -69,6 +69,31 @@ int main(void)
     file[5] = 0x01;
     CHECK(!meshcore_tiles_decode(file, sizeof(file) - 1, pixels) && !meshcore_tiles_decode(NULL, 0, pixels));
 
+    /* 1.2.2: coordinates inside a message. */
+    {
+        meshcore_geo_point_t g;
+        size_t at = 0, len = 0;
+        CHECK(meshcore_geo_find("Rendez-vous ici : 44.49850 N, 0.16600 E !", &g, &at, &len) && at == 18 &&
+              len == 21 && fabs(g.latitude - 44.4985) < 1e-9 && fabs(g.longitude - 0.166) < 1e-9);
+        CHECK(meshcore_geo_find("https://maps.google.com/?q=44.498512,0.166033&z=15", &g, &at, &len) &&
+              fabs(g.latitude - 44.498512) < 1e-9 && fabs(g.longitude - 0.166033) < 1e-9 && len == 18);
+        CHECK(meshcore_geo_find("geo:-33.45690,-70.64830", &g, NULL, NULL) && fabs(g.latitude + 33.4569) < 1e-9 &&
+              fabs(g.longitude + 70.6483) < 1e-9);
+        CHECK(meshcore_geo_find("je suis à 44,4985 0,1660 en forêt", &g, NULL, NULL) && fabs(g.longitude - 0.166) < 1e-9);
+        CHECK(meshcore_geo_find("N 44.49850 E 0.16600", &g, &at, NULL) && at == 0);
+        CHECK(meshcore_geo_find("33.5000 S 70.2500 W", &g, NULL, NULL) && g.latitude < 0 && g.longitude < 0);
+        /* Not positions: too few decimals, a single number, words. */
+        CHECK(!meshcore_geo_find("rendez-vous à 14, 30 personnes", &g, NULL, NULL));
+        CHECK(!meshcore_geo_find("SNR 12.500 dB et 13.250 dB", &g, NULL, NULL));
+        CHECK(!meshcore_geo_find("v1.19.3-1cf8829 build 2026.1203", &g, NULL, NULL));
+        CHECK(!meshcore_geo_find("44.49850", &g, NULL, NULL) && !meshcore_geo_find("", &g, NULL, NULL) &&
+              !meshcore_geo_find(NULL, &g, NULL, NULL));
+        CHECK(!meshcore_geo_find("95.12345, 10.12345", &g, NULL, NULL)); /* beyond the Mercator square */
+        char copy[MESHCORE_GEO_TEXT_SIZE];
+        meshcore_geo_point_t here = {44.4985, 0.166};
+        meshcore_geo_format_copy(here, copy);
+        CHECK(meshcore_geo_find(copy, &g, NULL, NULL) && fabs(g.latitude - 44.4985) < 1e-6);
+    }
     puts("Geo: Mercator, capitals, coordinates; BIN tile decoding passed");
     /* Distance and bearing (0.9.0, the radar): Marmande to Bordeaux, about
      * 73 km to the north-west; a point due east; and nonsense refused. */

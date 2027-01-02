@@ -3,7 +3,10 @@
 #include "esp_log.h"
 #include "esp_rom_sys.h"
 #include <stdatomic.h>
+#include <stdio.h>
 #include <string.h>
+#include <time.h>
+#include "app/meshcore_logbook.h"
 
 /* Messages printed with esp_rom_printf (ESP_DRAM_LOGx, ESP_EARLY_LOGx: the
  * display driver's "underrun" warning among them) go to UART0 only, not to
@@ -63,8 +66,22 @@ static void finish_line(void)
     }
     if (strstr(line, "underrun") != NULL) {
         ++underruns; /* the screen could not read its frame buffer in time: it flashes blue */
-        if (underruns_logged_period++ == 0)
+        if (underruns_logged_period++ == 0) {
             ESP_LOGW(TAG, "display underrun (the screen flashes): %s", line);
+            /* 1.1.7: in the logbook too, with the time. After SEND OVER USB,
+             * nothing reads the USB log any more and Pierre sees cyan
+             * flashes on the clock screensaver: this line stays on the
+             * microSD (WRITE THE LOGS). */
+            char text[96], at[16];
+            time_t now = time(NULL);
+            struct tm local;
+            if (now > 1700000000 && localtime_r(&now, &local) != NULL)
+                snprintf(at, sizeof(at), "%02d:%02d:%02d", local.tm_hour, local.tm_min, local.tm_sec);
+            else
+                snprintf(at, sizeof(at), "%s", "--:--:--");
+            snprintf(text, sizeof(text), "display underrun (the screen flashed) at about %s", at);
+            meshcore_logbook_add("display", text);
+        }
         return;
     }
     ESP_LOGW(TAG, "%s", line);

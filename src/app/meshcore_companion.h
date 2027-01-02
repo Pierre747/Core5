@@ -181,6 +181,7 @@ typedef struct {
         uint8_t key[MESHCORE_MODEL_PUBLIC_KEY_SIZE];
         meshcore_node_type_t type;
         bool room;     /* a room login asked by the user, not a status */
+        bool admin;    /* 1.2.0: an admin login, or a console command (stage REQ_ADMIN_*) */
         uint32_t deadline_ms;
     } req;
     uint8_t logged[MESHCORE_COMPANION_MAX_LOGINS][MESHCORE_MODEL_KEY_PREFIX]; /* guest sessions open */

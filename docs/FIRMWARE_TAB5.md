@@ -391,7 +391,7 @@ est alimenté dès le début de `app_main`, comme dans le firmware d’usine.
   2) le crochet `wipe_prepare` de `tab5_main.c` coupe l'écriture de
   l'historique (même au redémarrage) et monte la mémoire interne si la
   microSD est utilisée ; `meshcore_wipe` supprime, dans un fil, `history/`,
-  `cache/`, `logs/`, `backup/`, `keys.bin`, `wifi.bin` et
+  `cache/`, `logs/`, `backup/`, `keys.bin`, `wifi.bin`, `admin.bin` (1.2.0) et
   `config/seen_nodes.txt` des deux racines ; 3) redémarrage 2 s après.
   Restent : `config/prefs.txt`, `pin.txt`, `map.txt`, `lang/`, `maps/`,
   `battery.txt`, et les canaux du C6L.
@@ -1195,3 +1195,77 @@ MeshCore (Unit C6L, firmware 1.19) ou ne concerne que la Tab5.
 - Écrite à chaque heure GPS ou NTP, et à chaque réglage à la main, seulement
   si elle est décalée de 2 s ou plus : STOP, heure, VLF effacé, source, reprise.
   Aucun autre registre n'est touché (ni charge, ni sortie FOUT).
+
+## Administration des répéteurs (1.2.0)
+
+- **Connexion admin** : `CMD_SEND_LOGIN` (26) avec le mot de passe, comme la
+  connexion invité ; l'octet 1 de `PUSH_LOGIN_SUCCESS` est `is_admin`
+  (le répéteur l'envoie dans sa réponse, le compagnon le recopie). À 0 : droits
+  invité seulement, signalés comme tels (`MESHCORE_ADMIN_FAIL_NOT_ADMIN`).
+  La session est gardée comme pour les statuts (`c->logged`).
+- **Commande** : `CMD_SEND_TXT_MSG` de type `TXT_TYPE_CLI_DATA` (1), l'heure
+  de la radio et le préfixe de clé ; `RESP_SENT` donne l'attente (bornée de
+  4 à 30 s, plus la marge). Le répéteur ne répond qu'à un client admin ; sa
+  réponse arrive comme un message direct de type 1, ramassée par
+  `SYNC_NEXT_MESSAGE`, et va dans la console (`meshcore_model_admin_reply`),
+  jamais dans une conversation. `reboot` ne répond jamais : son délai écoulé
+  compte comme fait, la session est perdue.
+- **Modèle** : `meshcore_admin_t` (un répéteur à la fois), 16 lignes
+  commande / réponse en anneau ; le mot de passe ne reste dans le modèle que
+  jusqu'à son envoi (effacé par `meshcore_model_take_admin`).
+- **Mots de passe retenus** : `src/app/meshcore_admin_file.c`,
+  `core5/admin.bin` : « C5AD », version 1, 16 fiches (préfixe de 6 octets,
+  ordre d'usage, mot de passe de 15 caractères ASCII imprimables au plus)
+  scellées en AES-256-GCM avec `tab5_secrets_cipher("C5AD")`. Fichier
+  refusé (autre Tab5, abîmé) : laissé tel quel jusqu'au prochain
+  enregistrement. Sans stockage ni clé : mémoire vive. Tests :
+  `test_meshcore_admin_file`, `test_meshcore_companion` (`test_admin`),
+  `test_meshcore_contacts`.
+- **Interface** : `src/ui/meshcore_admin_sheet.c`, construite à la première
+  ouverture depuis la fiche d'un répéteur. Le simulateur a une console de
+  répéteur (`meshcore_sim.c`, `sim_admin`) : « wrong » est refusé,
+  « guest » ne donne que les droits invité.
+
+## Partage de position (1.2.2)
+
+- `meshcore_geo_find` (`src/app/meshcore_geo.c`) : cherche des coordonnées en
+  degrés décimaux dans un texte libre. Chaque début possible (chiffre, signe,
+  N/S), la plus longue sous-chaîne d'abord (71 octets au plus), jamais coupée
+  au milieu d'un mot ou d'un nombre, puis `meshcore_geo_parse`. Il faut au
+  moins deux nombres à 3 décimales et un à 4 : une heure, un prix, un SNR ne
+  sont pas pris pour une position.
+- `src/ui/meshcore_messages.c` : touche 📍 du composeur (`where_clicked`),
+  d'après `meshcore_map_position` ; GPS, position fixe ou pointée seulement
+  (jamais l'approximative), écrite par `meshcore_geo_format_copy` comme
+  COPIER. Une ligne au-dessus du champ (6 s) dit laquelle. Cachée pendant la
+  connexion à un salon (le champ est un mot de passe).
+- Bulles : **SUR LA CARTE** quand `meshcore_geo_find` trouve ; la touche
+  (`position_clicked`) ferme le clavier puis `meshcore_map_show_path` avec un
+  chemin à 0 saut qui finit sur le point (nom de l'expéditeur, « toi » pour
+  les miens). La carte ajoute la distance sous le titre quand ta position est
+  connue.
+- Corrigé au passage : ouvrir la carte depuis les messages avec le clavier
+  ouvert faisait calculer au tabview un onglet 5 (hors limites) ; le clavier
+  se ferme d'abord (aussi pour « Chemin sur la carte »).
+- Tests : `test_meshcore_geo`, `test_meshcore_messages` (1280×720 et
+  320×480), `capture_docs` (position-share, position-map).
+
+## Pointage d'antenne (1.2.1)
+
+- `src/app/meshcore_pointing.c` : une mesure = `meshcore_model_request_trace`
+  vers le répéteur ; à la réponse, `snr_quarter_db[0]` (le premier répéteur
+  a entendu notre radio : sens montant) et `snr_quarter_db[hops]` (notre radio
+  a entendu le retour : sens descendant), puis `CMD_GET_STATS` (relevé radio)
+  pour le RSSI du dernier paquet reçu, la réponse en principe. Une mesure à
+  la fois, la suivante 2,5 s après la fin de la précédente ; un trace déjà en
+  cours (fiche d'un nœud) : nouvel essai 0,5 s plus tard. 40 mesures gardées.
+- Niveau du bip (0 à 4) sur le sens le plus faible : −7,5 / −2,5 / +2,5 /
+  +7,5 dB ; notes `MESHCORE_SOUND_POINT_0..4` (mi5, la5, do#6, mi6, la6, 90 ms),
+  jouées avec `force` (entendues en Ne pas déranger, pas à volume 0).
+- `src/ui/meshcore_pointing_sheet.c`, construite à la première ouverture ;
+  minuterie LVGL de 250 ms, en pause quand la fenêtre est fermée.
+- Voisins de l'administration : au-delà de 30 jours, l'âge renvoyé par le
+  répéteur (compté sur sa propre horloge) n'est plus affiché (vu sur un vrai
+  répéteur : tous les voisins à « 46 jours », l'ancien plafond).
+- Tests : `test_meshcore_pointing`, `test_meshcore_sound`,
+  `test_meshcore_contacts`.

@@ -1,6 +1,8 @@
 #include "meshcore_node_sheet.h"
 #include "app/meshcore_attr.h"
 #include "meshcore_map.h"
+#include "meshcore_admin_sheet.h"
+#include "meshcore_pointing_sheet.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_geo.h"
 #include "meshcore_home.h"
@@ -20,6 +22,9 @@ typedef struct {
     lv_obj_t *trace, *trace_label, *route; /* TRACE-ROUTE and its answer (0.9.14) */
     lv_obj_t *on_map; /* 0.9.41: its route on the map */
     lv_obj_t *rename; /* 0.9.44: a name given by the user */
+    lv_obj_t *admin, *admin_sheet; /* 1.2.0: ADMINISTRATION and its sheet (a sibling, same workspace, made
+                                    * at the first use; deleted with the workspace) */
+    lv_obj_t *point, *point_sheet; /* 1.2.1: POINT THE ANTENNA, the same way */
     bool tracing, renaming;
     meshcore_model_t *model; /* borrowed */
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
@@ -375,6 +380,8 @@ static void fill(sheet_t *s)
     lv_label_set_text(s->answer, answer);
     lv_obj_set_hidden(s->answer, answer[0] == '\0');
     lv_obj_set_hidden(s->request, !asks(n->type));
+    lv_obj_set_hidden(s->admin, n->type != MESHCORE_NODE_REPEATER || n->pending); /* 1.2.0 */
+    lv_obj_set_hidden(s->point, n->type != MESHCORE_NODE_REPEATER || n->pending); /* 1.2.1 */
     char route[512];
     meshcore_node_trace_text(s->model, meshcore_model_node_trace(s->model, s->key), route, sizeof(route));
     lv_label_set_text(s->route, route);
@@ -514,6 +521,30 @@ static void rename_clicked(lv_event_t *e)
         s->renaming = false;
         set_status(s, _("Not enough memory to open the keyboard."), true);
     }
+}
+
+/* 1.2.0: the repeater's administration, over this sheet. */
+static void admin_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    if (s->admin_sheet == NULL) { /* made at the first use: its fields and console cost memory */
+        s->admin_sheet = meshcore_admin_sheet_create(lv_obj_get_parent(s->scrim), s->compact);
+        meshcore_admin_sheet_bind_model(s->admin_sheet, s->model);
+    }
+    if (!meshcore_admin_sheet_open(s->admin_sheet, s->key))
+        set_status(s, _("Not enough memory to open the administration."), true);
+}
+
+/* 1.2.1: antenna pointing on this repeater, over this sheet. */
+static void point_clicked(lv_event_t *e)
+{
+    sheet_t *s = lv_event_get_user_data(e);
+    if (s->point_sheet == NULL) {
+        s->point_sheet = meshcore_pointing_sheet_create(lv_obj_get_parent(s->scrim), s->compact);
+        meshcore_pointing_sheet_bind_model(s->point_sheet, s->model);
+    }
+    if (!meshcore_pointing_sheet_open(s->point_sheet, s->key))
+        set_status(s, _("Not enough memory to open the antenna pointing."), true);
 }
 
 static void on_map_clicked(lv_event_t *e)
@@ -680,7 +711,14 @@ lv_obj_t *meshcore_node_sheet_create(lv_obj_t *workspace, bool compact)
     s->rename = s->on_map ? button(s, fav_row, compact ? LV_SYMBOL_EDIT : _(LV_SYMBOL_EDIT "  RENAME"), false, NULL,
                                    rename_clicked)
                           : NULL; /* 0.9.44 */
-    if (s->rename == NULL)
+    /* Short labels, no icon: six buttons on two lines, even 1024 px wide (1.2.1). */
+    s->admin = s->rename ? button(s, fav_row, _("ADMIN"), false,
+                                  NULL, admin_clicked)
+                         : NULL; /* 1.2.0 */
+    s->point = s->admin ? button(s, fav_row, _("AIM"), false,
+                                 NULL, point_clicked)
+                        : NULL; /* 1.2.1 */
+    if (s->point == NULL)
         goto fail;
     meshcore_ui_surface(fav_row);
     lv_obj_set_size(fav_row, lv_pct(100), LV_SIZE_CONTENT);
@@ -707,6 +745,8 @@ void meshcore_node_sheet_bind_model(lv_obj_t *sheet, meshcore_model_t *model)
         return;
     meshcore_node_sheet_close(sheet);
     s->model = model;
+    meshcore_admin_sheet_bind_model(s->admin_sheet, model);
+    meshcore_pointing_sheet_bind_model(s->point_sheet, model);
 }
 
 static void close_overlay(void *user) { meshcore_node_sheet_close(user); }
@@ -731,6 +771,8 @@ bool meshcore_node_sheet_open(lv_obj_t *sheet, const uint8_t key[MESHCORE_MODEL_
 void meshcore_node_sheet_close(lv_obj_t *sheet)
 {
     if (state(sheet) != NULL) {
+        meshcore_admin_sheet_close(state(sheet)->admin_sheet);
+        meshcore_pointing_sheet_close(state(sheet)->point_sheet);
         lv_obj_set_hidden(sheet, true);
         meshcore_overlay_hidden(sheet);
     }
@@ -741,6 +783,7 @@ void meshcore_node_sheet_update(lv_obj_t *sheet)
     sheet_t *s = state(sheet);
     if (s == NULL || lv_obj_is_hidden(sheet))
         return;
+    meshcore_admin_sheet_update(s->admin_sheet);
     if (s->waiting && s->model != NULL) {
         meshcore_action_state_t st = meshcore_model_status_state(s->model);
         if (st == MESHCORE_ACTION_IDLE) {
@@ -808,6 +851,10 @@ bool meshcore_node_sheet_snapshot(lv_obj_t *sheet, meshcore_node_sheet_snapshot_
     out->trace = s->trace;
     out->on_map = s->on_map != NULL && !lv_obj_is_hidden(s->on_map) ? s->on_map : NULL;
     out->rename = s->rename;
+    out->admin = s->admin != NULL && !lv_obj_is_hidden(s->admin) ? s->admin : NULL;
+    out->admin_sheet = s->admin_sheet;
+    out->point = s->point != NULL && !lv_obj_is_hidden(s->point) ? s->point : NULL;
+    out->point_sheet = s->point_sheet;
     out->tracing = s->tracing;
     snprintf(out->route, sizeof(out->route), "%s", lv_label_get_text(s->route));
     snprintf(out->details, sizeof(out->details), "%s", lv_label_get_text(s->details));

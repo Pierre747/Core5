@@ -247,3 +247,69 @@ bool meshcore_geo_distance(meshcore_geo_point_t a, meshcore_geo_point_t b, doubl
     }
     return true;
 }
+
+/* Decimal places of each number in s[0..n): at least two with 3 or more, one
+ * with 4 or more. A number: digits, then "." or "," and digits. */
+static bool precise_enough(const char *s, size_t n)
+{
+    unsigned int three = 0, four = 0;
+    for (size_t i = 0; i < n;) {
+        if (!isdigit((unsigned char)s[i])) {
+            ++i;
+            continue;
+        }
+        while (i < n && isdigit((unsigned char)s[i]))
+            ++i;
+        if (i + 1 < n && (s[i] == '.' || s[i] == ',') && isdigit((unsigned char)s[i + 1])) {
+            size_t d = 0;
+            ++i;
+            while (i < n && isdigit((unsigned char)s[i]))
+                ++i, ++d;
+            three += d >= 3;
+            four += d >= 4;
+        }
+    }
+    return three >= 2 && four >= 1;
+}
+
+static bool word_char(char c) { return isalnum((unsigned char)c) || c == '.' || c == '_'; }
+
+bool meshcore_geo_find(const char *text, meshcore_geo_point_t *out, size_t *at, size_t *length)
+{
+    if (text == NULL)
+        return false;
+    size_t n = strlen(text);
+    char part[72];
+    for (size_t i = 0; i < n; ++i) {
+        char c = text[i];
+        bool hemisphere = (c == 'N' || c == 'S') && i + 1 < n && (text[i + 1] == ' ' || isdigit((unsigned char)text[i + 1]));
+        bool number = isdigit((unsigned char)c) || ((c == '-' || c == '+') && i + 1 < n && isdigit((unsigned char)text[i + 1]));
+        if (!hemisphere && !number)
+            continue;
+        if (i > 0 && (word_char(text[i - 1]) || (text[i - 1] == '-' && number))) /* inside a word or a number */
+            continue;
+        size_t max = n - i < sizeof(part) - 1U ? n - i : sizeof(part) - 1U;
+        for (size_t len = max; len >= 7; --len) { /* the longest that reads: "… E" kept */
+            char last = text[i + len - 1];
+            if (!isalnum((unsigned char)last) && last != (char)0xB0)
+                continue;
+            if (i + len < n && (isalnum((unsigned char)text[i + len]) ||
+                                ((text[i + len] == '.' || text[i + len] == ',') && i + len + 1 < n &&
+                                 isdigit((unsigned char)text[i + len + 1]))))
+                continue; /* cut inside a word or a number */
+            memcpy(part, text + i, len);
+            part[len] = '\0';
+            meshcore_geo_point_t p;
+            if (precise_enough(part, len) && meshcore_geo_parse(part, &p)) {
+                if (out != NULL)
+                    *out = p;
+                if (at != NULL)
+                    *at = i;
+                if (length != NULL)
+                    *length = len;
+                return true;
+            }
+        }
+    }
+    return false;
+}

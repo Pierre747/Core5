@@ -33,6 +33,8 @@ typedef struct {
     /* Conversation view, children of the workspace stage. */
     lv_obj_t *chat, *name, *meta, *history, *input, *count, *send, *keyboard, *scrim, *menu, *menu_bubble;
     lv_obj_t *quick, *replies; /* 0.9.44: the quick replies button and its list */
+    lv_obj_t *where, *note;    /* 1.2.2: my position into the input; a short note over the composer */
+    lv_timer_t *note_timer;
     lv_obj_t *reply_items[MESHCORE_QUICK_REPLIES_MAX];
     bool replies_open;
     lv_obj_t *menu_resend, *menu_delete, *menu_hint; /* the message menu's items */
@@ -856,6 +858,94 @@ static void bubble_long_pressed(lv_event_t *e)
     open_menu(s, bubble, (uint32_t)(uintptr_t)lv_obj_get_user_data(bubble));
 }
 
+/* ---- 1.2.2: positions in messages ------------------------------------------------ */
+
+static void note_hide(lv_timer_t *t)
+{
+    messages_t *s = lv_timer_get_user_data(t);
+    lv_obj_set_hidden(s->note, true);
+    lv_timer_pause(t);
+}
+
+/* A line over the composer for a few seconds. */
+static void show_note(messages_t *s, const char *message)
+{
+    if (s->note == NULL)
+        return;
+    lv_label_set_text(s->note, message);
+    lv_obj_set_hidden(s->note, false);
+    lv_obj_move_foreground(s->note);
+    lv_obj_update_layout(s->chat);
+    lv_obj_align_to(s->note, lv_obj_get_parent(s->input), LV_ALIGN_OUT_TOP_MID, 0, s->compact ? -4 : -8);
+    if (s->note_timer == NULL)
+        s->note_timer = lv_timer_create(note_hide, 6000, s);
+    if (s->note_timer != NULL) {
+        lv_timer_reset(s->note_timer);
+        lv_timer_resume(s->note_timer);
+    }
+}
+
+/* 📍: my position into the input, as COPIER writes it (5 decimals). Only a
+ * position I chose: the GPS fix, the fixed one or a point on the map; never
+ * the approximate one (Internet address), which is not where I am. */
+static void where_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    if (s->login)
+        return;
+    meshcore_map_position_t here;
+    meshcore_map_position(&here);
+    if (here.source != MESHCORE_MAP_POSITION_GPS && here.source != MESHCORE_MAP_POSITION_FIXED &&
+        here.source != MESHCORE_MAP_POSITION_POINTED) {
+        show_note(s, here.source == MESHCORE_MAP_POSITION_APPROX
+                         ? _("Only an approximate position (Internet address): not sent. Wait for a GPS fix, set a "
+                             "fixed position (Options › Position and map) or touch a point on the map.")
+                         : _("No position to share: no GPS fix, no fixed position (Options › Position and map), no "
+                             "point touched on the map."));
+        return;
+    }
+    char where[MESHCORE_GEO_TEXT_SIZE + 2];
+    const char *now = lv_textarea_get_text(s->input);
+    size_t len = strlen(now);
+    char coords[MESHCORE_GEO_TEXT_SIZE];
+    meshcore_geo_format_copy(here.point, coords);
+    snprintf(where, sizeof(where), "%s%s", len > 0 && now[len - 1] != ' ' ? " " : "", coords);
+    lv_textarea_set_cursor_pos(s->input, LV_TEXTAREA_CURSOR_LAST);
+    lv_textarea_add_text(s->input, where); /* the byte limit applies (input_event) */
+    show_note(s, here.source == MESHCORE_MAP_POSITION_GPS     ? _("Your GPS position, added to the message.")
+                 : here.source == MESHCORE_MAP_POSITION_FIXED ? _("Your fixed position, added to the message.")
+                                                              : _("The point touched on the map, added to the message."));
+    show_keyboard(s, true);
+}
+
+/* SUR LA CARTE under a message holding coordinates: the point on the map,
+ * with a line from my position when it is known. */
+static void position_clicked(lv_event_t *e)
+{
+    messages_t *s = lv_event_get_user_data(e);
+    uint32_t id = (uint32_t)(uintptr_t)lv_obj_get_user_data(lv_event_get_current_target(e));
+    const meshcore_message_t *msg = s->model != NULL ? meshcore_model_find_message(s->model, id, NULL) : NULL;
+    meshcore_geo_point_t point;
+    if (msg == NULL || !meshcore_geo_find(msg->text, &point, NULL, NULL))
+        return;
+    close_menu(s);
+    show_keyboard(s, false);
+    meshcore_path_t path;
+    memset(&path, 0, sizeof(path));
+    path.has_end = true;
+    path.end = point;
+    bool own = msg->status != MESHCORE_MESSAGE_RECEIVED;
+    const meshcore_conversation_t *c = meshcore_model_conversation(s->model, s->conversation);
+    const char *who = own ? _("you")
+                      : msg->sender[0] != '\0' ? meshcore_model_sender_name(s->model, msg->sender)
+                      : c != NULL               ? c->name
+                                                : "?";
+    snprintf(path.end_name, sizeof(path.end_name), "%s", who);
+    char title[64];
+    snprintf(title, sizeof(title), _("Position sent by %s"), who);
+    meshcore_map_show_path(&path, title);
+}
+
 static bool add_message(messages_t *s, const meshcore_conversation_t *c, const meshcore_message_t *msg,
                         const char *status, int32_t max_width)
 {
@@ -900,6 +990,19 @@ static bool add_message(messages_t *s, const meshcore_conversation_t *c, const m
     lv_obj_set_style_shadow_opa(bubble, 90, LV_STATE_PRESSED);
     if (lv_obj_add_event_cb(bubble, bubble_long_pressed, LV_EVENT_LONG_PRESSED, s) == NULL)
         return false;
+    /* 1.2.2: coordinates in it: SUR LA CARTE, under its text. */
+    if (meshcore_geo_find(msg->text, NULL, NULL, NULL)) {
+        lv_obj_set_flex_flow(bubble, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(bubble, s->compact ? 4 : 8, 0);
+        lv_obj_t *chip = button(bubble, _(LV_SYMBOL_GPS "  ON THE MAP"), 0xF2D2A0, own ? 0x2A1850 : 0x120D1C, 0x8A6A3A);
+        if (chip == NULL)
+            return false;
+        lv_obj_set_size(chip, LV_SIZE_CONTENT, s->compact ? 30 : 40);
+        lv_obj_set_style_pad_hor(chip, s->compact ? 8 : 14, 0);
+        lv_obj_set_user_data(chip, (void *)(uintptr_t)msg->id);
+        if (lv_obj_add_event_cb(chip, position_clicked, LV_EVENT_CLICKED, s) == NULL)
+            return false;
+    }
     ++s->bubbles;
     return true;
 }
@@ -1059,6 +1162,7 @@ static void apply_login(messages_t *s)
         lv_textarea_set_placeholder_text(s->input, login ? _("Password (empty: guest access)") : _("Write a message…"));
         lv_label_set_text(lv_obj_get_child(s->send, 0), login ? _("LOG IN") : _("SEND"));
         lv_obj_set_hidden(s->quick, login); /* 0.9.44: never into a password */
+        lv_obj_set_hidden(s->where, login); /* 1.2.2: nor a position */
         close_replies(s);
         s->limit = login ? MESHCORE_MODEL_PASSWORD_SIZE - 1U : meshcore_model_text_limit(s->model, s->conversation);
         if (login)
@@ -1130,6 +1234,7 @@ static void path_clicked(lv_event_t *e)
     messages_t *s = lv_event_get_user_data(e);
     uint32_t id = s->menu_id;
     close_menu(s);
+    show_keyboard(s, false); /* 1.2.2: open, the map tab went wrong (tab 5) */
     size_t index = 0;
     const meshcore_message_t *msg = s->model != NULL ? meshcore_model_find_message(s->model, id, &index) : NULL;
     if (msg == NULL || msg->relay_paths == 0)
@@ -1256,6 +1361,8 @@ static void workspace_deleted(lv_event_t *e)
         lv_obj_set_user_data(s->list, NULL);
     if (s->read_timer != NULL)
         lv_timer_delete(s->read_timer);
+    if (s->note_timer != NULL)
+        lv_timer_delete(s->note_timer);
     lv_async_call_cancel(rebuild_history_async, s);
     lv_free(s);
 }
@@ -1441,11 +1548,16 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
     lv_obj_set_style_border_color(composer, lv_color_hex(0x2F2540), 0);
     /* 0.9.44: quick replies, before the field. */
     s->quick = button(composer, LV_SYMBOL_CHARGE, 0xF2D2A0, 0x1B1230, 0x6F55A0);
-    s->input = s->quick != NULL ? lv_textarea_create(composer) : NULL;
-    if (s->input == NULL || lv_obj_add_event_cb(s->quick, quick_clicked, LV_EVENT_CLICKED, s) == NULL)
+    /* 1.2.2: my position into the input. */
+    s->where = s->quick != NULL ? button(composer, LV_SYMBOL_GPS, 0xF2D2A0, 0x1B1230, 0x6F55A0) : NULL;
+    s->input = s->where != NULL ? lv_textarea_create(composer) : NULL;
+    if (s->input == NULL || lv_obj_add_event_cb(s->quick, quick_clicked, LV_EVENT_CLICKED, s) == NULL ||
+        lv_obj_add_event_cb(s->where, where_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
     lv_obj_set_size(s->quick, c ? 34 : 48, c ? 34 : 48);
     lv_obj_set_style_pad_all(s->quick, 0, 0);
+    lv_obj_set_size(s->where, c ? 34 : 48, c ? 34 : 48);
+    lv_obj_set_style_pad_all(s->where, 0, 0);
     lv_textarea_set_one_line(s->input, true);
     lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
     lv_obj_set_height(s->input, c ? 34 : 48);
@@ -1480,6 +1592,21 @@ static bool build_chat(messages_t *s, lv_obj_t *stage)
             return false;
     if (lv_obj_add_event_cb(s->send, send_clicked, LV_EVENT_CLICKED, s) == NULL)
         return false;
+
+    /* 1.2.2: a short note over the composer (the position button). */
+    s->note = text(s->chat, "", c ? meshcore_typography_micro() : meshcore_typography_mono(), 0xF2D2A0);
+    if (s->note == NULL)
+        return false;
+    lv_obj_set_floating(s->note, true);
+    lv_obj_set_hidden(s->note, true);
+    lv_label_set_long_mode(s->note, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_width(s->note, lv_pct(92));
+    lv_obj_set_style_pad_all(s->note, c ? 6 : 10, 0);
+    lv_obj_set_style_radius(s->note, 10, 0);
+    lv_obj_set_style_bg_color(s->note, lv_color_hex(0x1B1230), 0);
+    lv_obj_set_style_bg_opa(s->note, 240, 0);
+    lv_obj_set_style_border_width(s->note, 1, 0);
+    lv_obj_set_style_border_color(s->note, lv_color_hex(0x8A6A3A), 0);
 
     s->keyboard = meshcore_keyboard_create(s->chat, s->compact, keyboard_action, s);
     meshcore_keyboard_set_target(s->keyboard, s->input);
@@ -1849,6 +1976,7 @@ bool meshcore_messages_open(lv_obj_t *messages, size_t conversation)
     lv_textarea_set_placeholder_text(s->input, _("Write a message…"));
     lv_label_set_text(lv_obj_get_child(s->send, 0), _("SEND"));
     lv_obj_set_hidden(s->quick, false); /* 0.9.44; apply_login hides it for a room's password */
+    lv_obj_set_hidden(s->where, false);
     apply_login(s); /* a room not logged in asks its password first */
     head_texts(s);
     meshcore_workspace_set_staged(s->workspace, true);
@@ -1905,6 +2033,20 @@ bool meshcore_messages_snapshot(lv_obj_t *messages, meshcore_messages_snapshot_t
     out->menu_reply = s->menu_reply != NULL && s->menu_id != 0 && !lv_obj_is_hidden(s->menu_reply) ? s->menu_reply : NULL;
     out->input = s->input;
     out->quick = s->quick != NULL && !lv_obj_is_hidden(s->quick) ? s->quick : NULL;
+    out->where = s->where != NULL && !lv_obj_is_hidden(s->where) ? s->where : NULL;
+    snprintf(out->note, sizeof(out->note), "%s", s->note != NULL && !lv_obj_is_hidden(s->note) ? lv_label_get_text(s->note) : "");
+    out->positions = 0;
+    if (s->history != NULL) /* 1.2.2: ON THE MAP chips shown */
+        for (uint32_t i = 0; i < lv_obj_get_child_count(s->history); ++i) {
+            lv_obj_t *item = lv_obj_get_child(s->history, i);
+            for (uint32_t j = 0; j < lv_obj_get_child_count(item); ++j) {
+                lv_obj_t *bubble = lv_obj_get_child(item, j);
+                if (lv_obj_get_child_count(bubble) == 2) {
+                    out->position_chip = lv_obj_get_child(bubble, 1);
+                    ++out->positions;
+                }
+            }
+        }
     out->replies_open = s->replies_open;
     memcpy(out->reply_items, s->reply_items, sizeof(out->reply_items));
     out->text_limit = s->limit;

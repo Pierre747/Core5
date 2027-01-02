@@ -1578,7 +1578,16 @@ static void path_fit(map_t *s)
         meshcore_geo_point_t start;
         double far = 0.0;
         char note[200] = "";
-        switch (path_start(s, &start, &far)) {
+        path_start_t from = path_start(s, &start, &far);
+        double metres = 0.0;
+        switch (from) {
+        case START_KNOWN: /* 1.2.2: a position received: how far from me */
+            if (shared.path.count == 0 && shared.path.has_end &&
+                meshcore_geo_distance(start, shared.path.end, &metres, NULL)) {
+                note[0] = '\n';
+                meshcore_map_distance_text(metres, note + 1, sizeof(note) - 1);
+            }
+            break;
         case START_APPROX: /* 0.9.48 */
             snprintf(note, sizeof(note), "%s", _("\nApproximate start (your Internet address): dashed line."));
             break;

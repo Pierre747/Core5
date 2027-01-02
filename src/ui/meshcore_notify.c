@@ -447,7 +447,7 @@ void meshcore_notify_show_hardware(lv_obj_t *notify, int problem, const char *id
     meshcore_device_play(MESHCORE_SOUND_CONTACT, false); /* silent in Ne pas déranger */
 }
 
-void meshcore_notify_show_system(lv_obj_t *notify, const char *title, const char *text)
+static void show_system(lv_obj_t *notify, const char *title, const char *text, bool sound)
 {
     notify_t *n = state(notify);
     if (n == NULL || title == NULL || text == NULL)
@@ -460,7 +460,18 @@ void meshcore_notify_show_system(lv_obj_t *notify, const char *title, const char
     n->system = true;
     n->count = 0;
     show(n);
-    meshcore_device_play(MESHCORE_SOUND_CONTACT, false);
+    if (sound)
+        meshcore_device_play(MESHCORE_SOUND_CONTACT, false);
+}
+
+void meshcore_notify_show_system(lv_obj_t *notify, const char *title, const char *text)
+{
+    show_system(notify, title, text, true);
+}
+
+void meshcore_notify_show_system_silent(lv_obj_t *notify, const char *title, const char *text)
+{
+    show_system(notify, title, text, false);
 }
 
 bool meshcore_notify_snapshot(lv_obj_t *notify, meshcore_notify_snapshot_t *out)

@@ -11,6 +11,259 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.3.0 — 2027-01-02 (stable)
+
+The third stable version. It brings together everything 1.1.1 to 1.2.2
+added since the last stable version (1.1.0), with no change in behaviour
+from 1.2.2.
+
+### Major
+- **Remote repeater administration**: a repeater's sheet › **ADMIN**.
+  Version, neighbours (name, how long ago, SNR), clock and setting it,
+  advert, name, transmit power, advert interval, restart, and a **console**
+  for any MeshCore command (1.2.0).
+- **Admin passwords remembered per repeater**, encrypted for this Tab5 like
+  the Wi-Fi passwords, with or without a microSD (1.2.0).
+- **Antenna pointing**: a repeater's sheet › **AIM**, the SNR both ways every
+  3 to 5 s, the best, the RSSI, the last 40 measures and a beep that gets
+  higher as the link improves (1.2.1).
+- **Share a position**: the message field's **📍** key adds your position
+  (GPS, fixed or pointed, never the approximate Internet one); **ON THE MAP**
+  under every message with coordinates, with the sender's name and the
+  distance (1.2.2).
+- **Weak power** (issues #8 and #9): quick charge off until a real battery is
+  seen, a gentle start after a brown-out (screen limited, Wi-Fi delayed or
+  off), and brown-outs and USB restarts from a weak port no longer count as
+  failed starts: no more loops, no more forced return to older settings
+  (1.1.1 to 1.1.6).
+- **Backlight down to 1 %**, a bigger slider with **−** and **+** (1.1.4,
+  1.1.5). On some screens (ST7121) the light does not go below about 25 %:
+  the documentation says so (1.1.8).
+- **Update page**: SEARCH and INSTALL side by side, away from the switches
+  (1.1.6).
+
+### Minor
+- In NEIGHBOURS, a neighbour heard more than a month ago shows "long ago (or
+  its clock changed)" (1.2.1).
+- Logbook: screen brown-outs, USB log not read, missed frames and screen link
+  errors, with the time (1.1.2 to 1.1.8).
+- Documentation: an LED USB cable jams the radio, use a plain data cable
+  (issue #9); troubleshooting entries "Power too weak", cyan flash and "The
+  radio hardly receives anything".
+- README: the new features, German and Chinese; thanks to ArtGateOne.
+- Language packs 1.3.0 (French, Spanish, German, Chinese), complete and built
+  in.
+
+## 1.2.2 — 2027-01-02 (beta)
+
+### Major
+- **Share a position**: a **📍** key beside the message field puts your
+  position into the message (`44.49850 N, 0.16600 E`): the GPS fix, the
+  fixed position or the point touched on the map, never the approximate
+  Internet one. No microSD needed.
+- **ON THE MAP** under every message with coordinates in it (decimal degrees,
+  from CORE5 or any MeshCore app): one touch shows the point on the
+  map, with the sender's name, a line from you and the distance.
+
+### Minor
+- Map: opening a path or a position while the keyboard was up could land on
+  a wrong page; the keyboard now closes first.
+- Language packs 1.2.2, documentation pictures: position sharing.
+
+## 1.2.1 — 2027-01-02 (beta)
+
+### Major
+- **Antenna pointing**: a repeater's sheet › **AIM**. One measure every 3
+  to 5 s (trace-route): the SNR it hears you with and the one you hear it
+  with, big and coloured, the best of each direction, the RSSI of the answer,
+  the last 40 measures as bars, and a beep per measure, higher as the link
+  gets better (BEEP turns it off). No microSD needed.
+
+### Minor
+- Administration: in NEIGHBOURS, a neighbour "heard" more than a month ago
+  shows "long ago (or its clock changed)" instead of a false "46 days ago"
+  (the repeater's clock set afterwards skews its age).
+- Repeater sheet: short **ADMIN** and **AIM** buttons, so they fit on two
+  lines even 1024 px wide.
+- Language packs 1.2.1, documentation picture: antenna pointing.
+
+## 1.2.0 — 2027-01-01 (beta)
+
+### Major
+- **Remote administration of repeaters**: a repeater's sheet ›
+  **ADMINISTRATION**. Log in with its admin password, then in one touch:
+  version, neighbours (by name, how long ago and their SNR), clock and
+  clock sync, advert, name, transmit power, advert interval, reboot (two
+  touches) and log out. No microSD needed.
+- **Console**: any command of the MeshCore repeater, the last 16 with their
+  answers, and ↑ to recall the earlier ones.
+- **Admin passwords remembered per repeater**, encrypted for this Tab5 like
+  the Wi-Fi passwords (`core5/admin.bin`, microSD or Tab5 memory), 16
+  repeaters at most; **FORGET** erases one, a refused password is forgotten
+  by itself.
+
+### Minor
+- A password giving guest rights only is reported as such (the radio says
+  whether the login is an admin's).
+- Console answers never go to the conversations.
+- The emergency wipe also removes `core5/admin.bin`.
+- Documentation: an LED cable between the Tab5 and a USB companion jams the
+  radio (issue #9, thanks ArtGateOne); use a plain data cable. New
+  troubleshooting entry: "The radio hardly receives anything".
+- The administration sheet is built only when first opened (memory).
+- Language packs 1.2.0; the simulator has a repeater console for testing.
+- Documentation pictures: administration login and console.
+
+## 1.1.8 — 2027-01-01 (beta)
+
+### Major
+- **Backlight test removed** from Options › Diagnostics: it gave its answer.
+  On Pierre's ST7121 the light stops dropping below about 25 %, at 200 Hz,
+  1 kHz, 5 kHz and 20 kHz alike: the screen's LED driver keeps a minimum
+  current. The PWM stays at 5 kHz (as M5Stack's BSP) and the slider at
+  1–100 % for the screens that follow it; the documentation says so, and
+  points to night vision for the night.
+
+### Minor
+- Kept from 1.1.7: display underruns (the blue-cyan flash) and the USB log
+  going unread in the logbook, with the time, until the cyan flash after
+  SEND OVER USB is understood.
+- Language packs back to the 1.1.3 texts (the test's texts gone).
+
+## 1.1.7 — 2027-01-01 (beta, diagnostic)
+
+### Major
+- **Backlight test** in Options › Diagnostics: a light screen at full
+  brightness, then 1 % with the backlight PWM at 200 Hz, 1 kHz, 5 kHz (the
+  usual one) and 20 kHz, 6 s each, to find the frequency the screen really
+  follows (Pierre's ST7121: 1 % looks barely darker than 100 %). A touch
+  stops it. No microSD needed.
+
+### Minor
+- Display underruns (the blue-cyan flash) go into the logbook with the time,
+  not only into the USB log: Pierre sees the flash on the clock screensaver
+  only after SEND OVER USB, when nothing reads the USB log any more.
+- The logbook notes when the computer stops reading the USB log, and when it
+  reads it again.
+- Language packs 1.1.7 (the backlight test).
+- Documentation pictures updated.
+
+## 1.1.6 — 2027-01-01 (beta)
+
+### Major
+- **A computer port that drops the USB link at every start no longer sends
+  the Tab5 round in circles** (issue #9): in ArtGateOne's 1.1.5 log, with a
+  companion on the USB-A port, the Tab5 restarted through USB about 9 s into
+  each start, without a single brown-out, so 1.1.5 counted no power drop:
+  four "failed" starts, back to 1.1.3, then again and again. A USB restart
+  that ends a start before it was good (its first 30 s) now counts as a
+  power drop: the next start waits for the radio before Wi-Fi, the one
+  after keeps Wi-Fi off, and the settings and the program stay. A USB
+  restart once the Tab5 runs well (the log tool) changes nothing.
+- **Update page easier to use**: Options › Update and about shows the
+  version on the left and **SEARCH** and **INSTALL** side by side on the
+  right, 56 px tall (they were stacked under the text, right above the
+  switches). **Check for updates automatically** and **Offer beta versions
+  too** sit further down, after a line, with more room between them, so a
+  finger reaching for INSTALL no longer lands on a switch. On a 320×480
+  screen the buttons go under the text.
+
+### Minor
+- Documentation pictures updated.
+
+## 1.1.5 — 2027-01-01 (beta)
+
+### Major
+- **A weak computer port no longer sends the Tab5 into a loop** (issue #9):
+  when the port drops the USB link before the brown-out detector trips, the
+  chip restarts through USB. Such a restart during a run of brown-outs now
+  counts as one more brown-out: the next start keeps Wi-Fi off, the banner
+  says so, and these restarts no longer put the last good settings back or
+  go back to the previous program (ArtGateOne's 1.1.3 log: back to 1.1.2
+  after four). A USB restart after a good start (the log tool) changes
+  nothing.
+- **Backlight easier to set**: a longer slider with a 44 px knob and a wide
+  touch margin, **−** and **+** buttons for exact steps (1 % under 10 %,
+  5 % above), and more room around the row. The volume slider gets the same
+  knob.
+
+### Minor
+- The ESP32-C6 (Wi-Fi) is powered early only when no brown-out is being
+  counted (after the start guard, not before).
+- Documentation pictures updated.
+
+## 1.1.4 — 2027-01-01 (beta)
+
+### Major
+- **Backlight down to 1 %** (issue #8): Options › Screen and lock, by 1 %
+  under 10 % and by 5 % above (10 % was the lowest before). The lowest values
+  save the most power, useful without the battery; the screensaver stays at
+  10 %, or lower when the setting is lower.
+
+### Minor
+- README: thanks to ArtGateOne, the first tester of CORE5.
+
+## 1.1.3 — 2027-01-01 (beta)
+
+A careful start after a brown-out (issues #8 and #9).
+
+### Major
+- **After a brown-out, CORE5 starts gently**: for that session the screen is
+  at most at 30 % (moving the brightness lifts the limit) and Wi-Fi starts
+  once the radio is ready, not at the same moment. After two brown-outs in a
+  row, Wi-Fi stays off for the session: the Wi-Fi switch in Options starts
+  it. The "Power too weak" banner says which. A normal start changes nothing.
+- **Brown-outs no longer count as failed starts**: before, two brown-outs in
+  a row put back the settings of the last good start (the theme just chosen
+  was lost) and four went back to the previous program.
+
+### Minor
+- After a brown-out, the ESP32-C6 (Wi-Fi) is no longer powered at the very
+  start.
+- The logbook (WRITE THE LOGS) keeps the panel's missing frames and link
+  errors too, with the time: the cyan flash may come only when no computer
+  reads the serial log.
+- Language packs 1.1.3 (French, Spanish, German, Chinese): the new banners.
+
+## 1.1.2 — 2027-01-01 (beta)
+
+A diagnostic version: nothing changes in use.
+
+### Minor
+- Serial log, to catch a rare half-second cyan flash of the whole screen
+  (Pierre's Tab5, ST7121, at the CLOCK screensaver's change of minute), which
+  left no trace in the log until now:
+  - `panel: no frame for N ms (about HH:MM:SS…)` when the panel goes more
+    than 50 ms without a frame (about 17 ms normally);
+  - `panel link (MIPI-DSI) errors …` when the link to the screen reports an
+    error (checked every second);
+  - `screensaver minute (about HH:MM:SS): drawn in N ms…` for each new minute
+    of the screensaver;
+  - `panel: N frames/s sent, longest interval N ms, link errors N` once a
+    minute.
+- Documentation: a troubleshooting entry for a cyan flash.
+
+## 1.1.1 — 2027-01-01 (beta)
+
+Power fixes for a Tab5 without its battery (issue #9).
+
+### Major
+- **Quick charge stays off until a real battery is seen.** Without a
+  battery, the Tab5's charger keeps looking for one, and the quick-charge
+  handshake with a USB-A adapter could make the supply drop: the Tab5
+  restarted on brown-outs, after a theme change or an update. Quick charge is
+  now allowed only once a battery has been present for a minute without a
+  break, off again as soon as it goes, and off for the whole run after a
+  brown-out. The battery still charges, at the plain 5 V rate until then.
+
+### Minor
+- The "Power too weak" banner after a brown-out no longer beeps (the
+  speaker's current peak made a weak supply drop once more); the "Safe start"
+  note is silent too when the failed starts were brown-outs.
+- Serial log: `quick charge allowed (a pack for a minute)`, `quick charge off
+  (no pack)`, `quick charge off for this run: it began after a brown-out`.
+- Documentation: a troubleshooting entry for "Power too weak".
+
 ## 1.1.0 — 2027-01-01 (stable)
 
 The second stable version. It brings together everything 1.0.1 to 1.0.12

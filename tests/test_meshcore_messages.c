@@ -15,6 +15,7 @@
 #include "ui/meshcore_navigation.h"
 #include "ui/meshcore_workspace.h"
 #include "app/meshcore_sim.h"
+#include <math.h>
 #include <stdint.h>
 
 static uint32_t now;
@@ -805,6 +806,7 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     lv_obj_t *input = find_class(stage, &lv_textarea_class);
     lv_obj_t *login_button = lv_obj_get_parent(find_text(stage, "CONNEXION"));
     CHECK(meshcore_messages_snapshot(messages, &snap) && snap.login && !snap.logging && login_button != NULL);
+    CHECK(snap.where == NULL); /* 1.2.2: no position into a password */
     CHECK(strncmp(snap.login_note, "Ce salon demande une connexion", 30) == 0);
     CHECK(lv_textarea_get_password_mode(input) && !lv_obj_has_state(login_button, LV_STATE_DISABLED)); /* empty: guest */
     lv_obj_update_layout(nav);
@@ -819,6 +821,7 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     run(10);
     CHECK(meshcore_model_conversation(&model, club)->logged_in);
     CHECK(meshcore_messages_snapshot(messages, &snap) && !snap.login && !snap.logging && find_text(stage, "ENVOYER"));
+    CHECK(snap.where != NULL);
     CHECK(!lv_textarea_get_password_mode(input) && strcmp(lv_textarea_get_text(input), "") == 0);
     meshcore_messages_close(messages);
     /* Refused (no radio): said in place, the password field stays. */
@@ -1024,6 +1027,53 @@ static void test_channels_and_sharing(int32_t width, int32_t height)
     CHECK(meshcore_messages_snapshot(messages, &qs) && qs.replies_open);
     CHECK(meshcore_overlay_escape());
     CHECK(meshcore_messages_snapshot(messages, &qs) && !qs.replies_open);
+    /* 1.2.2: my position into the message. None here (no GPS, no fixed
+     * position, no point): said, nothing added. */
+    meshcore_map_forget_pointed();
+    CHECK(qs.where != NULL && reaches(qs.where));
+    check_inside(qs.where, stage);
+    lv_obj_send_event(qs.where, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && strlen(lv_textarea_get_text(field)) == 0 &&
+          (strncmp(qs.note, "Aucune position à partager", 26) == 0 ||
+           strncmp(qs.note, "Seulement une position approximative", 36) == 0));
+    lv_obj_update_layout(nav);
+    check_inside(lv_obj_get_child(lv_obj_get_parent(field), 0), stage);
+    /* A point touched on the map: its coordinates, as COPIER writes them. */
+    meshcore_geo_point_t spot = {44.4985, 0.166};
+    CHECK(meshcore_map_point_at(spot));
+    lv_textarea_set_text(field, "RDV ici");
+    lv_obj_send_event(qs.where, LV_EVENT_CLICKED, NULL);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && strcmp(lv_textarea_get_text(field), "RDV ici 44.49850 N, 0.16600 E") == 0 &&
+          strcmp(qs.note, "Le point touché sur la carte, ajouté au message.") == 0);
+    /* Received with coordinates: SUR LA CARTE under its text, the point on
+     * the map with the sender's name. */
+    lv_textarea_set_text(field, "");
+    uint32_t pos_id = 0;
+    CHECK(meshcore_model_receive_message_with(&model, pub, "Bob-Tab", "Je suis au 44.61000 N, 0.15000 E", 0, &rx,
+                                              meshcore_sim_clock(&sim), &pos_id));
+    run(300);
+    lv_obj_update_layout(nav);
+    CHECK(meshcore_messages_snapshot(messages, &qs) && qs.positions == 1 && qs.position_chip != NULL);
+    CHECK(find_text(qs.position_chip, LV_SYMBOL_GPS "  SUR LA CARTE") != NULL);
+    meshcore_map_clear_path();
+    lv_obj_send_event(qs.position_chip, LV_EVENT_CLICKED, NULL);
+    shown = meshcore_map_path();
+    CHECK(shown != NULL && shown->count == 0 && shown->has_end && fabs(shown->end.latitude - 44.61) < 1e-9 &&
+          fabs(shown->end.longitude - 0.15) < 1e-9 && strcmp(shown->end_name, "Bob-Tab") == 0);
+    CHECK(lv_tabview_get_tab_active(nav) == MESHCORE_TAB_MAP);
+    run(300);
+    /* From the point touched earlier: a line, and how far. */
+    CHECK(meshcore_map_snapshot(map_page, &ms) && strncmp(ms.path_text, "Position envoyée par Bob-Tab\n", 29) == 0);
+    /* The point touched stays where I am: how far Bob is from it. */
+    meshcore_geo_point_t near = {44.600, 0.150};
+    CHECK(meshcore_map_point_at(near));
+    run(300);
+    CHECK(meshcore_map_snapshot(map_page, &ms) && strcmp(ms.path_text, "Position envoyée par Bob-Tab\nà 1,1 km") == 0);
+    meshcore_map_clear_path();
+    meshcore_map_forget_pointed();
+    CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+    CHECK(meshcore_messages_open(messages, pub));
+    run(300);
     /* 18/12 on the Tab5: after the quick replies' list, a message's menu
      * showed but took no touch (the scrim stayed over it). By a finger's
      * hit-test, not by sending the event. */

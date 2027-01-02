@@ -19,6 +19,8 @@
 #include "ui/meshcore_connectivity.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_admin_sheet.h"
+#include "ui/meshcore_pointing_sheet.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_radio_sheet.h"
 #include "ui/meshcore_setup.h"
@@ -496,6 +498,35 @@ int main(int argc, char **argv)
         lv_obj_send_event(ms.reply_items[2], LV_EVENT_CLICKED, NULL);
         advance(now + 300);
         save("quick-reply-chosen");
+        /* 1.2.2: a position received (SUR LA CARTE under it), mine put into
+         * the field with the 📍 key, then the received one on the map. */
+        lv_textarea_set_text(find_class(stage, &lv_textarea_class), "");
+        {
+            size_t team = conversation_named(&model, "Équipe secours");
+            meshcore_reception_t prx = {.has_snr = true, .snr_quarter_db = 18, .sent_epoch = 0};
+            uint32_t pos_id = 0;
+            CHECK(meshcore_model_receive_message_with(&model, team, "Portable Bravo",
+                                                      english ? "I'm at the car park: 45.00612 N, 4.99538 E"
+                                                              : "Je suis au parking : 45.00612 N, 4.99538 E",
+                                                      2, &prx, meshcore_sim_clock(&sim), &pos_id));
+            advance(now + 400);
+            meshcore_geo_point_t spot = {45.00214, 5.00431};
+            CHECK(meshcore_map_point_at(spot));
+            CHECK(meshcore_messages_snapshot(messages, &ms) && ms.where != NULL);
+            lv_textarea_set_text(find_class(stage, &lv_textarea_class), english ? "Coming, I'm here:" : "J'arrive, je suis ici :");
+            lv_obj_send_event(ms.where, LV_EVENT_CLICKED, NULL);
+            advance(now + 400);
+            save("position-share");
+            lv_textarea_set_text(find_class(stage, &lv_textarea_class), "");
+            CHECK(meshcore_messages_snapshot(messages, &ms) && ms.position_chip != NULL);
+            lv_obj_send_event(ms.position_chip, LV_EVENT_CLICKED, NULL);
+            advance(now + 1600);
+            save("position-map");
+            meshcore_map_clear_path();
+            meshcore_map_forget_pointed();
+            CHECK(meshcore_navigation_select(nav, MESHCORE_TAB_MESSAGES));
+            advance(now + 300);
+        }
         meshcore_messages_close(messages);
         advance(now + 300);
     }
@@ -537,6 +568,57 @@ int main(int argc, char **argv)
     }
     advance(now + 400);
     save("node-sheet");
+    /* 1.2.0: the repeater's administration: the login, then the console. */
+    {
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.admin != NULL);
+        lv_obj_send_event(ns.admin, LV_EVENT_CLICKED, NULL);
+        advance(now + 100);
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns));
+        meshcore_admin_sheet_snapshot_t as;
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.shown);
+        lv_textarea_set_text(as.password, "root42");
+        advance(now + 300);
+        save("admin-login");
+        tap(as.connect);
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ADMIN_MS + 50U);
+        advance(now + 200);
+        for (int k = 0; k < 3; ++k) {
+            tap(as.quick[k == 2 ? 2 : k]);
+            meshcore_sim_advance(&sim, MESHCORE_SIM_ADMIN_MS + 50U);
+            advance(now + 200);
+        }
+        lv_textarea_set_text(as.input, "get radio");
+        tap(as.send);
+        meshcore_sim_advance(&sim, MESHCORE_SIM_ADMIN_MS + 50U);
+        advance(now + 200);
+        lv_textarea_set_text(as.input, "set advert.interval 240");
+        advance(now + 300);
+        save("admin-console");
+        lv_textarea_set_text(as.input, "");
+        tap(as.quick[9]); /* LOG OUT */
+        tap(as.close);
+        advance(now + 300);
+    }
+    /* 1.2.1: antenna pointing, a few measures in. */
+    {
+        meshcore_node_sheet_snapshot_t ns;
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.point != NULL);
+        lv_obj_send_event(ns.point, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_node_sheet_snapshot(cs.node_sheet, &ns) && ns.point_sheet != NULL);
+        for (int k = 0; k < 7; ++k) {
+            meshcore_sim_advance(&sim, MESHCORE_SIM_TRACE_MS + 100U);
+            meshcore_pointing_sheet_update(ns.point_sheet, lv_tick_get() + (uint32_t)k * 4000U);
+            meshcore_sim_advance(&sim, MESHCORE_POINTING_PAUSE_MS + 100U);
+            meshcore_pointing_sheet_update(ns.point_sheet, lv_tick_get() + (uint32_t)k * 4000U + 3000U);
+        }
+        advance(now + 300);
+        save("pointing");
+        meshcore_pointing_sheet_snapshot_t ps;
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps));
+        tap(ps.close);
+        advance(now + 300);
+    }
     meshcore_contacts_dismiss(contacts);
     advance(now + 300);
     /* 0.9.44: a repeater renamed on this Tab5 only. */

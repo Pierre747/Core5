@@ -10,6 +10,9 @@ typedef struct {
 static const note_t message[] = {{1046.5f, 0, 160}, {1568.0f, 110, 340}};                            /* C6, G6 */
 static const note_t contact[] = {{784.0f, 0, 120}, {1046.5f, 90, 120}, {1318.5f, 180, 300}};        /* G5, C6, E6 */
 static const note_t update[] = {{880.0f, 0, 380}};                                                   /* A5 */
+/* 1.2.1: pointing, the notes of a major chord going up (easy to tell
+ * apart, none shrill on the small speaker): E5, A5, C#6, E6, A6. */
+static const note_t point[5][1] = {{{659.3f, 0, 90}}, {{880.0f, 0, 90}}, {{1108.7f, 0, 90}}, {{1318.5f, 0, 90}}, {{1760.0f, 0, 90}}};
 
 static const note_t *notes(meshcore_sound_t s, size_t *n)
 {
@@ -17,6 +20,11 @@ static const note_t *notes(meshcore_sound_t s, size_t *n)
     case MESHCORE_SOUND_MESSAGE: *n = sizeof(message) / sizeof(message[0]); return message;
     case MESHCORE_SOUND_CONTACT: *n = sizeof(contact) / sizeof(contact[0]); return contact;
     case MESHCORE_SOUND_UPDATE: *n = sizeof(update) / sizeof(update[0]); return update;
+    case MESHCORE_SOUND_POINT_0:
+    case MESHCORE_SOUND_POINT_1:
+    case MESHCORE_SOUND_POINT_2:
+    case MESHCORE_SOUND_POINT_3:
+    case MESHCORE_SOUND_POINT_4: *n = 1; return point[s - MESHCORE_SOUND_POINT_0];
     default: *n = 0; return NULL;
     }
 }

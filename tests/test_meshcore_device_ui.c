@@ -257,6 +257,14 @@ static bool hear(meshcore_sound_t sound, unsigned int volume)
         ++clicks_heard;
     return true;
 }
+static unsigned int notes_heard; /* 1.1.1: banner sounds */
+static bool hear_notes(meshcore_sound_t sound, unsigned int volume)
+{
+    (void)volume;
+    if (sound != MESHCORE_SOUND_CLICK)
+        ++notes_heard;
+    return true;
+}
 static void nothing(lv_event_t *e) { (void)e; }
 static void device_tap(void) { (void)meshcore_device_tap(); }
 static unsigned int presses_seen;
@@ -752,6 +760,24 @@ static void test_display(bool compact)
     slide(d.backlight, 10);
     CHECK(p->backlight == 10 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "10 %") == 0);
     CHECK(meshcore_device_snapshot(&dev) && dev.veil == 200);
+    /* 1.1.4 (issue #8): down to 1 %, by 1 under 10, by 5 from 10. */
+    slide(d.backlight, 1);
+    CHECK(p->backlight == 1 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "1 %") == 0);
+    CHECK(meshcore_device_snapshot(&dev) && dev.veil == 220);
+    slide(d.backlight, 7);
+    CHECK(p->backlight == 7 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "7 %") == 0);
+    slide(d.backlight, 12);
+    CHECK(p->backlight == 10);
+    /* 1.1.5: − and +, by 1 under 10, by 5 above. */
+    CHECK(d.backlight_less != NULL && d.backlight_more != NULL);
+    click(d.backlight_less);
+    CHECK(p->backlight == 9 && meshcore_device_settings_snapshot(holder, &d) && strcmp(d.backlight_text, "9 %") == 0);
+    click(d.backlight_more);
+    click(d.backlight_more);
+    CHECK(p->backlight == 15);
+    for (int i = 0; i < 30; ++i)
+        click(d.backlight_less);
+    CHECK(p->backlight == 1); /* never below 1 % */
     slide(d.backlight, 55);
     CHECK(meshcore_device_snapshot(&dev) && dev.veil == 100);
     slide(d.backlight, 100);
@@ -790,6 +816,12 @@ static void test_display(bool compact)
         CHECK(strcmp(ss.board[0][0], "MESSAGES") == 0 && strcmp(ss.board[4][0], "BATTERIE") == 0);
         click(d.saver_style[0]);
         CHECK(p->saver_style == MESHCORE_SAVER_CLOCK);
+        /* 1.1.2: a new minute is counted once, the same minute again not. */
+        CHECK(meshcore_device_saver_minutes() >= 1); /* the first time drawn */
+        CHECK(meshcore_screensaver_refresh(dev.saver, NULL, true, 1798800000)); /* 14:40 UTC */
+        CHECK(!meshcore_screensaver_refresh(dev.saver, NULL, true, 1798800030));
+        CHECK(meshcore_screensaver_refresh(dev.saver, NULL, true, 1798800060));
+        CHECK(!meshcore_screensaver_refresh(NULL, NULL, true, 1798800060));
     }
     CHECK(!lv_obj_is_clickable(dev.saver)); /* the touch goes to the sleep screen */
     lv_obj_send_event(dev.sleep, LV_EVENT_PRESSED, NULL); /* the touch only wakes */
@@ -2158,6 +2190,26 @@ static void test_update(void)
     CHECK(meshcore_notify_snapshot(notify, &ns) && strcmp(ns.title, "Démarrage sécurisé") == 0);
     lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
     CHECK(meshcore_notify_snapshot(notify, &ns) && !ns.visible && lv_tabview_get_tab_active(nav) == MESHCORE_TAB_HOME);
+    /* 1.1.1 (issue #9): after a brown-out, the same note without its sound. */
+    const meshcore_prefs_t before_sound = p;
+    p.dnd = false;
+    p.sound = true;
+    p.volume = 50;
+    meshcore_device_set_prefs(&p);
+    notes_heard = 0;
+    meshcore_device_set_sound_hook(hear_notes);
+    meshcore_notify_show_system_silent(notify, "Alimentation trop faible", "redémarré");
+    CHECK(meshcore_notify_snapshot(notify, &ns) && ns.visible && strcmp(ns.title, "Alimentation trop faible") == 0);
+    CHECK(notes_heard == 0);
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    meshcore_notify_show_system(notify, "Démarrage sécurisé", "réglages remis");
+    CHECK(notes_heard == 1); /* the plain one still rings */
+    lv_obj_send_event(notify, LV_EVENT_CLICKED, NULL);
+    meshcore_notify_show_system_silent(NULL, "x", "y");
+    meshcore_notify_show_system_silent(notify, NULL, "y");
+    meshcore_device_set_sound_hook(NULL);
+    p.sound = before_sound.sound;
+    p.volume = before_sound.volume;
     meshcore_radio_link_publish(NULL);
     run(1200);
     p.dnd = false;

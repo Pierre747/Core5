@@ -155,13 +155,20 @@ lv_obj_t *meshcore_form_slider(lv_obj_t *parent, int32_t min, int32_t max, bool 
     if (s == NULL || lv_obj_add_event_cb(s, cb, LV_EVENT_VALUE_CHANGED, user_data) == NULL)
         return NULL;
     lv_slider_set_range(s, min, max);
-    lv_obj_set_size(s, compact ? lv_pct(60) : 320, compact ? 8 : 10);
-    lv_obj_set_style_margin_hor(s, compact ? 6 : 10, 0);
+    /* 1.1.5 (Pierre: the knob was hard to catch with a finger): a longer,
+     * thicker track, a 44 px knob (30 compact) and a wide touch margin; the
+     * vertical margin keeps the knob clear of the rows around it. */
+    lv_obj_set_size(s, compact ? lv_pct(50) : 420, compact ? 10 : 14);
+    lv_obj_set_style_margin_hor(s, compact ? 10 : 18, 0);
+    lv_obj_set_style_margin_ver(s, compact ? 10 : 16, 0);
     lv_obj_set_style_bg_color(s, lv_color_hex(0x2A1F3D), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(s, lv_color_hex(0x9A5DFF), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(s, lv_color_hex(0xF0E8FF), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(s, compact ? 4 : 6, LV_PART_KNOB);
-    lv_obj_set_ext_click_area(s, compact ? 8 : 12);
+    lv_obj_set_style_pad_all(s, compact ? 10 : 15, LV_PART_KNOB);
+    lv_obj_set_style_radius(s, LV_RADIUS_CIRCLE, LV_PART_KNOB);
+    lv_obj_set_style_border_width(s, 2, LV_PART_KNOB);
+    lv_obj_set_style_border_color(s, lv_color_hex(0x9A5DFF), LV_PART_KNOB);
+    lv_obj_set_ext_click_area(s, compact ? 16 : 28);
     return s;
 }

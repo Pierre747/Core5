@@ -6,7 +6,7 @@
 @name Deutsch
 @decimal ,
 @date {weekday} {dd}.{mm}.{year}
-@version 1.1.0
+@version 1.3.0
 
 msgid "\n%u. %s"
 msgstr "\n%u. %s"
@@ -247,6 +247,9 @@ msgstr "%s • %s • %d SAT."
 
 msgid "%s • %s • GPS SEARCHING"
 msgstr "%s • %s • GPS SUCHT"
+
+msgid "%s • %s • SNR %s%ld%c%ld dB"
+msgstr "%s • %s • SNR %s%ld%c%ld dB"
 
 msgid "%s • %s %s"
 msgstr "%s • %s %s"
@@ -506,6 +509,9 @@ msgstr "Eine Prüfung läuft bereits, versuche es gleich noch einmal."
 msgid "A chime for every new message or new contact, through the Tab5 speaker. Silent in Do Not Disturb and in the open conversation. The click, a short dry sound on every key and button, is silent in Do Not Disturb too. The simulator stays silent."
 msgstr "Ein Ton bei jeder neuen Nachricht oder jedem neuen Kontakt, über den Lautsprecher der Tab5. Stumm bei Nicht stören und in der offenen Unterhaltung. Das Klicken, ein kurzer trockener Ton bei jeder Taste und jedem Knopf, ist bei Nicht stören ebenfalls stumm. Der Simulator bleibt stumm."
 
+msgid "A command is running: wait for its answer."
+msgstr "Ein Befehl läuft: warte auf seine Antwort."
+
 msgid "A contact addition is already running, try again in a moment."
 msgstr "Ein Kontakt wird bereits hinzugefügt, versuche es gleich noch einmal."
 
@@ -517,6 +523,9 @@ msgstr "Ein Flood wird von den Repeatern weitergeleitet und braucht mehr Sendeze
 
 msgid "A name change is already running, try again in a moment."
 msgstr "Eine Namensänderung läuft bereits, versuche es gleich noch einmal."
+
+msgid "A password is remembered for this repeater, encrypted for this Tab5."
+msgstr "Für diesen Repeater ist ein Passwort gespeichert, verschlüsselt für diesen Tab5."
 
 msgid "A request is already running, try again in a moment."
 msgstr "Eine Anfrage läuft bereits, versuche es gleich noch einmal."
@@ -554,14 +563,29 @@ msgstr "ZU FAVORITEN"
 msgid "ADDED"
 msgstr "HINZUGEFÜGT"
 
+msgid "ADMIN"
+msgstr "ADMIN"
+
+msgid "ADMIN PASSWORD"
+msgstr "ADMIN-PASSWORT"
+
+msgid "ADMINISTRATION"
+msgstr "VERWALTUNG"
+
 msgid "ADVERT"
 msgstr "ADVERT"
+
+msgid "ADVERT INTERVAL"
+msgstr "ANKÜNDIGUNGS-INTERVALL"
 
 msgid "ADVERTISED"
 msgstr "ANGEKÜNDIGT"
 
 msgid "ADVERTISED NAME"
 msgstr "ANGEKÜNDIGTER NAME"
+
+msgid "AIM"
+msgstr "AUSRICHTEN"
 
 msgid "ALL"
 msgstr "ALLE"
@@ -761,6 +785,9 @@ msgstr "GRUNDKARTE"
 msgid "BATTERY"
 msgstr "AKKU"
 
+msgid "BEEP"
+msgstr "PIEPTON"
+
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
 
@@ -935,6 +962,9 @@ msgstr "COMPANION"
 msgid "CONFIRM"
 msgstr "BESTÄTIGEN"
 
+msgid "CONFIRM REBOOT"
+msgstr "NEUSTART BESTÄTIGEN"
+
 msgid "CONFIRM THE CODE"
 msgstr "CODE BESTÄTIGEN"
 
@@ -946,6 +976,9 @@ msgstr "VERBINDE…"
 
 msgid "CONNECTION"
 msgstr "VERBINDUNG"
+
+msgid "CONSOLE"
+msgstr "KONSOLE"
 
 msgid "CONTACT • %s"
 msgstr "KONTAKT • %s"
@@ -1102,6 +1135,12 @@ msgstr "Code gespeichert: beim Start und zum Entsperren abgefragt."
 
 msgid "Coming"
 msgstr "Kommt noch"
+
+msgid "Command sent, waiting for the answer…"
+msgstr "Befehl gesendet, warte auf die Antwort…"
+
+msgid "Commands and answers appear here. Try ver, get radio, neighbors or help."
+msgstr "Befehle und Antworten erscheinen hier. Probiere ver, get radio, neighbors oder help."
 
 msgid "Companion"
 msgstr "Companion"
@@ -1511,6 +1550,9 @@ msgstr "Gast-Login: angenommen\n"
 msgid "Guest login: refused (a password is set): no status nor neighbours\n"
 msgstr "Gast-Login: abgelehnt (ein Passwort ist gesetzt): weder Status noch Nachbarn\n"
 
+msgid "Guest rights only with this password: administration needs the admin password."
+msgstr "Dieses Passwort gibt nur Gastrechte: die Verwaltung braucht das Admin-Passwort."
+
 msgid "HIDDEN"
 msgstr "VERSTECKT"
 
@@ -1556,6 +1598,9 @@ msgstr "Start"
 msgid "Hops at most"
 msgstr "Max. Hops"
 
+msgid "Hours between two flood adverts of the repeater, 3 to 48 (set flood.advert.interval)."
+msgstr "Stunden zwischen zwei netzweiten Ankündigungen des Repeaters, 3 bis 48 (set flood.advert.interval)."
+
 msgid "Humidity %s %%\n"
 msgstr "Luftfeuchte %s %%\n"
 
@@ -1570,6 +1615,12 @@ msgstr "%s INSTALLIEREN"
 
 msgid "INSTALLING…"
 msgstr "INSTALLIERE…"
+
+msgid "IT HEARS YOU"
+msgstr "ER HÖRT DICH"
+
+msgid "In dBm (set tx), within what the repeater’s radio allows. Too much power does not go further in a crowded mesh."
+msgstr "In dBm (set tx), im Rahmen dessen, was das Funkmodul des Repeaters erlaubt. Mehr Leistung reicht in einem vollen Netz nicht weiter."
 
 msgid "In direct range: no repeater on the way to trace."
 msgstr "In direkter Reichweite: kein Repeater auf dem Weg zum Verfolgen."
@@ -1751,6 +1802,9 @@ msgstr "GESPERRT"
 msgid "LOG IN"
 msgstr "ANMELDEN"
 
+msgid "LOG OUT"
+msgstr "ABMELDEN"
+
 msgid "LORA RADIO • MESHCORE PRESETS"
 msgstr "LORA-FUNK • MESHCORE-PRESETS"
 
@@ -1826,8 +1880,23 @@ msgstr "Sperren nach"
 msgid "Log failed: microSD missing, full or write-protected."
 msgstr "Log fehlgeschlagen: microSD fehlt, ist voll oder schreibgeschützt."
 
+msgid "Log in first."
+msgstr "Melde dich zuerst an."
+
 msgid "Log written: %s (%u lines)."
 msgstr "Log geschrieben: %s (%u Zeilen)."
+
+msgid "Logged in as admin."
+msgstr "Als Admin angemeldet."
+
+msgid "Logged in as admin. Password not remembered: the storage could not be written."
+msgstr "Als Admin angemeldet. Passwort nicht gespeichert: der Speicher konnte nicht beschrieben werden."
+
+msgid "Logged out on this Tab5."
+msgstr "Auf diesem Tab5 abgemeldet."
+
+msgid "Logging in as admin…"
+msgstr "Anmeldung als Admin…"
 
 msgid "Logging in to the room…"
 msgstr "Anmeldung am Room…"
@@ -1916,6 +1985,9 @@ msgstr "Solange wird der Grove-Anschluss verwendet."
 msgid "Meanwhile, the radio of the Grove port is used."
 msgstr "Solange wird das Funkmodul am Grove-Anschluss verwendet."
 
+msgid "Measuring…"
+msgstr "Messung läuft…"
+
 msgid "Memory"
 msgstr "Speicher"
 
@@ -1963,6 +2035,9 @@ msgstr "NAME"
 
 msgid "NEARBY"
 msgstr "IN DER NÄHE"
+
+msgid "NEIGHBOURS"
+msgstr "NACHBARN"
 
 msgid "NETWORK"
 msgstr "NETZ"
@@ -2069,6 +2144,9 @@ msgstr "Neue Version verfügbar: %s%s%s. Sie wird über USB installiert: Flash-P
 msgid "New version available: %s%s%s. It is still installed over USB: flash package on github.com/Pierre747/Core5/releases.%s"
 msgstr "Neue Version verfügbar: %s%s%s. Sie wird noch über USB installiert: Flash-Paket auf github.com/Pierre747/Core5/releases.%s"
 
+msgid "Next measure in a moment: turn the antenna a little."
+msgstr "Nächste Messung gleich: dreh die Antenne ein wenig."
+
 msgid "Night vision"
 msgstr "Nachtsicht"
 
@@ -2101,6 +2179,15 @@ msgstr "Keine Antwort des Node rechtzeitig: außer Reichweite oder Nachricht ver
 
 msgid "No answer from the node."
 msgstr "Keine Antwort des Node."
+
+msgid "No answer from the repeater in time: out of range, or message lost. Try again."
+msgstr "Keine rechtzeitige Antwort vom Repeater: außer Reichweite oder Nachricht verloren. Versuch es noch einmal."
+
+msgid "No answer this time: turn back a little, or wait for the next measure."
+msgstr "Diesmal keine Antwort: dreh ein wenig zurück oder warte auf die nächste Messung."
+
+msgid "No answer."
+msgstr "Keine Antwort."
 
 msgid "No backup to send: EXPORT first."
 msgstr "Keine Sicherung zu senden: zuerst EXPORT."
@@ -2165,6 +2252,9 @@ msgstr "Keine microSD."
 msgid "No more banner or sound when a message arrives: they wait for you, unread, in Messages. The key click goes quiet too."
 msgstr "Kein Banner und kein Ton mehr, wenn eine Nachricht ankommt: sie warten ungelesen unter Nachrichten auf dich. Auch das Tastenklicken verstummt."
 
+msgid "No neighbour heard yet."
+msgstr "Noch kein Nachbar gehört."
+
 msgid "No network connection on this device."
 msgstr "Keine Netzwerkverbindung auf diesem Gerät."
 
@@ -2188,6 +2278,9 @@ msgstr "Kein Node dieses Typs • "
 
 msgid "No permanent map on the microSD (folder core5/maps)."
 msgstr "Keine dauerhafte Karte auf der microSD (Ordner core5/maps)."
+
+msgid "No position to share: no GPS fix, no fixed position (Options › Position and map), no point touched on the map."
+msgstr "Keine Position zum Teilen: kein GPS-Fix, keine feste Position (Optionen › Position und Karte), kein Punkt auf der Karte angetippt."
 
 msgid "No radio"
 msgstr "Kein Funkmodul"
@@ -2228,6 +2321,9 @@ msgstr "Kein Repeater hat diese Nachricht weitergeleitet."
 msgid "No route to this node yet: send it a message or wait for its next advert, then try again."
 msgstr "Noch keine Route zu diesem Node: sende ihm eine Nachricht oder warte auf sein nächstes Advert, dann versuche es erneut."
 
+msgid "No route to this repeater yet: wait for its advert (or send yours), then it starts again."
+msgstr "Noch keine Route zu diesem Repeater: warte auf seine Ankündigung (oder sende deine), dann geht es weiter."
+
 msgid "No unread messages"
 msgstr "Keine ungelesenen Nachrichten"
 
@@ -2264,8 +2360,17 @@ msgstr "Noch keine: füge welche unter Optionen > Tastatur und Sprache hinzu."
 msgid "None: your adverts carry no position, the radio forgets the one it had."
 msgstr "Keine: deine Adverts tragen keine Position, das Funkmodul vergisst die, die es hatte."
 
+msgid "Not a repeater: nothing to measure."
+msgstr "Kein Repeater: nichts zu messen."
+
 msgid "Not connected"
 msgstr "Nicht verbunden"
+
+msgid "Not enough memory to open the administration."
+msgstr "Nicht genug Speicher, um die Verwaltung zu öffnen."
+
+msgid "Not enough memory to open the antenna pointing."
+msgstr "Nicht genug Speicher, um die Antennenausrichtung zu öffnen."
 
 msgid "Not enough memory to open the keyboard."
 msgstr "Nicht genug Speicher, um die Tastatur zu öffnen."
@@ -2273,8 +2378,23 @@ msgstr "Nicht genug Speicher, um die Tastatur zu öffnen."
 msgid "Not enough room on the microSD for this area."
 msgstr "Nicht genug Platz auf der microSD für dieses Gebiet."
 
+msgid "Not forgotten: the storage could not be written."
+msgstr "Nicht vergessen: der Speicher konnte nicht beschrieben werden."
+
 msgid "Not kept: 128 names given already, or characters not allowed."
 msgstr "Nicht behalten: schon 128 Namen vergeben, oder Zeichen nicht erlaubt."
+
+msgid "Not sent: 3 to 48 hours are expected."
+msgstr "Nicht gesendet: 3 bis 48 Stunden erwartet."
+
+msgid "Not sent: a power from −9 to 30 dBm is expected."
+msgstr "Nicht gesendet: eine Leistung von −9 bis 30 dBm erwartet."
+
+msgid "Not sent: one line of 1 to 127 characters."
+msgstr "Nicht gesendet: eine Zeile mit 1 bis 127 Zeichen."
+
+msgid "Not sent: the password has 1 to 15 characters."
+msgstr "Nicht gesendet: das Passwort hat 1 bis 15 Zeichen."
 
 msgid "Nothing to delete, or a deletion is already running."
 msgstr "Nichts zu löschen, oder ein Löschvorgang läuft bereits."
@@ -2357,6 +2477,9 @@ msgstr "Nur auf diesem Gerät: der Room-Server behält seinen Verlauf."
 msgid "One area at a time; only the missing tiles are requested."
 msgstr "Ein Gebiet nach dem anderen; nur die fehlenden Kacheln werden angefragt."
 
+msgid "Only an approximate position (Internet address): not sent. Wait for a GPS fix, set a fixed position (Options › Position and map) or touch a point on the map."
+msgstr "Nur eine ungefähre Position (Internetadresse): nicht gesendet. Warte auf einen GPS-Fix, lege eine feste Position fest (Optionen › Position und Karte) oder tippe einen Punkt auf der Karte an."
+
 msgid "Only keyboards and mice are supported."
 msgstr "Nur Tastaturen und Mäuse werden unterstützt."
 
@@ -2435,6 +2558,9 @@ msgstr "PIN von %s: standardmäßig 123456, oder die auf seinem Bildschirm angez
 msgid "POINT COORDINATES • WGS84"
 msgstr "PUNKTKOORDINATEN • WGS84"
 
+msgid "POINT THE ANTENNA"
+msgstr "ANTENNE AUSRICHTEN"
+
 msgid "POINTED POSITION"
 msgstr "ANGETIPPTE POSITION"
 
@@ -2498,11 +2624,20 @@ msgstr "Paris, Brüssel, Berlin (CET/CEST)"
 msgid "Password (empty: guest access)"
 msgstr "Passwort (leer: Gastzugang)"
 
+msgid "Password forgotten for this repeater."
+msgstr "Passwort für diesen Repeater vergessen."
+
 msgid "Password of 8 to 63 characters."
 msgstr "Passwort mit 8 bis 63 Zeichen."
 
 msgid "Password refused"
 msgstr "Passwort abgelehnt"
+
+msgid "Password refused by the repeater."
+msgstr "Passwort vom Repeater abgelehnt."
+
+msgid "Password refused by the repeater: the remembered one is forgotten."
+msgstr "Passwort vom Repeater abgelehnt: das gespeicherte wird vergessen."
 
 msgid "Passwords kept in RAM in this beta, never on the microSD or in the logs: to be entered again after a restart."
 msgstr "Passwörter in dieser Beta im RAM gehalten, nie auf der microSD oder in den Logs: nach einem Neustart erneut einzugeben."
@@ -2536,6 +2671,9 @@ msgstr "Position und Karte"
 
 msgid "Position in adverts"
 msgstr "Position in Adverts"
+
+msgid "Position sent by %s"
+msgstr "Position gesendet von %s"
 
 msgid "Power too weak"
 msgstr "Stromversorgung zu schwach"
@@ -2591,17 +2729,29 @@ msgstr "RAM"
 msgid "READINGS"
 msgstr "MESSWERTE"
 
+msgid "REBOOT"
+msgstr "NEUSTART"
+
 msgid "RECOVER"
 msgstr "WIEDERHERSTELLEN"
 
 msgid "REFUSED"
 msgstr "ABGELEHNT"
 
+msgid "REMEMBER"
+msgstr "MERKEN"
+
 msgid "REMOVE"
 msgstr "ENTFERNEN"
 
 msgid "REMOVE FROM FAVORITES"
 msgstr "AUS FAVORITEN ENTFERNEN"
+
+msgid "RENAME"
+msgstr "UMBENENNEN"
+
+msgid "RENAME THE REPEATER"
+msgstr "REPEATER UMBENENNEN"
 
 msgid "REPEATER"
 msgstr "REPEATER"
@@ -2641,6 +2791,9 @@ msgstr "Funkfehler"
 
 msgid "Radio module"
 msgstr "Funkmodul"
+
+msgid "Radio module lost: log in again once it is back."
+msgstr "Funkmodul verloren: melde dich wieder an, sobald es zurück ist."
 
 msgid "Radio ready"
 msgstr "Funk bereit"
@@ -2702,6 +2855,12 @@ msgstr "Abgelehnt: dieses Abbild ist nicht CORE5. Nichts geändert."
 msgid "Refused: this image is not signed with the CORE5 key, or it is damaged. Nothing changed."
 msgstr "Abgelehnt: dieses Abbild ist nicht mit dem CORE5-Schlüssel signiert oder beschädigt. Nichts geändert."
 
+msgid "Remembered for this repeater only, encrypted for this Tab5."
+msgstr "Nur für diesen Repeater gespeichert, verschlüsselt für diesen Tab5."
+
+msgid "Remembered until the next restart only: no storage for it."
+msgstr "Nur bis zum nächsten Neustart gespeichert: kein Speicher dafür."
+
 msgid "Remove the contact?"
 msgstr "Kontakt entfernen?"
 
@@ -2740,6 +2899,9 @@ msgstr "Rettungsteam"
 
 msgid "Resets all CORE5 settings. Messages, the radio contacts and the microSD data stay."
 msgstr "Setzt alle CORE5-Einstellungen zurück. Nachrichten, die Funkkontakte und die Daten der microSD bleiben."
+
+msgid "Restarting: no answer expected."
+msgstr "Neustart: keine Antwort erwartet."
 
 msgid "Restore failed: no readable CORE5 backup on the microSD."
 msgstr "Wiederherstellen fehlgeschlagen: keine lesbare CORE5-Sicherung auf der microSD."
@@ -2831,6 +2993,9 @@ msgstr "SETZEN"
 msgid "SET A PIN CODE"
 msgstr "PIN-CODE FESTLEGEN"
 
+msgid "SET CLOCK"
+msgstr "UHR STELLEN"
+
 msgid "SET POSITION HERE"
 msgstr "POSITION HIER SETZEN"
 
@@ -2866,6 +3031,9 @@ msgstr "SPREIZFAKTOR"
 
 msgid "START"
 msgstr "START"
+
+msgid "START AGAIN"
+msgstr "NEU BEGINNEN"
 
 msgid "START restarts CORE5 in %s. Touch a line to change it."
 msgstr "START startet CORE5 in %s neu. Tippe eine Zeile an, um sie zu ändern."
@@ -2978,6 +3146,9 @@ msgstr "Sensor"
 msgid "Sent"
 msgstr "Gesendet"
 
+msgid "Sent to the repeater (set name): it advertises this name from then on, to everyone."
+msgstr "Wird an den Repeater gesendet (set name): er kündigt diesen Namen ab dann allen an."
+
 msgid "Sent to the whole mesh (flood), the first one two minutes after the radio starts. An advert sent by hand pushes back the next one."
 msgstr "An das ganze Mesh gesendet (Flood), das erste zwei Minuten nach dem Start des Funkmoduls. Ein von Hand gesendetes Advert verschiebt das nächste."
 
@@ -3007,6 +3178,9 @@ msgstr "Einstellungen abgelehnt: Frequenz 150 bis 960 MHz, SF 5 bis 12, CR 4/5 b
 
 msgid "Signal"
 msgstr "Signal"
+
+msgid "Signal of the answer: %s • measures: %u sent, %u answered"
+msgstr "Signal der Antwort: %s • Messungen: %u gesendet, %u beantwortet"
 
 msgid "Simulator: kept in RAM, forgotten on close."
 msgstr "Simulator: im RAM gehalten, beim Schließen vergessen."
@@ -3119,6 +3293,9 @@ msgstr "TESTEN"
 msgid "TUESDAY"
 msgstr "DIENSTAG"
 
+msgid "TX POWER"
+msgstr "SENDELEISTUNG"
+
 msgid "Tab5 memory"
 msgstr "Tab5-Speicher"
 
@@ -3175,6 +3352,9 @@ msgstr "Das WLAN-Modul ESP32-C6 antwortet nicht. Starte die Tab5 neu, um es erne
 
 msgid "The Tab5 downloads the new version, checks its signature, then restarts on it. Touch CONFIRM."
 msgstr "Die Tab5 lädt die neue Version, prüft ihre Signatur und startet dann damit neu. Tippe auf BESTÄTIGEN."
+
+msgid "The Tab5 restarted because its power supply dropped. For this session: screen at %u %% and Wi-Fi after the radio. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
+msgstr "Die Tab5 hat neu gestartet, weil ihre Stromversorgung eingebrochen ist. Für diese Sitzung: Bildschirm auf %u %% und WLAN nach dem Funkmodul. Ohne Akku reicht der USB-Anschluss eines Computers vielleicht nicht: nimm ein Netzteil oder den Akku."
 
 msgid "The Tab5 restarted because its power supply dropped. Without the battery, a computer's USB port may not be enough: use a wall charger or the battery."
 msgstr "Die Tab5 hat neu gestartet, weil ihre Stromversorgung eingebrochen ist. Ohne Akku reicht der USB-Anschluss eines Computers oft nicht: nimm ein Netzteil oder den Akku."
@@ -3248,6 +3428,12 @@ msgstr "Die neue Textgröße gilt beim nächsten Start von CORE5."
 msgid "The node refuses guest login: it asks for a password."
 msgstr "Der Node lehnt Gast-Login ab: er verlangt ein Passwort."
 
+msgid "The point touched on the map, added to the message."
+msgstr "Der auf der Karte angetippte Punkt, zur Nachricht hinzugefügt."
+
+msgid "The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, or the battery."
+msgstr "Die Stromversorgung ist zweimal hintereinander eingebrochen. Für diese Sitzung: Bildschirm auf %u %% und WLAN aus. Ohne Akku reicht der USB-Anschluss eines Computers nicht: nimm ein Netzteil mit mindestens 2 A oder den Akku."
+
 msgid "The radio advertises no position."
 msgstr "Das Funkmodul kündigt keine Position an."
 
@@ -3262,6 +3448,9 @@ msgstr "Das Funkmodul liefert diese Einstellung nicht (Firmware vor 1.14)."
 
 msgid "The radio refused the position: new try in a moment."
 msgstr "Das Funkmodul hat die Position abgelehnt: neuer Versuch gleich."
+
+msgid "The repeater restarts: log in again in a moment."
+msgstr "Der Repeater startet neu: melde dich gleich wieder an."
 
 msgid "The sender is not among the nodes heard: no trace-route to it yet."
 msgstr "Der Absender ist nicht unter den gehörten Nodes: noch kein Trace-Route zu ihm."
@@ -3304,6 +3493,9 @@ msgstr "Dieser Node ist nicht in den Funkkontakten: füge ihn zuerst hinzu."
 
 msgid "This node is not in the radio contacts: it cannot be a favorite."
 msgstr "Dieser Node ist nicht in den Funkkontakten: er kann kein Favorit sein."
+
+msgid "This repeater is not in the radio contacts: add it first."
+msgstr "Dieser Repeater ist nicht in den Kontakten des Funkmoduls: füge ihn zuerst hinzu."
 
 msgid "This room asks for a login to read and write. Enter its password, or leave it empty for guest access."
 msgstr "Dieser Room verlangt eine Anmeldung zum Lesen und Schreiben. Gib sein Passwort ein, oder lass es leer für Gastzugang."
@@ -3350,6 +3542,9 @@ msgstr "Tippe auf BESTÄTIGEN, um diese Einstellungen an das Funkmodul zu senden
 msgid "Touch a line to change it. Everything stays in Options."
 msgstr "Tippe eine Zeile an, um sie zu ändern. Alles bleibt in den Optionen."
 
+msgid "Touch again to restart the repeater."
+msgstr "Tippe noch einmal, um den Repeater neu zu starten."
+
 msgid "Touch for details; it is installed over USB with the flash package."
 msgstr "Für Details antippen; sie wird über USB mit dem Flash-Paket installiert."
 
@@ -3374,6 +3569,9 @@ msgstr "WLAN wird erneut versucht (ESP32-C6)…"
 msgid "Turn on the Wi-Fi to see the networks."
 msgstr "Schalte das WLAN ein, um die Netze zu sehen."
 
+msgid "Turn the antenna slowly, a little at a time, and wait for the next measure (every 3 to 5 s). The higher the beep, the better the link."
+msgstr "Dreh die Antenne langsam, Stück für Stück, und warte auf die nächste Messung (alle 3 bis 5 s). Je höher der Piepton, desto besser die Verbindung."
+
 msgid "Two radios plugged in"
 msgstr "Zwei Funkmodule angeschlossen"
 
@@ -3382,6 +3580,9 @@ msgstr "Zwei Funkmodule angeschlossen: %s über USB wird verwendet; das Funkmodu
 
 msgid "Two radios: %s by Bluetooth is used; the radio on the Grove port stays on but is no longer followed (its messages do not show here). Unplug it."
 msgstr "Zwei Funkmodule: %s über Bluetooth wird verwendet; das Funkmodul am Grove-Anschluss bleibt an, wird aber nicht mehr verfolgt (seine Nachrichten erscheinen hier nicht). Zieh es ab."
+
+msgid "Type the admin password."
+msgstr "Gib das Admin-Passwort ein."
 
 msgid "Type the password of the network, then CONNECT. It stays on this Tab5 only."
 msgstr "Gib das Passwort des Netzes ein, dann VERBINDEN. Es bleibt nur auf dieser Tab5."
@@ -3454,6 +3655,9 @@ msgstr "PRÜFEN"
 
 msgid "VERIFY asks the provider for a real tile; the key is only declared valid after its answer."
 msgstr "PRÜFEN fragt den Anbieter nach einer echten Kachel; der Key wird erst nach seiner Antwort für gültig erklärt."
+
+msgid "VERSION"
+msgstr "VERSION"
 
 msgid "VIOLET"
 msgstr "VIOLETT"
@@ -3536,8 +3740,14 @@ msgstr "WLAN nicht gestartet: nicht genug Speicher."
 msgid "Wi-Fi off"
 msgstr "WLAN aus"
 
+msgid "Wi-Fi off for this session: the power supply dropped twice in a row. The Wi-Fi switch starts it."
+msgstr "WLAN für diese Sitzung aus: Die Stromversorgung ist zweimal hintereinander eingebrochen. Der WLAN-Schalter startet es."
+
 msgid "Wi-Fi passwords unreadable (another Tab5 or a damaged file)"
 msgstr "WLAN-Passwörter unlesbar (andere Tab5 oder beschädigte Datei)"
+
+msgid "Wi-Fi starts once the radio is ready (the power supply dropped)."
+msgstr "WLAN startet, sobald das Funkmodul bereit ist (die Stromversorgung ist eingebrochen)."
 
 msgid "Wi-Fi unavailable"
 msgstr "WLAN nicht verfügbar"
@@ -3575,6 +3785,9 @@ msgstr "Schreiben in den Speicher fehlgeschlagen. Nichts geändert: versuche es 
 msgid "Wrong code"
 msgstr "Falscher Code"
 
+msgid "YOU HEAR IT"
+msgstr "DU HÖRST IHN"
+
 msgid "You"
 msgstr "Du"
 
@@ -3584,11 +3797,17 @@ msgstr "Du (%s)"
 msgid "You: %s"
 msgstr "Du: %s"
 
+msgid "Your GPS position, added to the message."
+msgstr "Deine GPS-Position, zur Nachricht hinzugefügt."
+
 msgid "Your MeshCore radio"
 msgstr "Dein MeshCore-Funkmodul"
 
 msgid "Your current key: the eye shows it, fix the wrong character then SAVE."
 msgstr "Dein aktueller Key: das Auge zeigt ihn, korrigiere das falsche Zeichen, dann SPEICHERN."
+
+msgid "Your fixed position, added to the message."
+msgstr "Deine feste Position, zur Nachricht hinzugefügt."
 
 msgid "Your node"
 msgstr "Dein Node"
@@ -3601,6 +3820,9 @@ msgstr "Zoom ab"
 
 msgid "advert: %s • "
 msgstr "Advert: %s • "
+
+msgid "after the radio (power supply too weak)"
+msgstr "nach dem Funkmodul (Stromversorgung zu schwach)"
 
 msgid "all"
 msgstr "alle"
@@ -3629,6 +3851,9 @@ msgstr "Sicherungen, microSD-Daten, Zurücksetzen"
 msgid "battery %u %%"
 msgstr "Batterie %u %%"
 
+msgid "best %s"
+msgstr "bester %s"
+
 msgid "broadcast"
 msgstr "gesendet"
 
@@ -3646,6 +3871,9 @@ msgstr "prüfe Internet…"
 
 msgid "chosen"
 msgstr "gewählt"
+
+msgid "command, e.g. get radio"
+msgstr "Befehl, z. B. get radio"
 
 msgid "connected"
 msgstr "verbunden"
@@ -3730,6 +3958,9 @@ msgstr "Lizenz nicht angegeben"
 
 msgid "listening"
 msgstr "hört zu"
+
+msgid "long ago (or its clock changed)"
+msgstr "vor langer Zeit (oder Uhr verstellt)"
 
 msgid "looking for the Unit C6L, it goes on by itself"
 msgstr "suche das Unit C6L, es geht von selbst weiter"
@@ -3845,6 +4076,9 @@ msgstr "jetzt"
 msgid "off"
 msgstr "aus"
 
+msgid "off: power supply too weak"
+msgstr "aus: Stromversorgung zu schwach"
+
 msgid "on"
 msgstr "an"
 
@@ -3959,6 +4193,9 @@ msgstr "das USB-Funkmodul"
 msgid "the microSD and the cache are enough offline."
 msgstr "offline reichen die microSD und der Cache."
 
+msgid "the repeater’s admin password"
+msgstr "das Admin-Passwort des Repeaters"
+
 msgid "the sender's clock is not on time"
 msgstr "die Uhr des Absenders geht falsch"
 
@@ -3992,11 +4229,17 @@ msgstr "bis zum nächsten Neustart"
 msgid "version %s"
 msgstr "Version %s"
 
+msgid "waiting for the answer…"
+msgstr "warte auf die Antwort…"
+
 msgid "yesterday "
 msgstr "gestern "
 
 msgid "yesterday %s"
 msgstr "gestern %s"
+
+msgid "you"
+msgstr "dir"
 
 msgid "zooms beyond 19"
 msgstr "Zoom über 19"
@@ -4036,6 +4279,12 @@ msgstr "  Info"
 
 msgid "  Message info"
 msgstr "  Nachrichteninfo"
+
+msgid "  BEEP"
+msgstr "  PIEPTON"
+
+msgid "  REMEMBER"
+msgstr "  MERKEN"
 
 msgid "  Delete"
 msgstr "  Löschen"

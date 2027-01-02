@@ -6,6 +6,7 @@
  * [256y, 256y+256), x eastward from 180° W, y southward from 85.0511° N.
  * World pixel coordinates are doubles, at the given zoom. */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define MESHCORE_GEO_TILE_SIZE 256
@@ -51,4 +52,10 @@ void meshcore_geo_format_copy(meshcore_geo_point_t point, char output[MESHCORE_G
  * "33.5 S 70.25 W" (S, W or O for the south and the west), "°" allowed.
  * False for anything else, or outside the Mercator square. */
 bool meshcore_geo_parse(const char *text, meshcore_geo_point_t *out);
+/* 1.2.2: coordinates inside a message ("rendez-vous 44.49850 N, 0.16600 E",
+ * a maps link "…?q=44.4985,0.166", "geo:44.4985,0.166"): the first group of
+ * characters meshcore_geo_parse() reads, with two numbers of at least 3
+ * decimals and one of at least 4 (so "12, 34" or "SNR 12.5" is never taken).
+ * at and length (may be NULL) give where it is, in bytes. */
+bool meshcore_geo_find(const char *text, meshcore_geo_point_t *out, size_t *at, size_t *length);
 #endif

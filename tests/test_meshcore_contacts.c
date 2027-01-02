@@ -4,6 +4,8 @@
 #include "ui/meshcore_contacts.h"
 #include "ui/meshcore_scanner.h"
 #include "ui/meshcore_node_sheet.h"
+#include "ui/meshcore_admin_sheet.h"
+#include "ui/meshcore_pointing_sheet.h"
 #include "ui/meshcore_text_prompt.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_messages.h"
@@ -405,6 +407,114 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(ns.details, "Entend 4 nœud(s), les plus forts :\n• Relais Crête : SNR 10,0 dB, il y a 2 min"));
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
+    /* 1.2.0: administration of the repeater, over its sheet. */
+    {
+        CHECK(ns.admin != NULL && ns.admin_sheet == NULL); /* made at the first use */
+        check_inside(ns.admin, workspace);
+        lv_obj_send_event(ns.admin, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.admin_sheet != NULL);
+        meshcore_admin_sheet_snapshot_t as;
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.shown && !as.logged_in && !as.keyboard);
+        CHECK(strcmp(as.title, "ADMINISTRATION · Relais Crête") == 0 && as.remember && !as.remembered);
+        lv_obj_update_layout(nav);
+        check_tree(ns.admin_sheet);
+        check_inside(as.connect, workspace);
+        /* Nothing typed: asked for, the keyboard opens. */
+        lv_obj_send_event(as.connect, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.keyboard &&
+              strcmp(as.error, "Tape le mot de passe admin.") == 0);
+        lv_obj_update_layout(nav);
+        check_inside(as.password, workspace);
+        /* Refused, then guest rights only: nothing remembered. */
+        lv_textarea_set_text(as.password, "wrong");
+        lv_obj_send_event(as.connect, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.waiting && !as.keyboard &&
+              lv_obj_has_state(as.connect, LV_STATE_DISABLED));
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.waiting && !as.logged_in &&
+              strcmp(as.error, "Mot de passe refusé par le répéteur.") == 0 && !as.remembered);
+        lv_textarea_set_text(as.password, "guest");
+        lv_obj_send_event(as.connect, LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.logged_in && strstr(as.error, "droits invité") != NULL);
+        /* The admin password: logged in, remembered, the field emptied. */
+        lv_textarea_set_text(as.password, "root42");
+        lv_obj_send_event(as.connect, LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.logged_in && as.error[0] == '\0' &&
+              strcmp(as.status, "Connecté en administrateur.") == 0);
+        CHECK(lv_textarea_get_text(as.password)[0] == '\0');
+        lv_obj_update_layout(nav);
+        check_tree(ns.admin_sheet);
+        for (int i = 0; i < MESHCORE_ADMIN_QUICK; ++i)
+            check_inside(as.quick[i], workspace);
+        lv_obj_scroll_to_view_recursive(as.send, LV_ANIM_OFF); /* narrow: the panel scrolls */
+        lv_obj_update_layout(nav);
+        check_inside(as.send, workspace);
+        /* One-touch commands; neighbours with their names and SNR. */
+        lv_obj_send_event(as.quick[0], LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.waiting &&
+              strstr(as.console, "$ ver\nen attente de la réponse…") != NULL);
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.waiting &&
+              strstr(as.console, "$ ver\nv1.11.0-sim (Build: 1-Jan-2027)\n") != NULL);
+        lv_obj_send_event(as.quick[1], LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as));
+        { /* 1.2.0: past a month, the repeater's clock is the likely story (seen: "46 days" everywhere) */
+            char text[320];
+            meshcore_admin_reply_text(&model, "neighbors", "C7C8C9CA:50000000:48\nB0B1B2B3:120:-14", text, sizeof(text));
+            CHECK(strcmp(text, "C7C8C9CA • il y a longtemps (ou horloge changée) • SNR 12,0 dB\n"
+                               "B0B1B2B3 • il y a 2 min • SNR −3,5 dB") == 0);
+            meshcore_admin_reply_text(&model, "neighbors", "-none-", text, sizeof(text));
+            CHECK(strcmp(text, "Aucun voisin entendu pour l'instant.") == 0);
+            meshcore_admin_reply_text(&model, "ver", "v1.11.0", text, sizeof(text));
+            CHECK(strcmp(text, "v1.11.0") == 0);
+        }
+        CHECK(strstr(as.console, "$ neighbors\n") != NULL && strstr(as.console, " • SNR ") != NULL &&
+              strstr(as.console, "il y a 1 min") != NULL);
+        /* The console: a typed command, then recalled. */
+        lv_textarea_set_text(as.input, "get radio");
+        lv_obj_send_event(as.send, LV_EVENT_CLICKED, NULL);
+        CHECK(lv_textarea_get_text(as.input)[0] == '\0');
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && strstr(as.console, "$ get radio\n> 869.525,250.0,11,5") != NULL);
+        lv_obj_send_event(as.recall, LV_EVENT_CLICKED, NULL);
+        CHECK(strcmp(lv_textarea_get_text(as.input), "get radio") == 0);
+        lv_obj_send_event(as.recall, LV_EVENT_CLICKED, NULL);
+        CHECK(strcmp(lv_textarea_get_text(as.input), "neighbors") == 0);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.keyboard);
+        lv_obj_scroll_to_view_recursive(as.input, LV_ANIM_OFF);
+        lv_obj_update_layout(nav);
+        check_inside(as.input, workspace);
+        lv_textarea_set_text(as.input, "");
+        /* Reboot: two touches; no answer expected, the session ends. */
+        lv_obj_send_event(as.quick[8], LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.waiting &&
+              find_shown(ns.admin_sheet, "CONFIRMER LE REDÉMARRAGE") != NULL);
+        lv_obj_send_event(as.quick[8], LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.logged_in &&
+              strcmp(as.status, "Le répéteur redémarre : reconnecte-toi dans un instant.") == 0);
+        /* Closed and opened again: the password remembered, filled in. */
+        lv_obj_send_event(as.close, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.shown);
+        CHECK(lv_textarea_get_text(as.password)[0] == '\0'); /* nothing left in a hidden field */
+        lv_obj_send_event(ns.admin, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.shown && as.remembered &&
+              strcmp(lv_textarea_get_text(as.password), "root42") == 0);
+        lv_obj_send_event(as.connect, LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_SIM_ADMIN_MS + 50U);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && as.logged_in);
+        /* Log out, forget: gone. */
+        lv_obj_send_event(as.quick[9], LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.logged_in && as.remembered);
+        lv_obj_send_event(as.forget, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_admin_sheet_snapshot(ns.admin_sheet, &as) && !as.remembered &&
+              strcmp(as.status, "Mot de passe oublié pour ce répéteur.") == 0);
+        lv_obj_send_event(as.close, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown);
+    }
     /* Favourite (0.8.0): marked, then shown in the list and spared by the
      * clean-up; unmarked again. */
     const meshcore_node_t *crete_node = meshcore_model_find_node(&model, ns.key);
@@ -449,6 +559,49 @@ static void test_screen(int32_t width, int32_t height)
     CHECK(strstr(ns.route, "\nRevenu ici à ") != NULL);
     lv_obj_update_layout(nav);
     check_tree(snap.node_sheet);
+    /* 1.2.1: antenna pointing on the repeater, over its sheet. */
+    {
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.point != NULL && ns.point_sheet == NULL);
+        check_inside(ns.point, workspace);
+        lv_obj_send_event(ns.point, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.point_sheet != NULL);
+        meshcore_pointing_sheet_snapshot_t ps;
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.shown && ps.beep);
+        CHECK(strcmp(ps.title, "POINTAGE D'ANTENNE · Relais Crête") == 0 && strcmp(ps.up, "— dB") == 0);
+        CHECK(strcmp(ps.status, "Mesure en cours…") == 0 && ps.pointing->sent == 1);
+        lv_obj_update_layout(nav);
+        check_tree(ns.point_sheet);
+        check_inside(ps.again, workspace);
+        /* A measure comes back: both SNR, the best, a bar, a beep. */
+        run(MESHCORE_SIM_TRACE_MS + 300U);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.pointing->answered == 1);
+        CHECK(strstr(ps.up, " dB") != NULL && strcmp(ps.up, "— dB") != 0 && strstr(ps.down, " dB") != NULL);
+        CHECK(strncmp(ps.best, "meilleur ", 9) == 0 && ps.bars == 1 && ps.beeps == 1);
+        CHECK(strstr(ps.rssi, "mesures : 1 envoyées, 1 répondues") != NULL);
+        /* The next one after a pause, again and again. */
+        run(MESHCORE_POINTING_PAUSE_MS + MESHCORE_SIM_TRACE_MS + 600U);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.pointing->answered == 2 && ps.bars == 2 &&
+              ps.beeps == 2);
+        lv_obj_update_layout(nav);
+        check_tree(ns.point_sheet);
+        /* BEEP off: measures go on, silent. */
+        lv_obj_send_event(ps.beep_button, LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_POINTING_PAUSE_MS + MESHCORE_SIM_TRACE_MS + 600U);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && !ps.beep && ps.pointing->answered == 3 &&
+              ps.beeps == 2);
+        /* START AGAIN: history and best cleared. */
+        lv_obj_send_event(ps.again, LV_EVENT_CLICKED, NULL);
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && ps.bars == 0 && strcmp(ps.up, "— dB") == 0 &&
+              strcmp(ps.best, " | ") == 0);
+        /* Closed: nothing more asked. */
+        lv_obj_send_event(ps.close, LV_EVENT_CLICKED, NULL);
+        run(MESHCORE_SIM_TRACE_MS + 300U);
+        unsigned int sent = ps.pointing->sent;
+        run(3U * (MESHCORE_POINTING_PAUSE_MS + MESHCORE_SIM_TRACE_MS));
+        CHECK(meshcore_pointing_sheet_snapshot(ns.point_sheet, &ps) && !ps.shown && ps.pointing->sent == sent &&
+              !ps.pointing->waiting);
+        CHECK(meshcore_node_sheet_snapshot(snap.node_sheet, &ns) && ns.shown);
+    }
     /* 0.9.44: RENAME. Kept by CORE5 only: the user's name first
      * everywhere, the advertised one in small, both found by the search. */
     CHECK(ns.rename != NULL && !lv_obj_is_hidden(ns.rename));

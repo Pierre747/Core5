@@ -10,6 +10,7 @@
  * Everything LVGL runs in this task (app_main), the C6L link included; the
  * GPS task only feeds the receiver, read by the screens through
  * meshcore_gps_link. */
+#include "hal/usb_serial_jtag_ll.h" /* 1.1.7: is the USB log read */
 #include "tab5_board.h"
 #include "app/meshcore_i18n.h"
 #include "app/meshcore_attr.h"
@@ -20,6 +21,7 @@
 #include "tab5_wifi.h"
 #include "tab5_secrets.h"
 #include "app/meshcore_keys_file.h"
+#include "app/meshcore_admin_file.h"
 #include "app/meshcore_storage_usage.h"
 #include "ui/meshcore_cjk_font.h"
 #include "ui/meshcore_emoji.h"
@@ -39,10 +41,12 @@
 #include "ui/meshcore_notify.h"
 #include "app/meshcore_boot_guard.h"
 #include "tab5_boot_guard.h"
+#include "app/meshcore_weak_power.h"
 #include "tab5_rtc.h"
 #include "ui/meshcore_device.h"
 #include "ui/meshcore_memory_view.h"
 #include "ui/meshcore_gps_link.h"
+#include "ui/meshcore_admin_sheet.h"
 #include "ui/meshcore_map.h"
 #include "ui/meshcore_motion.h"
 #include "ui/meshcore_navigation.h"
@@ -207,6 +211,41 @@ static meshcore_key_backend_t map_keys_backend(void)
     return b;
 }
 
+/* 1.2.0: admin passwords of repeaters, per repeater (core5/admin.bin),
+ * sealed like the map keys; RAM only without storage or sealing key. */
+static meshcore_admin_file_t admin_file;
+
+static void admin_passwords_init(void)
+{
+    bool kept = store_root != NULL && tab5_secrets_ready();
+    if (!kept) {
+        (void)meshcore_admin_file_open(&admin_file, NULL, NULL);
+        ESP_LOGW(TAG, "admin passwords: %s, kept in RAM until restart",
+                 store_root != NULL ? "no sealing key" : "no microSD and no internal storage");
+    } else {
+        const meshcore_wifi_cipher_t cipher = tab5_secrets_cipher("C5AD");
+        char path[64];
+        snprintf(path, sizeof(path), "%s/core5/admin.bin", store_root);
+        switch (meshcore_admin_file_open(&admin_file, path, &cipher)) {
+        case MESHCORE_ADMIN_FILE_READ:
+            ESP_LOGI(TAG, "admin passwords: %u repeater(s) read from %s", meshcore_admin_file_count(&admin_file),
+                     store_name());
+            if (tab5_secrets_legacy_opened())
+                (void)meshcore_admin_file_resave(&admin_file);
+            break;
+        case MESHCORE_ADMIN_FILE_REFUSED:
+            ESP_LOGW(TAG, "admin passwords: core5/admin.bin not readable with this Tab5's key (another Tab5, or "
+                          "damaged); kept until a password is saved");
+            break;
+        default:
+            ESP_LOGI(TAG, "admin passwords: in %s (core5/admin.bin), none yet", store_name());
+            break;
+        }
+    }
+    meshcore_admin_store_t store = meshcore_admin_file_store(&admin_file);
+    meshcore_admin_sheet_set_store(&store);
+}
+
 /* Options > Outils > Données de la microSD. */
 static bool card_secrets(meshcore_card_secrets_t *out)
 {
@@ -232,6 +271,8 @@ static bool card_recover(meshcore_card_secrets_t *out)
         meshcore_keys_init(&map_keys, &b, false);
         meshcore_map_keys_changed();
     }
+    if (keys_on_card)
+        admin_passwords_init(); /* 1.2.0 */
     bool wifi = tab5_wifi_card_reload();
     ESP_LOGI(TAG, "microSD secrets read again: %u map key(s), Wi-Fi %s", meshcore_keys_file_count(&key_file),
              wifi ? "read" : "not read");
@@ -395,7 +436,32 @@ static const char *wipe_prepare(void)
     return NULL;
 }
 
-static void backlight(unsigned int percent) { tab5_board_backlight(percent); }
+/* 1.1.3 (issues #8 and #9): the careful start after brown-outs. */
+static meshcore_weak_power_t weak = {100U, MESHCORE_WEAK_WIFI_NOW};
+static unsigned int light_pref_at_start;
+static unsigned int light_level(unsigned int wanted)
+{
+    bool moved = meshcore_device_prefs()->backlight != light_pref_at_start;
+    return meshcore_weak_power_light(&weak, wanted, moved);
+}
+
+static void backlight(unsigned int percent) { tab5_board_backlight(light_level(percent)); }
+
+/* AFTER_RADIO: Wi-Fi once the radio is ready, or after a while. */
+static meshcore_model_t *wifi_model;
+static uint32_t wifi_wait_from;
+static void wifi_later(lv_timer_t *timer)
+{
+    bool radio = wifi_model != NULL && meshcore_model_link(wifi_model) == MESHCORE_LINK_CONNECTED;
+    uint32_t waited = uptime_ms() - wifi_wait_from;
+    if (!meshcore_weak_power_wifi_may_start(&weak, radio, waited))
+        return;
+    lv_timer_delete(timer);
+    ESP_LOGI(TAG, "power: Wi-Fi started now (%s, %u s after start-up)", radio ? "the radio is ready" : "waited long enough",
+             (unsigned)(waited / 1000U));
+    if (wifi_model != NULL && tab5_wifi_start(wifi_model) != ESP_OK)
+        ESP_LOGW(TAG, "Wi-Fi: not started");
+}
 
 static bool play_sound(meshcore_sound_t sound, unsigned int volume) { return tab5_audio_play(sound, volume); }
 
@@ -555,28 +621,42 @@ static lv_obj_t *guard_notify; /* the navigation's banner */
 static void tell_restored(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
+    /* 1.1.1: silent too when the starts failed on brown-outs (issue #9). */
+    void (*show)(lv_obj_t *, const char *, const char *) =
+        tab5_boot_guard_brownouts() > 0 ? meshcore_notify_show_system_silent : meshcore_notify_show_system;
     if (guard_notify != NULL)
-        meshcore_notify_show_system(guard_notify, _("Safe start"),
-                                    _("CORE5 did not finish starting twice in a row: the settings of the last good "
-                                      "start are back (the others are kept in core5/config/prefs.bad.txt)."));
+        show(guard_notify, _("Safe start"),
+             _("CORE5 did not finish starting twice in a row: the settings of the last good "
+               "start are back (the others are kept in core5/config/prefs.bad.txt)."));
 }
 /* 1.0.9: the last run ended on a brown-out (the supply dropped): said on
  * screen, since it looks like a crash of CORE5 from the outside (issue #8:
- * a Tab5 with no battery on a computer's USB port). */
+ * a Tab5 with no battery on a computer's USB port). 1.1.1 (issue #9): with
+ * no sound, the speaker's peak made a weak supply drop once more. */
 static void tell_brownout(lv_timer_t *timer)
 {
     lv_timer_delete(timer);
-    if (guard_notify != NULL)
-        meshcore_notify_show_system(guard_notify, _("Power too weak"),
-                                    _("The Tab5 restarted because its power supply dropped. Without the battery, a "
-                                      "computer's USB port may not be enough: use a wall charger or the battery."));
+    if (guard_notify == NULL)
+        return;
+    /* 1.1.3: what the careful start does, said. */
+    static char text[512];
+    snprintf(text, sizeof(text),
+             weak.wifi == MESHCORE_WEAK_WIFI_HELD
+                 ? _("The power supply dropped twice in a row. For this session: screen at %u %% and Wi-Fi off. "
+                     "Without the battery, a computer's USB port is not enough: use a wall charger of at least 2 A, "
+                     "or the battery.")
+                 : _("The Tab5 restarted because its power supply dropped. For this session: screen at %u %% and "
+                     "Wi-Fi after the radio. Without the battery, a computer's USB port may not be enough: use a wall "
+                     "charger or the battery."),
+             weak.light_max);
+    meshcore_notify_show_system_silent(guard_notify, _("Power too weak"), text);
 }
 /* 0.9.42: the first light fades in from black once (the start-up screen);
  * without the light animations, or later, it just comes on. */
 static bool lit;
 static void light_up(void)
 {
-    unsigned int level = meshcore_device_prefs()->backlight;
+    unsigned int level = light_level(meshcore_device_prefs()->backlight);
     if (!lit && meshcore_motion_light())
         tab5_board_backlight_fade(level, LIGHT_UP_MS);
     else if (!lit)
@@ -591,7 +671,7 @@ static void boot_reveal(lv_timer_t *timer)
     lv_timer_delete(timer);
     boot_done_now();
     lv_refr_now(NULL);
-    tab5_board_backlight_fade(meshcore_device_prefs()->backlight, REVEAL_IN_MS);
+    tab5_board_backlight_fade(light_level(meshcore_device_prefs()->backlight), REVEAL_IN_MS);
 }
 
 static void boot_done(lv_timer_t *timer)
@@ -759,10 +839,6 @@ void app_main(void)
         ESP_LOGW(TAG, "touch: not started, the screen will not answer fingers");
         touch = NULL;
     }
-    /* The ESP32-C6 (Wi-Fi) powered from the start, as M5Stack's firmware
-     * does: it has booted long before ESP-Hosted looks for it. */
-    if (tab5_board_wifi_power(true) != ESP_OK)
-        ESP_LOGW(TAG, "ESP32-C6 (Wi-Fi): could not be powered");
     bool card = tab5_board_sdcard(SD_MOUNT) == ESP_OK;
     /* No card (0.9.11): the settings go to the flash's own store. */
     store_internal = !card && tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK;
@@ -771,6 +847,12 @@ void app_main(void)
      * of the last good start; four, the previous program. Before anything
      * reads the settings. */
     tab5_boot_guard_begin(store_root);
+    /* The ESP32-C6 (Wi-Fi) powered early, as M5Stack's firmware does: it has
+     * booted long before ESP-Hosted looks for it. 1.1.3: not after a
+     * brown-out (the careful start powers it later, if at all); 1.1.5: after
+     * the guard, which knows a USB reset during brown-outs too. */
+    if (tab5_boot_guard_brownouts() == 0 && tab5_board_wifi_power(true) != ESP_OK)
+        ESP_LOGW(TAG, "ESP32-C6 (Wi-Fi): could not be powered");
 
     lv_init();
     lv_tick_set_cb(uptime_ms);
@@ -788,6 +870,13 @@ void app_main(void)
     meshcore_map_set_storage(card ? SD_MOUNT : NULL);
     meshcore_device_set_storage(store_root);
     meshcore_device_set_storage_internal(store_internal);
+    /* 1.1.3: the settings are read: the careful start's plan. */
+    weak = meshcore_weak_power_plan(tab5_boot_guard_brownouts());
+    light_pref_at_start = meshcore_device_prefs()->backlight;
+    if (weak.light_max < 100U)
+        ESP_LOGW(TAG, "power: careful start after %u brown-out(s) in a row: backlight at most %u %%, Wi-Fi %s",
+                 (unsigned)tab5_boot_guard_brownouts(), weak.light_max,
+                 weak.wifi == MESHCORE_WEAK_WIFI_HELD ? "off for this run" : "once the radio is ready");
     /* 0.9.49: what is learned of the repeaters (nodes.txt) stays in the
      * Tab5's own memory, card or not (mounted here also with a card). */
     meshcore_device_set_internal_storage(store_internal || tab5_board_internal_storage(FLASH_MOUNT) == ESP_OK ? FLASH_MOUNT
@@ -852,6 +941,7 @@ void app_main(void)
     meshcore_key_backend_t key_backend = map_keys_backend();
     meshcore_keys_init(&map_keys, &key_backend, false);
     meshcore_map_set_keys(&map_keys);
+    admin_passwords_init(); /* 1.2.0 */
     meshcore_device_set_card_secrets_hooks(card_secrets, card_recover);
     boot_step(step_keys, store_root != NULL ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
               card ? _("on the microSD") : store_internal ? _("in the Tab5 memory") : _("until the next restart"));
@@ -873,11 +963,25 @@ void app_main(void)
      * about 2 s of waiting in its own task, building the screens about 4 s;
      * the Wi-Fi manager itself starts with the first LVGL loop. */
     meshcore_model_set_wifi(&model, MESHCORE_WIFI_OFF, false, 0);
-    bool wifi = tab5_wifi_start(&model) == ESP_OK;
-    if (!wifi)
-        ESP_LOGW(TAG, "Wi-Fi: not started");
-    boot_step(step_wifi, wifi ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
-              wifi ? _("ESP32-C6 waking up, it goes on by itself") : _("not started"));
+    bool wifi;
+    if (weak.wifi == MESHCORE_WEAK_WIFI_NOW) {
+        wifi = tab5_wifi_start(&model) == ESP_OK;
+        if (!wifi)
+            ESP_LOGW(TAG, "Wi-Fi: not started");
+        boot_step(step_wifi, wifi ? MESHCORE_BOOT_DONE : MESHCORE_BOOT_WARNING,
+                  wifi ? _("ESP32-C6 waking up, it goes on by itself") : _("not started"));
+    } else if (weak.wifi == MESHCORE_WEAK_WIFI_HELD) {
+        wifi = tab5_wifi_hold(&model, _("Wi-Fi off for this session: the power supply dropped twice in a row. "
+                                        "The Wi-Fi switch starts it.")) == ESP_OK;
+        boot_step(step_wifi, MESHCORE_BOOT_WARNING, _("off: power supply too weak"));
+    } else {
+        wifi = tab5_wifi_hold(&model, _("Wi-Fi starts once the radio is ready (the power supply dropped).")) == ESP_OK;
+        wifi_model = &model;
+        wifi_wait_from = uptime_ms();
+        if (lv_timer_create(wifi_later, 500, NULL) == NULL)
+            (void)tab5_wifi_start(&model); /* no timer: now rather than never */
+        boot_step(step_wifi, MESHCORE_BOOT_DONE, _("after the radio (power supply too weak)"));
+    }
     boot_step(step_screens, MESHCORE_BOOT_RUNNING, NULL);
 
     lv_obj_t *navigation = meshcore_navigation_create(lv_screen_active());
@@ -953,7 +1057,7 @@ void app_main(void)
         guard_notify = meshcore_navigation_get_notify(navigation);
         (void)lv_timer_create(tell_restored, 2500, NULL); /* once the start-up screen is gone */
     }
-    if (esp_reset_reason() == ESP_RST_BROWNOUT) {
+    if (tab5_boot_guard_brownouts() > 0) { /* 1.1.5: a USB reset during brown-outs too */
         guard_notify = meshcore_navigation_get_notify(navigation);
         meshcore_logbook_add("power", "the last run ended on a brown-out: the supply dropped");
         /* After the safe-start note when both show (a banner at a time). */
@@ -979,6 +1083,7 @@ void app_main(void)
     for (;;) {
         uint32_t t0 = uptime_ms();
         tab5_boot_guard_beat();
+        tab5_display_watch(); /* 1.1.2: late panel frames, MIPI-DSI errors (cyan-flash diagnostic) */
         /* microSD pulled out or put back (0.9.12): checked once a second with
          * a card in, every 5 s while the slot is empty. */
         if (t0 - card_check_at >= (card_gone ? 5000U : 1000U)) {
@@ -1026,6 +1131,16 @@ void app_main(void)
                 ESP_LOGW(TAG, "display underruns: %u in 10 s (%u since start)", underruns - underruns_before,
                          underruns);
             underruns_before = underruns;
+            /* 1.1.7: is the computer still reading the USB log? The cyan
+             * flashes Pierre sees on the clock screensaver come only after
+             * SEND OVER USB; this tells, in the logbook, when the USB log
+             * stopped being read (its FIFO stays full) and when it came back. */
+            static int usb_read_before = -1;
+            int usb_read = usb_serial_jtag_ll_txfifo_writable() ? 1 : 0;
+            if (usb_read != usb_read_before && usb_read_before >= 0)
+                meshcore_logbook_add("usb", usb_read ? "USB log read again by the computer"
+                                                     : "USB log no longer read (cable to a computer, nothing reading)");
+            usb_read_before = usb_read;
             char power[96];
             tab5_power_describe(power, sizeof(power));
             static uint32_t mesh_before;

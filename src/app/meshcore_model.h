@@ -295,6 +295,41 @@ typedef enum {
     MESHCORE_ACTION_FAILED   /* the last request failed (e.g. no radio module) */
 } meshcore_action_state_t;
 
+/* 1.2.0: remote administration of a repeater (or a room server) from its
+ * node sheet: a login with its admin password (CMD_SEND_LOGIN, the answer
+ * says whether the rights are an admin's), then text commands of its
+ * console (CMD_SEND_TXT_MSG of type CLI, as the MeshCore apps send them:
+ * "ver", "neighbors", "set name …", "clock sync", "reboot"…), each answered
+ * by a text message of the same type. One node at a time; the lines of the
+ * console (command and answer) are kept for the session, the newest last. */
+#define MESHCORE_MODEL_ADMIN_COMMAND_SIZE 128U /* a console line + NUL */
+#define MESHCORE_MODEL_ADMIN_REPLY_SIZE 168U   /* an answer (a MeshCore text) + NUL */
+#define MESHCORE_MODEL_ADMIN_LINES 16U
+typedef enum {
+    MESHCORE_ADMIN_FAIL_NONE,
+    MESHCORE_ADMIN_FAIL_NO_ANSWER,   /* sent, no answer in time */
+    MESHCORE_ADMIN_FAIL_REFUSED,     /* wrong password */
+    MESHCORE_ADMIN_FAIL_NOT_ADMIN,   /* logged in, but as a guest (its guest password) */
+    MESHCORE_ADMIN_FAIL_NOT_CONTACT, /* not in the radio's contacts */
+    MESHCORE_ADMIN_FAIL_NO_RADIO
+} meshcore_admin_failure_t;
+typedef struct {
+    char command[MESHCORE_MODEL_ADMIN_COMMAND_SIZE];
+    char reply[MESHCORE_MODEL_ADMIN_REPLY_SIZE];
+    bool answered, failed; /* failed: no answer in time */
+    uint32_t sent_ms, answered_ms;
+} meshcore_admin_line_t;
+typedef struct {
+    uint8_t key[MESHCORE_MODEL_KEY_PREFIX]; /* node of the session, zeros: none */
+    bool logged_in;                         /* admin rights granted */
+    meshcore_action_state_t state;          /* the login or the command asked */
+    bool login;                             /* what is asked: a login, else a command */
+    char password[MESHCORE_MODEL_PASSWORD_SIZE]; /* until taken by the provider */
+    meshcore_admin_failure_t failure;       /* of the last login or command */
+    meshcore_admin_line_t lines[MESHCORE_MODEL_ADMIN_LINES];
+    size_t line_count;                      /* oldest first */
+} meshcore_admin_t;
+
 /* Reply to a discovery (zero-hop CONTROL request): a node in direct range. */
 typedef struct {
     uint8_t key[MESHCORE_MODEL_KEY_PREFIX];
@@ -499,6 +534,7 @@ struct meshcore_model {
     meshcore_radio_stats_t radio_stats;
     bool has_radio_stats;
     meshcore_action_state_t radio_stats_state;
+    meshcore_admin_t admin;   /* 1.2.0: remote administration of a node */
     uint32_t new_contacts;    /* nodes heard for the first time, since start */
     uint8_t new_contact_key[MESHCORE_MODEL_KEY_PREFIX];
     meshcore_node_t nodes[MESHCORE_MODEL_MAX_NODES];
@@ -789,6 +825,32 @@ bool meshcore_model_login_result(meshcore_model_t *model, bool accepted);
 /* Login state known by the provider (a session kept by the radio). */
 bool meshcore_model_set_logged_in(meshcore_model_t *model, size_t conversation, bool logged_in);
 meshcore_action_state_t meshcore_model_login_state(const meshcore_model_t *model);
+/* 1.2.0: remote administration (meshcore_admin_t). admin_login opens a
+ * session on a repeater or a room server (another node ends the one before,
+ * and its console lines); password of at most 15 bytes. admin_command sends
+ * a console line once logged in (trimmed, 1 to 127 bytes, one line). Both
+ * refused while one is queued or running. */
+bool meshcore_model_admin_login(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                const char *password);
+bool meshcore_model_admin_command(meshcore_model_t *model, const char *command);
+/* Ends the session (the radio forgets nothing: the next login is asked again). */
+void meshcore_model_admin_logout(meshcore_model_t *model);
+const meshcore_admin_t *meshcore_model_admin(const meshcore_model_t *model);
+/* Provider: what is asked (login: password filled, wiped in the model; else
+ * command filled with the last line's). */
+bool meshcore_model_take_admin(meshcore_model_t *model, uint8_t key[MESHCORE_MODEL_KEY_PREFIX], bool *login,
+                               char password[MESHCORE_MODEL_PASSWORD_SIZE],
+                               char command[MESHCORE_MODEL_ADMIN_COMMAND_SIZE]);
+/* Provider: the login answered (admin: the rights are an admin's) or failed. */
+bool meshcore_model_admin_login_result(meshcore_model_t *model, meshcore_admin_failure_t failure);
+/* Provider: a console answer from key (a CLI text message), any time; it
+ * answers the command waiting, else it is added as a line of its own. False
+ * when key is not the node of the session. */
+bool meshcore_model_admin_reply(meshcore_model_t *model, const uint8_t key[MESHCORE_MODEL_KEY_PREFIX],
+                                const char *text, uint32_t now_ms);
+/* Provider: the command got no answer in time (or could not be sent). */
+bool meshcore_model_admin_failed(meshcore_model_t *model, meshcore_admin_failure_t failure);
+
 /* Conversation of a contact (DM for a client, room for a room server),
  * added when missing; false for other types or a full list. */
 bool meshcore_model_contact_conversation(meshcore_model_t *model, const meshcore_node_t *node, size_t *conversation);

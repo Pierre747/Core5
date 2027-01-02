@@ -79,6 +79,21 @@ bool meshcore_prefs_night_hours_at(const meshcore_prefs_t *p, unsigned int minut
     return minute >= p->night_from || minute < p->night_to; /* across midnight */
 }
 
+unsigned int meshcore_prefs_backlight_step(unsigned int percent, int dir)
+{
+    if (percent < MESHCORE_PREFS_BACKLIGHT_MIN)
+        percent = MESHCORE_PREFS_BACKLIGHT_MIN;
+    if (percent > 100U)
+        percent = 100U;
+    if (dir > 0)
+        percent = percent < 10U ? percent + 1U : (percent / 5U + 1U) * 5U;
+    else if (dir < 0)
+        percent = percent <= 10U ? percent - 1U : (percent + 4U) / 5U * 5U - 5U;
+    if (percent < MESHCORE_PREFS_BACKLIGHT_MIN)
+        percent = MESHCORE_PREFS_BACKLIGHT_MIN;
+    return percent > 100U ? 100U : percent;
+}
+
 unsigned int meshcore_prefs_dnd_step(unsigned int minute, int dir)
 {
     unsigned int m = (minute % 1440U + 15U) / 30U * 30U % 1440U;
@@ -225,11 +240,13 @@ void meshcore_prefs_sanitize(meshcore_prefs_t *p)
     p->volume = (p->volume + 5) / 10 * 10;
     if (p->timezone >= sizeof(zones) / sizeof(zones[0]))
         p->timezone = 0;
-    if (p->backlight < 10)
-        p->backlight = 10;
+    /* 1.1.4 (issue #8): down to 1 %, by 1 % under 10, by 5 from 10 up. */
+    if (p->backlight < MESHCORE_PREFS_BACKLIGHT_MIN)
+        p->backlight = MESHCORE_PREFS_BACKLIGHT_MIN;
     if (p->backlight > 100)
         p->backlight = 100;
-    p->backlight = (p->backlight + 2) / 5 * 5;
+    if (p->backlight >= 10)
+        p->backlight = (p->backlight + 2) / 5 * 5;
     p->sleep_s = meshcore_prefs_sleep_step(p->sleep_s, 0);
     p->lock_s = meshcore_prefs_lock_step(p->lock_s, 0);
     p->screen_off_s = meshcore_prefs_screen_off_step(p->screen_off_s, 0);

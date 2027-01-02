@@ -72,6 +72,8 @@ int tab5_board_wifi_power_level(void);
 /* Power: enables battery charging (expander 0x44, as M5Stack's firmware)
  * and the INA226 monitor of the NP-F550 pack. */
 esp_err_t tab5_board_power_init(void);
+/* 1.1.1: quick charge allowed or not (off after tab5_board_power_init). */
+esp_err_t tab5_board_quick_charge(bool allow);
 /* Pack voltage (mV), shunt voltage (µV, 5 mΩ: 1 mA per 5 µV, positive
  * while the pack discharges) and USB-C power present. */
 esp_err_t tab5_board_power_read(uint32_t *pack_mv, int32_t *shunt_uv, bool *usb_c);

@@ -131,7 +131,7 @@ static void apply(void)
     if (dev.backlight != NULL)
         dev.backlight(level);
     if (dev.veil != NULL) {
-        /* No hardware: a black veil, 0 at 100 %, 200 at 10 %. */
+        /* No hardware: a black veil, 0 at 100 %, 200 at 10 %, 220 at 1 % (1.1.4). */
         unsigned int opa = dev.backlight != NULL ? 0U : (100U - dev.prefs.backlight) * 200U / 90U;
         lv_obj_set_style_bg_opa(dev.veil, (lv_opa_t)opa, 0);
         lv_obj_set_hidden(dev.veil, opa == 0);
@@ -831,6 +831,9 @@ static void refresh_lock_time(void)
         lv_label_set_text(dev.lock_date, date);
 }
 
+/* 1.1.2 (cyan-flash diagnostic): minutes the screensaver drew. */
+static uint32_t saver_minutes;
+
 static void refresh_saver(void)
 {
     if (dev.saver == NULL || lv_obj_is_hidden(dev.saver))
@@ -838,8 +841,11 @@ static void refresh_saver(void)
     meshcore_screensaver_info_t info;
     memset(&info, 0, sizeof(info));
     bool known = dev.saver_source != NULL && dev.saver_source(&info, dev.saver_context);
-    meshcore_screensaver_refresh(dev.saver, known ? &info : NULL, dev.prefs.clock_24h, time(NULL));
+    if (meshcore_screensaver_refresh(dev.saver, known ? &info : NULL, dev.prefs.clock_24h, time(NULL)))
+        ++saver_minutes;
 }
+
+uint32_t meshcore_device_saver_minutes(void) { return saver_minutes; }
 
 /* Asleep, the screen off: the screensaver hidden, backlight 0. */
 static void set_dark(bool dark)

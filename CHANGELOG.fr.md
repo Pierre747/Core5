@@ -11,6 +11,278 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.3.0 — 02/01/2027 (stable)
+
+La troisième version stable. Elle reprend tout ce qu'ont apporté les versions
+1.1.1 à 1.2.2 depuis la dernière stable (1.1.0), sans changement de
+fonctionnement par rapport à la 1.2.2.
+
+### Majeur
+- **Administration des répéteurs à distance** : fiche d'un répéteur ›
+  **ADMIN**. Version, voisins (nom, depuis quand, SNR), horloge et mise à
+  l'heure, annonce, nom, puissance d'émission, intervalle d'annonce,
+  redémarrage, et une **console** pour n'importe quelle commande MeshCore
+  (1.2.0).
+- **Mots de passe admin retenus par répéteur**, chiffrés pour cette Tab5
+  comme les mots de passe Wi-Fi, avec ou sans microSD (1.2.0).
+- **Pointage d'antenne** : fiche d'un répéteur › **POINTER**, le SNR dans
+  les deux sens toutes les 3 à 5 s, le meilleur, le RSSI, les 40 dernières
+  mesures et un bip plus aigu quand la liaison s'améliore (1.2.1).
+- **Partager une position** : la touche **📍** du champ de message ajoute ta
+  position (GPS, fixe ou pointée, jamais l'approximative par Internet) ;
+  **SUR LA CARTE** sous chaque message qui contient des coordonnées, avec le
+  nom de l'expéditeur et la distance (1.2.2).
+- **Alimentation faible** (issues #8 et #9) : charge rapide coupée tant
+  qu'aucune vraie batterie n'est vue, démarrage en douceur après une chute de
+  tension (écran limité, Wi-Fi retardé ou coupé), et les chutes comme les
+  redémarrages USB d'un port trop faible ne comptent plus comme des démarrages
+  ratés : plus de boucle, plus de retour forcé aux anciens réglages (1.1.1 à
+  1.1.6).
+- **Rétroéclairage réglable jusqu'à 1 %**, curseur plus grand avec **−** et
+  **+** (1.1.4, 1.1.5). Sur certains écrans (ST7121), la lumière ne baisse
+  plus sous environ 25 % : la documentation le dit (1.1.8).
+- **Page Mise à jour** : RECHERCHER et INSTALLER côte à côte, loin des
+  interrupteurs (1.1.6).
+
+### Mineur
+- Dans les VOISINS, un voisin entendu il y a plus d'un mois s'affiche « il y
+  a longtemps (ou horloge changée) » (1.2.1).
+- Journal de bord : sous-alimentations de l'écran, journal USB non lu, images
+  manquées et erreurs de liaison de l'écran, avec l'heure (1.1.2 à 1.1.8).
+- Documentation : un câble USB à LED brouille la radio, prends un câble de
+  données simple (issue #9) ; entrées de dépannage « Alimentation trop
+  faible », éclair cyan et « La radio ne reçoit presque plus rien ».
+- README : les nouvelles fonctions, l'allemand et le chinois ; remerciements à
+  ArtGateOne.
+- Packs de langue 1.3.0 (français, espagnol, allemand, chinois), complets et
+  intégrés au firmware.
+
+## 1.2.2 — 02/01/2027 (bêta)
+
+### Majeur
+- **Partager une position** : une touche **📍** à côté du champ de message
+  met ta position dans le message (`44.49850 N, 0.16600 E`) : le fix GPS, la
+  position fixe ou le point touché sur la carte, jamais la position
+  approximative par Internet. Sans microSD.
+- **SUR LA CARTE** sous chaque message qui contient des coordonnées (en degrés
+  décimaux, de CORE5 ou de n'importe quelle appli MeshCore) :
+  une touche montre le point sur la carte, avec le nom de l'expéditeur, un
+  trait depuis toi et la distance.
+
+### Mineur
+- Carte : ouvrir un chemin ou une position avec le clavier ouvert pouvait
+  tomber sur une mauvaise page ; le clavier se ferme d'abord.
+- Packs de langue 1.2.2, images de la documentation : partage de position.
+
+## 1.2.1 — 02/01/2027 (bêta)
+
+### Majeur
+- **Pointage d'antenne** : fiche d'un répéteur › **POINTER**. Une mesure
+  toutes les 3 à 5 s (trace-route) : le SNR avec lequel il t'entend et celui
+  avec lequel tu l'entends, en gros et en couleur, le meilleur de chaque
+  sens, le RSSI de la réponse, les 40 dernières mesures en barres, et un bip
+  par mesure, plus aigu quand la liaison s'améliore (BIP le coupe). Sans
+  microSD.
+
+### Mineur
+- Administration : dans les VOISINS, un voisin « entendu » il y a plus d'un
+  mois s'affiche « il y a longtemps (ou horloge changée) » au lieu d'un faux
+  « il y a 46 jours » (l'horloge du répéteur réglée après coup fausse son
+  âge).
+- Fiche d'un répéteur : boutons courts **ADMIN** et **POINTER**, pour tenir
+  sur deux lignes même en 1024 px de large.
+- Packs de langue 1.2.1, image de la documentation : pointage d'antenne.
+
+## 1.2.0 — 01/01/2027 (bêta)
+
+### Majeur
+- **Administration des répéteurs à distance** : fiche d'un répéteur ›
+  **ADMINISTRATION**. Connexion avec son mot de passe admin, puis en un
+  appui : version, voisins (avec leur nom, depuis quand et leur SNR),
+  horloge et mise à l'heure, annonce, nom, puissance d'émission, intervalle
+  d'annonce, redémarrage (deux appuis) et déconnexion. Sans microSD.
+- **Console** : n'importe quelle commande du répéteur MeshCore, les 16
+  dernières avec leurs réponses, et ↑ pour rappeler les précédentes.
+- **Mots de passe admin retenus par répéteur**, chiffrés pour cette Tab5
+  comme les mots de passe Wi-Fi (`core5/admin.bin`, microSD ou mémoire de la
+  Tab5), 16 répéteurs au plus ; **OUBLIER** l'efface, un mot de passe refusé
+  est oublié tout seul.
+
+### Mineur
+- Un mot de passe qui ne donne que les droits invité est signalé comme tel
+  (la radio dit si la connexion est admin).
+- Les réponses de la console ne vont jamais dans les conversations.
+- L'effacement d'urgence supprime aussi `core5/admin.bin`.
+- Documentation : un câble à LED entre la Tab5 et un compagnon USB brouille
+  la radio (issue #9, merci ArtGateOne) ; prends un câble de données simple.
+  Nouvelle entrée du dépannage : « La radio ne reçoit presque plus rien ».
+- La fenêtre d'administration n'est construite qu'à sa première ouverture
+  (mémoire).
+- Packs de langue 1.2.0 ; le simulateur a une console de répéteur pour les
+  essais.
+- Images de la documentation : connexion et console d'administration.
+
+## 1.1.8 — 01/01/2027 (bêta)
+
+### Majeur
+- **Test du rétroéclairage retiré** d'Options › Diagnostic : il a donné sa
+  réponse. Sur le ST7121 de Pierre, la lumière ne baisse plus sous environ
+  25 %, à 200 Hz, 1 kHz, 5 kHz comme à 20 kHz : le circuit des LED de l'écran
+  garde un courant minimal. La PWM reste à 5 kHz (comme le BSP de M5Stack)
+  et le curseur de 1 à 100 % pour les écrans qui le suivent ; la
+  documentation le dit, et renvoie à la vision nocturne pour la nuit.
+
+### Mineur
+- Gardé de la 1.1.7 : les sous-alimentations de l'écran (le flash bleu-cyan)
+  et le journal USB non lu, dans le journal de bord avec l'heure, jusqu'à ce
+  qu'on comprenne le flash cyan après ENVOYER PAR USB.
+- Packs de langue revenus aux textes de la 1.1.3 (ceux du test retirés).
+
+## 1.1.7 — 01/01/2027 (bêta, diagnostic)
+
+### Majeur
+- **Test du rétroéclairage** dans Options › Diagnostic : un écran clair à
+  pleine luminosité, puis 1 % avec la PWM du rétroéclairage à 200 Hz, 1 kHz,
+  5 kHz (l'habituelle) et 20 kHz, 6 s chacune, pour trouver la fréquence que
+  l'écran suit vraiment (ST7121 de Pierre : 1 % à peine plus sombre que
+  100 %). Un appui l'arrête. Sans microSD.
+
+### Mineur
+- Les sous-alimentations de l'écran (le flash bleu-cyan) vont dans le journal
+  de bord avec l'heure, plus seulement dans le journal USB : Pierre ne voit le
+  flash sur l'écran de veille horloge qu'après ENVOYER PAR USB, quand plus
+  rien ne lit le journal USB.
+- Le journal de bord note quand l'ordinateur arrête de lire le journal USB,
+  et quand il le relit.
+- Packs de langue 1.1.7 (le test du rétroéclairage).
+- Images de la documentation mises à jour.
+
+## 1.1.6 — 01/01/2027 (bêta)
+
+### Majeur
+- **Un port d'ordinateur qui lâche la liaison USB à chaque démarrage ne fait
+  plus tourner la Tab5 en rond** (issue #9) : dans le journal 1.1.5
+  d'ArtGateOne, avec un compagnon sur le port USB-A, la Tab5 redémarrait par
+  l'USB environ 9 s après chaque démarrage, sans une seule chute de tension,
+  donc la 1.1.5 ne comptait aucune coupure : quatre démarrages « ratés »,
+  retour à la 1.1.3, et ainsi de suite. Un redémarrage USB qui interrompt un
+  démarrage avant qu'il soit bon (ses 30 premières secondes) compte
+  maintenant comme une coupure d'alimentation : le démarrage suivant attend
+  la radio avant le Wi-Fi, celui d'après garde le Wi-Fi coupé, et les
+  réglages comme le programme restent. Un redémarrage USB quand la Tab5
+  tourne bien (l'outil de journal) ne change rien.
+- **Page Mise à jour plus pratique** : Options › Mise à jour et à propos
+  affiche la version à gauche et **RECHERCHER** et **INSTALLER** côte à côte à
+  droite, hauts de 56 px (ils étaient l'un sous l'autre sous le texte, juste
+  au-dessus des interrupteurs). **Rechercher les mises à jour
+  automatiquement** et **Proposer aussi les versions bêta** sont plus bas,
+  après un trait, et plus espacés : le doigt qui vise INSTALLER ne tombe plus
+  sur un interrupteur. Sur un écran 320×480, les boutons passent sous le
+  texte.
+
+### Mineur
+- Images de la documentation mises à jour.
+
+## 1.1.5 — 01/01/2027 (bêta)
+
+### Majeur
+- **Un port d'ordinateur trop faible ne fait plus boucler la Tab5**
+  (issue #9) : quand le port lâche la liaison USB avant que le détecteur de
+  chute de tension ne réagisse, la puce redémarre par l'USB. Un tel
+  redémarrage pendant une série de chutes compte maintenant comme une chute de
+  plus : le démarrage suivant garde le Wi-Fi coupé, le bandeau le dit, et ces
+  redémarrages ne remettent plus les derniers bons réglages ni le programme
+  précédent (journal 1.1.3 d'ArtGateOne : retour à la 1.1.2 au bout de
+  quatre). Un redémarrage USB après un bon démarrage (l'outil de journal) ne
+  change rien.
+- **Rétroéclairage plus facile à régler** : un curseur plus long avec un
+  bouton de 44 px et une large marge tactile, des boutons **−** et **+** pour
+  des pas exacts (1 % sous 10 %, 5 % au-dessus), et plus d'espace autour de
+  la ligne. Le curseur du volume a le même bouton.
+
+### Mineur
+- L'ESP32-C6 (Wi-Fi) n'est alimenté tôt que si aucune chute de tension n'est
+  en cours de comptage (après le garde-fou de démarrage, plus avant).
+- Images de la documentation mises à jour.
+
+## 1.1.4 — 01/01/2027 (bêta)
+
+### Majeur
+- **Rétroéclairage jusqu'à 1 %** (issue #8) : Options › Écran et
+  verrouillage, par pas de 1 % sous 10 % et de 5 % au-dessus (10 % était le
+  minimum avant). Les valeurs les plus basses économisent le plus, utile sans
+  la batterie ; l'écran de veille reste à 10 %, ou moins si le réglage est
+  plus bas.
+
+### Mineur
+- README : remerciements à ArtGateOne, le premier testeur de CORE5.
+
+## 1.1.3 — 01/01/2027 (bêta)
+
+Un démarrage économe après une chute de tension (issues #8 et #9).
+
+### Majeur
+- **Après une chute de tension, CORE5 démarre en douceur** : pour cette
+  session, l'écran est au plus à 30 % (bouger la luminosité lève la limite)
+  et le Wi-Fi démarre une fois la radio prête, pas en même temps. Après deux
+  chutes de suite, le Wi-Fi reste coupé pour la session : l'interrupteur Wi-Fi
+  des Options le démarre. Le bandeau « Alimentation trop faible » dit lequel.
+  Un démarrage normal ne change rien.
+- **Les chutes de tension ne comptent plus comme des démarrages ratés** :
+  avant, deux chutes de suite remettaient les réglages du dernier bon
+  démarrage (le thème qu'on venait de choisir était perdu) et quatre
+  revenaient au programme précédent.
+
+### Mineur
+- Après une chute de tension, l'ESP32-C6 (Wi-Fi) n'est plus alimenté dès le
+  tout début.
+- Le journal de bord (ÉCRIRE LES JOURNAUX) garde aussi les images manquées de
+  l'écran et les erreurs de liaison, avec l'heure : l'éclair cyan ne vient
+  peut-être que quand aucun ordinateur ne lit le journal série.
+- Packs de langue 1.1.3 (français, espagnol, allemand, chinois) : les
+  nouveaux bandeaux.
+
+## 1.1.2 — 01/01/2027 (bêta)
+
+Une version de diagnostic : rien ne change à l'usage.
+
+### Mineur
+- Journal série, pour attraper un rare éclair cyan d'une demi-seconde sur
+  tout l'écran (Tab5 de Pierre, ST7121, au changement de minute de l'écran de
+  veille HORLOGE), qui ne laissait jusqu'ici aucune trace dans le journal :
+  - `panel: no frame for N ms (about HH:MM:SS…)` quand l'écran reste plus de
+    50 ms sans image (environ 17 ms d'habitude) ;
+  - `panel link (MIPI-DSI) errors …` quand la liaison vers l'écran signale
+    une erreur (vérifiée chaque seconde) ;
+  - `screensaver minute (about HH:MM:SS): drawn in N ms…` à chaque nouvelle
+    minute de l'écran de veille ;
+  - `panel: N frames/s sent, longest interval N ms, link errors N` une fois
+    par minute.
+- Documentation : une entrée de dépannage pour un éclair cyan.
+
+## 1.1.1 — 01/01/2027 (bêta)
+
+Correctifs d'alimentation pour une Tab5 sans sa batterie (issue #9).
+
+### Majeur
+- **La charge rapide reste coupée tant qu'aucune vraie batterie n'est vue.**
+  Sans batterie, le chargeur de la Tab5 en cherche une sans arrêt, et la
+  négociation de charge rapide avec un adaptateur USB-A pouvait faire chuter
+  l'alimentation : la Tab5 redémarrait sur des chutes de tension, après un
+  changement de thème ou une mise à jour. La charge rapide n'est maintenant
+  permise qu'après une minute de batterie présente sans interruption, coupée
+  dès qu'elle disparaît, et coupée pour toute la session après une chute de
+  tension. La batterie se charge quand même, au régime 5 V simple en attendant.
+
+### Mineur
+- Le bandeau « Alimentation trop faible » après une chute de tension ne sonne
+  plus (le pic de courant du haut-parleur refaisait chuter une alimentation
+  faible) ; la note « Démarrage sécurisé » est muette aussi quand les
+  démarrages ratés étaient des chutes de tension.
+- Journal série : `quick charge allowed (a pack for a minute)`, `quick charge
+  off (no pack)`, `quick charge off for this run: it began after a brown-out`.
+- Documentation : une entrée de dépannage pour « Alimentation trop faible ».
+
 ## 1.1.0 — 01/01/2027 (stable)
 
 La deuxième version stable. Elle reprend tout ce qu'ont apporté les versions

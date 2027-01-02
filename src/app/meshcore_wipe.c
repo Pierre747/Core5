@@ -6,7 +6,7 @@
 /* Relative to <root>/core5; folders go with everything inside. */
 static const char *const targets[] = {"history", "cache", "logs", "backup", "keys.bin", "wifi.bin", "config/seen_nodes.txt",
                                       "config/names.txt", "config/quick_replies.txt" /* 0.9.44 */,
-                                      "config/nodes.txt" /* 0.9.49 */};
+                                      "config/nodes.txt" /* 0.9.49 */, "admin.bin" /* 1.2.0 */};
 
 bool meshcore_wipe_root(const char *root)
 {

@@ -28,6 +28,10 @@ typedef struct {
     bool pressed;
 } tab5_display_stats_t;
 void tab5_display_stats(tab5_display_stats_t *out);
+/* 1.1.2 (diagnostic): from the main loop, each pass; logs the panel's late
+ * frames and MIPI-DSI link errors as they come, and a frame-rate line once
+ * a minute. */
+void tab5_display_watch(void);
 /* While the camera streams (0.9.12): no PPA, the CPU turns the areas. */
 void tab5_display_pause_ppa(bool pause);
 

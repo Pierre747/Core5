@@ -59,6 +59,13 @@ typedef struct {
     size_t transient_count;
     uint32_t next_tag;
     bool anon_silent;           /* nodes do not answer anonymous requests */
+    /* 1.2.0: a repeater's console. */
+    const char *admin_password; /* this password gives admin rights */
+    bool cli_silent;            /* console commands get no answer */
+    bool cli_waiting;           /* an answer waits for SYNC_NEXT_MESSAGE */
+    uint8_t cli_key[6];
+    char cli_answer[160];
+    char cli_last[130];         /* last console command received */
 } radio_t;
 
 static radio_t radio;
@@ -174,6 +181,26 @@ static void direct_message(const uint8_t *key, const char *text)
     i += 6;
     f[i++] = 0xFF; /* direct route */
     f[i++] = 0;
+    put32(f + i, radio.time);
+    i += 4;
+    memcpy(f + i, text, strlen(text));
+    i += strlen(text);
+    reply(f, i);
+}
+
+/* 1.2.0: a console answer, a V3 DM of type CLI (1). */
+static void cli_message(const uint8_t *key, const char *text)
+{
+    uint8_t f[200];
+    size_t i = 0;
+    f[i++] = 16;
+    f[i++] = 20;
+    f[i++] = 0;
+    f[i++] = 0;
+    memcpy(f + i, key, 6);
+    i += 6;
+    f[i++] = 0xFF;
+    f[i++] = 1; /* TXT_TYPE_CLI_DATA */
     put32(f + i, radio.time);
     i += 4;
     memcpy(f + i, text, strlen(text));
@@ -319,6 +346,11 @@ static void handle(const uint8_t *f, size_t n)
         reply(o, 50);
         return;
     case 10: /* SYNC_NEXT_MESSAGE */
+        if (radio.cli_waiting) {
+            radio.cli_waiting = false;
+            cli_message(radio.cli_key, radio.cli_answer);
+            return;
+        }
         if (radio.offline == 3) {
             channel_message(7, "X: nobody listens");
         } else if (radio.offline == 2) {
@@ -495,7 +527,8 @@ static void handle(const uint8_t *f, size_t n)
         size_t m = 0;
         if (f[0] == 26) {
             push[m++] = radio.login_refused ? 0x86 : 0x85;
-            push[m++] = 0;
+            push[m++] = radio.admin_password != NULL && n == 33U + strlen(radio.admin_password) &&
+                        memcmp(f + 33, radio.admin_password, n - 33U) == 0; /* is_admin */
             memcpy(push + m, key, 6);
             m += 6;
             if (!radio.login_refused) {
@@ -562,6 +595,21 @@ static void handle(const uint8_t *f, size_t n)
         put32(o + 2, radio.next_ack);
         put32(o + 6, 4000);
         reply(o, 10);
+        if (n > 13 && f[1] == 1) { /* console command: its answer comes as a waiting message */
+            size_t len = n - 13 < sizeof(radio.cli_last) - 1 ? n - 13 : sizeof(radio.cli_last) - 1;
+            memcpy(radio.cli_last, f + 13, len);
+            radio.cli_last[len] = '\0';
+            if (radio.cli_silent)
+                return;
+            memcpy(radio.cli_key, f + 7, 6);
+            snprintf(radio.cli_answer, sizeof(radio.cli_answer), "%s",
+                     strcmp(radio.cli_last, "ver") == 0         ? "v1.11.0-test (Build: 1-Jan-2027)"
+                     : strcmp(radio.cli_last, "neighbors") == 0 ? "A0A1A2A3:120:28\r\nB0B1B2B3:3600:-14"
+                                                                : "OK");
+            radio.cli_waiting = true;
+            uint8_t w = 0x83; /* PUSH_MSG_WAITING */
+            reply(&w, 1);
+        }
         return;
     default:
         err(1);
@@ -1170,6 +1218,93 @@ static void test_node_requests(void)
     CHECK(logged("request to 101112: answer received"));
 }
 
+/* 1.2.0: remote administration of a repeater: admin login (rights read
+ * from the login answer), console commands and their answers, silence,
+ * a reboot that never answers, refusals and the radio's loss. */
+static void test_admin(void)
+{
+    setup_radio();
+    radio.admin_password = "root42";
+    start(0);
+    const uint8_t *relay = radio.contacts[0].key;
+    meshcore_admin_t const *a = meshcore_model_admin(&model);
+    CHECK(!meshcore_model_admin_command(&model, "ver")); /* not logged in */
+    /* The guest password: logged in, but no admin rights. */
+    CHECK(meshcore_model_admin_login(&model, relay, "hello"));
+    run(200, 0);
+    CHECK(radio.commands[26] == 1 && a->state == MESHCORE_ACTION_FAILED && !a->logged_in &&
+          a->failure == MESHCORE_ADMIN_FAIL_NOT_ADMIN);
+    /* Refused. */
+    radio.login_refused = true;
+    CHECK(meshcore_model_admin_login(&model, relay, "nope"));
+    run(200, 0);
+    CHECK(a->state == MESHCORE_ACTION_FAILED && a->failure == MESHCORE_ADMIN_FAIL_REFUSED);
+    radio.login_refused = false;
+    /* The admin password: the password never stays in the model. */
+    CHECK(meshcore_model_admin_login(&model, relay, "root42"));
+    run(200, 0);
+    CHECK(radio.commands[26] == 3 && memcmp(radio.last_cmd + 33, "root42", 6) == 0);
+    CHECK(a->state == MESHCORE_ACTION_IDLE && a->logged_in && a->failure == MESHCORE_ADMIN_FAIL_NONE);
+    CHECK(a->password[0] == '\0');
+    /* A command, blanks trimmed: sent as a CLI text to the node, its answer shown. */
+    unsigned int sends = radio.commands[2];
+    CHECK(meshcore_model_admin_command(&model, "  ver "));
+    run(300, 0);
+    CHECK(radio.commands[2] == sends + 1 && radio.last_cmd[1] == 1 && memcmp(radio.last_cmd + 7, relay, 6) == 0 &&
+          strcmp(radio.cli_last, "ver") == 0);
+    CHECK(a->state == MESHCORE_ACTION_IDLE && a->line_count == 1 && a->lines[0].answered &&
+          strcmp(a->lines[0].command, "ver") == 0 && strcmp(a->lines[0].reply, "v1.11.0-test (Build: 1-Jan-2027)") == 0);
+    /* Several lines: line breaks kept, CR dropped. Nothing lands in the conversations. */
+    size_t convs = meshcore_model_conversation_count(&model);
+    CHECK(meshcore_model_admin_command(&model, "neighbors"));
+    run(300, 0);
+    CHECK(a->line_count == 2 && strcmp(a->lines[1].reply, "A0A1A2A3:120:28\nB0B1B2B3:3600:-14") == 0);
+    CHECK(meshcore_model_conversation_count(&model) == convs);
+    /* Empty, too long or multi-line commands are refused. */
+    char big[200];
+    memset(big, 'x', sizeof(big) - 1);
+    big[sizeof(big) - 1] = '\0';
+    CHECK(!meshcore_model_admin_command(&model, "   ") && !meshcore_model_admin_command(&model, big) &&
+          !meshcore_model_admin_command(&model, "a\nb"));
+    /* No answer: failed after the wait, the session kept. */
+    radio.cli_silent = true;
+    CHECK(meshcore_model_admin_command(&model, "get tx"));
+    run(1000, 0);
+    CHECK(a->state == MESHCORE_ACTION_RUNNING);
+    run(MESHCORE_COMPANION_REQ_MIN_MS + MESHCORE_COMPANION_ACK_MARGIN_MS, 0);
+    CHECK(a->state == MESHCORE_ACTION_FAILED && a->failure == MESHCORE_ADMIN_FAIL_NO_ANSWER && a->logged_in &&
+          a->lines[2].failed);
+    /* Reboot never answers: done, the session gone. */
+    CHECK(meshcore_model_admin_command(&model, "reboot"));
+    run(MESHCORE_COMPANION_REQ_MAX_MS + MESHCORE_COMPANION_ACK_MARGIN_MS + 1000U, 0);
+    CHECK(a->state == MESHCORE_ACTION_IDLE && !a->logged_in && a->lines[3].answered && !a->lines[3].failed);
+    radio.cli_silent = false;
+    /* The ring keeps the last 16 lines. */
+    CHECK(meshcore_model_admin_login(&model, relay, "root42"));
+    run(200, 0);
+    for (int k = 0; k < 20; ++k) {
+        char cmd[16];
+        snprintf(cmd, sizeof(cmd), "set x %d", k);
+        CHECK(meshcore_model_admin_command(&model, cmd));
+        run(300, 0);
+    }
+    CHECK(a->line_count == MESHCORE_MODEL_ADMIN_LINES && strcmp(a->lines[15].command, "set x 19") == 0 &&
+          strcmp(a->lines[15].reply, "OK") == 0);
+    /* Another node: a new console. */
+    CHECK(!meshcore_model_admin_login(&model, radio.contacts[1].key, "root42")); /* a companion: no console */
+    CHECK(meshcore_model_admin_login(&model, radio.contacts[2].key, "root42")); /* a room server has one */
+    CHECK(a->line_count == 0 && !a->logged_in);
+    run(200, 0);
+    /* The radio lost while a command waits: failed, logged out. */
+    CHECK(meshcore_model_admin_login(&model, relay, "root42"));
+    run(200, 0);
+    radio.silent = true;
+    CHECK(meshcore_model_admin_command(&model, "clock"));
+    run(MESHCORE_COMPANION_REPLY_MS + 500U, 0);
+    CHECK(a->state == MESHCORE_ACTION_FAILED && a->failure == MESHCORE_ADMIN_FAIL_NO_RADIO && !a->logged_in);
+    CHECK(logged("admin login to 101112: done"));
+}
+
 /* Stage 2 options (0.8.0): path identifiers, advert position, favourites,
  * radio survey, first-heard nodes. */
 static void test_stage2(void)
@@ -1609,6 +1744,7 @@ int main(void)
     test_actions();
     test_message_paths();
     test_node_requests();
+    test_admin();
     test_trace();
     test_names();
     test_inquiry(); /* 0.9.49 */

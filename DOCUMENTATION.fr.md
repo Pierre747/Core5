@@ -4,7 +4,7 @@
 
 Tout sur CORE5, le terminal MeshCore autonome pour la M5Stack Tab5 : ce qu'il
 te faut, ta radio, l'installation, chaque écran, tes données, le dépannage et
-la compilation depuis les sources. Cette page décrit **CORE5 1.1.0**, la
+la compilation depuis les sources. Cette page décrit **CORE5 1.3.0**, la
 version stable ; ce qui a changé à chaque version est dans le
 [journal des versions](CHANGELOG.fr.md). Les noms des boutons sont ceux de
 l'interface en français.
@@ -199,6 +199,13 @@ radio**.
 > far`, et la radio reste sur « connexion… »). Un câble de charge seule n'a
 > pas de fils de données : rien n'est vu. Le câble livré avec la carte, ou
 > n'importe quel câble de données ordinaire, court ou long, fait l'affaire.
+>
+> **Le câble à LED brouille aussi la radio** (retour d'expérience, issue #9).
+> Sur le port USB-A de la Tab5, le petit circuit d'un câble à LED (témoin de
+> charge, afficheur de puissance) peut rayonner un peigne de raies jusqu'à
+> 868 MHz, juste à côté de l'antenne du compagnon : la radio n'entend presque
+> plus le réseau (un seul message reçu en deux jours). Le même câble sur un
+> ordinateur ne gênait pas ; remplacé par un câble simple, tout était calme.
 
 **Quelles cartes ?**
 - **USB natif** : nRF52840 (Heltec Mesh Node T096 vérifiée, RAK4631, T-Echo,
@@ -389,7 +396,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-1.1.0   # le dossier décompressé
+   cd $HOME\Downloads\core5-tab5-1.3.0   # le dossier décompressé
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -404,7 +411,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-1.1.0        # le dossier décompressé
+   cd ~/Downloads/core5-tab5-1.3.0        # le dossier décompressé
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -413,7 +420,7 @@ Ces commandes écrivent CORE5 sans effacer le reste de la mémoire.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Téléchargements/core5-tab5-1.1.0  # le dossier décompressé
+   cd ~/Téléchargements/core5-tab5-1.3.0  # le dossier décompressé
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -438,6 +445,11 @@ versions bêta** (coupé : seules les versions stables sont proposées). Quand u
 nouvelle version sort : un bandeau, et jusqu'à son installation, une **icône de
 mise à jour avec une pastille rose** à côté de l'heure et une **pastille rose
 sur Options**. Un appui ouvre la page.
+
+Depuis la 1.1.6, **RECHERCHER** et **INSTALLER** sont côte à côte à droite de
+la version, assez grands pour le doigt ; les deux interrupteurs sont plus bas,
+après un trait, pour ne pas les toucher par erreur. Ça marche sans carte
+microSD.
 
 Touche **INSTALLER**, puis **CONFIRMER** :
 
@@ -665,6 +677,32 @@ avec ou sans microSD, et comprises dans les sauvegardes.
 
 ![Options › Clavier et langue › Réponses rapides](docs/images/fr/options-quick-replies.webp)
 
+### Partager une position (à partir de la 1.2.2)
+
+Le bouton **📍** à côté du champ met **ta position** dans le message, écrite
+`44.49850 N, 0.16600 E` (comme **COPIER** l'écrit sur la carte), après ce qui
+est déjà tapé. Il prend, dans l'ordre : le **fix GPS**, la **position fixe**
+(Options › Position et carte) ou le **point que tu as touché sur la carte**.
+Jamais la position approximative (adresse Internet), qui n'est pas là où tu
+es : le bouton le dit alors et n'ajoute rien. Une ligne au-dessus du champ
+dit quelle position a été mise. Tu peux encore la changer ou l'effacer avant
+**ENVOYER**.
+
+![La touche 📍 et une position reçue](docs/images/fr/position-share.webp)
+
+Chaque message qui contient des coordonnées en degrés décimaux (les tiens,
+ou venus de n'importe quelle appli MeshCore : `44.4985, 0.166`,
+`44.49850 N, 0.16600 E`) affiche **📍 SUR LA CARTE** sous son texte. Les
+degrés-minutes (`44° 29.910'`) ne sont pas reconnus ; des nombres avec trop
+peu de décimales ne sont pas pris pour une position non plus. Une
+touche ouvre la carte sur ce point, avec le nom de l'expéditeur, un trait
+depuis ta position et la distance.
+
+![Une position reçue sur la carte](docs/images/fr/position-map.webp)
+
+Sans microSD (les tuiles de carte, si tu veux un fond, sont sur la microSD
+ou téléchargées : voir Carte).
+
 ### Canaux
 
 Des diffusions, sans accusé de réception. **+ CANAL** propose le canal
@@ -736,10 +774,84 @@ Touche un répéteur, ou fais un appui long sur un contact, pour ouvrir sa fiche
   carte, jusqu'au nœud lui-même s'il annonce sa position.
 - **DEMANDER LE STATUT** (répéteur : batterie, bruit, paquets, temps
   d'antenne) ou **DEMANDER LES MESURES** (capteur).
+- **ADMIN** (répéteur, à partir de la 1.2.0) : le gérer à distance avec son
+  mot de passe admin (voir ci-dessous).
+- **POINTER** (répéteur, à partir de la 1.2.1) : orienter ton antenne vers
+  lui, mesure après mesure (voir ci-dessous).
 
 <p align="center"><img src="docs/images/fr/trace.webp" alt="Un trace-route : envoyé, puis la réponse saut par saut" width="760"></p>
 
 <p align="center"><img src="docs/images/fr/route.webp" alt="SUR LA CARTE : la route d'un contact dessinée sur la carte" width="760"></p>
+
+### Administrer un répéteur à distance (à partir de la 1.2.0)
+
+Si tu as le **mot de passe admin** d'un répéteur, tu le gères depuis la Tab5,
+par la radio, sans t'en approcher : fiche du répéteur › **ADMIN**.
+
+![Se connecter en administrateur](docs/images/fr/admin-login.webp)
+
+1. Tape le mot de passe admin, laisse **RETENIR** coché, puis **CONNECTER**.
+   Le répéteur répond en quelques secondes (jusqu'à 30 s loin dans le
+   réseau).
+2. Une fois connecté, un appui suffit pour :
+   - **VERSION** : son firmware (`ver`) ;
+   - **VOISINS** : les nœuds qu'il entend, avec leur nom quand la Tab5 les
+     connaît, depuis quand et leur SNR (`neighbors`) ;
+   - **HORLOGE** : son heure (`clock`) ; **METTRE À L'HEURE** la règle sur
+     celle de ta radio (`clock sync`) ;
+   - **ANNONCE** : il s'annonce tout de suite (`advert`) ;
+   - **RENOMMER** : son nom, pour tout le monde cette fois (`set name`) ;
+   - **PUISSANCE TX** : sa puissance d'émission en dBm (`set tx`) ;
+   - **INTERVALLE D'ANNONCE** : les heures entre deux annonces sur tout le
+     réseau, de 3 à 48 (`set flood.advert.interval`) ;
+   - **REDÉMARRER** : deux appuis, pour ne pas le faire par erreur. Il ne
+     répond pas (il redémarre) : reconnecte-toi un peu plus tard ;
+   - **SE DÉCONNECTER**.
+3. La **CONSOLE** accepte toutes les commandes du répéteur MeshCore
+   (`get radio`, `set advert.interval 240`, `help`…). Elle garde les 16
+   dernières commandes avec leurs réponses ; **↑** rappelle les précédentes.
+
+![La console d'administration](docs/images/fr/admin-console.webp)
+
+> [!NOTE]
+> Le mot de passe retenu l'est **pour ce répéteur seulement**, chiffré
+> (AES-256-GCM) avec la clé de cette Tab5 dans `core5/admin.bin`, comme les
+> mots de passe Wi-Fi : sur la microSD, ou dans la **mémoire de la Tab5**
+> sans carte. **Pas besoin de microSD.** 16 répéteurs au plus (celui utilisé
+> il y a le plus longtemps sort d'abord). **OUBLIER** l'efface ; un mot de
+> passe que le répéteur refuse est oublié tout seul. Il n'apparaît jamais
+> dans les journaux, et l'effacement d'urgence le supprime.
+
+> [!TIP]
+> Un mot de passe qui ne donne que les droits **invité** ne suffit pas : la
+> fiche le dit. Une commande à la fois ; sans réponse à temps (répéteur hors
+> de portée, message perdu), la ligne le dit et tu peux la renvoyer.
+
+### Pointer ton antenne vers un répéteur (à partir de la 1.2.1)
+
+Pour une antenne directive (Yagi, patch) ou simplement pour trouver le
+meilleur endroit : fiche du répéteur › **POINTER**. La Tab5 mesure la liaison
+encore et encore, une mesure toutes les 3 à 5 s (un trace-route à chaque
+fois).
+
+![Pointage d'antenne](docs/images/fr/pointing.webp)
+
+- **IL T'ENTEND** : le SNR avec lequel le répéteur a reçu ta radio (le sens
+  montant) ; **TU L'ENTENDS** : celui avec lequel ta radio a reçu sa réponse.
+  En couleur, du rose (faible) au vert (fort), avec le **meilleur** de chaque
+  sens depuis l'ouverture.
+- **Signal de la réponse** : son RSSI en dBm, et le nombre de mesures
+  envoyées et répondues.
+- Les **barres** : les 40 dernières mesures, le sens le plus faible de
+  chacune ; une barre grise basse, une mesure sans réponse.
+- **BIP** : un bip par mesure, plus aigu quand la liaison s'améliore (le sens
+  le plus faible compte). Il sonne même en Ne pas déranger, tant que le volume
+  n'est pas à 0. **RECOMMENCER** efface l'historique et les meilleurs.
+- Tourne l'antenne doucement, un peu à la fois, et attends une mesure avant
+  de tourner encore. Les mesures s'arrêtent dès que tu fermes la fenêtre.
+
+Sans microSD. Un SNR au-dessus de 0 dB est confortable ; en dessous de
+−7 dB environ (SF8), les messages passent mal.
 
 ### Renommer un contact ou un répéteur
 
@@ -890,6 +1002,14 @@ de codage.
   sombre, pour lire en plein soleil). Les écrans prennent leurs couleurs en
   se construisant : un nouveau thème s'applique après **REDÉMARRER**. Sans
   microSD.
+- **Rétroéclairage** : de **1 %** à 100 % (depuis la 1.1.4 ; 10 % avant), par
+  pas de 1 % sous 10 % et de 5 % au-dessus : les valeurs les plus basses
+  économisent le plus, utile sans la batterie. Glisse le bouton, ou utilise
+  **−** et **+** pour des pas exacts (1.1.5). Sur certains écrans (ST7121),
+  la lumière ne baisse plus sous environ 25 % : c'est le circuit de l'écran,
+  qui garde un courant minimal, quelle que soit la fréquence (vérifié à
+  200 Hz, 1 kHz, 5 kHz et 20 kHz). Pour la nuit, utilise plutôt la **vision
+  nocturne**. Sans microSD.
 - **Vision nocturne** : NORMAL ou VISION NOCTURNE, un filtre rouge sur tout
   l'écran pour garder ta vision de nuit, par-dessus n'importe quel thème ; il
   s'applique tout de suite. Avec le thème **JOUR** (1.0.9), le filtre inverse
@@ -946,6 +1066,10 @@ La courbe de batterie, la mémoire de la Tab5 et de la microSD, l'appareil, les
 journaux, et **Signaler un problème** avec le QR code de la page de
 signalement.
 
+Depuis la 1.1.7, les journaux gardent aussi les **sous-alimentations de
+l'écran** (le flash bleu-cyan, avec l'heure) et le moment où le journal USB
+n'est plus lu par l'ordinateur.
+
 ## Tes données et ta vie privée
 
 Tout ce que garde CORE5 est dans le dossier `core5/` de la microSD, ou dans
@@ -955,7 +1079,7 @@ la mémoire de la Tab5 quand elle a démarré sans carte :
 | --- | --- |
 | `core5/config/` | réglages (`prefs.txt`, `map.txt`), empreinte du code PIN, nœuds déjà annoncés, noms donnés aux nœuds (`names.txt`), réponses rapides (`quick_replies.txt`) |
 | `core5/history/` | historique des messages, un fichier chiffré par conversation |
-| `core5/keys.bin`, `core5/wifi.bin` | clés API et mots de passe Wi-Fi, chiffrés |
+| `core5/keys.bin`, `core5/wifi.bin`, `core5/admin.bin` | clés API, mots de passe Wi-Fi et mots de passe admin des répéteurs (1.2.0), chiffrés |
 | `core5/lang/` | packs de langue |
 | `core5/backup/` | réglages exportés (jamais une clé, un mot de passe ou une clé de canal) |
 | `core5/logs/` | journaux écrits à la demande pour un signalement |
@@ -983,7 +1107,7 @@ le Wi-Fi ne l'effacent jamais.
 | --- | --- | --- |
 | Réglages, code PIN, langue, packs de langue | ✅ mémoire de la Tab5 | ✅ |
 | Historique des messages (chiffré), nœuds déjà vus | ✅ mémoire de la Tab5 (3,9 Mo partagés) | ✅ |
-| Mots de passe Wi-Fi, clés API des cartes | ✅ mémoire de la Tab5 | ✅ |
+| Mots de passe Wi-Fi, clés API des cartes, mots de passe admin des répéteurs | ✅ mémoire de la Tab5 | ✅ |
 | Noms donnés aux nœuds, réponses rapides | ✅ mémoire de la Tab5 | ✅ |
 | Ce que DISCOVER apprend des répéteurs (positions, propriétaires…) | ✅ mémoire de la Tab5 | ✅ mémoire de la Tab5 aussi |
 | Courbe de batterie | ✅ mémoire de la Tab5 | ✅ |
@@ -1063,7 +1187,7 @@ long), puis **EFFACER**. D'un coup, CORE5 :
 
 1. retire tous les contacts et répéteurs gardés par **ta radio** ;
 2. efface l'historique des messages, les positions entendues, les mots de
-   passe Wi-Fi, les clés de carte, les noms donnés aux nœuds, les réponses
+   passe Wi-Fi, les mots de passe admin des répéteurs, les clés de carte, les noms donnés aux nœuds, les réponses
    rapides, les sauvegardes, les journaux et le cache de carte, sur la
    microSD **et** dans la mémoire de la Tab5 ;
 3. redémarre.
@@ -1190,6 +1314,12 @@ firmware (**Bluetooth Companion**), puis rapproche-le.
 réglages LoRa (Options › Radio LoRa). Annonce-toi (appui long pour le flood)
 et regarde le bruit dans le relevé radio.
 
+**La radio ne reçoit presque plus rien** (compagnon USB). Regarde le bruit de
+fond dans Options › Radio LoRa › Relevé radio : au-dessus de −100 dBm, quelque
+chose brouille. Le premier suspect est **le câble** : un câble à LED ou à
+afficheur entre la Tab5 et le compagnon peut brouiller la radio (issue #9).
+Prends un câble de données simple, et éloigne un peu l'antenne de la Tab5.
+
 **Pas de carte.** Sans Wi-Fi, seules les tuiles déjà dans le cache ou sur la
 carte s'affichent. Le réglage rapide *Hors ligne* bloque toute requête
 Internet.
@@ -1236,6 +1366,31 @@ par USB.
 **La Tab5 est revenue à l'ancienne version.** La nouvelle n'a pas atteint les
 écrans : la Tab5 est revenue à la précédente, comme prévu. Le journal série le
 dit ; joins-le à un signalement.
+
+**La Tab5 redémarre toute seule et affiche « Alimentation trop faible ».**
+Son alimentation a chuté (une chute de tension) : le journal indique
+`start: BROWN-OUT`. Ça arrive surtout sans la batterie, sur le port USB d'un
+ordinateur ou un petit adaptateur USB-A, quand le Wi-Fi, la radio USB et
+l'écran tirent en même temps. Utilise une alimentation 5 V 3 A sur l'USB-C, ou
+mets la batterie. Depuis la 1.1.1, la charge rapide reste coupée tant qu'une
+vraie batterie n'a pas été vue pendant une minute (`quick charge allowed` dans
+le journal), et le bandeau après une chute de tension ne sonne plus : les deux
+demandent moins à une alimentation faible. Depuis la 1.1.3, la session qui
+suit une chute de tension démarre en douceur : écran au plus à 30 % (bouger
+la luminosité lève la limite) et Wi-Fi une fois la radio prête ; après deux
+chutes de suite (depuis la 1.1.5, un redémarrage par l'USB pendant les chutes
+compte : un port d'ordinateur trop faible lâche la liaison USB d'abord ; depuis
+la 1.1.6, aussi un redémarrage par l'USB dans les 30 premières secondes), le
+Wi-Fi reste coupé jusqu'à ce que tu l'allumes dans les
+Options (un compagnon Bluetooth, qui passe par la puce Wi-Fi, attend avec
+lui). Les chutes de tension ne remettent plus tes réglages ni le programme
+précédent. Ça marche sans carte microSD.
+
+**Tout l'écran devient cyan un instant.** Depuis la 1.1.2, le journal série
+note ce que l'écran et sa liaison ont vécu à ce moment-là : `panel: no frame
+for …`, `panel link (MIPI-DSI) errors …`, avec l'heure. Enregistre un journal
+avec `core5_log.py --no-reset` jusqu'à ce que ça arrive, note l'heure et
+joins-le à un signalement. Ça marche sans carte microSD.
 
 **Autre chose.** [Signale-le](#signaler-un-problème) : ça prend deux minutes,
 et le rapport dit ce qui s'est mal passé.

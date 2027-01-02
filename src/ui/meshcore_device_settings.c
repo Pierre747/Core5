@@ -63,7 +63,7 @@ typedef struct {
     lv_obj_t *palette[MESHCORE_PALETTE_COUNT], *palette_note, *palette_restart; /* 1.0.7: colours, at start */
     lv_obj_t *theme[2], *sound, *volume, *volume_text, *touch_sound, *sound_test, *layout[3], *language_note,
         *clock_24h, *zone_less, *zone_more, *zone, *time_auto, *time_row, *hour_less, *hour_more, *minute_less,
-        *minute_more, *time, *set_time, *backlight, *backlight_text, *sleep_less, *sleep_more, *sleep, *lock_less,
+        *minute_more, *time, *set_time, *backlight, *backlight_text, *backlight_less, *backlight_more, *sleep_less, *sleep_more, *sleep, *lock_less,
         *lock_more, *lock, *saver, *off_row, *off_less, *off_more, *off;
     lv_obj_t *animations; /* 0.9.42 */
     lv_obj_t *saver_row, *saver_style[MESHCORE_SAVER_STYLES]; /* 1.0.9: CLOCK, RADAR, WATCH BOARD */
@@ -671,6 +671,8 @@ static void display_clicked(lv_event_t *e)
         meshcore_device_restart("RESTART, theme");
         return;
     }
+    if (t == h->backlight_less || t == h->backlight_more) /* 1.1.5 */
+        p.backlight = meshcore_prefs_backlight_step(p.backlight, t == h->backlight_more ? 1 : -1);
     for (unsigned int i = 0; i < 3; ++i)
         if (t == h->layout[i])
             p.layout = (meshcore_layout_t)i;
@@ -827,9 +829,12 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         (h->set_time = meshcore_form_button(h->time_row, _("SET"), true, c, display_clicked, h)) == NULL)
         return fail(h, "Clock");
     /* Affichage */
+    /* 1.1.5: a roomier row, − and + for exact steps (1 % under 10). */
     if ((sec = meshcore_form_section(h->holder, _("Display"), c)) == NULL || (row = meshcore_form_row(sec, c)) == NULL ||
         meshcore_form_text(row, _("Backlight"), true, 0xE6DCF7, false, c) == NULL ||
-        (h->backlight = meshcore_form_slider(row, 10, 100, c, display_changed, h)) == NULL ||
+        (h->backlight_less = meshcore_form_button(row, LV_SYMBOL_MINUS, false, c, display_clicked, h)) == NULL ||
+        (h->backlight = meshcore_form_slider(row, MESHCORE_PREFS_BACKLIGHT_MIN, 100, c, display_changed, h)) == NULL ||
+        (h->backlight_more = meshcore_form_button(row, LV_SYMBOL_PLUS, false, c, display_clicked, h)) == NULL ||
         (h->backlight_text = meshcore_form_text(row, "", true, 0xF0E8FF, false, c)) == NULL ||
         (row = meshcore_form_row(sec, c)) == NULL || meshcore_form_text(row, _("Text size"), true, 0xE6DCF7, false, c) == NULL ||
         (h->text_size[0] = meshcore_form_button(row, _("NORMAL"), false, c, display_clicked, h)) == NULL ||
@@ -840,6 +845,15 @@ lv_obj_t *meshcore_display_settings_create(lv_obj_t *column, bool compact)
         meshcore_form_text(sec, _("Start-up and closing fades, banners sliding in. Light: no full repaint."), true, 0x81758E,
                            true, c) == NULL)
         return fail(h, "Display");
+    /* 1.1.5: − and + as wide as a fingertip, and air above and below the row. */
+    lv_obj_set_size(h->backlight_less, c ? 40 : 64, c ? 32 : 48);
+    lv_obj_set_size(h->backlight_more, c ? 40 : 64, c ? 32 : 48);
+    lv_obj_t *backlight_row = lv_obj_get_parent(h->backlight);
+    lv_obj_set_style_pad_ver(backlight_row, c ? 6 : 14, 0);
+    if (lv_obj_get_child(h->backlight_less, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->backlight_less, 0));
+    if (lv_obj_get_child(h->backlight_more, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->backlight_more, 0));
     /* Veille et verrouillage */
     if ((sec = meshcore_form_section(h->holder, _("Sleep and lock"), c)) == NULL ||
         !stepper(h, sec, _("Sleep after"), &h->sleep_less, &h->sleep, &h->sleep_more) ||
@@ -1648,7 +1662,7 @@ buttons:
     if (!armed)
         h->install_at = 0;
     bool shown = h->offered || h->installing || h->install_done;
-    show(lv_obj_get_parent(h->install), shown);
+    show(h->install, shown);
     show(h->install_status, shown && lv_label_get_text(h->install_status)[0] != '\0');
     char label[64];
     if (h->installing)
@@ -1858,15 +1872,35 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
     bool c = compact;
     char version[96];
     snprintf(version, sizeof(version), _("Installed version: CORE5 %s"), MESHCORE_CORE5_VERSION);
-    lv_obj_t *sec = meshcore_form_section(h->holder, _("Update"), c), *row;
-    if (sec == NULL || meshcore_form_text(sec, version, false, 0xF0E8FF, true, c) == NULL ||
-        (h->update_status = meshcore_form_text(sec, _("Last check: never."), true, 0xCBB8EA, true, c)) == NULL ||
-        (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->check = meshcore_form_button(row, _("SEARCH"), true, c, update_clicked, h)) == NULL ||
-        (row = meshcore_form_row(sec, c)) == NULL ||
-        (h->install = meshcore_form_button(row, _("INSTALL"), true, c, install_clicked, h)) == NULL ||
+    /* 1.1.5 → 1.1.6 (Pierre: SEARCH and INSTALL sat one under the other,
+     * just above the switches, which a finger could catch by mistake): the
+     * version and its status on the left, the two buttons side by side on
+     * the right, larger; the switches further down, after a divider. */
+    lv_obj_t *sec = meshcore_form_section(h->holder, _("Update"), c), *row, *top = NULL, *words = NULL, *buttons = NULL,
+             *divider = NULL;
+    if (sec != NULL && (top = meshcore_form_row(sec, c)) != NULL && (words = lv_obj_create(top)) != NULL &&
+        (buttons = lv_obj_create(top)) != NULL) {
+        lv_obj_set_flex_flow(top, c ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, c ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_column(top, c ? 6 : 24, 0);
+        meshcore_ui_surface(words);
+        lv_obj_set_size(words, c ? lv_pct(100) : 0, LV_SIZE_CONTENT);
+        if (!c)
+            lv_obj_set_flex_grow(words, 1);
+        lv_obj_set_flex_flow(words, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(words, c ? 2 : 6, 0);
+        meshcore_ui_surface(buttons);
+        lv_obj_set_size(buttons, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_column(buttons, c ? 8 : 20, 0);
+    }
+    if (buttons == NULL || meshcore_form_text(words, version, false, 0xF0E8FF, true, c) == NULL ||
+        (h->update_status = meshcore_form_text(words, _("Last check: never."), true, 0xCBB8EA, true, c)) == NULL ||
+        (h->check = meshcore_form_button(buttons, _("SEARCH"), true, c, update_clicked, h)) == NULL ||
+        (h->install = meshcore_form_button(buttons, _("INSTALL"), true, c, install_clicked, h)) == NULL ||
         (h->install_status = meshcore_form_text(sec, "", true, 0xCBB8EA, true, c)) == NULL ||
-        (h->install_bar = lv_bar_create(sec)) == NULL ||
+        (h->install_bar = lv_bar_create(sec)) == NULL || (divider = lv_obj_create(sec)) == NULL ||
         (h->auto_check = meshcore_form_switch(sec, _("Check for updates automatically"), c, update_switched, h)) == NULL ||
         (h->beta = meshcore_form_switch(sec, _("Offer beta versions too"), c, update_switched, h)) == NULL ||
         meshcore_form_text(sec, _("SEARCH compares this version with the “Releases” published on GitHub ("
@@ -1877,6 +1911,28 @@ lv_obj_t *meshcore_update_settings_create(lv_obj_t *column, bool compact)
                            true, 0x81758E, true, c) == NULL ||
         (h->timer = lv_timer_create(tick, 150, h)) == NULL)
         return fail(h, "Update");
+    (void)row;
+    /* Buttons a fingertip wide and tall; a line and some air before the switches. */
+    lv_obj_set_size(h->check, LV_SIZE_CONTENT, c ? 36 : 56);
+    lv_obj_set_size(h->install, LV_SIZE_CONTENT, c ? 36 : 56);
+    lv_obj_set_style_min_width(h->check, c ? 0 : 200, 0);
+    lv_obj_set_style_min_width(h->install, c ? 0 : 200, 0);
+    lv_obj_set_style_pad_hor(h->check, c ? 10 : 24, 0);
+    lv_obj_set_style_pad_hor(h->install, c ? 10 : 24, 0);
+    if (lv_obj_get_child(h->check, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->check, 0));
+    if (lv_obj_get_child(h->install, 0) != NULL)
+        lv_obj_center(lv_obj_get_child(h->install, 0));
+    meshcore_ui_surface(divider);
+    lv_obj_set_size(divider, lv_pct(100), 1);
+    lv_obj_set_style_bg_color(divider, lv_color_hex(0x3A2C58), 0);
+    lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, 0);
+    lv_obj_set_style_margin_top(divider, c ? 10 : 28, 0);
+    lv_obj_set_style_margin_bottom(divider, c ? 6 : 14, 0);
+    lv_obj_set_clickable(divider, false);
+    /* The two switches a little apart from each other as well. */
+    lv_obj_set_style_pad_ver(lv_obj_get_parent(h->auto_check), c ? 4 : 10, 0);
+    lv_obj_set_style_pad_ver(lv_obj_get_parent(h->beta), c ? 4 : 10, 0);
     /* The bar (0.9.22): thin, violet, under the progress text. */
     lv_bar_set_range(h->install_bar, 0, 100);
     lv_obj_set_size(h->install_bar, lv_pct(100), c ? 8 : 14);
@@ -1973,6 +2029,8 @@ bool meshcore_device_settings_snapshot(lv_obj_t *holder, meshcore_device_setting
         out->minute_more = h->minute_more;
         out->set_time = h->set_time;
         out->backlight = h->backlight;
+        out->backlight_less = h->backlight_less;
+        out->backlight_more = h->backlight_more;
         out->sleep_less = h->sleep_less;
         out->sleep_more = h->sleep_more;
         out->lock_less = h->lock_less;

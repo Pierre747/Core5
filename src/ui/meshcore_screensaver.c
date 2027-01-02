@@ -280,7 +280,7 @@ lv_obj_t *meshcore_screensaver_create(lv_obj_t *parent, bool compact)
     lv_obj_align(s->radar, LV_ALIGN_CENTER, 0, 0);
     lv_obj_align(s->board, LV_ALIGN_CENTER, 0, 0);
     meshcore_screensaver_set_style(root, MESHCORE_SAVER_CLOCK);
-    meshcore_screensaver_refresh(root, NULL, true, 0);
+    (void)meshcore_screensaver_refresh(root, NULL, true, 0);
     return root;
 }
 
@@ -338,11 +338,11 @@ static void set(lv_obj_t *label, const char *t)
         lv_label_set_text(label, t);
 }
 
-void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_info_t *info, bool clock_24h, time_t now)
+bool meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_info_t *info, bool clock_24h, time_t now)
 {
     saver_t *s = saver != NULL ? lv_obj_get_user_data(saver) : NULL;
     if (s == NULL)
-        return;
+        return false;
     char hm[16] = "--:--", date[48] = "", t[128];
     struct tm local;
     if (now > 0 && localtime_r(&now, &local) != NULL) {
@@ -363,6 +363,7 @@ void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_in
             lv_obj_align(s->board, LV_ALIGN_CENTER, s->drift_x, s->drift_y);
         }
     }
+    bool new_time = strcmp(lv_label_get_text(s->time), hm) != 0;
     set(s->time, hm);
     set(s->date, date);
     meshcore_screensaver_unread_text(info ? info->unread : -1, t, sizeof(t));
@@ -432,6 +433,7 @@ void meshcore_screensaver_refresh(lv_obj_t *saver, const meshcore_screensaver_in
     set(s->board_value[3], info != NULL ? t : _("Radio: —"));
     meshcore_screensaver_battery_text(info ? info->battery : -1, info != NULL && info->charging, t, sizeof(t));
     set(s->board_value[4], t);
+    return new_time;
 }
 
 void meshcore_screensaver_set_style(lv_obj_t *saver, meshcore_saver_style_t style)

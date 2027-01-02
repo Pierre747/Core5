@@ -10,6 +10,7 @@
  *   logs/  backup/   bug-report logs, settings exports (keys inside)
  *   keys.bin         map API keys, sealed
  *   wifi.bin         Wi-Fi passwords, sealed
+ *   admin.bin        admin passwords of repeaters, sealed (1.2.0)
  *   config/seen_nodes.txt   nodes already announced
  *   config/nodes.txt        repeaters, rooms, sensors: positions, owners... (0.9.49)
  * and keeps the settings, the PIN, the language packs, the permanent maps

@@ -5,7 +5,7 @@
 Everything about CORE5, the stand-alone MeshCore terminal for the M5Stack
 Tab5: what you need, your radio, installing, each screen, your data,
 troubleshooting and building from source. This page describes **CORE5
-1.1.0**, the stable version; what changed in each version is in the
+1.3.0**, the stable version; what changed in each version is in the
 [changelog](CHANGELOG.md). Button names are those of the English interface.
 
 > [!IMPORTANT]
@@ -194,6 +194,13 @@ in Options › **LoRa radio** › **Radio module**.
 > "connecting…"). A charge-only cable has no data wires: nothing is seen. The
 > cable that came with the board, or any ordinary data cable, short or long,
 > does the job.
+>
+> **An LED cable also jams the radio** (lesson learned, issue #9). On the
+> Tab5's USB-A port, the small circuit of an LED cable (charge light, power
+> display) can radiate a comb of lines up to 868 MHz, right next to the
+> companion's antenna: the radio hardly hears the mesh any more (one message
+> in two days). The same cable on a computer was fine; swapped for a plain
+> cable, everything was quiet.
 
 **Which boards?**
 - **Native USB**: nRF52840 (Heltec Mesh Node T096 checked, RAK4631, T-Echo,
@@ -379,7 +386,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🪟 Windows · PowerShell</summary>
 
    ```powershell
-   cd $HOME\Downloads\core5-tab5-1.1.0   # the unzipped folder
+   cd $HOME\Downloads\core5-tab5-1.3.0   # the unzipped folder
    Get-Content SHA256SUMS | ForEach-Object {
      $hash, $file = $_ -split '\s+', 2
      $file = $file.TrimStart('*')
@@ -394,7 +401,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🍎 macOS · Terminal</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-1.1.0        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.3.0        # the unzipped folder
    shasum -a 256 -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/cu.usbmodem1101 -b 460800 write-flash @flash_args
    ```
@@ -403,7 +410,7 @@ commands write CORE5 without erasing the rest of the memory.
    <details><summary>🐧 Linux · bash / fish</summary>
 
    ```sh
-   cd ~/Downloads/core5-tab5-1.1.0        # the unzipped folder
+   cd ~/Downloads/core5-tab5-1.3.0        # the unzipped folder
    sha256sum -c SHA256SUMS
    esptool --chip esp32p4 -p /dev/ttyACM0 -b 460800 write-flash @flash_args
    ```
@@ -427,6 +434,10 @@ automatically**, and **Offer beta versions too** (off: only stable versions
 are offered). When a new version is out: a banner, and until it is installed,
 an **update icon with a pink dot** next to the clock and a **pink dot on
 Options**. A touch opens the page.
+
+Since 1.1.6, **SEARCH** and **INSTALL** sit side by side to the right of the
+version, large enough for a finger; the two switches are further down, after a
+line, so they are not touched by mistake. No microSD needed.
 
 Press **INSTALL**, then **CONFIRM**:
 
@@ -642,6 +653,31 @@ microSD, and in backups.
 
 ![Options › Keyboard and language › Quick replies](docs/images/en/options-quick-replies.webp)
 
+### Share a position (from 1.2.2)
+
+The **📍** button beside the field puts **your position** into the message,
+written as `44.49850 N, 0.16600 E` (the way **COPY** writes it on the map),
+after what is already typed. It takes, in this order: the **GPS fix**, the
+**fixed position** (Options › Position and map) or the **point you touched
+on the map**. Never the approximate position (Internet address), which is not
+where you are: the button then says so and adds nothing. A line above the
+field says which position went in. You can still change or remove it before
+**SEND**.
+
+![The 📍 key and a received position](docs/images/en/position-share.webp)
+
+Every message with coordinates in decimal degrees in it (yours, or from any
+MeshCore app: `44.4985, 0.166`, `44.49850 N, 0.16600 E`) shows
+**📍 ON THE MAP** under its text. Degrees and minutes (`44° 29.910'`) are not
+recognised; numbers with too few decimals are not taken for a position
+either. One touch opens the map on that point, with the sender's name, a
+line from your position and how far it is.
+
+![A received position on the map](docs/images/en/position-map.webp)
+
+No microSD needed (the map tiles, if you want a background, are on the
+microSD or downloaded: see Map).
+
 ### Channels
 
 Broadcasts, without a delivery receipt. **+ CHANNEL** offers the **Public**
@@ -711,10 +747,82 @@ a contact opens its conversation).
   map, up to the node itself if it advertises its position.
 - **ASK FOR STATUS** (repeater: battery, noise, packets, airtime) or **ASK
   FOR READINGS** (sensor).
+- **ADMIN** (repeater, from 1.2.0): manage it remotely with its admin
+  password (see below).
+- **AIM** (repeater, from 1.2.1): point your antenna at it, measure after
+  measure (see below).
 
 <p align="center"><img src="docs/images/en/trace.webp" alt="A trace-route: sent, then the answer hop by hop" width="760"></p>
 
 <p align="center"><img src="docs/images/en/route.webp" alt="ON THE MAP: a contact's route drawn on the map" width="760"></p>
+
+### Administer a repeater remotely (from 1.2.0)
+
+If you have a repeater's **admin password**, you manage it from the Tab5,
+over the radio, without going near it: the repeater's sheet › **ADMIN**.
+
+![Logging in as admin](docs/images/en/admin-login.webp)
+
+1. Type the admin password, leave **REMEMBER** checked, then **CONNECT**.
+   The repeater answers within a few seconds (up to 30 s far in the mesh).
+2. Once logged in, one touch is enough for:
+   - **VERSION**: its firmware (`ver`);
+   - **NEIGHBOURS**: the nodes it hears, by name when the Tab5 knows them,
+     how long ago and their SNR (`neighbors`);
+   - **CLOCK**: its time (`clock`); **SET CLOCK** sets it from your radio's
+     (`clock sync`);
+   - **ADVERT**: it advertises at once (`advert`);
+   - **RENAME**: its name, for everyone this time (`set name`);
+   - **TX POWER**: its transmit power in dBm (`set tx`);
+   - **ADVERT INTERVAL**: hours between two flood adverts, 3 to 48
+     (`set flood.advert.interval`);
+   - **REBOOT**: two touches, so it is never done by mistake. It does not
+     answer (it restarts): log in again a little later;
+   - **LOG OUT**.
+3. The **CONSOLE** takes any command of the MeshCore repeater (`get radio`,
+   `set advert.interval 240`, `help`…). It keeps the last 16 commands with
+   their answers; **↑** recalls the earlier ones.
+
+![The administration console](docs/images/en/admin-console.webp)
+
+> [!NOTE]
+> A remembered password is kept **for that repeater only**, encrypted
+> (AES-256-GCM) with this Tab5's key in `core5/admin.bin`, like the Wi-Fi
+> passwords: on the microSD, or in the **Tab5's memory** without a card.
+> **No microSD needed.** 16 repeaters at most (the one used longest ago
+> leaves first). **FORGET** erases it; a password the repeater refuses is
+> forgotten by itself. It never appears in the logs, and the emergency wipe
+> removes it.
+
+> [!TIP]
+> A password giving **guest** rights only is not enough: the sheet says so.
+> One command at a time; with no answer in time (repeater out of range,
+> message lost), the line says so and you can send it again.
+
+### Point your antenna at a repeater (from 1.2.1)
+
+For a directional antenna (Yagi, patch) or just to find the best spot: the
+repeater's sheet › **AIM**. The Tab5 measures the link again and again, one
+measure every 3 to 5 s (a trace-route each time).
+
+![Antenna pointing](docs/images/en/pointing.webp)
+
+- **IT HEARS YOU**: the SNR the repeater received your radio with (uplink);
+  **YOU HEAR IT**: the one your radio received its answer with. Coloured from
+  pink (weak) to green (strong), with the **best** of each direction since
+  it opened.
+- **Signal of the answer**: its RSSI in dBm, and how many measures were sent
+  and answered.
+- The **bars**: the last 40 measures, the weaker direction of each; a low
+  grey bar is a measure with no answer.
+- **BEEP**: one beep a measure, higher as the link gets better (the weaker
+  direction counts). It sounds even in Do not disturb, as long as the volume
+  is above 0. **START AGAIN** clears the history and the best.
+- Turn the antenna slowly, a little at a time, and wait for a measure before
+  turning again. Measures stop as soon as you close the window.
+
+No microSD needed. An SNR above 0 dB is comfortable; below about −7 dB (SF8),
+messages get through poorly.
 
 ### Rename a contact or a repeater
 
@@ -860,6 +968,13 @@ spreading factor and coding rate.
   **GLACIER** (glacier blue and mint on night blue) or **DAY** (light, dark
   text, to read in full sun). The screens take their colours as they are
   built: a new theme applies after **RESTART**. No microSD needed.
+- **Backlight**: from **1 %** to 100 % (from 1.1.4; 10 % before), by 1 % under
+  10 % and by 5 % above: the lowest values save the most power, useful without
+  the battery. Slide the knob, or use **−** and **+** for exact steps (1.1.5).
+  On some screens (ST7121) the light no longer drops below about 25 %: the
+  screen's LED driver keeps a minimum current, whatever the frequency
+  (checked at 200 Hz, 1 kHz, 5 kHz and 20 kHz). At night, use **night vision**
+  instead. No microSD needed.
 - **Night vision**: NORMAL or NIGHT VISION, a red filter over the whole
   screen to keep your eyes adapted to the dark, over any theme; it applies at
   once. With the **DAY** theme (1.0.9), the filter first turns the brightness
@@ -915,6 +1030,9 @@ from here.
 The battery curve, the memory of the Tab5 and of the microSD, the device, the
 logs, and **Report a problem** with the report page's QR code.
 
+Since 1.1.7, the logs also keep **display underruns** (the blue-cyan flash,
+with the time) and when the computer stopped reading the USB log.
+
 ## Your data and privacy
 
 Everything CORE5 keeps is in the `core5/` folder of the microSD, or in the
@@ -924,7 +1042,7 @@ Tab5's memory when it started without a card:
 | --- | --- |
 | `core5/config/` | settings (`prefs.txt`, `map.txt`), PIN hash, nodes already announced, names given to nodes (`names.txt`), quick replies (`quick_replies.txt`) |
 | `core5/history/` | message history, one encrypted file per conversation |
-| `core5/keys.bin`, `core5/wifi.bin` | API keys and Wi-Fi passwords, encrypted |
+| `core5/keys.bin`, `core5/wifi.bin`, `core5/admin.bin` | API keys, Wi-Fi passwords and repeater admin passwords (1.2.0), encrypted |
 | `core5/lang/` | language packs |
 | `core5/backup/` | exported settings (never a key, a password or a channel key) |
 | `core5/logs/` | logs written on demand for a report |
@@ -948,7 +1066,7 @@ when it starts without a card. Updates over Wi-Fi never erase it.
 | --- | --- | --- |
 | Settings, PIN, language, language packs | ✅ Tab5 memory | ✅ |
 | Message history (encrypted), nodes already seen | ✅ Tab5 memory (3.9 MB shared) | ✅ |
-| Wi-Fi passwords, map API keys | ✅ Tab5 memory | ✅ |
+| Wi-Fi passwords, map API keys, repeater admin passwords | ✅ Tab5 memory | ✅ |
 | Names given to nodes, quick replies | ✅ Tab5 memory | ✅ |
 | What DISCOVER learns of repeaters (positions, owners…) | ✅ Tab5 memory | ✅ Tab5 memory too |
 | Battery curve | ✅ Tab5 memory | ✅ |
@@ -1025,7 +1143,7 @@ Options › Screen and lock › **HOLD TO ERASE EVERYTHING** (a long press), the
 
 1. removes every contact and repeater kept by **your radio**;
 2. erases the message history, the positions heard, the Wi-Fi passwords, the
-   map keys, the names given to nodes, the quick replies, the backups, the
+   repeater admin passwords, the map keys, the names given to nodes, the quick replies, the backups, the
    logs and the map cache, on the microSD **and** in the Tab5's memory;
 3. restarts.
 
@@ -1144,6 +1262,12 @@ Companion**), then bring it closer.
 (Options › LoRa radio). Announce yourself (long press to flood) and look at
 the noise in the radio survey.
 
+**The radio hardly receives anything** (USB companion). Look at the noise
+floor in Options › LoRa radio › Radio survey: above −100 dBm, something is
+jamming. The first suspect is **the cable**: a cable with an LED or a display
+between the Tab5 and the companion can jam the radio (issue #9). Use a plain
+data cable, and move the antenna a little away from the Tab5.
+
 **No map.** Without Wi-Fi, only the tiles already in the cache or on the card
 show. The *Offline* quick setting blocks every Internet request.
 
@@ -1184,6 +1308,29 @@ Wi-Fi: flash the Release version by USB.
 **The Tab5 went back to the old version.** The new one did not reach the
 screens: the Tab5 went back to the previous one, as planned. The serial log
 says so; attach it to a report.
+
+**The Tab5 restarts by itself and says "Power too weak".** Its supply
+dropped (a brown-out): the log says `start: BROWN-OUT`. It happens most
+without the battery, on a computer's USB port or a small USB-A adapter,
+when Wi-Fi, the USB radio and the screen all draw at once. Use a 5 V 3 A
+supply on USB-C, or put the battery in. Since 1.1.1, quick charge stays off
+until a real battery has been seen for a minute (`quick charge allowed` in the
+log), and the banner after a brown-out no longer beeps: both ask less of a weak
+supply. Since 1.1.3, the session after a brown-out starts gently: screen at
+most at 30 % (moving the brightness lifts it) and Wi-Fi once the radio is
+ready; after two brown-outs in a row (from 1.1.5, a restart through USB
+during brown-outs counts: a weak computer port drops the USB link first;
+from 1.1.6, a restart through USB in the first 30 seconds too),
+Wi-Fi stays off until you switch it on
+in Options (a Bluetooth companion, which goes through the Wi-Fi chip, waits
+with it). Brown-outs no longer put your settings back or the previous
+program. This works without a microSD card.
+
+**The whole screen flashes cyan for a moment.** Since 1.1.2, the serial log
+notes what the screen and its link went through at that moment: `panel: no
+frame for …`, `panel link (MIPI-DSI) errors …`, with the time of day. Record
+a log with `core5_log.py --no-reset` until it happens, note the time, and
+attach it to a report. This works without a microSD card.
 
 **Something else.** [Report it](#report-a-problem): it takes two minutes, and
 the report says what went wrong.

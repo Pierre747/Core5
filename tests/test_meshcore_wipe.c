@@ -35,7 +35,8 @@ static bool exists(const char *root, const char *rel)
 
 static const char *const gone[] = {"core5/history/dm-abcdef.bin", "core5/history/ch-0.bin", "core5/cache/osm/sombre/12/2048/1400.png",
                                    "core5/cache/geoapify/quota.txt", "core5/logs/core5-log-001.txt", "core5/backup/core5-backup-001.txt",
-                                   "core5/keys.bin", "core5/wifi.bin", "core5/config/seen_nodes.txt"};
+                                   "core5/keys.bin", "core5/wifi.bin", "core5/config/seen_nodes.txt",
+                                   "core5/admin.bin" /* 1.2.0 */};
 static const char *const kept[] = {"core5/config/prefs.txt", "core5/config/pin.txt", "core5/config/map.txt", "core5/lang/fr.lang",
                                    "core5/maps/geoapify/dark/10/1/1.png", "core5/battery.txt"};
 
