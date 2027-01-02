@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.1.0%20stable-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.3.0%20stable-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
   <img alt="Radio" src="https://img.shields.io/badge/radio-USB%20%C2%B7%20Bluetooth%20%C2%B7%20C6L-7e22ce?style=for-the-badge">
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-e0457b?style=for-the-badge"></a>
@@ -58,13 +58,22 @@ MeshCore device and app.
     <td><img src="docs/images/en/info.webp" alt="A message's info: repeaters it came through, signal"><br><b>Message info</b>: a long press shows which repeaters it came through, with the signal.</td>
     <td><img src="docs/images/en/quick-replies.webp" alt="Quick replies beside the field"><br><b>Quick replies</b>: 10 ready-made sentences, one touch from the message field.</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/en/admin-console.webp" alt="A repeater's administration console"><br><b>Administer your repeaters</b>: remotely, with their password remembered and encrypted; neighbours, clock, power, restart, and a console for any command.</td>
+    <td><img src="docs/images/en/pointing.webp" alt="Antenna pointing at a repeater"><br><b>Point your antenna</b>: the SNR both ways every 3 to 5 s, the best, and a beep that gets higher as the link improves.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/en/position-share.webp" alt="The 📍 key and a received position"><br><b>Share your position</b>: the 📍 key adds it to the message (GPS, fixed position or a point touched on the map).</td>
+    <td><img src="docs/images/en/position-map.webp" alt="A received position on the map"><br><b>On the map</b>: a received position, from CORE5 or another MeshCore app, opens on the map with the distance.</td>
+  </tr>
 </table>
 
 - 💬 **Talk**: channels (Public, #hashtag, private ones shared by QR code), direct messages with delivery receipts, rooms, quick replies.
 - 🏷️ **Name**: rename a contact or a repeater your way, on your Tab5 only; its advertised name stays shown in small.
 - 🗺️ **See**: the map (OpenStreetMap without a key, CARTO and Geoapify with [your free key](DOCUMENTATION.md#get-a-map-key-optional), your own tiles on the microSD), the nodes around you, the GPS.
+- 🛠️ **Administer**: your repeaters remotely, with their password remembered and encrypted, and a console; point your antenna by ear.
 - 🔐 **Keep**: encrypted history, PIN code, emergency wipe, no key or password ever in the logs.
-- 🌍 **Live with it**: English, French, Spanish; the letters of all Europe, with accents on a long press of the keyboard; 1,400 emoji and the flags; Wi-Fi; light animations; signed updates over Wi-Fi.
+- 🌍 **Live with it**: English, French, Spanish, German, Chinese; the letters of all Europe, with accents on a long press of the keyboard; 1,400 emoji and the flags; Wi-Fi; light animations; signed updates over Wi-Fi.
 - 💾 **With or without a microSD**: without a card, everything is kept in the Tab5's memory, with a small offline map; only maps downloaded in advance need a microSD.
 
 ## ⚡ Get started in 3 steps

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.1.0%20stable-a855f7?style=for-the-badge"></a>
+  <a href="https://github.com/Pierre747/Core5/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.3.0%20stable-a855f7?style=for-the-badge"></a>
   <img alt="MeshCore" src="https://img.shields.io/badge/MeshCore-1.19-c49bff?style=for-the-badge">
   <img alt="Radio" src="https://img.shields.io/badge/radio-USB%20%C2%B7%20Bluetooth%20%C2%B7%20C6L-7e22ce?style=for-the-badge">
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-e0457b?style=for-the-badge"></a>
@@ -58,13 +58,22 @@ avec tous les appareils et toutes les applications MeshCore.
     <td><img src="docs/images/fr/info.webp" alt="Les infos d'un message : répéteurs traversés, signal"><br><b>Infos d'un message</b> : appui long, et on voit par quels répéteurs il est passé, avec le signal.</td>
     <td><img src="docs/images/fr/quick-replies.webp" alt="Les réponses rapides à côté du champ"><br><b>Réponses rapides</b> : 10 phrases prêtes à l'emploi, à un appui du champ de message.</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/fr/admin-console.webp" alt="La console d'administration d'un répéteur"><br><b>Administrer tes répéteurs</b> : à distance, avec leur mot de passe retenu et chiffré ; voisins, horloge, puissance, redémarrage, et une console pour toute commande.</td>
+    <td><img src="docs/images/fr/pointing.webp" alt="Le pointage d'antenne vers un répéteur"><br><b>Pointer ton antenne</b> : le SNR dans les deux sens toutes les 3 à 5 s, le meilleur, et un bip plus aigu quand la liaison s'améliore.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/fr/position-share.webp" alt="La touche 📍 et une position reçue"><br><b>Partager ta position</b> : la touche 📍 l'ajoute au message (GPS, position fixe ou point touché sur la carte).</td>
+    <td><img src="docs/images/fr/position-map.webp" alt="Une position reçue sur la carte"><br><b>Sur la carte</b> : une position reçue, de CORE5 ou d'une autre appli MeshCore, s'ouvre sur la carte avec la distance.</td>
+  </tr>
 </table>
 
 - 💬 **Parler** : canaux (Public, #hashtag, privés par QR code), messages directs avec accusés de réception, rooms, réponses rapides.
 - 🏷️ **Nommer** : renomme un contact ou un répéteur à ta façon, sur ta Tab5 seulement ; son nom annoncé reste visible en petit.
 - 🗺️ **Voir** : la carte (OpenStreetMap sans clé, CARTO et Geoapify avec [ta clé gratuite](DOCUMENTATION.fr.md#obtenir-une-clé-de-carte-facultatif), tes tuiles sur la microSD), les nœuds autour de toi, le GPS.
+- 🛠️ **Administrer** : tes répéteurs à distance, avec leur mot de passe retenu et chiffré, et une console ; pointe ton antenne au bip.
 - 🔐 **Garder** : historique chiffré, code PIN, effacement d'urgence, aucune clé ni mot de passe dans les journaux.
-- 🌍 **Vivre avec** : anglais, français, espagnol ; les lettres de toute l'Europe, avec les accents par appui long au clavier ; 1 400 émojis et les drapeaux ; Wi-Fi ; animations légères ; mises à jour signées par le Wi-Fi.
+- 🌍 **Vivre avec** : anglais, français, espagnol, allemand, chinois ; les lettres de toute l'Europe, avec les accents par appui long au clavier ; 1 400 émojis et les drapeaux ; Wi-Fi ; animations légères ; mises à jour signées par le Wi-Fi.
 - 💾 **Avec ou sans microSD** : sans carte, tout est gardé dans la mémoire de la Tab5, avec une petite carte hors ligne ; seules les cartes téléchargées d'avance demandent une microSD.
 
 ## ⚡ Démarrer en 3 étapes

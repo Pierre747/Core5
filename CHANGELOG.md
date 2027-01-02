@@ -11,6 +11,49 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/). The
 detailed technical notes (in French) are in
 [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.3.0 — 2027-01-02 (stable)
+
+The third stable version. It brings together everything 1.1.1 to 1.2.2
+added since the last stable version (1.1.0), with no change in behaviour
+from 1.2.2.
+
+### Major
+- **Remote repeater administration**: a repeater's sheet › **ADMIN**.
+  Version, neighbours (name, how long ago, SNR), clock and setting it,
+  advert, name, transmit power, advert interval, restart, and a **console**
+  for any MeshCore command (1.2.0).
+- **Admin passwords remembered per repeater**, encrypted for this Tab5 like
+  the Wi-Fi passwords, with or without a microSD (1.2.0).
+- **Antenna pointing**: a repeater's sheet › **AIM**, the SNR both ways every
+  3 to 5 s, the best, the RSSI, the last 40 measures and a beep that gets
+  higher as the link improves (1.2.1).
+- **Share a position**: the message field's **📍** key adds your position
+  (GPS, fixed or pointed, never the approximate Internet one); **ON THE MAP**
+  under every message with coordinates, with the sender's name and the
+  distance (1.2.2).
+- **Weak power** (issues #8 and #9): quick charge off until a real battery is
+  seen, a gentle start after a brown-out (screen limited, Wi-Fi delayed or
+  off), and brown-outs and USB restarts from a weak port no longer count as
+  failed starts: no more loops, no more forced return to older settings
+  (1.1.1 to 1.1.6).
+- **Backlight down to 1 %**, a bigger slider with **−** and **+** (1.1.4,
+  1.1.5). On some screens (ST7121) the light does not go below about 25 %:
+  the documentation says so (1.1.8).
+- **Update page**: SEARCH and INSTALL side by side, away from the switches
+  (1.1.6).
+
+### Minor
+- In NEIGHBOURS, a neighbour heard more than a month ago shows "long ago (or
+  its clock changed)" (1.2.1).
+- Logbook: screen brown-outs, USB log not read, missed frames and screen link
+  errors, with the time (1.1.2 to 1.1.8).
+- Documentation: an LED USB cable jams the radio, use a plain data cable
+  (issue #9); troubleshooting entries "Power too weak", cyan flash and "The
+  radio hardly receives anything".
+- README: the new features, German and Chinese; thanks to ArtGateOne.
+- Language packs 1.3.0 (French, Spanish, German, Chinese), complete and built
+  in.
+
 ## 1.2.2 — 2027-01-02 (beta)
 
 ### Major

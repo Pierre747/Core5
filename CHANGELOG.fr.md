@@ -11,6 +11,52 @@ essais ; la première Release GitHub publique est la 0.9.20.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/). Les notes
 techniques détaillées sont dans [docs/FIRMWARE_TAB5.md](docs/FIRMWARE_TAB5.md).
 
+## 1.3.0 — 02/01/2027 (stable)
+
+La troisième version stable. Elle reprend tout ce qu'ont apporté les versions
+1.1.1 à 1.2.2 depuis la dernière stable (1.1.0), sans changement de
+fonctionnement par rapport à la 1.2.2.
+
+### Majeur
+- **Administration des répéteurs à distance** : fiche d'un répéteur ›
+  **ADMIN**. Version, voisins (nom, depuis quand, SNR), horloge et mise à
+  l'heure, annonce, nom, puissance d'émission, intervalle d'annonce,
+  redémarrage, et une **console** pour n'importe quelle commande MeshCore
+  (1.2.0).
+- **Mots de passe admin retenus par répéteur**, chiffrés pour cette Tab5
+  comme les mots de passe Wi-Fi, avec ou sans microSD (1.2.0).
+- **Pointage d'antenne** : fiche d'un répéteur › **POINTER**, le SNR dans
+  les deux sens toutes les 3 à 5 s, le meilleur, le RSSI, les 40 dernières
+  mesures et un bip plus aigu quand la liaison s'améliore (1.2.1).
+- **Partager une position** : la touche **📍** du champ de message ajoute ta
+  position (GPS, fixe ou pointée, jamais l'approximative par Internet) ;
+  **SUR LA CARTE** sous chaque message qui contient des coordonnées, avec le
+  nom de l'expéditeur et la distance (1.2.2).
+- **Alimentation faible** (issues #8 et #9) : charge rapide coupée tant
+  qu'aucune vraie batterie n'est vue, démarrage en douceur après une chute de
+  tension (écran limité, Wi-Fi retardé ou coupé), et les chutes comme les
+  redémarrages USB d'un port trop faible ne comptent plus comme des démarrages
+  ratés : plus de boucle, plus de retour forcé aux anciens réglages (1.1.1 à
+  1.1.6).
+- **Rétroéclairage réglable jusqu'à 1 %**, curseur plus grand avec **−** et
+  **+** (1.1.4, 1.1.5). Sur certains écrans (ST7121), la lumière ne baisse
+  plus sous environ 25 % : la documentation le dit (1.1.8).
+- **Page Mise à jour** : RECHERCHER et INSTALLER côte à côte, loin des
+  interrupteurs (1.1.6).
+
+### Mineur
+- Dans les VOISINS, un voisin entendu il y a plus d'un mois s'affiche « il y
+  a longtemps (ou horloge changée) » (1.2.1).
+- Journal de bord : sous-alimentations de l'écran, journal USB non lu, images
+  manquées et erreurs de liaison de l'écran, avec l'heure (1.1.2 à 1.1.8).
+- Documentation : un câble USB à LED brouille la radio, prends un câble de
+  données simple (issue #9) ; entrées de dépannage « Alimentation trop
+  faible », éclair cyan et « La radio ne reçoit presque plus rien ».
+- README : les nouvelles fonctions, l'allemand et le chinois ; remerciements à
+  ArtGateOne.
+- Packs de langue 1.3.0 (français, espagnol, allemand, chinois), complets et
+  intégrés au firmware.
+
 ## 1.2.2 — 02/01/2027 (bêta)
 
 ### Majeur
